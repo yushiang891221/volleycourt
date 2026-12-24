@@ -27027,7 +27027,7 @@ Object.assign(globalThis.VBClassStage, {
 //   沒有房主、房間設定、聊天、語音（ROOM 一直是 null）。任何一步不行（連不上、對方沒來、伺服器出錯、斷線太久）都改在自己這台跟電腦打，不跳錯誤
 // 座位和票在 sessionStorage（js/guest-queue.js 存的，不放網址）；讀不到、對不上就當作自己跟電腦打
 const GUEST_SEAT = TRIAL ? (() => { try { const code = new URLSearchParams(location.search).get('gr'), s = JSON.parse(sessionStorage.getItem('vb.guest') || 'null'); return code && s && s.room === code && /^g[0-9a-f]{12}$/.test(s.me) && /^[\w-]{20,60}$/.test(s.key) && Array.isArray(s.plan?.picks) && s.plan.picks.includes(s.me) ? s : null; } catch { return null; } })() : null;
-const GUEST_ROOM = { done: null, lost: 0, off: false };
+const GUEST_ROOM = { done: null, off: false, since: 0, seen: -1e9, said: 0 };
 const guestCourt = () => state.items.find((i) => i.id === roomMainCourt());
 async function guestRoomJoin() {   // 回 true＝伺服器開賽了
   const G = GUEST_SEAT, c = guestCourt(); if (!c) return false;
@@ -27052,15 +27052,19 @@ async function guestRoomJoin() {   // 回 true＝伺服器開賽了
 }
 function guestRoomLeave() { GUEST_ROOM.off = true; if (VM.on) vmStop(true); if (NET.on) netLeave(true); else { try { NET.tx?.close(); } catch (e) { /* 還沒連上 */ } NET.tx = null; } }
 function guestRoomBegin() { window.__mrFriends = []; VBSettings.session?.({ nameTags: false }); }   // 名牌照體驗場預設關（結算不讀好友）
-// 伺服器 3 秒沒消息：先等它回來（連線會自己重連），10 秒還沒有就收掉，重新開一場跟電腦打
+// 伺服器 3 秒沒消息：先等它回來（連線會自己重連），再 8 秒還沒有就收掉，重新開一場跟電腦打
+//   從「發現沒消息」開始算，不看上次收到的時間：手機切去別的 App 再回來、畫面卡住很久，回來那一刻資料還沒處理到，不能當成斷線
 function guestJudgeFailed(why) {
   if (GUEST_ROOM.off || VM.srvDone) return;
-  const now = performance.now(), w = VM.wire;
-  if (/超過 3 秒/.test(why) && w && now - (w.rxAt || w.startAt || now) < 10000) {
-    if (now - GUEST_ROOM.lost > 1500) { GUEST_ROOM.lost = now; NET.tx?.publish('room-match-sync', { stalled: true, session: w.session, frame: w.order.frame }); vmSay('連線不穩，等一下', 'warn', 1500); }
-    return;
+  const now = performance.now(), w = VM.wire, L = GUEST_ROOM;
+  if (/超過 3 秒/.test(why) && w) {
+    if (now - L.seen > 1000) { L.since = now; L.said = 0; } L.seen = now;
+    if (now - L.since < 8000) {
+      if (now - L.said > 1500) { L.said = now; NET.tx?.publish('room-match-sync', { stalled: true, session: w.session, frame: w.order.frame }); vmSay('連線不穩，等一下', 'warn', 1500); }
+      return;
+    }
   }
-  console.info('[訪客房]', why); if (GUEST_ROOM.done) { GUEST_ROOM.done(false); return; }   // 還在進場
+  console.info('[訪客房]', why); if (L.done) { L.done(false); return; }   // 還在進場
   guestRoomLeave(); toast('連線斷了，改成跟電腦打', 3000); trialStart();
 }
 // ---------------------------------------------------------------- 局間休息（12-21）

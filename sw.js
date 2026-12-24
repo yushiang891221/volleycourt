@@ -111,6 +111,9 @@ async function asset(e, req, key) {
   if (res) {
     if (!versioned(key) && Date.now() - (+res.headers.get('x-po-at') || 0) > RECHECK_MS) e.waitUntil(recheck(cache, key, res.clone()).catch(() => {}));
   } else {
+    // 12-24 音樂第一次播：以前要等整首抓完（2.6 MB）才出聲 → 一邊下載一邊給播放器，同一份存起來，只下載一次
+    //   iPhone、Mac 的 Safari 會先問前 2 個位元組、對分段很挑，照舊等整首
+    if (!loading.has(key) && new URL(key).pathname.startsWith('/assets/bgm/') && /^bytes=0-$/.test(req.headers.get('range') || '')) { const live = await flow(e, cache, key); if (live) return live; }
     // 同一個檔案同時被要好幾次（例如音樂播放器一次要好幾段）→ 只下載一次，大家等同一份
     let p = loading.get(key);
     if (!p) { p = download(cache, key).finally(() => loading.delete(key)); loading.set(key, p); }
@@ -120,11 +123,24 @@ async function asset(e, req, key) {
   return req.headers.has('range') ? slice(res, req.headers.get('range')) : res;
 }
 
+// 一邊下載一邊播：一份給播放器、一份存起來。伺服器沒說檔案多大就不用這招
+async function flow(e, cache, key) {
+  let give; const p = new Promise((r) => { give = r; });
+  loading.set(key, p.finally(() => loading.delete(key)));   // 這段時間別人要同一個檔，等同一份
+  try {
+    const r = await fetch(key, { redirect: 'error' }), size = +r.headers.get('content-length');
+    if (r.status !== 200 || r.type !== 'basic' || !r.body || !(size > 0) || r.headers.get('content-encoding')) { give(keep(cache, key, r).catch(() => null)); return null; }
+    const [a, b] = r.body.tee(), saved = keep(cache, key, r, new Response(b, { status: 200, headers: r.headers })).catch(() => null);
+    give(saved); e.waitUntil(saved);
+    return new Response(a, { status: 206, statusText: 'Partial Content', headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(size), 'Content-Range': `bytes 0-${size - 1}/${size}`, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' } });
+  } catch (_) { give(null); return null; }
+}
+
 // 整個檔案抓下來存好；回傳存好的那一份
-async function download(cache, key) {
-  const r = await fetch(key, { redirect: 'error' });
+async function download(cache, key) { return keep(cache, key, await fetch(key, { redirect: 'error' })); }
+async function keep(cache, key, r, body = r) {
   if (r.status !== 200 || r.type !== 'basic') return null;
-  const saved = await stamp(r, r, key);
+  const saved = await stamp(body, r, key);
   if (!saved) return null;   // 內容跟副檔名對不上 → 不存（頁面照原本的方式抓）
   await cache.put(key, saved.clone());
   if (versioned(key)) prune(cache, key);
