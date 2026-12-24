@@ -7,6 +7,7 @@ import { preloadAvatars, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js'
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
 import { REAL_OPTIONS, faceList, hairList, eyeList, browList, dyeOk, dyeTop } from './real-look.js';
 import { CUTS, decodeJersey } from './jersey.js';
+import { canWear } from './shop-own.js';
 import { LOOK_SETS, setImg } from './look-sets.js';
 import { BASIC_JERSEYS, HEAD_ONE, readTeamWear, wearTeamJersey, readOwnTee } from './appearance.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
@@ -27,7 +28,7 @@ const IC = {
   undo: SVG('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>'), rand: SVG('<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.6 0 2.8-1 3.8-2.4M13.7 9.4C14.7 8 15.9 7 17.5 7H21"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>'),
   back: SVG('<path d="M15 5l-7 7 7 7"/>'), plus: SVG('<path d="M12 5v14M5 12h14"/>'), pen: SVG('<path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/>'), lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'), none: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'), ok: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
 };
-const DYE_ON = false;   // 染髮：這一版先讓大家都讀得懂、畫得出來，使用者看過照片、挑掉不好看的組合再打開
+const DYE_ON = true;   // 染髮：使用者 12-25 看過照片說「都可以」（54 種出現、34 種不出現＝real-look.js DYE_OFF）；正式站 v2.7.0 起讀得懂，才打開
 // 部位 → 裡面分幾類。同一樣東西只出現在一個地方
 const PARTS = [
   ['hair', '頭髮', [['hair', '髮型'], ['hairColor', '髮色'], ...(DYE_ON ? [['dye', '染髮'], ['dyeColor', '染色']] : [])]],
@@ -44,9 +45,9 @@ const SWATCH = {   // 顏色：直接看顏色選
   browColor: ['跟髮色', '黑', '深棕', '棕', '淺棕', '金棕', '金', '灰', '紅', '藍', '粉紅'], sockColor: ['白', '黑', '紅', '藍', '橘'],
 };
 const EQ = {   // 配件的短名字（格子窄）；0＝不戴
-  hat: ['', '黑帽子', '白帽子'], band: ['', '白頭帶', '黑頭帶', '紅頭帶', '藍頭帶'], phones: ['', '霧白耳機', '午夜藍耳機', '曜石黑耳機', '煙燻粉耳機', '鼠尾草耳機', '薰衣草耳機'],
-  glasses: ['不戴', '粗框眼鏡', '細框眼鏡', '墨鏡'], neck: ['不戴', '銀項鍊', '金項鍊'], sleeve: ['不戴', '單手白', '單手黑', '雙手白', '雙手黑'], elbow: ['不戴', '黑護肘', '白護肘'], wrist: ['不戴', '白護腕', '黑護腕'], tape: ['不貼', '白膠帶'], ankle: ['不戴', '黑護踝'],
-  shoe: ['基本款', '白黑', '白銀', '白紅', '白灰青', '白金', '全黑', '海軍藍', '紅白', '螢光黃', '白藍'],
+  hat: ['', '黑帽子', '白帽子'], band: ['', '白頭帶', '黑頭帶', '紅頭帶', '藍頭帶', '', '閃電頭帶'], phones: ['', '霧白耳機', '午夜藍耳機', '曜石黑耳機', '煙燻粉耳機', '鼠尾草耳機', '薰衣草耳機'],
+  glasses: ['不戴', '粗框眼鏡', '細框眼鏡', '墨鏡', '藍鏡墨鏡'], neck: ['不戴', '銀項鍊', '金項鍊'], sleeve: ['不戴', '單手白', '單手黑', '雙手白', '雙手黑'], elbow: ['不戴', '黑護肘', '白護肘'], wrist: ['不戴', '白護腕', '黑護腕'], tape: ['不貼', '白膠帶'], ankle: ['不戴', '黑護踝'],
+  shoe: ['基本款', '白黑', '白銀', '白紅', '白灰青', '白金', '全黑', '海軍藍', '紅白', '螢光黃', '白藍', '櫻花粉', '夜光'],
 };
 const short = (n) => n.replace(/^(.+)（(.+)）$/, '$2$1').replace('雙馬尾瀏海鮑伯', '瀏海鮑伯').replace('齊瀏海長直髮', '長直髮').replace('齊瀏海雙馬尾', '齊瀏海雙辮').replace('長髮側馬尾', '側馬尾');   // 格子窄
 const DYE = ['不染', '髮尾', '臉旁', '瀏海', '內層'], dyeCol = (l) => (l.dye ? l.dyeColor : l.hairColor > 3 && l.hairColor < 7 ? 9 : 5);   // 第一次染：深色頭髮先給金色、淺色先給粉紅
@@ -55,7 +56,7 @@ const KNEE = ['不戴', '黑護膝', '白護膝'], KIT_CUT = (n) => (n > 3 ? '�
 // 鏡頭看哪裡：[中心高度, 看到多高, 最少看到多寬, 轉幾度]；e＝眼睛的高度（男女、臉型高矮不同都對得準）
 const VIEW = { hit: (e) => [(e + 0.58) / 2, (e + 0.62) * 1.04, 0.6, 0.1], full: (e) => [(e + 0.19) / 2, (e + 0.19) * 1.06, 0.6, 0.1], hair: (e) => [e - 0.05, 0.6, 0.46, 0.35], face: (e) => [e - 0.03, 0.42, 0.36, 0.08], head: (e) => [e - 0.03, 0.56, 0.44, 0.25], jersey: (e) => [e - 0.42, 0.86, 0.62, 0.1], arm: (e) => [e - 0.52, 0.84, 0.7, 0.35], leg: () => [0.3, 0.7, 0.5, 0.4] };
 
-function makeStage(host) {   // 中間那個人：按住拖曳轉、滾輪或兩指拉近、點兩下還原。東西沒變就不重畫
+export function makeStage(host) {   // 中間那個人（商店試穿也用）：按住拖曳轉、滾輪或兩指拉近、點兩下還原。東西沒變就不重畫
   const r = safeRenderer(THREE, { antialias: true, alpha: true }), cv = r.domElement, note = trackUses(THREE, r); cv.className = 'lr-cv'; host.append(cv);
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.05; r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20); lights(scene);
@@ -137,7 +138,7 @@ async function run(d, P, create) {
     if (k === 'hand') return REAL_OPTIONS.hand.map((name, v) => ({ v, name, on: l.hand === v, big: v ? '左' : '右' }));
     if (k === 'knee') return KNEE.map((name, v) => ({ v, name, on: l.knee === v, none: !v, shot: v && bare('knee', { knee: v }) }));
     if (k === 'sock') return REAL_OPTIONS.sock.map((name, v) => ({ v, name, on: l.sock === v, none: !v, shot: v && bare('sock', { sock: v, sockColor: l.sockColor }) }));
-    if (k === 'top') return [{ v: 0, name: '不戴', none: 1, on: !HEAD_ONE.some((s) => D.eq[s]) }, ...['hat', 'band', ...(weekGot(1) ? ['phones'] : [])].flatMap((s) => EQ[s].map((name, v) => v && { k: s, v, name, on: D.eq[s] === v, shot: spec('top', l, { hair: l.hair, hairColor: l.hairColor }, { [s]: v }) }).filter(Boolean))];
+    if (k === 'top') return [{ v: 0, name: '不戴', none: 1, on: !HEAD_ONE.some((s) => D.eq[s]) }, ...['hat', 'band', ...(weekGot(1) ? ['phones'] : [])].flatMap((s) => EQ[s].map((name, v) => v && name && canWear(s, v) && { k: s, v, name, on: D.eq[s] === v, shot: spec('top', l, { hair: l.hair, hairColor: l.hairColor }, { [s]: v }) }).filter(Boolean))];
     if (k === 'kit') {
       const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ v: 200 + n, name: t.text, on: D.kit.t === 'tee' && D.kit.n === n, shot: bare('torso', {}, {}, { tee: n }) })).filter((x, n) => own < 0 || n === own) : [];
       return [...BASIC_JERSEYS.map((b, v) => ({ v, name: KIT_CUT(v), on: D.kit.t === b.kit && l.top === b.top, warn: off('kit', b.top), shot: bare('torso', { top: b.top }, {}, b.kit) })), ...tees,
@@ -147,7 +148,7 @@ async function run(d, P, create) {
     if (k === 'spray') return Object.entries(SPRAYS).map(([key, s]) => ({ v: 'sp' + key, name: s.name, pic: sprayPic(key), cls: 'ball', emo: 1, on: D.wheel.includes('sp' + key), lock: ownedSprays().includes(key) ? '' : s.from }));
     if (k === 'emo') return Object.entries(P.EMOTES).filter(([v, e]) => !e.mail || P.emoteUnlocked(v, prog)).map(([v, e]) => ({ v, name: e.name, icon: emoIcon(v), emo: 1, on: D.wheel.includes(v), lock: P.emoteUnlocked(v, prog) ? '' : e.lv ? `Lv${e.lv}` : e.ach ? P.ACHIEVEMENTS[e.ach].name : '' }));
     const arm = { sleeve: 1, elbow: 1, wrist: 1 }[k] && T.armOff(D);   // 其他都是配件
-    return EQ[k].map((name, v) => ({ v, name, on: (D.eq[k] | 0) === v, none: !v && k !== 'shoe', lock: arm && v ? '長袖不能戴' : '', warn: v ? off(k, v) : '', shot: (v || k === 'shoe') && bare(k === 'glasses' ? 'near' : k, k === 'shoe' ? { sock: l.sock, sockColor: l.sockColor } : {}, { [k]: v }) }));
+    return EQ[k].map((name, v) => ({ v, name, on: (D.eq[k] | 0) === v, none: !v && k !== 'shoe', lock: arm && v ? '長袖不能戴' : '', warn: v ? off(k, v) : '', shot: (v || k === 'shoe') && bare(k === 'glasses' ? 'near' : k, k === 'shoe' ? { sock: l.sock, sockColor: l.sockColor } : {}, { [k]: v }) })).filter((x) => canWear(k, x.v));   // 商店賣的：買過才看得到
   }
   const sprayPic = (k) => (openLookRoom._spr ||= {})[k] ||= drawSpray(k, 128).toDataURL();
   function pick(k, v) {
@@ -248,7 +249,8 @@ async function run(d, P, create) {
     if (e.target !== d) return;
     if (popK) { e.preventDefault(); popShow(null); } else if (!askBox.hidden) { e.preventDefault(); askBox.hidden = true; after = null; } else if (tab) { e.preventDefault(); tab = null; draw(); } else if (create) e.preventDefault(); else if (d._dirty()) { e.preventDefault(); d._ask(); }
   };
-  d.addEventListener('close', () => { stop?.(); stage.dispose(); d._dirty = d._ask = null; d.onclick = d.onkeydown = d.oncancel = null; askBox.hidden = true; popShow(null); clearTimeout(msgT); say(''); $q('.lr-l').textContent = ''; $q('.lr-r').textContent = ''; delete window.__lr; done(false); }, { once: true });
+  const bought = () => { if (d.open && !popK && askBox.hidden) draw(); }; addEventListener('vb-shop-own', bought);   // 商店買到、帳號帶回來：馬上看得到
+  d.addEventListener('close', () => { removeEventListener('vb-shop-own', bought); stop?.(); stage.dispose(); d._dirty = d._ask = null; d.onclick = d.onkeydown = d.oncancel = null; askBox.hidden = true; popShow(null); clearTimeout(msgT); say(''); $q('.lr-l').textContent = ''; $q('.lr-r').textContent = ''; delete window.__lr; done(false); }, { once: true });
   window.__lr = { get D() { return D; }, stage, dirty };
 
   draw(); d.showModal(); stage.wear(D);

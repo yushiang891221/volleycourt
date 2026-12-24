@@ -122,3 +122,27 @@ export function judgeLanding(x, z, sg, touchTeam, R) {
 
 // 發球：裁判在換發球後 2.5 秒吹哨，吹哨後 8 秒內要發出去（連線的人多給 1.5 秒傳送時間）
 export const SERVE_WHISTLE_MS = 2500, SERVE_LIMIT_MS = 8000, SERVE_NET_GRACE_MS = 1500;
+
+// 12-25 使用者「常常會發生人穿過網子的問題 我覺得這個要嚴查」：不管哪個功能挪人（走路、撞人、跳、撲、擊掌、補間），最後都過這一關
+//   nets＝[[x1, z1, x2, z2], …] 每面網子在地上的線（兩根柱子之間）；柱子外側繞過去是合法的，不擋
+export function netCross(x0, z0, x1, z1, nets) {   // 這一步有沒有從網子中間穿過去
+  for (const [ax, az, bx, bz] of nets) {
+    const L = Math.hypot(bx - ax, bz - az); if (!(L > 0)) continue; const ux = (bx - ax) / L, uz = (bz - az) / L;
+    const s0 = (z0 - az) * ux - (x0 - ax) * uz, s1 = (z1 - az) * ux - (x1 - ax) * uz; if (!(s0 * s1 < 0)) continue;
+    const t0 = (x0 - ax) * ux + (z0 - az) * uz, t1 = (x1 - ax) * ux + (z1 - az) * uz, t = t0 + (t1 - t0) * s0 / (s0 - s1);
+    if (t > 0 && t < L) return true;
+  }
+  return false;
+}
+// 穿過去了、或貼得比 gap 還近 → 停在原來那一側、離網 gap（沿著網子還能走）；沒事回 null
+export function netGate(x0, z0, x1, z1, nets, gap) {
+  let hit = false;
+  for (const N of nets) {
+    const [ax, az, bx, bz] = N, L = Math.hypot(bx - ax, bz - az); if (!(L > 0)) continue; const ux = (bx - ax) / L, uz = (bz - az) / L;
+    const s0 = (z0 - az) * ux - (x0 - ax) * uz, s1 = (z1 - az) * ux - (x1 - ax) * uz, t1 = (x1 - ax) * ux + (z1 - az) * uz, over = netCross(x0, z0, x1, z1, [N]);
+    if (!over && !(t1 > 0 && t1 < L && Math.abs(s1) < gap - 1e-6)) continue;
+    const side = (over ? Math.sign(s0) : Math.sign(s1) || Math.sign(s0)) || 1;
+    x1 = ax + ux * t1 - uz * side * gap; z1 = az + uz * t1 + ux * side * gap; hit = true;
+  }
+  return hit ? [x1, z1] : null;
+}

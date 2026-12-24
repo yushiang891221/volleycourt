@@ -15,6 +15,7 @@ const K = {
   '#feedback-panel': ['匿名建議', 'clay', 'pen', '[data-close]', '', '', 'blue'],
   '#cup-panel': ['', 'sun', 'cup', '.cup-x', '', '.cup-back,h2', ''],
   '#equip-panel': ['造型', 'clay', 'jersey', '.lr-x', '', '.lr-tools', ''],
+  '#shop-panel': ['商店', 'sun', 'shop', '', '', '.sp-coins', 'clay'],
   '#team-hub': ['球隊', 'teal', 'team', '.th-back', '.th-tabs', '', ''],
   '#rank-board': ['排行', 'sun', 'rank', 'form button', '', '.rb-scopes', ''],
   '#party-invite': ['邀請隊友', 'teal', 'fr', '.pi-x', '.pi-tabs', '', 'clay'],

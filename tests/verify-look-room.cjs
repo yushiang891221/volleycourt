@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), strip = (s) => s.replace(/^import .*;.*$/gm, '').replace(/export /g, '');
 const store = new Map(), ctx = vm.createContext({ console, Event: class {}, dispatchEvent() {}, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } });
+vm.runInContext(`globalThis.SHOP = (() => { ${strip(read('js/shop-own.js'))}; return { canWear, saveShopOwned, SHOP_EQ }; })(); globalThis.canWear = SHOP.canWear;`, ctx);
 vm.runInContext(strip(read('js/real-look.js')) + strip(read('js/avatar-toy.js').split('// ---------- 材質')[0]) + strip(read('js/jersey.js')) + strip(read('js/appearance.js')) + `;(() => { ${strip(read('js/look-sets.js'))}; Object.assign(globalThis, { LOOK_SETS, wearSet, pastLooks, pastShot }); })()
   ;globalThis.T = (() => { ${strip(read('js/look-draft.js'))}; return { copy, same, readDraft, kitArg, armOff, setSex, setPart, setEq, setKit, setWhole, setNowOf, random, takesOff, writeDraft, readMine, saveMine, firstMine, wearSlot, slotOn, slotFrom }; })()`, ctx);
 const run = (s) => vm.runInContext(s, ctx), js = (s) => JSON.parse(run(`JSON.stringify(${s})`) ?? 'null'), all = () => JSON.stringify([...store].sort());
@@ -41,6 +42,14 @@ run(`T.wearSlot(D, T.readMine()[0], { phones: true, jerseys: ['x', ${JSON.string
 run('T.wearSlot(D, T.readMine()[0], {})'); assert.equal(js('D').eq.phones, undefined); assert.equal(js('D').eq.glasses, 2); assert.equal(js('D').kit.t, 'orange');
 run(`T.saveMine([{ ...T.slotFrom(D), k: { t: 'tee', n: 2 } }, null, null]); T.wearSlot(D, T.readMine()[0], { tee: 1 })`); assert.equal(js('D').kit.t, 'orange');
 store.set('vb.account.owner', '別人'); assert.equal(js('T.readMine()'), null); store.delete('vb.account.owner'); store.set('vb.look.mine', '{壞掉'); assert.equal(js('T.readMine()'), null);
+// 商店賣的：沒買過，套用自己存的那格也戴不到；買了就戴得到；造型間的選項用同一個判斷
+{ const shop = js('SHOP.SHOP_EQ'), full = js('EQUIP'); store.set('vb.account.owner', '甲');
+  for (const [k, v] of [['band', 6], ['glasses', 4], ['shoe', 11], ['shoe', 12]]) { assert.ok(shop[k].includes(v), `${k} ${v} 不在商店名單`); assert.ok(full[k].items[v], `${k} ${v} 沒有名字`);
+    const slot = `{ ...T.slotFrom(D), e: encodeEquip({ ${k}: ${v} }) }`; run('SHOP.saveShopOwned([])'); run(`T.wearSlot(D, ${slot}, {})`); assert.equal(js('D').eq[k], undefined, `沒買 ${k} ${v} 不能戴`);
+    run(`SHOP.saveShopOwned(['${k}${v}'])`); run(`T.wearSlot(D, ${slot}, {})`); assert.equal(js('D').eq[k], v); run('T.writeDraft(D)'); assert.equal(js('T.readDraft()').eq[k], v, '存了再打開還在'); }
+  assert.equal(run('encodeEquip({ band: 5 })'), '', '空著的編號當沒戴'); run('SHOP.saveShopOwned([])'); for (let i = 0; i < 300; i++) { run(i % 3 ? `T.random(D, ${i})` : `T.setWhole(D, ${i / 3 % 8})`); if (i) for (const [k, v] of Object.entries(js('D').eq)) assert.ok(run(`canWear('${k}', ${v})`), `隨機、整套拿到商店的 ${k} ${v}`); } store.delete('vb.account.owner');
+  const room = read('js/look-room.js'); assert.match(room, /v && name && canWear\(s, v\) && \{/); assert.match(room, /\.filter\(\(x\) => canWear\(k, x\.v\)\)/); }
+console.log('PASS 商店的 4 件沒買過戴不到');
 console.log('PASS 我的 3 格：原本的樣子先放好、沒解鎖的拿不到、換帳號看不到');
 
 // 每樣東西只出現在一個地方；選單短名字跟配件表一樣多；沒有 emoji

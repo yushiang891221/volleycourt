@@ -25,7 +25,9 @@ function aiScript() {
     .replace(/^  (async )?function ([A-Za-z_$][\w$]*)\(/gm, (m, as, n) => `__ai.${n} = ${as || ''}function ${n}(`);
   // 能力卡／戰術腦（engine/ai-brain.js）一起放進去；AI 內部的小工具（aiLv、aiBrain…遊戲沒有轉接的）用環境全域的名字也找得到
   const brain = fs.readFileSync(path.join(root, 'engine', 'ai-brain.js'), 'utf8').replace(/^export /gm, '');
-  return 'if (typeof gameRandom === "undefined") globalThis.gameRandom = () => Math.random();\n' + brain + '\nvar __ai = {};\n' + plain +
+  // 12-25 電腦球員最後會過「不能穿過網子」那一關（engine/rules.js netGate）：一起放進去
+  const rules = fs.readFileSync(path.join(root, 'engine', 'rules.js'), 'utf8'), gate = rules.slice(rules.indexOf('export function netCross(')).replace(/^export /gm, '');
+  return gate + '\nif (typeof gameRandom === "undefined") globalThis.gameRandom = () => Math.random();\n' + brain + '\nvar __ai = {};\n' + plain +
     '\nfor (const k of ["aiLv", "aiBrain", "vmDefPlan", "vmDefSpot", "aiPanBusy"]) if (typeof globalThis[k] === "undefined" && __ai[k]) globalThis[k] = __ai[k];\nfunction aiEngine() { return __ai; }\n';
 }
 function installAi(vm) {

@@ -67,7 +67,7 @@ function page(room, id, { creator = false, load = 0 } = {}) {
   Object.defineProperty(P, 'on', { get: () => c.VM.on && !c.VM.host && c.VM.hostId === 'srv' }); Object.defineProperty(P, 'R', { get: () => c.ROOM });
   all.push(P); return P;
 }
-const starts = room => (out.match(/match start/g) || []).length;
+const starts = room => (room ? out.match(new RegExp(room + ' match start', 'g')) : out.match(/match start/g) || [])?.length || 0;   // 給房號＝只數那一間（幾間同時跑的時候）
 let seq = 0;
 async function room4() {   // 四個人進房、準備、選位、台北開打
   const code = 'HD' + (++seq) + Date.now().toString(36).toUpperCase(), n0 = starts(), p = [];
@@ -121,10 +121,16 @@ try {
     await sl(Math.max(0, 13500 - (performance.now() - b.t0))); assert.equal(b.local, 0, '13 秒還不能換房主'); await until(() => b.local === 1, '15 秒左右換房主', 6000); assert(b.sent.includes('srv-stop')); assert.equal(starts(), n0 + 2, '台北只開了該開的兩場');
     console.log('PASS 開賽台北沒回應：等 15 秒才換房主，中間再請一次，畫面留一句話'); for (const q of [a, b, d]) q.quit();
   }
-  {   // 開賽那一刻資料塞住 6 秒（台北其實開了）：不重開、不接手（塞到 12 秒會換新連線，只有一個人的房間伺服器會收掉，不在這裡測）
-    const p = await page('HG' + Date.now().toString(36).toUpperCase(), 'slow1', { creator: true }).open(); await until(() => p.R.isHost, '房主'); const n0 = starts(); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.sent.includes('srv-start'), '請台北開賽', 7000); p.lag(); await sl(6000); p.back();
-    await until(() => p.on, '資料來了就由台北開打', 15000); await sl(5000); assert.equal(p.local, 0); assert.equal(starts(), n0 + 1, '沒有重開'); await flowing([p], '塞住之後'); console.log('PASS 開賽時塞住 6 秒：還是台北那一場，沒有重開'); p.quit();
-  }
+  const slowStart = async () => {   // 開賽那一刻資料塞住 6 秒（台北其實開了）：不重開、不接手（塞到 12 秒會換新連線，只有一個人的房間伺服器會收掉，不在這裡測）
+    const code = 'HG' + Date.now().toString(36).toUpperCase(), p = await page(code, 'slow1', { creator: true }).open(); await until(() => p.R.isHost, '房主'); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.sent.includes('srv-start'), '請台北開賽', 7000); p.lag(); await sl(6000); p.back();
+    await until(() => p.on, '資料來了就由台北開打', 15000); await sl(5000); assert.equal(p.local, 0); assert.equal(starts(code), 1, '沒有重開'); await flowing([p], '塞住之後'); console.log('PASS 開賽時塞住 6 秒：還是台北那一場，沒有重開'); p.quit();
+  };
+  const soloStall = async (sec) => {   // 12-25 一個人的房間（跟電腦打）比賽中只有「收」塞住：5 秒會換新連線。以前先關舊的再接新的，伺服器看到房間空了就把比賽收掉，連回來那場已經不在
+      // （原本「塞住 6 秒」那一段在 GitHub 時過時不過就是踩到這個：開賽資料比塞住早到就會）
+      const code = 'HI' + sec + Date.now().toString(36).toUpperCase(), p = await page(code, 'one' + sec, { creator: true }).open(); await until(() => p.R.isHost, '房主'); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.on && p.frames > 20, '開打', 12000);
+      p.lag(); await sl(sec * 1000); p.back(); await flowing([p], `一個人比賽中塞住 ${sec} 秒之後`); await sl(3000); await flowing([p], `一個人比賽中塞住 ${sec} 秒、再過一下`); assert(p.on, '還在打'); assert.equal(p.ses, p.first, '同一場'); assert.equal(p.local, 0); assert.equal(starts(code), 1, '沒有重開'); p.quit();
+  };
+  await Promise.all([slowStart(), ...[6, 9, 12, 15].map(soloStall)]); console.log('PASS 一個人的房間比賽中塞住 6、9、12、15 秒（塞到 15 秒房間會空，靠伺服器留 20 秒）：換新連線後還是同一場，比分不歸零');   /* 各自一間房，同時跑比較省時間 */
   {   // 台北真的說出錯：照舊由房主接手
     const G = await room4(), [a, ...o] = G.p; for (const q of G.p) q.c.srvJudgeFailed('比賽途中出錯'); assert.equal(a.local, 1, '房主接手'); assert(o.every(q => q.local === 0)); console.log('PASS 伺服器回報出錯：照舊由房主接手'); for (const q of G.p) q.quit();
   }

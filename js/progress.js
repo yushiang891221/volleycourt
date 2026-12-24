@@ -259,5 +259,7 @@ export async function weekApi(op, arg) { if (globalThis.__vbWeekApi) return glob
   const v = await s.week(op, arg);
   try { if (v) sessionStorage.setItem(WEEK_KEY, JSON.stringify({ owner, day: twDay(), dry: !!arg, at: Date.now(), v })); } catch { /* 存不下就算了 */ }
   return v; }
+// 金幣商店（js/shop.js，supabase/087）：open 讀商品、buy 買一件（price＝畫面上看到的價格，不一樣資料庫不扣）
+export async function shopApi(op, id, price) { if (globalThis.__vbShopApi) return globalThis.__vbShopApi(op, id, price); const s = await svc(); return s ? s.shop(op, id, price) : null; }
 export async function teamApi(op, arg) { if (globalThis.__vbTeamApi) return globalThis.__vbTeamApi(op, arg);   /* 開發預覽頁（tools/team-preview.html）換成假的；資料庫照樣會檢查權限 */
   const s = await svc(); if (!s) throw new Error('要登入才能使用球隊'); return s.team(op, arg); }

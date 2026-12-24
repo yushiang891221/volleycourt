@@ -122,7 +122,7 @@ function startPerfEnd(send) {
 // 12-16 使用者「看整個遊戲怎麼更即時更順暢」：以前只有開局 15 秒的紀錄，比賽中途卡不卡、伺服器資料斷斷續續、載入幾秒都看不到 →
 //   整場記下來，打完送一筆（遊戲異常／比賽順暢度）。明顯不順（平均 < 40 格、卡 ≥ 0.25 秒兩次、資料停 ≥ 0.6 秒三次、載入 > 25 秒）一定送，順的只抽 1／10（省流量）
 let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖指令；不含等顯示卡、瀏覽器）
-const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0 };
+const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false };
 /* 12-21 使用者「不影響手感的可以做」（手機不燙）：電腦量不到手機溫度，安卓（Chrome）讀得到電量 → 每場開打記一次電量、結束再記一次，
    沒在充電的場次把「這場掉幾 %、打了幾分鐘」放進比賽順暢度紀錄（info.bat），之後比較每次改動有沒有比較省電。iPhone 讀不到電量就不記。只讀、不影響遊戲 */
 function batStart(M) {
@@ -134,18 +134,26 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/
-  if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; return; }   /* 看精華、切背景、鎖畫面：不算 */
+  if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; M.skip = true; return; }   /* 看精華、切背景、鎖畫面：不算；skip＝回來後第一張畫面跟離開前隔很久，也不算停住（12-25 以前會算進去） */
   M.frames++; M.ms += dt; M.worst = Math.max(M.worst, dt);
   if (now - M.latT > 2000) { M.latT = now; try { if (VM.hostId && NET.lat.has(VM.hostId)) globalThis.NETLAG?.add(globalThis.NETLAG.lat, NET.lat.get(VM.hostId)); } catch (e) { /* ignore */ } }   /* 每 2 秒記一次到伺服器的單程延遲 */
   if (PHONE_VIEW && phoneCalm()) M.calmN++;   /* 12-22 使用者「6v6 真人稍微有點卡」：手機整場一直 30 格（m33 90%+、遊戲自己只花 8 ms）是手機自己鎖（省電模式）還是「等球」判斷卡住 → 記這場有幾 % 的格被算成等球 */
   if (!(M.frames & 63)) M.who = { real: [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length, ai: VM.ai?.size || 0, six: VM.six ? 1 : 0, n: (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0) };   /* 12-17 打完時隊伍已清空（以前記成 12 真人 0 電腦）→ 比賽中先記 */
   M.b[dt <= 20 ? 0 : dt <= 40 ? 1 : dt <= 70 ? 2 : dt <= 150 ? 3 : 4]++;
   if (dt > 100) M.n100++; if (dt > 250) M.n250++; if (dt > 31 && dt < 36) M.m33++;
-  const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; } M.rx = w.rxAt; }
+  const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx && !M.skip) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; if (g >= 2000) { const i = g >= 5000 ? 2 : 0; M.stop[i]++; M.stop[i + 1] += g; } } M.rx = w.rxAt; M.skip = false; }
+  if (VM.netPaused) { if (!M.psOn) M.ps[0]++; M.ps[1] += dt; } M.psOn = !!VM.netPaused;   /* 整房一起暫停（全部真人同時沒回應）：暫停時伺服器照樣每 0.4 秒送畫面，上面的「資料停住」看不出來 */
+}
+// 12-25 使用者「今天伺服器真的很不穩定一直發生斷線」：以前資料停住 2～5 秒，要停三次或剛好抽到那場才看得到；整房暫停完全沒記 → 有發生就送一筆，只有次數和秒數
+//   d2＝停 2～5 秒 [幾次, 共幾秒]、d5＝停 5 秒以上、ps＝整房暫停、left＝停著等不到、最後離開時已經停了幾秒
+function matchStopNote(why) {
+  const M = MATCH_PERF, s = (x) => Math.round(x / 100) / 10, left = !VM.host && !M.skip && M.rx && M.last - M.rx >= 2000 ? s(M.last - M.rx) : 0, [a, am, b, bm] = M.stop;
+  if (!a && !b && !M.ps[0] && !left) return;
+  globalThis.errReport?.note('net', '比賽中停住', { ...(a ? { d2: [a, s(am)] } : {}), ...(b ? { d5: [b, s(bm)] } : {}), ...(M.ps[0] ? { ps: [M.ps[0], s(M.ps[1])] } : {}), ...(left ? { left } : {}), min: +(M.ms / 60000).toFixed(1), six: M.who?.six ?? -1, end: why });
 }
 let GPU_NAME = null;
 function gpuName() {   /* 12-22 電腦版 6v6 掉到 20～30 格：分辨是跑在內顯還是獨顯 → 記 WebGL 顯示卡名稱（短字串，不含個人資料） */
@@ -162,7 +170,7 @@ function netLagInfo() {
   } catch (e) { return {}; }
 }
 function matchPerfEnd(why = 'over') {
-  const M = MATCH_PERF; M.on = false;
+  const M = MATCH_PERF; M.on = false; matchStopNote(why);
   if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
   const tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.gone || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送；12-23 lost 不再算（cd7fb36 起手指追蹤被收走不會中斷動作），改算 gone＝放開沒收到 */
   const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || M.frz > 0 || tbBad;
@@ -261,7 +269,7 @@ function drawFrame(force) {
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
-  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else updateWalk(dt); watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
+  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
   ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;
@@ -283,6 +291,7 @@ function drawFrame(force) {
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on && !held) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
+  if (!held && !window.__rkOn) netGateStep(dt);   /* 12-25 人不能穿過網子：最後一關（07-z-net-gate.js） */
   const tp = walk.on && !CLS.on && tpBegin(dt);
   if (CLS.on) { if (TP.av) TP.av.g.visible = TP.ball.visible = false; hands.visible = false; clsFrame(dt); }   /* 12-23 排球小教室：自己的鏡頭（13-z-classroom.js） */
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */

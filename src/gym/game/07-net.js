@@ -222,7 +222,7 @@ function renderRoomRules() {
   if (!NET.on) { $('room-list').textContent = (VBSettings.values.nickname || '球友') + '（你・房主）'; }
   else $('room-title').textContent = '房間 ' + NET.room + (host ? ' · 你是房主' : ROOM && ROOM.host ? ' · 房主：' + (NET.peers.get(ROOM.host)?.n || '球友') : ' · 確認房主中…');
 }
-addEventListener('pagehide', () => netLeave(true));
+addEventListener('pagehide', () => { NET.pageGone = true; netLeave(true); NET.pageGone = false; });   // 12-25 重新整理、關掉網頁（不是按離開）：跟伺服器說清楚，只剩他一個真人時比賽留 20 秒
 // B5：伺服器當房主。開賽一律請台北伺服器開（房主網址加 &srv=0 才不用；伺服器 4 秒沒開賽，這一場就自動改回房主電腦裁判，並請伺服器停掉）（伺服器的代號是 srv），大家都當加入者照伺服器的結果顯示；
 // 加入者不用改網址：收到 srv 送來的開賽就跟上（房間伺服器不讓任何人用 srv 這個代號連進來，假冒不了）
 const SRV_ID = 'srv';
@@ -309,14 +309,16 @@ const netQuiet = () => typeof document !== 'undefined' && (document.hidden || Da
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
   const guest = GUEST_SEAT;   // 12-24 訪客房：走自己的網址、用座位的票，沒有登入通行證
-  const url = base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
+  const members = new Map(), mainNet = cid === NET.me; let joined = false, back = false;
+  // re＝第一次進房：伺服器認得出是剛斷線、當掉的同一個人，就把原本的代號還給他（送 as），座位跟著回來，場上不會有兩個他
+  const url = () => base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1' + (mainNet && !guest && !joined ? '&re=1' : '');
   let lines = 0, ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
   const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
     const token = guest ? guest.key : typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
     return new Promise((ok, bad) => {
-    const w = new WebSocket(url, ['volleycourt', token]); let done = false;
+    const w = new WebSocket(url(), ['volleycourt', token]); let done = false;
     const to = setTimeout(() => { if (!done) { done = true; try { w.close(); } catch (e) { /* ignore */ } bad(new Error('timeout')); } }, 6000);
     w.onmessage = (e) => {
       lastMessage = Date.now();
@@ -325,6 +327,7 @@ async function cfTransport(room, cid, base) {
       if (m.k === 'm') { const t0 = performance.now(); onMsg && onMsg(m.t, m.d, m.f); const d = performance.now() - t0; if (d >= 30) globalThis.vbPerfJob?.('收' + m.t, d); return; }   /* 12-15 開局卡頓紀錄：哪種資料處理很久 */
       if (m.k === 'mb') { if (onMsg && Array.isArray(m.m)) for (const x of m.m) if (Array.isArray(x)) onMsg('st', x[1], x[0]); return; }   // 12-07：伺服器把同房大家的位置合成一包（6 打 6 減少訊息數）
       if (m.k === 'p') { if (m.a === 'leave') members.delete(m.id); else members.set(m.id, { id: m.id, ...(m.d || {}) }); onPres && onPres(m.a, m.id, m.d || {}); return; }
+      if (m.k === 'as') { if (!done && mainNet && /^[\w-]{1,40}$/.test(m.id)) { cid = NET.me = m.id; back = m.rs || true; } return; }
       if (m.k === 'hello') {
         const before = new Set(members.keys()); members.clear(); for (const x of m.members) members.set(x.id, x);
         if (!done) { done = true; clearTimeout(to); ok(w); return; }
@@ -332,6 +335,7 @@ async function cfTransport(room, cid, base) {
       }
     };
     w.onclose = (e) => {
+      if (w === leaving) return;   // 自己要換掉的那條（下面 ahead）：伺服器關掉它是正常的
       if (mainNet && CUP_WATCH && (e.code === 4003 || e.code === 4004 || e.code === 4029)) { closed = true; clearInterval(ping); cwGone(e.code); }   // 12-18 盃賽觀眾：比賽結束、觀眾席滿了 → 不重連，告訴他、回大廳
       if (guest && (e.code === 4003 || e.code === 4004)) { closed = true; clearInterval(ping); }   // 12-24 訪客房收掉了：不用重連（還在打的話 guestJudgeFailed 會改跟電腦打）
       if (e.code === 4001 && w === ws) {
@@ -339,42 +343,73 @@ async function cfTransport(room, cid, base) {
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
       }
       if (!done) { done = true; clearTimeout(to); bad(new Error('closed ' + e.code)); return; }
-      if (w === ws && !closed) { if (mainNet && !netQuiet()) globalThis.errReport?.note('net', '比賽連線斷了 ' + e.code, { reason: String(e.reason || '').slice(0, 60), vm: VM.on ? 1 : 0, ago: Math.round((Date.now() - lastMessage) / 1000) }); reconnect(); }   /* 12-10 錯誤紀錄：意外斷線（自己關的、被別的分頁頂掉的不算） */
+      if (w === ws && !closed) { if (mainNet && !netQuiet()) globalThis.errReport?.note('net', '比賽連線斷了 ' + e.code, { reason: String(e.reason || '').slice(0, 60), vm: VM.on ? 1 : 0, ago: Math.round((Date.now() - lastMessage) / 1000) }); if (VM.on) noteCut(); reconnect(); }   /* 12-10 錯誤紀錄：意外斷線（自己關的、被別的分頁頂掉的不算） */
     };
   });
   };
-  const reconnect = async () => {
+  /* 12-25 換新連線：先接上新的，再關舊的。以前先關舊的，房間只有我一個真人（跟電腦打）時，伺服器看到沒人了就把比賽收掉，連回來那場已經不在
+     新的接上時伺服器會自己把同一個人的舊連線換掉（4001，ws 已經不是它，不會當成被別的分頁頂掉）；試了 3 次還接不上就先關舊的 */
+  let old = null, bye = 1000;   // bye＝這頁要關的時候用哪個代碼：按離開 1000（伺服器馬上收房）、關網頁或重新整理 4010（留 20 秒）；正在接的新連線也要用同一個
+  const dropOld = (why) => { const s = old; old = null; if (s) try { s.close(4000, why || 'swapped'); } catch (e) { /* ignore */ } };
+  const swap = (why) => { dropOld(why); old = ws; ws = null; old.onmessage = null; reconnect(true); };
+  /* 12-25 使用者「今天伺服器真的很不穩定一直發生斷線」：有些網路固定在連上約 300 秒時把連線切掉，每次停約 6 秒
+     → 這台曾經在那個時間停過，之後就在約 240 秒、死球的時候先接好一條新的再放掉舊的（玩家感覺不到）。沒停過的人不換，伺服器不會多負擔 */
+  let born = Date.now(), leaving = null, ahead = false, aheadAt = 0;   // born＝這條連線什麼時候接上；aheadAt＝上次提早換失敗，隔 10 秒再試
+  const noteCut = () => {   // 這條連線停住（或被切）的時候已經連了多久
+    if (!mainNet || guest || (typeof document !== 'undefined' && document.hidden)) return; const age = Math.round((lastMessage - born) / 1000);
+    if (age >= 270 && age <= 330) try { localStorage.setItem('vb.netcut', JSON.stringify({ age, t: Date.now() })); } catch (e) { /* ignore */ }
+  };
+  const cutAge = () => { try { const c = JSON.parse(localStorage.getItem('vb.netcut')); return c && c.age >= 270 && c.age <= 330 && Date.now() - c.t < 14 * 86400000 ? c.age : 0; } catch (e) { return 0; } };   // 兩星期沒再發生就忘掉
+  const swapAhead = async () => {
+    const cur = ws, t0 = Date.now(); ahead = true; leaving = cur; let w = null;
+    try { w = await open(); } catch (e) { aheadAt = Date.now(); }
+    ahead = false;
+    if (closed) { try { w?.close(bye, 'bye'); } catch (e) { /* ignore */ } return; }
+    if (!w) { leaving = null; if (cur.readyState !== 1) { ws = null; reconnect(true); } return; }   // 新的接不上：舊的還活著就繼續用
+    ws = w; tries = 0; keepAlive(); hello(); setTimeout(() => { if (cur.readyState === 1) try { cur.close(4000, 'swapped'); } catch (e) { /* ignore */ } }, 1000);   // 伺服器平常自己會關舊的；沒關到才由這裡關
+    if (!swapAhead.said) { swapAhead.said = true; globalThis.errReport?.note('net', '網路固定時間會斷：死球時先換好新連線', { ms: Date.now() - t0 }); }
+  };
+  const swapDue = () => {   // 要不要現在提早換：死球（不是輪到我發球）就換；快到時間還等不到死球就直接換
+    const cut = cutAge(), age = (Date.now() - born) / 1000; if (!cut || CUP_WATCH || guest || age < cut - 60 || Date.now() - aheadAt < 10000 || Date.now() - lastMessage > 1000) return false;
+    return age > cut - 15 || VM.phase === 'dead' || VM.phase === 'serve' && vmServer() !== NET.me;
+  };
+  const hello = () => { if (mine) ws.send(JSON.stringify({ k: 'enter', d: mine })); if (!(mainNet && vmAwayMute('room-match-sync'))) ws.send(JSON.stringify({ k: 'm', t: 'room-match-sync', d: {} })); if (mainNet && NET.on) renderMpList(); };   // 接上新的：報到、要一次現在的比賽
+  const reconnect = async (now) => {   // now＝自己發現停住的：第一次馬上接，不先等 0.6 秒
     clearInterval(ping);
-    if (closed) return;
+    if (closed) { dropOld(); return; }
+    if (tries >= 3) dropOld('heartbeat timeout');
     if (tries >= 8) { if (mainNet) { netStatus('連線中斷了，請重新進入房間', 'warn'); globalThis.errReport?.note('net', '重連 8 次都失敗，放棄連線', { vm: VM.on ? 1 : 0 }); } return; }
     tries++; if (mainNet) netStatus('連線中斷，重新連線中…', 'busy');
-    await new Promise((r) => setTimeout(r, Math.min(5000, 600 * tries)));
-    if (closed) return;
-    try { ws = await open(); if (closed) { ws.close(1000, 'bye'); return; } tries = 0; keepAlive(); if (mine) ws.send(JSON.stringify({ k: 'enter', d: mine })); if (!(mainNet && vmAwayMute('room-match-sync'))) ws.send(JSON.stringify({ k: 'm', t: 'room-match-sync', d: {} })); if (mainNet && NET.on) renderMpList(); } catch (e) { reconnect(); }
+    await new Promise((r) => setTimeout(r, now ? 0 : Math.min(5000, 600 * tries)));
+    if (closed) { dropOld(); return; }
+    try { ws = await open(); dropOld(); if (closed) { ws.close(bye, 'bye'); return; } tries = 0; keepAlive(); hello(); } catch (e) { reconnect(); }
   };
   const keepAlive = () => {
-    clearInterval(ping); lastMessage = Date.now(); lines++; let tick = 0;
+    clearInterval(ping); born = lastMessage = Date.now(); lines++; let tick = 0;
     ping = setInterval(() => {
-      if (!ws || closed) return;
+      if (!ws || closed || ahead) return;
       /* 12-10 錯誤紀錄：iPhone 比賽中「12 秒沒有回應」——台北紀錄：手機送得上來、伺服器送下去的卡住（TCP 重傳），換一條新連線 0.1 秒就好。
          伺服器裁判的比賽每 0.4 秒內一定有畫格：比賽中 5 秒沒收到任何東西就換新連線（分頁在背景時計時器不準，照舊 12 秒） */
       const live = mainNet && VM.on && VM.hostId === SRV_ID && !VM.srvDone && VM.phase !== 'over' && !(typeof document !== 'undefined' && document.hidden);
       if (Date.now() - lastMessage > (live ? 5000 : 12000)) {
         // TCP 可能仍顯示 OPEN，資料卻卡在重傳；不能只等瀏覽器的 close 事件。
-        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet && !netQuiet()) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
+        if (mainNet && !netQuiet()) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); if (live) noteCut(); swap('heartbeat timeout'); return;
       }
+      if (live && ws.readyState === 1 && swapDue()) { swapAhead(); return; }
       if (++tick % 4 === 0 && ws.readyState === 1) ws.send('ping');
     }, 1000);
   };
-  ws = await open(); keepAlive();
+  // 12-25 自訂房間第一次進房逾時就馬上再連一次：載入時畫面卡住，伺服器回了也來不及看；斷線再進來時伺服器還要先敲舊連線（最多 2.5 秒），第二次就不用等了
+  try { ws = await open(); } catch (e) { if (e?.message !== 'timeout' || !mainNet || guest || netRanked()) throw e; ws = await open(); }
+  joined = true; keepAlive();
   const poke = () => {   // 切回來：馬上問一聲，2 秒內沒任何回音＝連線其實已經死了，直接換
     if (closed || !ws || ws.readyState !== 1 || Date.now() - lastMessage < 2500) return;
     const asked = Date.now(); try { ws.send('ping'); } catch (e) { /* 送不出去就等下面換新的 */ }
-    setTimeout(() => { if (!closed && ws && lastMessage < asked) { const stale = ws; ws = null; try { stale.close(4000, 'back from background'); } catch (e) { /* ignore */ } reconnect(); } }, 2000);
+    setTimeout(() => { if (!closed && ws && lastMessage < asked && !ahead) swap('back from background'); }, 2000);
   };
   NET_VIS.pokes.add(poke);
   return {
-    kind: 'cf',
+    kind: 'cf', back,   // back＝斷線再進來，拿回了原本的代號
     line: () => lines,   // 第幾條連線（斷線重連過就會變）
     alive: (ms) => new Promise((res) => {   // 連線現在通不通：問一聲，ms 內有任何回音
       const s = ws, t0 = Date.now(); if (closed || s?.readyState !== 1) { setTimeout(() => res(false), ms); return; }
@@ -392,7 +427,7 @@ async function cfTransport(room, cid, base) {
     enter: async (info) => { mine = info; if (!closed && ws?.readyState === 1) ws.send(JSON.stringify({ k: 'enter', d: info })); },
     members: async () => [...members.values()],
     onPresence: (fn) => { onPres = fn; },
-    close: () => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ } },
+    close: (code = 1000) => { closed = true; bye = code; clearInterval(ping); NET_VIS.pokes.delete(poke); dropOld('bye'); try { ws.close(code, code === 1000 ? 'bye' : 'page gone'); } catch (e) { /* ignore */ } },
   };
 }
 // 連線設定：網站的 api/rt-config 回傳房間伺服器網址（Vercel 環境變數 RT_CF_URL）和先用哪一個（RT_PREFER：ably 預設／cf）
@@ -460,6 +495,8 @@ async function netJoin(room) {
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
+  if (tx.back?.flow && !others.length) ROOM.resume?.(tx.back);   // 12-25 房裡只有我一個真人：沒人能告訴我這場的設定，用伺服器留的
+  if (tx.back) NET.tx.publish('room-match-sync', { fresh: 1 });   // 12-24 自訂房間比賽打到一半回來：跟伺服器要開賽資料，回自己的位置接著打
   if (CUP_WATCH) { cwStart(); NET.tx.publish('room-match-sync', {}); netStatus(`觀眾席・房間 ${room}`, 'ok'); return; }   // 12-18 盃賽觀眾：坐觀眾席、只要開賽資料（07-z-cup-watch.js）
   if (new URLSearchParams(location.search).get('ranked') === '1') {
     let saved;
@@ -524,7 +561,7 @@ function netLeave(quiet) {
   window.VBGameLobby?.leave();
   if (!NET.on) return;
   if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free'; funModeChanged(null); if (!netRanked() && !new URLSearchParams(location.search).has('map')) mapSwitch('');
-  try { NET.tx.close(); } catch (e) { /* ignore */ }
+  try { NET.tx.close(NET.pageGone ? 4010 : 1000); } catch (e) { /* ignore */ }
   for (const id of [...NET.peers.keys()]) netDropPeer(id);
   NET.on = false; NET.tx = null; NET.ownBall = false;
   renderMpList();
@@ -1231,6 +1268,9 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (stW > 0.01 && stp.mov) av.gp = Math.PI / 2 + Math.PI * 2 * stp.ph;
   const g2 = B.gait, A = on * (0.36 + 0.36 * w) * g2 * (1 - stW), armA = on * (0.28 + 0.6 * w) * B.arm * (1 - stW * 0.65 * (1 - Math.abs(mvF))), ext = [0, 0];
   const dipA = air || fa > 0.01 || !av._br ? 0 : Math.acos(clamp(1 - av._br.dip / (av.g.scale.y || 1) / ((av.L1 || 0.44) + (av.L2 || 0.46)), 0.3, 1));   // A2：低球要蹲低多少 → 髖、膝多彎（大腿往前 a、膝蓋 2a，腳底不動、身體降低）
+  // 12-25 剛離地那一格整個人會突然高 9 公分、下一格又掉回來（起跳看起來先沉一下）：腳才離地 4 公分腳尖就整個壓下去、插進地板，下面「不陷進地板」就把人往上抬
+  //   → 腳尖照離地高度慢慢壓，離地 15 公分才壓到底
+  const toeH = clamp(Math.max(0, av.body.position.y) / 0.15, 0, 1), toeU = toeH * toeH * (3 - 2 * toeH);
   for (let i = 0; i < 2; i++) {
     const sx = i === 0 ? -1 : 1, ph = av.gp + i * Math.PI, s = Math.sin(ph), c = Math.cos(ph);
     const hipG = A * s + dipA;   // 往前擺為正
@@ -1243,7 +1283,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
     h.rotation.x = -(B.hip[i] + hipG); h.rotation.y = 0; /* 歸零：撲救貼地（avLimbUp）會把整條腿轉過去 */ kn.rotation.x = B.kn[i] + knG + 2 * dipA; h.rotation.z = sx * B.hab[i];
     const hh = -h.rotation.x, kk = kn.rotation.x; ext[i] = ((av.L1 || 0.44) * Math.cos(hh) + (av.L2 || 0.46) * Math.cos(hh - kk)) * Math.cos(B.hab[i]);
     if (av.feet) av.feet[i].rotation.z = -h.rotation.z;
-    if (av.feet) av.feet[i].rotation.x = air ? 0.45 : -(h.rotation.x + kn.rotation.x) * 0.9 + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35);   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下
+    if (av.feet) { const flat = -(h.rotation.x + kn.rotation.x) * 0.9; av.feet[i].rotation.x = air ? flat + (0.45 - flat) * toeU : flat + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35); }   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下（照離地高度慢慢壓，見 toeU）
   }
   if (av.feet) for (let i = 0; i < 2; i++) av.feet[i].rotation.x += B.ankle[i];
   // 身體：加速前傾、轉彎內倒（以腳底為軸）、骨盆扭轉；上身反向扭、往前傾；頭保持看前方

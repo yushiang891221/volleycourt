@@ -4,6 +4,7 @@
 // 之後在伺服器上跑時，G 換成伺服器版本（沒有畫面，只有位置與規則）。
 export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmClaim","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmRoomClamp","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
 import { applyCard, applyRookie, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
+import { netGate } from './rules.js';
 export function createAi(G) {
   // 能力卡（a.prof＝{ style, s }，伺服器替 AI 帳號設定）套在程度上；戰術腦：訓練時 G.VM.brain[隊] 優先，再來是帳號自己的，最後是一般 AI 的
   function aiLv(a) {
@@ -351,6 +352,7 @@ export function createAi(G) {
     const hi = a.hi5To && !live && !downNow ? [a.tx, a.tz] : null; if (hi) { a.tx = a.hi5To.x; a.tz = a.hi5To.z; }   // 擊掌：跑到隊友旁邊（07-net.js emoAiTo）；原本要站的位置留著，擊完掌自己跑回去
     const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmClearBall(a, vmGiveRoom(a, vmAiYieldRoute(a))))), x0 = a.x * sd;
     if (hi) [a.tx, a.tz] = hi;
+    const gx = a.x, gz = a.z;   // 12-25 這一格原本的位置（最後檢查有沒有過網）
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min((nav.x === a.tx && nav.z === a.tz && MIND.get(a)?.v) || spMax, spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
     else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限）。12-11 使用者：回頭追接噴的球太慢 → 加速度上限放鬆約 30%（6.5＋1.6×→8.5＋2.0×，高手 0～全速約 0.6→0.45 秒） */
@@ -377,6 +379,8 @@ export function createAi(G) {
         if (G.VM.ai.has(oid) && String(a.id) < String(oid)) { const [wx, wz] = G.vmW((a.x + ox) / 2, (a.z + oz) / 2); G.sfx('body', Math.min(1.3, vc / 4), new G.THREE.Vector3(wx, 1, wz)); }   // 兩個 AI 撞在一起：只出一次聲；真人被撞的聲音由真人那邊出
       }
     }
+    // 12-25 使用者「人穿過網子」：上面被人推開是在擋網子之後才算，會被推到網子上甚至過網 → 最後再擋一次（救標誌桿外側的球從柱子外面繞，不擋）
+    if (a.ext) { const q = netGate(gx, gz, a.x, a.z, [[0, -5.5, 0, 5.5]], gx * sd > 0 ? 0.35 : 0.5); if (q) [a.x, a.z] = q; }   /* 自己這邊 0.35、在對面 0.5：再近的話下一步 vmExtClamp 會把他一次搬到柱子外面 */ else a.x = sd * Math.max(a.x * sd, 0.35);
     if (a.y > 0 || a.vy > 0) { a.vy -= G.JUMP_G * (a.vy < 0 && G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1) * dt; a.y += a.vy * dt;   /* 企聯中間手：下降比較慢＝滯空久 */ if (a.y <= 0) { a.y = 0; a.vy = 0; } }
     { const want = a.blk && a.y > 0.05 ? a.blk.bsZ || 0 : 0, d = want - (a.bs || 0); a.bs = (a.bs || 0) + G.clamp(d, -1.6 * dt, 1.6 * dt); }   // 攔網雙手往左右移（跟你一樣有速度上限）
   }

@@ -107,7 +107,8 @@
   function peekShow() {   // 比賽中聊天框沒開：最近 3 則在角落顯示 6 秒，不擋點擊
     if (!peek) return;
     peek.replaceChildren(...box.room.slice(-3).map(m => { const p = document.createElement('p'); const b = document.createElement('b'); b.textContent = m.mine ? '你' : m.name; p.append(b, document.createTextNode(m.text)); return p; }));
-    peek.hidden = false; clearTimeout(peekT); peekT = setTimeout(() => { peek.hidden = true; }, 6000);
+    const off = () => { if (document.body.classList.contains('rp-on')) peekT = setTimeout(off, 3000); else peek.hidden = true; };   // 12-25 播回放時先藏著，播完再留幾秒
+    peek.hidden = false; clearTimeout(peekT); peekT = setTimeout(off, 6000);
   }
   function send() {
     fixCh();

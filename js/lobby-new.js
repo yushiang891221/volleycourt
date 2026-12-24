@@ -4,7 +4,7 @@
 //   #messages／#chat／#players 直接搬進新的框。樣式 css/lobby-new.css；十五個功能介面的共用樣子 css/lobby-kit.css＋js/lobby-kit.js。
 import './profanity.js';   // 要比 lobby.js、settings.js 先載
 import { myLookCode, aiLook, readWornJersey, readBasicKit, wornForNet } from './appearance.js';
-import { decodeLook } from './avatar-toy.js';
+import { decodeLook, EQUIP } from './avatar-toy.js';
 import * as P from './progress.js';
 import { devIcon, devKind } from './device-icon.js';
 import { installParty } from './lobby-party.js';
@@ -13,6 +13,8 @@ import './login-week.js';
 import './lobby-news.js?v=1218';
 import { svg, jersey, STICKERS } from './lobby-art.js';
 import { shut, shutAll } from './lobby-kit.js';
+import { SHOP, shopOpen } from './shop-own.js';
+import { TEST_SITE } from './ball-look.js';
 
 const $ = id => document.getElementById(id), de = document.documentElement;
 const read = (k, f) => { try { return localStorage.getItem(k) || f; } catch { return f; } };
@@ -235,15 +237,18 @@ me.dataset.g = 'profile'; me.onclick = flip(me, '#profile-panel', () => $('profi
 
 // ── 右上：任務第一顆，其他有紅點的往前排；＋選單 ─────────────────────
 const seenStory = () => read('po.seen.story', '') === '1';
+// 商店：資料庫開好了（supabase/087）、這一版也畫得出商品才出現；測試站先給看，買是假裝的
+const shopOn = () => (TEST_SITE || shopOpen()) && Object.values(SHOP).some(x => EQUIP[x.slot].items[x.n]);
 const T = [
   ['task', '任務', 'login-week-open', b => !!b && !b.querySelector('.lw7-dot')?.hidden],
+  ['shop', '商店', '', () => false],
   ['mail', '郵件', 'mail-open', () => !$('mail-unread-badge')?.hidden],
   ['fr', '好友', 'friends-open', () => !$('friends-badge')?.hidden],
   ['news', '公告', 'news-open', b => b?.classList.contains('news-has-unread')],
   ['set', '設定', 'system-settings', () => false],
 ].map(([k, name, id, dot], i) => {
-  const b = btn('l2-ic'); b.dataset.l2 = k; b.dataset.g = { task: 'missions', mail: 'mail', fr: 'friends', news: 'news', set: 'settings' }[k]; b.innerHTML = svg(k); b.append(mk('span', '', name), mk('i', 'l2-dot')); b.lastChild.hidden = true;
-  const f = flip(b, { task: '#login-week', mail: '#system-mail', fr: '#friends-panel', news: '#lobby-news', set: '.vb-settings' }[k], () => $(id)?.click()); b.onclick = () => { closeMenu(); f(); }; return { b, id, i, dot };
+  const b = btn('l2-ic'); b.dataset.l2 = k; b.dataset.g = { task: 'missions', shop: 'shop', mail: 'mail', fr: 'friends', news: 'news', set: 'settings' }[k]; b.innerHTML = svg(k); b.append(mk('span', '', name), mk('i', 'l2-dot')); b.lastChild.hidden = true;
+  const f = flip(b, { task: '#login-week', shop: '#shop-panel', mail: '#system-mail', fr: '#friends-panel', news: '#lobby-news', set: '.vb-settings' }[k], () => (k === 'shop' ? import('./shop.js').then(m => m.openShop()).catch(() => toast('商店打不開，請稍後再試')) : $(id)?.click())); b.onclick = () => { closeMenu(); f(); }; return { b, id, i, dot };
 });
 const more = btn('l2-ic'); more.innerHTML = svg('more'); more.append(mk('span', '', '選單'), mk('i', 'l2-dot')); more.lastChild.hidden = true; more.setAttribute('aria-expanded', 'false');
 top.append(...T.map(t => t.b), more);
@@ -263,7 +268,7 @@ document.addEventListener('pointerdown', e => {
 }, true);
 let shownOrder = '';
 function dots() {   // 只更新紅點，不換位置（看著的時候不要跳）
-  for (const t of T) { const el = $(t.id); const lk = locked(t.b.dataset.g); t.b.hidden = !lk && t.id === 'login-week-open' && (!el || el.hidden); t.b.querySelector('.l2-dot').hidden = lk || !t.dot(el); }
+  for (const t of T) { const el = $(t.id); const lk = locked(t.b.dataset.g); t.b.hidden = t.b.dataset.l2 === 'shop' ? !shopOn() : !lk && t.id === 'login-week-open' && (!el || el.hidden); t.b.querySelector('.l2-dot').hidden = lk || !t.dot(el); }
   aboutDot.hidden = seenStory(); more.lastChild.hidden = aboutDot.hidden;
 }
 function sortTop() {   // 回到大廳（進來、關掉介面、切回分頁）才重排
@@ -275,7 +280,7 @@ function sortTop() {   // 回到大廳（進來、關掉介面、切回分頁）
   for (const id of ['mail-open', 'friends-open', 'news-open']) if ($(id)) o.observe($(id), opt);
   const w = new MutationObserver(() => { const b = $('login-week-open'); if (b) { w.disconnect(); o.observe(b, opt); sortTop(); } }); w.observe(document.body, { childList: true });
 }
-document.addEventListener('close', e => { if (e.target.tagName !== 'DIALOG') return; if (!document.querySelector('dialog[open]')) sortTop();   /* 換到另一個介面時不重排，全部關掉才排 */ if (e.target.id === 'equip-panel') { drawMe(); drawParty(); drawJersey(); } }, true);
+document.addEventListener('close', e => { if (e.target.tagName !== 'DIALOG') return; if (!document.querySelector('dialog[open]')) sortTop();   /* 換到另一個介面時不重排，全部關掉才排 */ if (e.target.id === 'equip-panel' || e.target.id === 'shop-panel') { drawMe(); drawParty(); drawJersey(); } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) sortTop(); });
 
 // ── 隊伍畫面的卡：自己＋隊友＋空位 ──────────────────────────────
@@ -452,6 +457,7 @@ if (guest()) drawGuest(); addEventListener('vb-guest', drawGuest);
 addEventListener('vb-settings-change', () => { drawMe(); drawParty(); });
 addEventListener('vb-look-change', () => { drawParty(); drawJersey(); });
 addEventListener('vb-progress-change', () => { drawMe(); drawParty(); });
+addEventListener('vb-shop-own', dots);
 function entered() {
   if (guest()) { sortTop(); return; }   // 訪客不讀帳號資料
   drawMe(); drawParty(); P.loadProgress({ fresh: 5 * 60e3 }).then(drawMe, none); sortTop(); pullTeam(true);

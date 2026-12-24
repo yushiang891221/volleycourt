@@ -250,7 +250,7 @@ function itSmokeWall(f) {
     const l = new THREE.Mesh(IT2_PUFF, line); l.scale.setScalar(1.05); m.add(l);
     m.scale.setScalar(0.01); g.add(m); puffs.push({ m, r, y, d: Math.abs(lz - z0) / 9.4 * 0.5 + row * 0.04, ph: Math.random() * 6.28, v: new THREE.Vector3() });
   }
-  scene.add(g); IT2.smoke = { g, mats: [...mats, line], puffs, t0: performance.now(), broke: 0 }; IT2.ballLx = null;
+  scene.add(g); IT2.smoke = { g, mats: [...mats, line], puffs, t0: performance.now(), broke: 0, lx: cx }; IT2.ballLx = null;
   itPoof(f.T, '#FFFFFF', 8, 0.35, 2, 0.6); itSfx('smoke', f.T);
 }
 function itSmokeGone(now) { const s = IT2.smoke; if (!s) return; scene.remove(s.g); s.mats.forEach((m) => m.dispose()); IT2.smoke = null; }

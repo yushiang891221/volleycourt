@@ -149,7 +149,7 @@ gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings
 gtao.blendIntensity = 0.9;
 { // 墨線本來就不進 AO；玻璃這種不寫深度的透明面也拿掉，不然玻璃後面會多出一圈暗邊
   const ov = gtao.overrideVisibility.bind(gtao);
-  gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };
+  gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isSprite || o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };   /* 12-25 使用者「會看到球上面有一片」「跟著球移動」：球的光圈是平面貼圖（Sprite），這裡漏了它 → 被當成一塊斜的板子，算出一片暗影切過球（實測：關光圈或關角落陰影，那一片就不見） */
 }
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(gtao);
@@ -207,11 +207,22 @@ function liveHandBalls() {
 function vbDirect() { return PHONE_DIRECT && !gtao.enabled && !lensPass.enabled; }
 function vbWarmRT() { return vbDirect() ? null : composer.readBuffer; }   // 預先準備材質要照真正的畫法（畫到螢幕和畫到暫存畫面是兩種畫法）
 function vbDraw() {
-  if (!vbDirect()) { const h0 = phoneLightOn(); try { composer.render(); } finally { phoneLightOff(h0); } return; }
+  if (!vbDirect()) {
+    /* 12-25 角落陰影比賽中是關的，打完回到房間又打開 → 這時做的精華影片才看得到球上那一片（原因在上面 overrideVisibility）；背景牆邊的陰影也會蓋到半透明的光尾上 → 回放一律不算，跟比賽中一樣 */
+    const h0 = phoneLightOn(), ao = gtao.enabled; if (RP.on) gtao.enabled = false;
+    try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } vbDrawHud(); return;
+  }
   const ex = renderer.toneMappingExposure, dim = typeof funDimPass !== 'undefined' && funDimPass.enabled ? funDimPass.uniforms.k.value : 1;
   renderer.toneMappingExposure = ex * dim; renderer.setRenderTarget(null);
   const h0 = phoneLightOn();
   try { renderer.render(scene, camera); } finally { renderer.toneMappingExposure = ex; phoneLightOff(h0); }
+  vbDrawHud();
+}
+// 下載精華影片時左上角的字：最後直接疊在畫面上（09-replay.js hlHud）
+function vbDrawHud() {
+  if (!RP.on || !RP.hudS) return;
+  const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null);
+  try { renderer.render(RP.hudS, RP.hudC); } finally { renderer.autoClear = ac; }
 }
 // 手機拿掉補光：畫的那一下天空光加亮補光的量，畫完放回（地圖程式照樣設自己的天空光、補光亮度）
 function phoneLightOn() { if (!PHONE_LIGHT) return -1; const h0 = hemi.intensity; fill.visible = false; hemi.intensity = h0 + fill.intensity; return h0; }
@@ -321,13 +332,13 @@ function testDock(el) {
 //   放在「特效」鍵下面。只影響手機／平板畫面（電腦不下載減面工具）
 //   12-17 使用者用「全部」打 AI 局：「fps 有穩定在 37~45 左右、偶爾可以到 55」「這版檢查了沒問題的話可以先上」→ 正式站手機、平板預設「全部」；測試站預設也改「全部」
 (function lodToggleInit() {
-  let test = false, v = 3;   // 12-24 使用者選「先上測試站」：測試站預設第四段「更少」；正式站等他看過再換
+  let test = false, v = 3;   // 12-24 使用者選「先上測試站」：預設第四段「更少」；12-25 他說可以 → 正式站也是
   try {
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('lod') ?? localStorage.getItem('vbLod4'); if (/^[0-3]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
   if (!(PHONE_VIEW || BIG_TOUCH)) return;
-  if (!test) { setRealLod(2); return; }
+  if (!test) { setRealLod(3); return; }   // 12-25 使用者說可以上正式站
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   setRealLod(v);
   const make = () => {

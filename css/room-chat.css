@@ -42,6 +42,8 @@
 /* 12-16 自訂房比賽中：聊天框沒開時，新訊息在左下顯示 6 秒（js/room-chat.js peekShow），不擋點擊 */
 .walk-ui > .rc-peek { position:absolute; left:16px; bottom:96px; max-width:min(380px, 42vw); z-index:29; pointer-events:none; display:flex; flex-direction:column; gap:3px; font:13px/1.45 'Noto Sans TC', sans-serif; color:#FFF4DF; }
 .walk-ui > .rc-peek[hidden] { display:none; }
+/* 12-25 播回放、做精華影片時：名牌、聊天泡泡、聊天字、聊天鈕都先藏起來（src/gym/game/09-replay.js rpCover） */
+body.rp-on .label-layer, body.rp-on .rc-peek, body.rp-on .room-chat, body.rp-on .rc-fab { visibility:hidden !important; }
 .rc-peek p { margin:0; padding:3px 9px; border-radius:6px; background:rgba(11,27,58,.72); overflow-wrap:anywhere; align-self:flex-start; }
 .rc-peek b { margin-right:6px; color:#FFB81C; font-weight:800; }
 @media (pointer:coarse) { .walk-ui > .rc-peek { left:50%; bottom:auto; top:max(54px, calc(env(safe-area-inset-top, 0px) + 50px)); transform:translateX(-50%); max-width:52vw; font-size:12px; align-items:center; } .rc-peek p { align-self:center; } }
