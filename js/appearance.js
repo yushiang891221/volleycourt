@@ -89,11 +89,15 @@ export function wearMyJersey(i) {   // i＝-1 脫掉自己的
   if (v.wear >= 0) { saveTeamJersey(null, false); setLookTop(CUT_TOP[decodeJersey(v.list[v.wear]).cut]); }
   saveMyJerseys(v);
 }
-// 基本球衣（短袖、長袖、短版、無袖；照預設隊服顏色）：脫掉球隊球衣和自己的，角色換成這種袖子
-export const BASIC_JERSEYS = CUTS.map((name, i) => ({ name: `基本球衣・${name}`, top: CUT_TOP[i] }));
+// 基本球衣（短袖、長袖、短版、無袖）：脫掉球隊球衣和自己的，角色換成這種袖子。12-24 多了藍白的（八套造型用到）
+//   顏色只管大廳、組隊、裝備畫面看到的；比賽一律照隊伍（隊友才分得出來），所以 readWornJersey 不含基本球衣，大廳用 lobbyKit
+export const BASIC_JERSEYS = ['orange', 'blue'].flatMap((kit) => CUTS.map((name, i) => ({ name: `${kit === 'blue' ? '藍白球衣' : '基本球衣'}・${name}`, top: CUT_TOP[i], kit })));
+export const BASIC_KIT_KEY = 'vb.basicKit';
+export function readBasicKit() { try { return localStorage.getItem(BASIC_KIT_KEY) === 'blue' ? 'blue' : 'orange'; } catch { return 'orange'; } }
+export const lobbyKit = () => readWornJersey() || readBasicKit();
 export function wearBasicJersey(i) {
   saveTeamJersey(null, false); takeOffTee(); setLookTop(BASIC_JERSEYS[i].top);
-  try { localStorage.removeItem(TEAM_WEAR_KEY); } catch {}
+  try { localStorage.removeItem(TEAM_WEAR_KEY); if (BASIC_JERSEYS[i].kit === 'blue') localStorage.setItem(BASIC_KIT_KEY, 'blue'); else localStorage.removeItem(BASIC_KIT_KEY); } catch {}
   try { dispatchEvent(new Event('vb-look-change')); } catch {}
 }
 // 袖型存在外觀裡（比賽穿隊服時也用這種袖子；外觀會同步到帳號）
@@ -116,10 +120,11 @@ export function readWornJersey() {
   const t = readTee();
   return t >= 0 ? { tee: t } : null;
 }
-// 12-11 送給別人看的球衣（大廳隊友）：個人／球隊球衣送代碼字串、限量 T 恤送 { tee }、沒穿送 0
-export function wornForNet() { const w = readWornJersey(); return w ? (w.design || w) : 0; }
+// 12-11 送給別人看的球衣（大廳隊友）：個人／球隊球衣送代碼字串、限量 T 恤送 { tee }、藍白基本球衣送 'blue'（舊網頁看不懂就畫橘色）、沒穿送 0
+export function wornForNet() { const w = readWornJersey(); return w ? (w.design || w) : readBasicKit() === 'blue' ? 'blue' : 0; }
 // 別人送來的球衣：照對方穿的畫（不管自己有沒有那件），格式不對才當沒穿
 export function wornFromNet(j) {
+  if (j === 'blue') return j;
   if (typeof j === 'string') return decodeJersey(j) ? { design: j } : null;
   return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } : null;
 }

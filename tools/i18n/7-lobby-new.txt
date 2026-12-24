@@ -92,3 +92,19 @@ T 換頁 | T: next page | Tで次へ
 玩 {n} 場娛樂模式 | Play {0} fun-mode matches | お楽しみモード{0}試合
 跟真人玩家對戰 {n} 場 | Play {0} matches vs people | 人と{0}試合対戦
 觀戰 | Watch | 観戦
+## 整套造型
+整套 | Sets | セット
+清爽 | Fresh | さわやか
+街頭 | Street | ストリート
+熱血 | Fiery | 熱血
+冷靜 | Cool | クール
+清新 | Breezy | ナチュラル
+甜美 | Sweet | スイート
+帥氣 | Sharp | かっこいい
+活力 | Lively | 元気
+之前的 {n} | Earlier {0} | 前の姿 {0}
+造型存到帳號失敗，稍後會再同步。 | Couldn't save your look. We'll sync it again later. | 見た目を保存できませんでした。あとでもう一度同期します。
+藍白球衣・短袖 | Blue & white, short sleeve | 青白・半袖
+藍白球衣・長袖 | Blue & white, long sleeve | 青白・長袖
+藍白球衣・短版 | Blue & white, cropped | 青白・ショート丈
+藍白球衣・無袖 | Blue & white, sleeveless | 青白・ノースリーブ

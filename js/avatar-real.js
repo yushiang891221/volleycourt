@@ -67,7 +67,7 @@ function faceBits(r) {
   const list = []; r.traverse((o) => { if (o.isMesh && FACE_TINY.has(o.userData.kind)) list.push(o); });
   RC_FACE.set(r, { n: rcN, list }); return list;
 }
-export function realCull(cam, h = 0, lodOk = false) {
+export function realCull(cam, h = 0, lodOk = false, ball = null) {
   RC_HID.length = 0; if (!cam) return;
   const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
@@ -81,7 +81,7 @@ export function realCull(cam, h = 0, lodOk = false) {
     if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); continue; }
     const d = Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz);
     if (d > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
-    if (LOD.mode && LOD.lib && lodOk) lodApply(r, d);
+    if (LOD.mode && LOD.lib && lodOk) lodApply(r, d, !!ball && Math.hypot(e[12] - ball.x, e[14] - ball.z) < 2.5);
   }
   if (LOD.mode && lodOk) lodStep();
 }
@@ -90,6 +90,7 @@ export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.
 //   用 meshoptimizer 把三角形合併成比較少的一份（只換三角形清單，點的順序、骨架、貼圖、布料都共用原本的，動作完全一樣）。
 //   遠處（11 m 以外）用「少」那份（約剩 3 成），選「全部」時近處的人和自己也用「微」那份（約剩 6 成5）；
 //   只在畫 3D 那一下換上去、畫完馬上換回完整版（重播、分享圖、大廳、捏臉都還是完整版）。只在手機／平板（realCull 那條路），電腦不動。
+//   12-24 使用者選「先上測試站」：第四段「更少」＝5.5 m 外就用「少」、11.5 m 外用「更少」（約剩 1 成2）；球旁邊 2.5 m 內的人照「全部」那樣畫，碰球那一下不會換模型
 //   減面工具（約 33 KB）第一次開「遠處／全部」才下載；每格最多算一份，算好之前照用完整版
 const LOD = { mode: 0, lib: null, loading: false, swap: [], cache: new WeakMap(), queue: [], lv: new WeakMap() };
 export function setRealLod(mode) {
@@ -108,7 +109,7 @@ function lodParts(r) {
 const LOD_GEO = new WeakMap();
 function lodGeo(geo, lv) {
   const c = LOD_GEO.get(geo);
-  if (c && c.ix === geo.index && c.ver === geo.index.version) return c.g[lv] || null;
+  if (c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3)) return c.g[lv] || null;
   if (!LOD.queue.includes(geo)) LOD.queue.push(geo); return null;
 }
 function lodPos(attr) {
@@ -118,8 +119,8 @@ function lodPos(attr) {
 function lodBuild(geo) {
   const S = LOD.lib, ix = geo.index, src = new Uint32Array(ix.count);
   for (let i = 0; i < ix.count; i++) src[i] = ix.getX(i);
-  const pos = lodPos(geo.attributes.position), g = [null, null, null];
-  [[1, 0.65, 0.004], [2, 0.3, 0.02]].forEach(([lv, keep, err]) => {
+  const pos = lodPos(geo.attributes.position), g = LOD.mode === 3 ? [null, null, null, null] : [null, null, null];
+  [[1, 0.65, 0.004], [2, 0.3, 0.02], ...(LOD.mode === 3 ? [[3, 0.12, 0.05]] : [])].forEach(([lv, keep, err]) => {
     const [out] = S.simplify(src, pos, 3, Math.floor(src.length * keep / 3) * 3, err, ['LockBorder', 'Sparse']);
     if (out.length < src.length * 0.9) {   // 省不到 1 成就不用（照用原本的）
       const ng = new THREE.BufferGeometry();
@@ -129,18 +130,20 @@ function lodBuild(geo) {
       g[lv] = ng;
     }
   });
-  const old = LOD_GEO.get(geo); if (old) for (const x of old.g) x?.dispose();
+  if (g.length > 3 && !g[3]) g[3] = g[2];   // 沒辦法再少：退回「少」那份
+  const old = LOD_GEO.get(geo); if (old) for (const x of new Set(old.g)) x?.dispose();
   LOD_GEO.set(geo, { ix, ver: ix.version, g });
 }
 function lodStep() {
   if (!LOD.lib || !LOD.queue.length) return;
   const t0 = performance.now();
-  while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null] }); console.warn('[簡化]', e); } }
+  while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
-function lodApply(r, d) {
-  const prev = LOD.lv.get(r) || 0, far = prev === 2 ? d > 10.5 : d > 11.5;   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
-  const lv = far ? 2 : LOD.mode === 2 ? 1 : 0; LOD.lv.set(r, lv); if (!lv) return;
+function lodApply(r, d, nearBall) {
+  const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
+  const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
+  const lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; LOD.lv.set(r, lv); if (!lv) return;
   for (const m of lodParts(r)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
 }
 
@@ -1221,22 +1224,24 @@ function addBand(gf, groups, Df, color) {
   if (!geo) {
     const sb = Df.skinBox, Hs = sb.max.y - sb.min.y, iris = Df.face.find(f => f.kind === 'iris'); let ey = sb.min.y + Hs * 0.42;
     if (iris) { const p = iris.geo.attributes.position; let s = 0; for (let k = 0; k < p.count; k++) s += p.getY(k); ey = s / p.count; }
-    const yF = ey + Hs * 0.19, tilt = Hs * 0.2, hw = Hs * 0.068, NA = 72, BIN = Array.from({ length: NA }, () => []), CAP = new Float32Array(NA), inv = gf.matrix.clone().invert(), v = V(0, 0, 0), pts = [];
+    const yF = ey + Hs * 0.19, tilt = Hs * 0.12, hw = Hs * 0.062, NA = 72, TOP = Array.from({ length: NA }, () => []), BIN = Array.from({ length: NA }, () => []), CAP = new Float32Array(NA), inv = gf.matrix.clone().invert(), v = V(0, 0, 0), pts = [];
     for (const g of groups) { const M = inv.clone().multiply(g.matrix); for (const o of g.children) { if (!o.isMesh || o.userData.of || o.userData.tail || !(o.userData.hair || o.userData.kind === 'skin')) continue; const p = o.geometry.attributes.position, ix = o.geometry.index; const use = new Uint8Array(p.count); if (ix) for (const k of ix.array) use[k] = 1; else use.fill(1); for (let k = 0; k < p.count; k++) if (use[k]) { v.fromBufferAttribute(p, k).applyMatrix4(M); pts.push(v.x, v.y, v.z, o.userData.cap || o.userData.kind === 'skin' ? 1 : 0); } } }
     let z0 = 1e9, z1 = -1e9; for (let k = 0; k < pts.length; k += 4) if (Math.abs(pts[k + 1] - yF - tilt * 0.5) < tilt) { z0 = Math.min(z0, pts[k + 2]); z1 = Math.max(z1, pts[k + 2]); }
     const cz = (z0 + z1) / 2, yAt = (a) => yF + tilt * (1 - Math.cos(a)) / 2;   // a＝0 前面（-Z）、π 後面
     for (let k = 0; k < pts.length; k += 4) {
-      const x = pts[k], z = pts[k + 2] - cz, a = Math.atan2(x, -z), y = pts[k + 1]; if (Math.abs(y - yAt(a)) > hw * 1.4) continue;
-      const bi = ((Math.round(a / (Math.PI * 2) * NA) % NA) + NA) % NA, rr = Math.hypot(x, z); BIN[bi].push(rr); if (pts[k + 3] && rr > CAP[bi]) CAP[bi] = rr;
+      const x = pts[k], z = pts[k + 2] - cz, a = Math.atan2(x, -z), y = pts[k + 1], dy = y - yAt(a), bi = ((Math.round(a / (Math.PI * 2) * NA) % NA) + NA) % NA, rr = Math.hypot(x, z); if (dy > hw * 0.5 && dy < hw * 2) TOP[bi].push(rr); if (Math.abs(dy) > hw * 1.4) continue;
+      BIN[bi].push(rr); if (pts[k + 3] && rr > CAP[bi]) CAP[bi] = rr;
     }
     const R0 = BIN.map(b => { if (!b.length) return 0; b.sort((p, q) => p - q); return b[Math.floor(b.length * 0.95)]; }).map((r, i) => (CAP[i] ? Math.min(r, CAP[i] + Hs * 0.09) : r));   // 頭皮（或臉皮）外面最多 9%：臉旁邊垂下來的髮絲不會把頭帶撐開   // 每個角度取九成五的頭髮在裡面那個半徑：翹出來的少數幾撮不算（會蓋在頭帶外面）
     for (let it = 0; it < 2; it++) for (let i = 0; i < NA; i++) if (!R0[i]) R0[i] = R0[(i + 1) % NA] || R0[(i + NA - 1) % NA];
     const RS = [...R0].map((r, i) => Math.max(r, R0[(i + 1) % NA] * 0.98, R0[(i + NA - 1) % NA] * 0.98));
     const RR = RS.map((r, i) => (RS[(i + NA - 1) % NA] + 2 * r + RS[(i + 1) % NA]) / 4 + Hs * 0.006);
+    // 12-24 使用者看照片：後面翹出來像一圈硬環 → 上緣照上面那段頭髮收進去（頭髮往上本來就變窄），貼著頭
+    const U0 = TOP.map((b, i) => { if (!b.length) return RR[i]; b.sort((p, q) => p - q); return Math.max(RR[i] - hw * 0.9, Math.min(RR[i], b[Math.floor(b.length * 0.9)] + Hs * 0.006)); }), RU = U0.map((r, i) => (U0[(i + NA - 1) % NA] + 2 * r + U0[(i + 1) % NA]) / 4);
     const P = [], N = [], UV = [], IX = [], rows = [[-1, 0], [-0.55, 0.7], [0, 1], [0.55, 0.7], [1, 0]];
     for (let i = 0; i <= NA; i++) {
       const a = i / NA * Math.PI * 2, r = RR[i % NA], s = Math.sin(a), c = -Math.cos(a), y0 = yAt(a);
-      for (const [t, b] of rows) { const rr = r + b * Hs * 0.012; P.push(s * rr, y0 + t * hw, cz + c * rr); N.push(s, t * 0.6, c); UV.push(i / NA, (t + 1) / 2); }
+      for (const [t, b] of rows) { const rr = r + (RU[i % NA] - r) * Math.max(0, t) + b * Hs * 0.012; P.push(s * rr, y0 + t * hw, cz + c * rr); N.push(s, t * 0.6, c); UV.push(i / NA, (t + 1) / 2); }
     }
     const NR = rows.length; for (let i = 0; i < NA; i++) for (let j = 0; j < NR - 1; j++) { const a = i * NR + j, b = a + NR; IX.push(a, a + 1, b, b, a + 1, b + 1); }
     geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(IX); geo.computeVertexNormals();
@@ -1295,13 +1300,16 @@ function headAcc(L, Df, gf) {
   const eyeD = Le.distanceTo(Re), ey = (Le.y + Re.y) / 2;
   if (eq.glasses) {
     let hw = 0; { const a = skin.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - ey) < 0.015 && v.z < Le.z + 0.12) hw = Math.max(hw, Math.abs(v.x)); } if (!hw) hw = Math.abs(Le.x) * 1.7; }
-    const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.05 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
-    const frameM = accM(kind === 2 ? 0xD4A940 : 0x1C1C20), lensM = new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
+    const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.07 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
+    const frameM = accM(kind === 2 ? 0xB98A2E : 0x1C1C20), lensM = new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
     const sx = kind === 3 ? 1.15 : 1.05, sy = kind === 3 ? 0.72 : 0.8;
+    // 鏡腳（12-24 使用者看照片：戳到耳朵外面）：停在耳朵前緣裡面一點，寬度貼著那裡的頭側，不照整顆頭最寬的地方
+    const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), yA = ey + r * 0.2; let az = z + hw * 1.3, ax0 = hw * 1.02;
+    if (ear) { const a = skin.geo.attributes.position, ef = ear.z - ear.d / 2; let sw = 0; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - yA) < 0.014 && v.z > ef - 0.03 && v.z < ef - 0.004) sw = Math.max(sw, Math.abs(v.x)); } if (sw) { ax0 = sw + th * 0.9; az = ef + ear.d * 0.12; } }
     for (const c of [Le, Re]) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r, th, 8, 32), frameM); ring.scale.set(sx, sy, 1); ring.position.set(c.x, c.y, z); g.add(ring);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 32), lensM); lens.scale.set(sx, sy, 1); lens.position.set(c.x, c.y, z); lens.renderOrder = 20; g.add(lens);
-      const s = Math.sign(c.x), ox = c.x + s * r * sx, ax = s * hw * 1.02, az = z + hw * 1.3, ln = Math.hypot(ax - ox, az - z);
+      const s = Math.sign(c.x), ox = c.x + s * r * sx, ax = s * ax0, ln = Math.hypot(ax - ox, az - z);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(th * 1.4, th * 1.6, ln), frameM); arm.position.set((ox + ax) / 2, c.y + r * 0.2, (z + az) / 2); arm.rotation.y = Math.atan2(ax - ox, az - z); g.add(arm);
     }
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
@@ -1394,14 +1402,18 @@ let HAT_CROWN = null, HAT_BRIM = null;
 function hatGeos() {
   if (HAT_CROWN) return;
   const build = (nu, nv, f, closed) => { const pos = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-  HAT_CROWN = build(48, 18, (u, v) => {
-    const a = u * Math.PI * 2; if (v < 0.12) return [Math.sin(a), -HAT_LIP * (1 - v / 0.12), -Math.cos(a)];
-    const t = (v - 0.12) / 0.88 * Math.PI / 2, r = Math.cos(t) ** (2 / HAT_P), y = Math.sin(t) ** (2 / HAT_P); return [Math.sin(a) * r, y, -Math.cos(a) * r];
+  // 12-24 使用者看照片：太光滑像安全帽 → 六片布的縫線（細溝）、帽頂小圓扣、帽緣一圈壓線；三角形差不多，還是一次畫完
+  const SEAM = [0, 0.035, 0.18, 0.34, 0.5, 0.66, 0.82, 0.965];
+  HAT_CROWN = build(48, 20, (u, v) => {
+    const q = Math.round(u * 48), a = (Math.floor(q / 8) + SEAM[q % 8]) / 6 * Math.PI * 2, j = Math.round(v * 20), sm = q % 8 ? 1 : 0.975;
+    if (j < 3) { const k = j === 1 ? 0.985 : 1; return [Math.sin(a) * k, -HAT_LIP * (1 - j / 2.2), -Math.cos(a) * k]; }
+    if (j > 17) { const [r, y] = [[0.085, 0.985], [0.075, 1.045], [0, 1.06]][j - 18]; return [Math.sin(a) * r, y, -Math.cos(a) * r]; }
+    const t = (j - 2) / 15.6 * Math.PI / 2, r = Math.cos(t) ** (2 / HAT_P) * sm, y = Math.sin(t) ** (2 / HAT_P); return [Math.sin(a) * r, y * (sm < 1 ? 0.99 : 1), -Math.cos(a) * r];
   });
   // 帽簷：從帽緣（半徑 0.98）往前伸，兩邊收掉、微微往下彎；上下兩面＋前緣一圈
   HAT_BRIM = build(32, 10, (u, v) => {
-    const a = (u * 2 - 1) * 1.2, e = 0.62 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.75, k = v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45, dn = v < 0.5 ? 0 : 0.045, d = k * e;
-    return [Math.sin(a) * (0.985 + d * 0.45), -HAT_LIP * 0.35 - dn - d * 0.2 - 0.16 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d];
+    const a = (u * 2 - 1) * 1.2, e = 0.6 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.75, k = v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45, dn = v < 0.5 ? 0 : 0.03, d = k * e;
+    return [Math.sin(a) * (0.985 + d * 0.45), -HAT_LIP * 0.35 - dn - d * 0.22 - 0.42 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d];
   });
 }
 function addHat(g, D, color) {
@@ -1614,6 +1626,8 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   return R;
 }
 export function disposeReal(R) { if (R) R.dead = true; }
+// 12-24 縮圖、預覽用完的人：從「畫面外不畫」「描邊」兩份名單拿掉（那兩份只有比賽中會整理，大廳會越積越多）
+export function dropPlayer(av) { if (!av) return; disposeReal(av.real); if (av.real) RC_ALL.delete(av.real.root); av.g.traverse((o) => { OL_ALL.delete(o); }); }
 
 // ---------- 每格：跟著公仔骨架擺姿勢 ----------
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3N = new THREE.Vector3();

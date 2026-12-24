@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { uiIcon } from './ui-icons.js';
 import { preloadAvatars, KITS, PREVIEW_POSES, applyStaticPose, lookFromReal } from './avatar-toy.js';
-import { preloadReal, makePlayer, syncReal, realReadyOf } from './avatar-real.js';
+import { preloadReal, makePlayer, syncReal, realReadyOf, dropPlayer } from './avatar-real.js';
+import { trackUses } from './gl-safe.js';
 import { REAL_OPTIONS, REAL_DEFAULTS, encodeReal, decodeReal, faceList, hairList, eyeList, browList, normReal, randomReal } from './real-look.js';
 
 const CATS = [
@@ -130,15 +131,16 @@ function lights(scene, shadow) {
 
 // ---------- 格子縮圖：離屏畫一次，存成圖片（新角色的頭是另外載的，要等它好了才拍） ----------
 class Thumbs {   // 用主畫面的畫布畫縮圖（只開一個 3D 畫布），畫完複製到小圖；一張一張排隊畫
-  constructor(renderer) {
-    this.r = renderer; this.S = 192; this.c = document.createElement('canvas'); this.c.width = this.c.height = this.S; this.x = this.c.getContext('2d');
+  constructor(renderer, note) {
+    this.r = renderer; this.note = note; this.S = 192; this.c = document.createElement('canvas'); this.c.width = this.c.height = this.S; this.x = this.c.getContext('2d');
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#F4ECE1'); lights(this.scene, false); this.cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20); this.cache = new Map(); this.q = Promise.resolve();
   }
   shot(look, kit, shotKey, pose, bald) {   // bald＝不畫頭髮（眼型、眉型、臉上特徵的小圖，瀏海才不會擋住）
     const key = JSON.stringify([look, kit, shotKey, pose || '', bald ? 1 : 0]); if (this.cache.has(key)) return this.cache.get(key);
     const job = this.q.then(async () => {
+      if (this.dead) throw new Error('關掉了');
       const av = makePlayer(lookFromReal(look), kit); applyStaticPose(av, PREVIEW_POSES[pose || 'idle'], look.hand); this.scene.add(av.g);
-      syncReal(av); await realReadyOf(av); syncReal(av);
+      syncReal(av); await realReadyOf(av); if (this.dead) { dropPlayer(av); throw new Error('關掉了'); } syncReal(av);
       if (bald) av.g.traverse((o) => { if (o.userData.hair) o.visible = false; });
       const [p, t] = shotFor(shotKey, look.sex); this.cam.position.set(...p); this.cam.lookAt(...t);
       if (shotKey === 'eyes' || shotKey === 'head' || shotKey === 'mark') {   // 眼型、眉型：對準眼睛拍特寫；臉上特徵：對準鼻子拍整張臉；髮型：從斜側面拍整顆頭（看得到後面的馬尾）
@@ -153,11 +155,11 @@ class Thumbs {   // 用主畫面的畫布畫縮圖（只開一個 3D 畫布）�
       r.render(this.scene, this.cam);
       this.x.clearRect(0, 0, S, S); this.x.drawImage(r.domElement, 0, r.domElement.height - S, S, S, 0, 0, S, S);
       r.setScissorTest(false); if (small) r.setSize(sz.x, sz.y, false); r.setViewport(0, 0, sz.x, sz.y);
-      this.scene.remove(av.g); return this.c.toDataURL('image/png');
+      this.scene.remove(av.g); this.note(av.g); dropPlayer(av); return this.c.toDataURL('image/png');
     });
     this.q = job.catch(() => {}); this.cache.set(key, job); return job;
   }
-  dispose() {}
+  dispose() { this.dead = true; }
 }
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 const img = (url, cls = '') => { const i = document.createElement('img'); i.src = BLANK; if (cls) i.className = cls; url.then((u) => { i.src = u; }, () => {}); return i; };
@@ -195,7 +197,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
   const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(stage); resize();
-  const thumbs = new Thumbs(renderer);
+  const note = trackUses(THREE, renderer), thumbs = new Thumbs(renderer, note);
   // 所有主舞台鏡頭沿用拍照位置，以同一個裁切窗同步放大照片與 3D
   const photoCamera = new THREE.PerspectiveCamera(32, 16 / 9, 0.05, 60);
   photoCamera.position.set(...SHOTS.full[0]); photoCamera.lookAt(...SHOTS.full[1]); photoCamera.updateMatrixWorld();
@@ -203,7 +205,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
   let photoZoom = 1, focusY = 0.5;
 
   const rebuild = () => {
-    if (av) scene.remove(av.g);
+    if (av) { note(av.g); scene.remove(av.g); dropPlayer(av); }
     av = makePlayer(lookFromReal(L), kit); applyStaticPose(av, PREVIEW_POSES[CATS.find((c) => c.k === cat).pose || pose], L.hand);   /* 選慣用手時擺扣球的樣子 */
     av.g.traverse((o) => { if (o.isMesh && o.visible) o.castShadow = true; }); scene.add(av.g);
   };
@@ -298,6 +300,6 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
   })(last);
 
   window.__cc = { renderer, scene, camera, get av() { return av; }, get look() { return L; } };
-  function close() { alive = false; backgroundImage.onload = backgroundImage.onerror = null; shadowFloor.geometry.dispose(); shadowFloor.material.dispose(); ro.disconnect(); renderer.dispose(); thumbs.dispose(); root.remove(); }
+  function close() { alive = false; backgroundImage.onload = backgroundImage.onerror = null; shadowFloor.geometry.dispose(); shadowFloor.material.dispose(); ro.disconnect(); if (av) { note(av.g); dropPlayer(av); } thumbs.dispose(); renderer._forget(); renderer.dispose(); renderer.forceContextLoss(); root.remove(); delete window.__cc; }
   return close;
 }

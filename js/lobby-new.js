@@ -3,7 +3,7 @@
 //   跟其他程式的約定不變：window.PlayOneLobby（js/lobby-party.js、js/lobby.js 用）、原本的 *-open 按鈕（藏起來、由這裡代按）、
 //   #messages／#chat／#players 直接搬進新的框。樣式 css/lobby-new.css；十五個功能介面的共用樣子 css/lobby-kit.css＋js/lobby-kit.js。
 import './profanity.js';   // 要比 lobby.js、settings.js 先載
-import { myLookCode, aiLook, readWornJersey } from './appearance.js';
+import { myLookCode, aiLook, readWornJersey, readBasicKit, wornForNet } from './appearance.js';
 import { decodeLook } from './avatar-toy.js';
 import * as P from './progress.js';
 import { devIcon, devKind } from './device-icon.js';
@@ -211,7 +211,7 @@ openTeam.firstChild.innerHTML = STICKERS.team; openRank.firstChild.innerHTML = S
 async function drawJersey() {   // 貼紙用自己現在穿的顏色和號碼
   let c = { body: '#F07A3A', trim: '#101723', ink: '#101723' }, n = 10;
   try { n = decodeLook(myLookCode()).num ?? 10; } catch {}
-  try { const w = readWornJersey(); if (w?.design) { const J = await import('./jersey.js'), k = J.jerseyColors(J.decodeJersey(w.design)); c = { body: k.body, trim: k.trim, ink: k.ink }; } else if (w && w.tee != null) c = { body: '#24262c', trim: '#101114', ink: '#F4F1EA' }; } catch {}
+  try { const w = readWornJersey(); if (w?.design) { const J = await import('./jersey.js'), k = J.jerseyColors(J.decodeJersey(w.design)); c = { body: k.body, trim: k.trim, ink: k.ink }; } else if (w && w.tee != null) c = { body: '#24262c', trim: '#101114', ink: '#F4F1EA' }; else if (readBasicKit() === 'blue') c = { body: '#F3F5F8', trim: '#4F9FDB', ink: '#3A86C8' }; } catch {}
   openEquip.firstChild.innerHTML = jersey(c, n);
 }
 
@@ -342,7 +342,7 @@ function aiJoin(sec) {
 const BODIES = 'po.bodies.v1', PX = phone ? 340 : 480; let bodies = {}, bodyReady = false; const waiting = new Map(), WHO = '<svg viewBox="0 0 100 100"><path d="M50 14c12 0 19 9 19 21 0 9-4 17-10 21 0 5 3 7 10 9 14 4 21 12 21 35H10c0-23 7-31 21-35 7-2 10-4 10-9-6-4-10-12-10-21 0-12 7-21 19-21z"/></svg>';
 try { bodies = JSON.parse(localStorage.getItem(BODIES) || '{}') || {}; localStorage.removeItem('po.heads'); } catch { bodies = {}; }
 function body3(bd, look, tj, mine, bot) {
-  bd.innerHTML = WHO; if (!look || (bot && phone)) return; const key = look + '|' + JSON.stringify(mine ? readWornJersey() || 0 : tj || 0), put = src => { const im = new Image(); im.alt = ''; im.src = src; bd.replaceChildren(im); };
+  bd.innerHTML = WHO; if (!look || (bot && phone)) return; const key = look + '|' + JSON.stringify(mine ? wornForNet() : tj || 0), put = src => { const im = new Image(); im.alt = ''; im.src = src; bd.replaceChildren(im); };
   if (bodies[key]) return put(bodies[key]);
   waiting.set(bd, { key, look, tj, mine, put }); if (bodyReady) drawBodies();
 }

@@ -778,7 +778,6 @@ Google 帳號 | Google account | Googleアカウント
 對 | v | 対
 ## 捏臉選項
 臉型 {n} | Face {0} | 顔 {0}
-貓耳臉型 | Cat-ear face | ねこ耳の顔
 標準 | Standard | 標準
 方正臉 | Square | 四角
 少年臉 | Youthful | 少年
@@ -803,7 +802,6 @@ Google 帳號 | Google account | Googleアカウント
 溫婉眼 | Gentle | やさしい
 大眼睛 | Big | 大きい目
 簡約眼 | Simple | シンプル
-神秘眼 | Mysterious | ミステリアス
 貓咪眼 | Cat | ねこ目
 鳳眼 | Upturned | 切れ長
 下垂眼 | Droopy | たれ目
@@ -829,13 +827,10 @@ Google 帳號 | Google account | Googleアカウント
 俐落眉 | Clean | すっきり
 碎瀏海 | Choppy bangs | シャギー前髪
 短平頭 | Crew cut | 短髪
-層次短髮 | Layered short | レイヤーショート
 鮑伯 | Bob | ボブ
-蓬鬆短髮 | Fluffy short | ふんわりショート
 長髮側馬尾 | Long side tail | ロングのサイドテール
 齊瀏海長直髮 | Long, blunt bangs | 前髪ぱっつんロング
 雙馬尾（貓耳） | Twin tails (cat ears) | ツインテール（ねこ耳）
-短鮑伯 | Short bob | ショートボブ
 短髮（髮夾） | Short (hair clip) | ショート（ヘアピン）
 寸頭 | Buzz cut | 坊主
 自然瀏海 | Natural bangs | ナチュラル前髪
@@ -845,7 +840,6 @@ Google 帳號 | Google account | Googleアカウント
 旁分短髮 | Side part short | 横分けショート
 齊瀏海雙馬尾 | Twin tails, blunt bangs | ぱっつんツインテール
 旁分長直髮 | Side part long | 横分けロング
-旁分雙馬尾 | Side part twin tails | 横分けツインテール
 雙馬尾瀏海鮑伯 | Twin tail bob | ツインテールボブ
 旁分側馬尾 | Side part side tail | 横分けサイドテール
 低馬尾 | Low ponytail | 低めポニーテール

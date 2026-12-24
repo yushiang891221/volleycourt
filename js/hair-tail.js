@@ -314,11 +314,11 @@ function buildShort(kind, D) {
     for (const [r0, n, L0] of list) for (let i = 0; i < n; i++) {
       const phi = (i + (r0 * 7 % 1) + (r() - 0.5) * 0.4) / n * Math.PI * 2, H = hl(phi); if (r0 > H - 0.2) continue;
       const fw = frontW(phi), back = Math.cos(phi) < -0.2, d0 = dirAt(r0, phi), d1 = dirAt(r0 + 0.05, phi), tg = d1.clone().sub(d0).normalize();
-      const B = at(r0, phi, vol(r0, phi) - 0.002), L = L0 * S * (0.8 + r() * 0.35) * (back ? 0.85 : 1);
+      const B = at(r0, phi, vol(r0, phi) - 0.002), L = L0 * S * (0.72 + r() * 0.3) * (back ? 0.8 : 1);
       const dir = d0.clone().multiplyScalar(0.6).addScaledVector(tg, back ? 1.1 : 0.75).addScaledVector(UP, fw ? 0.55 : 0.25).normalize();
       const pts = []; for (let k = 0; k <= 5; k++) { const t = k / 5; pts.push(B.clone().addScaledVector(tg, L * 0.35 * Math.sin(t * Math.PI / 2) * (1 - t)).addScaledVector(dir, L * t).addScaledVector(d0, -0.006 * S * (1 - t) ** 2)); }
-      const w = (0.017 + 0.004 * r()) * S;
-      st.add(pts, (c) => c.clone().sub(C), (t) => w * Math.min(1, 0.55 + t * 3) * (1 - t) ** 1.1 + 0.0004 * S, (t) => 0.0075 * S * (1 - t) ** 1.1 + 0.0003 * S, 10, r());
+      const w = (0.024 + 0.005 * r()) * S;   // 12-24 使用者看照片：側面的刺太細像針 → 根部寬、厚一點，尖端收得慢
+      st.add(pts, (c) => c.clone().sub(C), (t) => w * Math.min(1, 0.6 + t * 3) * (1 - t) ** 0.8 + 0.0004 * S, (t) => 0.013 * S * (1 - t) ** 0.8 + 0.0003 * S, 10, r());
     }
   }
   // ---- 油頭：額頭髮際線往上梳、往後倒，前面高 ----

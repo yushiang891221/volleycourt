@@ -2558,7 +2558,7 @@ function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); /* 12-24 電腦也省；哪天又打開影子就不省（畫面外的人影子可能在畫面裡） */ if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, PHONE_VIEW && !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); if (!rp && typeof bonkCam === 'function') bonkCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof bonkCam === 'function') bonkCam(false); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); /* 12-24 電腦也省；哪天又打開影子就不省（畫面外的人影子可能在畫面裡） */ if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, PHONE_VIEW && !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE), VM.ball?.m?.position);   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換）；第四個：球在哪（球旁邊的人不簡化太多） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); if (!rp && typeof bonkCam === 'function') bonkCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof bonkCam === 'function') bonkCam(false); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -2656,10 +2656,10 @@ function testDock(el) {
 //   放在「特效」鍵下面。只影響手機／平板畫面（電腦不下載減面工具）
 //   12-17 使用者用「全部」打 AI 局：「fps 有穩定在 37~45 左右、偶爾可以到 55」「這版檢查了沒問題的話可以先上」→ 正式站手機、平板預設「全部」；測試站預設也改「全部」
 (function lodToggleInit() {
-  let test = false, v = 2;
+  let test = false, v = 3;   // 12-24 使用者選「先上測試站」：測試站預設第四段「更少」；正式站等他看過再換
   try {
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-    const u = new URLSearchParams(location.search).get('lod') ?? localStorage.getItem('vbLod'); if (/^[012]$/.test(u || '')) v = +u;
+    const u = new URLSearchParams(location.search).get('lod') ?? localStorage.getItem('vbLod4'); if (/^[0-3]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
   if (!(PHONE_VIEW || BIG_TOUCH)) return;
   if (!test) { setRealLod(2); return; }
@@ -2668,8 +2668,8 @@ function testDock(el) {
   const make = () => {
     const el = document.createElement('button'); el.type = 'button';
     el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 76px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
-    const show = () => { el.textContent = '簡化 ' + ['關', '遠處', '全部'][realLodMode()]; };
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setRealLod((realLodMode() + 1) % 3); try { localStorage.setItem('vbLod', String(realLodMode())); } catch (er) { /* ignore */ } show(); });
+    const show = () => { el.textContent = '簡化 ' + ['關', '遠處', '全部', '更少'][realLodMode()]; };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setRealLod((realLodMode() + 1) % 4); try { localStorage.setItem('vbLod4', String(realLodMode())); } catch (er) { /* ignore */ } show(); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
     show(); testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
   };
