@@ -1,9 +1,9 @@
 // 12-23 使用者「要做」：訪客試玩走到哪一步，只加次數（js/trial-steps.js 送來的）
-//   POST /api/trial  {s: 哪一步, d: phone／pad／pc} → Supabase 的 trial_step（supabase/076）
+//   POST /api/trial  {s: 哪一步, d: phone／pad／pc} → Supabase 的 trial_step（supabase/076、085）
 //   只存合計：不存 IP、帳號、裝置代號、國家。正式站或測試站看 Origin，不採用網頁自己說的。
 import { SUPABASE_URL } from '../../js/auth-config.js';
 
-const STEPS = new Set(['open', 'start', 'taught', 'skip', 'done', 'login', 'real']), DEVS = new Set(['phone', 'pad', 'pc']);
+const STEPS = new Set(['open', 'start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done', 'doneT', 'doneS', 'login', 'real']), DEVS = new Set(['phone', 'pad', 'pc']);
 const done = (status = 204) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 function siteOf(origin) {
   let h; try { h = new URL(origin).hostname; } catch { return ''; }
