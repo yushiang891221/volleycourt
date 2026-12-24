@@ -5,7 +5,7 @@ import { svg, STICKERS } from './lobby-art.js';
 const C = { clay: '#D8583A', teal: '#1E9489', sun: '#FFB81C', blue: '#2D55D0', ink: '#3A4C78' };
 // 選擇器: [標題, 色帶, 貼紙（圖示名或 STICKERS）, 原本的關閉鈕, 要搬到標題旁的分頁, 要留在標題列的東西, 圖示圓底色]
 const K = {
-  '#login-week': ['任務', 'clay', 'task', '.lw7-x', '', '', 'teal'],
+  '#login-week': ['任務', 'clay', 'task', '.lw7-x', '.lw7-tabs', '', 'teal'],
   '#system-mail': ['郵件', 'blue', 'mail', '.sm-close', '', '', 'clay'],
   '#friends-panel': ['好友', 'teal', 'fr', '.fr-back', '.fr-tabs', '', 'clay'],
   '#lobby-news': ['公告', 'sun', 'news', '', '', '', 'clay'],
