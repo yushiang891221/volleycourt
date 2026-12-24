@@ -22,7 +22,6 @@ html.lb2.m-touch.guest #l2 .l2-chat { height: 38px !important; padding: 0 13px; 
 html.lb2.m-touch.guest #l2 .l2-stk > .g-lk { width: 24px; height: 24px; font-size: 14px; right: 2px; } html.lb2.m-touch.guest #l2 .l2-slk { font-size: 11.5px; margin-top: 0; } html.lb2.m-touch .g-lk { width: 17px; height: 17px; font-size: 10px; }
 html.lb2.m-touch #l2 .l2-in { font-size: 12.5px; padding: 0 9px; } html.lb2.m-touch .l2-lv.g svg { width: 22px; height: 22px; }
 
-html.guest .settings-account { display: none !important; }   /* 設定裡的登出、切換、刪除帳號 */
 
 /* 舊大廳 */
 html.guest:not(.lb2) :is(.hud-btn, .m-tb-btn, .hud-card, .lobby-tabs button, footer button, #m-invite, .hud-chat-fold):has(> .g-lk) { position: relative; }

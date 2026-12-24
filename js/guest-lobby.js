@@ -33,7 +33,7 @@ addEventListener('pageshow', (e) => { if (e.persisted) going = false; });
 function paint() {
   const g = isGuest();
   if (!g) { document.querySelectorAll('.g-lk, #guest-quick').forEach((x) => x.remove()); return; }
-  if (!$('guest-css')) { const l = document.createElement('link'); l.id = 'guest-css'; l.rel = 'stylesheet'; l.href = 'css/guest-lobby.css?v=1224'; document.head.append(l); }
+  if (!$('guest-css')) { const l = document.createElement('link'); l.id = 'guest-css'; l.rel = 'stylesheet'; l.href = 'css/guest-lobby.css?v=1224a'; document.head.append(l); }
   for (const el of document.querySelectorAll(ALL)) {
     const key = keyOf(el); if (!blocked(key) || el.matches('.l2-card, .l2-chat, .l2-me, .players.panel, #lobby-shell .chat, #my-summary')) continue;
     if (!el.dataset.gt) { el.dataset.gt = '1'; el.title = LOCK_TEXT; }
