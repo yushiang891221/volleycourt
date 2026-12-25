@@ -1094,6 +1094,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "伺服器沒回應：這場改由房主電腦裁判":"No reply from the server. The host will referee",
 "伺服器裁判出問題：這場改由房主電腦裁判":"Server problem. The host will referee",
 "比賽由台北伺服器裁判":"Refereed by the Taipei server",
+"{} 維修後再開":"Open after {0} maintenance",
+"{} 維修前打不完，請改少分數或局數":"Not enough time before {0} maintenance. Choose fewer points or sets",
 "等台北伺服器回應":"Waiting for the Taipei server",
 "積分賽需要伺服器裁判":"Ranked matches need the server",
 "連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）":"Connection lost. Waiting for the server",

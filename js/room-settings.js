@@ -1,6 +1,11 @@
 /* Additional room-settings message only; existing game/presence payloads stay unchanged. */
 (() => {
   'use strict';
+  /* 12-25 使用者「測試站現在我準備好之後按開始 不會開始欸會被斷掉比賽」：維修前打不完 → 房間的「開始」先按不下去、寫明幾點能開。
+     算法跟台北的 server/shared/maint.mjs（maxMatchMs、roomLock）同一套，那邊改了這裡要一起改（tests/verify-room-maint.cjs 會比對每一種設定）。
+     window.VB_MAINT＝大廳連線給的維修時間（js/lobby-client.js）。打得完回 null；打不完回 { at 維修時間, less 改少分數或局數就打得完 } */
+  const maxMatchMs = r => ((r.bestOf||1)*(2*(r.to||25)+2)*24+120)*1000;
+  window.VBMaintLock = r => {const at=window.VB_MAINT?.at,left=at-Date.now();return !(left>0)||maxMatchMs(r)<=left?null:{at,less:left>=maxMatchMs({to:15,bestOf:1})};};
   window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, mainCourt=()=>null, sideOf=()=>null, keepPlaying=()=>false}) => {   /* keepPlaying()：比賽由伺服器裁判時回 true（房主斷線不結束比賽） */   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
     let order=[], settled=false, revision=0, term=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none', map='';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
@@ -37,7 +42,7 @@
     const waiting=()=>{flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:flow.round};};
     function finishPick(){
       if(flow.phase!=='pick')return;
-      if(!flow.ready.length){waiting();commit();return;}
+      if(!flow.ready.length||(!flow.lock&&window.VBMaintLock({to,bestOf}))){waiting();commit();return;}   /* 12-25 選位選太久、維修前已經打不完：回到準備，不要進球場又被退出來（積分賽、盃賽有 lock，不擋） */
       for(const who of flow.ready)if(!flow.picks.includes(who)){
         const totals=[0,1].map(t=>flow.picks.slice(t*count,(t+1)*count).filter(Boolean).length);
         const free=t=>flow.picks.some((x,k)=>!x && Math.floor(k/count)===t), side=sideOf(who);
@@ -152,7 +157,7 @@
         flow.ready=[...flow.ready,x];flow.deadline=Math.max(flow.deadline,Date.now()+8000);commit();return true;
       },
       begin(){
-        if(!settled||host()!==id||flow.phase!=='waiting')return false;
+        if(!settled||host()!==id||flow.phase!=='waiting'||window.VBMaintLock({to,bestOf}))return false;
         flow.ready=flow.ready.filter(x=>order.includes(x));   /* 12-17：準備後走下場也不踢掉（以前只留站在球場上的人）；開賽會把大家移到自己選的位置 */
         if(!flow.ready.length){flow.court=null;commit();return false;}
         flow.phase='pick';flow.picks=Array(count*2).fill(null);delete flow.lock;
