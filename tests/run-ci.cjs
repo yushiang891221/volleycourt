@@ -7,6 +7,7 @@ const { spawn, spawnSync } = require('node:child_process'), fs = require('node:f
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
+  'verify-block-pose',   // 12-26 攔網：手從臉前推上去、每一跳都不閃、身體不會被上一次接球的補高拉上去
   'verify-set-only-set',   // 12-26 扣、吊、攔、發都不能被當成舉球（扣完兩手又一起舉高那次，當時沒有一支檢查會看）
   'verify-sand-fade',   // 12-26 沙灘腳印慢慢變平只算踩過的那一段，結果跟整條都算一樣
   'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）

@@ -371,6 +371,8 @@ function rpManAt(F, i, k, p0, q) {
 }
 // 每格跟上幾成（以 60 張為準換算）：畫面張數不同，鏡頭、動作跟的快慢都一樣
 function rpK(k) { return 1 - Math.pow(1 - k, (RP.dt || 1 / 60) * 60); }
+// 0.55 秒內要起跳攔網＝手先舉在臉前等（錄影沒記這個準備動作，以前重播裡手垂著就跳）
+function rpBlkSoon(F, i, id) { for (let j = i + 1; j < F.length && F[j].t < RP.t + 0.55; j++) { const p = F[j].p.find((r) => r[0] === id); if (!p) return 0; if (p[5]) return p[5] === 9 ? clamp((0.55 - (F[j].t - RP.t)) / 0.3, 0, 1) : 0; } return 0; }
 function updateReplay(dt) {
   const A = RP.A; RP.dt = dt; RP.povAv = null;
   if (RP.hl) hlPace();
@@ -391,7 +393,8 @@ function updateReplay(dt) {
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
     if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt * RP.speed;
     av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : poseC === 24 ? { a: 1, d: 0, fish: 'slip' } : null;
-    avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : avSetPose(poseC, av.poseT / 0.45, bs), rpK(0.4), sp, av.body.position.y > 0.08);
+    const bw = poseC ? 0 : rpBlkSoon(RF, fi, id);
+    avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : bw > 0 ? avMix(avSetPose(poseC, av.poseT / 0.45, bs), AVP.blockReady, bw) : avSetPose(poseC, av.poseT / 0.45, bs), rpK(0.4), sp, av.body.position.y > 0.08);
     if (poseC >= 25 && poseC <= 28) { let tb = null, td = 0.9; for (const r of f0.b) { const d = r[4] === 1 ? Math.hypot(r[1] - X, r[3] - Z) : 9; if (d < td) { td = d; tb = RP.ballsM.get(r[0]); } } avTossHand(av, tb, av.poseT, poseC < 27 ? AI_TOSS_REL : JS_REL, poseC === 25 || poseC === 28); } else av._toB = null;   // 拋球：手掌托著球
   }
   for (const [id, av] of RP.actors) if (!seen.has(id)) av.g.visible = false;

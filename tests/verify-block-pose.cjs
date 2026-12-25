@@ -1,0 +1,27 @@
+'use strict';
+// 攔網動作（12-26）：起跳手從臉前往上推、每一跳都一樣順；攔到球後身體不能被上一次接球、舉球留下的「補高」拉上去（以前最多浮起來 32 公分）
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const src = fs.readFileSync(process.env.NET_SRC || path.join(__dirname, '../src/gym/game/07-net.js'), 'utf8');
+const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return src.slice(i, j); };
+const pose = (n) => { const m = src.match(new RegExp(`\\n  ${n}: (\\{.*?\\}),`)); assert(m, '找不到姿勢 ' + n); return new Function('return ' + m[1])(); };
+const AVP = Object.fromEntries(['blockReady', 'block', 'blkRise', 'blkDown', 'blkLand'].map((n) => [n, pose(n)])); AVP.block.touch = 'block'; AVP.idle = { sh: [[-0.08, 0.1], [-0.08, 0.1]], el: [0.3, 0.3], hip: [0, 0], kn: [0.05, 0.05], sp: 0, tw: 0 };
+let now = 1e5; const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const { blkPose } = new Function('AVP', 'clamp', 'THREE', 'performance', 'RP', `const rcvClock = () => performance.now(); ${cut('function rcvFix(', '\n')}\n${cut('function avMix(', '\n}')}\n}\n${cut('const blkState = ', '// 球再幾秒到手上')}\nreturn { blkPose };`)(AVP, clamp, { Vector3: class {} }, { now: () => now }, { on: false });
+const copy = (P) => ({ ...P, sh: P.sh.map((q) => [...q]), el: [...P.el] });
+for (const start of ['idle', 'blockReady']) {
+  const av = { real: {}, body: { position: { y: 0 } }, _b: copy(AVP[start]) };
+  for (let jump = 0; jump < 3; jump++) {
+    av._b = copy(AVP[start]); let vy = 4.3, y = 0, most = 0, top = 0, landed = 0;
+    for (let i = 0; i < 110; i++) {
+      now += 1000 / 60; const on = i > 0 && (y > 0 || vy > 0); if (on) { y = Math.max(0, y + vy / 60); vy -= 9 / 60; } av.body.position.y = y;
+      const P = on ? AVP.block : AVP[start], Q = blkPose(av, P, y > 0.05), b = av._b, k = Q.kf ? 0.75 : 0.55, d = Math.abs((Q.sh[0][0] - b.sh[0][0]) * k);
+      if (i < 40) most = Math.max(most, d); b.sh = b.sh.map((q, j) => q.map((v, n) => v + (Q.sh[j][n] - v) * k)); b.el = b.el.map((v, j) => v + (Q.el[j] - v) * k);
+      if (y > 0.9) top = Math.min(top, b.sh[0][0]); if (!on && i > 30) { landed++; assert(Q.touch !== 'block', '落地了還在攔網'); }
+    }
+    assert(most < 0.5, `${start} 第 ${jump + 1} 跳：手臂一格轉 ${(most * 57.3).toFixed(0)} 度，像瞬間移動`); assert(top < -2.7, '最高點手沒有舉直'); assert(landed > 5, '沒有落地');
+  }
+}
+const now0 = now, late = { real: {}, body: { position: { y: 0 } }, _b: copy(AVP.idle) }; blkPose(late, AVP.block, false); Object.assign(late._blk, { on: true, t: 0 }); late.body.position.y = 0.3; now += 17;
+assert(blkPose(late, AVP.block, true).sh[0][0] < -2.7, '球已經到了手還沒到位'); assert(now > now0);
+assert(/av\._bodyKeep && !noBody && kind !== 'block'/.test(src) && /\|\| av\._tk === 'block'\) \? null : av\._bodyT/.test(src), '攔網又會沿用上一次接球、舉球的身體補高');
+console.log('PASS 攔網：每一跳手都從臉前推上去、不閃、落地收手、身體不會被舊資料拉高');

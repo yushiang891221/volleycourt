@@ -12739,6 +12739,43 @@ function realHitAim(av) {
   }
   return stay();
 }
+// 12-26 攔網（跟接、舉、扣同一套）：av._blk ＝ st 0 沒有／1 在空中／2 剛落地、t 再幾秒碰到球、p 碰球點、push 碰到後幾秒。只動畫面
+const blkState = (av) => av._blk || (av._blk = { st: 0, up: -1e9, dn: -1e9, at: -1e9, hit: -1e9, push: -1, p: new THREE.Vector3(), t: 9, on: false, lk: null, s0: null, fly: false, y: 0 });
+const blkEase = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+function blkPose(av, P, air) {
+  if (!av.real || !P.sh) return P; const A = blkState(av), now = rcvClock(), bk = !!P.bk && !av.fall && !av._srvBall, y = av.body.position.y;
+  rcvFix(A, now); for (const k of ['up', 'dn']) if (A[k] > now) { A[k] = -1e9; A.st = 0; }
+  const snap = () => (av._b ? avMix(av._b, av._b, 0) : null);
+  if (bk && A.st !== 1 && !(A.st === 2 && !air)) { A.st = 1; A.up = now; A.s0 = snap(); A.fly = false; A.y = y; A.dw = false; A.hit = -1e9; A.on = false; }
+  else if (A.st === 1 && (!bk || (A.fly && !air))) { A.st = A.fly && !air ? 2 : 0; A.dn = now; A.s0 = snap(); }
+  if (A.st === 1) {
+    if (air) A.fly = true; const t = (now - A.up) / 1000, S = A.s0, far = S ? clamp(Math.abs(S.sh[0][0] - AVP.blkRise.sh[0][0]) / 2, 0, 1) : 0, T1 = 0.14 * far;
+    let u = blkEase((t - T1) / 0.15); if (A.on && A.t < 0.1) u = Math.max(u, 1 - A.t / 0.1); if (A.push >= 0) u = 1;   // 球快到了：手直接到位
+    let Q = t < T1 && u <= 0 ? avMix(S, AVP.blkRise, blkEase(t / T1)) : avMix(AVP.blkRise, P, u);
+    const down = y < A.y - 1e-4 || (y === A.y && A.dw); A.dw = down; A.y = y;
+    if (down && y < 0.5 && !A.on && now - A.hit > 250) Q = avMix(Q, AVP.blkDown, blkEase((0.5 - y) / 0.4));   // 往下掉、沒有球要來：手收回臉前
+    return { ...Q, bk: 1, kf: 1, touch: 'block' };
+  }
+  if (A.st === 2) {
+    const t = (now - A.dn) / 1000, base = bk ? AVP.idle : P; if (t > 0.42 || base.touch || base.hd || base.emo || av.fall || air) { A.st = bk ? 2 : 0; return base; }
+    return { ...(t < 0.1 && A.s0 ? avMix(A.s0, AVP.blkLand, blkEase(t / 0.1)) : avMix(AVP.blkLand, base, blkEase((t - 0.1) / 0.32))), kf: 1, touch: undefined };
+  }
+  return P;
+}
+// 球再幾秒到手上：判定的位置在網子自己這邊 12 公分（11-volley-control.js vbBlockTest、12-match-2v2.js vmBlockTest）
+function realBlkAim(av) {
+  const A = blkState(av), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; if (RP.on && !RP.playing) return A;
+  A.on = false; A.push = -1; if (A.st !== 1 || !av.arms) return A;
+  for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150) continue; A.lk = L; A.hit = now - (pn - L.t0) * sp; if (now - A.at > 150) A.p.copy(L.C); }
+  if (now - A.hit < 500) { A.push = (now - A.hit) / 1000; return A; }
+  const g = av.g.position, fx = Math.sin(av.g.rotation.y), fz = Math.cos(av.g.rotation.y), ct = courtAt(g.x, g.z, true), cf = clamp(ct ? Math.abs(ct.lx) - 0.12 : 0.43, 0.2, 0.75), k = RP.on ? RP.speed : VB.ts || 1; let bt = 0.3;
+  for (const m of LIVE_BALLS) {
+    const U = m.userData, hv = U.hv; if (!m.parent || !ballShown(m) || U.held || !hv) continue; m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld), vf = hv.x * fx + hv.z * fz; if (vf > -1.5 * k) continue;
+    const t = ((B.x - g.x) * fx + (B.z - g.z) * fz - cf) / -vf; if (t < -0.02 || t >= bt) continue; const x = B.x + hv.x * t, y = B.y + hv.y * t - 4.9 * k * k * t * t, z = B.z + hv.z * t;
+    if (y < 2 || y > 4 || Math.abs((x - g.x) * fz - (z - g.z) * fx) > 0.85) continue; bt = t; A.p.set(x, y, z); A.t = Math.max(0, t) * (RP.on ? sp : 1); A.on = true; A.at = now;
+  }
+  return A;
+}
 // 扣球的姿勢照「再幾秒打到」排：手肘先帶 → 打直碰球 → 往下揮到身體另一側
 function spkPose(av, P, air) {
   const A = av._spk; if (!A || !air || !P.hd || av.fall || av._emo || av._srvBall) return P; let Q = null;
@@ -12818,7 +12855,7 @@ function realSync() {
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
-    if (av.real) { realSetAim(av); realHitAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
+    if (av.real) { realSetAim(av); realHitAim(av); realBlkAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
     if (av === TP.av) fpbBefore(av);   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
@@ -12884,7 +12921,11 @@ const AVP = {
   toss2Up: { sh: [[-2.3, 0.02], [-2.3, 0.02]], el: [0.35, 0.35], hip: [0.02, 0.1], kn: [0.05, 0.12], sp: -0.08, tw: 0, head: [-0.5, 0], arm: 0, gait: 0.4, shy: [0.05, 0.05] },
   serveToss: { sh: [[-2.4, 0.6], [-2.9, 0.1]], el: [1.9, 0.1], hip: [0.05, 0.25], kn: [0.12, 0.3], sp: -0.12, tw: 0.35, arm: 0 },
   blockReady: { sh: [[-2.15, 0.28], [-2.15, 0.28]], el: [1.7, 1.7], hip: [0.35, 0.35], kn: [0.7, 0.7], sp: 0.08, tw: 0, arm: 0 },
-  block: { sh: [[-2.78, 0.08], [-2.78, 0.08]], el: [0.05, 0.05], hip: [0.12, 0.12], kn: [0.3, 0.3], sp: 0.08, tw: 0, arm: 0, gait: 0, shy: [0.08, 0.08] },   // 攔網：雙手伸直往網子對面上方壓
+  block: { sh: [[-2.78, 0.08], [-2.78, 0.08]], el: [0.05, 0.05], hip: [0.12, 0.12], kn: [0.3, 0.3], sp: 0.08, tw: 0, arm: 0, gait: 0, shy: [0.08, 0.08], bk: 1 },   // 攔網：雙手伸直往網子對面上方壓（bk：照時間排的攔網，blkPose）
+  // 12-26 攔網一整套（blkPose）：起跳手從臉前往上推（以前從身體兩側一格甩到頭上）→ 封網 → 往下掉時手收到臉前 → 落地屈膝
+  blkRise: { sh: [[-2.0, 0.2], [-2.0, 0.2]], el: [1.85, 1.85], hip: [0.06, 0.06], kn: [0.1, 0.1], sp: 0.03, tw: 0, arm: 0, gait: 0 },
+  blkDown: { sh: [[-1.85, 0.2], [-1.85, 0.2]], el: [1.5, 1.5], hip: [0.3, 0.3], kn: [0.45, 0.45], sp: 0.12, tw: 0, arm: 0, gait: 0 },
+  blkLand: { sh: [[-1.0, 0.24], [-1.0, 0.24]], el: [1.6, 1.6], hip: [0.62, 0.62], kn: [1.05, 1.05], hab: [0.1, 0.1], sp: 0.28, tw: 0, arm: 0, gait: 0.5 },
   land: { sh: [[-0.55, 0.35], [-0.55, 0.35]], el: [0.75, 0.75], hip: [0.9, 0.9], kn: [1.5, 1.5], hab: [0.16, 0.16], sp: 0.45, tw: 0, arm: 0, gait: 0.5 },   // 落地：雙腳張開彎膝緩衝
   dive: { sh: [[-3.05, 0.22], [-3.05, 0.22]], el: [0.05, 0.05], hip: [-0.12, 0.05], kn: [0.25, 0.75], sp: -0.2, tw: 0, arm: 0, gait: 0 },   // 往前撲（魚躍）：雙手往前伸、抬頭挺胸、腳往後伸
   sideDive: { sh: [[-3.0, 0.35], [-1.1, -0.25]], el: [0.05, 1.5], hip: [0.3, 0.8], kn: [0.45, 1.25], hab: [0.05, 0.2], sp: 0.12, tw: 0.25, arm: 0, gait: 0 },   // 往右邊撲（側倒）：右手往球的方向伸長、左手收在胸前、腿彎著側躺；往左撲＝左右對調
@@ -13077,7 +13118,7 @@ function avGroundPts(av) {
 const avTree = (av) => (av.g.treeLite ? av.g.treeLite() : av.g.updateMatrixWorld(true));   // 只重算公仔的關節（js/fast-tree.js）
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
-  P = spkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
+  P = spkPose(av, P, air); P = blkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   av._lowK = air ? 0 : P.low || 0;   // 蹲著舉球：真人模型不要為了搆球把人往上抬（js/avatar-real.js）
   if (P.kf) k = Math.max(k, 0.75);   // 已經照時間排好的動作：緊跟著，不要再慢半拍
@@ -13193,12 +13234,12 @@ function avKickApply(av, now) {
     if (K.kind === 'spike') A.rotation.x += 0.9 * arm + 0.2 * body;
     else if (K.kind === 'bump') A.rotation.x += 0.28 * body - 0.22 * arm;
     else if (K.kind === 'set') { E.rotation.x += -0.35 * body + 0.3 * arm; A.rotation.x += 0.08 * body; }
-    else if (K.kind === 'block') A.rotation.x -= 0.32 * body;
+    else if (K.kind === 'block') A.rotation.x -= (av.real ? 0.12 : 0.32) * body;
   }
   if (K.kind === 'spike') S.rotation.x += 0.28 * body + 0.12 * arm;
   else if (K.kind === 'bump') { S.rotation.x += 0.06 * body; for (const kn of av.knees) kn.rotation.x += 0.16 * body - 0.08 * arm; }
   else if (K.kind === 'set') for (const kn of av.knees) kn.rotation.x += 0.1 * body;
-  else if (K.kind === 'block') { S.rotation.x -= 0.16 * body; av.head.rotation.x -= 0.1 * body; }
+  else if (K.kind === 'block') { S.rotation.x -= (av.real ? 0.08 : 0.16) * body; av.head.rotation.x -= 0.1 * body; }
 }
 // ---- 手真的碰到球（2026-11-18 使用者：手和球中間不能有空隙；自己第三人稱、別人看你、電腦、重播都一樣）
 //   1. 球靠近「會碰球的姿勢」時，手臂自動伸向球真正的位置：先照距離算手肘要彎多少（兩節手臂），再把整隻手臂轉過去對準（avTouch）；只迎向飛過來的球，地上、滾動的球不動，也不把球拉向手
@@ -13262,7 +13303,7 @@ function avTouch(av, kind, noBody = false) {
   if (best.userData.lock) { const LK = best.userData.lock; if (LK.av === av) {
     // 舉球：手只貼著擊球點 0.1 秒就放開去做推出去的動作。鎖定會一直留到球快落地（約 1 秒），以前這段時間手都被拉在公仔的手那裡（2026-12-01）
     if (kind === 'set') { (av._reachB || (av._reachB = new THREE.Vector3())).copy(LK.C); av._reachW = 1 - clamp(((performance.now() - LK.t0) / 1000 - 0.055) / 0.045, 0, 1); } else av._reachW = 1;
-    if (av._bodyKeep && !noBody) av._bodyT = av._bodyKeep; } return; }   // 擊球瞬間交給 touchPass（身體維持剛剛傾過去的樣子）
+    if (av._bodyKeep && !noBody && kind !== 'block') av._bodyT = av._bodyKeep; } return; }   // 擊球瞬間交給 touchPass（身體維持剛剛傾過去的樣子）
   // 只迎向「飛過來」的球：停在地上、滾動、慢慢飄走的球手不動（2026-11-18 使用者：球停在地上手會亂甩）
   const hv = best.userData.hv; if (!hv || hv.lengthSq() < 1 || TCH.B.y < 0.5 || hv.dot(TCH.g.copy(TCH.M).sub(TCH.B)) <= 0) return;
   const ex = bd - reach - Rv, band = TCH_CFG[kind].band;
@@ -13290,7 +13331,7 @@ function avTouch(av, kind, noBody = false) {
 const BODY_REACH = { lean: 0.32, dip: 0.32, up: 0.8 };   // up＝球比手高時整個人最多往上多跳幾公尺（舉高球＝跳舉、扣球跳更高迎球）
 function avBodyReach(av, dt) {   // 12-26 接球不在這裡傾：以前球還遠就先衝出去 25 公分又縮回來，改由 js/avatar-real.js recvReach 照碰球點踏步過去
   // 扣球也不用：這裡會把整個人再拉高最多 80 公分（給矮公仔搆球用），真人模型手夠長，拉高後頭跑到球旁邊、手彎著打
-  const T = av.real && (av._tk === 'bump' || (av._tk === 'set' && av.body.position.y < 0.05) || (av._tk === 'spike' && av.body.position.y > 0.05)) ? null : av._bodyT, S = av._br || (av._br = { x: 0, z: 0, dip: 0 }); av._bodyT = null;
+  const T = av.real && (av._tk === 'bump' || (av._tk === 'set' && av.body.position.y < 0.05) || (av._tk === 'spike' && av.body.position.y > 0.05) || av._tk === 'block') ? null : av._bodyT, S = av._br || (av._br = { x: 0, z: 0, dip: 0 }); av._bodyT = null;
   const k = 1 - Math.exp(-dt * (T ? 14 : 5));
   S.x += ((T ? T.x : 0) - S.x) * k; S.z += ((T ? T.z : 0) - S.z) * k; S.dip += ((T ? T.dip : 0) - S.dip) * k; S.up = (S.up || 0) + ((T ? T.up : 0) - (S.up || 0)) * k;
   if (Math.abs(S.x) + Math.abs(S.z) + S.up < 1e-3) return false;
@@ -14626,6 +14667,10 @@ function netBallMsg(b, kind) {
 }
 function netGrab() { if (!NET.on) return; NET.hitN++; NET.hitBy = NET.me; NET.ownBall = false; NET.tx.publish('grab', { h: NET.hitN, by: NET.me }); }
 // 一個人的人形：位置、朝向、動作、手上的球（netTick 每格每個人叫一次）
+function peerBlkReady(p2, x, z, y) {
+  if (p2.pose || p2.keyPose || y > 0.02 || !VM.on || VM.phase !== 'rally' || !VM.ball || !balls.includes(VM.ball)) return false;
+  const [lx] = vmL(x, z), b = VM.ball.m.position; return Math.abs(lx) < 1.3 && vmL(b.x, b.z)[0] * lx < 0;
+}
 function netPeerTick(p2, dt, now, k) {
   refreshPeerAppearance(p2);
   const Ls = p2.last; if (!Ls) return;
@@ -14645,7 +14690,7 @@ function netPeerTick(p2, dt, now, k) {
   // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
   if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
   av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
-  avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
+  avDrive(av, p2.keyPose || (peerBlkReady(p2, x, z, y) ? AVP.blockReady : p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
   av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
   if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
 }
@@ -19341,6 +19386,8 @@ function rpManAt(F, i, k, p0, q) {
 }
 // 每格跟上幾成（以 60 張為準換算）：畫面張數不同，鏡頭、動作跟的快慢都一樣
 function rpK(k) { return 1 - Math.pow(1 - k, (RP.dt || 1 / 60) * 60); }
+// 0.55 秒內要起跳攔網＝手先舉在臉前等（錄影沒記這個準備動作，以前重播裡手垂著就跳）
+function rpBlkSoon(F, i, id) { for (let j = i + 1; j < F.length && F[j].t < RP.t + 0.55; j++) { const p = F[j].p.find((r) => r[0] === id); if (!p) return 0; if (p[5]) return p[5] === 9 ? clamp((0.55 - (F[j].t - RP.t)) / 0.3, 0, 1) : 0; } return 0; }
 function updateReplay(dt) {
   const A = RP.A; RP.dt = dt; RP.povAv = null;
   if (RP.hl) hlPace();
@@ -19361,7 +19408,8 @@ function updateReplay(dt) {
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
     if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt * RP.speed;
     av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : poseC === 24 ? { a: 1, d: 0, fish: 'slip' } : null;
-    avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : avSetPose(poseC, av.poseT / 0.45, bs), rpK(0.4), sp, av.body.position.y > 0.08);
+    const bw = poseC ? 0 : rpBlkSoon(RF, fi, id);
+    avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : bw > 0 ? avMix(avSetPose(poseC, av.poseT / 0.45, bs), AVP.blockReady, bw) : avSetPose(poseC, av.poseT / 0.45, bs), rpK(0.4), sp, av.body.position.y > 0.08);
     if (poseC >= 25 && poseC <= 28) { let tb = null, td = 0.9; for (const r of f0.b) { const d = r[4] === 1 ? Math.hypot(r[1] - X, r[3] - Z) : 9; if (d < td) { td = d; tb = RP.ballsM.get(r[0]); } } avTossHand(av, tb, av.poseT, poseC < 27 ? AI_TOSS_REL : JS_REL, poseC === 25 || poseC === 28); } else av._toB = null;   // 拋球：手掌托著球
   }
   for (const [id, av] of RP.actors) if (!seen.has(id)) av.g.visible = false;

@@ -2165,19 +2165,20 @@ function driveReal0(av, dt) {
         rotWorld(cl, fw, 0.22 * bw); cl.updateMatrixWorld(true); if (wpos(B['upperarm_' + sd]).y < y0) { cl.quaternion.copy(q0); rotWorld(cl, fw, -0.22 * bw); cl.updateMatrixWorld(true); }
       }
       const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize();
-      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0, bo = R.bkO || (R.bkO = [0, 0]); let ox = 0, oy = 0;
-      if (sw > 0.01) {
-        const mid = SL.clone().add(SR).multiplyScalar(0.5), toMe = mid.clone().sub(av._stepB).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
-        // 12-11 使用者「攔網動作感覺會刻意去找那顆球」：以前整組手（還有身體）跟著球跑 → 手先擺好封網，球快到才順著球的方向挪一點（左右最多 15 cm、上下 8 cm），不往球伸過去
-        const D = av._stepB.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).add(V(0, -0.06 * ds, 0)).sub(C), lat = D.dot(side), dy = D.y;
-        const k = sw * sw * (3 - 2 * sw);
-        ox = Math.max(-0.15, Math.min(0.15, lat)) * k; oy = Math.max(-0.08, Math.min(0.08, dy)) * k;
+      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), K = av._blk, bo = R.bkO || (R.bkO = [0, 0, 0, 0]), to = [0, 0, 0, 0], fwd = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+      // 12-11 使用者「攔網動作感覺會刻意去找那顆球」：手先擺好封網，球再 0.2 秒到才往球那邊挪：整組手左右最多 15 公分、往前壓；球更偏＝靠近球的那隻手再伸一點（最多 16 公分）
+      // 12-26 手不往下拉：以前球低就把手拉低 8 公分，打直的手肘彎成 50 度
+      if (tk === 'block' && K && K.st === 1 && (K.on || (K.push >= 0 && K.push < 0.09))) {
+        let k = K.on ? Math.max(0, Math.min(1, 1 - (K.t - 0.02) / 0.18)) : 1; k = k * k * (3 - 2 * k);
+        const D = K.p.clone().sub(C), lat = D.dot(side), ox = Math.max(-0.15, Math.min(0.15, lat)), reach = BLK_GAP / 2 * ds;
+        to[0] = ox * k; to[1] = Math.max(0, Math.min(0.08, D.y - 0.06 * ds)) * k; to[2] = Math.max(-0.05, Math.min(0.18, D.dot(fwd) - (av._bballR || 0.118) - 0.04 * ds)) * k;
+        to[3] = Math.sign(lat) * Math.max(0, Math.min(0.16, Math.abs(lat) - 0.15 - reach)) * k;
       }
-      // 12-24 使用者「手會一直抖」：預測的碰球點一格一格跳、球一過去就沒有 → 手跟著一格跳 15 公分。改成順順地移過去、順順地回來
-      { const f = 1 - Math.exp(-dt * 16); bo[0] += (ox - bo[0]) * f; bo[1] += (oy - bo[1]) * f; C.addScaledVector(side, bo[0] * ds); C.y += bo[1] * ds; }
+      // 12-24 使用者「手會一直抖」：順順地移過去、順順地回來
+      { const f = 1 - Math.exp(-dt * 20); for (let i = 0; i < 4; i++) bo[i] += (to[i] - bo[i]) * f; C.addScaledVector(side, bo[0]).addScaledVector(fwd, bo[2]); C.y += bo[1]; }
       for (const sd of ['r', 'l']) {
         const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
-        const tgt = C.clone().addScaledVector(side, sx * BLK_GAP / 2 * ds), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
+        const tgt = C.clone().addScaledVector(side, sx * BLK_GAP / 2 * ds + (bo[3] * sx > 0 ? bo[3] : 0)), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
         const q0 = [up.quaternion.clone(), lo.quaternion.clone()], hq = ha.getWorldQuaternion(new THREE.Quaternion());
         ikArm(B, sd, tgt, pole); const q1 = [up.quaternion.clone(), lo.quaternion.clone()];
         up.quaternion.slerpQuaternions(q0[0], q1[0], bw); lo.quaternion.slerpQuaternions(q0[1], q1[1], bw); up.updateMatrixWorld(true); setWorldQ(ha, hq);
