@@ -42,6 +42,7 @@ const LIST = [
   'verify-fun-fix', 'verify-fun-picks' /* 12-25 關燈光帶都亮、隔著布和煙電腦慢一點、磁鐵一按就吸 */,   // 12-25 娛樂模式：換房主後電腦的道具有效、黑布和煙牆不會被看穿（不開瀏覽器）
   'verify-room-watch',   // 12-24 打到一半的房間可以進去觀戰
   'verify-ai-quick-set',   // 12-25 真人舉快攻，電腦來得及打
+  'verify-ai-set-face',   // 12-25 電腦舉球面向要舉的方向
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站

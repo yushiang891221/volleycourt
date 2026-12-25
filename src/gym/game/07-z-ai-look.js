@@ -20,6 +20,33 @@ function ailFace(net, x, z, b) {
   const to = Math.atan2(px - x, pz - z), d = Math.atan2(Math.sin(to - net), Math.cos(to - net));
   return Math.abs(d) > 2.2 ? net : net + clamp(d, -AIL.side, AIL.side);   // 在正後面（自己隊發球）：看對面就好，不扭著脖子
 }
+/* 12-25 使用者「電腦要舉球的時候還是沒有面向要舉的方向」：以前身體一直對著球（＝傳球的人），球卻往旁邊出去
+   → 球再 0.65 秒到手上就轉向要舉的那一邊（6 對 6、小人數＝4 號位，自己就站在 4 號位邊上才轉另一邊；2 對 2＝隊友要打的地方），
+     舉出去那一下照球真正飛的方向；球還停在手上的 0.07 秒內轉完；往身後飛＝背舉，身體不轉。人也挪到球在額頭前 25 公分（最多挪 0.45 m）。
+   只動畫面、每台自己算，判定和連線資料不變。回傳 null＝沒在舉球；{ ry 面向, x, z 人畫在哪, back 背舉 } */
+function ailSetFace(a, x, z, b, Pa, Bl, dt) {
+  const now = performance.now(); let s = a._sf;
+  const hit = a.pose === 2 || a.pose === 23 || a.pose === 3, busy = VM.host ? a.swingT > 0.02 : a.pose > 0, live = VM.phase === 'rally' && !!b && !!Bl;
+  if (live && (!s || !s.hit) && a.y < 0.9 && vmAnticRole(a, Pa, Bl) === 'set') {
+    const v = b.v, p = b.m.position, low = vmAnticLow(b), y0 = low ? 1.1 : 2.3, d = v.y * v.y + 19.6 * (p.y - y0), tb = d < 0 ? 0 : (v.y + Math.sqrt(d)) / 9.8, px = p.x + v.x * tb, pz = p.z + v.z * tb;
+    if (tb / (VB.ts || 1) < 0.65 && Math.hypot(px - x, pz - z) < 1.7) {
+      const sd = vmSide(a.team), [lx, lz] = vmL(x, z); let gz = (lz * sd > 2 ? -3.3 : 3.3) * sd;
+      if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPos(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
+      let ex = sd - lx, ez = gz - lz; if (Math.hypot(ex, ez) < 0.7) { ex = -sd; ez = 0; }   // 目標就在旁邊：面向網子
+      const [ox, oz] = vmW(0, 0), [wx, wz] = vmW(ex, ez), e = Math.hypot(ex, ez);
+      s = a._sf = { dx: (wx - ox) / e, dz: (wz - oz) / e, at: now, px, pz, low, hit: 0, back: false, w: s ? s.w : 0 };
+    }
+  }
+  if (!s) return null;
+  if (!s.hit && hit && busy && live && now - s.at < 400) {   // 舉出去了
+    s.hit = now; const h = Math.hypot(b.v.x, b.v.z);
+    if (h > 0.5) { const c = (b.v.x * s.dx + b.v.z * s.dz) / h; if (c < -0.17) s.back = true; else { s.dx = b.v.x / h; s.dz = b.v.z / h; } }
+  }
+  const on = s.hit ? now - s.hit < 400 : now - s.at < 250;
+  s.w = clamp(s.w + (on ? dt / 0.3 : -dt / 0.35), 0, 1); if (!on && s.w <= 0) { a._sf = null; return null; }
+  let mx = s.low ? 0 : s.px - s.dx * 0.25 - x, mz = s.low ? 0 : s.pz - s.dz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
+  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: x + mx * k, z: z + mz * k, back: s.back, hit: !!s.hit };
+}
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
 // 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停 0.07 秒，再用 0.14 秒順順地接回真正的球路
