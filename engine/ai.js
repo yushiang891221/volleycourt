@@ -679,7 +679,7 @@ export function createAi(G) {
        只有看懂了才不攔：2 對 2 舉得離網太遠（攻擊手要在 3 m 外打），網前的人退下來守吊球和後場 */
     if (a.blkRoll !== vmBlkKey()) { a.blkRoll = vmBlkKey(); a.blkErr = G.rkGauss() * (1 - L.blockSkill) * 0.7; }
     { const B0 = G.VM.ball && G.vmBallL(G.VM.ball), sp = B0 && G.VM.poss[1 - a.team]?.stage === 2 ? G.vmPredL(B0, 2.9) : null;
-      a.blkGo = !!(a.blk && a.blk.jumped) || G.VM.six || !sp || Math.abs(sp.x) < aiBrain(a).pullX || (th.air && Math.abs(a.x) < 1.7 && Math.abs(th.x) < 4.5); }   // 12-25：對手都跳起來了、自己還站在網前 → 來不及退，就跳起來攔（以前站著不動）
+      a.blkGo = !!(a.blk && a.blk.jumped) || G.VM.six || !sp || Math.abs(sp.x) < aiBrain(a).pullX || (th.air && Math.abs(a.x) < 1.4 && Math.abs(a.z - th.z) < 1.2 && Math.abs(th.x) < 3.6); }   // 12-25：對手都跳起來了、自己還站在他正對面的網前 → 來不及退，就跳起來攔（以前站著不動）；旁邊離太遠的照舊退下去防守
     if (!a.blkGo) return false;
     if (!a.blk) a.blk = { until: G.VM.t + 3 };
     a.tx = sd * 0.45; a.tz = G.clamp(th.z + lane + (a.blkErr || 0), -4.2, 4.2);
@@ -728,7 +728,7 @@ export function createAi(G) {
   function aiRescue(a, B, sd, P) {
     if (B.vy > 1 || B.y < 0.15 || !vmAiOwnSide(a)) return false;
     const n = G.VM.touch.team === a.team ? G.VM.touch.n + 1 : 1, third = n >= 3, L = aiLv(a);
-    const dh = Math.hypot(B.x - a.x, B.z - a.z), back = (B.x - a.x) * sd > 0.2 && B.vx * sd > 0.3 && !(n === 1 && (a.y > 0.05 || Math.hypot(B.vx, B.vy, B.vz) > 9));   /* 12-25：對面扣過來從頭邊飛過去的重球、或自己還跳在空中，不能背舉或撈起來（以前 0.2 秒就把扣球背舉起來） */   // 球在身後、而且還在往後飛（電腦在追）：隊友傳過來的球是往網前飛，不算
+    const dh = Math.hypot(B.x - a.x, B.z - a.z), back = (B.x - a.x) * sd > 0.2 && B.vx * sd > 0.3 && !(n === 1 && Math.abs(a.x) < 3 && (a.y > 0.05 || Math.hypot(B.vx, B.vy, B.vz) > 9));   /* 12-25：在網前 3 m 內，對面扣過來從頭邊飛過去的重球、或自己還跳在空中，不能背舉或撈起來（以前 0.2 秒就把扣球背舉起來） */   // 球在身後、而且還在往後飛（電腦在追）：隊友傳過來的球是往網前飛，不算
     const mate = () => { const id = P && P.attacker && P.attacker !== a.id ? P.attacker : (G.VM.team[a.team] || []).find((q) => q !== a.id); return (id && G.vmPos(id)) || { z: 0 }; };
     if (back && dh < 1.0 && B.y > 1.55 && B.y < 2.5) {   // 背舉：球從頭上往身後掉
       if (third) vmAiTouch(a, -sd * (2.5 + G.gameRandom() * 4.5), (G.gameRandom() - 0.5) * 6, G.BALL_R, 1.5, L.setErr * 3 + 0.3, 'set', 23, true, false, true);
