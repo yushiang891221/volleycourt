@@ -49,6 +49,41 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   // 延長報到不算提早：照扣
   { const e = await pl('延長也沒來'), x = await host(); await join(e, x.id); await q("update public.cups set starts_at = now() + interval '2 minutes', signup_until = now() - interval '3 minutes' where id = $1", [x.id]); await one(T, 'public.cup_delay($1, 10)', [x.id]); await finish(x.id); assert.equal(await score(e), 60); }
 
+  // 12-26 過了原本的報到截止還沒報到，延長後才被拿掉名單：一樣算沒來。會把人從名單刪掉的路一條一條試
+  { let k = 0; const past = async (x) => { await q('alter table public.cups disable trigger credit_on_cup'); await q("update public.cups set starts_at = now() + interval '2 minutes', signup_until = now() - interval '3 minutes', checkin_min = 30 where id = $1", [x.id]); await q('alter table public.cups enable trigger credit_on_cup'); },   // 假裝時間過了（不是主辦改時間）
+      delay = (x) => one(T, 'public.cup_delay($1, 10)', [x.id]), chk = (u, x) => one(u, 'public.cup_checkin($1)', [x.id]);
+    const cup1 = async () => { const u = await pl('遲到' + ++k), x = await host(); await join(u, x.id); return [u, x, '遲到' + k]; };
+    const kick = { 清掉沒報到的: (u, x) => one(T, 'public.cup_kick_unchecked($1)', [x.id]), 請出單人: (u, x, nm) => one(T, 'public.cup_put($1, $2, null)', [x.id, nm]), 請出整隊: (u, x) => one(T, 'public.cup_drop_team($1, 0)', [x.id]), 自己退出: async (u, x) => { await wait(); await one(u, 'public.cup_leave($1)', [x.id]); } };
+    const gone = async (u, x) => (await q('select count(*)::int n from public.cup_entries where cup_id = $1 and user_id = $2', [x.id, u]))[0].n === 0;
+    for (const [nm, f] of Object.entries(kick)) {
+      let [u, x, n1] = await cup1(); await open(x); await f(u, x, n1); assert.ok(await gone(u, x), nm); await finish(x.id); assert.equal(await score(u), 100, nm + '：截止前不扣');
+      [u, x, n1] = await cup1(); await past(x); await assert.rejects(f(u, x, n1), /checkin over|cup locked/, nm + '：截止後沒延長時本來就按不了'); await delay(x); await f(u, x, n1); assert.ok(await gone(u, x), nm); assert.equal(await score(u), 100, '打完才結算'); await finish(x.id); assert.equal(await score(u), 60, nm + '：過了原本截止才拿掉，一樣算沒來');
+      assert.equal((await q('select public.credit_noshow($1) n', [x.id]))[0].n, 0); assert.equal((await logs(u)).length, 1, '只算一次');
+      [u, x, n1] = await cup1(); await past(x); await delay(x); await f(u, x, n1); await one(T, 'public.cup_stop($1, $2)', [x.id, '']); assert.equal(await score(u), 100, nm + '：最後取消不扣');
+      if (nm !== '清掉沒報到的') { [u, x, n1] = await cup1(); await past(x); await delay(x); await chk(u, x); await f(u, x, n1); assert.ok(await gone(u, x)); await finish(x.id); assert.equal(await score(u), 100, nm + '：延長時報到過，之後才拿掉不扣'); }
+    }
+    // 延長時才報名的新人：截止還沒到，被請出去不扣；清掉後又回來報到的不扣；延長兩次照算
+    { const [u, x] = await cup1(), w = await pl('新來的'); await past(x); await delay(x); await join(w, x.id, 1); await open(x); await one(T, 'public.cup_kick_unchecked($1)', [x.id]); await join(u, x.id, 1); await chk(u, x); await finish(x.id); assert.deepEqual([await score(u), await score(w)], [100, 100]); }
+    { const [u, x] = await cup1(); await past(x); await delay(x); await past(x); await delay(x); await one(T, 'public.cup_kick_unchecked($1)', [x.id]); await finish(x.id); assert.equal(await score(u), 60); }
+    // 延長後提早開始：錯過原本截止的照算，延長時才報名的不扣
+    { const [u, x] = await cup1(), w = await pl('新來的二'); await past(x); await delay(x); await join(w, x.id, 1); await open(x); for (const t of [0, 1]) await one(T, 'public.cup_fake($1, $2, 5)', [x.id, t]); await one(T, 'public.cup_start_now($1)', [x.id]); await finish(x.id); assert.deepEqual([await score(u), await score(w)], [60, 100]); }
+    // 提早開始後又延長：原本的時間沒到過，不扣
+    { const [u, x] = await cup1(); await open(x); for (const t of [0, 1]) await one(T, 'public.cup_fake($1, $2, 5)', [x.id, t]); await one(T, 'public.cup_start_now($1)', [x.id]); await delay(x); await one(T, 'public.cup_kick_unchecked($1)', [x.id]); await finish(x.id); assert.equal(await score(u), 100); }
+    // 主辦在截止前改時間：不算錯過；測試帳號不扣；整隊沒來由電腦補（名單還在）照扣
+    { const [u, x] = await cup1(); await one(T, 'public.cup_edit($1, $2::jsonb)', [x.id, JSON.stringify({ starts_at: inMin(200) })]); await one(T, 'public.cup_put($1, $2, null)', [x.id, '遲到' + k]); await finish(x.id); assert.equal(await score(u), 100); }
+    { const x = await host(), was = await score(T); await join(T, x.id); await past(x); await delay(x); await one(T, 'public.cup_kick_unchecked($1)', [x.id]); await finish(x.id); assert.equal(await score(T), was); }
+    { const [u, x] = await cup1(); await past(x); await finish(x.id); assert.equal(await score(u), 60, '電腦補位：沒來的人還在名單上，照扣'); }
+    // 球隊賽：隊長換名單、整隊退出（隊長按、主辦按）
+    const tm = []; for (let i = 0; i < 4; i++) tm.push(await pl('球隊人' + i));
+    const td = (await q("insert into public.teams(code, name, owner) values ('T00092', '遲到隊', $1) returning id", [tm[0]]))[0].id; for (const [i, u] of tm.entries()) await q('insert into public.team_members(user_id, team_id, role) values ($1, $2, $3)', [u, td, i ? 'member' : 'owner']);
+    const tj = async (x, us) => { await wait(); return one(tm[0], 'public.cup_team_join($1, $2::uuid[])', [x.id, us]); }, all = () => Promise.all(tm.map(score)), reset = async () => { for (const u of tm) await set(u, 100); };
+    for (const [nm, f] of [['隊長換名單', (x) => tj(x, [tm[0], tm[3]])], ['隊長整隊退出', async (x) => { await wait(); await one(tm[0], 'public.cup_team_leave($1)', [x.id]); }], ['主辦請出整隊', (x) => one(T, 'public.cup_drop_team($1, 0)', [x.id])]]) {
+      await reset(); let x = await host({ mode: 'team', roster: 8 }); await tj(x, tm.slice(0, 3)); await open(x); await chk(tm[0], x); await f(x); if (nm === '隊長換名單') await chk(tm[3], x); await finish(x.id); assert.deepEqual(await all(), [100, 100, 100, 100], nm + '：截止前不扣');
+      x = await host({ mode: 'team', roster: 8 }); await tj(x, tm.slice(0, 3)); await open(x); await chk(tm[0], x); await past(x); await delay(x); await chk(tm[1], x); await f(x); if (nm === '隊長換名單') await chk(tm[3], x); await finish(x.id); assert.deepEqual(await all(), [100, 100, 60, 100], nm + '：只有截止還沒來的那個人扣'); }
+    // 以後有新的刪名單方式要回來補這裡
+    const dels = fs.readdirSync(path.join(__dirname, '../supabase')).filter((f) => /^\d+_.*\.sql$/.test(f)).flatMap((f) => { let fn = ''; return fs.readFileSync(path.join(__dirname, '../supabase', f), 'utf8').split('\n').flatMap((l) => { fn = l.match(/function public\.(\w+)\(/)?.[1] || fn; return /delete from public\.cup_entries/.test(l) ? [fn] : []; }); });
+    assert.deepEqual([...new Set(dels)].sort(), ['cup_drop_team', 'cup_kick_unchecked', 'cup_leave', 'cup_put', 'cup_team_join', 'cup_team_leave'], '有新的刪名單方式，要加進上面試'); }
+
   // 積分賽：戰績、計分板、積分三筆，不管誰先到都剛好加 1；只有一兩筆不加
   let n = 0; const win = { k: 5, rt: 60 };
   const rec = (u, m) => srv('public.record_match_for($1::uuid, $2, 4, true, true, 1, 15, 600, $3::jsonb)', [u, m, JSON.stringify(win)]);
@@ -86,12 +121,12 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   const mine = await one(b, 'public.credit_of()'); assert.deepEqual([mine.score, mine.need, mine.log.length, mine.log[0].d, mine.log[0].name], [60, 90, 1, -30, '盃']);
   assert.deepEqual(await one(a, 'public.credit_of($1)', ['剛好']), { score: 60, need: 90 }); await assert.rejects(one(a, 'public.credit_of($1)', ['沒這人']), /no user/); assert.equal((await one(e, 'public.credit_of()')).log.length, 0);
   // 玩家改不了、看不到別人的紀錄
-  for (const t of ['player_credit', 'credit_log', 'credit_skip']) { await assert.rejects(db.as(b, `select * from public.${t}`), /permission denied/); await assert.rejects(db.as(b, `delete from public.${t}`), /permission denied/); }
-  for (const x of ['credit_add(uuid, text, text)', 'credit_noshow(bigint)', 'credit_ranked(text, uuid)', 'credit_score(uuid)', 'credit_rules()']) for (const r of ['anon', 'authenticated']) assert.equal((await q('select has_function_privilege($1, $2, $3) x', [r, 'public.' + x, 'execute']))[0].x, false, x);
+  for (const t of ['player_credit', 'credit_log', 'credit_skip', 'credit_late']) { await assert.rejects(db.as(b, `select * from public.${t}`), /permission denied/); await assert.rejects(db.as(b, `delete from public.${t}`), /permission denied/); }
+  for (const x of ['credit_add(uuid, text, text)', 'credit_noshow(bigint)', 'credit_ranked(text, uuid)', 'credit_score(uuid)', 'credit_rules()', 'credit_on_checkin()']) for (const r of ['anon', 'authenticated']) assert.equal((await q('select has_function_privilege($1, $2, $3) x', [r, 'public.' + x, 'execute']))[0].x, false, x);
   assert.equal((await q("select has_function_privilege('anon', 'public.credit_of(text)', 'execute') x"))[0].x, false);
 
   // 專扣第 7 場的那一段：檔案在交接資料夾（本機才有），名單對不上就不扣、跑兩次只扣一次
-  const file = path.join(__dirname, '../../../交接/貼到Supabase/091之後貼_扣第7場沒報到的人.sql');
+  const file = process.env.CUP7_SQL || path.join(__dirname, '../../../交接/貼到Supabase/091之後貼_扣第7場沒報到的人.sql');
   if (fs.existsSync(file)) { const one7 = fs.readFileSync(file, 'utf8'), z = await db.player('第七場沒來'), y = await db.player('第七場有來');
     await q("update public.cups set name = '別場' where id = 7"); await assert.rejects(db.exec(one7), /對不上/); await db.exec('rollback').catch(() => {});
     await q('alter table public.cups disable trigger credit_on_cup'); await q("update public.cups set name = '聖誕節歡樂盃', status = 'done' where id = 7"); await q('delete from public.cup_entries where cup_id = 7'); await q("delete from public.credit_log where ref = '7' and kind = 'noshow'"); await q('delete from public.credit_skip where cup_id = 7');
