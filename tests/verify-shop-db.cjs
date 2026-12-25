@@ -1,9 +1,9 @@
-// 12-25 金幣商店（supabase/087）：不重複扣、不會變負、已經有的不扣、價格對不上不扣、只賣這週的、換掉的會回來、沒買的不能存也讀不到、玩家不能自己改
+// 12-25 金幣商店（supabase/087、第 2 批造型 090）：不重複扣、不會變負、已經有的不扣、價格對不上不扣、只賣這週的、換掉的會回來、沒買的不能存也讀不到、玩家不能自己改
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const db = await makeDb(); if (!db) { console.log('SKIP shop-db（沒有 PGlite）'); return; }
-  const sql = fs.readFileSync(path.join(__dirname, '../supabase/087_shop.sql'), 'utf8');
+  const [sql, sql90] = ['087_shop', '090_shop_more'].map((f) => fs.readFileSync(path.join(__dirname, `../supabase/${f}.sql`), 'utf8'));
   const day = (d) => db.exec(`create or replace function public.team_today() returns date language sql stable set search_path = '' as $$ select date '${d}' $$`);
   await day('2026-12-28');   // 週一
   const me = await db.player('小明', { coins: 1000 }), poor = await db.player('小華', { coins: 99 });
@@ -12,9 +12,9 @@ const { makeDb } = require('./supabase-db.cjs');
   let all = (await db.query('select * from public.shop_items order by sort')).rows, by = Object.fromEntries(all.map((x) => [x.id, x]));
 
   // 位置、編號跟網頁的配件順序一樣（js/avatar-toy.js EQUIP；第 1 個字是 e）
-  const toy = fs.readFileSync(path.join(__dirname, '../js/avatar-toy.js'), 'utf8'), block = toy.slice(toy.indexOf('export const EQUIP = {'), toy.indexOf('const EQ_KEYS')), slots = [...block.matchAll(/^  ([a-z]+): \{ name:/gm)].map((m) => m[1]); assert.equal(slots.length, 11);
+  const toy = fs.readFileSync(path.join(__dirname, '../js/avatar-toy.js'), 'utf8'), block = toy.slice(toy.indexOf('export const EQUIP = {'), toy.indexOf('const EQ_KEYS')), slots = [...block.matchAll(/^  ([a-z]+): \{ name:/gm)].map((m) => m[1]); assert.equal(slots.length, 12); assert.equal(slots[11], 'deco', '頭飾接在最後，舊代碼的位置才不會跑掉');
   for (const x of all) assert.equal(x.id, x.kind === 'dye' ? 'dye' + x.code : x.kind === 'eq' ? slots[x.pos - 2] + parseInt(x.code, 36) : 'spray' + x.spray, '商品代號、位置、編號對不上');
-  assert.equal(all.map((x) => x.id + ':' + x.price).join(), 'band6:200,glasses4:200,shoe11:200,shoe12:400,dye2:200,dye3:200,dye4:200', '使用者 12-25 選的 4 件＋三種染髮');
+  assert.equal(all.map((x) => x.id + ':' + x.price).join(), 'band6:200,glasses4:200,shoe11:200,shoe12:400,dye2:200,dye3:200,dye4:200,band7:200,band8:200,glasses5:200,glasses6:200,glasses7:200,shoe13:200,shoe14:200,shoe15:200,shoe16:200,deco1:200,deco2:200,deco3:400', '使用者 12-25 選的 4 件＋三種染髮＋第 2 批 12 件');
 
   // 網頁的商店編號清單跟資料庫一樣；沒買不能戴、買了能戴、別的帳號買的不算、免費的照樣能戴
   const store = new Map(), src = fs.readFileSync(path.join(__dirname, '../js/shop-own.js'), 'utf8').replace(/export /g, ''); let fired = 0;
@@ -25,8 +25,8 @@ const { makeDb } = require('./supabase-db.cjs');
   store.set('vb.shop.test', JSON.stringify({ owner: '甲', list: ['shoe12'], spent: 400 })); assert.ok(O.canWear('shoe', 12), '測試站假裝買的能戴'); assert.deepEqual(O.paidOnly({ band: 6, shoe: 12, hat: 1 }), { band: 6, shoe: 0, hat: 1 }, '假裝買的不能存進真的帳號'); store.delete('vb.shop.test');
   store.set('vb.account.owner', '乙'); assert.equal(O.canWear('band', 6), false, '別的帳號買的不算'); store.delete('vb.account.owner'); assert.deepEqual(O.shopOwned(), [], '沒登入＝沒買過'); assert.equal(O.shopOpen(), false);
 
-  // 現在只有一批：每週都是這 4 件，沒有「下次換」
-  for (const d of ['2026-12-28', '2027-01-04', '2027-01-11']) { await day(d); const s = await shop(); assert.equal(s.next, null); assert.equal(s.items.map((x) => x.id).join(), 'band6,glasses4,shoe11,shoe12,dye2,dye3,dye4'); }
+  // 使用者 12-25「一直都賣」：只有一批，每週都是全部，沒有「下次換」
+  for (const d of ['2026-12-28', '2027-01-04', '2027-01-11']) { await day(d); const s = await shop(); assert.equal(s.next, null); assert.equal(s.items.map((x) => x.id).join(), all.map((x) => x.id).join()); assert.equal(s.items.length, 19); }
   // 下面加幾件假的，確定以後多一批、賣噴漆時也對
   await db.exec("insert into public.shop_items(id, kind, pos, code, spray, price, batch, sort) values ('spraypaw', 'spray', null, null, 'paw', 100, 2, 3), ('wrist3', 'eq', 5, '3', null, 100, 2, 1), ('sleeve6', 'eq', 8, '6', null, 400, 2, 2)");
   all = (await db.query('select * from public.shop_items')).rows; by = Object.fromEntries(all.map((x) => [x.id, x]));
@@ -51,7 +51,7 @@ const { makeDb } = require('./supabase-db.cjs');
   await assert.rejects(db.as('', 'select public.my_shop()')); await assert.rejects(buy(eq.id, eq.price, ''));
 
   // 沒買的配件：存不進去、讀不到；買過的換批之後照樣能戴；原本免費的不受影響
-  const code = (o) => { const a = ['e', ...'00000000000']; for (const [p, c] of Object.entries(o)) a[p - 1] = c; return a.join(''); };
+  const code = (o) => { const a = ['e', ...'000000000000']; for (const [p, c] of Object.entries(o)) a[p - 1] = c; return a.join(''); };
   const mineIt = by[eq.id], save = (u, e, j = null) => db.as(u, 'select public.save_my_looks(null, null, $1, $2::jsonb)', [e, j && JSON.stringify(j)]), get = async (u = me) => (await db.as(u, 'select public.my_looks() r'))[0].r;
   const M = 'r20' + '0'.repeat(11) + '08', free = { 2: '1', 10: '2' }, both = code({ ...free, [mineIt.pos]: mineIt.code, [off.pos === mineIt.pos ? 11 : off.pos]: off.pos === mineIt.pos ? '1' : off.code }), only = code({ ...free, [mineIt.pos]: mineIt.code, ...(off.pos === mineIt.pos ? { 11: '1' } : {}) });
   await save(me, both, [{ l: M, e: both, k: { t: 'orange' } }, null, null]); r = await get(); assert.equal(r.equip, only); assert.equal(r.mine[0].e, only, '3 格也濾'); assert.equal(r.mine[1], null); assert.equal(r.mine.length, 3); assert.deepEqual(r.own, [eq.id, sp.id].sort());
@@ -83,11 +83,21 @@ const { makeDb } = require('./supabase-db.cjs');
   await db.exec('drop trigger shop_profile_look on public.profiles'); await put(old, D4); await put(dyer, D3); await put(me, D1); await db.exec(sql); assert.equal(await look(old), plain(D4)); assert.equal(await look(dyer), D3); assert.equal(await look(me), D1);
   await db.query('delete from public.shop_owned where user_id = $1', [dyer]);
 
+  // 第 2 批（090）貼到已經在賣的資料庫：買過的、金幣、身上戴的、存好的球衣都不變；頭飾＝第 13 個字，沒買拿掉、買了留著；球衣新花紋貼之前存不了、貼之後可以
+  const J = await import(require('node:url').pathToFileURL(path.join(__dirname, '../js/jersey.js')).href), last = J.STYLES.length - 1; assert.equal(last, 21, '球衣花紋 22 款');
+  const db2 = await makeDb({ upto: 88 }), v = await db2.player('小先', { coins: 700 }), as2 = async (q, a) => (await db2.as(v, q, a))[0], snap = async () => JSON.stringify([(await db2.query('select * from public.shop_owned')).rows, (await db2.query('select coins from public.player_progress')).rows, (await db2.query('select equip, mine from public.player_looks')).rows, (await db2.query('select public.jersey_code_ok($1) ok', [J.encodeJersey({ style: 17 })])).rows]);
+  await as2("select public.shop_buy('shoe12', 400)"); await as2('select public.save_my_looks(null, null, $1)', ['e1000000000c']); const jer = (n) => as2('select public.set_my_jerseys($1, 0)', [[J.encodeJersey({ style: n })]]);
+  await jer(17); await assert.rejects(jer(last), /bad jersey/); await assert.rejects(as2("select public.shop_buy('deco1', 200)"), /not on sale/); const was = await snap();
+  await db2.exec(sql90); await db2.exec(sql90); assert.equal(await snap(), was, '貼 090 不動玩家的東西'); await db2.exec(sql); assert.equal((await db2.query('select count(*)::int n from public.shop_items')).rows[0].n, 19, '再貼 087 也不會弄掉新的');
+  for (let n = 0; n <= last; n++) await jer(n); await assert.rejects(as2('select public.set_my_jerseys($1, 0)', [['j100m00000000~~']]), /bad jersey/, '還沒有的花紋照樣擋');
+  const wear2 = async (e) => { await as2('select public.save_my_looks(null, null, $1)', [e]); return (await as2('select public.my_looks() r')).r.equip; };
+  assert.equal(await wear2('e0000000000c1'), 'e0000000000c0', '沒買的頭飾拿掉、買過的鞋留著'); assert.equal((await as2("select public.shop_buy('deco1', 200) r")).r.coins, 100); assert.equal(await wear2('e0000000000c1'), 'e0000000000c1'); assert.equal(await wear2('e0000000000c3'), 'e0000000000c0', '買蝴蝶結不能戴小皇冠'); assert.equal(await wear2('e1000000000c'), 'e1000000000c', '沒有第 13 個字的舊代碼照舊');
+
   // 玩家不能自己改
   for (const q of [`insert into public.shop_owned values ('${poor}', '${off.id}', 0, now())`, 'update public.shop_items set price = 1', 'select * from public.shop_owned', "select public.shop_locked(null)", "select public.look_dye_shop('', '{}')", "select public.ops_shop_stats()", `update public.player_progress set coins = 9999 where user_id = '${poor}'`]) await assert.rejects(db.as(poor, q), /permission denied/, q);
   // 合計、可重複貼、刪帳號
   const st = (await db.query('select public.ops_shop_stats() r')).rows[0].r; assert.equal(st.days.reduce((a, x) => a + x.sold, 0), 3); assert.equal(st.days.reduce((a, x) => a + x.coins, 0), eq.price + sp.price + 100); assert.equal(st.days[0].people, 2);
-  await db.exec(sql); assert.equal(await owned(), 2, '重貼不會弄丟買過的'); assert.equal((await get()).equip, only);
+  await db.exec(sql); await db.exec(sql90); assert.equal(await owned(), 2, '重貼不會弄丟買過的'); assert.equal((await get()).equip, only);
   await db.query('delete from auth.users where id = $1', [poor]); assert.equal(await owned(poor), 0);
-  console.log(`PASS 金幣商店資料庫：4 件和三種染髮一直都賣、沒買的染法只拿掉染髮、加第 2 批會每週輪流、不重複扣、不變負、沒買的不能戴、不能自己改`); process.exit(0);
+  console.log(`PASS 金幣商店資料庫：16 件配件和三種染髮一直都賣、第 2 批貼上去不動玩家的東西、球衣新花紋存得進去、沒買的染法只拿掉染髮、加第 2 批會每週輪流、不重複扣、不變負、沒買的不能戴、不能自己改`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
