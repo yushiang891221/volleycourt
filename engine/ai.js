@@ -109,6 +109,14 @@ export function createAi(G) {
     if (t - e.t >= 0.15) { const h = t - e.t, vx = (q.x - e.x) / h, vz = (q.z - e.z) / h, ok = Math.hypot(vx, vz) < 8; e.vx = ok ? vx : 0; e.vz = ok ? vz : 0; e.x = q.x; e.z = q.z; e.t = t; }
     return e;
   };
+  /* 12-26 使用者「2vs2 好像不太會刻意背舉…不然隊友還要繞去另一邊」「要，先量再改」：2 對 2 以前舉到真人「那一刻站的地方」，他還在斜斜往網前跑的話，球會落在他剛離開的地方
+     （量過：接完球馬上跑的只差 0.1～0.2 m；晚起跑、舉球那一刻還在跑的差 0.3～1.7 m）→ 照他跑的路線算會跑到網前哪裡。沒在左右跑＝照舊；最多往前算 2.2 m；不會超過舉球員到另一邊（不變成背舉） */
+  const vmRunTo = function (a, id, q) {
+    if (!id || G.VM.ai.has(id)) return q; const v = vmHumVel(id, q), sd = G.vmSide(a.team), go = -v.vx * sd; if (Math.abs(v.vz) < 0.8) return q;
+    const t = go > 1 ? G.clamp((q.x * sd - 2.1) / go, 0, 0.8) : 0.25; let z = G.clamp(q.z + G.clamp(v.vz * t, -2.2, 2.2), -3.6, 3.6);
+    const side = q.z - a.z; if (Math.abs(side) > 0.3 && (z - a.z) * side < 0) z = a.z;
+    return { x: q.x, z };
+  };
   const vmDuty = (P) => (!P ? null : P.stage === 0 ? P.passer : P.stage === 1 ? P.setter : P.stage === 2 ? P.attacker : null);
   const vmHumCould = (id, B, P) => { if (P.stage !== 2) return false; const q = G.vmPos(id), h = G.vmPredL(B, 2.6); return !!(q && h && Math.hypot(h.x - q.x, h.z - q.z) - 0.9 <= 4.8 * h.t); };   // 舉過來的球：掉到打點以前真人還來得及
   const vmHumGoing = function (id, p, P) {   // 真人會去：在球旁邊／按住接球／正往球跑而且跑得到
@@ -843,7 +851,8 @@ export function createAi(G) {
       if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0 && G.VM.six) {
         vmAiSetAttack(a, P, B, vm6ChooseSet(a, B, true), true); return;
       }
-      if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0) { const ap = G.vmPos(P.attacker) || { z: 0 }; vmAiTouch(a, sd * 1.2, G.clamp(ap.z, -3.6, 3.6), 2.9, 1.3, aiLv(a).setErr * 1.5, 'set', 3); return; }   // 傳得太低：低手墊舉
+      const hum = !G.VM.six && P.attacker && !G.VM.ai.has(P.attacker) ? G.vmPos(P.attacker) : null; if (hum) vmHumVel(P.attacker, hum);   // 2 對 2：每一格記真人往哪跑
+      if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0) { let ap = G.vmPos(P.attacker) || { z: 0 }; if (hum) ap = vmRunTo(a, P.attacker, ap); vmAiTouch(a, sd * 1.2, G.clamp(ap.z, -3.6, 3.6), 2.9, 1.3, aiLv(a).setErr * 1.5, 'set', 3); return; }   // 傳得太低：低手墊舉
       const activeCall = a.team === G.vmTeamOf(G.vmMe()) && G.VM.call && G.VM.t - G.VM.call.t < 8 ? G.VM.call : null;
       if (G.VM.six) for (const id of G.VM.team[a.team]) if (!G.VM.ai.has(id) && id !== G.vmMe()) vmHumAir(id);   // 每一格記真人正在往上還是往下（舉快攻要用）
       const qmb = G.VM.six && !G.vmSmallCount() && (!activeCall || (activeCall.n === 2 && activeCall.v !== 'high3')) && !P.fix && (!P.grade || P.grade === 'A') ? vm6AirMB(a.team, a.id) : null, early = !!qmb && dh < 1.45 && B.y < 3.8 && B.y > 1.8;
@@ -859,6 +868,7 @@ export function createAi(G) {
       if (((early && (B.y < 2.6 || a.y > 0.2)) || (dh < 1.25 && B.y < 2.6 && B.y > 1.5 && B.vy < 1.5)) && !aiSetReady(a, B)) { a.pose = 20; a.swingT = Math.max(a.swingT, 0.15); return; }   // 12-10：先擺好手等球掉到額頭前上方的手
       if ((early && (B.y < 2.6 || a.y > 0.2)) || (dh < 1.25 && B.y < 2.6 && B.y > 1.5 && B.vy < 1.5))   /* 2026-11-19 使用者：舉球在額頭前上方（2.6 m 以下）碰球，以前 3.1 m 一掉下來就舉，畫面上的人摸不到 */ {
         let ap = G.vmPos(P.attacker) || { z: 0 }, call = a.team === 0 && G.VM.call && G.VM.t - G.VM.call.t < 8 ? G.VM.call.n : 0, pick = null;
+        if (hum) ap = vmRunTo(a, P.attacker, ap);
         const callV = call ? G.VM.call.v : null, mb3 = callV === 'high3' && G.VM.six ? G.VM.team[a.team].find((id) => id !== a.id && G.VM.role[id] === 'MB' && G.vm6Front(id)) : null;   // 喊平球／3 號位高球
         if (G.VM.six) { pick = mb3 ? { n: 2, id: mb3 } : early ? { n: 2, id: qmb.id } : vm6ChooseSet(a, B); if (mb3) G.VM.call = null; call = pick.n; ap = G.vmPos(pick.id) || ap; if (early && G.VM.call) G.VM.call = null; } else if (call) G.VM.call = null;
         if (G.VM.six && pick && (G.vmSmallCount() || !G.vm6Front(pick.id))) { vmAiSetAttack(a, P, B, pick, false); return; }
