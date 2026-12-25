@@ -674,6 +674,11 @@ OK 繃 | Bandage | ばんそうこう
 練習按鍵面板 | Practice key panel | 練習の操作パネル
 轉動手機轉視角 | Tilt phone to look | 傾けて視点操作
 陀螺儀靈敏度 | Gyro sensitivity | ジャイロ感度
+陀螺儀 | Gyro | ジャイロ
+之前按了「不允許」。把遊戲整個關掉重開，再按「開啟」。 | You tapped Don't Allow. Fully close the game, reopen it, then tap Turn on. | 「許可しない」が選ばれています。ゲームを完全に閉じて開き直し、「オンにする」を押してください。
+開啟 | Turn on | オンにする
+已開啟 | On | オン
+被拒絕 | Denied | 拒否
 顯示模式 | Display mode | 表示モード
 進入全螢幕 | Full screen | 全画面にする
 切回視窗 | Exit full screen | 全画面を終了
