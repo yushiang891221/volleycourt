@@ -181,8 +181,14 @@ export function randomReal(seed = 1, sex = null) {
 // 12-24 造型部門先挑的：看不出來的、變成一整塊的、丸子頭一條一條的
 export const DYE_OFF = [
   { 0: [2, 4], 1: [1, 2, 3, 4], 15: [2, 3, 4], 16: [2, 3, 4], 18: [2, 3, 4], 19: [2, 3, 4], 22: [2, 3, 4] },
-  { 0: [4], 2: [2, 4], 7: [2, 4], 20: [4], 21: [2, 4], 26: [1, 4], 28: [2, 3, 4] },
+  { 0: [4], 2: [2, 4], 4: [3], 7: [2, 4], 20: [4], 21: [2, 4], 25: [2], 26: [1, 2, 4], 28: [2, 3, 4] },   // 4 的瀏海、25 和 26 的臉旁：12-25 量過，最清楚的角度也只染到不到一成
 ];
+// 從哪邊看最看得出來（弧度；1.2＝側面，看得到綁在後面的那束）：每款髮型 × 染法量過染前染後差多少（交接/角色工具/造型間/dyesee.js）
+const DYE_YAW = [{ 0: { 1: 1.2 } }, { 3: { 4: 0 }, 4: { 4: 0 }, 15: { 4: 0 }, 17: { 4: 0 }, 20: { 3: 0 }, 24: { 1: 1.2, 4: 1.2 }, 25: { 1: 1.2, 4: 1.2 }, 27: { 1: 1.2, 4: 1.2 }, 29: { 4: 0 } }];
+export const dyeYaw = (sex, hair, dye) => DYE_YAW[sex ? 1 : 0][hair]?.[dye] ?? 0.51;
+// 商店的示範：染得最清楚的髮型 { sex, hair, dyeColor }；這個性別一款都不能染（男生的臉旁、內層）就用另一個性別的
+const DYE_DEMO = { 2: [null, [17, 9]], 3: [[0, 5], [25, 5]], 4: [null, [3, 9]] };
+export function dyeDemo(sex, dye) { const s = DYE_DEMO[dye][sex ? 1 : 0] ? (sex ? 1 : 0) : sex ? 0 : 1, [hair, dyeColor] = DYE_DEMO[dye][s]; return { sex: s, hair, dye, dyeColor }; }
 export const dyeTop = (sex, hair) => (sex ? hair === 28 : hair > 0);   // 短髮沒有髮尾：漸層染的是頭頂（js/hair-dye.js）
 export const dyeOk = (sex, hair, dye) => dye > 0 && !(DYE_OFF[sex ? 1 : 0][hair] || []).includes(dye);
 // 給 js/avatar-real.js 的外觀（顏色值）；kit＝隊服 { body, trim, num, shorts }
