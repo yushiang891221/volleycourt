@@ -23,9 +23,9 @@ function phone() {
   console.log('  過 比賽聲音：先試過、來電打斷、晚準備好，點一下都會開');
 
   // iPhone 側邊靜音：平常「只播放」，用麥克風前改回自動，自己關靜音也用自動
-  const st = read('js/settings.js'), i = st.indexOf('  let micUsed=false;'), j = st.indexOf("addEventListener('vb-settings-change', audioKind);", i); assert(i > 0 && j > i);
+  const st = read('js/settings.js'), i = st.indexOf('  let micUsed=false;'), j = st.indexOf('  audioKind();\n', i); assert(i > 0 && j > i); for (const f of ['session(patch)', 'update(patch)']) assert(st.slice(st.indexOf('function ' + f)).split('\n')[0].includes('audioKind()'), f + '：改設定時沒有跟著換');
   const nav = { audioSession: { type: 'auto' } }, S = vm.createContext({ navigator: nav, values: { mute: false }, addEventListener() {} });
-  vm.runInContext(st.slice(i, j).replace('let micUsed', 'var micUsed'), S); assert.equal(nav.audioSession.type, 'playback');
+  vm.runInContext(st.slice(i, j).replace('let micUsed', 'var micUsed') + 'audioKind();', S); assert.equal(nav.audioSession.type, 'playback');
   vm.runInContext('values.mute=true; audioKind();', S); assert.equal(nav.audioSession.type, 'auto');
   vm.runInContext('values.mute=false; audioKind();', S); assert.equal(nav.audioSession.type, 'playback');
   vm.runInContext('audioMic(); audioKind();', S); assert.equal(nav.audioSession.type, 'auto', '用過麥克風就不可以再改回只播放');
