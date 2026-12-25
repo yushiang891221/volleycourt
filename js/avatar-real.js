@@ -2028,7 +2028,7 @@ function driveReal0(av, dt) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
       if (setB && av._one && av._one.w > 0) mid.lerp(wpos(B['upperarm_' + av._one.sd]), av._one.w);   // 單手舉球：從那隻手的肩膀算，身體不用往網子跨那麼多
       const D = tgt.clone().sub(mid), dl = D.length() - arm - 0.02 * ds, air = Math.max(0, av.body ? av.body.position.y : 0) > 0.05;
-      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(air ? 0.3 : 0.15, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.5) { sh.x *= 0.5 / hl; sh.z *= 0.5 / hl; } sh.multiplyScalar(tw); }
+      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(air ? 0.3 : 0.15 * (1 - Math.min(1, 1.6 * (av._lowK || 0))), sh.y));   /* 12-25 蹲著舉球不往上抬：以前抬 15 公分，彎著腿浮在空中，看起來沒蹲（使用者「第三人稱看是沒有蹲下舉球的」） */ const hl = Math.hypot(sh.x, sh.z); if (hl > 0.5) { sh.x *= 0.5 / hl; sh.z *= 0.5 / hl; } sh.multiplyScalar(tw); }
     }
     const sv = R.stV || (R.stV = V(0, 0, 0)); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 25 : 6)));
     if (sv.lengthSq() > 4e-6) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); } }

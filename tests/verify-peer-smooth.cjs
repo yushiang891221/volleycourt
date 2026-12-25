@@ -30,7 +30,7 @@ function route(sec) {
 // 用遊戲的 netTick 送（比賽打球中、台北伺服器的節奏）
 function send(P) {
   let now = 0; const out = [], C = { performance: { now: () => now }, Math, Number, JSON, clamp, VM: { on: true, host: false, phase: 'rally', wire: { offsetN: 9 }, hostId: 'srv' }, NET: { on: true, peers: new Map(), pingT: 1e12, lastSt: 0, name: 't' }, NETQ: { slow: 1 }, JS_REL: 0.3,
-    walk: {}, window: {}, document: { hidden: false }, staGame: () => false, camera: { position: { y: 1.7 } }, EYE: 1.7, walkUpY: () => Math.max(0, C.camera.position.y - 1.7), myPoseCode: () => (C.walk.up ? 5 : 0), myTitle: () => '', myChar: () => null, myWornForNet: () => null, netFast: () => true, balls: [] };
+    walk: {}, window: {}, document: { hidden: false }, staGame: () => false, camera: { position: { y: 1.7 } }, EYE: 1.7, walkUpY: () => Math.max(0, C.camera.position.y - 1.7), myPoseCode: () => (C.walk.up ? 5 : 0), SET_CODE: new Set([2, 20, 22, 23]), setLowK: () => 0, myTitle: () => '', myChar: () => null, myWornForNet: () => null, netFast: () => true, balls: [] };
   C.NET.tx = { publish: (t, d) => { if (t === 'st') out.push({ at: now, d: JSON.parse(JSON.stringify(d)) }); } };
   vm.createContext(C); vm.runInContext(cut('function netTick(', '  // 對方的人形') + '\n}', C);
   let js = 0;
