@@ -7,6 +7,7 @@ const { spawn, spawnSync } = require('node:child_process'), fs = require('node:f
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
+  'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）
   'verify-far-merge',   // 12-25 遠處的人身體、短褲、鞋、護具併成一筆畫：跟原本幾件的三角形、顏色、貼圖一樣
   'verify-far-pose-mid',   // 12-25 遠處的人隔格算、中間補一格：手腳每格都在動，擺回來跟算好的一樣
   // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
