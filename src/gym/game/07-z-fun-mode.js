@@ -747,9 +747,10 @@ function funVeilStep() {
 }
 { const prev = vbTrailStep; vbTrailStep = function (dt) { prev(dt); funVeilStep(); for (const T of TRAIL.list) funTrailGlow(T, T.col); }; }
 { const prev = rpTrail; rpTrail = function (A, id) { const r = prev.apply(this, arguments), tr = RP.trails.get(id); if (tr) funTrailGlow(tr, tr.T.col); return r; }; }
-// 12-25 使用者選「都亮」：關燈時球的光帶、光圈，電腦跟手機一樣亮。手機的光帶不經過變暗，電腦是整個畫面最後一起乘 DARK.k → 電腦先乘回去，抵掉剛好是平常的顏色
+// 12-25 使用者選「都亮」：關燈時球的光帶、光圈，電腦跟手機一樣亮。手機的光帶不經過變暗，電腦是整個畫面最後一起乘 DARK.k → 電腦先乘回去；電腦的色調會把亮色壓淡，多乘 TRAIL_LIT 量起來才跟手機差不多亮
+const TRAIL_LIT = 1.6;
 function funTrailGlow(T, col) {
-  const g = FUN.mode === 'dark' && !vbDirect() ? 1 / DARK.k : 1; if (g === 1 && !T.lit) return; T.lit = g !== 1;
+  const g = FUN.mode === 'dark' && !vbDirect() ? TRAIL_LIT / DARK.k : 1; if (g === 1 && !T.lit) return; T.lit = g !== 1;
   for (const o of [T.glow, T.core]) for (const m of [o && o.material, o && o.userData.xray && o.userData.xray.material]) if (m) { if (m.uniforms) m.uniforms.C.value.copy(col).multiplyScalar(g); else m.color.setScalar(g); }
   if (T.halo) for (const o of [T.halo, T.halo.userData.xray]) if (o) o.material.color.copy(col).multiplyScalar(g);
 }
