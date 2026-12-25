@@ -67,9 +67,9 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       await page(); const r = await pk(90, [100, 90, 89, 60, null]); await shot('credit-pick'); assert.deepEqual(r.map((x) => x[1]), [false, false, true, false, false], '89 分選不了；已經在名單裡的可以留著'); assert.match(r[2][0], /隊員2 信譽 89/);
       await page(); assert.deepEqual((await pk('undefined', [undefined, undefined])).map((x) => x[1]), [false, false], '沒貼 091 都能選');
       const prof = async (credit, self) => { await page(); return ev(`window.VBSettings={values:{nickname:${self ? "'小雨'" : "'別人'"}}};window.__vbProfileFake={online:0,data:{nickname:'小雨',appearance:'',exp:900,title:null,achievements:[],wins:3,losses:2${credit ? ',credit:' + JSON.stringify(credit) : ''}}};const M=await import('/js/public-profile.js');M.openPublicProfile('小雨');for(let i=0;i<60&&!document.querySelector('#profile-panel .pf-stats');i++)await tick(100);return (document.querySelector('#profile-panel .pf-info')||document.querySelector('#profile-panel')||document.body).innerText.replace(/\\s+/g,' ')`); };
-      let t = await prof({ score: 80, need: 90, log: [{ d: -20, name: '聖誕節歡樂盃' }] }, true); assert.match(t, /信譽分數 80/); assert.match(t, /信譽 -20 ?聖誕節歡樂盃 ?沒報到/);
+      let t = await prof({ score: 60, need: 90, log: [{ d: -40, name: '聖誕節歡樂盃' }] }, true); assert.match(t, /信譽分數 60/); assert.match(t, /信譽 -40 ?聖誕節歡樂盃 ?沒報到/);
       if (SHOT) { await sl(600); fs.writeFileSync(path.join(SHOT, 'credit-profile.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
-      t = await prof({ score: 80, need: 90 }, false); assert.match(t, /信譽分數 80/); assert.doesNotMatch(t, /沒報到/); assert.doesNotMatch(await prof(null, true), /信譽/, '沒貼 091 不顯示');
+      t = await prof({ score: 60, need: 90 }, false); assert.match(t, /信譽分數 60/); assert.doesNotMatch(t, /沒報到/); assert.doesNotMatch(await prof(null, true), /信譽/, '沒貼 091 不顯示');
       await page(); for (let i = errs.length; i--;) if (/WebGL/i.test(errs[i])) errs.splice(i, 1); ok('信譽分數：不夠不能報名、選人變灰、個人檔案'); }
 
     // 1. 辦比賽表單
@@ -169,7 +169,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       await page(phone); await ev(`ME={tester:false,sched:true,late:true};const X={};${ASK}await openC();await tick(200);return 1`); await shot((phone ? 'phone-' : '') + 'ask');
       assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-panel .cup-bar [data-op]')].map(x=>x.dataset.op).filter(x=>/draw|delay/.test(x))`), ['draw1', 'draw0', 'delay']); assert.match(await ev(`return tx('.cup-state')`), /B 隊、C 隊報到不到 3 人・由你決定/);
       await ev(`op('draw1');await tick();return 1`); assert.equal(await ev(`return SENT.filter(m=>m.k==='cup-run').length`), 0, '要按兩次'); await ev(`op('draw1');await tick();reply('draw');await tick(150);return 1`); assert.deepEqual(await ev(`const m=SENT.filter(m=>m.k==='cup-run').pop();return [m.op,m.t]`), ['draw', 1]);
-      await ev(`op('delay');await tick(150);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['delay', 1, 10]);
+      await ev(`op('delay');await tick(150);return 1`); assert.notEqual((await ev('return CALLS')).pop()?.[0], 'delay', '延長也要按兩次'); assert.match(await ev(`return tx('.cup-bar [data-op="delay"]')`), /再按一次/); await ev(`op('delay');await tick(150);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['delay', 1, 10]);
       await ev(`CUPS[0].me={team:0,checked:true};CUPS[0].ver++;VBCup.open(1);await tick(150);op('wait');await tick(200);return 1`); await shot((phone ? 'phone-' : '') + 'ask-wait');
       await ev(`await tick(1300);return 1`);   // 每秒跳一次的倒數不能蓋掉「等待中」
       assert.match(await ev(`return tx('.wr-clock')`), /報到人數不夠 等待中 等主辦決定/); assert.equal(await ev(`return document.querySelectorAll('#cup-panel .wr-ask [data-op]').length`), 3);

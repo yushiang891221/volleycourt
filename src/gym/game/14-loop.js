@@ -311,6 +311,7 @@ function drawFrame(force) {
     lensUpdate();
     if (PROBE.k !== 'E') { PROBE.pre(); renderScene(); PROBE.post(); }
     vmWireRender(false);
+    hlShot();   /* 12-26 精華轉場：拿剛畫好的這一張來剪（09-y-hl-wipe.js） */
   }
   if (perfA) START_PERF.pr = performance.now() - perfA;   /* 這一格畫圖花多久 */
   const fB = fpsOn ? performance.now() : 0; if (fpsOn) { FPS.r += fB - fA; if (paint) { FPS.calls += renderer.info.render.calls; FPS.pn++; } }
