@@ -810,7 +810,7 @@ function waitHtml(c) {
   const need = todo(c) === 'ask' && c.status === 'playing' ? askGame.get(c.id) : '';   // 比賽房等不到人、等我決定：回去看過又進等候室，這裡留一顆鈕
   return `<div class="wr${P ? ' p' : ' w'}">
     <div class="wr-top"><div class="wr-l"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
-    <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${tgt}"><small>${label}</small><b>${hd ? '暫停中' : ask ? '等待中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
+    <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${hd || ask ? 0 : tgt}"><small>${label}</small><b>${hd ? '暫停中' : ask ? '等待中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
     <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>
     ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
     ${ask && (msg || askButtons(c).length) ? `<div class="wr-ask">${msg ? `<p class="cup-msg${msg === good ? ' ok' : ''}" role="status">${esc(msg)}</p>` : ''}${askButtons(c).map(([op, txt, k]) => `<button type="button" class="b${k}" data-op="${op}"${busy ? ' disabled' : ''}>${txt}</button>`).join('')}</div>` : ''}
