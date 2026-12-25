@@ -490,7 +490,7 @@ async function netJoin(room) {
     return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
   tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
-  tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else netPeer(id, d); renderMpList(); });
+  tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); renderMpList(); });
   let others;
   try { others = (await tx.members()).filter((m) => m.id !== NET.me); } catch (e) { tx.close(); NET.on = false; NET.tx = null; netStatus('進不了房間，請稍後再試', 'warn'); return; }
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
@@ -521,16 +521,17 @@ async function netJoin(room) {
       const court = state.items.find(i => i.type === 'vb');
       const flow = ROOM?.snapshot?.flow;
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') { if (rankedPlaceOnCourt(court, plan) && plan.cup) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); } }   /* 12-20 盃賽：最多等 10 分鐘，先站上場（不然 75 秒就「進場失敗」） */
-      if (plan?.cup && !played && flow?.phase === 'waiting') {
+      if (NET.cupFresh) { NET.cupFresh = 0; if (!VM.on) { played = false; try { sessionStorage.removeItem(doneKey); } catch (_) {} } }   // 12-25 盃賽打到一半人都走光：這場重新開
+      const gone = plan?.cup && !played && !VM.on ? cupGone(plan) : [], wait4 = gone.length > 0 && !!plan.cup.hosted && !NET.cupGo && Date.now() >= cupWaitUntil(plan);
+      if (plan?.cup && !played && (flow?.phase === 'waiting' || wait4)) {   /* wait4：選位時有一隊又走光了，也停下來等主辦（不然只看到連線中斷、主辦沒有鈕） */
         const ids = plan.picks.filter(Boolean), here = ids.filter(id => id === NET.me || NET.peers.has(id)).length, until = cupWaitUntil(plan), d = new Date(until);
-        const gone = cupGone(plan), wait4 = gone.length && Date.now() >= until && plan.cup.hosted;
         cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id), gone.length === 1);   // 12-21 主辦才看得到「不等了，直接開打」
         const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : wait4 ? `${gone.map(t => plan.cup.tn?.[t] || '對手').join('、')}還沒有人進場・等主辦決定` : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
         if (NET.cupWaitTxt !== txt) { NET.cupWaitTxt = txt; netStatus(txt); toast(txt, 2500); }
       }
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
-      if (!played && VM.on) {   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {}
+      if (!played && VM.on) { cupGoBtn(false);   /* 開打了：主辦的鈕收掉 */   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {}
         if (plan?.cup) toast(`${String(plan.cup.name || '盃賽').slice(0, 20)}・${String(plan.cup.round || '').slice(0, 16)} 開打`, 4000); }   /* 12-20 使用者「沒有寫預賽第幾輪 或是複賽 決賽半決賽」 */
       if (played) return;   // 這場已經開打過：結束後不再自動開選位
       rankedStartGuard(court, plan);   // 12-16 等太久沒開賽：直接請伺服器開
@@ -1573,6 +1574,8 @@ function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTag
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
 function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
+// 12-25 使用者「我打他會跑出影分身」：隊友切走、由電腦代打時，他的網頁常常還開著、照樣送位置 → 以前會把他本人再加回場上（同一個人變兩個，站在原地）。代打中不收他的位置，換回來（unsub）才收
+const netSubbed = (id) => VM.on && VM.ai.has(id);
 function netPeer(id, d) {
   let p2 = NET.peers.get(id);
   if (!p2) {
@@ -1756,11 +1759,11 @@ function emoKeyBlocked(id, k) {
 }
 const emoLive = () => VM.on && emoTossed();   // 回合進行中做的動作（live）：球拋出去不用停，但一打球就放掉
 function emoActing() { return !!(walk.air || walk.dive || walk.down > 0 || walk.recv || walk.swing || walk.setQ || walk.setAim || walk.ohQ || walk.jumpPrep || walk.spike || walk.charge || walk.serve || walk.jserve || walk.hold); }   // 自己正在打球（接、舉、扣、跳、撲、發）
-// 正要碰球的人：發球的人、正在打球的人、球 0.9 秒內會到身邊的人 → 不能打人也不能被打
+// 正要碰球的人：發球的人、正在打球的人、球 0.9 秒內會到身邊的人 → 不能打人；被打只有頭甩一下、手照樣打球（07-z-bonk.js K.soft）
 function emoHot(id) {
   if (VM.phase === 'serve' && id === emoServer()) return true;
   if (id === vmMe() && emoActing()) return true;
-  const a = VM.ai.get(id), p2 = NET.peers.get(id); if (a && (a.y > 0 || a.vy > 0 || a.swingT > 0.1 || a.appr || a.blk || a.run || a.ext || a.down > 0)) return true;
+  const a = VM.ai.get(id), p2 = NET.peers.get(id); if (a && (a.y > 0 || a.vy > 0 || a.swingT > 0.1 || a.appr || a.blk || a.run || a.ext || a.down > 0 || (!VM.host && a.pose > 0 && !(a.pose >= 13 && a.pose <= 17)))) return true;   // 連線時電腦在做什麼只看得到姿勢（13～17＝跑、擊掌、嘲諷）
   if (!a && p2 && (p2.pose || p2.y > 0.1)) return true;
   const b = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((q) => q.room), p = emoPos(id); if (!b || !p || b.rest > 0.3) return false;
   for (let t = 0; t <= 0.9; t += 0.1) { const s = t * (VB.ts || 1), y = b.m.position.y + b.v.y * s - 4.9 * s * s; if (y > 0 && y < 3.2 && Math.hypot(b.m.position.x + b.v.x * s - p.x, b.m.position.z + b.v.z * s - p.z) < 1.3) return true; }
@@ -1875,6 +1878,7 @@ function langziReceive(d, from) {
   b.kickSource = d.source; b.m.position.set(...d.p); langziLaunch(b, d.v); b.kickId = d.kid;
 }
 function emoKeyReceive(d) {
+  if (netSubbed(d.id)) return;
   if (![d.x, d.z, d.yaw].every(Number.isFinite) || ![-1, 1].includes(d.dir) || emoKeyBlocked(d.id)) return;
   const peer = NET.peers.get(d.id) || netPeer(d.id, {});
   if (!peer.last) { peer.last = { t: performance.now(), x: d.x, z: d.z, yaw: d.yaw, y: 0, vx: 0, vz: 0 }; peer.buf = [peer.last]; }
@@ -1988,7 +1992,8 @@ function emoAiPlan(H) {
 }
 function emoPos(id) {
   if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
-  const a = VM.ai.get(id); if (a) { const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
+  // 12-25 使用者「已經貼在 AI 臉上打了也沒成功，但有時候卻又成功」：連線時電腦由伺服器動，這台的 a.x、a.z 停在開場那一點 → 揮拳、擊掌都找錯地方（連線只中 2%）。改看畫面上的人站哪
+  const a = VM.ai.get(id); if (a) { if (!VM.host && a.av) return new THREE.Vector3(a.av.g.position.x, 2.1 + a.y, a.av.g.position.z); const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
   const p2 = NET.peers.get(id); return p2 ? Number.isFinite(p2.x) ? new THREE.Vector3(p2.x, 2.1, p2.z) : new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
 }
 function emoSet(id, k, sec) { const now = performance.now(); if (id === vmMe()) walk.emote = { k, t0: now, until: now + sec * 1000 }; else { const a = VM.ai.get(id); if (a) { a.pose = k === 'slap' ? 15 : 17; a.swingT = sec; } } }
@@ -2625,6 +2630,7 @@ function netOnMessage(t, d, from) {
       return;
     }
     if (from === 'srv') return;   /* 伺服器不是球員：其他時候送來的狀態不要當成一個人（以前會多一個看不到的「伺服器裁判」，斷糧也被它灌高） */
+    if (netSubbed(from)) return;
     const p2 = NET.peers.get(from) || netPeer(from, { n: d.n, c: d.c });
     // 位置與朝向依個別真人時間軸播放，動作保留最新狀態。
     if (!netPeerSnapshot(p2, d, performance.now())) return;

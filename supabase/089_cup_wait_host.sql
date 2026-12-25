@@ -16,7 +16,7 @@ language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); c public.cups;
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
-  select * into c from public.cups where id = p_id for share;   -- 跟抽籤（for update）排隊：抽好了就不能再報到
+  select * into c from public.cups where id = p_id for update;   -- 跟抽籤排隊：抽好了就不能再報到；很多人同時報到就一個一個來（報到會更新這一列的 ver，用 share 會互卡）
   if not found or c.status <> 'open' then raise exception 'cup closed'; end if;
   if now() < c.starts_at - make_interval(mins => c.checkin_min) then raise exception 'checkin not open'; end if;
   if c.host is null and now() >= c.starts_at - interval '5 minutes' then raise exception 'checkin over'; end if;

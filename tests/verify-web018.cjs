@@ -27,7 +27,7 @@ class Vector {
 let now = 0;
 const ctx = {
   clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
-  myWornForNet: () => null, netLat: () => 0.12, peerTossSync: () => {}, peerTossDraw: () => false, tossHandoff: () => null, JUMP_G: 8.4, walk: { x: 100, z: 100 }, VB: { ts: 1 },
+  myWornForNet: () => null, netSubbed: () => false, netLat: () => 0.12, peerTossSync: () => {}, peerTossDraw: () => false, tossHandoff: () => null, JUMP_G: 8.4, walk: { x: 100, z: 100 }, VB: { ts: 1 },
   toLocalOf: (court, x, z) => [x, z], NETS: { standard: { h: 2.43 } }, state: { net: 'standard', items: [] }, BALL_R: 0.105,
   performance: { now: () => now }, THREE: { Vector3: Vector },
   NET: { peers: new Map(), me: 'self', hitN: 0, hitBy: 'other' }, VM: { on: false },
