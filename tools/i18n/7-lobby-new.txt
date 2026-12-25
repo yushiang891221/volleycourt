@@ -253,3 +253,8 @@ T 換頁 | T: next page | Tで次へ
 藍鏡面墨鏡 | Blue mirror shades | 青ミラーサングラス
 櫻花粉球鞋 | Cherry pink shoes | 桜ピンクのシューズ
 夜光球鞋 | Glow shoes | 夜光シューズ
+臉旁挑染 | Face-frame dye | 顔まわりカラー
+瀏海換色 | Bangs dye | 前髪カラー
+內層染 | Inner dye | インナーカラー
+換這款髮型才看得到 | Needs this hairstyle to show | この髪型で見えます
+選顏色 | Pick a color | 色を選ぶ

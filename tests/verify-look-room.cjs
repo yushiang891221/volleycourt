@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), strip = (s) => s.replace(/^import .*;.*$/gm, '').replace(/export /g, '');
 const store = new Map(), ctx = vm.createContext({ console, Event: class {}, dispatchEvent() {}, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } });
-vm.runInContext(`globalThis.SHOP = (() => { ${strip(read('js/shop-own.js'))}; return { canWear, saveShopOwned, SHOP_EQ }; })(); globalThis.canWear = SHOP.canWear;`, ctx);
+vm.runInContext(`globalThis.SHOP = (() => { ${strip(read('js/shop-own.js'))}; return { canWear, saveShopOwned, SHOP_EQ, isShopItem, shopOwned }; })(); globalThis.canWear = SHOP.canWear;`, ctx);
 vm.runInContext(strip(read('js/real-look.js')) + strip(read('js/avatar-toy.js').split('// ---------- 材質')[0]) + strip(read('js/jersey.js')) + strip(read('js/appearance.js')) + `;(() => { ${strip(read('js/look-sets.js'))}; Object.assign(globalThis, { LOOK_SETS, wearSet, pastLooks, pastShot }); })()
   ;globalThis.T = (() => { ${strip(read('js/look-draft.js'))}; return { copy, same, readDraft, kitArg, armOff, setSex, setPart, setEq, setKit, setWhole, setNowOf, random, takesOff, writeDraft }; })()`, ctx);
 const run = (s) => vm.runInContext(s, ctx), js = (s) => JSON.parse(run(`JSON.stringify(${s})`) ?? 'null'), all = () => JSON.stringify([...store].sort());
@@ -43,6 +43,16 @@ store.clear(); run('D = T.readDraft()');
   assert.equal(run('encodeEquip({ band: 5 })'), '', '空著的編號當沒戴'); run('SHOP.saveShopOwned([])'); for (let i = 0; i < 300; i++) { run(i % 3 ? `T.random(D, ${i})` : `T.setWhole(D, ${i / 3 % 8})`); if (i) for (const [k, v] of Object.entries(js('D').eq)) assert.ok(run(`canWear('${k}', ${v})`), `隨機、整套拿到商店的 ${k} ${v}`); } store.delete('vb.account.owner');
   const room = read('js/look-room.js'); assert.match(room, /v && name && canWear\(s, v\) && \{/); assert.match(room, /\.filter\(\(x\) => canWear\(k, x\.v\)\)/); }
 console.log('PASS 商店的 4 件沒買過戴不到');
+// 染髮放進商店（使用者 12-25「照這樣做」）：髮尾免費、其他三種要買；沒買的存不進帳號，拿掉時別的都不變；存之前先問，商店還沒開就不出現
+{ store.set('vb.account.owner', '甲'); run('SHOP.saveShopOwned([])'); assert.deepEqual([0, 1, 2, 3, 4].map((n) => run(`canWear('dye', ${n})`)), [true, true, false, false, false]);
+  const af = read('js/account-flow.js'), paid = af.slice(af.indexOf('function paidLook'), af.indexOf('// 這台戴的配件代碼')); assert.ok(paid.includes('onlyTried'));
+  run(`globalThis.PAY = (() => { const { isShopItem, shopOwned } = SHOP; ${paid}; return { paidLook, onlyTried }; })()`);
+  for (const sex of [0, 1]) for (const dye of [1, 2, 3, 4]) for (let c = 0; c < 10; c++) { const L = JSON.stringify({ sex, skin: c % 6, hair: 1, hairColor: 2, eyeColor: c % 6, browColor: c, num: 88, hand: 1, mark: 2, top: 2, eye: 4, brow: 4 }), code = run(`encodeReal({ ...${L}, dye: ${dye}, dyeColor: ${c} })`), bare = run(`encodeReal(${L})`);
+    run('SHOP.saveShopOwned([])'); assert.equal(run(`PAY.paidLook('${code}')`), dye === 1 ? code : bare); assert.equal(run(`PAY.onlyTried('${code}', '${bare}')`), false);
+    store.set('vb.shop.test', JSON.stringify({ owner: '甲', list: ['dye' + dye], spent: 200 })); assert.equal(run(`PAY.paidLook('${code}')`), dye === 1 ? code : bare, '測試站假裝買的不進帳號'); assert.equal(run(`PAY.onlyTried('${code}', '${bare}')`), dye > 1, '假裝買的留在這台'); store.delete('vb.shop.test');
+    run(`SHOP.saveShopOwned(['dye${dye}'])`); assert.equal(run(`PAY.paidLook('${code}')`), code, '買過的存得進去'); assert.equal(run(`PAY.paidLook('${bare}')`), bare); }
+  const room = read('js/look-room.js'), save = room.slice(room.indexOf('async function save()'), room.indexOf('T.writeDraft(now)')); assert.match(save, /if \(unpaid\(\)\).*payDye\(\)/, '沒買的染髮要先問才能存'); assert.match(room, /dyeOk\(l\.sex, l\.hair, x\.v\) && \(!x\.price \|\| sells\(\)\)/); assert.match(af, /const code = paidLook\(/); assert.match(af, /readSexLooks\(\)\.map\(paidLook\)/); }
+console.log('PASS 染髮：髮尾免費，其他三種沒買存不進帳號');
 // 12-25 使用者「3 格造型…這個功能不要」：畫面上不能再出現；玩家存過的不清掉
 assert.doesNotMatch(read('js/look-room.js') + read('css/look-room.css'), /lr-mine|lr-slot|readMine/); assert.doesNotMatch(read('js/lobby-guide.js'), /存三套/);
 console.log('PASS 三格造型拿掉了');

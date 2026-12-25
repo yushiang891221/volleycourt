@@ -168,6 +168,9 @@ export function decodeReal(code) {
   if (keys === R2_KEYS) { let d = 0, m = 1; for (const [k, step, n] of DYE_AT) { d += m * Math.floor(L[k] / step); L[k] %= step; m *= n; } if (d > 0 && d <= 40) { L.dye = Math.floor((d - 1) / 10) + 1; L.dyeColor = (d - 1) % 10; } }
   return normReal(L);
 }
+// 代碼裡是哪種染法（0＝沒染）、拿掉染髮的代碼（其他一個字都不變）；商店沒買的染法用（supabase/087 也是這樣拿掉）
+export const dyeOfCode = (code) => (typeof code === 'string' && decodeReal(code)?.dye) || 0;
+export const noDye = (code) => (dyeOfCode(code) ? DYE_AT.reduce((c, [k, step]) => { const i = 2 + R2_KEYS.indexOf(k); return c.slice(0, i) + (parseInt(c[i], 36) % step).toString(36) + c.slice(i + 1); }, code) : code);
 function realRng(seed) { let s = (seed * 2654435761) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // sex 有給就只隨機那個性別（捏臉畫面的「隨機」不會把男生變女生）
 export function randomReal(seed = 1, sex = null) {
