@@ -3541,7 +3541,6 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "商店打不開，請稍後再試":"Shop unavailable. Try again later",
 "商店還沒開":"The shop is not open yet",
 "請先登入":"Log in first",
-"閃電頭帶":"Lightning headband",
 "藍鏡面墨鏡":"Blue mirror shades",
 "櫻花粉球鞋":"Cherry pink shoes",
 "夜光球鞋":"Glow shoes"});
