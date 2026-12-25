@@ -418,7 +418,7 @@ function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
 }
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
   fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
