@@ -341,6 +341,7 @@
 {} 開打 | Starts {0} | {0} 開始
 尚未開放 | Not open yet | 未公開
 比賽（尚未開放） | Cups (not open yet) | 大会（未公開）
+比賽（等你決定） | Cups (your decision needed) | 大会（あなたの判断待ち）
 比賽（要報到） | Cups (check in now) | 大会（チェックイン）
 比賽（有人邀你一起主辦） | Cups (you are invited to co-host) | 大会（共同主催の招待あり）
 比賽（可以報名） | Cups (open for entry) | 大会（受付中）
@@ -578,6 +579,28 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 坐上觀眾席，左右鍵換位子 | You are in the stands. Use left / right to change seats | 観客席です。左右キーで席を移動
 不等了，直接開打 | Start now | 待たずに開始
 再按一次：沒到的位子電腦補 | Press again: AI fills empty spots | もう一度押すと空きにAIが入ります
+判沒來的隊棄賽 | Forfeit the absent team | 来ていないチームを棄権にする
+再按一次：判棄賽 | Press again: forfeit | もう一度押すと棄権
+現在不能判棄賽 | Cannot forfeit right now | 今は棄権にできません
+{}還沒有人進場・等主辦決定 | No one from {0} is here · Waiting for the organizer | {0} がまだ来ていません・主催者の判断待ち
+{}沒來，主辦判棄賽 | {0} did not come: forfeit by the organizer | {0} は不在のため主催者が棄権に
+等主辦決定 | Waiting for the organizer | 主催者の判断待ち
+報到人數不夠 | Not enough check-ins | チェックイン不足
+報到人數不夠・等主辦決定 | Not enough check-ins · Waiting for the organizer | チェックイン不足・主催者の判断待ち
+{}報到不到 {} 人・由你決定 | {0*} has fewer than {1} checked in · You decide | {0*} は {1} 人未満・あなたが決めます
+你還沒報到 | You have not checked in | まだチェックインしていません
+缺人電腦補，開打 | Fill with AI and start | AIで補って開始
+再按一次：缺人電腦補，開打 | Press again: fill with AI and start | もう一度押すとAIで補って開始
+不夠的隊棄權 | Short teams forfeit | 足りないチームは棄権
+再按一次：不夠的隊棄權，開打 | Press again: short teams forfeit, start | もう一度押すと足りないチームは棄権で開始
+報到延長 10 分鐘 | 10 more minutes to check in | チェックインを10分延長
+抽好籤了 | Draw done | 抽選しました
+有隊沒進場 | A team is missing | 来ていないチームあり
+直接開打 | Start now | すぐ開始
+再按一次：沒來的位子電腦補，開打 | Press again: AI fills empty spots, start | もう一度押すとAIで補って開始
+再等一次 | Wait again | もう一度待つ
+再按一次：重開房間，再叫大家進場 | Press again: reopen the room and call everyone | もう一度押すと部屋を作り直して呼び出し
+沒來的位子電腦補，馬上開打 | AI fills empty spots. Starting now | AIで補ってすぐ開始
 確認中… | Checking… | 確認中…
 只有這場的主辦可以這樣做 | Only the host of this cup can do that | この大会の主催者だけができます
 現在連不上，等一下再按 | Cannot connect now. Try again in a moment | 接続できません。少し待ってからどうぞ
