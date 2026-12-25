@@ -608,7 +608,8 @@ function runner(c) {
 }
 let late = false;   // 12-25 資料庫有 089：報到截止後還沒抽籤也能報到、主辦能延長報到
 let sched = false, copyFrom = null, side = '', mainTab = '', game = '', formTab = 'base', code = '';   // 12-24 sched＝資料庫有 081（沒有就不畫新的設定）；side 右邊看哪一頁（teams／games／run）、game 主辦點的那一場、code 打的邀請碼
-const gotMe = (r) => { tester = !!r?.tester; sched = !!r?.sched; late = !!r?.late; };
+let credit = null, creditNeed = 0;   // 12-26 信譽分數（supabase/091）：不夠就不能報名；沒貼、測試帳號＝null，照舊
+const gotMe = (r) => { tester = !!r?.tester; sched = !!r?.sched; late = !!r?.late; credit = Number.isFinite(r?.credit) ? r.credit : null; creditNeed = r?.need || 0; };
 let tester = false, testerAsked = false, benchWant = 0;   // benchWant：替補按了「看隊友比賽」（伺服器回 bench 就直接進觀眾席）   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
@@ -912,9 +913,10 @@ function rosterHtml(c, i) {
   let btn = '', tool = '';
   if (c.status === 'open' && me?.team === i && n < closeAt(c)) btn = '<button type="button" class="go b2" data-op="leave">退出比賽</button>';
   else if (isTeamCup(c)) btn = '';   // 球隊賽：隊長在上面幫球隊報名
+  else if (canJoin && !me && credit != null && credit < creditNeed) btn = `<button type="button" class="go b0" disabled>信譽 ${credit}，要 ${creditNeed} 才能報名</button>`;
   else if (canJoin && names.length < cupCap(c)) btn = `<button type="button" class="go b1" data-op="join" data-t="${i}">${me ? '換到這隊' : c.fee > 0 ? `加入這隊（${c.fee} 金幣）` : '加入這隊'}${names.length >= SEAT ? '・替補' : ''}</button>`;
   else if (canJoin) btn = '<button type="button" class="go b0" disabled>這隊滿了</button>';
-  if (sched && c.locked && !me && canJoin && !isTeamCup(c)) btn = `<div class="jn">${codeBox()}${btn}</div>`;
+  if (sched && c.locked && !me && canJoin && !isTeamCup(c) && !(credit != null && credit < creditNeed)) btn = `<div class="jn">${codeBox()}${btn}</div>`;
   if (sched && runner(c) && n < (c.status === 'open' ? closeAt(c) : Infinity) && ['open', 'drawn', 'playing'].includes(c.status)) tool += FX.rosterTool(brOf(c), i, names, fxo(c));   // 12-24 主辦：移人、請出去、整隊退出、判退賽
   // 12-18 使用者「測試站要怎麼模擬加入人物」→「做加假人」：測試員在報到截止前可以加假人（一律算已報到，比賽時電腦代打）、清掉這隊的假人（supabase/061）
   const fk = names.filter((x) => x.fake).length;
@@ -1032,8 +1034,8 @@ function teamCupBar(c) {
 function pickHtml(c) {
   const P = pick, sel = P.sel, full = sel.length >= cupCap(c), first = P.slot == null;
   const rows = P.members.map((m) => {
-    const k = sel.indexOf(m.u), low = !tester && m.lv < (c.min_lv || 1), off = m.other || (low && k < 0);
-    const tag = k >= 0 ? `<b class="pk-n">${k + 1}</b><small>${k < SEAT ? '上場' : '替補'}</small>` : m.other ? '<small>已在別隊</small>' : low ? `<small>Lv${m.lv} 不夠</small>` : '<b class="pk-n off"></b>';
+    const k = sel.indexOf(m.u), low = !tester && m.lv < (c.min_lv || 1), poor = m.cr != null && m.cr < P.need && m.pick == null, off = m.other || ((low || poor) && k < 0);
+    const tag = k >= 0 ? `<b class="pk-n">${k + 1}</b><small>${k < SEAT ? '上場' : '替補'}</small>` : m.other ? '<small>已在別隊</small>' : poor ? `<small>信譽 ${m.cr}</small>` : low ? `<small>Lv${m.lv} 不夠</small>` : '<b class="pk-n off"></b>';
     return `<li><button type="button" class="pk${k >= 0 ? ' on' : ''}" data-pk="${esc(m.u)}"${off || (k < 0 && full) ? ' disabled' : ''}><span>${esc(m.name)}${m.role === 'owner' ? '<em>隊長</em>' : m.role === 'vice' ? '<em>副隊長</em>' : ''}</span>${tag}</button></li>`;
   }).join('');
   return `<div class="cup-ros pick"><div class="rh"><button type="button" data-op="tcancel" aria-label="取消">‹</button><i></i><b>${esc(P.team)}</b><span>${sel.length}/${cupCap(c)}</span></div>`
@@ -1042,7 +1044,7 @@ function pickHtml(c) {
 }
 async function openPick(c) {
   busy = true; msg = ''; drawDlg();
-  try { const r = await api('tpick', c.id); if (r && Array.isArray(r.members)) { pick = { team: r.team || '我的球隊', slot: r.slot ?? null, members: r.members, sel: r.members.filter((m) => m.pick != null).sort((a, b) => a.pick - b.pick).map((m) => m.u) }; roster = null; } }
+  try { const r = await api('tpick', c.id); if (r && Array.isArray(r.members)) { pick = { team: r.team || '我的球隊', slot: r.slot ?? null, need: r.need || 0, members: r.members, sel: r.members.filter((m) => m.pick != null).sort((a, b) => a.pick - b.pick).map((m) => m.u) }; roster = null; } }
   catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
   busy = false; drawDlg();
 }
