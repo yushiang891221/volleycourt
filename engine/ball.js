@@ -6,7 +6,7 @@
 // ball 欄位：v 速度、acc 額外加速度（可空）、float 飄球 {t,w,ph,a}（可空）、floorHit 第一次落地點 [x,z]、
 //            floorT 落地時間、floorEv 這一步剛落地、netEv 這一步碰到網、spike 正在飛的扣球／發球（遊戲用）
 // world 欄位：R 球半徑、H 天花板高度、segs 牆 [[x1,z1,x2,z2]…]、nets 球場（有網的）、toLocal(court,x,z)→[lx,lz]、
-//             netTop 網高、netRoll(k)→0～1（連線時每台電腦要擲出一樣的數）、now()→毫秒、midpoint 是否用梯形積分、sand 沙灘（落地陷進沙裡）
+//             netTop 網高、netRoll(k)→0～1（連線時每台電腦要擲出一樣的數）、now()→毫秒、midpoint 是否用梯形積分、sand 沙灘（落地陷進沙裡）、wet 水田（浮在水面上輕輕彈）
 export const GRAVITY = 9.8;
 export const BALL_RADIUS = 0.105;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -20,7 +20,11 @@ export function ballSubsteps(speed, seconds, maxSteps = 96) {
 //   看整顆球的速度（down＝往下、side＝水平）：輕輕落下約 2 cm、高球掉下來約 4～5 cm、重扣 8～10 cm（半顆球埋進去）
 //   以前只看往下的速度，高高掉下來的球反而比扣球陷得深
 export function sandDepth(down, side = 0) { return 0.022 + 0.078 * Math.pow(clamp((Math.hypot(down, side) - 6) / 11, 0, 1), 1.4); }
-export function sandSink(b, down, side = 0, k = 1) { return (b.sink = Math.max(b.sink || 0, sandDepth(down, side) * k)); }   // k＝陷下去的幾成（水田 0.3：W.sand 給數字）
+export function sandSink(b, down, side = 0) { return (b.sink = Math.max(b.sink || 0, sandDepth(down, side))); }
+// 水田（W.wet）：球浮在水面上，不會插進泥裡（使用者 12-25「球是浮在水面上的…應該會像是球在水面上彈的那種感覺」）
+//   水吃掉大部分的力：再重的球也只彈起不到 50 公分、往前的速度剩四分之一，之後在水面上慢慢漂到停。wetImpact＝從彈起來的速度反推落地多重（連線只收得到彈起來之後的）
+export function wetBounce(down) { return down > 1 ? 3 * (1 - Math.exp(-down / 7)) : 0; }
+export function wetImpact(up) { return -7 * Math.log(1 - clamp(up / 3, 0, 0.93)); }
 
 // 走一小步（h 秒）。回傳 false＝這顆球這一幀要停在這裡（hooks.floorWait 要求停住）。
 export function ballSubstep(b, p, h, W, hk = {}) {
@@ -44,7 +48,8 @@ export function ballSubstep(b, p, h, W, hk = {}) {
     b.acc = null; b.float = null;
     p.y = low;
     if (hk.floorLand) hk.floorLand(b, p);
-    if (W.sand) { if (v.y < -0.8) { sandSink(b, -v.y, Math.hypot(v.x, v.z), +W.sand); v.x = 0; v.z = 0; } if (v.y < 0) { v.y = 0; p.y = R - (b.sink || 0); } }
+    if (W.sand) { if (v.y < -0.8) { sandSink(b, -v.y, Math.hypot(v.x, v.z)); v.x = 0; v.z = 0; } if (v.y < 0) { v.y = 0; p.y = R - (b.sink || 0); } }
+    else if (W.wet) { if (v.y < 0) { v.y = wetBounce(-v.y); v.x *= 0.25; v.z *= 0.25; } }
     else if (v.y < 0) { v.y = -v.y * 0.62; v.x *= 0.88; v.z *= 0.88; if (v.y < 0.5) v.y = 0; }
   }
   if (b.floorEv) { b.floorEv = false; if (hk.floorEvent) hk.floorEvent(b); }
@@ -62,7 +67,7 @@ export function ballSubstep(b, p, h, W, hk = {}) {
     }
   }
   // 地面摩擦（滾動）
-  if (p.y <= R + 1e-3) { const f = Math.max(0, 1 - (W.sand ? 12 : 1.2) * h); v.x *= f; v.z *= f; }
+  if (p.y <= R + 1e-3) { const f = Math.max(0, 1 - (W.sand ? 12 : W.wet ? 2.4 : 1.2) * h); v.x *= f; v.z *= f; }
   // 球網：每面排球場中線上 9.5 m 寬；沒過網就被網子擋回來
   for (const c of W.nets) {
     const [lx, lz0] = W.toLocal(c, p.x, p.z), [px0, pz0] = W.toLocal(c, ox, oz);

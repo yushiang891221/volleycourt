@@ -511,7 +511,7 @@ function mapMeshY(x, z) {
 // 平的圈圈（半徑 r）放在沙面、雪面上：照圈圈底下的斜度傾斜，再抬到整圈都露出來；室內照舊平放在 y0
 const _mlUp = new THREE.Vector3(0, 1, 0), _mlN = new THREE.Vector3();
 function mapLayFlat(o, x, z, r, y0) {
-  if (!mapSoft() || !MAPX.gnd) { o.position.set(x, y0, z); o.quaternion.identity(); return; }
+  if (!mapSoft() || !MAPX.gnd) { o.position.set(x, MAPX.kind === 'paddy' ? y0 + PADDY_WY : y0, z); o.quaternion.identity(); return; }
   const h = []; let m = 0, a = 0, b = 0, up = 0;
   for (let k = 0; k < 12; k++) { const c = Math.cos(k * Math.PI / 6), s = Math.sin(k * Math.PI / 6), y = mapMeshY(x + c * r, z + s * r); h.push([c, s, y]); m += y / 12; a += y * c / 6; b += y * s / 6; }
   for (const [c, s, y] of h) up = Math.max(up, y - m - a * c - b * s);
@@ -1061,7 +1061,7 @@ const MAP_SAND_SND = new Set(['floor', 'land', 'squeak', 'step', 'slide']);
 // 噴起來的沙粒：每顆有自己的速度，掉回地面就停住、整團 1 秒內淡掉
 function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07, dark = 0) {
   if (!SAND.dot) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); SAND.dot = new THREE.CanvasTexture(c); }
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), wet = MAPX.kind === 'paddy', cols = (wet ? [[0.42, 0.35, 0.26], [0.28, 0.22, 0.15], [0.66, 0.6, 0.5]] : MAPX.kind === 'snow' ? [[0.97, 0.98, 1], [0.86, 0.9, 0.97], [1, 1, 1]] : [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]]).map((c) => dark && !wet ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), wet = MAPX.kind === 'paddy', cols = (wet ? [[0.24, 0.17, 0.1], [0.15, 0.1, 0.055], [0.36, 0.28, 0.19]] : MAPX.kind === 'snow' ? [[0.97, 0.98, 1], [0.86, 0.9, 0.97], [1, 1, 1]] : [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]]).map((c) => dark && !wet ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
   for (let i = 0; i < n; i++) {
     const a = fxRandom() * Math.PI * 2, s = spd * (0.3 + fxRandom() * 0.8), k = cols[i % 3], pu = push * (0.4 + fxRandom() * 0.9);
     P[i * 3] = x + (fxRandom() - 0.5) * 0.1; P[i * 3 + 1] = y; P[i * 3 + 2] = z + (fxRandom() - 0.5) * 0.1;

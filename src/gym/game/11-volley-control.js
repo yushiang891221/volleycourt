@@ -2394,8 +2394,8 @@ function sqFromMotion(o, x, z, y, dt) {
 // WEB-023：別人負責的球在我這邊先落地 → 停在落點等他回報（收到就照回報走；0.5 秒沒回報就照我這邊的結果彈起來）。回傳 true＝這一格還在等
 function ballWaitFloor(b) {
   if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-    if (BALL_OPEN.sand) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
-    else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
+    if (BALL_OPEN.sand && !BALL_OPEN.wet) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
+    else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; if (BALL_OPEN.wet) b.v.set(v0.x * 0.25, wetBounce(-v0.y), v0.z * 0.25); else b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
     b.waitFloor = null; return false;
   }
   return true;

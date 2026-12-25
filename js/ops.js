@@ -95,7 +95,7 @@
   }
   function drawShop(r) {   // 12-25 金幣商店
     if (!r || r.error) return put('c-shop', `<p class="mute">${esc(r?.error || '—')}</p>`);
-    const NAME = { band6: '閃電頭帶', glasses4: '藍鏡面墨鏡', shoe11: '櫻花粉球鞋', shoe12: '夜光球鞋' }, days = (r.days || []).slice(-14).reverse(), items = Object.entries(r.items || {}).sort((a, b) => b[1] - a[1]);
+    const NAME = { band6: '閃電頭帶', glasses4: '藍鏡面墨鏡', shoe11: '櫻花粉球鞋', shoe12: '夜光球鞋', dye2: '臉旁挑染', dye3: '瀏海換色', dye4: '內層染' }, days = (r.days || []).slice(-14).reverse(), items = Object.entries(r.items || {}).sort((a, b) => b[1] - a[1]);
     put('c-shop', days.length || items.length ? `<table class="tbl"><tr><th>日期</th><th>有買的人</th><th>賣幾件</th><th>花掉金幣</th></tr>
       ${days.map((x) => `<tr><td>${md(x.d)}</td><td>${num(x.people)}</td><td>${num(x.sold)}</td><td>${num(x.coins)}</td></tr>`).join('')}</table>
       <div class="sub">每件總共賣幾個</div><table class="tbl">${items.map(([k, n]) => `<tr><td>${esc(NAME[k] || k)}</td><td>${num(n)}</td></tr>`).join('')}</table>` : '<p class="mute">還沒有人買過</p>');
