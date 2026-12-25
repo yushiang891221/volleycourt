@@ -21,6 +21,7 @@ const K = {
   '#party-invite': ['邀請隊友', 'teal', 'fr', '.pi-x', '.pi-tabs', '', 'clay'],
   '#room-dialog': ['開房間', 'teal', 'door', '#cancel', '', '', 'clay'],
   '#jersey-designer': ['設計球衣', 'clay', 'jersey', '[data-act=cancel]', '', '', ''],
+  '#cup-room': ['戰術板', 'teal', 'pen', '', '', '', 'clay'],
   '#l2-rooms': ['自訂房間', 'teal', 'door', '', '', '', 'clay'],
 };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
