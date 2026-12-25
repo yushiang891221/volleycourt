@@ -2322,7 +2322,7 @@ function vmQuickMate(mx, mz) {   // 球場座標；真人隊友正在打快攻�
   const team = vmTeamOf(vmMe()), sd = vmSide(team); let best = null;
   for (const id of VM.team[team] || []) {
     if (id === vmMe() || (VM.six && !vm6Front(id))) continue;
-    const a = VM.ai.get(id), q = vmPos(id); if (!q) continue;
+    const a = VM.ai.get(id), q = vmPosNow(id); if (!q) continue;   /* 12-26 連線時電腦的 a.x、a.z 停在開場那一點：真人舉快攻瞄到舊位置，電腦來不及 */
     if (!a) { const p = NET.peers?.get(id); if (p && p.pose !== 9 && ((p.y || 0) > 0.3 || Math.hypot(q.x - mx, q.z - mz) < 1.8)) return null; continue; }
     if (a.blk || a.pose === 9 || a.down > 0) continue;
     const air = a.y > 0.02 || a.vy > 0, d = Math.hypot(q.x - mx, q.z - mz), s = (air ? 10 : 0) + (VM.role[id] === 'MB' ? 3 : VM.role[id] === 'S' ? -3 : 0) - d; if (!best || s > best.s) best = { s, id, air, x: q.x, z: q.z };
@@ -2354,8 +2354,8 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   const qk = !save && VM.on && n === 2 && v !== 'high3' ? vmQuickMate(mlx, mlz) : null;
   if (!qk && !save && v !== 'wheelQuick' && VM.six && n === 2 && v !== 'high3') for (const id of VM.team[vmTeamOf(vmMe())]) {
     if (id === vmMe() || VM.role[id] !== 'MB' || !vm6Front(id)) continue;
-    const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), q = a ? { x: a.x, z: a.z } : vmPos(id);
-    const air = a ? !a.blk && (a.y > 0.02 || a.vy > 0) : !!p2 && (p2.y || 0) > 0.3;
+    const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), q = vmPosNow(id);
+    const air = a ? !a.blk && a.pose !== 9 && (a.y > 0.02 || a.vy > 0) : !!p2 && (p2.y || 0) > 0.3;
     if (q && air && Math.abs(q.x) < 2.4 && Math.hypot(q.x - mlx, q.z - mlz) < 4) { mbq = { id, x: q.x, z: q.z, team: vmTeamOf(vmMe()) }; break; }
   }
   if (mbq) { const sd = vmSide(mbq.team); [tx, tz] = vmW(sd * clamp(Math.abs(mbq.x) - 0.1, 0.7, 1.4), mbq.z); ty = 3.05; T = clamp(0.1 + Math.hypot(mbq.x - mlx, mbq.z - mlz) * 0.05, 0.15, 0.3); }   // 6 對 6 快攻：攔中已經跳起來了，又低又快直接送到他手上
@@ -2365,9 +2365,9 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   else if(v==='wheelQuick') {
     const team=VM.on ? vmTeamOf(vmMe()) : -1, full=VM.on && VM.team.every(ids=>ids.length===6);
     const ids=full ? VM.team[team].filter(id=>id!==vmMe() && vm6Front(id) && VM.role[id]!=='L') : [];
-    const attackScore=id=>{const ai=VM.ai.get(id),peer=NET.peers?.get(id);if(ai?.blk || peer?.pose===9)return -100;return ((ai ? ai.y>0.02 || ai.vy>0 : (peer?.y||0)>.3)?10:0)+(VM.role[id]==='MB'?3:0);};
+    const attackScore=id=>{const ai=VM.ai.get(id),peer=NET.peers?.get(id);if(ai?.blk || ai?.pose===9 || peer?.pose===9)return -100;return ((ai ? ai.y>0.02 || ai.vy>0 : (peer?.y||0)>.3)?10:0)+(VM.role[id]==='MB'?3:0);};
     ids.sort((a,b)=>attackScore(b)-attackScore(a));
-    const id=ids.find(id=>attackScore(id)>-100 && vmPos(id)),target=id ? vmPos(id) : null;
+    const id=ids.find(id=>attackScore(id)>-100 && vmPosNow(id)),target=id ? vmPosNow(id) : null;
     if(target){[tx,tz]=vmW(target.x,target.z);ty=3.05;T=clamp(.2+Math.hypot(target.x-mlx,target.z-mlz)*.045,.22,.55);mbq={id};}
     else{const [fx,fz]=vbFwd();tx=walk.x+fx*.28;tz=walk.z+fz*.28;ty=camera.position.y+.65;T=.3;}
     who=target?'跟隨攻擊手・':'額頭上方 A 快・';

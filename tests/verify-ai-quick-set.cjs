@@ -9,6 +9,11 @@ const root = process.env.TREE || path.resolve(__dirname, '..'), D = path.join(ro
   const ctl = fs.readFileSync(process.env.CTRL || path.join(root, 'src/gym/game/11-volley-control.js'), 'utf8'), i0 = ctl.indexOf('function vmQuickBall('), i1 = ctl.indexOf('function vbDoSet('); assert(i0 > 0 && i1 > i0, '找不到 vmQuickBall');
   const quickBall = new Function('clamp', ctl.slice(i0, i1) + ';return vmQuickBall')(cl);
   assert(/const qk = [^\n]*vmQuickMate\(/.test(ctl), 'vbDoSet 沒有用 vmQuickMate');
+  { // 12-26 連線時（伺服器當裁判）電腦的 a.x、a.z 停在開場那一點，要瞄畫面上他站的地方；正在攔網的不舉給他
+    const six = fs.readFileSync(path.join(root, 'src/gym/game/13-match-6v6.js'), 'utf8'), now = six.match(/^const vmPosNow = .*$/m)[0], j0 = ctl.indexOf('function vmQuickMate('), av = (x, z) => ({ g: { position: { x, z } } });
+    const mk = (host, pose = 0) => new Function('clamp', 'VM', 'NET', 'VB', `const vmMe = () => 'me', vmTeamOf = () => 0, vmSide = () => 1, vm6Front = () => true, vmL = (x, z) => [x, z], vmPos = (id) => { const a = VM.ai.get(id); return a ? { x: a.x, z: a.z } : null; }; ${now}\n${ctl.slice(j0, i1)}; return vmQuickMate(1.5, 0);`)(cl, { host, six: true, role: { mb: 'MB' }, team: [['me', 'mb'], []], ai: new Map([['mb', { x: 8, z: 4, y: 0.5, vy: 0, pose, av: av(2, 1) }]]) }, { peers: new Map() }, { ts: 0.7 });
+    const q = mk(false); assert(q && Math.abs(q.x - 1.9) < 0.01 && Math.abs(q.z - 1) < 0.01, `連線時要瞄畫面上的位置 ${JSON.stringify(q)}`); assert.equal(mk(true).z, 4, '自己當主機照原本的'); assert.equal(mk(false, 9), null, '攔網中不舉給他');
+    const body = ctl.slice(i1, ctl.indexOf('else if (mbq) { /* 快攻已經處理 */ }', i1)); assert(body.length > 100 && !/vmPos\(id\)|a\.x, z: a\.z/.test(body), '舉給電腦都要看 vmPosNow'); }
   const zones = (n) => (n === 6 ? [[0, -3], [1, -3], [1, 0], [1, 3], [0, 3], [0, 0]].map(([front, L]) => ({ front: !!front, L })) : CF.get(n));
   function play(n, lv, seed) {
     let clock = 1e5, x = 0, z = 0, ph = '', F = null; const R = { sets: 0, hit: 0, spike: 0, ready: 0 }, seats = [Array(n).fill(null), Array(n).fill(null)];
@@ -16,6 +21,7 @@ const root = process.env.TREE || path.resolve(__dirname, '..'), D = path.join(ro
     const start = (g) => { const c = g.state.items.find((i) => i.type === 'vb'); if (n === 2) g.vmStart(c, -1, null, [], seats); else g.vm6Start(c, -1, {}, seats); };
     const g0 = make(); start(g0); seats[0][n === 2 ? 0 : Math.max(0, g0.VM.team[0].findIndex((id) => g0.VM.role[id] === 'S'))] = H;
     const g = make(), V = g.VM; g.NET.peers.set(H, { x: 0, z: 0, y: 0, ball: null, pose: 0 }); start(g); const me = g.NET.peers.get(H), idx = (id) => V.rot[0].indexOf(id);
+    const OLD = {}; for (const [id, a] of V.ai) OLD[id] = { x: a.x, z: a.z };
     const L = (b) => { const p = b.m.position, [lx, lz] = g.vmL(p.x, p.z), [x1, z1] = g.vmL(p.x + b.v.x, p.z + b.v.z); return { x: lx, z: lz, y: p.y, vx: x1 - lx, vz: z1 - lz, vy: b.v.y }; };
     for (let i = 0; i < 60 * 900 && V.phase !== 'over'; i++) {
       clock += 1000 / 60; const sd = g.vmSide(0), b = V.ball, T = V.touch; let tx = sd * 1.6, tz = -sd;
@@ -26,7 +32,7 @@ const root = process.env.TREE || path.resolve(__dirname, '..'), D = path.join(ro
         if (B.vy < 0 && B.y <= 2.1 && B.y > 1.6 && Math.hypot(B.x - x, B.z - z) < .8 && Math.abs(B.x) <= 3) {
           const near = (id) => Math.hypot(V.ai.get(id).x - x, V.ai.get(id).z - z), front = V.team[0].filter((id) => V.ai.has(id) && (n === 2 || zones(n)[idx(id)].front)).sort((p, q) => near(p) - near(q)), id = front.find((q) => n === 6 && V.role[q] === 'MB') || front[0], a = V.ai.get(id);
           if (a && !a.blk) {
-            const air = a.y > .02 || a.vy > 0, r = quickBall(x, z, { x: a.x, z: a.z, air }, sd, g.VB.ts), [wx, wz] = g.vmW(r.x, r.z), p = b.m.position;
+            const air = a.y > .02 || a.vy > 0, r = quickBall(x, z, { ...(process.env.STALE ? OLD[id] : { x: a.x, z: a.z }), air }, sd, g.VB.ts), [wx, wz] = g.vmW(r.x, r.z), p = b.m.position;
             b.setTo = id; b.setFault = null; b.v.set((wx - p.x) / r.T, (r.y - p.y) / r.T + 4.9 * r.T, (wz - p.z) / r.T); b.acc = b.float = null; b.lk = 'set'; g.vmOnTouch(b, H, 'set'); R.sets++; if (air) R.ready++; F = id;
           }
         }
