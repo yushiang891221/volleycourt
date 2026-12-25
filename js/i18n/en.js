@@ -537,6 +537,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "還沒一起打過":"No matches together yet",
 "一起打":"Together",
 "同隊勝率":"Win rate",
+"最近":"Recent",
 "最常玩":"Top mode",
 "回好友資料":"Back to profile",
 "輸入訊息（Enter 送出）":"Type a message (Enter to send)",
