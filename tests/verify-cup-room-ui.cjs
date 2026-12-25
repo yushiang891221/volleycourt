@@ -70,6 +70,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     const tk = await ev('return S.tokens[4]'); assert.ok(Math.abs(tk[0] - 330) < 3 && Math.abs(tk[1] - 640) < 3); assert.equal(await ev('return S.pos[4]'), null, '拖不是選'); assert.equal(await ev('return S.strokes.length'), 2, '拖球員不能畫出線');
     await ev('tap(1);return 1'); assert.equal(await ev('return S.pos.indexOf("a0")'), 1); await ev('tap(3);return 1'); assert.equal(await ev('return S.pos.join()'), 'a1,,a2,a0,,a7', '換位置：原本那個讓出來');
     await ev('tap(0);return 1'); assert.equal(await ev('return S.pos.join()'), 'a1,,a2,a0,,a7', '別人選走的不能搶'); assert.match(await ev(`return q('.cr-team .me').innerText.replace(/\\s+/g,' ')`), /小雨打球 4 舉對/); await ev('tap(3);return 1'); assert.equal(await ev('return S.pos.includes("a0")'), false, '再點一次不選');
+    assert.deepEqual(await ev(`S.bench=true;VBCupRoom._fire('state');tap(3);await tick();const o=[S.pos.includes('a0'),getComputedStyle(q('.cr-p[data-k="3"]')).borderTopStyle];S.bench=false;VBCupRoom._fire('state');o.push(getComputedStyle(q('.cr-p[data-k="3"]')).borderTopStyle);return o`), [false, 'solid', 'dashed'], '替補不能選位置');
     ok('拖球員、選位置、別人的不能搶');
     assert.deepEqual(await ev(`q('[data-do=clear]').click();return [S.strokes.length,q('[data-do=clear]').classList.contains('arm')]`), [2, true], '第一下只問'); await shot('pc-clear'); assert.deepEqual(await ev(`q('[data-do=clear]').click();return [S.strokes.length,S.tokens[4]]`), [0, [180, 780]]);
     ok('清空要按兩次、球員回原位');

@@ -61,7 +61,7 @@ function up(e) {
   if (pen) { pen = null; net()?.penEnd(); paint(); }
 }
 const tok = (k) => (drag?.k === k && drag.go ? drag.at : net()?.state.tokens?.[k] || HOME[k]);
-function pick(k) { const s = net()?.state; if (!s?.ok) return; const who = s.pos?.[k]; if (who === s.me) net().pick(-1); else if (!who) net().pick(k); }
+function pick(k) { const s = net()?.state; if (!s?.ok || s.bench) return; const who = s.pos?.[k]; if (who === s.me) net().pick(-1); else if (!who) net().pick(k); }
 function disarm() { clearTimeout(armed); armed = 0; ui?.clear.classList.remove('arm'); }
 function click(e) {
   const b = e.target.closest('button'), N = net(); if (!b || !N) return;
@@ -88,9 +88,10 @@ function paint() { raf ||= requestAnimationFrame(() => {
 const nameOf = (m) => mask(net().state.team?.find((x) => x.m === m)?.n || '');
 function tokens() {
   const s = net()?.state; if (!s) return;
+  ui.court.classList.toggle('bench', !!s.bench);   // 抽籤後是替補：不能選位置，還是可以拖、可以畫
   ui.toks.forEach((b, k) => { const [x, y] = tok(k), who = s.pos?.[k], mine = !!who && who === s.me, n = b.querySelector('span'); b.style.left = x / 10 + '%'; b.style.top = y / 10 + '%';
     b.classList.toggle('me', mine); b.classList.toggle('on', !!who); b.classList.toggle('drag', drag?.k === k && drag.go); if (who) { n.dataset.raw = ''; n.textContent = nameOf(who); } else { delete n.dataset.raw; n.textContent = ROLE[k]; }
-    b.setAttribute('aria-pressed', String(mine)); });
+    b.setAttribute('aria-pressed', String(mine)); b.setAttribute('aria-disabled', String(!!s.bench)); });
 }
 function team() {
   const s = net()?.state; if (!s) return; const P = new Map((net().voice?.peers || []).map((p) => [p.m, p]));
