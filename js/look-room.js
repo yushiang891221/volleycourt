@@ -1,5 +1,6 @@
 // 造型間（12-24 使用者選的手機版「乙」）：臉、頭髮、球衣、配件、球鞋、排球、炫技都在同一個畫面換。
-//   全身：左邊搭好的整套，中間是自己，右邊 8 個部位；點一個部位就放大那裡，右邊變成那個部位的選項。
+//   全身：中間是自己，左右各 4 個部位；點一個部位就放大那裡，右邊變成那個部位的選項。
+//   12-25 使用者「左邊這四套其實不太需要 因為玩家都會比較想要自己搭」→ 搭好的整套只留在第一次建立角色。
 //   改的東西先放在草稿（js/look-draft.js），按「儲存」才寫進去：可以復原、沒儲存就離開會先問。
 //   第一次建立角色也是這個畫面（openLookRoom({ create: true })），只先選性別和整套，想細改再按「自己改」。
 import * as THREE from 'three';
@@ -90,7 +91,7 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
 }
 
 let cssP = null;
-const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1225a'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
+const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1225b'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
 let syncT = 0;
 const syncAccount = (bad) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { await (await import('./account-flow.js')).syncAppearance(); } catch (x) { bad?.(x); } }, 300); };
 
@@ -104,7 +105,7 @@ export async function openLookRoom({ create = false } = {}) {
     if (!d) {
       d = document.createElement('dialog'); d.id = 'equip-panel'; d.setAttribute('aria-label', '造型');
       const b = (a, ic, t, cls = '') => `<button type="button" class="lr-bt ${cls}" data-a="${a}">${ic}<span>${t}</span></button>`;
-      d.innerHTML = `<div class="lr-tools"><p class="lr-msg" role="status"></p>${b('undo', IC.undo, '復原')}${b('rand', IC.rand, '隨機')}${b('save', '', '儲存', 'go')}</div><button type="button" class="lr-x" hidden>關閉</button><div class="lr"><div class="lr-dots"></div><section class="lr-l"></section><div class="lr-st" aria-label="你的角色"></div><img class="lr-ball" alt="" hidden><button type="button" class="lr-bt lr-full" data-a="full">${IC.back}<span>全身</span></button><section class="lr-r"></section></div><div class="eqx-pop" hidden></div><div class="lr-ask" hidden></div>`;
+      d.innerHTML = `<div class="lr-tools"><p class="lr-msg" role="status"></p>${b('undo', IC.undo, '復原')}${b('save', '', '儲存', 'go')}</div><button type="button" class="lr-x" hidden>關閉</button><div class="lr"><div class="lr-dots"></div><section class="lr-l"></section><div class="lr-st" aria-label="你的角色"></div><img class="lr-ball" alt="" hidden><button type="button" class="lr-bt lr-full" data-a="full">${IC.back}<span>全身</span></button><section class="lr-r"></section></div><div class="eqx-pop" hidden></div><div class="lr-ask" hidden></div>`;
     }
     const P = await import('./progress.js'); await loadCss();
     await Promise.race([diskLoad(), new Promise((r) => setTimeout(r, 400))]);   // 先拿裝置上存的小圖，最多等 0.4 秒
@@ -165,7 +166,7 @@ async function run(d, P, create) {
 
   // ---------- 畫面 ----------
   const nameOf = (list, v) => (list.find((x) => x[1] === v) || [''])[0];
-  function brief(k) {   // 全身畫面右邊那 8 格底下的小字
+  function brief(k) {   // 全身畫面那 8 格底下的小字
     const l = L(), e = D.eq, first = (ks) => { const s = ks.find((x) => e[x]); return s ? EQ[s][e[s]] : '沒有'; };
     return { hair: () => short(nameOf(hairList(l.sex), l.hair)), face: () => nameOf(faceList(l.sex), l.face), head: () => first(['hat', 'band', 'phones', 'glasses', 'neck']), arm: () => first(['sleeve', 'elbow', 'wrist', 'tape']), leg: () => EQ.shoe[e.shoe | 0], ball: () => BALLS[D.ball]?.name || '', emo: () => `${D.wheel.filter(Boolean).length} 個`,
       jersey: () => `${D.kit.t === 'team' ? '球隊' : D.kit.t === 'tee' ? '限量' : D.kit.t === 'blue' ? '藍白' : '橘色'} ${l.num}` }[k]();
@@ -177,9 +178,10 @@ async function run(d, P, create) {
     d.dataset.view = tab ? 'part' : 'full'; d.dataset.part = tab || ''; d.dataset.eq = tab === 'emo' ? 'spray' : tab || 'full'; d.toggleAttribute('data-more', more);
     const l = L(), left = $q('.lr-l'), right = $q('.lr-r'), P1 = PARTS.find(([k]) => k === tab);
     if (!P1) {
-      left.innerHTML = `<div class="lr-sex">${[1, 0].map((s) => `<button type="button" class="lr-chip" data-sex="${s}" aria-pressed="${l.sex === s}">${s ? '女生' : '男生'}</button>`).join('')}</div>
-        <div class="lr-sets">${LOOK_SETS.map((s, i) => s.look.sex === l.sex ? `<button type="button" class="lr-c set${T.setNowOf(D) === i ? ' on' : ''}" data-set="${i}"><img src="${setImg(s)}" alt=""><b>${s.name}</b></button>` : '').join('')}</div>`;
-      right.innerHTML = more ? `<div class="lr-parts">${PARTS.map(([k, n]) => `<button type="button" class="lr-p" data-tab="${k}">${IC[k]}<span><b>${n}</b><small>${esc(brief(k))}</small></span></button>`).join('')}</div>` : `<div class="lr-new"><button type="button" class="lr-bt go" data-a="save"><span>開始遊戲</span></button><button type="button" class="lr-bt" data-a="more"><span>自己改</span></button></div>`;
+      const sex = `<div class="lr-sex">${[1, 0].map((s) => `<button type="button" class="lr-chip" data-sex="${s}" aria-pressed="${l.sex === s}">${s ? '女生' : '男生'}</button>`).join('')}</div>`;
+      const parts = (a, b) => `<div class="lr-parts">${PARTS.slice(a, b).map(([k, n]) => `<button type="button" class="lr-p" data-tab="${k}">${IC[k]}<span><b>${n}</b><small>${esc(brief(k))}</small></span></button>`).join('')}</div>`;
+      left.innerHTML = sex + (more ? parts(0, 4) : `<div class="lr-sets">${LOOK_SETS.map((s, i) => s.look.sex === l.sex ? `<button type="button" class="lr-c set${T.setNowOf(D) === i ? ' on' : ''}" data-set="${i}"><img src="${setImg(s)}" alt=""><b>${s.name}</b></button>` : '').join('')}</div>`);
+      right.innerHTML = more ? `<div class="lr-sex"><button type="button" class="lr-chip" data-a="rand">${IC.rand}<span>隨機</span></button></div>${parts(4)}` : `<div class="lr-new"><button type="button" class="lr-bt go" data-a="save"><span>開始遊戲</span></button><button type="button" class="lr-bt" data-a="more"><span>自己改</span></button></div>`;
     } else {
       const subs = P1[2]; if (!subs.some(([k]) => k === sub)) sub = subs[0][0];
       const keep = right.dataset.k === sub ? $q('.lr-g')?.scrollTop || 0 : 0; right.dataset.k = sub; left.textContent = '';
