@@ -4689,7 +4689,7 @@ function arenaStands() {
   arenaBand(S, path, o2, y2, o2, 20, K('#39404F')); arenaBand(S, path, o2, 20, 0, 20.5, K('#2A303C'), { lit: 0.5 });
   const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
   ARENA.ribbon = arenaLedTex(80, false); const led = arenaLedTex(128, true); if (ARENA.mirror) { ARENA.mirror.material.map = canvasTex(512, 32, (c, W, H) => { c.filter = 'blur(2px)'; c.drawImage(led.image, 0, 0, W, H); }); ARENA.mirror = null; }   // 倒影糊一點，像地墊反光不像鏡子
-  g.add(...arenaFrontCrowd(path, rows3d));
+  const front = arenaFrontCrowd(path, rows3d); if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
   g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: led })), arenaMesh(rb, V({ map: ARENA.ribbon })), arenaMesh(st, V()));
   return g;
 }
