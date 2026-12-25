@@ -740,7 +740,7 @@ function hlPace() {
     const late = H.srvAt != null && (now - H.srvAt > HL_SRV_LEAVE * 1000 || (VM.whDone && now >= VM.whT));
     if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { HL.why = !VM.on ? 'off' : late ? 'serve' : 'max'; hlLeave(); return; }   // why：檢查用（為什麼收掉）
   }
-  if (HL.tr && HL.tr.enter && !(HL.tr.p >= 0.78)) { RP.speed = 0; return; }   // 進場轉場的色帶還蓋著：先停在第一格，色帶退出時才開始播
+  if (HL.tr && HL.tr.enter && !HL.tr.go) { RP.speed = 0; return; }   // 進場轉場還蓋著：先停在第一格，掀開時才開始播
   const s = hlSeg();
   if (s && RP.t < s.t0) RP.t = s.t0;   // 兩段中間那一格：直接跳到下一段開頭（不然人會從上一段的位置滑過來）
   if (s && H.seg !== s) { H.seg = s; H.pov = 0; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
@@ -760,7 +760,7 @@ function hlEnd() {
   RP.hl = null; RP.F = null; walk.paused = walkPauseWant();   /* 12-17 以前還原播之前的值（H.paused），中間開關過設定就會卡在暫停 */
   if (HL.hi5) { HL.hi5 = false; if (VM.on && !walk.paused && myWheel().includes('hi5')) emoDo('hi5'); }
   if (HL.tag) HL.tag.hidden = true;
-  if (!H.rec) hlFree(HL_TR + HL_GAP);   // 收尾轉場（1.2 秒）跑完、回到現場再等 HL_GAP 秒（12-match-2v2.js）
+  if (!H.rec) hlFree(HL_TR_OUT + HL_GAP);   // 收尾轉場剩下的時間跑完、回到現場再等 HL_GAP 秒（12-match-2v2.js）
 }
 // 自己當主機（練習、自己開的房）：得分時先把下一球延到最慢的重播也播得完（HL_HOLD），重播一收掉（或沒播成）就擺發球位置、2.5 秒後吹哨
 //   ＝播完約 2～3 秒就發球，電腦快慢都一樣；至少跟沒重播的球一樣等 3.2 秒。伺服器裁判沒有重播，照 HL_GAP
@@ -782,18 +782,11 @@ function hlSkipDraw() {
   if (!el) { hlCss(); el = HL.skEl = document.createElement('div'); el.className = 'hl-skip'; document.body.appendChild(el); }
   el.textContent = `(${n}/${m})`; el.hidden = false;
 }
-// ---- 轉場（照宣傳片的彩帶轉場，2026-12-02 使用者要求）：四條斜色帶（球黃、橘紅、深藍大色帶、青綠）從左往右掃過去，
-//      色帶右邊是原本的畫面（先凍結成一張圖）、左邊是新的畫面；深藍大色帶蓋滿整個畫面時放慢，中間是 REPLAY（回到現場時是 LIVE）大字。
-//      只動 transform（交給顯示卡合成），不用每格重算 clip-path。總長 HL_TR（1.2 秒），伺服器的等待時間不用改。
+// 轉場橫幕在 09-y-hl-wipe.js
 function hlCss() {
   if (HL.css) return; HL.css = true;
   const st = document.createElement('style');
-  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}.hl-fzw{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 100%;will-change:transform}.hl-fzw canvas{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
-.hl-band{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
-.hl-band.big{background:radial-gradient(rgba(255,244,223,.1) 1.6px,transparent 2.1px) 0 0/14px 14px,#0B1B3A}
-.hl-word{position:absolute;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.12em;white-space:nowrap}
-.hl-word b{font:400 1em/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:.05em .05em 0 #D8583A,.085em .085em 0 #101723}
-.hl-word i{font:400 .2em/1 Anton,'Noto Sans TC',sans-serif;font-style:normal;letter-spacing:.2em;color:#101723;background:#FFB81C;padding:.3em 1.1em;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}
+  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}
 .hl-tag{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:4px 0 4px 22px;color:#fff;font:900 22px/1.3 'Noto Sans TC','Segoe UI',sans-serif;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px rgba(8,12,22,.9),0 2px 12px rgba(8,12,22,.7)}
 .hl-tag::before{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:6px;background:#FFB81C;transform:skewX(-12deg)}
 .hl-tag:not(.rec){display:none!important}
@@ -806,47 +799,6 @@ body.touch-ui .hl-skip{font-size:15px}
 body:has(.hl-tag:not([hidden])) .temo{display:none!important}
 .hl-skip{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:61;font:400 22px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}`;
   document.head.appendChild(st);
-}
-const HL_BANDS = [['#FFB81C', 0.09], ['#D8583A', 0.09], ['big', 0], ['#1E9489', 0.09]];   // 左到右（最右邊那條先進畫面）；0＝大色帶，寬度另外算
-function hlWipe(swap, word = 'REPLAY') {
-  hlCss();
-  const src = renderer.domElement, r = src.getBoundingClientRect(), fz = document.createElement('canvas');
-  fz.width = src.width; fz.height = src.height;
-  // 2026-12-02 使用者：轉場出現穿模的臉——以前在主迴圈外拍，第三人稱的鏡頭沒移過去（鏡頭在自己頭裡）；照主迴圈一樣先 tpBegin 再拍
-  { let tp = false; try { tp = walk.on && tpBegin(0); renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有色帶 */ } finally { if (tp) tpEnd(); } }
-  const W = r.width, H = r.height, k = 0.26 * H;   // k：色帶上緣比下緣往右偏多少（斜度）
-  const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`;
-  const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; fzw.style.width = `${W + 2 * k + 60}px`; fzw.style.height = `${H}px`;
-  fz.style.width = `${W}px`; fz.style.height = `${H}px`; fzw.append(fz); el.append(fzw);
-  const big = W + k + 0.3 * W, bands = []; let off = 0;
-  for (const [col, f] of HL_BANDS) {
-    const w = col === 'big' ? big : f * W, d = document.createElement('div'); d.className = 'hl-band' + (col === 'big' ? ' big' : ''); d.style.cssText += `;width:${w + 2}px;height:${H}px` + (col === 'big' ? '' : `;background:${col}`);
-    if (col === 'big') { const t = document.createElement('div'); t.className = 'hl-word'; t.style.left = `${0.65 * W + k / 2}px`; t.style.fontSize = `${Math.round(Math.min(H * 0.22, W * 0.13))}px`; t.innerHTML = `<b>${word}</b><i>PLAY ONE</i>`; d.append(t); }
-    bands.push({ d, off, w }); off += w; el.append(d);
-  }
-  document.body.appendChild(el);
-  HL.tr = { el, fz, fzw, bands, tot: off, W, H, k, t0: 0, p: 0, enter: word === 'REPLAY' };
-  try { swap(); } catch (e) { console.error(e); }
-  // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
-  //   要編譯成「畫到後製暫存畫面」的版本（跟主迴圈一樣）；以前直接對螢幕編譯，編出 40 多個用不到的版本，第一次重播卡一下（2026-12-06）
-  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT()); try { renderer.compile({ traverse: (f) => scene.traverseVisible(f), traverseVisible() {} }, camera, scene); /* 只編譯看得到的：以前連藏起來的舊公仔也編譯，第一次重播多卡一下（12-12） */ } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
-  hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
-}
-function hlWipeStep() {
-  const T = HL.tr; if (!T) return;
-  try { hlWipeStep0(T); } catch (e) { console.error('[得分精華] 轉場出錯', e); T.el.remove(); HL.tr = null; }
-}
-function hlWipeStep0(T, p0) {
-  // 三段：快速掃進來蓋滿（前 28%）→ 大色帶蓋滿時慢慢移、看得清楚大字（到 78%）→ 加速掃出右邊
-  const now = performance.now(), p = T.p = p0 != null ? p0 : Math.min(1, (now - T.t0) / (HL_TR * 1000));
-  const { W, H, k, tot } = T, a = Math.atan(k / H), g0 = -tot - k - 10, gIn = -k - 0.47 * W, gOut = -k - 0.19 * W, g1 = W + 10;
-  const G = p < 0.28 ? g0 + (gIn - g0) * (1 - (1 - p / 0.28) ** 3) : p < 0.78 ? gIn + (gOut - gIn) * ((p - 0.28) / 0.5) : gOut + (g1 - gOut) * ((p - 0.78) / 0.22) ** 3;   // G：最左邊色帶下緣的 x
-  for (const b of T.bands) b.d.style.transform = `translateX(${G + b.off - 1}px) skewX(${-a}rad)`;
-  const lb = G + tot;   // 最右邊色帶的右下角：凍結畫面從這條斜線往右
-  T.fzw.style.transform = `translateX(${lb}px) skewX(${-a}rad)`; T.fz.style.transform = `skewX(${a}rad) translateX(${-lb}px)`;
-  if (p0 != null) return;
-  if (p < 1) { requestAnimationFrame(hlWipeStep); return; }
-  T.el.remove(); HL.tr = null;
 }
 // 下載影片左上角的字（12-25 使用者「那個REPLAY蠻醜的」→ 三種裡選甲：不要底框，黃斜線＋白色大字）
 //   整張畫面都算完才疊上去（02-render-setup.js vbDraw）：白就是白、黃就是黃，也不會跟著鏡頭遠近變大變小

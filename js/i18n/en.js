@@ -673,6 +673,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "高":"High",
 "省電":"Power saver",
 "小地圖大小":"Mini-map size",
+"記分板大小":"Scoreboard size",
 "顯示 FPS（畫面右上角）":"Show FPS (top right)",
 "視野固定 85°；蹲下時平滑擴大到 100°。":"Field of view is 85°, widening to 100° when you crouch.",
 "手機按鍵位置與大小":"Button position and size",

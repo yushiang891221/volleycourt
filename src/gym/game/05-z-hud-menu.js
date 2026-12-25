@@ -15,7 +15,7 @@
   setInterval(() => document.body.classList.toggle('hints-on', !!window.VBTutorial?.active), 400);
   // 12-07 使用者：☰ →「房間玩家」頁面：列出房間裡所有玩家，點別人跳出「檢視個人檔案／加好友」（跟大廳同一個 js/player-menu.js）
   const dlg = document.createElement('dialog'); dlg.id = 'room-players'; dlg.setAttribute('aria-label', '房間玩家');
-  dlg.innerHTML = '<header><h2>房間玩家</h2><small id="rp-n"></small><button type="button" aria-label="關閉">✕</button></header><ul id="rp-list"></ul>';
+  dlg.innerHTML = '<header><h2>房間玩家</h2><small id="rp-n"></small><button type="button" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><ul id="rp-list"></ul>';
   document.body.append(dlg);
   let rpTimer = 0;
   const rpRender = () => {

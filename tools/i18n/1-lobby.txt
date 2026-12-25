@@ -687,6 +687,7 @@ OK 繃 | Bandage | ばんそうこう
 高 | High | 高
 省電 | Power saver | 省電力
 小地圖大小 | Mini-map size | ミニマップの大きさ
+記分板大小 | Scoreboard size | スコアボードの大きさ
 顯示 FPS（畫面右上角） | Show FPS (top right) | FPSを表示（右上）
 視野固定 85°；蹲下時平滑擴大到 100°。 | Field of view is 85°, widening to 100° when you crouch. | 視野角は85°です。しゃがむと100°まで広がります。
 手機按鍵位置與大小 | Button position and size | ボタンの位置と大きさ
