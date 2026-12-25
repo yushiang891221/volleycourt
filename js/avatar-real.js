@@ -1536,7 +1536,7 @@ const DEPTH = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE
 //   照沒擺姿勢時的位置算斑點，沙才會黏在身上跟著動；正面多、背面少，越沾越多是斑點變大、變密
 // 12-25 使用者「稻田的身體跟雪地的身體沒有染上身體效果欸」：沾什麼看場地（全場共用一份參數，不多畫東西）：0 沙（一粒一粒）、1 稻田的泥（一塊一塊濕濕的、小腿以下裹一層）、2 雪（一團一團白的）
 const DIRT = { uDirtK: { value: 0 }, uDirtA: { value: new THREE.Color() }, uDirtB: { value: new THREE.Color() } };
-const DIRT_LOOK = { beach: [0, [0.50, 0.37, 0.22], [0.74, 0.60, 0.40]], paddy: [1, [0.10, 0.062, 0.032], [0.20, 0.135, 0.075]], snow: [2, [0.80, 0.87, 0.96], [1, 1, 1]] };
+const DIRT_LOOK = { beach: [0, [0.50, 0.37, 0.22], [0.74, 0.60, 0.40]], paddy: [1, [0.028, 0.018, 0.010], [0.066, 0.044, 0.026]], snow: [2, [0.80, 0.87, 0.96], [1, 1, 1]] };
 export function setRealDirt(kind) { const [k, a, b] = DIRT_LOOK[kind] || DIRT_LOOK.beach; DIRT.uDirtK.value = k; DIRT.uDirtA.value.setRGB(...a); DIRT.uDirtB.value.setRGB(...b); }
 setRealDirt('beach');
 const SAND_GLSL = `uniform float uSandy, uDirtK; uniform vec3 uDirtA, uDirtB; varying vec3 vSdP, vSdN;
@@ -1563,7 +1563,7 @@ function patchLit(root, sandy) {
             float sB = sdV(vSdP * 9.0) * 0.5 + sdV(vSdP * 27.0) * 0.32 + sdV(vSdP * 80.0) * 0.18, sG = sdH(floor(vSdP * 260.0)), sF = 0.5 + 0.5 * smoothstep(-0.5, 0.6, normalize(vSdN).z);
             float sT = 0.82 - 0.5 * uSandy * sF, sC = smoothstep(sT, sT + 0.12, sB) * step(0.45 - 0.4 * uSandy, sG), sM = sdH(floor(vSdP * 260.0) + 7.0);
             if (uDirtK > 0.5) { sC = smoothstep(sT, sT + 0.05, sB); sM = sB; }
-            if (uDirtK > 0.5 && uDirtK < 1.5) { float sL = 0.24 + 0.3 * uSandy + (sB - 0.5) * 0.3; sC = max(sC, 1.0 - smoothstep(sL - 0.03, sL + 0.02, vSdP.y)); }
+            if (uDirtK > 0.5 && uDirtK < 1.5) { float sL = 0.40 + 0.2 * uSandy + (sB - 0.5) * 0.3; sC = max(sC, 1.0 - smoothstep(sL - 0.03, sL + 0.02, vSdP.y)); }
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(uDirtA, uDirtB, sM), sC * 0.9);
           }`);
         }
