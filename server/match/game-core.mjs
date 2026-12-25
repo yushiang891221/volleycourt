@@ -50,6 +50,7 @@ export function createGameCore(S = {}) {
   const LOBBY_MODE = new URLSearchParams(location.search).get('lobby') === '1';
   const $ = S.$ || (() => dummy);
   function uiT(s) { const L = globalThis.VBI18n; return L ? L.t(s) : s; }
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NETS = { men: { label: '男網 2.43 m', h: 2.43 }, women: { label: '女網 2.24 m', h: 2.24 }, mixed: { label: '混網 2.35 m', h: 2.35 } };
   const CAT = {
     vb: { label: '排球場（標準規格）', group: '球場', w: 25, d: 18, court: 'vb', play: [18, 9], color: '#4E9468', tag: true },
@@ -1919,6 +1920,15 @@ export function createGameCore(S = {}) {
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }
+  const AIL = { on: !/[?&]noailook\b/.test(location.search), side: 0.87 };
+  function ailSetHold(b, kind, x, z) {
+    if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
+    HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
+    if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
+    const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
+    for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
+    if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+  }
   function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
   function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
   const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000 };
@@ -2201,11 +2211,13 @@ export function createGameCore(S = {}) {
   }
   function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET.hitN * 12.9898 + k * 78.233 + (NET.hitBy || '').length * 3.7) * 43758.5453; return x - Math.floor(x); }
   function vbFxTrack(b, kind, x, z, y) {
+    if (typeof ailSetHold === 'function') ailSetHold(b, kind, x, z);   /* 12-25 電腦舉球：球在手上停一下（07-z-ai-look.js） */
     b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
     if (typeof funTouchFx === 'function') funTouchFx(b, kind, b.fxPrev, b.fxCur, y);   /* 關燈模式：舉球路線點陣、防守護盾（07-z-fun-mode.js） */
     if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
   }
   function vbImpact(...a) { return S.vbImpact ? S.vbImpact(...a) : undefined; }
+  const HSTOP = { lv: 0, list: [], saved: null, ft: 0, lastT: 0, el: null };
   function vbHitStop(...a) { return S.vbHitStop ? S.vbHitStop(...a) : undefined; }
   const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45 };
   function vbXrayDrop(obj) { const g = obj && obj.userData.xray; if (g) { g.material.dispose(); obj.userData.xray = null; } }
