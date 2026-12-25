@@ -1427,7 +1427,7 @@ function updateBalls(dt) {
   for (const b of balls) {
     if (b.fsq) { const F = b.fsq; F.t += dt; const e = F.t / F.dur; if (e >= 1.6) { b.fsq = null; b.m.userData.wsq = null; } else { const s2 = e < 1 ? Math.sin(e * Math.PI) * F.amt : -Math.sin((e - 1) / 0.6 * Math.PI) * F.amt * 0.25; b.m.userData.wsq = [1 + s2 * 0.6, 1 - s2]; } }   /* 落地：先壓扁、再微微拉長彈回 */
     if (VM.on && VM.wire && b.room && !b.langzi) {
-      if (!VM.host && !b.wireLocal) { vmWireRemoteStep(b, dt); continue; }   /* 加入者：落地前照主機的球路；落地後（wireLocal）自己算彈跳滾動 */
+      if (!VM.host && !b.wireLocal) { vmWireRemoteStep(b, dt); if (!b.wireLocal) continue; b.wireCatchup -= dt; /* 12-26 剛交給本機：這一格就補到現在（補的時間已經含這一格） */ }   /* 加入者：落地前照主機的球路；落地後（wireLocal）自己算彈跳滾動 */
     }
     if (b.watchOnly) { vmWatchBallFrame(b); continue; }
     if (b.snap) { const s2 = b.snap; s2.t += dt; const k = Math.min(1, s2.t / s2.dur), e = 1 - (1 - k) * (1 - k); b.m.position.lerpVectors(s2.from, s2.to, e); if (k >= 1) { b.snap = null; vbImpact(b, s2.kind, s2.q); } continue; }
@@ -1441,6 +1441,7 @@ function updateBalls(dt) {
     BALL_WORLD.wet = BALL_OPEN.wet; BALL_WORLD.sand = BALL_OPEN.sand && !BALL_OPEN.wet;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
     BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
     for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
+    if (b.floorHeld && b.wireLocal) vmWireLand(b, dt);
     if (b.err) netSmoothBall(b, dt, netCourts);
     const sp = Math.hypot(b.v.x, b.v.z);
     if (b.netEv && VM.on && VM.wire) { b.netEv = false; VM.wire.dirty = true; }
