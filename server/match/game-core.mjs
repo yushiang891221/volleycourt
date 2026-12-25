@@ -1927,7 +1927,7 @@ export function createGameCore(S = {}) {
     }
   }
   const AIL = { on: !/[?&]noailook\b/.test(location.search), side: 0.87 };
-  const AIS = { hold: 160, cu: 280, lead: 0.75, full: 0.35, up: 650, dip: 0.05 };
+  const AIS = { hold: 160, cu: 280, lead: 1.3, full: 0.55, up: 800, dip: 0.05 };
   function ailSetHold(b, kind, x, z) {
     if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
     HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
