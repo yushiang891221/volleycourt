@@ -61,7 +61,7 @@ const LIST = [
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
-  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-cup-timeout', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
+  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',

@@ -35,9 +35,11 @@ function cwStep(dt) {
 function cwStart() {
   CW.on = true; if (typeof FPBODY !== 'undefined') FPBODY.lv = 0;   // 不畫自己的身體
   document.body.classList.add('cup-watch');
+  VBSettings.session?.({ nameTags: true });   // 12-25 使用者在觀眾席「看不到它們到底是真人玩家還是電腦在玩」：自己上場時關掉名牌的人，看比賽時名牌照樣打開（電腦寫「AI・」）；只有這一頁，不存，設定裡可以關
   if (!document.getElementById('cw-css')) {
     const st = document.createElement('style'); st.id = 'cw-css';
     st.textContent = `body.cup-watch .vpad, body.cup-watch .joy-zone, body.cup-watch .joy, body.cup-watch .tview, body.cup-watch .tflip, body.cup-watch .tlay, body.cup-watch .tgyro, body.cup-watch #xhair, body.cup-watch #room-flow, body.cup-watch #sta, body.cup-watch #wk-cross, body.cw-gone #vm-call { display: none !important; }
+body:has(#tab-board:not([hidden])) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
 #cw-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 10px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 800 15px system-ui, sans-serif; pointer-events: auto; }
 #cw-bar b { padding: 0 10px; white-space: nowrap; } #cw-bar b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #E5484D; vertical-align: 1px; animation: cwb 1s ease-in-out infinite; }
 @keyframes cwb { 50% { opacity: .3; } }
