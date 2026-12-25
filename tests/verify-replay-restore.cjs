@@ -9,5 +9,6 @@ const src = cut(rp, 'function closeReplay() {', 'function rpSetPlay('), run = (b
   vm.runInContext(src, g); let err = null; try { g.closeReplay(); } catch (e) { err = e; } return { g, P, err };
 };
 { const { g, P, err } = run(false); assert.equal(err, null); assert(g.ballsGroup.visible && P.a.ball.visible, '收掉後現場的球、別人手上的球都看得到'); assert(!P.b.ball.visible, '手上沒球的人不能多一顆'); assert(!P.c.ball.visible, '已經打出去的不能多一顆'); }
-{ const { g, err } = run(true); assert(err, '這次真的有出錯'); assert(g.ballsGroup.visible, '收到一半出錯，現場的球也要看得到'); }
+{ const { g, err } = run(true); assert(err, '這次真的有出錯'); assert(g.ballsGroup.visible, '收到一半出錯，現場的球也要看得到');
+  /* 使用者「她拋起來球不見」：出錯之後才拋的下一球（加進 ballsGroup）也要真的看得到 */ const ball = { visible: true, parent: g.ballsGroup }; let see = true; for (let o = ball; o; o = o.parent) see = see && o.visible; assert(see, '出錯後，下一球拋起來要看得到'); }
 console.log('PASS 精華收掉：現場的球一定放回來，別人手上的球馬上出現');
