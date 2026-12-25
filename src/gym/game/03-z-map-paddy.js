@@ -9,7 +9,7 @@ const PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$
 const PADDY_WY = 0.27, PADDY_OX = 17.2, PADDY_OZ = 12.2, PADDY_BANK = 0.36;   // 水面高度、泥水半長半寬、田埂高度
 const PADDY_SUN = new THREE.Vector3(0.455, 0.682, 0.573);   // 跟天空那張圖的太陽同一個方向
 const PADDY = { u: null, sp: null, rf: null, steps: [], t: 0, me: { up: 0, top: 0 }, hook: null };
-const paddyImg = (n, set) => { const t = texLoader.load(`assets/img/paddy/${n}${MAP_LITE && n !== 'rice2' && n !== 'splash' && n !== 'crowd' ? '-s' : ''}.webp`, (x) => { set?.(x); window.wakeRender?.(800); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const paddyImg = (n, set) => { const t = texLoader.load(`assets/img/paddy/${n}${MAP_LITE && n !== 'rice3' && n !== 'splash' && n !== 'crowd' ? '-s' : ''}.webp`, (x) => { set?.(x); window.wakeRender?.(800); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const PADDY_VS = 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
 const PADDY_END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
@@ -47,24 +47,29 @@ function paddyWater(nz) {
   m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
 }
 // 遠景（assets/img/paddy/far.webp，Blender 算的一條長圖：仰角 -4.5～18 度，站在球場中間 2.1 公尺高看出去）：同一張圖，地平線以下投影在外面的田上、以上貼在一圈牆上
+const PADDY_SC = 4;   // 背景圖（far2、sky3、rice3）存的時候除以 4，而且先「倒著調過色」（tools/map-art/pack.py）：遊戲最後整張畫面調色後剛好是原本的樣子，電腦（後製）、手機（直接畫）一致
+const paddyMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, ...o }); m.color.setScalar(PADDY_SC); return m; };
 const PADDY_FAR = { t: null, y: 2.1, lo: -4.5, hi: 18, R: 120 };
-const paddyFarTex = () => PADDY_FAR.t || (PADDY_FAR.t = paddyImg('far'), PADDY_FAR.t.wrapS = THREE.RepeatWrapping, PADDY_FAR.t.anisotropy = 8, PADDY_FAR.t);
+const paddyFarTex = () => PADDY_FAR.t || (PADDY_FAR.t = paddyImg('far2'), PADDY_FAR.t.wrapS = THREE.RepeatWrapping, PADDY_FAR.t.anisotropy = 8, PADDY_FAR.t);
 function paddyLand(nz) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(PADDY_FAR.R + 2, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { nz: { value: nz }, far: { value: paddyFarTex() } }, depthWrite: false, toneMapped: false, vertexShader: PADDY_VS, fragmentShader: `
+  const m = new THREE.Mesh(new THREE.CircleGeometry(PADDY_FAR.R + 2, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { nz: { value: nz }, far: { value: paddyFarTex() } }, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
     uniform sampler2D nz, far; varying vec3 w;
     void main(){ vec2 p = w.xz; float d = length(p), el = -atan(${PADDY_FAR.y.toFixed(1)} - w.y, d) * 57.29578;
-      vec3 a = mix(vec3(0.055, 0.10, 0.014), vec3(0.13, 0.21, 0.03), texture2D(nz, p * 0.3).g) * (0.8 + 0.4 * texture2D(nz, p * 0.02).r);
-      float u = atan(p.y, p.x) * 0.15915494 + 0.5; vec3 b = textureLod(far, vec2(u, (el + 4.5) / 22.5), clamp(log2(d / 45.0) * 0.5, 0.0, 1.2)).rgb;
-      gl_FragColor = vec4(mix(a, b, smoothstep(30.0, 44.0, d)), 1.0);
-      #include <colorspace_fragment>
-    }` }));
+      vec3 a = mix(vec3(0.05, 0.11, 0.012), vec3(0.15, 0.27, 0.03), texture2D(nz, p * 0.3).g) * (0.8 + 0.4 * texture2D(nz, p * 0.02).r);
+      float u = atan(p.y, p.x) * 0.15915494 + 0.5; vec3 b = textureLod(far, vec2(u, (el + 4.5) / 22.5), clamp(log2(d / 45.0) * 0.5, 0.0, 1.2)).rgb * ${PADDY_SC.toFixed(1)};
+      gl_FragColor = vec4(mix(a, b, smoothstep(30.0, 44.0, d)), 1.0);${PADDY_END}` }));
   m.position.y = 0.1; m.renderOrder = -21; m.raycast = () => {}; return m;
 }
 function paddyRing() {
   const F = PADDY_FAR, n = 96, E = [-0.98, 3, 7, 11, 14.5, F.hi], P = [], U = [], C = [], I = [], W = E.length;
   for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * Math.PI * 2; E.forEach((e, j) => { P.push(Math.cos(a) * F.R, F.y + Math.tan(e * Math.PI / 180) * F.R, Math.sin(a) * F.R); U.push(i / n, (e - F.lo) / (F.hi - F.lo)); C.push(1, 1, 1, e > 17 ? 0 : 1); if (i && j) { const k = i * W + j; I.push(k - W - 1, k - W, k, k - W - 1, k, k - 1); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: paddyFarTex(), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false })); m.renderOrder = -20; m.raycast = () => {}; return m;   // 最上面 3 度淡進天空那張圖，鏡頭移動時接縫看不到
+  const m = new THREE.Mesh(g, paddyMat({ map: paddyFarTex(), vertexColors: true, transparent: true, depthWrite: false })); m.renderOrder = -20; m.raycast = () => {}; return m;   // 最上面 3 度淡進天空那張圖，鏡頭移動時接縫看不到
+}
+// 天空：一顆大球（跟遠景同一個中心、同樣遠，接縫才對得起來）。不用 scene.background：那個手機不會調色、電腦會，兩邊顏色不一樣
+function paddySky() {
+  const g = new THREE.SphereGeometry(PADDY_FAR.R, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 1 - u.getX(i), 1 - (1 - u.getY(i)) * 0.56);   /* 球只做到地平線下一點（0.56），圖也只取到那裡 */
+  const t = paddyImg('sky3'); t.wrapS = THREE.RepeatWrapping; const m = new THREE.Mesh(g, paddyMat({ map: t, depthWrite: false })); m.position.y = PADDY_FAR.y; m.renderOrder = -30; m.raycast = () => {}; return m;
 }
 // 稻子：一排一排的卡片；田埂和隔壁那塊比賽田不長（PADDY_BARE：球場局部座標 x0, x1, z0, z1）
 const PADDY_BARE = [[-22.6, -16.9, -19, 19], [-19, 19, -14.9, -12], [-41, -25.5, -8.5, 7]];
@@ -81,7 +86,7 @@ function paddyRice() {
     n++; d += MAP_LITE ? 0.3 + n * 0.08 : 0.2 + n * 0.035;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-  const t = paddyImg('rice2'); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, vertexColors: true, alphaTest: 0.35, toneMapped: false, side: THREE.DoubleSide, fog: false })); m.raycast = () => {}; return m;
+  const t = paddyImg('rice3'); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; const m = new THREE.Mesh(g, paddyMat({ map: t, vertexColors: true, alphaTest: 0.35 })); m.raycast = () => {}; return m;
 }
 // 觀眾、工作人員、裁判：遊戲裡的真人模型先拍好的 16 張小圖（crowd.webp，8x2；13、14＝藍背心工作人員，15＝坐著的裁判），一人兩個三角形、永遠轉向鏡頭，全部一次畫完；腳下一塊淡影子。spots：{ x, y, z, v, s }
 function paddyCrowd(spots) {
@@ -226,11 +231,11 @@ function paddyTick(dt) {
 }
 function paddyBuild() {
   paddyFloorUp(); const g = new THREE.Group(), nz = paddyNoiseTex(); g.userData.mapScene = true; MAPX.softKind = 'paddy'; PADDY.steps.length = 0;
-  g.add(paddyLand(nz), paddyRing(), paddyRice(), paddyScene(), paddyWater(nz), paddyMirror(), paddySplashMesh().m); return g;
+  g.add(paddySky(), paddyLand(nz), paddyRing(), paddyRice(), paddyScene(), paddyWater(nz), paddyMirror(), paddySplashMesh().m); return g;
 }
 function paddyLight() {
-  if (!MAPX.sky) { const t = paddyImg('sky2', () => { if (MAPX.kind !== 'paddy' || MAPX.sky !== t) return; MAPX.env = null; mapLight(true); }); t.mapping = THREE.EquirectangularReflectionMapping; MAPX.sky = t; }
-  const ok = MAPX.sky.image?.width; scene.background = ok ? MAPX.sky : new THREE.Color('#B9D2E8');   // 天空圖還沒到：先用天空的顏色
+  if (!MAPX.sky) { const t = paddyImg('mirror', () => { if (MAPX.kind !== 'paddy' || MAPX.sky !== t) return; MAPX.env = null; mapLight(true); }); t.mapping = THREE.EquirectangularReflectionMapping; MAPX.sky = t; }
+  const ok = MAPX.sky.image?.width; scene.background = new THREE.Color('#B9D2E8');   // 天空圖還沒到先看到這個顏色；MAPX.sky＝沒調過色的小張，只拿來算人身上的環境光
   if (ok && !MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(MAPX.sky).texture; pm.dispose(); }
   if (MAPX.env) scene.environment = MAPX.env;
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
