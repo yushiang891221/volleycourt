@@ -1,12 +1,11 @@
 // 造型間的草稿：畫面上換什麼都先改這裡，按「儲存」才寫進去（復原、沒儲存就離開先問，都靠它）。這個檔不碰畫面，檢查可以直接跑。
 //   草稿 = { L 現在的外觀, O 另一個性別那套（沒捏過＝null）, eq 配件, kit 球衣, ball 排球, wheel 炫技輪盤 }
 //   kit：{ t:'orange' | 'blue' } 基本球衣、{ t:'team', i, c } 球隊第幾件＋代碼、{ t:'tee', n } 限量 T 恤
-import { decodeLook, encodeEquip, decodeEquip, lookFromReal, EQUIP } from './avatar-toy.js';
+import { decodeLook, lookFromReal, EQUIP } from './avatar-toy.js';
 import { normReal, encodeReal, decodeReal, randomReal, REAL_DEFAULTS, REAL_OPTIONS } from './real-look.js';
 import { decodeJersey, CUT_TOP } from './jersey.js';
 import { readLook, saveLook, readSexLooks, keepSexLook, readEquip, saveEquip, readTeamWear, wearTeamJersey, readTee, wearTee, readBasicKit, wearBasicJersey, BASIC_JERSEYS, HEAD_ONE, LONG_ARM_OFF, EQ_CLASH, wearEquip, fitEquip } from './appearance.js';
-import { canWear } from './shop-own.js';
-import { LOOK_SETS, pastLooks, pastShot } from './look-sets.js';
+import { LOOK_SETS } from './look-sets.js';
 
 const cleanEq = (eq, L) => { const e = fitEquip({ ...(eq || {}) }, L), o = {}; for (const k of Object.keys(EQUIP)) if (e[k] | 0) o[k] = e[k] | 0; return o; };
 export const copy = (D) => JSON.parse(JSON.stringify(D));
@@ -44,31 +43,4 @@ export function writeDraft(D) {
   else wearBasicJersey(BASIC_JERSEYS.findIndex((b) => b.kit === D.kit.t && b.top === D.L.top));
   saveEquip(D.eq);
 }
-
-// ---------- 我的造型（3 格）：外觀＋配件＋球衣。跟著帳號走，別人登入這台電腦看不到 ----------
-export const MINE_KEY = 'vb.look.mine', MINE_MAX = 3;
-const owner = () => { try { return localStorage.getItem('vb.account.owner') || ''; } catch { return ''; } };
-export const slotFrom = (D) => ({ l: encodeReal(D.L), e: encodeEquip(D.eq) || '', k: D.kit });
-export function readMine() {
-  try {
-    const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); if (!v || v.owner !== owner() || !Array.isArray(v.list)) return null;
-    return Array.from({ length: MINE_MAX }, (_, i) => { const s = v.list[i]; return s && decodeReal(s.l) && s.k && typeof s.k.t === 'string' ? s : null; });
-  } catch { return null; }
-}
-export function saveMine(list, tell = true) { try { localStorage.setItem(MINE_KEY, JSON.stringify({ owner: owner(), list, ...(tell ? {} : { auto: 1 }) })); } catch {} if (tell) try { dispatchEvent(new Event('vb-look-change')); } catch {} }   // js/account-flow.js 聽到就存進帳號；auto＝第一次打開自動放的，只留在這台，不然會蓋掉別台存好的
-// 第一次打開：把現在的樣子（和「整套」那版留下來的「之前的」）先放進格子，原本的樣子一定找得回來
-export function firstMine(D) {
-  const list = [], add = (s) => { if (list.length < MINE_MAX && !list.some((x) => same(x, s))) list.push(s); };
-  if (setNowOf(D) < 0) add(slotFrom(D));
-  for (const p of pastLooks()) { const s = pastShot(p), t = s.kit; add({ l: s.look, e: s.eq || '', k: typeof t === 'string' ? { t } : t.design ? { t: 'team', i: 0, c: t.design } : { t: 'tee', n: t.tee } }); }
-  while (list.length < MINE_MAX) list.push(null);
-  saveMine(list, false); return list;
-}
-// 套用一格。has：{ phones, tee, jerseys } 這個人現在有什麼；沒有的換成基本款，不會因為套用就拿到
-export function wearSlot(D, s, has = {}) {
-  const L = decodeReal(s.l); if (!L) return; setSex(D, L.sex); D.L = normReal({ ...L, num: D.L.num, hand: D.L.hand });
-  const eq = decodeEquip(s.e) || {}; if (!has.phones) eq.phones = 0; for (const x in eq) if (!canWear(x, eq[x])) eq[x] = 0;   // 商店賣的沒買過＝沒戴
-  let k = s.k; if (k.t === 'team') { const i = (has.jerseys || []).indexOf(k.c); k = i >= 0 ? { t: 'team', i, c: k.c } : { t: 'orange' }; } else if (k.t === 'tee' && has.tee !== k.n) k = { t: 'orange' };
-  D.kit = { ...k }; D.eq = cleanEq(eq, D.L); share(D);
-}
-export const slotOn = (D, s) => !!s && same({ ...slotFrom({ ...D, L: { ...D.L, num: 0, hand: 0 } }), k: D.kit.t === 'team' ? D.kit.c : D.kit }, { l: encodeReal({ ...decodeReal(s.l), num: 0, hand: 0 }), e: s.e, k: s.k.t === 'team' ? s.k.c : s.k });
+// 12-25 使用者「3 格造型…這個功能不要」：我的 1～3 拿掉了。玩家存過的還留在帳號和裝置裡（js/account-flow.js 照舊帶著、不會清掉）

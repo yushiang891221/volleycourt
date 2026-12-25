@@ -1,5 +1,5 @@
 // 造型間（12-24 使用者選的手機版「乙」）：臉、頭髮、球衣、配件、球鞋、排球、炫技都在同一個畫面換。
-//   全身：左邊搭好的整套＋我的 1～3，中間是自己，右邊 8 個部位；點一個部位就放大那裡，右邊變成那個部位的選項。
+//   全身：左邊搭好的整套，中間是自己，右邊 8 個部位；點一個部位就放大那裡，右邊變成那個部位的選項。
 //   改的東西先放在草稿（js/look-draft.js），按「儲存」才寫進去：可以復原、沒儲存就離開會先問。
 //   第一次建立角色也是這個畫面（openLookRoom({ create: true })），只先選性別和整套，想細改再按「自己改」。
 import * as THREE from 'three';
@@ -26,7 +26,7 @@ const IC = {
   arm: SVG('<path d="M4 20c2-4 3.5-6 6-7.5L14 10c1.2-.8 1.6-2.400.8-3.6L13.5 4.5"/><path d="M12 18.5c2.5-1 5-2.5 7.5-5"/>'), leg: SVG('<path d="M3 17.5c0-1.200.8-2 2-2.2l4.3-.8 2.7-3.5 3 1.6c1.8 1 3.8 1.6 5.8 1.900.8.1 1.200.8 1.2 1.5v1.5H3Z"/><path d="M3 19.5h18"/>'),
   ball: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 3c-1 4 0 7.5 3 9.5"/><path d="M4.5 16.5c3.5-2.5 7-3 10.5-1.5"/><path d="M19.5 7.5c-3 .5-6 2.5-7.5 4.5"/>'), emo: SVG('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.800Z"/>'),
   undo: SVG('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>'), rand: SVG('<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.6 0 2.8-1 3.8-2.4M13.7 9.4C14.7 8 15.9 7 17.5 7H21"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>'),
-  back: SVG('<path d="M15 5l-7 7 7 7"/>'), plus: SVG('<path d="M12 5v14M5 12h14"/>'), pen: SVG('<path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/>'), lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'), none: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'), ok: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  back: SVG('<path d="M15 5l-7 7 7 7"/>'), lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'), none: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'), ok: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
 };
 const DYE_ON = false;   // 染髮：這一版先讓大家都讀得懂、畫得出來，使用者看過照片、挑掉不好看的組合再打開
 // 部位 → 裡面分幾類。同一樣東西只出現在一個地方
@@ -90,7 +90,7 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
 }
 
 let cssP = null;
-const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1224b'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
+const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1225a'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
 let syncT = 0;
 const syncAccount = (bad) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { await (await import('./account-flow.js')).syncAppearance(); } catch (x) { bad?.(x); } }, 300); };
 
@@ -117,9 +117,9 @@ export async function openLookRoom({ create = false } = {}) {
 async function run(d, P, create) {
   const $q = (s) => d.querySelector(s), touch = document.documentElement.classList.contains('m-touch');
   let prog = P.cachedProgress() || {}, team, tab = null, sub = null, undo = [], stop = null, popK = null, popPg = 0, more = !create, msgT = 0;
-  let base = T.readDraft(myBall(), P.myWheel()), D = T.copy(base), mine = create ? [null, null, null] : T.readMine() || T.firstMine(D);
+  let base = T.readDraft(myBall(), P.myWheel()), D = T.copy(base);
   if (create) { T.setWhole(D, D.L.sex ? 4 : 0); }
-  const dirty = () => create || !T.same(D, base), has = () => ({ phones: weekGot(1), tee: weekGot(7) ? readOwnTee() : -1, jerseys: team?.jerseys || (D.kit.t === 'team' ? [D.kit.c] : []) });
+  const dirty = () => create || !T.same(D, base);
   const say = (t, bad) => { const m = $q('.lr-msg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); clearTimeout(msgT); if (t && !bad) msgT = setTimeout(() => { m.textContent = ''; }, 1800); };
   const stage = makeStage($q('.lr-st'));
   const change = (fn) => { const was = T.copy(D); fn(D); if (T.same(was, D)) return; undo.push(was); if (undo.length > 40) undo.shift(); if (!T.same([was.L, was.eq, was.kit], [D.L, D.eq, D.kit])) stage.wear(D); draw(); };
@@ -178,8 +178,7 @@ async function run(d, P, create) {
     const l = L(), left = $q('.lr-l'), right = $q('.lr-r'), P1 = PARTS.find(([k]) => k === tab);
     if (!P1) {
       left.innerHTML = `<div class="lr-sex">${[1, 0].map((s) => `<button type="button" class="lr-chip" data-sex="${s}" aria-pressed="${l.sex === s}">${s ? '女生' : '男生'}</button>`).join('')}</div>
-        <div class="lr-sets">${LOOK_SETS.map((s, i) => s.look.sex === l.sex ? `<button type="button" class="lr-c set${T.setNowOf(D) === i ? ' on' : ''}" data-set="${i}"><img src="${setImg(s)}" alt=""><b>${s.name}</b></button>` : '').join('')}</div>
-        ${create ? '' : `<div class="lr-mine">${mine.map((s, i) => { const on = T.slotOn(D, s); return `<div class="lr-slot${on ? ' on' : ''}${s ? '' : ' no'}"><button type="button" data-slot="${i}">${s ? '' : IC.plus}<span>我的 ${i + 1}</span></button>${s && !on ? `<button type="button" class="put" data-put="${i}" aria-label="把現在的造型存到我的 ${i + 1}">${IC.pen}</button>` : ''}</div>`; }).join('')}</div>`}`;
+        <div class="lr-sets">${LOOK_SETS.map((s, i) => s.look.sex === l.sex ? `<button type="button" class="lr-c set${T.setNowOf(D) === i ? ' on' : ''}" data-set="${i}"><img src="${setImg(s)}" alt=""><b>${s.name}</b></button>` : '').join('')}</div>`;
       right.innerHTML = more ? `<div class="lr-parts">${PARTS.map(([k, n]) => `<button type="button" class="lr-p" data-tab="${k}">${IC[k]}<span><b>${n}</b><small>${esc(brief(k))}</small></span></button>`).join('')}</div>` : `<div class="lr-new"><button type="button" class="lr-bt go" data-a="save"><span>開始遊戲</span></button><button type="button" class="lr-bt" data-a="more"><span>自己改</span></button></div>`;
     } else {
       const subs = P1[2]; if (!subs.some(([k]) => k === sub)) sub = subs[0][0];
@@ -224,8 +223,7 @@ async function run(d, P, create) {
     if (e.target === pop) { popShow(null); return; } if (e.target === askBox) { askBox.hidden = true; after = null; return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return; const s = b.dataset;
     if (s.q) { askBox.hidden = true;
-      if (s.q === 'save') { if (await save()) leave(); } else if (s.q === 'drop') leave(); else if (s.q === 'stay') after = null;
-      else if (s.q === 'put') { mine[askBox._i] = T.slotFrom(D); T.saveMine(mine); draw(); say('已存好'); } return; }
+      if (s.q === 'save') { if (await save()) leave(); } else if (s.q === 'drop') leave(); else if (s.q === 'stay') after = null; return; }
     if (b.classList.contains('lr-x')) { if (d._dirty()) d._ask(); else d.close(); return; }
     if (s.a === 'undo') { const was = undo.pop(); if (was) { const re = !T.same([was.L, was.eq, was.kit], [D.L, D.eq, D.kit]); D = was; if (re) stage.wear(D); draw(); } return; }
     if (s.a === 'rand') return change((x) => T.random(x));
@@ -233,8 +231,6 @@ async function run(d, P, create) {
     if (s.a === 'full') { tab = null; draw(); return; } if (s.a === 'more') { more = true; draw(); return; }
     if (s.tab) { tab = s.tab; sub = null; draw(); return; } if (s.sub) { sub = s.sub; draw(); return; }
     if (s.sex) return change((x) => { if (create) T.setWhole(x, +s.sex ? 4 : 0); else T.setSex(x, +s.sex); }); if (s.set) return change((x) => T.setWhole(x, +s.set));
-    if (s.slot) { const i = +s.slot; if (mine[i]) return change((x) => T.wearSlot(x, mine[i], has())); mine[i] = T.slotFrom(D); T.saveMine(mine); draw(); say('已存好'); return; }
-    if (s.put) { askBox._i = +s.put; ask(`我的 ${+s.put + 1} 換成現在的造型`, [['put', '換掉', 1], ['stay', '取消']]); return; }
     if (s.n) return change((x) => { const t = String(x.L.num), n = s.n; T.setPart(x, 'num', +(n === '清除' ? '0' : n === '退一格' ? (t.length > 1 ? t.slice(0, -1) : '0') : t === '0' ? n : (t + n).slice(-2))); });
     if ('pg' in s) return popFlip();
     if (s.ws && popK) { const k = popK, n = +s.ws; let bad = false; change((x) => { const w = x.wheel, at = w.indexOf(k); if (at === n) { w[n] = null; if (!w.some(Boolean)) { w[n] = k; bad = true; } } else { if (at >= 0) w[at] = w[n]; w[n] = k; } }); popShow(null); if (bad) say('輪盤至少要放 1 個', true); return; }
