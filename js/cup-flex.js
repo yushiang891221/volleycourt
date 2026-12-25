@@ -18,10 +18,11 @@ export function timeText(c, br, x, F, now, short = false) {
   const m = x.m; if (m.st === 'play') return '比賽中'; if (m.st !== 'wait') return '';
   const at = readyAt(c, br, x); if (at === Infinity) return '暫停中';
   const base = short ? Date.parse(c.starts_at) : now, go = short ? '' : ' 開打';   // short＝賽程表上位子小：開賽那天只寫幾點、不寫「開打」
-  if (at != null) return at > now ? whenText(at, base) + go : '準備開打';
+  const wt = (ms) => (short && ms - base < 12 * 36e5 ? hm(ms) : whenText(ms, base));   // 12-25 賽程表上跨過半夜：只寫幾點，日期會疊到獎盃
+  if (at != null) return at > now ? wt(at) + go : '準備開打';
   if (x.s === 0 && !(c.courts > 0)) return whenText(Date.parse(c.starts_at), base) + go;
   const f = F.get(`${x.r}:${x.i}`)?.start; if (!Number.isFinite(f) || !(f > 0)) return br.hold ? '暫停中' : '';
-  return f === planAt(c, br)[x.s] ? whenText(f, base) + go : `約 ${whenText(f, base)}`;   // 改天那輪：就是排定的時間
+  return f === planAt(c, br)[x.s] ? wt(f) + go : `約 ${wt(f)}`;   // 改天那輪：就是排定的時間
 }
 export const holdText = (br, now) => (br?.hold ? `賽程暫停${br.hold.why ? `・${esc(br.hold.why)}` : ''}${br.hold.until ? `・${whenText(br.hold.until, now)} 繼續` : ''}` : '');
 export const held = (br, now) => !!br?.hold && (!br.hold.until || br.hold.until > now);
@@ -34,9 +35,9 @@ export const scoreText = (m, best) => {
 // ---------- 循環／分組積分表 ----------
 export function tablesHtml(br, o) {
   const { c, TN, tc, mine } = o, sets = (c.best_of || 1) > 1, sg = (n) => (n > 0 ? `+${n}` : String(n));
-  return `<div class="cx-tabs">${br.groups.map((_, g) => `<table class="cx-tb"><caption>${br.groups.length > 1 ? `第 ${g + 1} 組` : '循環賽'}</caption><thead><tr><th></th><th>隊伍</th><th>勝</th><th>敗</th>${sets ? '<th>得失局</th>' : ''}<th>得失分</th></tr></thead><tbody>`
+  return `<div class="cx-tabs" data-pg="tables" style="--n:${1 + Math.max(...br.groups.map((g) => g.length))};--x:${br.groups.length > 2 ? 40 : 0}px">${br.groups.map((_, g) => `<table class="cx-tb"><thead><tr><th></th><th>${br.groups.length > 1 ? `第 ${g + 1} 組` : '隊伍'}</th><th>勝</th><th>敗</th>${sets ? '<th>得失局</th>' : ''}<th>得失分</th></tr></thead><tbody>`
     + standings(br, g).map((s, k) => `<tr class="${br.rounds.length && k < 2 ? 'up' : ''}${s.t === mine ? ' me' : ''}${s.out ? ' out' : ''}" data-team="${s.t}"><td>${k + 1}</td><td><i style="--tc:${tc(s.t)}"></i>${TN(c, s.t)}${s.out ? '<em>退賽</em>' : ''}</td><td>${s.w}</td><td>${s.l}</td>${sets ? `<td>${sg(s.sd)}</td>` : ''}<td>${sg(s.pd)}</td></tr>`).join('')
-    + '</tbody></table>').join('')}${br.rounds.length ? '<p class="cup-cap">每組前兩名晉級</p>' : ''}</div>`;
+    + '</tbody></table>').join('')}</div>${br.rounds.length ? '<p class="cup-cap">每組前兩名晉級</p>' : ''}`;
 }
 
 // ---------- 場次時間表（主辦可以點一場） ----------
@@ -52,7 +53,7 @@ export function gamesHtml(br, o) {
     const can = host && m.a >= 0 && m.b >= 0 && m.a != null && m.b != null, tag = can ? 'button type="button"' : 'div';
     out += `<li><${tag} class="cg"${can ? ` data-game="${x.r}:${x.i}"` : ''}><span class="vs2">${tm(m.a)}<em>對</em>${tm(m.b)}</span>${right}</${can ? 'button' : 'div'}></li>`;
   }
-  return `<ol class="cg-list">${out}</ol>`;
+  return `<ol class="cg-list" data-pg="games">${out}</ol>`;
 }
 
 // ---------- 主辦：一場的處理 ----------
@@ -79,10 +80,10 @@ export function runHtml(br, o) {
   const { c, now } = o, drawn = !!c.bracket?.rounds, going = drawn && ['drawn', 'playing'].includes(c.status), rows = rowsOf(c, br), started = (s) => drawn && allMatches(br).some((x) => x.s === s && (x.m.st === 'play' || x.m.st === 'done'));
   const hold = !going ? '' : `<section><h4>賽程</h4>${br.hold ? `<p class="cx-hold">${holdText(br, now)}</p><div class="cx-btns">${btn(o, 'resume', '繼續比賽', '', '', 1)}</div>`
     : `<div class="cx-row"><select name="hold_min" aria-label="暫停多久">${opts([[0, '暫停到我按繼續'], [10, '暫停 10 分鐘'], [20, '暫停 20 分鐘'], [30, '暫停 30 分鐘'], [60, '暫停 1 小時'], [120, '暫停 2 小時']], 0)}</select><input name="hold_why" maxlength="20" placeholder="原因（選填）" aria-label="原因"></div><div class="cx-btns">${btn(o, 'hold', '暫停賽程')}</div>`}</section>`;
-  return `<div class="cx-run"><section><h4>公告</h4><textarea name="notice" maxlength="100" rows="2" aria-label="公告" placeholder="給選手和觀眾看的一句話">${esc(c.notice || '')}</textarea><div class="cx-btns">${btn(o, 'notice', '發布公告', '', '', 1)}</div></section>`
+  return `<div class="cx-run" data-pg="run"><section><h4>公告</h4><textarea name="notice" maxlength="100" rows="2" aria-label="公告" placeholder="給選手和觀眾看的一句話">${esc(c.notice || '')}</textarea><div class="cx-btns">${btn(o, 'notice', '發布公告', '', '', 1)}</div></section>`
     + hold
-    + `<section><h4>時間</h4><div class="cx-grid"><label>兩場中間休息<select name="rest_min">${opts(REST, c.rest_min ?? 1)}</select></label><label>同時最多<select name="courts">${opts(COURTS, c.courts ?? 0)}</select></label><label>開房後等人<select name="wait_min">${opts(WAITS, c.wait_min ?? 10)}</select></label>${planInputs(rows, c.plan, started)}</div><div class="cx-btns">${btn(o, 'plansave', '儲存時間', '', '', 1)}</div></section>`
-    + `<section><h4>取消比賽</h4><div class="cx-row"><input name="stop_why" maxlength="30" placeholder="原因（選填）" aria-label="取消原因"></div><div class="cx-btns">${btn(o, 'stop', '取消整場', '整場取消、報名費全退')}</div></section></div>`;
+    + `<section><h4>取消比賽</h4><div class="cx-row"><input name="stop_why" maxlength="30" placeholder="原因（選填）" aria-label="取消原因"></div><div class="cx-btns">${btn(o, 'stop', '取消整場', '整場取消、報名費全退')}</div></section>`
+    + `<section class="cx-time"><h4>時間</h4><div class="cx-grid"><label>兩場中間休息<select name="rest_min">${opts(REST, c.rest_min ?? 1)}</select></label><label>同時最多<select name="courts">${opts(COURTS, c.courts ?? 0)}</select></label><label>開房後等人<select name="wait_min">${opts(WAITS, c.wait_min ?? 10)}</select></label>${planInputs(rows, c.plan, started)}<div class="cx-btns">${btn(o, 'plansave', '儲存時間', '', '', 1)}</div></div></section></div>`;
 }
 // 名單下面：抽籤前移人、請出去、整隊退出；抽籤後判退賽
 export function rosterTool(br, t, names, o) {
