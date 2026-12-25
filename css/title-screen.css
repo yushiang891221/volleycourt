@@ -53,13 +53,5 @@ html:not(.lb2) .ts-bg::after { content: ''; position: absolute; inset: 0; backgr
 #intro #ts-login:hover { color: var(--po-sun, #FFB81C); }
 #intro #ts-login:focus-visible { outline: none; color: var(--po-sun, #FFB81C); }
 /* 12-23 語言選單（js/i18n.js 加的） */
-#intro #ts-lang { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) + 44px); top: 14px; width: auto; min-width: 0; min-height: 36px; margin: 0; padding: 4px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 700 14px/1.4 'Noto Sans TC', sans-serif; cursor: pointer; z-index: 3; }
+#intro #ts-lang { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 14px; width: auto; min-width: 0; min-height: 36px; margin: 0; padding: 4px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 700 14px/1.4 'Noto Sans TC', sans-serif; cursor: pointer; z-index: 3; }
 #intro #ts-lang:focus-visible { outline: 2px solid var(--po-sun, #FFB81C); }
-/* 12-24 喇叭（js/bgm.js 加的）：有聲音＝音波，沒聲音＝打叉 */
-#intro #ts-sound { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 14px; width: 36px; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; overflow: visible; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; box-shadow: none; clip-path: none; transform: none; background: rgba(16,23,35,.78); color: #FFF4DF; cursor: pointer; z-index: 3; }
-#intro #ts-sound::before { content: ''; position: absolute; inset: -12px -14px -12px -4px; }   /* 手指好按：看不見的範圍放大，不蓋到語言選單 */
-#intro #ts-sound svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#intro #ts-sound .no, #intro #ts-sound.off .on { display: none; }
-#intro #ts-sound.off .no { display: inline; }
-#intro #ts-sound:hover { color: var(--po-sun, #FFB81C); }
-#intro #ts-sound:focus-visible { outline: 2px solid var(--po-sun, #FFB81C); }
