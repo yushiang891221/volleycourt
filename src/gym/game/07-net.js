@@ -521,16 +521,17 @@ async function netJoin(room) {
       const court = state.items.find(i => i.type === 'vb');
       const flow = ROOM?.snapshot?.flow;
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') { if (rankedPlaceOnCourt(court, plan) && plan.cup) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); } }   /* 12-20 盃賽：最多等 10 分鐘，先站上場（不然 75 秒就「進場失敗」） */
-      if (plan?.cup && !played && flow?.phase === 'waiting') {
+      if (NET.cupFresh) { NET.cupFresh = 0; if (!VM.on) { played = false; try { sessionStorage.removeItem(doneKey); } catch (_) {} } }   // 12-25 盃賽打到一半人都走光：這場重新開
+      const gone = plan?.cup && !played && !VM.on ? cupGone(plan) : [], wait4 = gone.length > 0 && !!plan.cup.hosted && !NET.cupGo && Date.now() >= cupWaitUntil(plan);
+      if (plan?.cup && !played && (flow?.phase === 'waiting' || wait4)) {   /* wait4：選位時有一隊又走光了，也停下來等主辦（不然只看到連線中斷、主辦沒有鈕） */
         const ids = plan.picks.filter(Boolean), here = ids.filter(id => id === NET.me || NET.peers.has(id)).length, until = cupWaitUntil(plan), d = new Date(until);
-        const gone = cupGone(plan), wait4 = gone.length && Date.now() >= until && plan.cup.hosted;
         cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id), gone.length === 1);   // 12-21 主辦才看得到「不等了，直接開打」
         const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : wait4 ? `${gone.map(t => plan.cup.tn?.[t] || '對手').join('、')}還沒有人進場・等主辦決定` : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
         if (NET.cupWaitTxt !== txt) { NET.cupWaitTxt = txt; netStatus(txt); toast(txt, 2500); }
       }
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
-      if (!played && VM.on) {   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {}
+      if (!played && VM.on) { cupGoBtn(false);   /* 開打了：主辦的鈕收掉 */   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {}
         if (plan?.cup) toast(`${String(plan.cup.name || '盃賽').slice(0, 20)}・${String(plan.cup.round || '').slice(0, 16)} 開打`, 4000); }   /* 12-20 使用者「沒有寫預賽第幾輪 或是複賽 決賽半決賽」 */
       if (played) return;   // 這場已經開打過：結束後不再自動開選位
       rankedStartGuard(court, plan);   // 12-16 等太久沒開賽：直接請伺服器開

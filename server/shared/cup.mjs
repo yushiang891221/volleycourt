@@ -43,8 +43,8 @@ export function createCups(deps) {
   let list = [], busy = false, lastAt = 0;
   const at = c => Date.parse(c.starts_at), mins = m => m * 60e3;
   const info = c => ({ id: c.id, name: c.name, starts_at: c.starts_at });
-  // 等主辦決定：通知主辦一次；他現在不在大廳（斷線、鎖屏、在比賽頁）＝push 回 0，下次檢查再送，回大廳就收得到
-  const askHost = (c, k, x) => { if (!done.has(k) && deps.push(c.host, { k: 'cup', e: 'ask', cup: info(c), ...x }) !== 0) done.add(k); };
+  // 等主辦決定：還在等就每次檢查（15～60 秒）都送。比賽頁也連著大廳但不看這則，只送一次會被它吃掉；大廳那邊同一次（n）只跳出來一次，其他只亮紅點
+  const askHost = (c, x) => deps.push(c.host, { k: 'cup', e: 'ask', cup: info(c), ...x });
   const pushAll = (users, msg) => { for (const u of users) deps.push(u, msg); };
   const ents = new Map();          // 盃賽編號 → 名單（抽籤後固定；之前每次要用才重讀）
   const entries = async (c, fresh) => {
@@ -71,6 +71,7 @@ export function createCups(deps) {
     return { p_id: c.id, p_bracket: br, p_first: at(1), p_second: at(2), ...(third.length === 1 && (br.third || !br.rounds.length) ? { p_third: who(third[0].t) } : {}) };
   }
 
+  const champDone = br => !!br.rounds.length && br.rounds[br.rounds.length - 1][0].st === 'done';   // 決賽打完了
   // 一場回到還沒打的樣子（重打、伺服器中斷）
   const reset = m => { for (const k of Object.keys(m)) if (!['a', 'b', 'g'].includes(k)) delete m[k]; m.st = 'wait'; };
   // 這場盃賽不辦了（取消、主辦停掉）：還在打的房間請大家回大廳、記憶清掉
@@ -101,7 +102,7 @@ export function createCups(deps) {
     if (br.wd?.length && br.wd.some(t => t === m.a || t === m.b)) return;
     const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: rt.get(e.u)?.rating ?? 500 }))),
       { r, i, bo: bestOf(c, br, r), wait: waitMs(c), round: matchLabel(br, r, i), teams: [m.a, m.b], tn: [tname(c, m.a), tname(c, m.b)], bench: ln.map(x => x.bench.map(e => ({ player: e.u, name: e.name }))) });
-    delete m.go; delete m.ask; Object.assign(m, { st: 'play', room: room.code, at: now() });
+    delete m.go; delete m.ask; delete m.aa; Object.assign(m, { st: 'play', room: room.code, at: now() });
     log(c.id, again ? '比賽房間不見了（伺服器重開），重開' : '開打', matchLabel(br, r, i), tname(c, m.a) + ' 對 ' + tname(c, m.b), room.code, ln.some(x => x.bench.length) ? '替補 ' + ln.map(x => x.bench.length).join('/') : '');
     // 12-21 使用者「盃賽開始的時候也可發公告到大廳讓大家來觀賽」：開打推一則給大廳（上場的人不用），按「觀賽」進觀眾席
     //   12-24 循環／分組賽場次多：只有整場盃賽的第一場推，不要一直跳橫幅
@@ -144,7 +145,7 @@ export function createCups(deps) {
         if (t - start > HOST_MAX) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '主辦沒有處理' }); log(c.id, '取消：報到不夠，1 小時沒人處理'); return; }
         const k = `${c.id}:ask:${start}`;
         if (!done.has(k)) { done.add(k); log(c.id, '報到人數不夠，等主辦決定', '夠', ok.map(letter).join('') || '無', '不夠', out.map(letter).join('') || '無'); pushAll(users(list), { k: 'cup', e: 'update', cup: info(c) }); }
-        askHost(c, k + ':host', {});
+        askHost(c, { n: start });
         return;
       }
       if (!bracket) {
@@ -164,8 +165,6 @@ export function createCups(deps) {
     if (!brk.has(c.id)) { if (!c.bracket?.rounds) return; brk.set(c.id, c.bracket); }
     const br = brk.get(c.id);
     if (t < start) return;
-    { const on = allMatches(br).filter(x => x.m.st === 'play');   // 比賽房在等主辦、別場也都沒在打：等滿 1 小時沒人按就取消退費
-      if (on.length && on.every(x => x.m.ask) && t - lastActivity(c, br) > waitMs(c) + HOST_MAX) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '主辦沒有處理' }); drop(c.id, '主辦沒有處理，這場盃賽取消了'); log(c.id, '取消：比賽房等不到人，1 小時沒人處理'); return; } }
     if (!ents.has(c.id)) await entries(c, true);   // 伺服器重開：抽好的名單讀回來一次
     let changed = c.status !== 'playing';
     // 12-24 不管哪一種比賽，都照「打的順序」一場一場看（js/cup-rules.js allMatches）；多一場打完、判定就重新看能不能結束
@@ -189,29 +188,32 @@ export function createCups(deps) {
       //   12-21 主辦按了「不等了，直接開打」（roomGo）＝不用等滿，現在就這樣判
       //   12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有主辦的比賽時間到不自動判，標成等主辦（m.ask）、通知主辦；
       //   主辦在比賽房按「直接開打」（go）＝整隊沒來也由電腦補，按「判沒來的隊棄賽」（ff）才判；比賽頁也可以判定、重開、直接開打
-      const go = m.st === 'play' ? deps.roomGo?.(m.room) : '', over = m.st === 'play' && t - (m.at || 0) > waitMs(c), late = over || !!go, pr = late ? deps.roomPresence?.(m.room) : null;
-      const gone = pr && !pr.started ? pr.side.map(([want, here]) => want > 0 && here === 0) : [false, false], judge = go ? go !== 'go' : !c.host;
-      if (m.ask && !(gone[0] || gone[1])) { delete m.ask; changed = true; }
+      //   決賽已經打完（只剩季軍戰）：不等主辦，照舊規則自動判，冠軍才拿得到獎。開打後真人全走光、房間收掉的那場也算沒人（server.mjs roomGone）
+      const over = m.st === 'play' && t - (m.at || 0) > waitMs(c); let go = m.st === 'play' ? deps.roomGo?.(m.room) || '' : '';
+      const pr = over || go ? deps.roomPresence?.(m.room) : null, gone = pr && !pr.started ? pr.side.map(([want, here]) => want > 0 && here === 0) : [false, false];
+      if (go === 'go' && gone[0] && gone[1] && t - (pr.goAt || 0) > 60e3) { deps.roomReset?.(m.room); go = ''; }   // 按了直接開打，還沒開打人又全走光：當作沒按過，重新問
+      const late = over || !!go, judge = go ? go !== 'go' : !c.host || champDone(br), lack = go === 'go' ? 0 : (gone[0] ? 1 : 0) + (gone[1] ? 2 : 0);   // lack／m.ask：1＝a 隊沒來、2＝b 隊、3＝兩隊
+      if (m.ask && !lack) { delete m.ask; delete m.aa; changed = true; }
       if (late && !judge) {
-        const lack = !go && (gone[0] || gone[1]);
-        if (lack && !m.ask) {
-          m.ask = 1; changed = true;
+        if (lack && m.ask !== lack) {
+          if (!m.ask) m.aa = t;   // aa＝從什麼時候開始等主辦
+          m.ask = lack; changed = true;
           log(c.id, '時間到有隊沒人進場，等主辦決定', matchLabel(br, r, i), [m.a, m.b].filter((_, k) => gone[k]).map(k => tname(c, k)).join('、'));
         }
-        if (lack) askHost(c, `${c.id}:ask:${m.room}`, { r, i });
+        if (lack) askHost(c, { r, i, n: m.aa });
         continue;
       }
       if (pr && !pr.started) {
         if (gone[0] !== gone[1]) {
           const w = gone[0] ? m.b : m.a, lose = gone[0] ? m.a : m.b;
-          Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
+          delete m.ask; delete m.aa; Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
           deps.closeRoom?.(m.room, `${tname(c, lose)}沒有進場，棄賽・${tname(c, w)}${r >= PRE ? '獲勝' : '晉級'}`);
           log(c.id, t - (m.at || 0) > waitMs(c) ? '時間到沒進場，棄賽' : '主辦不等了，沒進場的隊棄賽', tname(c, lose), '贏', tname(c, w));
           continue;
         }
       }
       if (late && (pr ? !pr.started && pr.side.every(([want, here]) => want > 0 && here === 0) : deps.roomIdle?.(m.room))) {
-        Object.assign(m, { w: m.a, st: 'done', ff: 1, end: t }); advance(br); changed = true;
+        delete m.ask; delete m.aa; Object.assign(m, { w: m.a, st: 'done', ff: 1, end: t }); advance(br); changed = true; deps.closeRoom?.(m.room, '兩隊都沒有人進場，這場不打');
         log(c.id, '兩隊都沒人來，不打', tname(c, m.a), '算贏');
         continue;
       }
@@ -225,6 +227,8 @@ export function createCups(deps) {
       if (allMatches(br).filter(y => y.m.st === 'play').length >= court) continue;   // 主辦設了同時最多幾場
       await openMatch(c, br, r, i, false); changed = true;
     }
+    { const on = allMatches(br).filter(x => x.m.st === 'play');   // 比賽房都在等主辦、沒有別場在打：從開始等、最後一場打完、主辦最後一次操作算起，滿 1 小時沒人處理就取消退費（上面剛看過房間，開打了、人到了的不算）；決賽打完就不會走到這裡
+      if (!champDone(br) && on.length && on.every(x => x.m.ask) && t - Math.max(lastActivity(c, br), br.op || 0, ...on.map(x => x.m.aa || 0)) > HOST_MAX) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '主辦沒有處理' }); drop(c.id, '主辦沒有處理，這場盃賽取消了'); log(c.id, '取消：比賽房等不到人，1 小時沒人處理'); return; } }
     if (isDone(br)) { await save(c, 'done'); return; }   // 不戰、判定、假人對假人打到最後一場
     if (changed) await save(c, 'playing');
   }
@@ -262,7 +266,7 @@ export function createCups(deps) {
     const multi = (d.six || d.bo > 1) && Array.isArray(d.sets), A = multi ? d.sets : d.sc;
     if (!Array.isArray(A) || A.length !== 2 || A[0] === A[1]) return null;
     const win = A[0] > A[1] ? 0 : 1, n = rk.plan.count, side = id => (rk.plan.picks.indexOf(id) < n ? 0 : 1);
-    delete m.ask;
+    delete m.ask; delete m.aa;
     // 12-19 使用者「沒辦法看最終比分 好幾局又該如何顯示」：每局比分（setLog，左＝a 隊）也存進賽程表，盃賽面板顯示「2：1」＋每局
     const sl = Array.isArray(d.setLog) ? d.setLog.filter(x => Array.isArray(x) && x.length === 2 && x.every(v => Number.isInteger(v) && v >= 0 && v < 100)).slice(0, 5) : [];
     Object.assign(m, { w: win ? m.b : m.a, st: 'done', end: now(), sets: Array.isArray(d.sets) ? d.sets : undefined, sc: Array.isArray(d.sc) ? d.sc : undefined, ...(sl.length ? { log: sl } : {}) });
@@ -339,7 +343,7 @@ export function createCups(deps) {
       } else if (op === 'start') {   // 12-25 等主辦決定的那場：不等了，沒來的位子電腦補
         if (!m || m.st !== 'play') return { err: '這場現在不能這樣做' };
         const e = deps.roomStart?.(m.room); if (e) return { err: e };
-        delete m.ask;
+        delete m.ask; delete m.aa;
       } else if (op === 'win' || op === 'redo') {
         if (!known) return { err: '這場還不知道是哪兩隊' };
         if (op === 'win' && x.w !== m.a && x.w !== m.b) return { err: '沒有這一隊' };
@@ -349,17 +353,18 @@ export function createCups(deps) {
         }
         if (m.st === 'play') deps.closeRoom?.(m.room, op === 'redo' ? '主辦決定這場重打，回大廳等開打' : `主辦判定${tname(c, x.w)}獲勝`);
         if (op === 'redo') reset(m);
-        else { const at0 = m.at; delete m.ff; delete m.go; delete m.ask; delete m.fake; Object.assign(m, { w: x.w, st: 'done', adj: 1, at: at0 || t, end: t }); }
+        else { const at0 = m.at; delete m.ff; delete m.go; delete m.ask; delete m.aa; delete m.fake; Object.assign(m, { w: x.w, st: 'done', adj: 1, at: at0 || t, end: t }); }
         advance(br);
       } else if (op === 'out') {
         const T = x.t; if (!(Number.isInteger(T) && T >= 0) || !allMatches(br).some(y => y.m.a === T || y.m.b === T)) return { err: '沒有這一隊' };
         if (!alive(br, T)) return { err: '這隊已經沒有比賽了' };
         (br.wd ||= []).push(T);
         for (const y of allMatches(br)) if (y.m.st === 'play' && (y.m.a === T || y.m.b === T)) {
-          deps.closeRoom?.(y.m.room, `${tname(c, T)}退賽`); Object.assign(y.m, { w: y.m.a === T ? y.m.b : y.m.a, st: 'done', ff: 1, end: t });
+          deps.closeRoom?.(y.m.room, `${tname(c, T)}退賽`); delete y.m.ask; delete y.m.aa; Object.assign(y.m, { w: y.m.a === T ? y.m.b : y.m.a, st: 'done', ff: 1, end: t });
         }
         advance(br);
       } else return { err: '不認得的操作' };
+      br.op = t;   // 主辦剛處理過：等主辦的 1 小時重新算
       log(id, '主辦', op, JSON.stringify(x));
       await save(c, isDone(br) ? 'done' : st);
       pushAll(users(ents.get(id) || []), { k: 'cup', e: 'update', cup: info(c) });
