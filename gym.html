@@ -11778,6 +11778,11 @@ function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
 //   他卡住、斷線、找不到球場，大家就等到「進場失敗」。保險：任何一個進場的真人，同一個階段等太久都直接請伺服器照配對名單開賽
 //   （伺服器一場只開一次，已經開了就只回開賽資料；大家收到開賽資料就進場，13-match-6v6 的 vmOnNet 不看房間階段）
 //   等待 40 秒（正常最多等隊友 30 秒就開選位）、選位 45 秒（21 秒＋晚到加時）、比賽中卻沒開賽 12 秒（正常 1～4 秒）；每 8 秒最多問一次
+// 12-25 盃賽開賽前先選好的位置（plan.pre，12 格代號）：選好的坐那格，其他人補空的
+function preSeats(plan) {
+  const n = plan.count, pre = Array.isArray(plan.pre) && plan.pre.length === n * 2 ? plan.pre : [];
+  return [0, 1].map((t) => { const team = plan.picks.slice(t * n, t * n + n), row = Array.from({ length: n }, (_, k) => { const id = pre[t * n + k]; return id && team.includes(id) && pre.indexOf(id) === t * n + k ? id : null; }); for (const id of team) if (id && !row.includes(id)) row[row.indexOf(null)] = id; return row; });
+}
 function rankedStartGuard(court, plan) {
   if (VM.on || !court || !plan || !Array.isArray(plan.picks) || !NET.tx || !/^cf/.test(NET.tx.kind || '')) return;
   if (plan.cup && cupHold(plan) && !plan.picks.every(id => !id || id === NET.me || NET.peers.has(id))) return;   // 12-20 盃賽：等所有人最多 10 分鐘
@@ -11785,7 +11790,7 @@ function rankedStartGuard(court, plan) {
   if (st.ph !== ph) { st.ph = ph; st.at = now; }
   if (now - st.at < (ph === 'playing' ? 12000 : ph === 'pick' ? 45000 : 40000) || now - (NET.rkAskAt || 0) < 8000) return;
   NET.rkAskAt = now; NET.rkAsk = (NET.rkAsk || 0) + 1;
-  const n = plan.count, seats = [plan.picks.slice(0, n), plan.picks.slice(n)].map(t => t.map(id => id || null));
+  const n = plan.count, seats = preSeats(plan);
   const names = { ...(plan.names || {}) }; names[vmMe()] = NET.name;
   NET.tx.publish('srv-start', { c: { id: court.id, x: court.x, z: court.z, rot: court.rot }, sg: -1, six: n !== 2, count: n, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(ROOM?.snapshot || {})), count: n, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, map: MAPX.kind || '' } });   /* 伺服器只照配對名單：座位、強度、分數都不信網頁送的 */
   console.warn('[積分] 等太久沒開賽，直接請伺服器開', ph, NET.rkAsk);
@@ -12285,7 +12290,7 @@ async function netJoin(room) {
       if (!court || ROOM.snapshot.flow.phase !== 'waiting') return;
       if (typeof ROOM.startPlannedPick === 'function') {   /* 先選位置（只能選自己隊上的） */
         const lock = {}; plan.picks.forEach((id, i) => { if (id) lock[id] = i < plan.count ? 0 : 1; });
-        started = ROOM.startPlannedPick({ lock, court: court.id, count: plan.count, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, secs: 21 });   /* 2026-12-06：選位面板等進場動畫（到 100% 後停 5 秒）收掉才打開，多給 6 秒，看得到面板的時間還是約 15 秒 */
+        started = ROOM.startPlannedPick({ lock, court: court.id, count: plan.count, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, secs: 21, pre: plan.pre });   /* 2026-12-06：選位面板等進場動畫（到 100% 後停 5 秒）收掉才打開，多給 6 秒，看得到面板的時間還是約 15 秒 */
         return;
       }
       const picks = plan.picks.map(id => id && present(id) ? id : null);

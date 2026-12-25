@@ -3,7 +3,7 @@
 //   另外檢查比賽中找不到球場代號時改找球場（每支手機的球場代號不同）、伺服器開賽失敗會清掉已開賽標記。
 const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/../src/gym/game/07-net.js', 'utf8');
-const body = src.slice(src.indexOf('function rankedStartGuard'), src.indexOf('function roomReady'));
+const body = src.slice(src.indexOf('function preSeats'), src.indexOf('function roomReady'));
 let now = 0; const sent = [];
 const env = { Date: { now: () => now }, VM: { on: false }, NET: { tx: { kind: 'cf', publish: (t, d) => sent.push([t, d]) }, name: '我' }, ROOM: { snapshot: { flow: { phase: 'waiting' }, count: 2 } }, MAPX: { kind: 'arena' }, vmMe: () => 'qa', console: { warn() {} } };
 const guard = new Function(...Object.keys(env), body + '; return rankedStartGuard;')(...Object.values(env));

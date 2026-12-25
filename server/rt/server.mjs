@@ -4,6 +4,7 @@
 import '../shared/err-log.mjs';   // 12-10 錯誤紀錄：要第一個載入（之後的 console.warn／當機都會回報到管理平台）
 import http from 'node:http';
 import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
@@ -13,6 +14,7 @@ import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
+import { createCupRooms } from '../shared/cup-room.mjs';   // 12-25 盃賽隊伍空間（戰術板、語音、預選位置）
 import { createCupWait, WATCH_MAX, WATCH_ID } from '../shared/cup-watch.mjs';   // 12-18 盃賽等候室＋觀眾
 import { recordFor, boardFor } from '../shared/match-record.mjs';
 import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
@@ -585,7 +587,7 @@ const L = {
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 });
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1 });
     return true;
   },
   weekly() {
@@ -649,11 +651,11 @@ const L = {
     }
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
-    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
+    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     { const mi = maint.info(); if (mi) this.send(ws, { k: 'maint', maint: mi }); }   // 12-18 維修倒數（大廳右上）
     ws.on('message', safeMsg((raw, binary) => { const s = raw.toString(); if (s === 'ping') { pong(ws); return; } this.message(ws, binary ? null : s); }));
-    ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); cupWait.bye(ws); });
+    ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); cupWait.bye(ws); cupRooms.bye(ws); });
   },
   message(ws, raw) {
     const fail = reason => this.send(ws, { k: 'error', reason });
@@ -663,7 +665,7 @@ const L = {
     p.rateN++;
     if (p.rateN > 24) { ws.close(1008, 'rate limit'); return; }
     if (p.rateN > 12) return fail('操作太頻繁，請稍後再試');
-    if (typeof raw !== 'string' || raw.length > 4096) return fail('訊息太長');
+    if (typeof raw !== 'string' || raw.length > (raw.startsWith('{"k":"cr"') ? MAX_BYTES : 4096)) return fail('訊息太長');   // 12-25 隊伍空間的語音牽線一則好幾 KB
     let m; try { m = JSON.parse(raw); } catch (_) { return fail('訊息格式錯誤'); }
     if (!m || typeof m !== 'object') return fail('訊息格式錯誤');
     this.expire();
@@ -699,8 +701,9 @@ const L = {
       const text = clean(m.text);
       if (!text || [...text].length > 80) return fail('訊息需為 1～80 字');
       if (!allow('cupc:' + p.player, 20) || now - (p.cupChatAt || 0) < 800) return fail('說太快了，等一下再說');
-      p.cupChatAt = now; cupWait.chat(ws, Number(m.id), maskText(text)); return;
+      p.cupChatAt = now; if (cupWait.chat(ws, Number(m.id), maskText(text))) cupRooms.heard(Number(m.id), cupWait.teamOf(ws, Number(m.id)), p.player, p.name, maskText(text)); return;
     }
+    if (m.k === 'cr') { cupRooms.message(ws, m); return; }   // 12-25 盃賽隊伍空間
     if (m.k === 'cup-run') { if (allow('cuprun:' + p.player, 20)) cupRun(ws, m); return; }   // 12-24 盃賽主辦工具：暫停／繼續、現在開打、重打、改判、判退賽
     if (m.k === 'cup-enter') { if (allow('cup:' + p.player, 20)) cupEnter(ws); return; }   // 12-17 盃賽：從大廳比賽卡回到比賽
     if (typeof m.k === 'string' && m.k.startsWith('mm-')) {   // WEB-029 快速配對（server/shared/matchmaker.mjs）
@@ -727,7 +730,7 @@ const L = {
       p.status = m.status;
     } else if (m.k === 'refresh') {
       this.freshWeek(now);
-      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 }); return;
+      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1 }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');
@@ -805,7 +808,7 @@ const L = {
 };
 
 L.weekly();   // 開機先照週界線清一次（重開不會留上週、也不會清掉本週），再排好下個禮拜日 00:00
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); process.exit(0); });   // 12-07：存檔改成延後寫，重開（部署）前先把最後 2 秒的聊天、房間寫進去
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); cupRooms.save(true); process.exit(0); });   // 12-07：存檔改成延後寫，重開（部署）前先把最後 2 秒的聊天、房間寫進去
 
 // WEB-030 每個連線記著自己兩個模式的分數（進大廳時查一次；打完積分賽會更新）
 const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? rankView(ws.meta.ratings[mode]) : null; };
@@ -836,7 +839,8 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
 // 配到一場：開一間隱藏的積分賽房間（大廳清單看不到），回傳每個人要用的房號、房間 id、座位表
 function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ plan: 蓋過規則（分數、局數、cup）, cup: 盃賽 }
   if (!extra?.cup) { const why = maint.rankedLock(); if (why) throw new Error(why); }   // 12-18 維修鎖（配對、再一起打一場都走這裡；盃賽不擋）
-  const plan = Object.assign(planFor(match), extra?.plan || {}), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
+  const plan = Object.assign(planFor(match), extra?.plan || {}); if (extra?.pre) plan.pre = extra.pre(plan.ids);   // 12-25 pre＝開賽前選好的位置（12 格代號）
+  const code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / match.teams[t].length : null;
   const tg = [hAvg(0) ?? hAvg(1) ?? 500, hAvg(1) ?? hAvg(0) ?? 500];
   // 12-22 新手（1000 分以下）連輸 3 場：對面全是電腦時當作 0 分配（強度最弱、結算也當 0 分），規則在 matchmaker.mjs easyFoes
@@ -868,7 +872,8 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
 function openCupRoom(cup, teams, m) {
   const all = teams.flat(), avg = all.length ? all.reduce((v, p) => v + p.rating, 0) / all.length : 500;
   const room = openRankedRoom({ mode: '6v6', n: 6, teams, keys: [], lv: aiLevelFor(avg), ai: [6 - teams[0].length, 6 - teams[1].length] },
-    { plan: { to: cup.score_to, bestOf: m.bo || cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams, ...(Array.isArray(m.tn) ? { tn: m.tn } : {}), at: Date.now(), wait: m.wait || CUP_WAIT, ...(cup.host ? { hosted: 1 } : {}) } },   // hosted＝有主辦（12-25 時間到有隊沒來等他決定）；at＋wait：比賽頁等人最多到這時候；tn＝隊名（12-22 球隊賽寫球隊名字）
+    { pre: ids => [0, 1].flatMap(t => cupRooms.positions(cup.id, m.teams[t], teams[t].map(p => p.player)).map(u => ids.get(u) || null)),   // 隊伍空間裡先選好的位置（替補不在 teams 裡，不佔）
+      plan: { to: cup.score_to, bestOf: m.bo || cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams, ...(Array.isArray(m.tn) ? { tn: m.tn } : {}), at: Date.now(), wait: m.wait || CUP_WAIT, ...(cup.host ? { hosted: 1 } : {}) } },   // hosted＝有主辦（12-25 時間到有隊沒來等他決定）；at＋wait：比賽頁等人最多到這時候；tn＝隊名（12-22 球隊賽寫球隊名字）
       cup: { id: cup.id, name: cup.name, title: cup.title, wait: m.wait || CUP_WAIT, hosted: !!cup.host, m: { r: m.r, i: m.i }, bench: Array.isArray(m.bench) ? m.bench : [[], []] } });   // bench：兩隊的替補（12-22，071 每隊 6～8 人）
   // 12-18 觀看畫面開著的人：告訴他房號（他自己決定要不要進去，同時好幾場就進第一場、之後可以在賽程表換）
   const live = { k: 'cup', e: 'live', cup: { id: cup.id, name: cup.name }, room: room.code, r: m.r, i: m.i, round: m.round, teams: m.teams };
@@ -876,6 +881,25 @@ function openCupRoom(cup, teams, m) {
   return room;
 }
 const cupWait = createCupWait({ send: (ws, msg) => L.send(ws, msg) });
+// 12-25 盃賽隊伍空間（server/shared/cup-room.mjs）：存在自己的小檔，跟 lobby.json 同一個資料夾
+const CUPROOM = process.env.CUPROOM_FILE || path.join(path.dirname(DATA), 'cup-room.json');
+let cupRoomBusy = null, cupActive = { at: 0, p: null };
+const cupRooms = createCupRooms({
+  send: (ws, msg) => L.send(ws, msg), sockets: () => L.sockets(), allow, ice: player => voiceIce.get(player), text: s => { const t = clean(s); return t && [...t].length <= 80 ? maskText(t) : ''; },
+  roster: id => cupRpc('cup_server_entries', { p_id: id }),
+  active: id => {   // 剛辦、剛結束的：再讀一次清單（10 秒最多一次）
+    const c = cups.list.find(x => x.id === id); if (c) return c;
+    if (!cupActive.p || Date.now() - cupActive.at > 10e3) { const p = Promise.resolve(cupRpc('cup_server_list', {})); p.catch(() => { cupActive.p = null; }); cupActive = { at: Date.now(), p }; }
+    return cupActive.p.then(l => (l || []).find(x => x.id === id) || null);
+  },
+  busy: () => { for (const h of hosts.values()) if (h.running) return true; return false; },
+  onChat: (id, team, line, ws) => cupWait.relay(id, team, line, ws),
+  load: () => { try { return fs.readFileSync(CUPROOM, 'utf8'); } catch (_) { return ''; } },
+  store: (s, sync) => {
+    if (sync) { fs.writeFileSync(CUPROOM + '.tmp2', s); fs.renameSync(CUPROOM + '.tmp2', CUPROOM); return; }
+    cupRoomBusy = (cupRoomBusy || Promise.resolve()).then(() => fs.promises.writeFile(CUPROOM + '.tmp', s)).then(() => fs.promises.rename(CUPROOM + '.tmp', CUPROOM)).catch(e => console.warn('[隊伍空間] 存檔失敗', e.message));
+  },
+});
 // 12-20：誰在盃賽比賽房裡（棄賽判斷、主辦按不等了）：{ started, side: [[該有幾個真人, 現在在幾個]×2] }
 function cupPresence(code) {
   const rk = rankedRooms.get(code); if (!rk) return null;
