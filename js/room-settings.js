@@ -19,8 +19,8 @@
     /* 12-07 使用者：娛樂模式先只開在測試站（和本機、伺服器），正式站只有一般；要開放時把 FUN_ON 改成 true */
     const FUN_ON = true;   /* 12-08 使用者：娛樂模式開放到正式站 */
     if (typeof window !== 'undefined') window.VB_FUN_ON = FUN_ON;
-    /* 12-24 水田：場地選單先只在測試站和本機看得到，使用者說開放才改成 true（gym 那邊網址用的 PADDY_ON 在 03-z-map-paddy.js；大廳開房在 js/room-options.js） */
-    if (typeof window !== 'undefined') window.VB_PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname || '');
+    /* 稻田：12-25 使用者「全部都可以現在上」→ 開放（要關時跟 js/room-options.js、03-z-map-paddy.js 的 PADDY_ON 一起改） */
+    if (typeof window !== 'undefined') window.VB_PADDY_ON = true;
     const FUN = ['none','dark','cloth','items'], validFun = v => FUN.includes(v) && (FUN_ON || v === 'none'), funOf = v => validFun(v) ? v : 'none';
     /* 12-12 場地（自訂房間一般模式）：'' 室內、beach 沙灘；看不懂的值當室內 */
     const MAPS=['','beach','snow','paddy'], validMap=v=>MAPS.includes(v), mapOf=v=>validMap(v)?v:'';

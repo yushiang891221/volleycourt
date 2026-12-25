@@ -6,7 +6,7 @@
   const form = document.getElementById('room-form'), mode = document.getElementById('mode'), box = document.getElementById('room-opts');
   if (!form || !mode || !box) return;
   const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 0.7, tactics: 'roles' };
-  const PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 12-24 水田先只在測試站和本機選得到（開放時跟 js/room-settings.js 一起改）
+  const PADDY_ON = true;   // 稻田：12-25 使用者「全部都可以現在上」→ 開放（要關時跟 js/room-settings.js、03-z-map-paddy.js 一起改）
   const ROWS = [
     ['count', '每隊人數', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n}v${n}`])],
     ['tactics', '6 人模式', [['roles', '跑位'], ['rotation', '輪轉']]],

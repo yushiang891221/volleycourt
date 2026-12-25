@@ -1,13 +1,27 @@
 // 12-16 使用者「死球的時候可以巴隊友頭」→ 12-23「把巴頭改成揮他一拳，被打到的動畫做得生動一點」：T 輪盤「揮拳」。只有好玩、不影響比賽
-//   自己走到最近的隊友旁邊（2.5 m 內）→ 拳頭往後拉、上身扭開 → 從側面一記勾拳打在臉上 → 他頭甩過去、身體歪一邊、手甩開、踉蹌半步
+//   12-25 使用者「瞄準誰就是打誰，不會亂拉去打別人，大不了就是沒打到、沒奏效」：只看畫面中間對到誰（bonkPick）；沒對到人、太遠、隔著網子、是對手 → 原地揮空，不會換打旁邊的人
+//   自己走到瞄準的隊友旁邊（2.5 m 內）→ 拳頭往後拉、上身扭開 → 從側面一記勾拳打在臉上 → 他頭甩過去、身體歪一邊、手甩開、踉蹌半步
 //   12-23 使用者「晃一晃不用，被打的人被硬控太久了」：被打的反應 BONK.OUCH 毫秒就回正，而且整段都照常能走、能接球、不扣體力
 //   12-23 使用者「可以選部位瞄準，打到的部分也會相應反映」：看哪裡就打哪裡（畫面中心最靠近的部位）h：f 臉、l／r 左右肩膀、b 肚子；沒在看他＝打臉
 //   12-23 使用者「應該要每個部位都有感覺，被揍的人也要多點感受」：聲音、特效照部位不同；被打的人自己的畫面照部位頂一下（bonkCam，只在畫的那一下動鏡頭，瞄準和操作不變、0.4 秒內回正不來回晃）、那一側的畫面邊緣閃一下、手機震一下
-//   連線：送 emo { e: 'bonk', id: 打的人, t: 被打的人, h: 部位 }，每台照自己畫面上兩個人現在的位置畫（跟擊掌一樣），伺服器只轉送
+//   連線：送 emo { e: 'bonk', id: 打的人, t: 被打的人（揮空＝空字串，舊版網頁會直接略過）, h: 部位 }，每台照自己畫面上兩個人現在的位置畫（跟擊掌一樣），伺服器只轉送
 //   畫面：打的人 av._bonk、被打的人 av._bonkd（js/avatar-real.js bonkOnHand／bonkedHead，欄位說明在那邊）
-const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000 };   // GAP＝自己兩肩中間離他頭多遠；UP＝站在旁邊時拳頭往後拉多久（ms）、UP2＝要走過去（2.5 m）時、DN＝揮出去多久、STOP＝打到時停一下、TAIL＝打到之後收手；RL＝回合中多近才打得到、CD＝回合中多久才能再打一次（ms）
+const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000, SEE: 4.5, W: 0.5 };   // GAP＝自己兩肩中間離他頭多遠；UP＝站在旁邊時拳頭往後拉多久（ms）、UP2＝要走過去（2.5 m）時、DN＝揮出去多久、STOP＝打到時停一下、TAIL＝打到之後收手；RL＝回合中多近才打得到、CD＝回合中多久才能再打一次（ms）；SEE＝瞄準時看多遠以內的人、W＝畫面中間離他身體多少公尺以內算瞄準他（肩膀約 0.25）
 // 12-25 使用者「想要讓扁人這個炫技可以在球賽進行中的時候使用」：回合中（K.live）不轉鏡頭、不定住電腦，一移動就不再帶著走，一打球或球快到了就馬上放掉
-function bonkFacing(p) { const dx = p.x - walk.x, dz = p.z - walk.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(walk.yaw) * dx - Math.cos(walk.yaw) * dz) / d > 0.25; }   // 在自己前面（左右各 75 度）
+// 畫面中間對到誰：對手、隔著網子的、太遠的也一起看，瞄準的是他們就回傳 null（揮空），不換成旁邊的隊友
+function bonkPick(live, mp) {
+  const me = vmMe(), mine = emoTeam(me), fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp = tpActive(), ok = tp && typeof okCam === 'function' && okCam(); let best = null, bs = 1e9;
+  for (const id of [...(VM.on ? VM.ai.keys() : []), ...NET.peers.keys()]) {
+    if (id === me || (VM.on && emoTeam(id) !== mine && emoTeam(id) < 0)) continue;   // 觀戰的人不擋
+    const p = emoPos(id); if (!p) continue;
+    const dx = p.x - walk.x, dz = p.z - walk.z, far = dx * fx + dz * fz; if (far < 0.05 || far > BONK.SEE) continue;
+    const off = Math.abs(dz * fx - dx * fz - (tp && !ok ? 0.6 * (2.5 - far) / 5.5 : 0));   // 第三人稱鏡頭在右肩後面、看向前方 2.5 m（tpBegin），畫面中間稍微偏右
+    if (off > (ok ? 0.9 : BONK.W)) continue;   // 手機簡單操作從高處看全場，沒有準星：放寬
+    const s = off < 0.25 ? far - 10 : off; if (s < bs) { bs = s; best = id; }   // 正對著身體的，前面的人先；都沒正對就挑最靠近中間的
+  }
+  const p = best && emoPos(best);
+  return p && (!VM.on || emoTeam(best) === mine) && emoD(p, mp) < (live ? BONK.RL : BONK.R) && !emoNet(p, mp) && !(live && emoHot(best)) ? best : null;
+}
 function bonkDo() {
   const me = vmMe();
   const live = emoLive(); if (VM.on && !live && !emoHi5Ok()) { toast('死球的時候才能揮拳', 1300); return; }
@@ -15,19 +29,13 @@ function bonkDo() {
   if (walk.hold) { toast('手上有球，先發球或放下球', 1300); return; }
   if (BONK.on.has(me) || walk.dive || walk.down > 0 || walk.air || walk.sit) return;
   const mp = emoPos(me); if (!mp) return;
-  let best = null, bd = live ? BONK.RL : BONK.R;
-  for (const id of [...(VM.on ? VM.ai.keys() : []), ...NET.peers.keys()]) {
-    if (id === me || (VM.on && emoTeam(id) !== emoTeam(me))) continue;
-    const p = emoPos(id), d = p ? emoD(p, mp) : 99; if (d < bd && !emoNet(p, mp) && !(live && (emoHot(id) || !bonkFacing(p)))) { bd = d; best = id; }
-  }
-  if (!best) { toast('旁邊沒有隊友', 1300); return; }
-  const h = bonkAim(best); if (live) BONK.last = performance.now(); bonkStart(me, best, h, live);
-  if (NET.on) NET.tx.publish('emo', { e: 'bonk', id: me, t: best, h, v: live ? 1 : 0 });
+  const best = bonkPick(live, mp), h = best ? bonkAim(best) : 'f'; if (live) BONK.last = performance.now(); bonkStart(me, best, h, live);
+  if (NET.on) NET.tx.publish('emo', { e: 'bonk', id: me, t: best || '', h, v: live ? 1 : 0 });
 }
-function bonkStart(by, t, part = 'f', live = false) { if (by === t) return; bonkEnd(by); const p = emoPos(by), q = emoPos(t), up = BONK.UP + (BONK.UP2 - BONK.UP) * clamp(((p && q ? emoD(p, q) : BONK.R) - 0.6) / (BONK.R - 0.6), 0, 1); BONK.on.set(by, { by, t, part, live, x: walk.x, z: walk.z, t0: performance.now(), up, at: up + BONK.DN, hit: false, side: null }); }
+function bonkStart(by, t, part = 'f', live = false) { if (by === t) return; bonkEnd(by); const p = emoPos(by), q = t ? emoPos(t) : p, up = BONK.UP + (BONK.UP2 - BONK.UP) * clamp(((p && q ? emoD(p, q) : BONK.R) - 0.6) / (BONK.R - 0.6), 0, 1); BONK.on.set(by, { by, t, part, live, x: walk.x, z: walk.z, t0: performance.now(), up, at: up + BONK.DN, hit: false, side: null }); }
 function bonkNet(d, from) {
   if (typeof d.id !== 'string' || typeof d.t !== 'string' || (from && d.id !== from)) return;
-  if (!emoPos(d.id) || !emoPos(d.t)) return; bonkStart(d.id, d.t, ['l', 'r', 'b'].includes(d.h) ? d.h : 'f', d.v === 1);
+  if (!emoPos(d.id) || (d.t && !emoPos(d.t))) return; bonkStart(d.id, d.t || null, ['l', 'r', 'b'].includes(d.h) ? d.h : 'f', d.v === 1);
 }
 function bonkEnd(by) {
   const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
@@ -39,6 +47,11 @@ function bonkFace(id, av) {
   const B = av && av.real && av.real.B;
   if (B && B.head && av.g.visible) { const ds = av.real.ds || 1; return B.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.03 * ds, 0.03 * ds).applyQuaternion(av.g.quaternion)); }
   const q = emoPos(id); return q ? new THREE.Vector3(q.x, (av ? av.g.position.y : 0) + 1.6, q.z) : null;
+}
+// 揮空：拳頭往自己前面、臉的高度揮過去，跟著自己走
+function bonkAir(by, a) {
+  const p = bonkFace(by, a), q = emoPos(by); if (!p || !q) return null; const d = by === vmMe() ? new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)) : new THREE.Vector3(0, 0, 1).applyQuaternion(a ? a.g.quaternion : new THREE.Quaternion());
+  return new THREE.Vector3(q.x, p.y, q.z).addScaledVector(d, BONK.GAP);
 }
 // 要打的部位在哪（世界座標）
 function bonkAt(id, av, part) {
@@ -87,7 +100,7 @@ function bonkCam(on) {
 }
 // 回合中：打人的、被打的只要要打球了就放掉；打到之前走太遠＝沒打到
 function bonkFree(K, ts) {
-  if (emoHot(K.by) || emoHot(K.t)) return true;
+  if (emoHot(K.by)) return true; if (!K.t) return false; if (emoHot(K.t)) return true;
   const p = emoPos(K.by), q = emoPos(K.t); return !p || !q || (ts < K.at && emoD(p, q) > 1.6);
 }
 // 回合中靠過去：最多走 0.7 公尺、不轉鏡頭；自己在走就不帶
@@ -102,14 +115,14 @@ function bonkStep() {
   for (const [by, K] of [...BONK.on]) {
     const ts = now - K.t0;
     if (ts > K.at + BONK.TAIL || (emoTossed() && !K.live) || (K.live && bonkFree(K, ts))) { bonkEnd(by); continue; }   // 球拋出去就馬上放手
-    const a = emoAvOf(by), v = emoAvOf(K.t), bp = emoPos(by), hp0 = bonkAt(K.t, v, K.part), fc = bonkFace(K.t, v); if (!hp0 || !bp) { bonkEnd(by); continue; }
-    if (ts < K.at || !K.hp) { K.hp = hp0; K.fc = fc; } const hp = K.hp, bd = K.fc, part = K.part, arm = part === 'l' || part === 'r';   // 打到之後拳頭照打到那一刻的位置揮過去，不跟著被打飛的頭
+    const a = emoAvOf(by), v = emoAvOf(K.t), bp = emoPos(by), hp0 = K.t ? bonkAt(K.t, v, K.part) : bonkAir(by, a), fc = K.t ? bonkFace(K.t, v) : hp0; if (!hp0 || !bp) { bonkEnd(by); continue; }
+    if (ts < K.at || !K.hp || !K.t) { K.hp = hp0; K.fc = fc; } const hp = K.hp, bd = K.fc, part = K.part, arm = part === 'l' || part === 'r';   // 打到之後拳頭照打到那一刻的位置揮過去，不跟著被打飛的頭
     // 兩肩中間：開始那一刻量好離站的位置差多少（量過：可以差 30 幾 cm），之後扭身體、往前壓就不會互相影響
     if (!K.off) { const AB = a && a.real && a.real.B && a.g.visible ? a.real.B : null; K.off = AB && AB.upperarm_l ? AB.upperarm_l.getWorldPosition(new THREE.Vector3()).add(AB.upperarm_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5).sub(a.g.position) : new THREE.Vector3(0, 1.4, 0); if (a) K.off.applyQuaternion(a.g.quaternion.clone().invert()); }
     const o = K.off.clone(); if (a) o.applyQuaternion(a.g.quaternion); const gx = by === me ? walk.x : a ? a.g.position.x : bp.x, gz = by === me ? walk.z : a ? a.g.position.z : bp.z;
     const sm = new THREE.Vector3(gx + o.x, (a ? a.g.position.y : 0) + o.y, gz + o.z), f = new THREE.Vector3(hp.x - sm.x, 0, hp.z - sm.z); if (f.lengthSq() < 1e-4) f.set(0, 0, 1); f.normalize();
     // 自己揮拳：打到之前走到他旁邊、轉向他（連線的人在他自己的畫面走，位置會傳過來）；從背後來的繞到側面，才打得到臉
-    if (by === me && ts < K.at) {
+    if (by === me && K.t && ts < K.at) {
       const gap = BONK.GAP + (part === 'b' ? 0.14 : 0);   // 打肚子站遠一點：對方會彎下來，第一人稱才不會看到他的頭穿過鏡頭
       let g = Math.atan2(-f.x, -f.z);
       const at = (g) => ({ x: bd.x + Math.sin(g) * gap - o.x, z: bd.z + Math.cos(g) * gap - o.z }), over = (g) => emoD(at(g), emoKeep(walk, at(g)));   // over＝那個位置超過網子多少
@@ -137,7 +150,7 @@ function bonkStep() {
     if (a) a._bonk = { w, tw, hip, dn, lg, lo, c: (1 - go) * (1 - go), p, fd, f, side: K.side };
     if (!K.hit && ts >= K.at) {
       K.hit = true; K.th = now; K.d = part === 'f' ? out.clone().multiplyScalar(-0.85).addScaledVector(f, 0.5).normalize() : f.clone();
-      bonkFeel(K, P1, f, me);
+      if (K.t) bonkFeel(K, P1, f, me);   // 揮空：沒有聲音、沒有震動
     }
     // 被打的人：頭 0.05 秒甩過去，身體、手、腳晚一點跟上，OUCH 毫秒內全部回正（一下就好，不來回晃）
     if (v && K.hit && ![...BONK.on.values()].some((q) => q !== K && q.t === K.t && q.hit && q.th > K.th)) {
@@ -145,6 +158,6 @@ function bonkStep() {
       v._bonkd = t >= BONK.OUCH ? null : { h: c(50, 120), b: c(100, 150), a: c(130, 170), s: c(120, 170), st: t < 120 ? Math.sin(Math.PI * t / 120) : t > 230 ? Math.sin(Math.PI * clamp((t - 230) / (BONK.OUCH - 230), 0, 1)) * 0.5 : 0, d: K.d, part };
     }
     // 第一人稱（舊的手 ?fpb=0）也看得到自己的手；新的第一人稱直接看到自己的身體
-    if (by === me && !tpActive() && !walk.hold) { EMO.bonk = 1; EMO.mine = { w, back: 0, one: 1, [K.side]: { p, n: new THREE.Vector3(0, -1, 0), f: fd } }; pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (ts < K.at + 200 && !K.live) walk.pitch += ((part === 'f' ? -0.06 : clamp(Math.atan2(hp.y - camera.position.y, Math.max(0.5, Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z))), -0.75, 0)) - walk.pitch) * Math.min(1, EMO.dt * 8); }
+    if (by === me && !tpActive() && !walk.hold) { EMO.bonk = 1; EMO.mine = { w, back: 0, one: 1, [K.side]: { p, n: new THREE.Vector3(0, -1, 0), f: fd } }; pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (K.t && ts < K.at + 200 && !K.live) walk.pitch += ((part === 'f' ? -0.06 : clamp(Math.atan2(hp.y - camera.position.y, Math.max(0.5, Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z))), -0.75, 0)) - walk.pitch) * Math.min(1, EMO.dt * 8); }
   }
 }
