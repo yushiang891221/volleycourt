@@ -22,3 +22,13 @@ function ailFace(net, x, z, b) {
 }
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
+// 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停 0.07 秒，再用 0.14 秒順順地接回真正的球路
+//   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
+function ailSetHold(b, kind, x, z) {
+  if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
+  HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
+  if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
+  const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
+  for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
+  if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+}

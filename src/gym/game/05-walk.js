@@ -239,7 +239,7 @@ function ballArrowStep() {
     show = behind || Math.abs(x) > 0.98 || Math.abs(y) > 0.96;
   }
   if (!show) { if (ballArrowEl) ballArrowEl.hidden = true; return; }
-  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = `<span>${uiIcon('ball')}</span><i></i>`; ballArrowEl.style.cssText = 'position:fixed;z-index:30;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;line-height:1;color:#FFF4DF;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
+  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = `<span>${uiIcon('ball')}</span><i></i>`; ballArrowEl.style.cssText = 'position:fixed;z-index:51;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;line-height:1;color:#FFF4DF;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
   const R = renderer.domElement.getBoundingClientRect(), m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.8, 1e-6);
   const ex = x / m, ey = y / m, ang = Math.atan2(-y, x);
   ballArrowEl.hidden = false;

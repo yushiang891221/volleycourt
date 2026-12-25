@@ -1,5 +1,6 @@
 // 造型間（12-24 使用者選的手機版「乙」）：臉、頭髮、球衣、配件、球鞋、排球、炫技都在同一個畫面換。
-//   全身：左邊搭好的整套＋我的 1～3，中間是自己，右邊 8 個部位；點一個部位就放大那裡，右邊變成那個部位的選項。
+//   全身：中間是自己，左右各 4 個部位；點一個部位就放大那裡，右邊變成那個部位的選項。
+//   12-25 使用者「左邊這四套其實不太需要 因為玩家都會比較想要自己搭」→ 搭好的整套只留在第一次建立角色。
 //   改的東西先放在草稿（js/look-draft.js），按「儲存」才寫進去：可以復原、沒儲存就離開會先問。
 //   第一次建立角色也是這個畫面（openLookRoom({ create: true })），只先選性別和整套，想細改再按「自己改」。
 import * as THREE from 'three';
@@ -7,7 +8,8 @@ import { preloadAvatars, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js'
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
 import { REAL_OPTIONS, faceList, hairList, eyeList, browList, dyeOk, dyeTop } from './real-look.js';
 import { CUTS, decodeJersey } from './jersey.js';
-import { canWear } from './shop-own.js';
+import { SHOP, canWear, ownsShop, shopOpen, signedIn } from './shop-own.js';
+import { svg } from './lobby-art.js';
 import { LOOK_SETS, setImg } from './look-sets.js';
 import { BASIC_JERSEYS, HEAD_ONE, readTeamWear, wearTeamJersey, readOwnTee } from './appearance.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
@@ -26,7 +28,7 @@ const IC = {
   arm: SVG('<path d="M4 20c2-4 3.5-6 6-7.5L14 10c1.2-.8 1.6-2.400.8-3.6L13.5 4.5"/><path d="M12 18.5c2.5-1 5-2.5 7.5-5"/>'), leg: SVG('<path d="M3 17.5c0-1.200.8-2 2-2.2l4.3-.8 2.7-3.5 3 1.6c1.8 1 3.8 1.6 5.8 1.900.8.1 1.200.8 1.2 1.5v1.5H3Z"/><path d="M3 19.5h18"/>'),
   ball: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 3c-1 4 0 7.5 3 9.5"/><path d="M4.5 16.5c3.5-2.5 7-3 10.5-1.5"/><path d="M19.5 7.5c-3 .5-6 2.5-7.5 4.5"/>'), emo: SVG('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.800Z"/>'),
   undo: SVG('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>'), rand: SVG('<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.6 0 2.8-1 3.8-2.4M13.7 9.4C14.7 8 15.9 7 17.5 7H21"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>'),
-  back: SVG('<path d="M15 5l-7 7 7 7"/>'), plus: SVG('<path d="M12 5v14M5 12h14"/>'), pen: SVG('<path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/>'), lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'), none: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'), ok: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  back: SVG('<path d="M15 5l-7 7 7 7"/>'), lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'), none: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'), ok: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
 };
 const DYE_ON = true;   // 染髮：使用者 12-25 看過照片說「都可以」（54 種出現、34 種不出現＝real-look.js DYE_OFF）；正式站 v2.7.0 起讀得懂，才打開
 // 部位 → 裡面分幾類。同一樣東西只出現在一個地方
@@ -51,6 +53,7 @@ const EQ = {   // 配件的短名字（格子窄）；0＝不戴
 };
 const short = (n) => n.replace(/^(.+)（(.+)）$/, '$2$1').replace('雙馬尾瀏海鮑伯', '瀏海鮑伯').replace('齊瀏海長直髮', '長直髮').replace('齊瀏海雙馬尾', '齊瀏海雙辮').replace('長髮側馬尾', '側馬尾');   // 格子窄
 const DYE = ['不染', '髮尾', '臉旁', '瀏海', '內層'], dyeCol = (l) => (l.dye ? l.dyeColor : l.hairColor > 3 && l.hairColor < 7 ? 9 : 5);   // 第一次染：深色頭髮先給金色、淺色先給粉紅
+export { dyeCol };
 const OFF_NAME = { hat: '帽子', band: '頭帶', phones: '耳機', sleeve: '袖套', elbow: '護肘', wrist: '護腕' };
 const KNEE = ['不戴', '黑護膝', '白護膝'], KIT_CUT = (n) => (n > 3 ? '藍白' : '橘色') + CUTS[n % 4];
 // 鏡頭看哪裡：[中心高度, 看到多高, 最少看到多寬, 轉幾度]；e＝眼睛的高度（男女、臉型高矮不同都對得準）
@@ -90,13 +93,13 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
 }
 
 let cssP = null;
-const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1224b'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
+const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1225c'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
 let syncT = 0;
 const syncAccount = (bad) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { await (await import('./account-flow.js')).syncAppearance(); } catch (x) { bad?.(x); } }, 300); };
 
 let opening = false;
 // → 建立角色時回傳 Promise（按了「開始遊戲」才完成）；平常打開直接回傳
-export async function openLookRoom({ create = false } = {}) {
+export async function openLookRoom({ create = false, at = null } = {}) {
   if (!document.getElementById('lobby-shell') || opening) return false;
   let d = document.getElementById('equip-panel'); if (d?.open) return false;
   opening = true;
@@ -104,25 +107,28 @@ export async function openLookRoom({ create = false } = {}) {
     if (!d) {
       d = document.createElement('dialog'); d.id = 'equip-panel'; d.setAttribute('aria-label', '造型');
       const b = (a, ic, t, cls = '') => `<button type="button" class="lr-bt ${cls}" data-a="${a}">${ic}<span>${t}</span></button>`;
-      d.innerHTML = `<div class="lr-tools"><p class="lr-msg" role="status"></p>${b('undo', IC.undo, '復原')}${b('rand', IC.rand, '隨機')}${b('save', '', '儲存', 'go')}</div><button type="button" class="lr-x" hidden>關閉</button><div class="lr"><div class="lr-dots"></div><section class="lr-l"></section><div class="lr-st" aria-label="你的角色"></div><img class="lr-ball" alt="" hidden><button type="button" class="lr-bt lr-full" data-a="full">${IC.back}<span>全身</span></button><section class="lr-r"></section></div><div class="eqx-pop" hidden></div><div class="lr-ask" hidden></div>`;
+      d.innerHTML = `<div class="lr-tools"><p class="lr-msg" role="status"></p>${b('undo', IC.undo, '復原')}${b('save', '', '儲存', 'go')}</div><button type="button" class="lr-x" hidden>關閉</button><div class="lr"><div class="lr-dots"></div><section class="lr-l"></section><div class="lr-st" aria-label="你的角色"></div><img class="lr-ball" alt="" hidden><button type="button" class="lr-bt lr-full" data-a="full">${IC.back}<span>全身</span></button><section class="lr-r"></section></div><div class="eqx-pop" hidden></div><div class="lr-ask" hidden></div>`;
     }
     const P = await import('./progress.js'); await loadCss();
     await Promise.race([diskLoad(), new Promise((r) => setTimeout(r, 400))]);   // 先拿裝置上存的小圖，最多等 0.4 秒
     d.toggleAttribute('data-create', create); if (!d.isConnected) document.body.append(d);
     await new Promise((r) => setTimeout(r, 0)); { const h = d.querySelector('.k-h h2'); if (h) h.textContent = create ? '建立角色' : '造型'; }   // 標題列是大廳外框加的（js/lobby-kit.js），等它加好
-    return await run(d, P, create);
+    return await run(d, P, create, at);
   } finally { opening = false; }
 }
 
-async function run(d, P, create) {
+async function run(d, P, create, at) {
   const $q = (s) => d.querySelector(s), touch = document.documentElement.classList.contains('m-touch');
-  let prog = P.cachedProgress() || {}, team, tab = null, sub = null, undo = [], stop = null, popK = null, popPg = 0, more = !create, msgT = 0;
-  let base = T.readDraft(myBall(), P.myWheel()), D = T.copy(base), mine = create ? [null, null, null] : T.readMine() || T.firstMine(D);
+  let prog = P.cachedProgress() || {}, team, tab = at?.[0] || null, sub = at?.[1] || null, undo = [], stop = null, popK = null, popPg = 0, more = !create, msgT = 0;
+  let base = T.readDraft(myBall(), P.myWheel()), D = T.copy(base);
   if (create) { T.setWhole(D, D.L.sex ? 4 : 0); }
-  const dirty = () => create || !T.same(D, base), has = () => ({ phones: weekGot(1), tee: weekGot(7) ? readOwnTee() : -1, jerseys: team?.jerseys || (D.kit.t === 'team' ? [D.kit.c] : []) });
+  const dirty = () => create || !T.same(D, base);
   const say = (t, bad) => { const m = $q('.lr-msg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); clearTimeout(msgT); if (t && !bad) msgT = setTimeout(() => { m.textContent = ''; }, 1800); };
   const stage = makeStage($q('.lr-st'));
   const change = (fn) => { const was = T.copy(D); fn(D); if (T.same(was, D)) return; undo.push(was); if (undo.length > 40) undo.shift(); if (!T.same([was.L, was.eq, was.kit], [D.L, D.eq, D.kit])) stage.wear(D); draw(); };
+
+  // 染髮：髮尾免費，其他三種在商店賣（使用者 12-25「照這樣做」）。沒買也能先染在身上看，按儲存才問要不要買；商店還沒開就不出現
+  const sells = () => !create && (shopOpen() || (TEST_SITE && signedIn())), unpaid = () => [D.L, D.O].find((l) => l && !canWear('dye', l.dye));
 
   // ---------- 每一類有哪些選項 ----------
   const L = () => D.L, off = (k, v) => { const o = T.takesOff(D, k, v); return o.length ? `換掉${OFF_NAME[o[0]]}` : ''; };
@@ -130,7 +136,7 @@ async function run(d, P, create) {
     const l = L(), bare = (at, more, eq, kit) => spec(at, l, more, eq, kit, true);
     if (SWATCH[k]) return SWATCH[k].map((name, v) => ({ v, name, color: k === 'dyeColor' ? REAL_OPTIONS.hairColor[v] : REAL_OPTIONS[k][v] || REAL_OPTIONS.hairColor[l.hairColor], on: l[k] === v && (k !== 'dyeColor' || l.dye > 0), lock: k === 'sockColor' && !l.sock ? '沒穿襪子' : k === 'dyeColor' && !dyeOk(l.sex, l.hair, l.dye) ? '還沒染' : '' }));
     if (k === 'hair') return hairList(l.sex).map(([name, v]) => ({ v, name: short(name), on: l.hair === v, shot: spec('hair', l, { hair: v, hairColor: l.hairColor, dye: l.dye, dyeColor: l.dyeColor }) }));
-    if (k === 'dye') return DYE.map((name, v) => ({ v, name: v === 1 && dyeTop(l.sex, l.hair) ? '頭頂' : name, none: !v, on: v ? l.dye === v : !dyeOk(l.sex, l.hair, l.dye), shot: v && spec('hair', l, { hair: l.hair, hairColor: l.hairColor, dye: v, dyeColor: dyeCol(l) }) })).filter((x) => !x.v || dyeOk(l.sex, l.hair, x.v));
+    if (k === 'dye') return DYE.map((name, v) => ({ v, name: v === 1 && dyeTop(l.sex, l.hair) ? '頭頂' : name, none: !v, on: v ? l.dye === v : !dyeOk(l.sex, l.hair, l.dye), shot: v && spec('hair', l, { hair: l.hair, hairColor: l.hairColor, dye: v, dyeColor: dyeCol(l) }), price: canWear('dye', v) ? 0 : SHOP['dye' + v].price })).filter((x) => !x.v || (dyeOk(l.sex, l.hair, x.v) && (!x.price || sells())));
     if (k === 'face') return faceList(l.sex).map(([name, v]) => ({ v, name, on: l.face === v, shot: spec('face', l, { face: v }) }));
     if (k === 'eye') return eyeList().map(([name, v]) => ({ v, name, on: l.eye === v, shot: bare('eyes', { eye: v, eyeColor: l.eyeColor }) }));
     if (k === 'brow') return browList().map(([name, v]) => ({ v, name, on: l.brow === v, shot: bare('eyes', { brow: v, browColor: l.browColor || l.hairColor + 1 }) }));
@@ -165,22 +171,22 @@ async function run(d, P, create) {
 
   // ---------- 畫面 ----------
   const nameOf = (list, v) => (list.find((x) => x[1] === v) || [''])[0];
-  function brief(k) {   // 全身畫面右邊那 8 格底下的小字
+  function brief(k) {   // 全身畫面那 8 格底下的小字
     const l = L(), e = D.eq, first = (ks) => { const s = ks.find((x) => e[x]); return s ? EQ[s][e[s]] : '沒有'; };
     return { hair: () => short(nameOf(hairList(l.sex), l.hair)), face: () => nameOf(faceList(l.sex), l.face), head: () => first(['hat', 'band', 'phones', 'glasses', 'neck']), arm: () => first(['sleeve', 'elbow', 'wrist', 'tape']), leg: () => EQ.shoe[e.shoe | 0], ball: () => BALLS[D.ball]?.name || '', emo: () => `${D.wheel.filter(Boolean).length} 個`,
       jersey: () => `${D.kit.t === 'team' ? '球隊' : D.kit.t === 'tee' ? '限量' : D.kit.t === 'blue' ? '藍白' : '橘色'} ${l.num}` }[k]();
   }
   const cols = (n) => (n === 5 ? 5 : n < 9 ? 4 : n < 11 ? 5 : 6);
-  const card = (it, k) => { const u = it.pic || shotUrl(it.shot); return `<button type="button" class="lr-c${it.on ? ' on' : ''}${it.cls ? ' ' + it.cls : ''}" data-k="${it.k || k}" data-v="${it.v}"${it.lock ? ' disabled' : ''} aria-pressed="${!!it.on}"${it.shot && !u ? ' data-shot' : ''}>${it.color ? `<i class="sw" style="background:${it.color}"></i>` : it.icon ? `<i class="ic">${it.icon}</i>` : it.big ? `<i class="tx">${it.big}</i>` : it.none ? `<i class="ic no">${IC.none}</i>` : `<img alt=""${u ? ` src="${u}"` : ' hidden'}>`}${it.lock ? `<em class="lk">${IC.lock}${esc(it.lock)}</em>` : it.warn && !it.on ? `<em>${esc(it.warn)}</em>` : ''}<b>${esc(it.name)}</b></button>`; };
+  const card = (it, k) => { const u = it.pic || shotUrl(it.shot); return `<button type="button" class="lr-c${it.on ? ' on' : ''}${it.cls ? ' ' + it.cls : ''}" data-k="${it.k || k}" data-v="${it.v}"${it.lock ? ' disabled' : ''} aria-pressed="${!!it.on}"${it.shot && !u ? ' data-shot' : ''}>${it.color ? `<i class="sw" style="background:${it.color}"></i>` : it.icon ? `<i class="ic">${it.icon}</i>` : it.big ? `<i class="tx">${it.big}</i>` : it.none ? `<i class="ic no">${IC.none}</i>` : `<img alt=""${u ? ` src="${u}"` : ' hidden'}>`}${it.lock ? `<em class="lk">${IC.lock}${esc(it.lock)}</em>` : it.price ? `<em>${svg('coin')}${it.price}</em>` : it.warn && !it.on ? `<em>${esc(it.warn)}</em>` : ''}<b>${esc(it.name)}</b></button>`; };
   function draw() {
     stop?.(); stop = null; popShow(null);
     d.dataset.view = tab ? 'part' : 'full'; d.dataset.part = tab || ''; d.dataset.eq = tab === 'emo' ? 'spray' : tab || 'full'; d.toggleAttribute('data-more', more);
     const l = L(), left = $q('.lr-l'), right = $q('.lr-r'), P1 = PARTS.find(([k]) => k === tab);
     if (!P1) {
-      left.innerHTML = `<div class="lr-sex">${[1, 0].map((s) => `<button type="button" class="lr-chip" data-sex="${s}" aria-pressed="${l.sex === s}">${s ? '女生' : '男生'}</button>`).join('')}</div>
-        <div class="lr-sets">${LOOK_SETS.map((s, i) => s.look.sex === l.sex ? `<button type="button" class="lr-c set${T.setNowOf(D) === i ? ' on' : ''}" data-set="${i}"><img src="${setImg(s)}" alt=""><b>${s.name}</b></button>` : '').join('')}</div>
-        ${create ? '' : `<div class="lr-mine">${mine.map((s, i) => { const on = T.slotOn(D, s); return `<div class="lr-slot${on ? ' on' : ''}${s ? '' : ' no'}"><button type="button" data-slot="${i}">${s ? '' : IC.plus}<span>我的 ${i + 1}</span></button>${s && !on ? `<button type="button" class="put" data-put="${i}" aria-label="把現在的造型存到我的 ${i + 1}">${IC.pen}</button>` : ''}</div>`; }).join('')}</div>`}`;
-      right.innerHTML = more ? `<div class="lr-parts">${PARTS.map(([k, n]) => `<button type="button" class="lr-p" data-tab="${k}">${IC[k]}<span><b>${n}</b><small>${esc(brief(k))}</small></span></button>`).join('')}</div>` : `<div class="lr-new"><button type="button" class="lr-bt go" data-a="save"><span>開始遊戲</span></button><button type="button" class="lr-bt" data-a="more"><span>自己改</span></button></div>`;
+      const sex = `<div class="lr-sex">${[1, 0].map((s) => `<button type="button" class="lr-chip" data-sex="${s}" aria-pressed="${l.sex === s}">${s ? '女生' : '男生'}</button>`).join('')}</div>`;
+      const parts = (a, b) => `<div class="lr-parts">${PARTS.slice(a, b).map(([k, n]) => `<button type="button" class="lr-p" data-tab="${k}">${IC[k]}<span><b>${n}</b><small>${esc(brief(k))}</small></span></button>`).join('')}</div>`;
+      left.innerHTML = sex + (more ? parts(0, 4) : `<div class="lr-sets">${LOOK_SETS.map((s, i) => s.look.sex === l.sex ? `<button type="button" class="lr-c set${T.setNowOf(D) === i ? ' on' : ''}" data-set="${i}"><img src="${setImg(s)}" alt=""><b>${s.name}</b></button>` : '').join('')}</div>`);
+      right.innerHTML = more ? `<div class="lr-sex"><button type="button" class="lr-chip" data-a="rand">${IC.rand}<span>隨機</span></button></div>${parts(4)}` : `<div class="lr-new"><button type="button" class="lr-bt go" data-a="save"><span>開始遊戲</span></button><button type="button" class="lr-bt" data-a="more"><span>自己改</span></button></div>`;
     } else {
       const subs = P1[2]; if (!subs.some(([k]) => k === sub)) sub = subs[0][0];
       const keep = right.dataset.k === sub ? $q('.lr-g')?.scrollTop || 0 : 0; right.dataset.k = sub; left.textContent = '';
@@ -205,8 +211,25 @@ async function run(d, P, create) {
 
   // ---------- 儲存、離開 ----------
   let done = null; const finished = new Promise((r) => { done = r; });
+  let answer = null, paying = false;
+  const hush = (q = 'stay') => { askBox.hidden = true; const f = answer; answer = null; f?.(q); return !!f; };   // 關掉詢問；正在問要不要買的話，把答案交回去
+  async function payDye() {   // 身上有沒買的染髮：買、不染、或回去繼續改。回傳 true＝可以存了
+    for (let l; (l = unpaid());) {
+      const id = 'dye' + l.dye, sex = l.sex, wash = () => change((x) => { for (const y of [x.L, x.O]) if (y && y.sex === sex) y.dye = y.dyeColor = 0; });
+      if (!sells() || !dyeOk(sex, l.hair, l.dye)) { wash(); continue; }   // 看不出來的不叫他買
+      const M = await import('./shop.js'), S = await M.shopState(), it = S.items.find((x) => x.id === id); if (!d.open) return false; if (!it) throw new Error('這件現在沒有賣');
+      const less = it.price - S.coins, got = new Promise((r) => { answer = r; });
+      ask(SHOP[id].name, [less > 0 ? ['', `還差 ${less} 金幣`] : ['buy', `確定花 ${it.price} 金幣`, 1], ['wash', '不染'], ['stay', '繼續改']]);
+      const q = await got; if (q === 'wash') { wash(); continue; } if (q !== 'buy') return false;
+      say('購買中…'); try { await M.shopBuy(id, it.price); } catch (e) { await M.shopState().catch(() => {}); if (!ownsShop(id)) throw e; }   // 斷線時不知道有沒有買到：重讀一次
+      if (!d.open) return false;
+    }
+    return true;
+  }
   async function save() {
-    const was = base, now = T.copy(D); say('');
+    if (paying) return false; say('');
+    if (unpaid()) { paying = true; try { if (!(await payDye())) return false; } catch (e) { say(e?.message || '沒有買成，請再試一次', true); return false; } finally { paying = false; } }
+    const was = base, now = T.copy(D);
     T.writeDraft(now); base = now;
     if (now.ball !== was.ball) { setMyBall(now.ball); if (!TEST_SITE) P.weekApi('ball', now.ball).catch((x) => say(x?.message || '換球失敗', true)); }
     if (!T.same(now.wheel, was.wheel)) P.setWheel(now.wheel).catch((x) => say(x?.message || '輪盤存檔失敗', true));
@@ -215,17 +238,16 @@ async function run(d, P, create) {
     syncAccount((x) => say(x?.message || '存到帳號失敗，稍後會再同步', true)); draw(); say('已儲存'); return true;
   }
   const askBox = $q('.lr-ask'); let after = null;
-  const ask = (text, btns) => { askBox.innerHTML = `<div role="alertdialog" aria-label="${text}"><b>${text}</b><p>${btns.map(([a, t, go]) => `<button type="button" class="lr-bt${go ? ' go' : ''}" data-q="${a}"><span>${t}</span></button>`).join('')}</p></div>`; askBox.hidden = false; askBox.querySelector('.go')?.focus(); };
+  const ask = (text, btns) => { askBox.innerHTML = `<div role="alertdialog" aria-label="${text}"><b>${text}</b><p>${btns.map(([a, t, go]) => `<button type="button" class="lr-bt${go ? ' go' : ''}" data-q="${a}"${a ? '' : ' disabled'}><span>${t}</span></button>`).join('')}</p></div>`; askBox.hidden = false; askBox.querySelector('.go')?.focus(); };
   const leave = () => { base = T.copy(D); d.close(); const f = after; after = null; f?.(); };
   // 大廳的外框（js/lobby-kit.js）關面板、換到別的面板之前會先問這兩個
-  d._dirty = () => d.open && !create && dirty(); d._ask = (next = null) => { after = next; ask('還沒儲存', [['save', '儲存', 1], ['drop', '不要儲存'], ['stay', '繼續改']]); };
+  d._dirty = () => d.open && !create && dirty(); d._ask = (next = null) => { hush(); after = next; ask('還沒儲存', [['save', '儲存', 1], ['drop', '不要儲存'], ['stay', '繼續改']]); };
 
   d.onclick = async (e) => {
-    if (e.target === pop) { popShow(null); return; } if (e.target === askBox) { askBox.hidden = true; after = null; return; }
+    if (e.target === pop) { popShow(null); return; } if (e.target === askBox) { hush(); after = null; return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return; const s = b.dataset;
-    if (s.q) { askBox.hidden = true;
-      if (s.q === 'save') { if (await save()) leave(); } else if (s.q === 'drop') leave(); else if (s.q === 'stay') after = null;
-      else if (s.q === 'put') { mine[askBox._i] = T.slotFrom(D); T.saveMine(mine); draw(); say('已存好'); } return; }
+    if (s.q) { if (hush(s.q)) return;
+      if (s.q === 'save') { if (await save()) leave(); else after = null; } else if (s.q === 'drop') leave(); else if (s.q === 'stay') after = null; return; }
     if (b.classList.contains('lr-x')) { if (d._dirty()) d._ask(); else d.close(); return; }
     if (s.a === 'undo') { const was = undo.pop(); if (was) { const re = !T.same([was.L, was.eq, was.kit], [D.L, D.eq, D.kit]); D = was; if (re) stage.wear(D); draw(); } return; }
     if (s.a === 'rand') return change((x) => T.random(x));
@@ -233,8 +255,6 @@ async function run(d, P, create) {
     if (s.a === 'full') { tab = null; draw(); return; } if (s.a === 'more') { more = true; draw(); return; }
     if (s.tab) { tab = s.tab; sub = null; draw(); return; } if (s.sub) { sub = s.sub; draw(); return; }
     if (s.sex) return change((x) => { if (create) T.setWhole(x, +s.sex ? 4 : 0); else T.setSex(x, +s.sex); }); if (s.set) return change((x) => T.setWhole(x, +s.set));
-    if (s.slot) { const i = +s.slot; if (mine[i]) return change((x) => T.wearSlot(x, mine[i], has())); mine[i] = T.slotFrom(D); T.saveMine(mine); draw(); say('已存好'); return; }
-    if (s.put) { askBox._i = +s.put; ask(`我的 ${+s.put + 1} 換成現在的造型`, [['put', '換掉', 1], ['stay', '取消']]); return; }
     if (s.n) return change((x) => { const t = String(x.L.num), n = s.n; T.setPart(x, 'num', +(n === '清除' ? '0' : n === '退一格' ? (t.length > 1 ? t.slice(0, -1) : '0') : t === '0' ? n : (t + n).slice(-2))); });
     if ('pg' in s) return popFlip();
     if (s.ws && popK) { const k = popK, n = +s.ws; let bad = false; change((x) => { const w = x.wheel, at = w.indexOf(k); if (at === n) { w[n] = null; if (!w.some(Boolean)) { w[n] = k; bad = true; } } else { if (at >= 0) w[at] = w[n]; w[n] = k; } }); popShow(null); if (bad) say('輪盤至少要放 1 個', true); return; }
@@ -247,10 +267,10 @@ async function run(d, P, create) {
   let rolled = 0; pop.onwheel = (e) => { if (!popK || !e.deltaY) return; e.preventDefault(); if (performance.now() - rolled < 220) return; rolled = performance.now(); popFlip(); };
   d.oncancel = (e) => {   // Esc：先關輪盤、詢問、回全身，最後才是離開
     if (e.target !== d) return;
-    if (popK) { e.preventDefault(); popShow(null); } else if (!askBox.hidden) { e.preventDefault(); askBox.hidden = true; after = null; } else if (tab) { e.preventDefault(); tab = null; draw(); } else if (create) e.preventDefault(); else if (d._dirty()) { e.preventDefault(); d._ask(); }
+    if (popK) { e.preventDefault(); popShow(null); } else if (!askBox.hidden) { e.preventDefault(); hush(); after = null; } else if (tab) { e.preventDefault(); tab = null; draw(); } else if (create) e.preventDefault(); else if (d._dirty()) { e.preventDefault(); d._ask(); }
   };
   const bought = () => { if (d.open && !popK && askBox.hidden) draw(); }; addEventListener('vb-shop-own', bought);   // 商店買到、帳號帶回來：馬上看得到
-  d.addEventListener('close', () => { removeEventListener('vb-shop-own', bought); stop?.(); stage.dispose(); d._dirty = d._ask = null; d.onclick = d.onkeydown = d.oncancel = null; askBox.hidden = true; popShow(null); clearTimeout(msgT); say(''); $q('.lr-l').textContent = ''; $q('.lr-r').textContent = ''; delete window.__lr; done(false); }, { once: true });
+  d.addEventListener('close', () => { removeEventListener('vb-shop-own', bought); stop?.(); stage.dispose(); d._dirty = d._ask = null; d.onclick = d.onkeydown = d.oncancel = null; hush(); popShow(null); clearTimeout(msgT); say(''); $q('.lr-l').textContent = ''; $q('.lr-r').textContent = ''; delete window.__lr; done(false); }, { once: true });
   window.__lr = { get D() { return D; }, stage, dirty };
 
   draw(); d.showModal(); stage.wear(D);

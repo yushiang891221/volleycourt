@@ -172,7 +172,20 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 第 {}／{} 球 | Rally {0}/{1} | {0}／{1}本目
 Esc 取消 | Esc to cancel | Escで中止
 點一下跳過 | Tap to skip | タップでスキップ
-下載我的得分精華（{} 球） | Download my highlights ({0}) | 自分の得点ハイライトを保存（{0}本）
+我的得分精華（{} 球） | My highlights ({0}) | 自分の得点ハイライト（{0}本）
+我的得分精華 | My highlights | 自分の得点ハイライト
+看 | Watch | 見る
+全選 | Select all | すべて選択
+全部不選 | Select none | 選択解除
+扣球得分 | Kill | スパイク決定
+吊球得分 | Tip | フェイント得点
+勾選要下載的球 | Pick rallies to download | 保存する得点を選択
+下載這一球 | Download this one | この得点を保存
+下載 {} 球（約 {} 秒） | Download {0} (about {1} s) | {0}本を保存（約{1}秒）
+這個瀏覽器不能存影片 | This browser cannot save video | このブラウザでは動画を保存できません
+最近一場 | Latest match | 直近の試合
+之前的比賽 | Earlier matches | 以前の試合
+Esc 返回 | Esc to go back | Escで戻る
 已取消，精華還在，可以再按一次下載 | Cancelled. You can download it again any time | 中止しました。もう一度保存できます
 得分精華存好了（WebM，可以用瀏覽器或 VLC 播） | Highlights saved (WebM; plays in a browser or VLC) | ハイライトを保存しました（WebM：ブラウザやVLCで再生）
 影片存好了（WebM，可以用瀏覽器或 VLC 播） | Video saved (WebM; plays in a browser or VLC) | 動画を保存しました（WebM：ブラウザやVLCで再生）

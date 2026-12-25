@@ -73,6 +73,24 @@ for (const file of publicFiles) {
   console.log('錯誤紀錄版本：' + ver);
 }
 
+// 12-25 流量：程式裡的註解不送給玩家（每次改版少下載約 0.5 MB，程式和行號不變，見 tools/strip-comments.cjs）。
+//   要放在算指紋、比賽頁版本、程式清單的前面。js/vendor 不動（永久快取，內容不能變）
+{
+  const { strip, stripHtml } = require('./strip-comments.cjs');
+  let before = 0, after = 0;
+  const put = (p, src, out) => { before += Buffer.byteLength(src); after += Buffer.byteLength(out); if (out !== src) fs.writeFileSync(p, out); };
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (path.relative(output, p) !== path.join('js', 'vendor')) walk(p); }
+      else if (/\.m?js$/.test(e.name)) { const src = fs.readFileSync(p, 'utf8'); put(p, src, strip(src, path.relative(output, p))); }
+    }
+  };
+  walk(path.join(output, 'js')); walk(path.join(output, 'engine'));
+  const g = path.join(output, 'gym.html'), html = fs.readFileSync(g, 'utf8'); put(g, html, stripHtml(html, 'gym.html'));
+  console.log(`拿掉註解：${(before / 1048576).toFixed(1)}MB → ${(after / 1048576).toFixed(1)}MB`);
+}
+
 // Only API requests invoke Pages Functions. HTML, scripts, models and video
 // stay on Cloudflare's static asset path and do not use the Workers quota.
 fs.writeFileSync(

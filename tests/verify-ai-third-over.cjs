@@ -7,7 +7,7 @@ class V { constructor(x, y, z) { Object.assign(this, { x, y, z }); } clone() { r
 const R = 0.105, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function rescue({ n, x, B, netH = 2.43, g = 0, side = 1, err = 1.2 }) {
   let shot = null, whiff = false; const a = { id: 'a1', team: 0, x: x * side, y: 0, z: 0 }, ball = { m: { position: new V(B.x * side, B.y, B.z) } }, bl = { ...B, x: B.x * side, vx: B.vx * side };
-  const ctx = { Math, performance: { now: () => 0 }, aiSmall: () => false, setArcT: (t) => t, aiPay: () => {}, aiPanBusy: () => false, vmAiOwnSide: () => true, aiLv: () => ({ setErr: err, passErr: err, speed: 1 }), aiDiveWait: (a2, B2, go) => go(),
+  const ctx = { Math, performance: { now: () => 0 }, aiSmall: () => false, vmSetRush: () => 0, setArcT: (t) => t, aiPay: () => {}, aiPanBusy: () => false, vmAiOwnSide: () => true, aiLv: () => ({ setErr: err, passErr: err, speed: 1 }), aiDiveWait: (a2, B2, go) => go(),
     G: { VM: { t: 0, touch: { team: 0, n: n - 1 }, team: [['a1', 'a2']], ball }, gameRandom: () => 0.95, rkGauss: () => g, clamp, BALL_R: R, NETS: { n: { h: netH } }, state: { net: 'n' }, THREE: { Vector3: V },
       vmPos: () => ({ x: 3, z: 0 }), vmSide: () => side, vmSmallCount: () => 2, vmBallL: () => bl, vmL: (X, Z) => [X, Z], vmW: (X, Z) => [X, Z], vbMarkSet: () => {}, vmOnTouch: () => {},
       vmPredL: (b) => ({ x: b.x + b.vx * 0.15, z: b.z + b.vz * 0.15, t: 0.15 }), vbLaunch: (b, p, v) => { shot = { p, v }; } } };

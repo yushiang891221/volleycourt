@@ -139,6 +139,7 @@ function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET
 /* 記前兩下碰球的位置：判斷攔網攔回去（關燈模式地板亮禁止通行）。
    2026-12-09 使用者：「攔網攔到但沒有出現禁止通行」＝伺服器當裁判時，別人／電腦碰球只放聲音不走 vbImpact，位置沒記到 → 07-net 伺服器碰球事件也呼叫這個 */
 function vbFxTrack(b, kind, x, z, y) {
+  if (typeof ailSetHold === 'function') ailSetHold(b, kind, x, z);   /* 12-25 電腦舉球：球在手上停一下（07-z-ai-look.js） */
   b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
   if (typeof funTouchFx === 'function') funTouchFx(b, kind, b.fxPrev, b.fxCur, y);   /* 關燈模式：舉球路線點陣、防守護盾（07-z-fun-mode.js） */
   if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
@@ -194,6 +195,7 @@ function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停
   FP_HIT.stop = Math.max(FP_HIT.stop, dur + 0.02);   /* 第一人稱揮臂的手也一起定住 */
 }
 // renderScene 畫之前把球換到「顯示的位置」，畫完馬上換回真正位置（判定、連線永遠看真正位置）
+const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * w * (3 - 2 * w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，頭尾都平順（07-z-ai-look.js）
 function hsSwap(on) {
   if (!on) { if (HSTOP.saved) { for (const [m, p] of HSTOP.saved) { m.position.copy(p); m.updateMatrixWorld(); } HSTOP.saved = null; } return; }
   const now = performance.now(); if (HSTOP.lastT) { const d = Math.min(100, now - HSTOP.lastT); HSTOP.ft = HSTOP.ft ? HSTOP.ft * 0.9 + d * 0.1 : d; } HSTOP.lastT = now;
@@ -201,7 +203,7 @@ function hsSwap(on) {
   const saved = [];
   HSTOP.list = HSTOP.list.filter((h) => {
     const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
-    const real = h.b.m.position.clone(), e = u <= h.hold ? 0 : Math.pow((u - h.hold) / h.cu, 2);
+    const real = h.b.m.position.clone(), e = hsBack(h, now);
     saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
   });
   HSTOP.saved = saved.length ? saved : null;
@@ -369,10 +371,10 @@ function vbTrailStep(dt) {
     const b = T.b, p = b.m.position, P = T.pts;
     if (T.live) {
       if (!b.m.parent || !balls.includes(b)) vbTrailEnd(T, 6);
-      else if (HSTOP.list.some((h) => h.b === b)) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
+      else if (HSTOP.list.some((h) => h.b === b && !(h.soft && now - h.t0 > h.hold))) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
       else {
         const last = P[P.length - 1];
-        const hp0 = vbTrailHead(b);
+        const hp0 = vbTrailHead(b), sf = HSTOP.list.find((h) => h.b === b && h.soft); if (sf) hp0.lerpVectors(sf.p, hp0.clone(), hsBack(sf, now));   /* 光圈跟著畫面上的球 */
         if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
         if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
@@ -418,7 +420,7 @@ function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
 }
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
   fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
@@ -1126,8 +1128,9 @@ function vbSpikeSoon() {   // 揮臂那一刻：照球現在飛的路線，1.2 �
 //   一層黃色 Anton 斜體、沒有外框和底；時速從 0 跳上去，下一行只寫「3.42 m」，1.7 秒往上淡掉
 //   「擊球瞬間從球手旁邊那個位置瞬間往右橫移出現」→ 字的左邊貼在球旁邊，0.2 秒往右滑出來（第二行晚 0.04 秒）
 //   整場最快、最高照舊記在 MREC.spk（結算畫面用）
+//   12-25 使用者「手機做動作出來之後還是沒有跳黃字」：手機的球場畫面（.phone-walk .stage）在第 50 層，黃字以前在第 31 層，一直被球場蓋在後面 → 51（跟碰球第幾下 .vm-tn 一樣）
 const SPK_POP_CSS = `
-.spk-pop{position:fixed;z-index:31;pointer-events:none;transform:translate(0,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:left;white-space:nowrap;animation:spkPop 1.7s linear forwards}
+.spk-pop{position:fixed;z-index:51;pointer-events:none;transform:translate(0,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:left;white-space:nowrap;animation:spkPop 1.7s linear forwards}
 .spk-pop .sp-in{display:block;transform:skewX(-12deg)}
 .spk-pop .sp-row{display:block;animation:spkSlide .2s cubic-bezier(.15,.85,.3,1) both}
 .spk-pop .sp-row+.sp-row{font-size:.6em;margin-top:.06em;animation-delay:.04s}
@@ -2392,8 +2395,8 @@ function sqFromMotion(o, x, z, y, dt) {
 // WEB-023：別人負責的球在我這邊先落地 → 停在落點等他回報（收到就照回報走；0.5 秒沒回報就照我這邊的結果彈起來）。回傳 true＝這一格還在等
 function ballWaitFloor(b) {
   if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-    if (BALL_OPEN.sand) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
-    else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
+    if (BALL_OPEN.sand && !BALL_OPEN.wet) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
+    else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; if (BALL_OPEN.wet) b.v.set(v0.x * 0.25, wetBounce(-v0.y), v0.z * 0.25); else b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
     b.waitFloor = null; return false;
   }
   return true;

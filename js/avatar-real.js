@@ -8,7 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
-import { fastTree, lazyRotation } from './fast-tree.js';
+import { fastTree, lazyRotation, liteTop } from './fast-tree.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
@@ -452,7 +452,7 @@ const HANDS = {
   fist: { curl: [1.45, 1.65, 1.0], spread: -0.04, thumb: [0.55, 0.7], tspread: -0.5 },   // 握緊的拳頭（12-23 揮拳）
   grip: { curl: [1.25, 1.35, 0.8], spread: -0.04, thumb: [0.3, 0.3], tspread: 0 },   // 握拳握住東西（道具模式的平底鍋柄）
 };
-const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
+const FB_LIST = {}, FINGER_BONES = s => FB_LIST[s] || (FB_LIST[s] = Object.freeze([...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)]));   // 12-25 省計算：名單只做一次（以前每人每張重做兩次、30 個字串）
 function poseHand(B, s, P) {
   const h = wpos(B['hand_' + s]), fd = wpos(B['middle_01_' + s]).sub(h).normalize(), across = wpos(B['index_01_' + s]).sub(wpos(B['pinky_01_' + s])).normalize();
   const n = new THREE.Vector3().crossVectors(fd, across).normalize(); if (n.dot(wpos(B['thumb_02_' + s]).sub(h)) < 0) n.negate();
@@ -1603,12 +1603,13 @@ export function shareSkeletons(root) {
   });
   return L.length;
 }
+const LATE_BONE = /^(index|ring|pinky|thumb)_|^middle_0[23]_/;   // 12-25 省計算：手指擺姿勢途中不用一直重算位置（要畫才算；中途有人讀，rfGWP 會先把那根手指算好）。中指第一節留著：特效、手上的球直接讀
 export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯示前先把材質、貼圖準備好（setRealPace 給的 prep）
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; shareSkeletons(root); let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
   const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
-  fastTree(root); for (const b of skel.bones) lazyRotation(b);   // 12-24 省計算：位置只重算有變的骨頭；角度（rotation）有人讀才換算。加零件、換零件會自己跟上（js/fast-tree.js）
+  fastTree(root); for (const b of skel.bones) { lazyRotation(b); if (LATE_BONE.test(b.name)) b._treeLate = true; }   // 12-24 省計算：位置只重算有變的骨頭；角度（rotation）有人讀才換算。加零件、換零件會自己跟上（js/fast-tree.js）
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   const top = L.top;
   wearCut(T, parts, L.top);
@@ -1953,12 +1954,14 @@ function rfChk(o) {
   C.n++; if (d > 1e-5) { C.bad++; C.max = Math.max(C.max, d); const s = new Error().stack.split('\n').slice(3, 7).map(x => x.trim().replace(/\(http[^)]*\/js\//, '(').replace(/^at /, '')).join(' < ') + ' [' + o.name + ']'; C.at[s] = Math.max(C.at[s] || 0, d); }
 }
 //   自己那一節照舊重算（骨頭剛轉回原位還沒 update 就讀，例如攔網聳肩轉回來），只是不往上重算祖先
-function rfGWP(t) { this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); return t.setFromMatrixPosition(this.matrixWorld); }
-function rfGWQ(t) { this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); this.matrixWorld.decompose(RF_V, t, RF_S); return t; }
+function rfUp(o) { if (o._treeLate) rfUp(o.parent); o.updateWorldMatrix(false, false); }   // 手指：從手掌一節一節算下來
+function rfGWP(t) { if (this._treeLate) rfUp(this.parent); this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); return t.setFromMatrixPosition(this.matrixWorld); }
+function rfGWQ(t) { if (this._treeLate) rfUp(this.parent); this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); this.matrixWorld.decompose(RF_V, t, RF_S); return t; }
 export function driveReal(av, dt) {
   if (!RF.on) return driveReal0(av, dt);
   O3P.getWorldPosition = rfGWP; O3P.getWorldQuaternion = rfGWQ;
-  try { driveReal0(av, dt); } finally { O3P.getWorldPosition = GWP0; O3P.getWorldQuaternion = GWQ0; }
+  liteTop(av.real && av.real.root);
+  try { driveReal0(av, dt); } finally { liteTop(null); O3P.getWorldPosition = GWP0; O3P.getWorldQuaternion = GWQ0; }
 }
 function driveReal0(av, dt) {
   const R = av.real; if (!R || R.dead) return;
@@ -1969,7 +1972,7 @@ function driveReal0(av, dt) {
   // 12-17 效能：真人骨架（root）等一下整個重設、重擺，這裡只更新 av.g 自己和公仔骨架；第 1 步每根骨頭只算自己那一節（S1），
   //   擺完第 2 步 root 一定整個重新 update → 最後每根骨頭的矩陣跟以前逐位元相同。RF.on＝false（?realslow）照舊
   const S1 = RF.on && root.parent === g ? new Set([root]) : null;   // root 不是直接掛在 av.g 底下（不會發生）就照舊
-  if (S1) { g.updateWorldMatrix(false, false); for (const c of g.children) if (c !== root) c.updateMatrixWorld(true); root.updateMatrix(); root.matrixWorld.multiplyMatrices(g.matrixWorld, root.matrix); }
+  if (S1) { if (g.treeLite) g.treeLite(); else { g.updateWorldMatrix(false, false); for (const c of g.children) if (c !== root) c.updateMatrixWorld(true); } root.updateMatrix(); root.matrixWorld.multiplyMatrices(g.matrixWorld, root.matrix); }
   else g.updateMatrixWorld(true);
   const gq = g.getWorldQuaternion(new THREE.Quaternion()), gp = g.getWorldPosition(new THREE.Vector3()), up = V(0, 1, 0);
   // 1. 骨頭方向：公仔關節的世界方向 × 校正
@@ -2439,7 +2442,7 @@ function clothStep(R, dt) {
   const L = lag.length(); if (L > 1e-6) lag.multiplyScalar(CLOTH.max * Math.tanh(L / CLOTH.max) / L);
   let lift = 0; for (const s of ['l', 'r']) lift += Math.max(0, wpos(B['lowerarm_' + s]).sub(wpos(B['upperarm_' + s])).normalize().y);
   lag.y += 0.0075 * lift;
-  R.jU.uSway.value.copy(lag.applyMatrix3(new THREE.Matrix3().setFromMatrix4(o.matrixWorld).invert()));
+  R.jU.uSway.value.copy(lag.applyMatrix3(new THREE.Matrix3().setFromMatrix4((o.updateWorldMatrix(false, false), o.matrixWorld)).invert()));
 }
 function neckStep(R, dt) {
   const S = R.neck; if (!S || dt <= 0) return;
