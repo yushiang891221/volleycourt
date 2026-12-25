@@ -7,6 +7,7 @@ const { spawn, spawnSync } = require('node:child_process'), fs = require('node:f
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
+  'verify-set-only-set',   // 12-26 扣、吊、攔、發都不能被當成舉球（扣完兩手又一起舉高那次，當時沒有一支檢查會看）
   'verify-sand-fade',   // 12-26 沙灘腳印慢慢變平只算踩過的那一段，結果跟整條都算一樣
   'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）
   'verify-far-merge',   // 12-25 遠處的人身體、短褲、鞋、護具併成一筆畫：跟原本幾件的三角形、顏色、貼圖一樣

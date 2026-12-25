@@ -991,7 +991,8 @@ function realSetAim(av) {
   if (av._spk && now - av._spk.hit >= 0 && now - av._spk.hit < 600) { A.hit = -1e9; return A; }   // 剛扣完球：同一下不算舉球
   const h = av._sh; if (h && av._reachB && pn - h.t0 < (h.hold || 70)) { A.p.copy(av._reachB); A.t = 0; A.on = true; A.at = now; A.hit = -1e9; A.hs = h; A.m = h.b.m; return A; }
   if (A.hs) { A.hit = now; A.lk = A.m && A.m.userData.lock; A.hs = null; }
-  else for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || (av._tk ? av._tk !== 'set' : L.kind !== 'set')) continue;   /* 正在扣球、攔網的人碰到球不算舉球（球速不到 12 時會被猜成舉球 → 扣完兩手又舉高） */ A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
+  else for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || L === A.no || pn - L.t0 > 150) continue; if (av._tk && av._tk !== 'set') A.no = L;   /* 這一下是扣、攔、發：之後姿勢放掉了也不能改算舉球 */
+    if ((av._tk ? av._tk !== 'set' : L.kind !== 'set')) continue;   /* 正在扣球、攔網的人碰到球不算舉球（球速不到 12 時會被猜成舉球 → 扣完兩手又舉高） */ A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
   if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 4 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.08) { if (v && v.lengthSq() > 4 && v.y > 0) A.out.copy(v).normalize(); else A.out.set(0, 1, 0); } return A; }
   if (av._tk === 'set') A.tk = now; else if (av._tk || now - (A.tk || -1e9) > 130) return A;
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.2, 4); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; } } return sndStay(A, now); }
