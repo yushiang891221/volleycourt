@@ -130,7 +130,17 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     }
     await page(true); await ev(`mk({teamsN:16,done:4,c:{status:'playing',format:'gko'}});await openC();q('[data-side="games"]').click();await tick();return 1`);
     const p1 = await ev(`return tx('.cg-list')`); await ev(`q('.cup-pg button:last-child').click();return 1`); assert.notEqual(await ev(`return tx('.cg-list')`), p1, '翻頁換下一批'); await ev(`CUPS[0].ver++;q('[data-side="games"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-pg')`), /2／/, '重畫停在原本那一頁');
-    ok('一場的頁面不用捲，場次可以翻頁');
+    ok('一場的頁面不用捲，時間表可以翻頁');
+    // 9. 12-25 使用者「看不懂這頁」：時間表一輪一排（輪名在左、場次在右），沒有問號、寫得出這隊從哪來，字不會被切
+    for (const phone of [true, false]) {
+      await page(phone);
+      for (const [nm, o, want] of [['4', '{inMin:600,teamsN:4,c:{me:null,max_teams:4}}', /^準決賽 第 1 場 .*開打 抽籤後決定 第 2 場 .*決賽 .*準決賽贏的兩隊$/], ['8', '{inMin:600,teamsN:8,c:{me:null,third:true}}', /^預賽 .*準決賽 .*預賽第 1、2 場贏的隊/], ['16', '{teamsN:16,done:5,play:1,c:{status:"playing"}}', /贏家/], ['play', '{teamsN:8,done:3,play:1,c:{status:"playing",third:true}}', /對 預賽第 4 場贏家/], ['rr', '{teamsN:5,done:3,play:1,c:{status:"playing",format:"rr"}}', /^循環賽 第/], ['gko', '{teamsN:8,done:4,c:{status:"playing",format:"gko"}}', /^分組賽 第 2 輪 第 1 組/]]) {
+        await ev(`mk(${o});await openC();q('[data-side="games"]').click();await tick();return 1`); await shot(`t${phone ? 'p' : 'd'}-${nm}`);
+        const m = await ev(`const R=[...document.querySelectorAll('.cg-r')].filter(x=>!x.hidden);return [tx('.cg-list'),R.filter(r=>{const h=r.querySelector('h5').getBoundingClientRect(),d=r.lastElementChild.getBoundingClientRect();return h.right>d.left+1||h.bottom<d.top;}).length,[...document.querySelectorAll('.cg-r:not([hidden]) :is(.unk,h5,.cg-t)')].filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.innerText)]`);
+        assert.match(m[0], want, nm); assert.doesNotMatch(m[0], /？/, '沒有問號'); assert.equal(m[1], 0, '輪名跟那一輪在同一排'); assert.deepEqual(m[2], [], `${phone ? '手機' : '電腦'} ${nm} 字被切`);
+      }
+    }
+    ok('時間表一輪一排、看得懂誰從哪來');
     assert.deepEqual(errs, [], '網頁沒有錯誤'); code = 0; console.log('PASS 盃賽彈性安排畫面');
   } catch (e) { console.error(e); } finally { kill(ch); web.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 還在寫 */ } process.exit(code); }
 })();
