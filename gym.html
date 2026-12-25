@@ -4493,7 +4493,7 @@ function arenaNyTick(dt) {
 }
 // ---------------------------------------------------------------- 大型體育館（2026-12-14 使用者：「把現在的室內球館改成那種大型體育館裏面，四周是暗的球場是亮的，四周有 1、2F 觀眾席」「牆壁也拿掉像沙灘一樣」）
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
-// 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
+// 省效能：看台、觀眾、屋頂都不吃場上的燈；看台和觀眾是一張算好的圖（12-25，03-z-map-far.js），整個場景十幾次繪製。
 const ARENA = { mat: null, mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
 const ARENA_X = 22, ARENA_Z = 17, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 13 m、邊線外 12.5 m（2026-12-14 使用者：原本 10 m「再遠一點」→ 17 m「太遠了，回來一點點」→ 14.5／14 m；12-18「觀眾席可以離球場再近一點點嗎 一點點就好」→ 各近 1.5 m）
 const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);   // 掛牆上的、走道上的擺設收起來；計分板、長椅、球車留著
@@ -4529,20 +4529,18 @@ function arenaPath() {
   out.push({ ...out[0] });
   return out;
 }
-// 離球場越遠、越高越暗；靠近球場的前幾排被場上的光照到
-function arenaLit(off, y) { return 0.006 + 0.034 * Math.exp(-off / 3) + 0.005 * Math.exp(-Math.max(0, y - 6) / 4); }   // 2026-12-14 使用者：「觀眾席不夠暗」（原本約 3 倍亮）
 // 沿著路線拉出一條帶子：(off0,y0)→(off1,y1)。收集到 B＝{p,c,u,i}
 function arenaBand(B, path, o0, y0, o1, y1, col, o = {}) {
-  let s = 0, base = -1;
+  let s = 0, base = -1; const lit = o.lit ?? 1;
   for (let i = 0; i < path.length; i++) {
-    const a = path[i], q = path[i - 1], skip = i && (o.only === 'aisle' ? !q.aisle : o.only === 'seat' ? q.aisle : false);
+    const a = path[i], q = path[i - 1];
     const mid = (o0 + o1) / 2, X = (p, d) => p.x + p.nx * d, Z = (p, d) => p.z + p.nz * d;
     if (i) s += Math.hypot(X(a, mid) - X(q, mid), Z(a, mid) - Z(q, mid));
-    const n = B.p.length / 3, l0 = (o.lit ?? 1) * (o.flat ? 1 : arenaLit(o0, y0)), l1 = (o.lit ?? 1) * (o.flat ? 1 : arenaLit(o1, y1));
+    const n = B.p.length / 3;
     B.p.push(X(a, o0), y0, Z(a, o0), X(a, o1), y1, Z(a, o1));
-    B.c.push(col.r * l0, col.g * l0, col.b * l0, col.r * l1, col.g * l1, col.b * l1);
-    const u = (s + (o.shift || 0)) / (o.tile || 1); B.u.push(u, o.v0 ?? 0, u, o.v1 ?? 1);
-    if (i && !skip) B.i.push(base, base + 1, n, n, base + 1, n + 1);
+    for (let k = 0; k < 2; k++) B.c.push(col.r * lit, col.g * lit, col.b * lit);
+    const u = s / (o.tile || 1); B.u.push(u, o.v0 ?? 0, u, o.v1 ?? 1);
+    if (i) B.i.push(base, base + 1, n, n, base + 1, n + 1);
     base = n;
   }
   return s;
@@ -4553,39 +4551,6 @@ function arenaMesh(B, mat) {
   const m = new THREE.Mesh(g, mat); m.raycast = () => {}; return m;
 }
 const arenaBuf = () => ({ p: [], c: [], u: [], i: [] });
-// 觀眾貼圖：一張 4 排、每排 19 個座位（10.56 m × 1.32 m）；有人、有空位、有人舉手、有人拿加油棒
-const ARENA_TILE = 10.56, ARENA_ROWH = 1.32;
-function arenaCrowdTex(seat = () => ['#1B3A78', '#2450A0', '#16305F']) {   // seat＝這個座位的椅背、椅面內側、椅墊顏色（沙灘看台用自己的顏色，人一模一樣）
-  const W = MAP_LITE ? 1024 : 2048, H = W / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), r = rnd32(77), M = W / ARENA_TILE;
-  const SKIN = ['#E9BE9A', '#D9A67E', '#C58E66', '#F0CBAA', '#8F5E40'], HAIR = ['#17120F', '#231A15', '#3A281C', '#0F0E10', '#5A3B24'];
-  const SHIRT = ['#C9532F', '#C9532F', '#2C9C90', '#2C9C90', '#DEDBD3', '#B4B9C2', '#2B3550', '#15181F', '#D9AC45', '#6C7688', '#8A3C3C', '#3D5684', '#20242E', '#4A5163'];
-  const pick = (a) => a[Math.floor(r() * a.length)];
-  for (let row = 0; row < 4; row++) for (let s = 0; s < 19; s++) {
-    c.save(); c.translate((s + 0.5) * (ARENA_TILE / 19) * M, (row + 1) * (H / 4)); c.scale(M, -M);   // 這個座位：原點＝地板中間，單位公尺、往上是正
-    const rr = (x, y, w, h, q, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x - w / 2, y, w, h, q); c.fill(); };
-    const el = (x, y, a, b, col, rot = 0) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, rot, 0, 7); c.fill(); };
-    const sc = seat(row, s); rr(0, 0.4, 0.47, 0.5, 0.06, sc[0]); rr(0, 0.44, 0.39, 0.4, 0.05, sc[1]); rr(0, 0.34, 0.46, 0.1, 0.03, sc[2]); rr(0, 0, 0.06, 0.36, 0.01, '#11151D');
-    if (r() < 0.86) {
-      const k = 0.92 + r() * 0.14, sk = pick(SKIN), hr = pick(HAIR), sh = pick(SHIRT), pant = pick(['#1D2433', '#2A2E38', '#12151C', '#4A5268']), lean = (r() - 0.5) * 0.06, act = r(), fem = r() < 0.45;
-      c.scale(k, k);
-      for (const q of [-1, 1]) { rr(q * 0.1, 0.06, 0.12, 0.42, 0.05, pant); el(q * 0.1, 0.05, 0.065, 0.045, '#E6E2DA'); el(q * 0.095, 0.47, 0.085, 0.07, pant); }   // 小腿、鞋、膝蓋
-      if (fem) el(lean, 1.05, 0.125, 0.19, hr);
-      c.fillStyle = sh; c.beginPath(); c.moveTo(-0.15, 0.46); c.lineTo(0.15, 0.46); c.quadraticCurveTo(0.2 + lean, 0.8, 0.205 + lean, 0.88); c.quadraticCurveTo(0.17 + lean, 0.955, 0.05 + lean, 0.97); c.lineTo(-0.05 + lean, 0.97); c.quadraticCurveTo(-0.17 + lean, 0.955, -0.205 + lean, 0.88); c.quadraticCurveTo(-0.2 + lean, 0.8, -0.15, 0.46); c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(0, 0.5, 0.17, 0.13, 0, 0, 7); c.fill();   // 肚子、腿上的暗處
-      c.lineWidth = 0.075; c.lineCap = 'round';
-      for (const q of [-1, 1]) {
-        const up = act < 0.14 || (act < 0.24 && q > 0); c.strokeStyle = sh; c.beginPath(); c.moveTo(q * 0.185 + lean, 0.87);
-        if (up) { c.lineTo(q * 0.27, 1.02); c.stroke(); c.strokeStyle = sk; c.lineWidth = 0.055; c.beginPath(); c.moveTo(q * 0.27, 1.02); c.lineTo(q * 0.2, 1.2); c.stroke(); if (act < 0.09) { c.strokeStyle = q > 0 ? '#FFC53A' : '#E4532B'; c.lineWidth = 0.06; c.beginPath(); c.moveTo(q * 0.2, 1.17); c.lineTo(q * 0.06, 1.27); c.stroke(); } c.lineWidth = 0.075; }
-        else { c.lineTo(q * 0.24, 0.66); c.stroke(); c.strokeStyle = sk; c.lineWidth = 0.055; c.beginPath(); c.moveTo(q * 0.235, 0.64); c.lineTo(q * 0.06, 0.55); c.stroke(); c.lineWidth = 0.075; }
-      }
-      rr(lean, 0.93, 0.085, 0.09, 0.02, sk); el(lean, 1.09, 0.083, 0.108, sk);
-      c.fillStyle = hr; c.beginPath(); c.ellipse(lean, 1.125, 0.095, 0.092, 0, 0, Math.PI); c.fill(); if (r() < 0.2) rr(lean, 1.125, 0.2, 0.035, 0.015, pick(['#E4532B', '#17B3A3', '#F3F0E8', '#15181F']));   // 頭髮、帽子
-      c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); c.ellipse(lean + 0.045, 1.07, 0.04, 0.09, 0, 0, 7); c.fill();
-    }
-    c.restore();
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;
-}
 // 場邊 LED 擋板、二樓前緣的燈帶
 function arenaLedTex(h, big) {
   if (ARENA_NY_ON) return arenaNyLed(h, big);   // 過年換裝（03-z-map-arena-ny.js）
@@ -4636,68 +4601,19 @@ function arenaFloor() {
   mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (1.0 - smoothstep(0.55, 0.98, vColor.r)) * (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
   mat.customProgramCacheKey = () => 'arenaMat'; m.renderOrder = -10;   // 透明物件裡最先畫，腳下的圈圈、影子才不會被蓋掉
   const L = arenaBuf(), path = arenaPath(), hi = new THREE.Color('#FFFFFF');
-  for (const [y0, y1, a] of [[0, -0.5, 0.62], [-0.5, -1.02, 0.4]]) arenaBand(L, path, 0, y0, 0, y1, hi, { flat: true, tile: 24, lit: a, v0: -y0 / 1.02, v1: -y1 / 1.02 });
+  for (const [y0, y1, a] of [[0, -0.5, 0.62], [-0.5, -1.02, 0.4]]) arenaBand(L, path, 0, y0, 0, y1, hi, { tile: 24, lit: a, v0: -y0 / 1.02, v1: -y1 / 1.02 });
   ARENA.mirror = arenaMesh(L, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(ARENA.mirror);
   return g;
 }
-// 前幾排立體觀眾：沿著繞場路線、不是走道的地方每 0.556 m 一個座位（跟貼圖一樣寬），人和椅子都用一次畫很多個的做法
-//   觀眾席本來就壓暗（使用者「觀眾席不夠暗」）：人和椅子的材質整體調暗，跟後面的貼圖接得上；不投影子
-const ARENA_CROWD_DIM = 0.2;
-function arenaFrontCrowd(path, rows) {
-  const spots = [], seatM = [], W = ARENA_TILE / 19;
-  for (const [d, y, front] of rows) {
-    let run = [];
-    const flush = () => {
-      if (run.length < 2) { run = []; return; }
-      const P = run.map((p) => [p.x + p.nx * d, p.z + p.nz * d, p.nx, p.nz]), L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-      const n = Math.floor(L[L.length - 1] / W), pad = (L[L.length - 1] - n * W) / 2;
-      for (let k = 0, j = 1; k < n; k++) {
-        const t = pad + (k + 0.5) * W; while (j < P.length - 1 && L[j] < t) j++;
-        const f = (t - L[j - 1]) / (L[j] - L[j - 1] || 1), q = P[j - 1], b = P[j], nx = q[2] + (b[2] - q[2]) * f, nz = q[3] + (b[3] - q[3]) * f;
-        const x = q[0] + (b[0] - q[0]) * f, z = q[1] + (b[1] - q[1]) * f, ry = Math.atan2(nx, nz);
-        spots.push([x, y, z, ry, front]); seatM.push(mapM4(x, y, z, ry));
-      }
-      run = [];
-    };
-    for (let i = 0; i < path.length; i++) { const a = path[i]; if (i && path[i - 1].aisle) flush(); run.push(a); if (a.aisle) { flush(); run.push(a); } }
-    flush();
-  }
-  if (!spots.length) return [];
-  const out = fanCrowd(spots, 3, true);   // 室內：長褲、不戴草帽
-  const parts = [mapCol(new THREE.BoxGeometry(0.42, 0.08, 0.34), '#16305F', mapM4(0, 0.39, 0.02)), mapCol(new THREE.BoxGeometry(0.42, 0.42, 0.04), '#1B3A78', mapM4(0, 0.66, 0.19)), mapCol(new THREE.BoxGeometry(0.05, 0.36, 0.05), '#11151D', mapM4(0, 0.18, 0.05))];
-  const seats = new THREE.InstancedMesh(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), seatM.length);
-  seatM.forEach((m, i) => seats.setMatrixAt(i, m)); seats.raycast = () => {}; seats.computeBoundingSphere(); out.push(seats);
-  for (const m of out) { m.castShadow = false; m.receiveShadow = false; m.material.color.setScalar(ARENA_CROWD_DIM); }
-  return out;
-}
+// 看台、觀眾、後牆：12-25 改成一張算好的圖貼在簡單的外形上（mapFarStands，03-z-map-far.js；使用者看過樣子「可以，放進去」）。
+//   以前是 22 排階梯＋觀眾貼圖＋前 2 排立體的人，光看台就 20 萬個三角形。場邊看板、二樓燈帶會換圖（過年）、會跑，還是真的
 function arenaStands() {
-  const path = arenaPath(), S = arenaBuf(), C = arenaBuf(), L = arenaBuf(), rb = arenaBuf(), st = arenaBuf(), K = (h) => new THREE.Color(h), con = K('#8A93A6'), conD = K('#5D6679'), white = K('#FFFFFF'), r = rnd32(9);
-  arenaBand(L, path, 0, 0.02, 0, 1.02, white, { flat: true, tile: 24, lit: 0.36 });                         // 場邊 LED 擋板
-  arenaBand(S, path, 0, 1.02, 0.45, 1.02, con); arenaBand(S, path, 0.45, 1.02, 0.45, 0.9, conD);
-  const NF = MAP_LITE ? 0 : 2, rows3d = [];   // 12-22 使用者「前幾排改立體」：一樓最前面 2 排換成立體的人＋椅子，後面維持貼圖；手機維持貼圖（一圈 680 人，手機太重）
-  const tier = (o0, y0, n, dep, rise, first = false) => {
-    for (let k = 0; k < n; k++) {
-      const a = o0 + dep * k, y = y0 + rise * k, e = k % 4;
-      arenaBand(S, path, a, y, a + dep, y, con); arenaBand(S, path, a + dep, y, a + dep, y + rise, conD);
-      if (first && k < NF) { rows3d.push([a + 0.6, y, k === 0]); continue; }
-      arenaBand(C, path, a + 0.42, y, a + 0.42, y + ARENA_ROWH, white, { only: 'seat', tile: ARENA_TILE, shift: r() * ARENA_TILE, v0: 1 - (e + 1) / 4 + 0.002, v1: 1 - e / 4 - 0.002, lit: 1.25 });
-      arenaBand(st, path, a + dep - 0.01, y + 0.04, a + dep - 0.01, y + 0.075, K('#FFD9A0'), { only: 'aisle', flat: true, lit: 0.5 });   // 樓梯邊的小燈
-      arenaBand(S, path, a + dep * 0.5, y + rise * 0.5, a + dep, y + rise * 0.5, con, { only: 'aisle', lit: 1.5 }); arenaBand(S, path, a + dep * 0.5, y, a + dep * 0.5, y + rise * 0.5, conD, { only: 'aisle', lit: 1.3 });
-    }
-    return [o0 + dep * n, y0 + rise * n];
-  };
-  const [o1, y1] = tier(0.5, 0.9, 10, 0.85, 0.42, true);                                                           // 一樓 10 排
-  arenaBand(S, path, o1, y1, o1, 6.1, conD);                                                                 // 一樓後面的牆
-  const oF = o1 - 0.9;
-  arenaBand(S, path, o1, 6.1, oF, 6.1, conD, { lit: 0.6 });                                                  // 二樓樓板底
-  arenaBand(rb, path, oF, 6.1, oF, 6.95, white, { flat: true, tile: 20, lit: 0.4 });                        // 二樓前緣燈帶
-  arenaBand(S, path, oF, 6.95, oF + 0.12, 6.95, con); arenaBand(S, path, oF + 0.12, 6.95, oF + 0.12, 6.6, conD);
-  const [o2, y2] = tier(oF + 0.15, 6.6, 12, 0.85, 0.56);                                                     // 二樓 12 排（比較陡）
-  arenaBand(S, path, o2, y2, o2, 20, K('#39404F')); arenaBand(S, path, o2, 20, 0, 20.5, K('#2A303C'), { lit: 0.5 });
-  const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
+  const path = arenaPath(), L = arenaBuf(), rb = arenaBuf(), white = new THREE.Color('#FFFFFF');
+  arenaBand(L, path, 0, 0.02, 0, 1.02, white, { tile: 24, lit: 0.36 });      // 場邊 LED 擋板
+  arenaBand(rb, path, 8.1, 6.1, 8.1, 6.95, white, { tile: 20, lit: 0.4 });   // 二樓前緣燈帶
+  const V = (o) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
   ARENA.ribbon = arenaLedTex(80, false); const led = arenaLedTex(128, true); if (ARENA.mirror) { ARENA.mirror.material.map = canvasTex(512, 32, (c, W, H) => { c.filter = 'blur(2px)'; c.drawImage(led.image, 0, 0, W, H); }); ARENA.mirror = null; }   // 倒影糊一點，像地墊反光不像鏡子
-  const front = arenaFrontCrowd(path, rows3d); if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
-  g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: led })), arenaMesh(rb, V({ map: ARENA.ribbon })), arenaMesh(st, V()));
+  g.add(mapFarStands(path), arenaMesh(L, V({ map: led })), arenaMesh(rb, V({ map: ARENA.ribbon })));
   return g;
 }
 // 屋頂鋼架、成排的燈、吊著的大記分板
@@ -4773,53 +4689,7 @@ function arenaAfterBuild() {
   }
 }
 // ---------------------------------------------------------------- 沙灘的觀眾（2026-12-15 使用者：「在觀賽台上的，還有一點點站在靠海那側沙灘上的人，這邊一點點就好不然會擋到海的風景」）
-// 12-22 沙灘、雪地看台整個拆掉（使用者「室外的拿掉」）；以前：使用者「不要，我只想要跟體育館的一樣，觀眾是不會動的」→ 同一張觀眾貼圖（arenaCrowdTex），一排一片、不會動；只有椅子換成沙灘看台的顏色
-// 靠海那側 5 個立體的人也不會動，併進沙灘擺設那一件裡；都在 |x| 9 公尺以外：從球場中間、從看台往海看都不會擋到
-// 12-22 使用者「把場邊觀眾都做成逼真版的 不要只是紙板而已（然後不要影響效能 不增加負擔）」：
-//   看台上換成立體、坐著的人（跟靠海那幾個人同一套做法），不會動（使用者以前說觀眾不要動）
-//   省效能的做法：只做 8 種姿勢（男女 × 手放腿上／拍手／一手舉高／兩手舉高），同一種姿勢的人一次畫（InstancedMesh）＝整個看台 8 個畫圖指令；
-//   每個人自己的膚色、頭髮、上衣、褲子顏色由顯示卡換（aPart 記這個點是哪一塊），身高、轉向也每個人不一樣；
-//   每個人約 400 面：看不到的地方不做（脖子、屁股、眼睛；後排的小腿和鞋子被前一排椅背擋住，只有第一排另外畫一件）
-//   以前那張 2048 的觀眾貼圖不用了（省記憶體）；手機的人面數更少（零件段數 5）
-const FAN_PARTS = { '#FE0001': 1, '#FE0002': 2, '#FE0003': 3, '#FE0004': 4, '#FE0005': 5 };
-function fanCrowdMat() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; attribute vec3 iSkin; attribute vec3 iHair; attribute vec3 iTop; attribute vec3 iLow; attribute vec3 iHat;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb = aPart < 0.5 ? vColor.rgb : aPart < 1.5 ? iSkin : aPart < 2.5 ? iHair : aPart < 3.5 ? iTop : aPart < 4.5 ? iLow : iHat;');
-  };
-  m.customProgramCacheKey = () => 'fanCrowd'; return m;
-}
-function fanCrowd(spots, seg = MAP_LITE ? 3 : 4, pants = false, winter = false) {   // spots：座位 [x, 地板 y, z, 面向, 第一排]（現在只有大型體育館前 2 排用；12-22 沙灘、雪地看台拆掉了）
-  const NV = 8, arms = [0, 0, 0, 0, 0, 5, 3, 4], wt = [0.15, 0.15, 0.14, 0.14, 0.12, 0.15, 0.1, 0.05], r = rnd32(131), seats = Array.from({ length: NV }, () => []), pick = (a) => a[Math.floor(r() * a.length)];
-  // 12-22 寫實：衣服顏色收斂一點（深藍、炭灰、酒紅、墨綠、米白、駝色為主，少數亮色），帽子每個人自己的顏色
-  const TOP = winter ? ['#2B3550', '#1F2430', '#3B3F46', '#6B2430', '#2E4A3A', '#D9D2C4', '#8A6A4A', '#4A5468', '#B23A3A', '#1E5A8C', '#E8E3D8', '#5E4636', '#C9A24A', '#7A8088'] : ['#C9532F', '#2C9C90', '#DEDBD3', '#B4B9C2', '#2B3550', '#15181F', '#D9AC45', '#6C7688', '#8A3C3C', '#3D5684', '#F7F3EA', '#EE6A4A', '#1FA597', '#E88FA2'];
-  const HAT = ['#2B3550', '#8C2F3A', '#D9D2C4', '#3B3F46', '#2E5E4E', '#B5162B', '#C9A24A', '#1F2430', '#6E7E8E', '#E8E3D8'];
-  const LOW = winter || pants ? SNOW_LOW : ['#1D2433', '#2A2E38', '#4A5268', '#2B3B5E', '#E9DFC8', '#4C7FA8'];
-  for (const [x, y, z, ry, front] of spots) {
-    if (r() > 0.86) continue;   // 有些位子空著
-    let v = 0; for (let q = r(); v < NV - 1 && (q -= wt[v]) > 0;) v++;   // 七成手放腿上、一成五拍手、一成舉一手、半成舉兩手
-    seats[v].push({ m: mapM4(x + (r() - 0.5) * 0.05, y, z, ry + (r() - 0.5) * 0.2, 0, 0, 0.93 + r() * 0.12), c: [pick(FAN_SKIN), pick(FAN_HAIR), pick(TOP), pick(LOW), pick(HAT)], front });
-  }
-  const mat = fanCrowdMat(), out = [];
-  seats.forEach((list, v) => {
-    if (!list.length) return;
-    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(140 + v * 7), s: 1, sit: true, seg, crowd: true, pants, fem: v % 2 === 1, arm: arms[v], winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
-    const geo = mergeGeometries(parts, false), n = list.length, cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3)), c = new THREE.Color();
-    const im = new THREE.InstancedMesh(geo, mat, n);
-    list.forEach((p, i) => { im.setMatrixAt(i, p.m); p.c.forEach((h, k) => { c.set(h); cols[k].set([c.r, c.g, c.b], i * 3); }); });
-    ['iSkin', 'iHair', 'iTop', 'iLow', 'iHat'].forEach((a, k) => geo.setAttribute(a, new THREE.InstancedBufferAttribute(cols[k], 3)));
-    im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.userData.fans = true; im.computeBoundingSphere(); out.push(im);
-  });
-  { const front = seats.flat().filter((p) => p.front); if (front.length) {   // 第一排的小腿＋鞋子（大家姿勢一樣，一件畫完）
-    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(139), s: 1, sit: true, seg, crowd: true, pants, only: 'shin', winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
-    const geo = mergeGeometries(parts, false), n = front.length, cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3)), c = new THREE.Color(), im = new THREE.InstancedMesh(geo, mat, n);
-    front.forEach((p, i) => { im.setMatrixAt(i, p.m); p.c.forEach((h, k) => { c.set(h); cols[k].set([c.r, c.g, c.b], i * 3); }); });
-    ['iSkin', 'iHair', 'iTop', 'iLow', 'iHat'].forEach((a, k) => geo.setAttribute(a, new THREE.InstancedBufferAttribute(cols[k], 3)));
-    im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.userData.fans = true; im.computeBoundingSphere(); out.push(im);
-  } }
-  return out;
-}
+// 12-22 沙灘、雪地看台拆掉（使用者「室外的拿掉」）；12-25 體育館看台上坐著的人改成算好的圖（03-z-map-far.js）→ 這裡只剩一個一個站著、蹲著的人（雪地場邊、聖誕老公公）
 const FAN_SKIN = ['#F0C7A2', '#E3B088', '#CF9A70', '#B37B52', '#8A5A3B'], FAN_HAIR = ['#1B1512', '#2A1D16', '#4A3020', '#7A5230', '#C79A55'];
 const SNOW_TOP = ['#C21F2B', '#1E7A46', '#F4F1EC', '#27406F', '#E6B33A', '#3E86C8', '#8C2F3A', '#2E5E4E', '#D9D2C4', '#5A3E2B'], SNOW_LOW = ['#1F2430', '#2B3B5E', '#3B3F46', '#4A3A2E', '#1E2A24'];   // 雪地觀眾：羽絨外套、毛衣；深色長褲
 const FAN_TOP = ['#F7F3EA', '#F7F3EA', '#F2B632', '#EE6A4A', '#1FA597', '#3E86C8', '#27406F', '#E88FA2', '#8CC9B4', '#F3D9A6'], FAN_LOW = ['#2B3B5E', '#E9DFC8', '#4C7FA8', '#C9653F', '#3B3F46', '#F4F1EA'];
@@ -4868,6 +4738,50 @@ function fanPerson(list, m, o) {
     add(limb(S, E, W ? 0.055 : 0.04), arm); add(limb(E, H, W ? 0.048 : 0.034), arm); if (!(o.crowd && W)) add(limb(S, S.map((v, i) => v + (E[i] - v) * 0.55), 0.056), top);
     if (W) add(ball(...H, 0.05, 0.055, 0.05, o.crowd ? 4 : seg + 2, o.crowd ? 3 : seg), o.santa ? '#1C1614' : pick(['#C21F2B', '#1E7A46', '#3A2A22', '#F4F1EC']));   // 手套
   }
+}
+// ---------------------------------------------------------------- 遠景圖（2026-12-25 使用者：「雪地 沙灘 體育館 都一樣佔很大的空間要畫很多三角形(很站效能)卻不寫實」「先看能不能讓他們更寫實」「然後再想怎麼壓?」）
+// 跟稻田同一套做法：碰不到的遠景先在 Blender 算好，存成一張繞一圈的圖（站在球場中間看出去），遊戲裡只貼上去；又寫實、又不用畫幾十萬個三角形
+//   雪地 snow＝雪山和樹林（天空那邊是透明的，極光照樣飄在山後面）；沙灘 beach＝石山、拱門、小島、海平線上的雲，beach-sky＝整片天空；體育館 arena＝看台和觀眾
+//   圖正中間＝世界 +x、往右＝+z。圖存的時候除以 4、先倒著調過色（tools/map-art/pack_far.py，跟稻田一樣），畫的時候乘回來，電腦手機顏色一致；手機用一半大的 -s
+//   圖還沒載到先不畫（後面的天空、暗場看得到），不會先黑一片
+const MAP_FAR_SC = 4, MAP_FAR_END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+const MAP_FAR = { snow: { R: 130, y: 2.1, lo: -4.5, hi: 30 }, beach: { R: 540, y: 2.1, lo: -1.5, hi: 31 }, arena: { y: 3, lo: -6, hi: 56 } };   // 半徑、從多高看出去、圖的最低和最高仰角
+function mapFarImg(n, m) {   // m：貼這張圖的東西，圖到了才顯示
+  m.visible = false; m.raycast = () => {};
+  const t = texLoader.load(`assets/img/far/${n}${MAP_LITE ? '-s' : ''}.webp`, () => { m.visible = true; window.wakeRender?.(800); });
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = MAP_LITE ? 4 : 8; m.userData.farTex = t; return t;   // farTex：換場地時一起放掉（mapSwitch）
+}
+const mapFarMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, depthWrite: false, ...o }); m.color.setScalar(MAP_FAR_SC); return m; };
+// 繞一圈的長圖：貼在球面上（最高處離鏡頭跟旁邊一樣遠，不會超出看得到的距離）；fade＝最上緣幾度淡進後面的天空
+function mapFarRing(k, order, fade = 0) {
+  const F = MAP_FAR[k], n = MAP_LITE ? 64 : 96, E = [F.lo]; for (let e = Math.floor(F.lo / 5) * 5 + 5; e < F.hi - fade; e += 5) E.push(e); if (fade) E.push(F.hi - fade); E.push(F.hi);
+  const P = [], U = [], C = [], I = [], W = E.length;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n - 0.5) * Math.PI * 2;
+    E.forEach((e, j) => { const q = e * Math.PI / 180, r = Math.cos(q) * F.R; P.push(Math.cos(a) * r, F.y + Math.sin(q) * F.R, Math.sin(a) * r); U.push(i / n, (e - F.lo) / (F.hi - F.lo)); C.push(1, 1, 1, fade && j === W - 1 ? 0 : 1); if (i && j) { const v = i * W + j; I.push(v - W - 1, v - W, v, v - W - 1, v, v - 1); } });
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); if (fade) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I);
+  const m = new THREE.Mesh(g, mapFarMat({ transparent: true, vertexColors: !!fade })); m.material.map = mapFarImg(k, m); m.renderOrder = order; m.frustumCulled = false; return m;
+}
+// 整片天空（一顆大球，跟長圖同一個中心、一樣遠）：球只做到地平線下一點（0.56），圖也只取到那裡
+function mapFarSky(n, k) {
+  const F = MAP_FAR[k], g = new THREE.SphereGeometry(F.R, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 1 - u.getX(i), 1 - (1 - u.getY(i)) * 0.56);
+  const m = new THREE.Mesh(g, mapFarMat({})); m.material.map = mapFarImg(n, m); m.position.y = F.y; m.renderOrder = -30; m.frustumCulled = false; return m;
+}
+// 體育館看台：一圈簡單的外形（擋板頂 → 一樓斜坡 → 二樓樓板、前緣 → 二樓斜坡 → 後牆 → 屋頂底），每個點照「從球場中間看過去的方向」去圖裡找顏色，
+//   所以走動時前後還是會錯開、有深度，不是一張平平的牆。path＝arenaPath()；燈帶、看板、燈、鋼架、大記分板照舊是真的
+const ARENA_FAR_PR = [[0, 1.02], [0.5, 1.02], [1.0, 1.75], [9.4, 5.6], [11.4, 6.1], [8.2, 6.12], [8.2, 7.55], [8.8, 7.6], [18.4, 13.9], [18.45, 19], [0, 19.2], [-16.9, 19.3]];   // [離擋板多遠, 多高]
+function mapFarStands(path) {
+  const F = MAP_FAR.arena, P = [], I = [], W = ARENA_FAR_PR.length;
+  path.forEach((p, i) => ARENA_FAR_PR.forEach(([d, y], j) => { P.push(p.x + p.nx * d, y, p.z + p.nz * d); if (i && j) { const k = i * W + j; I.push(k - W - 1, k - W, k, k - W - 1, k, k - 1); } }));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: null } },
+    vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
+    fragmentShader: `uniform sampler2D t; varying vec3 w;
+    void main(){ vec3 d = normalize(w - vec3(0.0, ${F.y.toFixed(1)}, 0.0)); vec2 u = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, (asin(d.y) * 57.29578 - (${F.lo.toFixed(1)})) / ${(F.hi - F.lo).toFixed(1)});
+      vec2 gx = dFdx(u), gy = dFdy(u); gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);   // 圖的左右接縫：不修會有一條線
+      gl_FragColor = vec4(textureGrad(t, u, gx, gy).rgb * ${MAP_FAR_SC.toFixed(1)}, 1.0);${MAP_FAR_END}` }));
+  m.material.uniforms.t.value = mapFarImg('arena', m); m.frustumCulled = false; return m;
 }
 // ---------------------------------------------------------------- 水田（2026-12-24 使用者：「像可能都有那種水田…大家在泥巴裡面去打排球」「旁邊可以做像二林水田盃的場景」
 //   「不會穿鞋子在這裡打，腳本來就會陷在水裡面，然後跑起來會有泥水潑起來」「不要水田那個旗子」）
@@ -5190,7 +5104,7 @@ function mapSwitch(kind) {
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();
   if (MAPX.g) {
     scene.remove(MAPX.g);
-    MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
+    MAPX.g.traverse((o) => { o.geometry?.dispose?.(); o.userData.farTex?.dispose(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
     MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; if (SAND.mounds) SAND.mounds.length = 0; SAND.steps.clear(); SAND.dives.clear();
   }
   if (mapSoft(kind) && MAPX.softKind && MAPX.softKind !== kind) mapSoftReset();   // 沙灘↔雪地：地面材質、腳印、天空都不一樣，重做
@@ -5305,19 +5219,8 @@ function mapSkyTex() {
   c.globalCompositeOperation = 'source-over';
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; return t;
 }
-// 棕櫚葉：中間葉脈、兩邊一條一條的細葉（透明裁切）
-function mapLeafTex() {
-  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), r = rnd32(41);
-  c.lineCap = 'round';
-  for (let i = 0; i < 64; i++) {
-    const t = i / 64, y = 8 + t * (H - 16), len = (W / 2 - 4) * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.05)) * (0.85 + r() * 0.15);
-    const g = Math.round(108 + t * 50 + r() * 16), col = `rgb(${Math.round(50 + t * 62 + r() * 12)},${g},${Math.round(34 + t * 8)})`;   // 12-22 灰一點的綠，越到尖端越黃
-    c.strokeStyle = col; c.lineWidth = 3.1 + r() * 0.6;
-    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(W / 2, y); c.quadraticCurveTo(W / 2 + s * len * 0.5, y + 6, W / 2 + s * len, y + 22 + r() * 6); c.stroke(); }
-  }
-  c.strokeStyle = '#8A8A4A'; c.lineWidth = 4; c.beginPath(); c.moveTo(W / 2, 4); c.lineTo(W / 2, H - 4); c.stroke();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+// 沙灘用的圖（assets/img/beach；算圖程式在 tools/map-art）
+const mapBeachImg = (n) => { const t = texLoader.load(`assets/img/beach/${n}.webp`, () => window.wakeRender?.(800)); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
 // 收集零件：全部轉成不共用頂點＋頂點顏色，最後併成一件（少畫幾次）
 function mapCol(geo, color, m) {
@@ -5638,12 +5541,15 @@ vec4 sandAt(vec2 w, vec2 gx, vec2 gy, float tf) {
   // 貼圖用世界座標鋪（大地面、場地細沙兩塊接得起來）：uv 直接算成 x／2.5、z／2.5
   return (MAPX.sandMat = m);
 }
-// 沙地只有一整塊：球場附近每 35 cm 一格（起伏、沙堆才畫得出來），往外越來越疏
+// 沙地、雪地只有一整塊：球場附近每 35 cm 一格（起伏、沙堆才畫得出來），往外越來越疏
+// 12-25 省三角形（一塊 12 萬 → 4 萬）：最密的只留球場和自由區（以前到 24×17 公尺，坑洞、腳印是畫在表面上的、不靠格子），往外疏得快一點；
+//   只做到看得到的地方——雪地 140 公尺外被遠景圖那一圈擋住；沙灘離岸 20 公尺外的海底被水蓋住（水深 0.75 公尺就看不到底）
 function mapBuildGround(sand) {
-  const sn = MAPX.kind === 'snow', st = MAP_LITE ? (sn ? 0.75 : 0.6) : 0.35, gr = MAP_LITE ? (sn ? 1.14 : 1.1) : 1.07, xs = mapSeaAxis(-450, 450, -24, 24, st, gr), zs = sn ? mapSeaAxis(-450, 450, -17, 17, st, gr) : mapSeaAxis(-150, 310, -17, 17, st, gr)   /* 手機格子大一點：腳印、球坑是畫在表面上的，不靠格子密度 */, nx = xs.length, nz = zs.length;
+  const sn = MAPX.kind === 'snow', st = MAP_LITE ? (sn ? 0.75 : 0.6) : 0.35, gr = MAP_LITE ? 1.14 : 1.09, xs = sn ? mapSeaAxis(-140, 140, -14, 14, st, gr) : mapSeaAxis(-108, 48, -14, 14, st, gr), zs = sn ? mapSeaAxis(-140, 140, -9.5, 9.5, st, gr) : mapSeaAxis(-42, 54, -19, 9.5, st, gr)   /* 手機格子大一點：腳印、球坑是畫在表面上的，不靠格子密度 */, nx = xs.length, nz = zs.length;
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), col = new Float32Array(nx * nz * 3), idx = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, x = xs[i], z = zs[j]; pos.set([x, mapGroundY(x, z), z], k * 3); uv.set([x / 2.5, -z / 2.5], k * 2); mapSandColor(x, z, col, k); }
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const sunk = (i, j) => mapShoreD(xs[i], zs[j]) < -20;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { if (!sn && sunk(i, j) && sunk(i + 1, j) && sunk(i, j + 1) && sunk(i + 1, j + 1)) continue; const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.raycast = () => {};
   MAPX.gnd = { xs, zs, nx, nz, pos };
@@ -5677,7 +5583,7 @@ function mapFoamTex() {
   for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, (h[i] - 0.42) * 4)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v * 255; d[i * 4 + 3] = 255; }
   c.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-// 海的格子：靠近球場的地方每 1 m 一格（浪才畫得出形狀），往外越來越疏
+// 海的格子：靠近球場的地方每 1.25 m 一格（浪才畫得出形狀），往外越來越疏（12-25 一片 10.6 萬 → 4 萬多個三角形）
 function mapSeaAxis(lo, hi, a, b, step, grow) {
   const v = []; for (let x = a; x <= b + 1e-6; x += step) v.push(x);
   let d = step, x = a; while (x > lo) { d *= grow; x -= d; v.unshift(Math.max(lo, x)); }
@@ -5712,7 +5618,7 @@ float seaH(vec2 p) {
   return mix(y, lvl, smoothstep(-1.0, 0.5, d));
 }`;
 function mapBuildSea() {
-  const st = MAP_LITE ? 1.7 : 1.0, xs = mapSeaAxis(-700, 700, -60, 75, st, 1.07), zs = mapSeaAxis(-900, 300, -70, 45, st, 1.07), nx = xs.length, nz = zs.length;
+  const st = MAP_LITE ? 1.7 : 1.25, gr = MAP_LITE ? 1.11 : 1.09, xs = mapSeaAxis(-700, 700, -36, 36, st, gr), zs = mapSeaAxis(-900, 300, -45, 35, st, gr), nx = xs.length, nz = zs.length;
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), nor = new Float32Array(nx * nz * 3), idx = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; pos.set([xs[i], MAP_SEA_Y, zs[j]], k * 3); uv.set([xs[i] / 7, -zs[j] / 7], k * 2); nor[k * 3 + 1] = 1; }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -5764,11 +5670,14 @@ function mapBuildSea() {
 function mapPalmGeo(lean, h, pw = 2, seed = 1) {
   const trunk = [], leaves = [], seg = 12, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), r = rnd32(500 + seed), C = new THREE.Color();
   const at = (t) => new THREE.Vector3(lean * Math.pow(t, pw), h * t, 0), rad = (t) => 0.19 - 0.05 * t + 0.13 * Math.pow(1 - t, 7);
-  for (let i = 0; i < seg; i++) {
-    const a = at(i / seg), b = at((i + 1) / seg), len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5), dir = b.clone().sub(a).normalize();
-    const geo = new THREE.CylinderGeometry(rad((i + 1) / seg), rad(i / seg), len * 1.04, 10, 2, true), t = i / seg;
-    C.set('#7A6C5B').lerp(new THREE.Color('#9A8768'), t).multiplyScalar(0.94 + 0.1 * r());   // 下面灰、上面偏黃褐；每節只差一點點（看起來是一圈圈的葉痕，不是條紋）
-    q.setFromUnitVectors(up, dir); trunk.push(mapCol(geo, '#' + C.getHexString(), new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1))));
+  {   // 12-25 樹幹：一根連續的彎管子（以前十二節疊起來，看得到一節一節），貼真的樹皮（一圈圈葉痕、直的細裂紋）
+    const N = 9, P = [], U = [], K = [], I = []; let L = 0;
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg, a = at(t), dir = at(Math.min(1, t + 0.02)).sub(at(Math.max(0, t - 0.02))).normalize(), w = rad(t) * (0.97 + 0.06 * r()); if (i) L += a.distanceTo(at((i - 1) / seg));
+      C.set('#8A7D6C').lerp(new THREE.Color('#A8977A'), t); q.setFromUnitVectors(up, dir);
+      for (let k = 0; k <= N; k++) { const g = (k / N) * Math.PI * 2, v = new THREE.Vector3(Math.cos(g) * w, 0, Math.sin(g) * w).applyQuaternion(q).add(a); P.push(v.x, v.y, v.z); U.push(k / N, L / 1.5); K.push(C.r, C.g, C.b); if (i && k) { const e = i * (N + 1) + k, f = e - N - 1; I.push(f - 1, e - 1, e, f - 1, e, f); } }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); trunk.push(g.toNonIndexed());
   }
   const T = at(1);
   trunk.push(mapCol(new THREE.CylinderGeometry(0.2, 0.15, 0.55, 10), '#6A5638', mapM4(T.x, T.y - 0.3, T.z)));   // 葉柄包起來的那一段
@@ -5781,18 +5690,22 @@ function mapPalmGeo(lean, h, pw = 2, seed = 1) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     trunk.push(mapCol(g, ['#8A6E45', '#76603E', '#9C8458'][k % 3]));
   }
-  const n = 14, rows = 12;
+  for (const g of trunk) if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(0.05), 2));   // 椰子、枯葉不貼樹皮（整片用同一點的顏色）
+  // 12-25 葉子：一片一片照真的椰子葉算好的圖（tools/map-art/palm.py；左半青的、右半有點老的）。往四面八方長：上面幾片往上再彎下來、中間橫著、下面垂著
+  const n = 20, rows = 8;
   for (let k = 0; k < n; k++) {
-    const top = k % 2 === 0, ang = (k / n) * Math.PI * 2 + (r() - 0.5) * 0.35, Lk = (top ? 3.1 : 3.5) * (0.85 + r() * 0.25);
-    const rise = top ? 0.7 + r() * 0.3 : 0.15 + r() * 0.2, droop = top ? 0.7 + r() * 0.15 : 0.85 + r() * 0.15, tw = (r() - 0.5) * 0.5;   // 上層翹、下層垂；每片側邊扭一點
-    const pos = [], uv = [], idx = [];
+    const f = (k + 0.5) / n, ang = k * 2.39996 + (r() - 0.5) * 0.3, Lk = (3.7 - 0.9 * Math.abs(f - 0.55)) * (0.9 + r() * 0.2), e0 = 1.25 - 1.75 * f + (r() - 0.5) * 0.16, bend = 0.95 + 0.35 * r() - 0.35 * f, old = f > 0.72, twist = (r() - 0.5) * 0.7;
+    const pos = [], uv = [], nor = [], idx = []; let x = 0.05, y = 0;
     for (let j = 0; j <= rows; j++) {
-      const t = j / rows, w = 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.05)), x = t * Lk, y = rise * x - droop * x * x / Lk, cz = tw * x * x / Lk;
-      for (const s of [-1, 0, 1]) { pos.push(x, y + (s === 0 ? 0.12 * w : -0.06 * w) + s * w * tw * 0.4, cz + s * w); uv.push((s + 1) / 2, t); }
+      const t = j / rows, e = e0 - bend * Math.pow(t, 1.25) * 1.25, w = Lk * 0.175, tw = twist * t; if (j) { x += Math.cos(e) * Lk / rows; y += Math.sin(e) * Lk / rows; }
+      for (const s of [-1, 0, 1]) {   // 中間高、兩邊的小葉往下垂
+        const sag = s ? -w * (0.42 + 0.35 * t) : 0, c = Math.cos(tw * 0.6), sn = Math.sin(tw * 0.6); pos.push(x - Math.sin(e) * sag, y + Math.cos(e) * sag + s * w * sn, s * w * 0.88 * c); uv.push((old ? 0.75 : 0.25) + s * 0.24, 0.02 + t * 0.95);
+        const nv = new THREE.Vector3(-Math.sin(e) * 0.6 + 0.2, Math.cos(e) * 0.6 + 0.5, s * 0.45).normalize(); nor.push(nv.x, nv.y, nv.z);
+      }
     }
-    for (let j = 0; j < rows; j++) for (let s = 0; s < 2; s++) { const a = j * 3 + s, b = a + 1, c = a + 3, d = a + 4; idx.push(a, c, b, b, c, d); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    g.applyMatrix4(mapM4(T.x, T.y - (top ? 0 : 0.12), T.z, ang)); leaves.push(g);
+    for (let j = 0; j < rows; j++) for (let s = 0; s < 2; s++) { const a = j * 3 + s, b = a + 1, c = a + 3, d = a + 4; idx.push(a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    g.applyMatrix4(mapM4(T.x, T.y - 0.05, T.z, ang)); leaves.push(g);
   }
   return { trunk: mergeGeometries(trunk, false), leaves: mergeGeometries(leaves, false) };
 }
@@ -5802,8 +5715,8 @@ function mapBuildPalms() {
   for (const s of [-1, 1]) for (const [dx, z] of [[27, -9], [29, 8], [36, 12], [40, -14]]) spots.push([s * dx + Math.sin(z) * 0.8, z]);
   for (const [x, z] of [[-12, 31], [18, 29], [-26, 27], [-40, 25.5], [44, 20], [-66, 19]]) spots.push([x, z]);   // 12-22 少一半
   for (let i = spots.length - 1; i >= 0; i--) { const [x, z] = spots[i]; if (mapShoreD(x, z) < 4 || MAP_FLAT.some(([cx, cz, rx, rz]) => Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.35)) spots.splice(i, 1); }   // 海裡、浪打得到的地方、吧台和小屋那邊不種
-  const vars = [mapPalmGeo(1.6, 7.2, 2, 1), mapPalmGeo(-1.1, 8.6, 2, 2), mapPalmGeo(2.6, 6.2, 1.6, 3)], tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const lm = new THREE.MeshStandardMaterial({ map: mapLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, envMapIntensity: 0.6 });
+  const vars = [mapPalmGeo(1.6, 7.2, 2, 1), mapPalmGeo(-1.1, 8.6, 2, 2), mapPalmGeo(2.6, 6.2, 1.6, 3)], bark = mapBeachImg('bark'), tm = new THREE.MeshStandardMaterial({ map: bark, vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 }); bark.wrapS = bark.wrapT = THREE.RepeatWrapping; bark.anisotropy = 4;
+  const leaf = mapBeachImg('palm'), lm = new THREE.MeshStandardMaterial({ map: leaf, color: new THREE.Color(0.8, 0.92, 0.6), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.25, emissiveMap: leaf, emissive: new THREE.Color(0.16, 0.18, 0.08) }); leaf.anisotropy = 4;   // 自己亮一點點＝陽光從葉子背面透過來
   const out = [];
   vars.forEach((v, vi) => {
     const mine = spots.filter((_, i) => i % 3 === vi), T = new THREE.InstancedMesh(v.trunk, tm, mine.length), Lf = new THREE.InstancedMesh(v.leaves, lm, mine.length);
@@ -5835,11 +5748,7 @@ function mapBuildProps(hw, hd) {
   mapBuildScenery(P);   // 12-22 靠海那側 5 個人也拿掉（使用者「室外的拿掉」「元件可以再少一點」）
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.6, side: THREE.DoubleSide }));   // 兩面都畫（旗子、帆是薄片）
   props.castShadow = props.receiveShadow = true; props.raycast = () => {};
-  // 遠方的小島（霧裡淡淡的）
-  const isle = [];
-  for (const [x, z, sx, sy, sz] of [[-180, -520, 90, 13, 40], [-110, -540, 50, 8, 26], [150, -570, 120, 17, 45], [260, -530, 60, 7, 30]]) isle.push(mapCol(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#4F7F63', new THREE.Matrix4().compose(new THREE.Vector3(x, MAP_SEA_Y - 0.5, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz))));
-  const isles = new THREE.Mesh(mergeGeometries(isle, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); isles.raycast = () => {};
-  return [props, isles, ...mapBuildGrass(), ...mapBuildBoats(), ...mapBuildBirds(), ...mapBuildCliffs()];
+  return [props, ...mapBuildGrass(), ...mapBuildBoats(), ...mapBuildBirds()];
 }
 // ---------------------------------------------------------------- 海邊會有的東西（2026-12-11 使用者：「至少還是要一些海邊會有的場景吧」）
 // 一片薄薄的三角形／四邊形（旗子、帆）
@@ -5920,126 +5829,6 @@ function mapBuildGrass() {
   m.castShadow = true; m.receiveShadow = true; m.raycast = () => {}; m.computeBoundingSphere();
   return [m];
 }
-// 海上的帆船（慢慢晃）
-// ---- 山壁＋海蝕拱門（12-11 使用者給照片：泰國那種石灰岩山壁、底下一片樹林；葡萄牙那種海上的拱門）：放在球場 +x 那一端的海上
-// 頂點顏色：岩面橘灰、一條條往下流的深色水痕；朝上的平台、山頂、山腳長樹（綠）；水面那一圈濕的、顏色深
-function mapRockPaint(geo, kind, jh = 7) {
-  if (geo.attributes.uv) geo.deleteAttribute('uv');
-  geo.computeVertexNormals();
-  const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, C = new Float32Array(n * 3), c = new THREE.Color(), t = new THREE.Color();
-  const rock = kind === 'arch' ? ['#D3AD72', '#B98B52', '#E2C38C'] : ['#B9B3A8', '#B9784A', '#E0DACE'];
-  for (let i = 0; i < n; i++) {
-    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), up = N.getY(i), a = Math.atan2(z, x);
-    const st = mapVN(x * 0.35 + z * 0.35, y * 0.04), band = 0.5 + 0.5 * Math.sin(y * 1.6 + mapVN(x * 0.1, z * 0.1) * 4);
-    c.set(rock[0]).lerp(t.set(rock[1]), kind === 'arch' ? band * 0.6 : Math.max(0, st - 0.35) * 1.1).lerp(t.set(rock[2]), Math.max(0, mapVN(x * 0.6, y * 0.6 + z * 0.3) - 0.55) * 1.5);
-    if (kind !== 'arch') { const w = mapVN(a * 14 + x * 0.05, y * 0.02); if (w > 0.6) c.lerp(t.set('#3E3831'), Math.min(0.75, (w - 0.6) * 4)); }   // 往下流的黑色水痕
-    const jungle = kind === 'arch' ? (up > 0.55 && y > 4 ? 1 : 0) : Math.max(up > 0.78 ? 1 : 0, y < jh + jh * 0.7 * mapVN(x * 0.05, z * 0.05) ? 1 : 0);
-    if (jungle) c.set(kind === 'arch' ? '#7D8A48' : '#3F7A2C').lerp(t.set(kind === 'arch' ? '#A09A5A' : '#5E9A34'), mapVN(x * 0.4, z * 0.4));
-    if (y < 0.7) c.lerp(t.set('#4A4234'), 0.6);   // 水面那一圈：濕的、有青苔
-    C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); return geo;
-}
-// 一根石灰岩柱：下面粗、往上縮、中間鼓一點、頂上圓圓的；表面用雜訊推出凹凸和直條紋
-function mapKarstGeo(H, R, seed) {
-  const NA = MAP_LITE ? 40 : 60, NY = MAP_LITE ? 44 : 64, pos = [], idx = [];   // 250 m 外：電腦 60×64、手機 40×44 格就夠（原本 96×120 是 4 倍面數，看不出差別）
-  for (let j = 0; j <= NY; j++) {
-    const t = j / NY, y = -4 + (H + 4) * t;
-    const r = R * (1.05 - 0.16 * t + 0.1 * Math.sin(t * 3 + seed)) * (t > 0.93 ? Math.sqrt(Math.max(0, (1 - t) / 0.07)) : 1)   // 照片：幾乎垂直的峭壁、頂上圓圓一頂樹林
-      * (1 + 0.05 * Math.pow(Math.max(0, Math.sin(y * 0.11 + seed * 2)), 14) + 0.06 * Math.max(0, Math.min(1, (t - 0.72) / 0.1)) * Math.max(0, Math.min(1, (0.92 - t) / 0.05)));   // 偶爾一圈岩台、上面一點點往外凸
-    for (let i = 0; i < NA; i++) {
-      const a = (i / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      let n = 0.36 * mapVN(ca * 1.6 + sa * 0.7 + seed * 3, y * 0.018 + seed) + 0.12 * mapVN(ca * 5 + sa * 3 + seed, y * 0.07) + 0.04 * mapVN(a * 12, y * 0.4);   // 低頻、上下拉長：一面一面直立的大岩壁
-      n -= 0.08 * Math.abs(Math.sin(a * 13 + 3 * mapVN(a * 2 + seed, y * 0.04)));   // 雨水沖出的直溝槽
-      const rr = r * (0.8 + n) * (j === NY ? 0 : 1);
-      pos.push(ca * rr * (1 + 0.25 * Math.sin(seed)), y, sa * rr);
-    }
-  }
-  for (let j = 0; j < NY; j++) for (let i = 0; i < NA; i++) { const a = j * NA + i, b = j * NA + (i + 1) % NA, c = a + NA, d = b + NA; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
-}
-// 海蝕拱門：一條 ∩ 形的粗管子壓扁成厚石板、表面推出凹凸、頂上削平長矮樹叢
-function mapArchGeo() {
-  const curve = new THREE.CatmullRomCurve3([[-10, -5, 0], [-10.5, 5, 0], [-8, 12, 0], [0, 14.5, 0], [8, 12, 0], [10.5, 5, 0], [10, -5, 0]].map((v) => new THREE.Vector3(...v)));
-  const g = new THREE.TubeGeometry(curve, MAP_LITE ? 70 : 110, 4.2, MAP_LITE ? 16 : 24, false), P = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i); v.z *= 1.7;
-    const k = 0.9 * mapVN(v.x * 0.25 + 3, v.y * 0.25 + v.z * 0.2) + 0.35 * mapVN(v.x * 0.9, v.y * 0.9 + v.z * 0.5);
-    const strata = 1 + 0.05 * Math.sin(v.y * 2.3 + k * 2) + 0.04 * mapVN(v.x * 1.8, v.y * 3);   // 一層一層的岩層
-    v.x *= (1 + 0.1 * (k - 0.5)) * strata; v.z *= (1 + 0.18 * (k - 0.5)) * strata; v.y += (k - 0.5) * 0.8;
-    if (v.y > 16.6) v.y = 16.6 + (v.y - 16.6) * 0.08;   // 頂上平平的
-    P.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
-}
-const MAP_KARST = [[-278, -42, 120, 34, 1.3], [-288, 2, 150, 40, 2.9], [-272, 42, 110, 32, 4.1], [-318, -62, 95, 30, 5.7], [-322, 32, 130, 38, 7.2], [-260, -78, 72, 22, 8.4], [-342, -12, 140, 45, 9.6]];   // 沙灘盡頭（-x）一整座石灰岩（mapBuildCliffs 轉到海那一側）大山（12-11 使用者照片：山壁要這麼大）：x、z、高、粗、亂數；離球場 250 m 以上（照片：遠遠的沙灘盡頭）
-// 岩石材質：用世界座標的立體雜訊推出細碎凹凸（打光有一點一點的陰影）、顏色深淺不均，遠看才像真的石頭
-// 12-24 岩石的雜訊：以前每個點要現算 190 多次亂數（內建顯示晶片光這座山就 3 毫秒）→ 電腦改成查一張 32×32×32 的亂數方塊，一樣的內插、一樣的粗細
-function mapRockNoise() {
-  if (MAPX.rkTex) return MAPX.rkTex;
-  const N = 32, a = new Uint8Array(N * N * N), r = rnd32(77); for (let i = 0; i < a.length; i++) a[i] = r() * 256;
-  const t = new THREE.Data3DTexture(a, N, N, N); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  return (MAPX.rkTex = t);
-}
-function mapRockMat() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, envMapIntensity: 0.5 });
-  m.customProgramCacheKey = () => MAP_LITE ? 'mapRockL' : 'mapRock2';
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'varying vec3 vRW;\nvarying vec3 vRN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRN = normalize(mat3(modelMatrix) * objectNormal);');
-    if (!MAP_LITE) sh.uniforms.uRk = { value: mapRockNoise() };
-    sh.fragmentShader = `varying vec3 vRW;
-varying vec3 vRN;
-${MAP_LITE ? '' : 'precision highp sampler3D;\nuniform sampler3D uRk;\n'}float rkH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-${MAP_LITE ? `float rkN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(rkH(i), rkH(i + vec3(1, 0, 0)), f.x), mix(rkH(i + vec3(0, 1, 0)), rkH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rkH(i + vec3(0, 0, 1)), rkH(i + vec3(1, 0, 1)), f.x), mix(rkH(i + vec3(0, 1, 1)), rkH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }` : 'float rkN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return texture(uRk, (mod(i, 32.0) + f + 0.5) / 32.0).r; }'}
-float rkF(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * rkN(p); p = p * 2.07 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
-` + sh.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>
-      { float green = clamp((vColor.g - vColor.r) * 6.0, 0.0, 1.0);
-        float rf = rkF(vRW * vec3(0.3, 0.09, 0.3)), rd = ${MAP_LITE ? 'rf' : 'rkF(vRW * 1.4)'};
-        diffuseColor.rgb *= mix(0.7 + 0.55 * rf + 0.25 * (rd - 0.5), 0.75 + 0.5 * rd, green); }`)
-      .replace('#include <normal_fragment_maps>', MAP_LITE ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
-      { const float e = 0.12; vec3 q = vRW * 0.8; float b0 = rkF(q);
-        vec3 gr = vec3(rkF(q + vec3(e, 0.0, 0.0)) - b0, rkF(q + vec3(0.0, e, 0.0)) - b0, rkF(q + vec3(0.0, 0.0, e)) - b0) / e;
-        vec3 wn = normalize(vRN); gr -= wn * dot(gr, wn);
-        normal = normalize(normal - mat3(viewMatrix) * gr * 0.55); }`);
-  };
-  return m;
-}
-// 樹叢、矮灌木：一顆凹凸不平的團，底下暗一點
-function mapBushGeo(det = 2) {
-  const g = new THREE.IcosahedronGeometry(1, det), P = g.attributes.position, C = new Float32Array(P.count * 3), N = new Float32Array(P.count * 3), v = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i); N.set([v.x, v.y * 0.8 + 0.25, v.z], i * 3); const k = 0.82 + 0.3 * mapVN(v.x * 2.5 + 3, v.y * 2.5 + v.z * 2.1); v.multiplyScalar(k); v.y = Math.max(v.y * 0.8, -0.35); P.setXYZ(i, v.x, v.y, v.z);
-    const sh = 0.55 + 0.45 * Math.min(1, (v.y + 0.4) / 1.2); C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = sh;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.normalizeNormals(); return g;   // 法線照圓球方向（面少也打光圓滑，不會一片一片）
-}
-// 從岩石塗成綠色的頂點挑位置種樹叢（樹就長在山腳、岩台、山頂這些綠的地方）
-function mapBushesOn(geos, N, size, cols, seed, det = 2) {
-  const r = rnd32(seed), spots = [];
-  for (const g of geos) { const P = g.attributes.position, Nn = g.attributes.normal, C = g.attributes.color; for (let i = 0; i < P.count; i += 3) if (C.getY(i) - C.getX(i) > 0.12 && P.getY(i) > MAP_SEA_Y + 0.3) spots.push([P.getX(i) + Nn.getX(i) * 0.4, P.getY(i) + Nn.getY(i) * 0.3, P.getZ(i) + Nn.getZ(i) * 0.4]); }
-  const n = Math.min(N, spots.length), bush = new THREE.InstancedMesh(mapBushGeo(det), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, envMapIntensity: 0.4 }), n), col = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    const [x, y, z] = spots[Math.floor(r() * spots.length)], sc = size[0] + r() * (size[1] - size[0]);
-    bush.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(sc * (0.9 + r() * 0.4), sc * (0.7 + r() * 0.4), sc * (0.9 + r() * 0.4))));
-    bush.setColorAt(i, col.set(cols[Math.floor(r() * cols.length)]).multiplyScalar(0.85 + r() * 0.3));
-  }
-  bush.raycast = () => {}; bush.computeBoundingSphere(); return bush;
-}
-function mapBuildCliffs() {
-  const karst = [], archs = [];
-  for (const [x, z, H, R, sd] of MAP_KARST) { const g = mapKarstGeo(H, R, sd); g.applyMatrix4(mapM4(x, MAP_SEA_Y, z, sd)); karst.push(mapRockPaint(g, 'karst', 16)); }   // 先放到位置再上色（樹林高度照世界座標的雜訊）
-  // 12-22 使用者「洞穴要跟島連在一起 而且顏色要相近」「要讓我們可以從洞穴繼續看到海」：拱門放大、貼在最靠外那根岩柱的側邊（一隻腳插進岩壁），
-  //   用同一套石灰岩顏色；開口對著球場、後面是空的海，從球場看過去洞裡是海
-  const arch = mapRockPaint(mapArchGeo(), 'karst', 3); arch.applyMatrix4(mapM4(-231, MAP_SEA_Y, -123, Math.atan2(0.884, 0.468), 0, 0, 2.6)); archs.push(arch);
-  { const g = mapRockPaint(mapKarstGeo(16, 10, 8.8), 'karst', 4); g.scale(1.5, 1, 1); g.applyMatrix4(mapM4(-246, MAP_SEA_Y, -92, 0.45)); archs.push(g); }   // 拱門和岩柱中間的矮岩台（接起來）
-  // 12-22 使用者「沙灘不是有一個島加洞穴是背景嗎 把它移到不會影響某一方打球視線的角度」：以前在球場 -x 端線正後方（一邊的人看球時背景是整座山）
-  //   → 整組（石灰岩山、拱門、岩台、上面的樹叢）繞球場中心轉 90 度，搬到海那一側（z 負）正對球網：兩邊打球都是側面才看得到
-  for (const g of [...karst, ...archs]) g.rotateY(-Math.PI / 2);
-  const m = new THREE.Mesh(mergeGeometries([...karst, ...archs], false), mapRockMat()); m.receiveShadow = true; m.raycast = () => {};
-  return [m, mapBushesOn(karst, MAP_LITE ? 1300 : 2200, [2.6, 7.5], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 91, 0), mapBushesOn(archs, MAP_LITE ? 150 : 300, [0.8, 2.2], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 92, 0)]   // 每顆 20 面（遠看就是一團）;
-}
 // 長尾船：木頭細長船身、船頭翹高綁彩色布條、篷頂（每艘顏色不同）、尾巴一根長長的引擎桿
 function mapLongtail(k) {
   const P = [], wood = ['#7A5536', '#6B4A30', '#8A6240', '#5E4430'][k % 4];
@@ -6115,7 +5904,7 @@ function mapBuildBeach() {
   const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'beach';
   hfInit();
   const { L, W } = state.building, sand = mapSandTex();
-  g.add(...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2));
+  g.add(mapFarSky('beach-sky', 'beach'), mapFarRing('beach', -20, 3), ...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2));
   MAPX.sand = sand;
   return g;
 }
@@ -6126,9 +5915,8 @@ function mapLight(on) {
     if (MAPX.kind === 'arena') { arenaLight(); return; }
     if (MAPX.kind === 'snow') { snowLight(); return; }
     if (MAPX.kind === 'paddy') { paddyLight(); return; }
-    const sky = MAPX.sky || (MAPX.sky = mapSkyTex());
-    scene.background = sky;
-    if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
+    scene.background = new THREE.Color('#A9D4F0');   // 看得到的天空是算好的圖（mapFarSky，12-25）；這是圖還沒到的時候
+    if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer), sky = mapSkyTex(); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); sky.dispose(); }   // 照在人、球、海面上的光照舊用原本畫的天空算，算完就丟
     scene.environment = MAPX.env;
     scene.fog = new THREE.Fog('#E6E1D8', 240, 750);   // 遠處一點暖暖的霧氣
     hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
@@ -6711,7 +6499,7 @@ function snowPaintN(list, geo, fn, m) {
 const snowM = (m, x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
 // 原木（沿 y 軸）：樹皮一段段深淺＋頭尾切面淺色年輪
 function snowLog(P, len, rad, base, seed, m) {
-  const g = new THREE.CylinderGeometry(rad * (0.96 + 0.08 * mapVN(seed, 1)), rad, len, MAP_LITE ? 6 : 8, MAP_LITE ? 1 : Math.max(2, Math.round(len * 0.7)));
+  const g = new THREE.CylinderGeometry(rad * (0.96 + 0.08 * mapVN(seed, 1)), rad, len, 6, MAP_LITE ? 1 : Math.max(2, Math.round(len * 0.5)));
   snowPaintN(P, g, (x, y, z, nx, ny) => {
     if (Math.abs(ny) > 0.9) { const d = Math.hypot(x, z) / rad; return d > 0.86 ? snowC('#4A2E1A') : snowC('#C79C6B', 0.82 + 0.2 * Math.abs(Math.sin(d * 20 + seed))); }
     return snowC(base, 0.72 + 0.45 * mapVN(y * 3 + seed * 7, Math.atan2(z, x) * 1.6 + seed));
@@ -6719,7 +6507,7 @@ function snowLog(P, len, rad, base, seed, m) {
 }
 // 一塊蓬蓬的雪（圓邊、上面凹凸不平、下面背光偏藍）
 function snowPillow(P, w, h, d, m, seed = 0) {
-  const g = new THREE.BoxGeometry(w, h, d, Math.max(3, Math.round(w * (MAP_LITE ? 1 : 1.6))), MAP_LITE ? 2 : 3, Math.max(3, Math.round(d * (MAP_LITE ? 1 : 1.6)))), p = g.attributes.position, v = new THREE.Vector3(), q = new THREE.Vector3(), cl = THREE.MathUtils.clamp;
+  const g = new THREE.BoxGeometry(w, h, d, Math.max(3, Math.round(w * (MAP_LITE ? 1 : 1.3))), 2, Math.max(3, Math.round(d * (MAP_LITE ? 1 : 1.3)))), p = g.attributes.position, v = new THREE.Vector3(), q = new THREE.Vector3(), cl = THREE.MathUtils.clamp;
   const r = h * 0.48, hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); q.set(cl(v.x, -hx, hx), cl(v.y, -hy, hy), cl(v.z, -hz, hz)); const o = v.clone().sub(q); if (o.lengthSq() > 1e-9) o.setLength(r); v.copy(q).add(o);
@@ -6763,7 +6551,7 @@ function snowCabin(P, G, x, z, ry, w = 5.2, d = 4.2) {
 }
 // 雪人：三顆雪球、炭塊眼睛釦子、紅蘿蔔鼻子、樹枝手、圍巾、帽子
 function snowMan(P, x, z, ry, s = 1, hat = 0) {
-  const m = mapM4(x, snowLandY(x, z) - 0.08, z, ry, 0, 0, s), add = (g, col) => P.push(mapCol(g, col, m)), seg = MAP_LITE ? 10 : 16;
+  const m = mapM4(x, snowLandY(x, z) - 0.08, z, ry, 0, 0, s), add = (g, col) => P.push(mapCol(g, col, m)), seg = MAP_LITE ? 10 : 12;   // 12-25 16 → 12（離場中間 17 公尺以上）
   // 雪球：滾出來的不規則形狀（有點扁、表面一塊塊）、下半部背光偏藍、接縫處陰影
   const ball = (r, y) => { const g = new THREE.SphereGeometry(r, seg + 4, seg), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), k = 1 + 0.09 * (mapVN(px * 5 + y * 3, pz * 5 + py * 4) - 0.5) + 0.03 * (mapVN(px * 17, pz * 17 + py * 9) - 0.5); p.setXYZ(i, px * k * 1.03, py * k * 0.93, pz * k * 1.03); } g.computeVertexNormals();
     snowPaintN(P, g, (px, py, pz, nx, ny) => snowMix('#B9C7DA', '#F5F8FC', 0.62 + ny * 0.55 + 0.2 * (mapVN(px * 9 + y, pz * 9) - 0.5) - (py < -r * 0.75 ? 0.25 : 0)), snowM(m, 0, y, 0)); };
@@ -6837,7 +6625,7 @@ function snowBigTree(P, G, bulbs, M) {
   snowFirMesh(P, M, H, R, 0.3, 9, mapM4(x, y, z));
   const at = (f, a, out = 1.0) => { const [dx, dy, dz] = snowFirAt(H, R, f, a, out); return [x + dx, y + dy, z + dz]; };
   const cols = [SC.red, SC.gold, '#C9D3DE', '#2E6FD0', '#E0202E', '#F2C14E'];
-  for (let i = 0, n = MAP_LITE ? 36 : 70; i < n; i++) { const f = r() * 0.92, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.13 + 0.06 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 7 : 10); }
+  for (let i = 0, n = MAP_LITE ? 36 : 70; i < n; i++) { const f = r() * 0.92, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.13 + 0.06 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 6 : 8); }
   for (let i = 0, n = MAP_LITE ? 70 : 140; i < n; i++) { const f = i / n * 0.95, a = f * 6.28 * 6.5, [bx, by, bz] = at(f, a, 0.94); bulbs.push([bx, by - 0.15, bz, i % 4]); }   // 燈串繞六圈半
   // 金星：兩片交叉的立體星星
   const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.22 : 0.55; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
@@ -6894,58 +6682,17 @@ function snowFairy(P) {
   const pts = new THREE.Points(geo, mat); pts.raycast = () => {}; pts.computeBoundingSphere?.(); geo.computeBoundingSphere(); return pts;
 }
 // 外圈的雪松（同一個形狀、一棵一個位置）＋小聖誕樹（端線後面，有彩球）
-// 遠處雪山（12-22 使用者「雪地遠處的山不寫實」：以前是幾個圓錐、又放在霧的最遠處，看起來像平平的剪影）
-//   → 繞一整圈的山脈高度圖：尖的稜線（脊狀雜訊疊幾層）、陡的地方露出岩石、緩的地方積雪、山腳一圈深色森林
-//   自己算一層淡淡的遠景藍（不吃場景的霧，霧在 420 m 就全蓋掉了）；一個網格一次畫，手機格子比較粗
-function snowRidge(x, z) {
-  let sum = 0, amp = 1, w = 1, f = 1 / 65;
-  for (let o = 0; o < (MAP_LITE ? 4 : 6); o++) {
-    let n = 1 - Math.abs(2 * mapVN(x * f + o * 17.3, z * f - o * 9.1) - 1); n *= n;
-    sum += n * amp * w; w = Math.min(1, n * 1.8); amp *= 0.5; f *= 2.1;
-  }
-  return sum / 1.6;
-}
-function snowMountains() {
-  const NA = MAP_LITE ? 140 : 300, NR = MAP_LITE ? 12 : 30, R0 = 150, R1 = 285;   // 極光光幕在 320 m：山要在它前面，山峰才擋得住極光
-  const pos = new Float32Array(NA * NR * 3), hs = new Float32Array(NA * NR), rs = new Float32Array(NA * NR), idx = [];
-  for (let a = 0; a < NA; a++) for (let j = 0; j < NR; j++) {
-    const th = (a / NA) * Math.PI * 2, u = j / (NR - 1), r = R0 + (R1 - R0) * Math.pow(u, 0.8), x = Math.cos(th) * r, z = Math.sin(th) * r;
-    const big = mapVN(x / 180 + 40, z / 180 - 13), env = hfSm((r - R0) / 80) * (1 - 0.35 * hfSm((r - 230) / 55));
-    const h = env * (20 + 150 * Math.pow(big, 1.6)) * snowRidge(x, z) + env * 10 - 4, k = a * NR + j;
-    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; hs[k] = h; rs[k] = u;
-  }
-  for (let a = 0; a < NA; a++) for (let j = 0; j < NR - 1; j++) {
-    const a2 = (a + 1) % NA, p = a * NR + j, q = a2 * NR + j;
-    idx.push(p, q, p + 1, q, q + 1, p + 1);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const nrm = g.attributes.normal, col = new Float32Array(pos.length), c = new THREE.Color(), rock = new THREE.Color(), snow = new THREE.Color('#E9EFF8'), sh = new THREE.Color('#B9C7DE'), wood = new THREE.Color('#1F2D2A'), haze = new THREE.Color('#556C95');
-  for (let k = 0; k < NA * NR; k++) {
-    const x = pos[k * 3], z = pos[k * 3 + 2], h = hs[k], ny = nrm.getY(k), nz1 = mapVN(x / 10, z / 10), nz2 = mapVN(x / 28 + 7, z / 28);
-    rock.set('#2E343E').lerp(new THREE.Color('#545B68'), nz1 * 0.9);
-    const sn = hfSm((ny - 0.74 + 0.22 * (h / 140) + 0.3 * (nz2 - 0.5) + 0.12 * (nz1 - 0.5)) / 0.08);   // 緩坡、高處積雪；陡的地方是岩石
-    c.copy(rock).lerp(snow, sn); if (sn > 0.5) c.lerp(sh, 0.35 * (1 - ny));                     // 背光的雪偏藍
-    const tree = hfSm((27 + 15 * nz2 - h) / 7) * hfSm((ny - 0.45) / 0.15) * (0.6 + 0.4 * nz1);                       // 山腳的森林
-    c.lerp(wood, tree * 0.9);
-    c.lerp(haze, 0.15 + 0.35 * rs[k]);                                                           // 越遠越淡
-    col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, envMapIntensity: 0.6 }));
-  m.raycast = () => {}; m.castShadow = m.receiveShadow = false;
-  return m;
-}
 function snowForest() {
   const out = [], r = rnd32(77), spots = [];
   for (let i = 0, n = MAP_LITE ? 45 : 100; i < n; i++) {   // 12-22 使用者「樹少一點」：240／110 → 100／45
     const a = r() * Math.PI * 2, d = 34 + r() * r() * 50, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d;
-    spots.push([x, z, 0.75 + r() * 0.7, r() * 6.28]);
+    const k = [x, z, 0.75 + r() * 0.7, r() * 6.28]; if (Math.hypot(x, z) < 62) spots.push(k);   // 12-25 再遠的樹在遠景圖裡（03-z-map-far.js）
   }
   for (const [x, z] of [[-34, -20], [-36, 16], [36, -18], [35, 18], [-20, -32], [20, -33], [-28, 24], [28, 26]]) spots.push([x, z, 1 + r() * 0.4, r() * 6.28]);
   const im = new THREE.InstancedMesh(snowFirGeo(8, 2.4, 0.85, 77, 'far'), snowFirMat(), spots.length), tk = new THREE.InstancedMesh(snowTrunkGeo(8, 2.4), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), spots.length);
   spots.forEach(([x, z, s, ry], i) => { const m = mapM4(x, snowLandY(x, z) - 0.2, z, ry, 0, 0, s); im.setMatrixAt(i, m); tk.setMatrixAt(i, m); });
   for (const o of [im, tk]) { o.castShadow = false; o.receiveShadow = !MAP_LITE; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
-  out.push(snowMountains());
+  out.push(mapFarRing('snow', 1));   // 遠處的雪山、樹林；要在極光後面畫，山才擋得住極光
   return out;
 }
 // 12-22 看台拆掉（使用者「室外的拿掉」）→ 試過市集；使用者「市集不要了 就是有聖誕樹 有燈條就好」→ 原本看台那塊（球場 +z 邊線外）
@@ -6955,7 +6702,7 @@ function snowSideTree(P, G, bulbs, M) {
   snowFirMesh(P, M, H, R, 0.3, 19, mapM4(x, y, z, 1.3));
   const at = (f, a, out = 1.0) => { const [dx, dy, dz] = snowFirAt(H, R, f, a, out); return [x + dx, y + dy, z + dz]; };
   const cols = [SC.red, SC.gold, '#C9D3DE', '#2E6FD0', '#E0202E', '#F2C14E'];
-  for (let i = 0, n = MAP_LITE ? 22 : 40; i < n; i++) { const f = r() * 0.9, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.11 + 0.05 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 7 : 10); }
+  for (let i = 0, n = MAP_LITE ? 22 : 40; i < n; i++) { const f = r() * 0.9, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.11 + 0.05 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 6 : 8); }
   for (let i = 0, n = MAP_LITE ? 50 : 90; i < n; i++) { const f = i / n * 0.95, a = f * 6.28 * 5, [bx, by, bz] = at(f, a, 0.94); bulbs.push([bx, by - 0.12, bz, i % 4]); }   // 燈串繞五圈
   const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.17 : 0.42; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
   for (const ry of [0, Math.PI / 2]) { const st = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }); st.translate(0, 0, -0.05); G.push(mapCol(st, '#FFD45C', mapM4(x, y + H + 0.35, z, ry))); }
@@ -6966,7 +6713,7 @@ function snowSideTree(P, G, bulbs, M) {
 function snowPeople(P) {
   const r = rnd32(216);
   for (const [x, z, o] of [[-10.4, -16.4, { s: 1.05, santa: true, arm: 3 }], [5.6, -16.7, { s: 1.0, winter: true, fem: true }], [6.3, -16.95, { s: 0.62, winter: true }], [-2.8, -17.2, { s: 0.98, winter: true, arm: 2 }], [-20.6, -11.2, { s: 1.02, winter: true }], [20.8, 12.4, { s: 0.97, winter: true, fem: true }], [21.3, 12.8, { s: 1.04, winter: true }], [-22, 4, { s: 1.0, winter: true, fem: true }]])
-    fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, ...o });
+    fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o });   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
 }
 // ---- 下雪：一大盒雪花跟著鏡頭，在顯示卡裡往下飄（不用每格算位置）
 function snowFall() {
@@ -14916,7 +14663,7 @@ function cupGoMsg(d) {
 //   進房只收不送（07-net.js netJoin：不送自己的樣子、不送位置；伺服器也不轉觀眾送的任何東西），別人看不到觀眾、選手不多吃流量；
 //   坐在觀眾席上看：只能轉頭，左右鍵（手機點上面的箭頭）換位子；不能走、不能碰球；手機的搖桿、按鍵都收起來
 const CUP_WATCH = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('watch') === '1' && q.get('ranked') === '1' && /^wch[A-Za-z0-9_-]{4,30}$/.test(q.get('me') || ''); } catch (e) { return false; } })();
-const CW = { on: false, seat: 0, keyAt: 0, ui: null, asked: 0, askT: 0, fov: 60 };
+const CW = { on: false, view: 2, seat: 0, keyAt: 0, ui: null, asked: 0, askT: 0, fov: 60 };
 // 座位（世界座標；球場中心在原點）：[名字, x, 眼睛高, z, 視野角度]。視野比平常窄（像拿望遠鏡），遠的位子球場才不會只有一小塊。體育館照 03-z-map-arena.js 看台（一樓每排深 0.85、高 0.42；二樓從 8.25 m 起每排高 0.56），
 //   坐在兩排之間（前一排觀眾的頭在眼睛下面）；側邊坐在中間的走道上，前面不會被擋。沙灘照 03-z-map-scene.js 看台（六階、每階深 0.85、高 0.45）
 function cwSeats() {
@@ -14931,15 +14678,25 @@ function cwSit(k) {
   if (CW.ui) CW.ui.querySelector('b').textContent = '觀眾席・' + S[CW.seat][0];
   window.wakeRender?.(600);
 }
+// 12-25 ‹ › 換鏡頭：0 自動導播、1 全場（07-z-cup-z-cast.js），2 起是上面三個位子
+function cwView(k) {
+  const n = cwSeats().length + 2; CW.view = ((k % n) + n) % n; const cast = CW.view < 2;
+  cwSit(cast ? 0 : CW.view - 2); castSet(cast);
+  if (cast && CW.ui) CW.ui.querySelector('b').textContent = CW.view ? '全場' : '自動導播';
+}
 // 每一格（05-walk.js updateWalk 一開始就交給這裡）：鏡頭在座位上，只能轉頭
 function cwStep(dt) {
   const s = walk.sit; if (!s) { cwSit(CW.seat); return; }
   const k = walk.keys, now = performance.now(), L = k.has('arrowleft') || k.has('a'), R = k.has('arrowright') || k.has('d');
-  if ((L || R) && now - CW.keyAt > 350) { CW.keyAt = now; cwSit(CW.seat + (R ? 1 : -1)); }
+  if ((L || R) && now - CW.keyAt > 350) { CW.keyAt = now; cwView(CW.view + (R ? 1 : -1)); }
   if (typeof hands !== 'undefined' && hands) hands.visible = false;
-  camera.position.set(s.x, s.eye, s.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(clamp(walk.pitch, -1.2, 1.0), walk.yaw, 0);
-  if (Math.abs(camera.fov - CW.fov) > 0.01) { camera.fov = CW.fov; camera.updateProjectionMatrix(); }
+  vbParts(dt);   // 12-25 擊球粒子要有人清：以前坐觀眾席不會清，看越久場上留越多、越來越卡（一般觀戰 05-walk.js 本來就有清）
+  if (CW.view < 2) castStep(dt, CW.view);
+  else {
+    camera.position.set(s.x, s.eye, s.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.set(clamp(walk.pitch, -1.2, 1.0), walk.yaw, 0);
+    if (Math.abs(camera.fov - CW.fov) > 0.01) { camera.fov = CW.fov; camera.updateProjectionMatrix(); }
+  }
   // 還沒收到開賽資料：每 3 秒再要一次（伺服器只回給自己）
   if (!VM.on && NET.on && NET.tx && now - CW.askT > 3000 && CW.asked < 60) { CW.askT = now; CW.asked++; NET.tx.publish('room-match-sync', {}); }
 }
@@ -14961,11 +14718,11 @@ body:has(#tab-board:not([hidden])) #cw-bar { visibility: hidden; }   /* 12-25 �
   if (!CW.ui) {
     const el = document.createElement('div'); el.id = 'cw-bar'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', '觀眾席位子');
     el.innerHTML = '<button type="button" data-cw="-1" aria-label="換到前一個位子">‹</button><b>觀眾席</b><button type="button" data-cw="1" aria-label="換到下一個位子">›</button>';
-    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); const b = e.target.closest('[data-cw]'); if (b) { e.preventDefault(); cwSit(CW.seat + Number(b.dataset.cw)); } });
+    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); const b = e.target.closest('[data-cw]'); if (b) { e.preventDefault(); cwView(CW.view + Number(b.dataset.cw)); } });
     for (const t of ['mousedown', 'click', 'touchstart']) el.addEventListener(t, (e) => e.stopPropagation());
     document.body.append(el); CW.ui = el;
   }
-  cwSit(0);
+  cwView(CW.view);
   // 12-21 主辦在觀眾席也可以按「不等了，直接開打」（還沒開打時）；開打了就收掉
   if (cupCanRun(new URLSearchParams(location.search).get('cup'))) CW.goT = setInterval(() => { cupGoBtn(!VM.on, true); if (VM.on) clearInterval(CW.goT); }, 1000);
   window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready'));   // 載入畫面不用等「隊伍進場」
@@ -14981,7 +14738,7 @@ function cwGone(code) {
   for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
   document.body.append(el); el.querySelector('button').focus();
 }
-if (CUP_WATCH && typeof window !== 'undefined' && /[?&]debug\b/.test(location.search)) window.VBCupWatch = { seat: (k) => cwSit(k), seats: () => cwSeats().map((s) => s[0]), start: () => { if (!CW.on) cwStart(); }, state: () => ({ on: CW.on, sit: walk.sit && { ...walk.sit, it: 0 }, cam: camera.position.toArray().map((v) => +v.toFixed(2)), fov: camera.fov, walkOn: walk.on, rp: RP.on, tp: tpActive(), map: MAPX.kind }) };   // 本機檢查用：沒有房間也能坐上去看位子
+if (CUP_WATCH && typeof window !== 'undefined' && /[?&]debug\b/.test(location.search)) window.VBCupWatch = { seat: (k) => cwView(k + 2), view: (k) => cwView(k), seats: () => cwSeats().map((s) => s[0]), start: () => { if (!CW.on) cwStart(); }, state: () => ({ on: CW.on, sit: walk.sit && { ...walk.sit, it: 0 }, cam: camera.position.toArray().map((v) => +v.toFixed(2)), fov: camera.fov, walkOn: walk.on, rp: RP.on, tp: tpActive(), map: MAPX.kind }) };   // 本機檢查用：沒有房間也能坐上去看位子
 
 // ---------------------------------------------------------------- 12-22 盃賽替補（supabase/071 每隊 6～8 人；使用者「局間可換＋斷線先替補」）
 //   伺服器（server/rt/server.mjs cupBenchSwap）叫我：cup-in＝我是觀眾席的替補，用這個座位代號重新進房上場；cup-bench＝我被換下，改成觀眾；
@@ -15013,6 +14770,110 @@ function cupBenchPick(k, n) {
 }
 // 剛換上場／剛被換下：說一聲（網址 subin／benched，從上面兩個轉過來）
 if (typeof location !== 'undefined') { try { const q = new URLSearchParams(location.search); if (q.get('subin') === '1' || q.get('benched') === '1') setTimeout(() => { if (typeof toast === 'function') toast(q.get('subin') === '1' ? '換你上場' : '你換下場了', 3000); }, 2500); } catch (e) { /* ignore */ } }
+// ---------------------------------------------------------------- 自動導播（12-25 使用者「現在沒有好的轉播視角」「先只做自動導播」）
+// 觀眾席多兩個鏡頭（07-z-cup-watch.js 的 ‹ ›）：自動導播、全場；原本三個位子不變。只用觀眾本來就收到的比賽資料，不多送、不動伺服器
+//   吹哨 → 發球 → 整個來回 → 落地：高處斜角看全場，不切，只跟著球慢慢轉一點
+//   得分有重播：現成的得分重播（09-replay.js）；對手失誤送分沒有重播：近拍得分那一隊；擺好發球 → 吹哨：近拍發球的人；局間休息、暫停、打完：全場
+//   滑鼠不動 3 秒：選單、小地圖、換鏡頭那條收起來，只留比分（OBS 直接錄就乾淨）；主辦的「不等了，直接開打」「判沒來的隊棄賽」（07-z-cup-go.js）一律留著
+// 示範（不用辦盃賽）：gym.html?cast=1 → 自己這台跑一場電腦對電腦、自己坐觀眾席；不連房間、不記戰績。可以加 &map=beach／snow／paddy、&mode=2v2
+const CAST_DEMO = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('cast') === '1' && !['room', 'ranked', 'practice', 'trial', 'lobby'].some((k) => q.has(k)); } catch (e) { return false; } })();
+const CAST_T = new THREE.Vector3();
+const CAST = { shot: '', whAt: -1e9, srvAt: 0, ph: '', pt: null, pan: 0, idleAt: 0, idle: false, pos: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 40, fitK: '', fitV: 40, overAt: 0 };
+const CAST_IDLE = 3000, CAST_NEAR_MAX = 3600;   // 滑鼠不動多久收按鈕；近拍發球的人最多幾毫秒（第一球等 10 秒、哨音漏收都不會一直停在近拍）
+// 全場鏡頭：放在觀眾席同一邊（+z）的半空中。體育館吊著的大記分板最低 11 m，鏡頭在它下面
+const castZ = () => (MAPX.kind === 'paddy' ? -1 : 1);   // 稻田的裁判椅和陽傘在 +z 那邊的網子前面，會擋住場中間 → 從對面拍
+const castMain = () => (mapSoft() ? [0, 8.6, 19.5 * castZ()] : [0, 9.4, 21]);
+// 要看得到的範圍：兩邊發球的人、近邊的人的腳、網子上面的高球
+const CAST_VIEW = [[-12, 0, 4], [12, 0, 4], [-12, 2.4, -4], [12, 2.4, -4], [0, 0, 6], [0, 7.5, 0], [-6, 7, 0], [6, 7, 0]];
+// 現在該用哪個鏡頭：'full' 全場／'srv' 發球的人／'team' 得分那一隊
+function castShot(s) {
+  if (!s.on || s.hold || s.phase === 'over') return 'full';
+  if (s.phase === 'serve') { const t = s.now - s.srvAt; return s.whAt < s.srvAt && t > 250 && t < CAST_NEAR_MAX ? 'srv' : 'full'; }
+  if (s.phase !== 'rally' && s.pt && !s.pt.rp && s.now - s.pt.at > 900) return 'team';
+  return 'full';
+}
+// 從 pos 看向 aim，把這些點都裝進畫面要多大的視野（度）；照畫面比例算，手機橫拿、平板、電腦都看得到兩邊的人
+function castFit(pos, aim, pts, aspect, lo = 18, hi = 75) {
+  const f = aim.clone().sub(pos).normalize(), r = f.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), u = r.clone().cross(f), d = new THREE.Vector3(); let t = 0;
+  for (const p of pts) { d.set(p[0], p[1], p[2]).sub(pos); const z = Math.max(0.5, d.dot(f)); t = Math.max(t, Math.abs(d.dot(u)) / z, Math.abs(d.dot(r)) / z / aspect); }
+  return clamp((Math.atan(t / 0.93) * 360) / Math.PI, lo, hi);
+}
+const castAt = (id) => { const g = id && emoAvOf(id)?.g; return g ? [g.position.x, g.position.z] : null; };
+// 近拍發球的人：鏡頭站在邊線外、比底線前面一點，隊友走不到鏡頭前面（12-25 放在場內時被走回來的隊友整個擋住）
+function castSrvPos(x, z) { const k = castZ(); return [(Math.sign(x) || 1) * (Math.max(Math.abs(x), 10.2) - 2), 1.9, k * Math.max(z * k + 5.5, 6.4)]; }
+// 每一格（07-z-cup-watch.js cwStep）：k＝0 自動導播、1 全場
+function castStep(dt, k) {
+  const now = performance.now();
+  if (VM.phase !== CAST.ph) { CAST.ph = VM.phase; if (VM.phase === 'serve') { CAST.srvAt = now; CAST.pt = null; } }
+  const srv = VM.on ? (VM.host ? vmServer() : VM.srvId) : null;
+  let shot = k ? 'full' : castShot({ on: VM.on, hold: !!VM.netPaused || BRK.on, phase: VM.phase, now, srvAt: CAST.srvAt, whAt: CAST.whAt, pt: CAST.pt });
+  if (shot === 'srv' && !castAt(srv)) shot = 'full';
+  const T = shot === 'team' ? (VM.team[CAST.pt.win] || []).map(castAt).filter(Boolean) : null; if (T && !T.length) shot = 'full';
+  const cut = shot !== CAST.shot; CAST.shot = shot;
+  const A = CAST.aim, P = CAST.pos, asp = camera.aspect || 1.78, ease = cut ? 1 : 1 - Math.exp(-dt * 3);
+  if (shot === 'full') {
+    // 跟著球轉一點點（最多 1.3 m），球在飛的時候才跟；慢慢來，不會晃
+    const b = VM.phase === 'rally' && VM.ball && VM.ball.m, want = b ? clamp(b.position.x * 0.14, -1.3, 1.3) : 0;
+    CAST.pan = cut ? 0 : CAST.pan + (want - CAST.pan) * (1 - Math.exp(-dt * 0.9));
+    P.set(...castMain()); A.set(0, 2.4, 0);
+    const key = asp.toFixed(3) + MAPX.kind; if (CAST.fitK !== key) { CAST.fitK = key; CAST.fitV = castFit(P, A, CAST_VIEW, asp, 24); }
+    CAST.fov = CAST.fitV; A.x = CAST.pan;
+  } else if (shot === 'srv') {
+    const [x, z] = castAt(srv); A.lerp(CAST_T.set(x, 1.3, z), ease); P.lerp(CAST_T.set(...castSrvPos(x, z)), ease);
+    const fit = castFit(P, A, [[x, 0, z], [x, 2.6, z]], asp, 14, 50); CAST.fov = cut ? fit : CAST.fov + (fit - CAST.fov) * ease;
+  } else {
+    let x = 0, z = 0; for (const q of T) { x += q[0] / T.length; z += q[1] / T.length; }
+    A.lerp(CAST_T.set(x, 1.1, z), ease); P.lerp(CAST_T.set(x * 0.45, 2.6, 11.5 * castZ()), ease);
+    if (cut) CAST.fov = castFit(P, A, T.flatMap(([a, b]) => [[a - 0.6, 0, b], [a + 0.6, 2.3, b]]), asp, 24, 50);
+  }
+  CW.fov = CAST.fov; camera.position.copy(P); camera.rotation.order = 'YXZ'; camera.lookAt(A);
+  if (Math.abs(camera.fov - CW.fov) > 0.01) { camera.fov = CW.fov; camera.updateProjectionMatrix(); }
+  const idle = now - CAST.idleAt > CAST_IDLE; if (idle !== CAST.idle) { CAST.idle = idle; document.body.classList.toggle('cast-idle', idle); }
+  if (CAST_DEMO) castDemoStep(now);
+}
+// 換到／換離導播鏡頭（cwView）
+function castSet(on) {
+  CAST.shot = ''; CAST.idleAt = performance.now(); CAST.idle = false;
+  document.body.classList.toggle('cast', on); document.body.classList.remove('cast-idle');
+  if (on && !document.getElementById('cast-css')) {
+    const st = document.createElement('style'); st.id = 'cast-css';
+    /* 手機比賽中計分板平常會收起來：轉播要一直看得到比分 */
+    st.textContent = `body.cast #wk-lock, body.cast #wk-keys, body.cast #walk-help, body.cast #zcard, body.cast #wk-use, body.cast .hl-skip, body.cast #team-map { display: none !important; }
+body.cast.touch-ui.vm-live .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
+body.cast #cw-bar, body.cast .w-menu, body.cast #tmenu { transition: opacity .25s; }
+body.cast-idle #cw-bar, body.cast-idle .w-menu, body.cast-idle #walk-top, body.cast-idle #tmenu, body.cast-idle .room-info, body.cast-idle .sitebar { opacity: 0 !important; pointer-events: none !important; }
+body.cast-idle, body.cast-idle * { cursor: none !important; }
+body.cast .vm-call[data-k="srv"] { display: none !important; }
+body.cast .app:has(#vm-call[data-k="srv"]) .label-layer { opacity: 1 !important; }
+body.cast-demo #rk-menu { display: none !important; }`;
+    document.head.append(st);
+  }
+}
+// 得分、哨音：只有觀眾和示範才聽（別的比賽完全不經過這裡）
+if (CUP_WATCH || CAST_DEMO) {
+  const pt0 = hlOnPoint, wh0 = vmWhistle;
+  hlOnPoint = function (win, why, by, kind) { CAST.pt = { win, at: performance.now(), rp: by === undefined ? /落地得分/.test(why || '') : !!by }; return pt0(win, why, by, kind); };
+  vmWhistle = function () { CAST.whAt = performance.now(); return wh0(); };   // 觀眾這端 VM.whT 會留著上一球的，不能拿來看有沒有吹哨
+  for (const t of ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'wheel']) addEventListener(t, () => { CAST.idleAt = performance.now(); }, { passive: true, capture: true });
+}
+// ---- 示範：電腦對電腦，自己看
+function castDemo() {
+  const c = state.items.find((i) => i.id === roomMainCourt()); if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
+  document.body.classList.add('cast-demo');
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; } }, true);
+  cwStart(); cwView(0); castDemoGo(c);
+}
+function castDemoGo(c) {
+  const two = new URLSearchParams(location.search).get('mode') === '2v2', row = () => Array(two ? 2 : 6).fill(null);
+  CAST.overAt = 0; VM_BOTS = {}; Object.assign(VM_OPT, { mode: two ? '2' : '6', to: 15, to6: 15, sets: 1, sets2: 1, lv: 3 });
+  mrecReset(`cast-${Date.now().toString(36)}`);
+  if (two) { vmStart(c, -1, null, [], [row(), row()]); } else vm6Start(c, -1, {}, [row(), row()]);
+}
+function castDemoStep(now) {   // 打完停 10 秒，再打一場
+  if (VM.phase !== 'over') { CAST.overAt = 0; return; }
+  if (!CAST.overAt) CAST.overAt = now; else if (now - CAST.overAt > 10000) castDemoGo(VM.c);
+}
+if (CAST_DEMO && /[?&]debug\b/.test(location.search)) window.VBCast = { state: () => ({ shot: CAST.shot, ph: VM.phase, sc: VM.sc, rp: RP.on, fov: +camera.fov.toFixed(1), idle: CAST.idle, map: MAPX.kind, pt: CAST.pt && CAST.pt.rp }), view: (k) => cwView(k) };   // 本機檢查用
 // ---------------------------------------------------------------- 腳底貼地的暗影
 // 2026-12-14 使用者：「為什麼感覺有點像不是真的站在球場上」→ 比賽中為了順暢會關掉角落陰影（GTAO），腳和地板交接的地方沒有變暗，人像貼上去的。
 //   每個人兩隻腳底各一塊柔邊暗影（照骨頭走，腳抬越高越淡、越糊）＋身體下面一塊很淡的大暗影；全部的人共用一個 InstancedMesh，每格只多畫 1 次。
@@ -29656,7 +29517,7 @@ if (SITE_ID && location.search) {
       const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
-      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart();
+      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart(); else if (CAST_DEMO) castDemo();   /* 12-25 自動導播示範：電腦對電腦、自己看（07-z-cup-z-cast.js） */
     }
   }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }
