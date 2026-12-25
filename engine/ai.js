@@ -117,6 +117,30 @@ export function createAi(G) {
     if (typeof G.vmClaim === 'function' && G.vmClaim(id) && d <= 0.8 + 3.6 * p.t) return true;
     const to = (v.vx * dx + v.vz * dz) / d; return to > 0.9 && d - 1.0 <= Math.max(3.6, to) * (p.t + 0.15);
   };
+  /* 12-25 使用者「2 對 2 也蠻會搶的」：以前球一過來就照「誰離落點近」分好，分給電腦以後真人跑過去也不讓（量過：真人跑去接的 84 球被搶 35 球，都是真人已經到球旁邊）
+     → 對面過來的球，真人正朝著落點跑、而且跑得到，或已經站在球旁邊（不比電腦遠）→ 換成他的，不用按住接球；他停下來、跑開，vmBackup 會再派電腦補。
+     電腦已經快碰到球（0.25 秒內）就不換，免得兩個人都不接 */
+  const vmHumTake = function (team, B, P, setterFor) {
+    const V = G.VM, T = V.touch; if (!P || P.stage !== 0 || T.team === team) return P;
+    const give = (id) => { P.passer = id; P.setter = setterFor(id); if (P.attacker != null) P.attacker = id; return P; };
+    const p = G.vmPredL(B, 0.9), key = V.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last, S = V._ht || (V._ht = [null, null]); if (!p) return P;
+    const still = (id) => { const q = G.vmPos(id); if (!q) return false; const v = vmHumVel(id, q), d = Math.hypot(p.x - q.x, p.z - q.z); return vmHumGoing(id, p, P) && (d < 1 || Math.hypot(v.vx, v.vz) > 0.6); };   // 站在 1 m 外不動＝沒有要接
+    if (!V.ai.has(P.passer)) {   // 讓給他了、他卻停下來或跑開 → 馬上還給原本要接的電腦
+      if (P.ht && S[team] && S[team].id === P.passer && !still(P.passer) && !(typeof G.vmClaim === 'function' && G.vmClaim(P.passer))) { const id = P.ht; P.ht = null; S[team] = { key, id: null, t: V.t }; return give(id); }
+      return P;
+    }
+    const hb = V._hb && V._hb[team]; if (hb && hb.to === P.passer) return P;   // 剛剛真人沒去、已經派電腦補：照 vmBackup 的規則還
+    const a = V.ai.get(P.passer), da = Math.hypot(a.x - p.x, a.z - p.z), w = S[team] && S[team].key === key ? S[team].id : null; if (!w && p.t < 0.25 && da < 1.2) return P;
+    let best = null;
+    for (const id of V.team[team]) {
+      if (V.ai.has(id)) continue; const q = G.vmPos(id); if (!q) continue;
+      const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 0.01, v = vmHumVel(id, q), sp = Math.hypot(v.vx, v.vz), to = (v.vx * dx + v.vz * dz) / d, miss = sp > 0.1 ? Math.abs(v.vx * dz - v.vz * dx) / sp : 99;   // miss＝照這個方向一直跑，會從落點旁邊幾公尺過去
+      const ok = w === id ? still(id) : (d < 1.1 && d < da + 0.3) || (to > 1.8 && miss < 1 && d - 0.9 <= Math.max(3.4, to) * p.t);
+      if (ok && (!best || d < best.d)) best = { id, d };
+    }
+    if (!best) return P;
+    S[team] = { key, id: best.id }; P.ht = P.passer; return give(best.id);
+  };
   const vmBackup = function (team, B, P, setterFor) {
     const T = G.VM.touch, ids = G.VM.team[team]; if (!P || ids.length < 2) return P;
     const key = G.VM.srvSeq + '|' + T.n + '|' + T.team + '|' + P.stage, S = G.VM._hb || (G.VM._hb = [null, null]);
@@ -277,7 +301,7 @@ export function createAi(G) {
   const vmMindOf = (a) => { const M = MIND.get(a); return M && M.k ? { sit: M.sit, k: M.k, why: M.why } : null; };   // 檢查用：現在在做什麼、為什麼
   function vmPossession(team, B) {
     const P = vmPossession0(team, B), ids = G.VM.team[team], st = (id) => ids.find((i) => i !== id);
-    return vmBackup(team, B, vmClaimFix(team, B, P, st), st);
+    return vmBackup(team, B, vmHumTake(team, B, vmClaimFix(team, B, P, st), st), st);
   }
   const vmPossession0 = function (team, B) {
     const P0 = G.VM.poss[team];
@@ -1128,7 +1152,7 @@ export function createAi(G) {
     if (G.vmSmallCount()) { G.toast(G.vmSmallLabel(G.vmMe()),1600); return; } // WEB003B
     const k = G.vm6Idx(G.vmMe()); if (k >= 0) G.toast(`你在 ${k + 1} 號位（${k >= 1 && k <= 3 ? '前排' : '後排'}・${G.V6_NAME[G.VM.role[G.vmMe()]]}）`, 1600);
   }
-  function vm6Possession(team, B) { const st = (id) => vm6SetterFor(team, id); return vmBackup(team, B, vmClaimFix(team, B, vmReboundFix(team, B, vm6Possession0(team, B)), st), st); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
+  function vm6Possession(team, B) { const st = (id) => vm6SetterFor(team, id); return vmBackup(team, B, vmHumTake(team, B, vmClaimFix(team, B, vmReboundFix(team, B, vm6Possession0(team, B)), st), st), st); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
   /* 12-23 玩家建議「打到我們對舉球或舉對的手彈到舉球和舉對中間時會你看我我看你沒人要接球」：以前只派一個人，常派給還在空中的攔網人或比較遠的主攻，舉球員又盡量不接第一球，旁邊的人都站著看
      → 攔網彈回自己場內的球：用「幾秒趕得到」（還在空中的時間＋反應＋跑過去）選人，舉球員也可以接（一樣快才讓別人）；派了以後真的趕不到、別人趕得到 → 換人（最多一次）。真人接得到就照舊給真人 */
   const vmReboundEta = function (team, id, p) {
