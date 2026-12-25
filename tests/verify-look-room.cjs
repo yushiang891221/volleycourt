@@ -42,7 +42,7 @@ store.clear(); run('D = T.readDraft()');
     run(`SHOP.saveShopOwned(['${k}${v}'])`); run(`T.setEq(D, '${k}', ${v})`); assert.equal(js('D').eq[k], v); run('T.writeDraft(D)'); assert.equal(js('T.readDraft()').eq[k], v, '存了再打開還在'); }
   assert.equal(run('encodeEquip({ band: 5 })'), '', '空著的編號當沒戴'); run('SHOP.saveShopOwned([])'); for (let i = 0; i < 300; i++) { run(i % 3 ? `T.random(D, ${i})` : `T.setWhole(D, ${i / 3 % 8})`); if (i) for (const [k, v] of Object.entries(js('D').eq)) assert.ok(run(`canWear('${k}', ${v})`), `隨機、整套拿到商店的 ${k} ${v}`); } store.delete('vb.account.owner');
   const room = read('js/look-room.js'); assert.match(room, /v && name && canWear\(s, v\) && \{/); assert.match(room, /\.filter\(\(x\) => canWear\(k, x\.v\)\)/); }
-console.log('PASS 商店的 4 件沒買過戴不到');
+console.log('PASS 商店賣的沒買過戴不到');
 // 染髮放進商店（使用者 12-25「照這樣做」）：髮尾免費、其他三種要買；沒買的存不進帳號，拿掉時別的都不變；存之前先問，商店還沒開就不出現
 { store.set('vb.account.owner', '甲'); run('SHOP.saveShopOwned([])'); assert.deepEqual([0, 1, 2, 3, 4].map((n) => run(`canWear('dye', ${n})`)), [true, true, false, false, false]);
   const af = read('js/account-flow.js'), paid = af.slice(af.indexOf('function paidLook'), af.indexOf('// 這台戴的配件代碼')); assert.ok(paid.includes('onlyTried'));
@@ -61,6 +61,6 @@ console.log('PASS 三格造型拿掉了');
 const src = read('js/look-room.js'), subs = [...src.split('const PARTS')[1].split('].filter')[0].matchAll(/\['(\w+)', '[^']+'\]/g)].map((m) => m[1]);
 assert.equal(new Set(subs).size, subs.length, '同一類出現兩次'); const EQ = vm.runInNewContext('(' + src.split('const EQ = ')[1].split('\n};')[0] + '\n})'), full = js('EQUIP');
 for (const k in full) assert.equal(EQ[k]?.length, full[k].items.length, `${k} 的名字數量不對`);
-for (const k of Object.keys(full).filter((x) => !['hat', 'band', 'phones'].includes(x))) assert.ok(subs.includes(k), `${k} 沒地方換`);
+for (const k of Object.keys(full).filter((x) => !['hat', 'band', 'phones', 'deco'].includes(x))) assert.ok(subs.includes(k), `${k} 沒地方換`);
 assert.ok(!/\p{Extended_Pictographic}/u.test(src)); assert.match(read('js/lobby-kit.js'), /'#equip-panel': \['造型'/);
 console.log('PASS 每樣東西只在一個地方');

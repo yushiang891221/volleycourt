@@ -31,12 +31,12 @@ export const needsCreator = () => !/^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/.test(
 // 裝備（帽子、眼鏡、項鍊、護腕）：先存在這台電腦；護膝還是外觀的一部分
 export const EQUIP_KEY = 'vb.settings.equip';
 // 12-16 頭上只能戴一樣（使用者「耳機跟頭帶應該是二選一」）：帽子、頭帶、耳機；舊存檔同時戴好幾樣時照這個順序留一樣（不改存檔，換裝時才寫回）
-export const HEAD_ONE = ['phones', 'hat', 'band'];
+export const HEAD_ONE = ['phones', 'hat', 'band', 'deco'];   // deco＝頭飾（12-25）
 export function headOne(eq) { let got = false; for (const k of HEAD_ONE) if (eq[k] | 0) { if (got) eq[k] = 0; got = true; } return eq; }
 // 12-16 配件搭配規則（使用者「帶袖套就不能帶下面手腕跟手肘了」「全部的配件都是」）：
 //   頭上（耳機、帽子、頭帶）只能一樣；袖套跟護肘、護腕不能一起（戴哪個就拿掉另一邊）；長袖球衣（top 2）蓋住手臂，袖套、護肘、護腕都不戴
 //   手指膠帶、眼鏡、項鍊、護膝、護踝、球鞋跟什麼都能一起戴
-export const EQ_CLASH = { phones: ['hat', 'band'], hat: ['phones', 'band'], band: ['phones', 'hat'], sleeve: ['elbow', 'wrist'], elbow: ['sleeve'], wrist: ['sleeve'] };
+export const EQ_CLASH = { phones: ['hat', 'band', 'deco'], hat: ['phones', 'band', 'deco'], band: ['phones', 'hat', 'deco'], deco: ['phones', 'hat', 'band'], sleeve: ['elbow', 'wrist'], elbow: ['sleeve'], wrist: ['sleeve'] };
 export const LONG_ARM_OFF = ['sleeve', 'elbow', 'wrist'];
 export function wearEquip(eq, k, i) { eq[k] = i; if (i > 0) for (const s of EQ_CLASH[k] || []) eq[s] = 0; return eq; }   // 換上一樣：衝突的自動拿掉
 export function fitEquip(eq, L) {   // 舊存檔有衝突時：頭上照 耳機＞帽子＞頭帶 留一樣、袖套跟護肘護腕留袖套；穿長袖時手臂三樣不算
