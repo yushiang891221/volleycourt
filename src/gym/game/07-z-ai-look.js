@@ -21,7 +21,7 @@ function ailFace(net, x, z, b) {
   return Math.abs(d) > 2.2 ? net : net + clamp(d, -AIL.side, AIL.side);   // 在正後面（自己隊發球）：看對面就好，不扭著脖子
 }
 /* 12-25 使用者「電腦要舉球的時候還是沒有面向要舉的方向」：以前身體一直對著球（＝傳球的人），球卻往旁邊出去
-   → 球再 0.65 秒到手上就轉向要舉的那一邊（6 對 6、小人數＝4 號位，自己就站在 4 號位邊上才轉另一邊；2 對 2＝隊友要打的地方），
+   → 球再 1 秒到手上就慢慢轉向要舉的那一邊（6 對 6、小人數＝4 號位，自己就站在 4 號位邊上才轉另一邊；2 對 2＝隊友要打的地方），
      舉出去那一下照球真正飛的方向；球還停在手上時轉完；往身後飛＝背舉，身體不轉。人也挪到球在額頭前 25 公分（最多挪 0.45 m）。
    只動畫面、每台自己算，判定和連線資料不變。回傳 null＝沒在舉球；{ ry 面向, x, z 人畫在哪, back 背舉 } */
 function ailSetFace(a, x, z, b, Pa, Bl, dt) {
@@ -29,7 +29,7 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
   const hit = a.pose === 2 || a.pose === 23 || a.pose === 3, busy = VM.host ? a.swingT > 0.02 : a.pose > 0, live = VM.phase === 'rally' && !!b && !!Bl;
   if (live && (!s || !s.hit) && a.y < 0.9 && vmAnticRole(a, Pa, Bl) === 'set') {
     const v = b.v, p = b.m.position, low = vmAnticLow(b), y0 = low ? 1.1 : 2.3, d = v.y * v.y + 19.6 * (p.y - y0), tb = d < 0 ? 0 : (v.y + Math.sqrt(d)) / 9.8, px = p.x + v.x * tb, pz = p.z + v.z * tb;
-    if (tb / (VB.ts || 1) < 0.65 && Math.hypot(px - x, pz - z) < 1.7) {
+    if (tb / (VB.ts || 1) < 1.05 && Math.hypot(px - x, pz - z) < 1.7) {
       const sd = vmSide(a.team), [lx, lz] = vmL(x, z); let gz = (lz * sd > 2 ? -3.3 : 3.3) * sd;
       if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPos(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
       let ex = sd - lx, ez = gz - lz; if (Math.hypot(ex, ez) < 0.7) { ex = -sd; ez = 0; }   // 目標就在旁邊：面向網子
@@ -50,10 +50,11 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
 // 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停一下，再順順地接回真正的球路
-//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝 5 公分再推），手提早 0.75 秒舉好，推完手留在上面到 0.65 秒。
+//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝 5 公分再推），推完手留在上面再慢慢放下。
+//   第三次說「手還是很晚突然舉起來」：開真的比賽量手腕，站好等球 1 秒多手都垂著、抬手只花 0.13 秒 → 球到之前 1.3 秒開始慢慢抬、0.55 秒前舉好（lead、full）。
 //   快攻球（往上不到 0.4 秒）照舊只停 0.07 秒，不然攻擊手打的時候球還沒追上
 //   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
-const AIS = { hold: 160, cu: 280, lead: 0.75, full: 0.35, up: 650, dip: 0.05 };
+const AIS = { hold: 160, cu: 280, lead: 1.3, full: 0.55, up: 800, dip: 0.05 };
 function ailHoldT(h) { if (h.k != null) return; h.k = clamp(((h.b.v ? h.b.v.y : 9) - 3.9) / 0.9, 0, 1); h.hold = 70 + (AIS.hold - 70) * h.k; h.cu = 140 + (AIS.cu - 140) * h.k; }   // 照球往上的速度分快攻和高球（畫第一張時才算，加入者那時球速才是新的）
 const ailHoldDip = (h, now) => { const u = (now - h.t0) / h.hold; return u > 0 && u < 1 ? AIS.dip * h.k * Math.sin(Math.PI * u) : 0; };
 // 畫面上的球在哪：手要跟著它，不是跟著已經飛走的真正的球（07-net.js avTouch）。回傳手貼球的比重；null＝沒在停
