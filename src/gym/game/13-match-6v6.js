@@ -292,8 +292,24 @@ function vmAnticRole(a, Pa, Bl) {
   if (role === 'set') { const S = VM.remoteSetters, id = VM.team[a.team].length === 2 ? VM.team[a.team].find((q) => q !== T.last) : S && S.key === key ? S[a.team] : null; if (id && id !== T.last) return id === a.id ? 'set' : null; }   // 2 對 2＝沒接球的那個；其他人數＝裁判說這一球輪到誰舉（真人舉＝電腦不舉手）
   const was = VM._an && VM._an.k === key ? VM._an.id : null;
   for (const q of VM.ai.values()) { if (q.team !== a.team || role === 'set' && q.id === T.last) continue; const dd = Math.hypot(q.av.g.position.x - px, q.av.g.position.z - pz) - (q.id === was ? 0.6 : 0); if (dd < bd) { bd = dd; best = q; } }   // 12-25 剛傳球的人不能再舉；選好就不換來換去
-  if (role === 'set' && best) for (const id of VM.team[a.team]) { if (!id || VM.ai.has(id) || id === T.last) continue; const h = vmPos(id); if (h) { const [hx, hz] = vmW(h.x, h.z); if (Math.hypot(hx - px, hz - pz) < bd - 0.3) return null; } }   // 真人比較近：他要舉
+  if (best) for (const id of VM.team[a.team]) { if (!id || VM.ai.has(id) || id === T.last) continue; const h = vmPos(id); if (h) { const [hx, hz] = vmW(h.x, h.z); if (Math.hypot(hx - px, hz - pz) < bd - 0.3) return null; } }   // 真人比較近：他要舉、他要接
   if (best) VM._an = { k: key, id: best.id }; return best === a ? role : null;
+}
+// 連線時主機不送「誰要接、誰在準備攔網」→ 照球和碰了幾下自己看（只管姿勢；12-25 跟舉球沒先舉手同一個原因，以前連線時都直直站著）
+//   等接球：球正往這邊來、離落點最近的那位先蹲低；6 對 6 隊友要攻擊時，攻擊手和舉球員以外的人蹲低準備救球
+function vmGuestExpect(a, Bl) {
+  if (VM.host || VM.phase !== 'rally' || !Bl) return false; const T = vmTouchNow(), sd = vmSide(a.team);
+  if (T.team !== a.team || T.blk) { const p = vmPredL(Bl, 0.95); return Math.sign(Bl.vx) === sd && !!p && p.x * sd > 0.3 && vmAnticRole(a, null, Bl) === 'bump'; }   // 12-26 落在自己這邊才蹲：對面自己傳球時球也會往網子飛，網前的人以前會白蹲一下
+  if (!VM.six || T.n !== 2 || T.last === a.id) return false;
+  const p = vmPredL(Bl, 2.9) || Bl; let who = null, bd = Infinity;   // 攻擊手＝離球掉到打點最近的人
+  for (const id of VM.team[a.team]) { const q = id && id !== T.last && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; who = id; } }
+  return who !== a.id;
+}
+//   攔網前雙手舉在肩前：2 對 2、小人數，對面舉出去了（或球就在網子上面）、人在網前。6 對 6 前排另外有 vm6NetReady
+function vmGuestBlk(a, x, z, Bl) {
+  if (VM.host || VM.phase !== 'rally' || !Bl || a.y > 0 || (VM.six && !vmSmallCount())) return false;
+  const T = vmTouchNow(), sd = vmSide(a.team), [lx] = vmL(x, z); if (T.serve || T.team !== 1 - a.team || lx * sd <= 0 || lx * sd > 1.35 || Bl.x * sd > 0) return false;
+  return T.n === 2 || T.n === 1 && Math.abs(Bl.x) < 1.6 && Bl.y > 2.3;
 }
 /* 電腦在某個時間點的位置（連線時照現在時間畫，資料還沒到的那一段往前推）。seen：只用這個時間以前收到的資料
    推算的速度用至少 0.045 秒前那一筆算：比賽有事會馬上多送一筆，前後兩筆只隔 0.016 秒，公分四捨五入會把速度算錯 */
@@ -461,12 +477,12 @@ function vmRenderAi(dt) {
     let P2 = !VM.host ? ps : a.swingT > 0 || a.y > 0 ? ps : a.appr ? 13 : 0; if (sfOn && (P2 === 2 || P2 === 23)) P2 = sf.back ? 23 : 2;   // 往身後舉＝背舉的手
     const pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
-    const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team));   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
-    let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
+    const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team)) || vmGuestExpect(a, Bl), blkG = vmGuestBlk(a, x, z, Bl);   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
+    let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR || blkG ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
     // 碰球前先擺好手（2026-11-20 使用者：舉球的手還沒舉起來球就出去了）：AI 碰到球那一格才切動作，手是球走了才舉。
     //   這一球輪到他舉／接、球再 ANTIC.lead 秒就到碰球高度 → 先把手擺到位（舉球＝雙手舉到額頭上方等球、接球＝前臂平台）。只改畫面、不加連線訊息。
     a.antic = js ? 20 : 0;
-    if (!P2 && !a.blk && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball)) {
+    if (!P2 && !a.blk && !blkG && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball)) {
       const role = vmAnticRole(a, Pa, Bl);
       const w = role ? vmAnticW(VM.ball, av.g.position, role) : 0;
       const up = role === 'set' && !vmAnticLow(VM.ball);   // 舉球＝雙手舉到額頭上方；接球、太低的球（低手墊舉）＝前臂平台
@@ -566,6 +582,9 @@ function vmBroadcast(force, msg, pt) {
   if (msg || pt) NET.vmPend = { msg: msg || undefined, pt: pt || undefined };
   if (force) NET.forceSt = true;
 }
+// 12-25 盃賽準決賽「換邊的時候我們人站在對面的場地」：換局時「你站這裡」（form／serve）比「場地換邊了」（st 的 sg）早到一兩格，
+//   這中間還以為沒換邊 → 不准過網那一關（07-z-net-gate.js）把人擋在網子前、發球的人被拉回舊底線。站位一定在自己這半場 → 照站位先把場地方向換好
+function vmSideAt(id, lx) { const t = vmTeamOf(id); if (t >= 0 && Number.isFinite(lx) && lx) VM.sg = (t === 0 ? 1 : -1) * Math.sign(lx); }
 function vmOnNet(d, from) {
   if (netRanked() && ['start', 'end', 'result'].includes(d.e) && from !== 'srv') return;
   // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
@@ -638,11 +657,12 @@ function vmOnNet(d, from) {
     /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
     if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
     VM.srvGot = d.seq; VM.srvSide = d.s;   /* 沒球自己拿（vmNoBallWatch）用：有沒有收到過這一球的通知 */
+    vmSideAt(NET.me, d.s);
     vmPrepServe(d.s);
     if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
   }
   else if (d.e === 'whistle') vmWhistle();
-  else if (d.e === 'form') vm6GoHome(d.spots && d.spots[NET.me]);
+  else if (d.e === 'form') { const sp = d.spots && d.spots[NET.me]; if (sp) vmSideAt(NET.me, sp[0]); vm6GoHome(sp); }
   else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
   else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);

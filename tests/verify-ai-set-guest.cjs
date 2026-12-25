@@ -12,7 +12,7 @@ function world(team, setter, T, host) {
   let clock = 1000; const ais = new Map();
   const VM = { host: !!host, on: true, six: team.length > 2, phase: 'rally', srvSeq: 0, srvId: 'op', touch: host ? T : { team: -1, n: 0, last: null }, tc: host ? null : T.serve ? null : [T.team, T.n, T.last, T.blk ? 1 : 0], poss: host ? [{ stage: T.n, passer: T.last, setter }, null] : [null, null], remoteSetters: null, team: [team, ['op', 'op2']], ai: ais };
   if (!host && team.length > 2) { VM.remoteSetters = [setter, null]; VM.remoteSetters.key = [T.team, T.n, T.last].join('|'); }
-  const pos = { me: { x: 5, z: 1 } }, X = vm.createContext({ Math, performance: { now: () => clock }, AIL: { on: true }, VM, VB: { ts: 0.7 }, vmSide: (t) => t ? -1 : 1, vmL: (x, z) => [x, z], vmW: (x, z) => [x, z], clamp: (v, a, b) => Math.max(a, Math.min(b, v)), vmTeamOf: (id) => VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1, vmPos: (id) => ais.has(id) ? ais.get(id) : pos[id] });
+  const pos = { me: { x: 5, z: 1 } }, X = vm.createContext({ Math, performance: { now: () => clock }, AIL: { on: true }, VM, VB: { ts: 0.7 }, vmSide: (t) => t ? -1 : 1, vmL: (x, z) => [x, z], vmW: (x, z) => [x, z], clamp: (v, a, b) => Math.max(a, Math.min(b, v)), vmTeamOf: (id) => VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1, vmSmallCount: () => { const n = VM.six && team.length; return [1, 3, 4, 5].includes(n) ? n : 0; }, vmPredL: (B, y) => { const d = B.vy * B.vy + 19.6 * (B.y - y); if (d < 0) return null; const t = (B.vy + Math.sqrt(d)) / 9.8; return { x: B.x + B.vx * t, z: B.z + B.vz * t, t }; }, vmPos: (id) => ais.has(id) ? ais.get(id) : pos[id] });
   vm.runInContext(src, X);
   const add = (id, x, z, t = 0) => ais.set(id, { id, team: t, x, z, y: 0, pose: 0, swingT: 0, av: { g: { position: { x, z } } } });
   return { X, VM, add, ais, tick: (ms) => { clock += ms; } };
@@ -44,4 +44,15 @@ for (const [n, team, set, to] of [[2, ['me', 'mate'], 'mate', { x: 1, z: 1 }], [
   for (const p of [0, 2, 4, 9, 10]) { a.pose = p; assert(W.X.vmJumpSet(a, null, Bl), '跳起來舉還照上一個動作畫 ' + p); } a.pose = 5; assert(!W.X.vmJumpSet(a, null, Bl)); a.pose = 9; W.VM.tc = [1, 2, 'op', 0]; assert(!W.X.vmJumpSet(a, null, Bl), '攔網被當成舉球'); }
 { // 對面打過來、發球還在飛＝接球，不是舉球
   const W = world(['me', 'mate'], 'mate', { team: 1, n: 3, last: 'op', serve: true }); W.add('mate', 4, 0); W.VM.ball = { v: { x: 5, y: 0, z: 0 }, m: { position: { x: -3, y: 2.6, z: 0 } } }; assert.equal(W.X.vmAnticRole(W.ais.get('mate'), null, { vx: 5 }), 'bump'); }
-console.log('PASS 連線比賽：電腦舉球先舉好手等球、會轉向，跳起來舉手不會掉下去');
+const ballAt = (W, x, y, z, vx, vy) => { W.VM.ball = { v: { x: vx, y: vy, z: 0 }, m: { position: { x, y, z } } }; return { x, y, z, vx, vy, vz: 0 }; };
+{ // 等接球先蹲：對面打過來，離落點最近的電腦蹲，別人不蹲；真人比較近＝他接，電腦不蹲
+  const W = world(['me', 'S', 'mb', 'oh', 'op1', 'l'], 'S', { team: 1, n: 3, last: 'op' }), B = ballAt(W, -1, 3, -2, 9, 0); W.add('l', 6, -2); W.add('oh', 5, 2); const e = (id) => W.X.vmGuestExpect(W.ais.get(id), B);
+  assert(e('l'), '等接球沒先蹲'); assert(!e('oh'), '不是他接也蹲了'); W.add('l', 9, -4); W.add('oh', 9, 4); W.X.vmPos = (id) => id === 'me' ? { x: 6, z: -2 } : W.ais.get(id); assert(!e('l') && !e('oh'), '真人要接，電腦也蹲');
+  assert(/expect = [^;]*\|\| vmGuestExpect\(a, Bl\)/.test(six) && /netR \|\| blkG \? AVP\.blockReady/.test(six), '沒有接到畫面上'); }
+{ // 6 對 6 隊友要攻擊：攻擊手、舉球員不蹲，其他人蹲低準備救球
+  const W = world(['me', 'S', 'mb', 'oh', 'op1', 'l'], 'S', { team: 0, n: 2, last: 'S' }), B = ballAt(W, 1.5, 3, 3.3, 0, 4); W.add('S', 1.5, 0); W.add('oh', 3, 3.5); W.add('l', 5, 2); const e = (id) => W.X.vmGuestExpect(W.ais.get(id), B);
+  assert(e('l') && !e('oh') && !e('S'), '保護攻擊手的人不對'); }
+{ // 攔網前舉手：2 對 2、4 對 4 網前的人，對面舉出去才舉；離網遠、對面剛接起來、球已經過來都不舉。6 對 6 走原本那套
+  for (const [team, ok] of [[['me', 'mate'], true], [['me', 'mate', 'c', 'd'], true], [['me', 'mate', 'c', 'd', 'e', 'f'], false]]) { const W = world(team, 'mate', { team: 1, n: 2, last: 'op' }), B = ballAt(W, -1.5, 3, 1, 0, 3); W.add('mate', 0.8, 1); const a = W.ais.get('mate');
+    assert.equal(W.X.vmGuestBlk(a, 0.8, 1, B), ok, team.length + ' 人攔網前舉手不對'); if (!ok) continue; assert(!W.X.vmGuestBlk(a, 4, 1, B)); assert(!W.X.vmGuestBlk(a, 0.8, 1, { ...B, x: 1 })); W.VM.tc = [1, 1, 'op', 0]; assert(!W.X.vmGuestBlk(a, 0.8, 1, { ...B, x: -4 })); W.VM.host = true; assert(!W.X.vmGuestBlk(a, 0.8, 1, B)); } }
+console.log('PASS 連線比賽：電腦舉球先舉好手等球、會轉向，跳起來舉手不會掉下去；等接球先蹲、攔網前先舉手');

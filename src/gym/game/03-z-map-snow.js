@@ -244,7 +244,7 @@ function snowPaintN(list, geo, fn, m) {
 const snowM = (m, x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
 // 原木（沿 y 軸）：樹皮一段段深淺＋頭尾切面淺色年輪
 function snowLog(P, len, rad, base, seed, m) {
-  const g = new THREE.CylinderGeometry(rad * (0.96 + 0.08 * mapVN(seed, 1)), rad, len, MAP_LITE ? 6 : 8, MAP_LITE ? 1 : Math.max(2, Math.round(len * 0.7)));
+  const g = new THREE.CylinderGeometry(rad * (0.96 + 0.08 * mapVN(seed, 1)), rad, len, 6, MAP_LITE ? 1 : Math.max(2, Math.round(len * 0.5)));
   snowPaintN(P, g, (x, y, z, nx, ny) => {
     if (Math.abs(ny) > 0.9) { const d = Math.hypot(x, z) / rad; return d > 0.86 ? snowC('#4A2E1A') : snowC('#C79C6B', 0.82 + 0.2 * Math.abs(Math.sin(d * 20 + seed))); }
     return snowC(base, 0.72 + 0.45 * mapVN(y * 3 + seed * 7, Math.atan2(z, x) * 1.6 + seed));
@@ -252,7 +252,7 @@ function snowLog(P, len, rad, base, seed, m) {
 }
 // 一塊蓬蓬的雪（圓邊、上面凹凸不平、下面背光偏藍）
 function snowPillow(P, w, h, d, m, seed = 0) {
-  const g = new THREE.BoxGeometry(w, h, d, Math.max(3, Math.round(w * (MAP_LITE ? 1 : 1.6))), MAP_LITE ? 2 : 3, Math.max(3, Math.round(d * (MAP_LITE ? 1 : 1.6)))), p = g.attributes.position, v = new THREE.Vector3(), q = new THREE.Vector3(), cl = THREE.MathUtils.clamp;
+  const g = new THREE.BoxGeometry(w, h, d, Math.max(3, Math.round(w * (MAP_LITE ? 1 : 1.3))), 2, Math.max(3, Math.round(d * (MAP_LITE ? 1 : 1.3)))), p = g.attributes.position, v = new THREE.Vector3(), q = new THREE.Vector3(), cl = THREE.MathUtils.clamp;
   const r = h * 0.48, hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); q.set(cl(v.x, -hx, hx), cl(v.y, -hy, hy), cl(v.z, -hz, hz)); const o = v.clone().sub(q); if (o.lengthSq() > 1e-9) o.setLength(r); v.copy(q).add(o);
@@ -296,7 +296,7 @@ function snowCabin(P, G, x, z, ry, w = 5.2, d = 4.2) {
 }
 // 雪人：三顆雪球、炭塊眼睛釦子、紅蘿蔔鼻子、樹枝手、圍巾、帽子
 function snowMan(P, x, z, ry, s = 1, hat = 0) {
-  const m = mapM4(x, snowLandY(x, z) - 0.08, z, ry, 0, 0, s), add = (g, col) => P.push(mapCol(g, col, m)), seg = MAP_LITE ? 10 : 16;
+  const m = mapM4(x, snowLandY(x, z) - 0.08, z, ry, 0, 0, s), add = (g, col) => P.push(mapCol(g, col, m)), seg = MAP_LITE ? 10 : 12;   // 12-25 16 → 12（離場中間 17 公尺以上）
   // 雪球：滾出來的不規則形狀（有點扁、表面一塊塊）、下半部背光偏藍、接縫處陰影
   const ball = (r, y) => { const g = new THREE.SphereGeometry(r, seg + 4, seg), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), k = 1 + 0.09 * (mapVN(px * 5 + y * 3, pz * 5 + py * 4) - 0.5) + 0.03 * (mapVN(px * 17, pz * 17 + py * 9) - 0.5); p.setXYZ(i, px * k * 1.03, py * k * 0.93, pz * k * 1.03); } g.computeVertexNormals();
     snowPaintN(P, g, (px, py, pz, nx, ny) => snowMix('#B9C7DA', '#F5F8FC', 0.62 + ny * 0.55 + 0.2 * (mapVN(px * 9 + y, pz * 9) - 0.5) - (py < -r * 0.75 ? 0.25 : 0)), snowM(m, 0, y, 0)); };
@@ -370,7 +370,7 @@ function snowBigTree(P, G, bulbs, M) {
   snowFirMesh(P, M, H, R, 0.3, 9, mapM4(x, y, z));
   const at = (f, a, out = 1.0) => { const [dx, dy, dz] = snowFirAt(H, R, f, a, out); return [x + dx, y + dy, z + dz]; };
   const cols = [SC.red, SC.gold, '#C9D3DE', '#2E6FD0', '#E0202E', '#F2C14E'];
-  for (let i = 0, n = MAP_LITE ? 36 : 70; i < n; i++) { const f = r() * 0.92, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.13 + 0.06 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 7 : 10); }
+  for (let i = 0, n = MAP_LITE ? 36 : 70; i < n; i++) { const f = r() * 0.92, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.13 + 0.06 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 6 : 8); }
   for (let i = 0, n = MAP_LITE ? 70 : 140; i < n; i++) { const f = i / n * 0.95, a = f * 6.28 * 6.5, [bx, by, bz] = at(f, a, 0.94); bulbs.push([bx, by - 0.15, bz, i % 4]); }   // 燈串繞六圈半
   // 金星：兩片交叉的立體星星
   const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.22 : 0.55; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
@@ -427,58 +427,17 @@ function snowFairy(P) {
   const pts = new THREE.Points(geo, mat); pts.raycast = () => {}; pts.computeBoundingSphere?.(); geo.computeBoundingSphere(); return pts;
 }
 // 外圈的雪松（同一個形狀、一棵一個位置）＋小聖誕樹（端線後面，有彩球）
-// 遠處雪山（12-22 使用者「雪地遠處的山不寫實」：以前是幾個圓錐、又放在霧的最遠處，看起來像平平的剪影）
-//   → 繞一整圈的山脈高度圖：尖的稜線（脊狀雜訊疊幾層）、陡的地方露出岩石、緩的地方積雪、山腳一圈深色森林
-//   自己算一層淡淡的遠景藍（不吃場景的霧，霧在 420 m 就全蓋掉了）；一個網格一次畫，手機格子比較粗
-function snowRidge(x, z) {
-  let sum = 0, amp = 1, w = 1, f = 1 / 65;
-  for (let o = 0; o < (MAP_LITE ? 4 : 6); o++) {
-    let n = 1 - Math.abs(2 * mapVN(x * f + o * 17.3, z * f - o * 9.1) - 1); n *= n;
-    sum += n * amp * w; w = Math.min(1, n * 1.8); amp *= 0.5; f *= 2.1;
-  }
-  return sum / 1.6;
-}
-function snowMountains() {
-  const NA = MAP_LITE ? 140 : 300, NR = MAP_LITE ? 12 : 30, R0 = 150, R1 = 285;   // 極光光幕在 320 m：山要在它前面，山峰才擋得住極光
-  const pos = new Float32Array(NA * NR * 3), hs = new Float32Array(NA * NR), rs = new Float32Array(NA * NR), idx = [];
-  for (let a = 0; a < NA; a++) for (let j = 0; j < NR; j++) {
-    const th = (a / NA) * Math.PI * 2, u = j / (NR - 1), r = R0 + (R1 - R0) * Math.pow(u, 0.8), x = Math.cos(th) * r, z = Math.sin(th) * r;
-    const big = mapVN(x / 180 + 40, z / 180 - 13), env = hfSm((r - R0) / 80) * (1 - 0.35 * hfSm((r - 230) / 55));
-    const h = env * (20 + 150 * Math.pow(big, 1.6)) * snowRidge(x, z) + env * 10 - 4, k = a * NR + j;
-    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; hs[k] = h; rs[k] = u;
-  }
-  for (let a = 0; a < NA; a++) for (let j = 0; j < NR - 1; j++) {
-    const a2 = (a + 1) % NA, p = a * NR + j, q = a2 * NR + j;
-    idx.push(p, q, p + 1, q, q + 1, p + 1);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const nrm = g.attributes.normal, col = new Float32Array(pos.length), c = new THREE.Color(), rock = new THREE.Color(), snow = new THREE.Color('#E9EFF8'), sh = new THREE.Color('#B9C7DE'), wood = new THREE.Color('#1F2D2A'), haze = new THREE.Color('#556C95');
-  for (let k = 0; k < NA * NR; k++) {
-    const x = pos[k * 3], z = pos[k * 3 + 2], h = hs[k], ny = nrm.getY(k), nz1 = mapVN(x / 10, z / 10), nz2 = mapVN(x / 28 + 7, z / 28);
-    rock.set('#2E343E').lerp(new THREE.Color('#545B68'), nz1 * 0.9);
-    const sn = hfSm((ny - 0.74 + 0.22 * (h / 140) + 0.3 * (nz2 - 0.5) + 0.12 * (nz1 - 0.5)) / 0.08);   // 緩坡、高處積雪；陡的地方是岩石
-    c.copy(rock).lerp(snow, sn); if (sn > 0.5) c.lerp(sh, 0.35 * (1 - ny));                     // 背光的雪偏藍
-    const tree = hfSm((27 + 15 * nz2 - h) / 7) * hfSm((ny - 0.45) / 0.15) * (0.6 + 0.4 * nz1);                       // 山腳的森林
-    c.lerp(wood, tree * 0.9);
-    c.lerp(haze, 0.15 + 0.35 * rs[k]);                                                           // 越遠越淡
-    col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, envMapIntensity: 0.6 }));
-  m.raycast = () => {}; m.castShadow = m.receiveShadow = false;
-  return m;
-}
 function snowForest() {
   const out = [], r = rnd32(77), spots = [];
   for (let i = 0, n = MAP_LITE ? 45 : 100; i < n; i++) {   // 12-22 使用者「樹少一點」：240／110 → 100／45
     const a = r() * Math.PI * 2, d = 34 + r() * r() * 50, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d;
-    spots.push([x, z, 0.75 + r() * 0.7, r() * 6.28]);
+    const k = [x, z, 0.75 + r() * 0.7, r() * 6.28]; if (Math.hypot(x, z) < 62) spots.push(k);   // 12-25 再遠的樹在遠景圖裡（03-z-map-far.js）
   }
   for (const [x, z] of [[-34, -20], [-36, 16], [36, -18], [35, 18], [-20, -32], [20, -33], [-28, 24], [28, 26]]) spots.push([x, z, 1 + r() * 0.4, r() * 6.28]);
   const im = new THREE.InstancedMesh(snowFirGeo(8, 2.4, 0.85, 77, 'far'), snowFirMat(), spots.length), tk = new THREE.InstancedMesh(snowTrunkGeo(8, 2.4), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), spots.length);
   spots.forEach(([x, z, s, ry], i) => { const m = mapM4(x, snowLandY(x, z) - 0.2, z, ry, 0, 0, s); im.setMatrixAt(i, m); tk.setMatrixAt(i, m); });
   for (const o of [im, tk]) { o.castShadow = false; o.receiveShadow = !MAP_LITE; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
-  out.push(snowMountains());
+  out.push(mapFarRing('snow', 1));   // 遠處的雪山、樹林；要在極光後面畫，山才擋得住極光
   return out;
 }
 // 12-22 看台拆掉（使用者「室外的拿掉」）→ 試過市集；使用者「市集不要了 就是有聖誕樹 有燈條就好」→ 原本看台那塊（球場 +z 邊線外）
@@ -488,7 +447,7 @@ function snowSideTree(P, G, bulbs, M) {
   snowFirMesh(P, M, H, R, 0.3, 19, mapM4(x, y, z, 1.3));
   const at = (f, a, out = 1.0) => { const [dx, dy, dz] = snowFirAt(H, R, f, a, out); return [x + dx, y + dy, z + dz]; };
   const cols = [SC.red, SC.gold, '#C9D3DE', '#2E6FD0', '#E0202E', '#F2C14E'];
-  for (let i = 0, n = MAP_LITE ? 22 : 40; i < n; i++) { const f = r() * 0.9, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.11 + 0.05 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 7 : 10); }
+  for (let i = 0, n = MAP_LITE ? 22 : 40; i < n; i++) { const f = r() * 0.9, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.11 + 0.05 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 6 : 8); }
   for (let i = 0, n = MAP_LITE ? 50 : 90; i < n; i++) { const f = i / n * 0.95, a = f * 6.28 * 5, [bx, by, bz] = at(f, a, 0.94); bulbs.push([bx, by - 0.12, bz, i % 4]); }   // 燈串繞五圈
   const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.17 : 0.42; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
   for (const ry of [0, Math.PI / 2]) { const st = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }); st.translate(0, 0, -0.05); G.push(mapCol(st, '#FFD45C', mapM4(x, y + H + 0.35, z, ry))); }
@@ -499,7 +458,7 @@ function snowSideTree(P, G, bulbs, M) {
 function snowPeople(P) {
   const r = rnd32(216);
   for (const [x, z, o] of [[-10.4, -16.4, { s: 1.05, santa: true, arm: 3 }], [5.6, -16.7, { s: 1.0, winter: true, fem: true }], [6.3, -16.95, { s: 0.62, winter: true }], [-2.8, -17.2, { s: 0.98, winter: true, arm: 2 }], [-20.6, -11.2, { s: 1.02, winter: true }], [20.8, 12.4, { s: 0.97, winter: true, fem: true }], [21.3, 12.8, { s: 1.04, winter: true }], [-22, 4, { s: 1.0, winter: true, fem: true }]])
-    fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, ...o });
+    fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o });   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
 }
 // ---- 下雪：一大盒雪花跟著鏡頭，在顯示卡裡往下飄（不用每格算位置）
 function snowFall() {
