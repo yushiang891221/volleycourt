@@ -323,6 +323,7 @@ function hfEach(x, z, R, fn) {
   if (i0 > i1 || j0 > j1) return;
   for (let j = j0; j <= j1; j++) { const dz = z0 + (j + 0.5) * res - z; for (let i = i0; i <= i1; i++) fn(x0 + (i + 0.5) * res - x, dz, j * W + i); }
   HF.rects.push([i0, j0, i1, j1]);
+  for (let j = Math.max(0, j0 - HG_REACH), e = Math.min(H - 1, j1 + HG_REACH); j <= e; j++) { if (i0 - HG_REACH < HF.d0[j]) HF.d0[j] = Math.max(0, i0 - HG_REACH); if (i1 + HG_REACH > HF.d1[j]) HF.d1[j] = Math.min(W - 1, i1 + HG_REACH); }   // 這幾列踩到過哪一段（hfFlush 只重算這一段）
 }
 const hfSm = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // 鞋印：前腳掌＋腳跟兩個橢圓，往前的方向＝局部 -z；邊緣擠出一圈沙（蹬地的腳尖那邊多一點）；鞋底有一條一條的紋
@@ -386,6 +387,7 @@ function hfMarksRebuild(lines) {
 function hfInit() {
   if (HF.tex) return;
   const { W, H, res, x0, z0 } = HF, A = (HF.h = new Float32Array(W * H)), r = rnd32(123);
+  HF.d0 = new Int32Array(H); HF.d1 = new Int32Array(H);   // 每一列踩過的範圍（hfEach 記、hfFlush 用）；舊踩痕挖完再清空
   for (let j = 0; j < H; j++) {
     const z = z0 + (j + 0.5) * res;
     for (let i = 0; i < W; i++) {
@@ -398,7 +400,7 @@ function hfInit() {
   else { const inCourt = () => [(r() - 0.5) * 21, (r() - 0.5) * 11], any = () => [x0 + r() * W * res, z0 + r() * H * res];
   for (let n = 0; n < 5200; n++) { const [x, z] = n < 3600 ? any() : inCourt(); hfBlob(x, z, 0.09 + r() * 0.11, 0.12 + r() * 0.15, r() * 6.28, 0.014 + r() * 0.036); }
   for (let n = 0; n < 3500; n++) { const [x, z] = n < 1500 ? any() : inCourt(); hfFoot(x, z, r() * 6.28, r() < 0.5 ? 1 : -1, 0.01 + r() * 0.026, true); } }
-  HF.base = A.slice(); HF.base0 = A.slice(); HF.rects.length = 0;
+  HF.base = A.slice(); HF.base0 = A.slice(); HF.rects.length = 0; HF.d0.fill(W); HF.d1.fill(-1);
   HF.g8 = new Uint8Array(W * H * 4); HF.gbuf = new Uint8Array(W * H * 4); hgFill(A, W, H, res, HF.g8, 0, 0, W - 1, H - 1, false); HF.tex = hgTex(HF.g8, W, H, false);
 }
 // 高度圖外面整片沙灘：一張 12.8 m 見方、可以無縫重複鋪的踩痕圖（跟上面同一種坑）
@@ -424,8 +426,10 @@ function hfFlush() {
   if (snow && MAP_LITE && ++HF.fr % 4) return;
   if (!snow && ++HF.fr % 3 === 0) {
     const j0 = HF.row, j1 = Math.min(H - 1, j0 + 17); HF.row = j1 + 1 >= H ? 0 : j1 + 1;
-    for (let i = j0 * W, e = (j1 + 1) * W; i < e; i++) A[i] += (B[i] - A[i]) * 0.02;
-    HF.rects.push([0, j0, W - 1, j1, 1]);   // 1＝只是慢慢吹平一點點（一次 2%），旁邊那幾列等輪到它再算就好
+    // 12-26 沒人踩過的地方本來就是平的，怎麼算都一樣 → 只算踩過的那一段（以前整條 1440 格都重算、重傳）
+    let a = W, b = -1; for (let j = j0; j <= j1; j++) { if (HF.d0[j] < a) a = HF.d0[j]; if (HF.d1[j] > b) b = HF.d1[j]; }
+    for (let j = j0; b >= a && j <= j1; j++) for (let i = j * W + a, e = j * W + b; i <= e; i++) A[i] += (B[i] - A[i]) * 0.02;
+    if (b >= a) HF.rects.push([a, j0, b, j1, 1]);   // 1＝只是慢慢吹平一點點（一次 2%），旁邊那幾列等輪到它再算就好
   }
   if (!HF.rects.length) return;
   const list = HF.rects; HF.rects = [];

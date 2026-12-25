@@ -376,7 +376,8 @@ function funFootTrack(av, now, at = funStepAt, track = STEPS.track) {   // at／
   let t = track.get(av); if (!t || !t.f) track.set(av, (t = { seen: now, f: [{}, {}] }));
   t.seen = now;
   for (let k = 0; k < 2; k++) {
-    const s = k ? '_r' : '_l', f = t.f[k], A = B['foot' + s].getWorldPosition(STEPS.a), C = B['ball' + s].getWorldPosition(STEPS.b), y = Math.min(A.y, C.y), dt = f.t ? Math.min(0.1, (now - f.t) / 1000) : 0;
+    const s = k ? '_r' : '_l', f = t.f[k], C = B['ball' + s].getWorldPosition(STEPS.b), A = B['ball' + s].parent === B['foot' + s] ? STEPS.a.setFromMatrixPosition(B['foot' + s].matrixWorld) : B['foot' + s].getWorldPosition(STEPS.a),   /* 12-26 前腳掌接在腳踝下面：算前腳掌時腳踝已經一起算好，不用整條腿再算一次 */
+       y = Math.min(A.y, C.y), dt = f.t ? Math.min(0.1, (now - f.t) / 1000) : 0;
     if (f.x == null || Math.hypot(A.x - f.x, A.z - f.z) > 1) { Object.assign(f, { x: A.x, z: A.z, t: now, lo: y, up: false, px: A.x, pz: A.z }); continue; }   // 第一次、瞬移：只記位置
     f.x = A.x; f.z = A.z; f.t = now; f.lo = Math.min(y, f.lo + 0.03 * dt);
     if (av.fall) { f.up = false; f.px = A.x; f.pz = A.z; continue; }
