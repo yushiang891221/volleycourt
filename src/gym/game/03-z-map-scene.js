@@ -222,6 +222,17 @@ function mapWalkClamp(x, z) {
   }
   return [x, z];
 }
+// 第三人稱鏡頭能到哪裡 [半長, z 最小, z 最大]：人站在走得到的最外面，鏡頭還是要在他後面至少 1.2 m
+//   12-25 使用者「發球球會不見（在海灘的時候）」：人走得到水邊，鏡頭卻還停在舊球館的牆（離網 16.7 m）→ 退到底線後 8 m 以上，人走到鏡頭後面，自己和手上的球都不在畫面上
+function mapCamBox() {
+  if (MAPX.kind === 'arena') return [ARENA_X, -ARENA_Z, ARENA_Z];   // 體育館：跟以前一模一樣
+  if (!BALL_OPEN.on) return null;   // 室內球館：照牆
+  if (MAPX.kind === 'snow') return [29.5, -19.7, 23.5];   // 聖誕村的木屋、大樹在 z -20 以外
+  if (MAPX.kind === 'paddy') return [18.6, -13.5, 13.5];
+  return [MAP_SHORE_X + 3, MAP_SHORE0 - 3, 23.5];
+}
+// 稻田外圍的稻子高約 1.1 m：鏡頭到田外面時不低於 1.4 m，不會埋進稻子裡
+function mapCamLow(x, z) { return MAPX.kind === 'paddy' && (Math.abs(x) > 16.9 || Math.abs(z) > 11.9) ? 1.4 : 0.5; }
 // 地形（2026-12-11 使用者：「真正沙灘排球不會整片這麼平」）：
 //   球場區（|x|<12.5、|z|<7.5）只有幾公分的起伏（人和球的物理照平地算，腳會陷進沙裡一點）；
 //   往外一堆堆被風吹、被人踢起來的沙堆越來越大（球的牆以內壓低，免得人跑過去整個陷進沙堆）；
