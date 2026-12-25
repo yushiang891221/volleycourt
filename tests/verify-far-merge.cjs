@@ -12,7 +12,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
     const mesh = (name, g, o, clip) => { const m = new T.SkinnedMesh(g, new T.MeshToonMaterial(o)); m.name = name; if (clip) m.material.userData.clip = clip; m.bind(sk, new T.Matrix4()); par.add(m); return m; };
     const shorts = mesh('shorts', geo(40, 60), { map: t1, side: T.DoubleSide }), H = mesh('Human', geo(80, 120, false, true), { color: '#c08060' }), shoes = mesh('shoes', geo(30, 40), { map: t2 }), knee = mesh('', geo(50, 90, true), { color: '#223344' }, { lo: -0.3, hi: 0.4 }), jersey = mesh('jersey', geo(20, 20), { map: t1 }), ol = mesh('', geo(9, 9), { color: 0 }); ol.userData.of = H;
     const L = F.mergeList(H); assert.deepEqual(L, [H, shorts, shoes, knee], '只併身體、短褲、鞋、護具；球衣、描邊不併');
-    const lod = (o) => o.geometry, mk = () => F.mergedMat(null); let r = F.farMerge(H, () => null, mk, 1); assert.equal(r, null, '簡化模型還沒算好要等'); r = F.farMerge(H, lod, mk, 100); assert(r && r.list.length === 4);
+    const lod = (o) => o.geometry, mk = () => F.mergedMat(null); let r = F.farMerge(H, () => null, mk, 1); assert.equal(r, null, '簡化模型還沒算好要等'); let fr = 100; const till = (n) => { r = null; let k = 0; for (; k < 40 && !r; k++) r = F.farMerge(H, lod, mk, fr++); assert(r && k > n, `要分幾張做完（${k}）`); }; till(5); assert.equal(r.list.length, 4); assert.equal(F.farMerge(H, lod, mk, fr), r, '沒變就直接用同一份');
     // 併好的每個三角形，照順序跟原本的比
     const g = r.geo.attributes, ix = r.geo.index.array; let q = 0, skip = 0; const G = ['getX', 'getY', 'getZ', 'getW'];
     L.forEach((o, k) => { const s = o.geometry.attributes, si = o.geometry.index.array, c = o.material.userData.clip;
@@ -20,7 +20,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
         for (const x of v) { const j = ix[q++]; for (const n of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) for (let e = 0; e < s[n].itemSize; e++) assert(Math.abs(s[n][G[e]](x) - g[n][G[e]](j)) < 1e-6, `${n} 第 ${k} 件`); assert.equal(g.aP.getX(j), k); if (c) assert(Math.abs(g.aC.getX(j) - (s.gy.array[x] - c.lo)) < 1e-6 && Math.abs(g.aC.getY(j) - (c.hi - s.gy.array[x])) < 1e-6); else assert(g.aC.getX(j) > 0); } } });
     assert.equal(q, ix.length); assert(skip > 0);
     const U = r.mat.userData.mg; L.forEach((o, i) => assert(Math.abs(U.pal.value[i * 3] - o.material.color.r) < 1e-6)); assert.equal(r.mat.map, t1); assert.equal(U.mapB.value, t2); assert.deepEqual([...U.kind.value.slice(0, 12)], [0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0]);
-    knee.visible = false; r = F.farMerge(H, lod, mk, 120); assert.equal(r.list.length, 3, '藏起來的（赤腳時的襪子）不併進去'); knee.visible = true; shoes.material.userData.fpcOrig = 1; r = F.farMerge(H, lod, mk, 300); assert.equal(r, null, '第一人稱的身體不併');
+    knee.visible = false; till(3); assert.equal(r.list.length, 3, '藏起來的（赤腳時的襪子）不併進去'); knee.visible = true; shoes.material.userData.fpcOrig = 1; r = F.farMerge(H, lod, mk, 300); assert.equal(r, null, '第一人稱的身體不併');
     const s = fs.readFileSync(path.join(root, 'js/avatar-real.js'), 'utf8'); assert(/lv >= 2 && MG\.on/.test(s) && /MG\.swap\[i\]\.geometry = MG\.swap\[i \+ 1\]; MG\.swap\[i\]\.material = MG\.swap\[i \+ 2\]/.test(s), '畫完要換回來');
     console.log(`PASS 遠處併成一筆：${q / 3} 個三角形跟原本一樣，邊界外 ${skip} 個不畫，顏色貼圖對得上`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

@@ -51,7 +51,7 @@ const LIST = [
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
-  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
   'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
@@ -67,6 +67,7 @@ const LIST = [
   'verify-web029', 'verify-web029b', 'verify-web030',
   'verify-net-gate',   // 12-25 使用者「常常會發生人穿過網子」：每一條會挪人的路各跑很多次，過網要是 0
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
+  'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%
   'verify-room-host-drop',   // 12-25 自訂房間房主斷線：真的開伺服器、四個人，其他人照打、同一場、比分不歸零（約 1 分鐘，不開瀏覽器）
   'verify-guest-net',   // 12-24 訪客連線：真的開伺服器，訪客房跟一般房間、大廳互相進不去、名額、開關、離開電腦接手（比賽頁那段在本機跑 node tests/verify-guest-room-page.cjs，約 5 分鐘）
   'verify-guest-abuse',   // 12-24 亂送資料（缺欄位、怪位置、狂送 ping、握手中斷線、灌流量、超大訊息）不能讓整台伺服器當掉
@@ -76,6 +77,7 @@ const LIST = [
   'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-shop-db', 'verify-record-once-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-cups-flow-db',
   'verify-emo-rally',   // 12-25 回合進行中能用的炫技、揮拳不妨礙打球
+  'verify-motion-1225',   // 12-25 練習打得到電腦、擊掌手往前不交叉、輔助手早一點收、蹲下來舉球
   'verify-emo-net',   // 12-25 體力圈比賽結束就收、炫技不能過網
   'verify-emote-wheel',   // 12-24 炫技輪盤 8 格兩頁
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D

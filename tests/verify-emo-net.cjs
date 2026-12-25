@@ -15,7 +15,7 @@ function fn(src, name) { const i = src.indexOf(`function ${name}(`); assert(i >=
     const c = { Map, Set, Math, Number, performance, NET: { on: false, peers: new Map() }, RP: { on: false }, VBSettings: { values: { rings: true } }, ROOM: null, balls: [], netRanked: () => false, vbTrailClear() {}, peerTagsAll() {}, vmAiDrop() {}, mapLayFlat() {}, staGeo() {}, staKind: () => '',
       clamp: (v, a, b) => Math.max(a, Math.min(b, v)), $: () => ({ hidden: true, classList: { remove() {} } }), vmMe: () => 'me', vmTeamOf: () => 0, STA_RING: new Map([['ai1', ring()], ['ai2', ring()]]) };
     const start = () => { c.VM = { on: true, host: true, phase: 'rally', team: [['me', 'ai1', 'ai2'], []], ai: new Map(['ai1', 'ai2'].map((id) => [id, { sta: 1, av: { g: { position: { x: 1, z: 1 } } } }])) }; };
-    vm.createContext(c); vm.runInContext(fn(six, 'vmStaRings') + '\n' + fn(two, 'vmStop'), c);
+    vm.createContext(c); vm.runInContext(fn(six, 'vmStaRings') + '\n' + fn(six, 'vmMissClear') + '\n' + fn(two, 'vmStop'), c);
     const on = () => [...c.STA_RING.values()].filter((r) => r.visible).length;
     start(); c.vmStaRings(); assert.equal(on(), 2, '比賽中照舊看得到');
     c.VM.phase = 'over'; c.vmStaRings(); assert.equal(on(), 0, '結算時收掉');

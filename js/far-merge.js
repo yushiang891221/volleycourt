@@ -27,28 +27,31 @@ export function mergeList(H) {
   return out[0] === H ? out : [];
 }
 const reader = (a, k) => {   // 一次拿一個點的 k 個數字（壓縮過的格式也還原）
-  if (!a.isInterleavedBufferAttribute && !a.normalized) { const s = a.array, n = a.itemSize; return (i, out, o) => { for (let c = 0; c < k; c++) out[o + c] = s[i * n + c]; }; }
+  if (!a.isInterleavedBufferAttribute && !a.normalized) { const s = a.array, n = a.itemSize; return k === 4 ? (i, out, o) => { i *= n; out[o] = s[i]; out[o + 1] = s[i + 1]; out[o + 2] = s[i + 2]; out[o + 3] = s[i + 3]; } : (i, out, o) => { i *= n; out[o] = s[i]; out[o + 1] = s[i + 1]; if (k > 2) out[o + 2] = s[i + 2]; }; }
   const f = ['getX', 'getY', 'getZ', 'getW']; return (i, out, o) => { for (let c = 0; c < k; c++) out[o + c] = a[f[c]](i); };
 };
 // parts：[{ geo, clip }]，照順序是第幾件。只留三角形用到的點；整個落在護具邊界外的三角形不要
-export function mergeGeo(parts) {
+//   分步做：每 yield 一次就可以停到下一張畫面再繼續
+export function mergeGeo(parts) { const j = steps(parts); for (;;) { const x = j.next(); if (x.done) return x.value; } }
+function* steps(parts) {
   const maps = [], idx = []; let n = 0, ni = 0;
-  for (const { geo, clip } of parts) {
-    const ix = geo.index, cnt = ix ? ix.count : geo.attributes.position.count, at = new Int32Array(geo.attributes.position.count).fill(-1), used = [], tri = [], gy = clip && geo.attributes.gy, get = ix ? (i) => ix.array[i] : (i) => i;
+  for (const { geo, clip } of parts) {   // 第一次用到要當場併，慢手機會停一下 → 只用固定大小的陣列，不產生一堆小東西
+    const ia = geo.index && geo.index.array, nv = geo.attributes.position.count, cnt = ia ? geo.index.count : nv, at = new Int32Array(nv).fill(-1), used = new Uint32Array(Math.min(nv, cnt)), tri = new Uint32Array(cnt), gy = clip ? geo.attributes.gy.array : null, lo = clip ? clip.lo : 0, hi = clip ? clip.hi : 0; let u = 0, m = 0;
     for (let i = 0; i + 2 < cnt; i += 3) {
-      const t = [get(i), get(i + 1), get(i + 2)];
-      if (gy) { const y = t.map((v) => gy.array[v]); if (Math.max(...y) < clip.lo || Math.min(...y) > clip.hi) continue; }
-      for (const v of t) { if (at[v] < 0) { at[v] = n + used.length; used.push(v); } tri.push(at[v]); }
+      const a = ia ? ia[i] : i, b = ia ? ia[i + 1] : i + 1, c = ia ? ia[i + 2] : i + 2;
+      if (gy) { const x = gy[a], y = gy[b], z = gy[c]; if ((x < lo && y < lo && z < lo) || (x > hi && y > hi && z > hi)) continue; }
+      if (at[a] < 0) { at[a] = n + u; used[u++] = a; } if (at[b] < 0) { at[b] = n + u; used[u++] = b; } if (at[c] < 0) { at[c] = n + u; used[u++] = c; }
+      tri[m++] = at[a]; tri[m++] = at[b]; tri[m++] = at[c];
     }
-    maps.push(used); idx.push(tri); n += used.length; ni += tri.length;
+    maps.push(used.subarray(0, u)); idx.push(tri.subarray(0, m)); n += u; ni += m; yield;
   }
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), A = new Uint8Array(n), C = new Float32Array(n * 2).fill(1), I = n < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
   let o = 0, q = 0;
-  parts.forEach(({ geo, clip }, k) => {
+  for (let k = 0; k < parts.length; k++) { const { geo, clip } = parts[k];
     const g = geo.attributes, rp = reader(g.position, 3), rn = reader(g.normal, 3), ru = g.uv && reader(g.uv, 2), ri = reader(g.skinIndex, 4), rw = reader(g.skinWeight, 4);
     for (const v of maps[k]) { rp(v, P, o * 3); rn(v, N, o * 3); if (ru) ru(v, UV, o * 2); ri(v, SI, o * 4); rw(v, SW, o * 4); A[o] = k; if (clip) { const y = g.gy.array[v]; C[o * 2] = y - clip.lo; C[o * 2 + 1] = clip.hi - y; } o++; }
-    I.set(idx[k], q); q += idx[k].length;
-  });
+    I.set(idx[k], q); q += idx[k].length; yield;
+  }
   const out = new THREE.BufferGeometry(), B = THREE.BufferAttribute;
   out.setAttribute('position', new B(P, 3)); out.setAttribute('normal', new B(N, 3)); out.setAttribute('uv', new B(UV, 2)); out.setAttribute('skinIndex', new B(SI, 4)); out.setAttribute('skinWeight', new B(SW, 4)); out.setAttribute('aP', new B(A, 1)); out.setAttribute('aC', new B(C, 2)); out.setIndex(new B(I, 1));
   return out;
@@ -63,9 +66,8 @@ export function fillMat(m, list) {
   }
   m.map = a || WHITE; U.mapB.value = b || WHITE; return true;
 }
-const GEO = new Map(); let tick = 0, lastBuild = -99;   // 同樣的身體、褲子、護具大家共用一份
+const GEO = new Map(); let JOB = null;   // 同樣的身體、褲子、護具大家共用一份
 const ST = new WeakMap();
-export const mergeStats = { builds: 0, ms: 0 };
 // 每張畫面、每個遠處的人叫一次。lodOf(零件)＝這個距離該用的模型（還沒算好回傳 null）；mk＝做材質。回傳 { list, geo, mat }，還沒準備好回傳 null
 export function farMerge(H, lodOf, mk, frame) {
   let S = ST.get(H); const kids = H.parent.children.length;
@@ -80,9 +82,13 @@ export function farMerge(H, lodOf, mk, frame) {
   if (nv < 2 || nv > MAX || !H.visible) return null;
   let E = GEO.get(key);
   if (!E) {
-    if (frame - lastBuild < 6) return null; lastBuild = frame;   // 一次只併一份、隔幾張再下一份，不會擠在同一張
-    const t0 = performance.now(), L = S.all.filter((o) => o.visible); E = { geo: mergeGeo(L.map((o) => ({ geo: lodOf(o), clip: o.material.userData.clip }))), at: frame }; GEO.set(key, E); mergeStats.builds++; mergeStats.ms = Math.max(mergeStats.ms, performance.now() - t0);
+    // 還沒併過：一張畫面只做一小步（約 8～12 張做完），做好之前照舊分開畫，不會停一下
+    if (JOB && JOB.at === frame) return null;
+    JOB ||= { key, it: steps(S.all.filter((o) => o.visible).map((o) => ({ geo: lodOf(o), clip: o.material.userData.clip }))) };
+    JOB.at = frame; const x = JOB.it.next(); if (!x.done) return null;
+    E = { geo: x.value, at: frame }; const k0 = JOB.key; GEO.set(k0, E); JOB = null;
     if (GEO.size > 48) for (const [k, x] of GEO) if (frame - x.at > 1800) { x.geo.dispose(); GEO.delete(k); }
+    if (k0 !== key) return null;   // 做好的是別人那份
   }
   E.at = frame;
   if (S.sig !== key) { S.list = S.all.filter((o) => o.visible); S.mat ||= mk(); if (!fillMat(S.mat, S.list)) { S.all = []; return null; } S.sig = key; }

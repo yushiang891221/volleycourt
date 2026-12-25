@@ -18,6 +18,6 @@
     head() { if (!isNew) document.write(css('css/lobby-mobile.css?v=1224b') + '<script src="js/lobby-mobile.js" defer></scr' + 'ipt><script src="js/lobby-hud.js?v=1211a" defer></scr' + 'ipt>'); },
     ranked() { if (!isNew) document.write(css('css/lobby-ranked.css?v=1224c')); },
     module() { document.write(`<script type="module" src="js/${isNew ? 'lobby-new.js?v=1225t' : 'lobby-ranked.js?v=1225a'}"></scr` + 'ipt><script type="module" src="js/guest-lobby.js?v=1224"></scr' + 'ipt>'); },
-    tail() { document.write(isNew ? css('css/lobby-new.css?v=1224k') + css('css/lobby-kit.css?v=1224q') : css('css/lobby-hud.css?v=1224')); },
+    tail() { document.write(isNew ? css('css/lobby-new.css?v=1224k') + css('css/lobby-kit.css?v=1225i') : css('css/lobby-hud.css?v=1224')); },
   };
 })();

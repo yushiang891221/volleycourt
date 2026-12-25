@@ -34,6 +34,7 @@ const context = {
   vmTossOut: id => context.NET.peers.get(id)?.out ?? null, BONK: { on: new Map(), TAIL: 780 },
   BALL_OPEN: { on: false },   // 12-17 修檢查：collide 後來看是不是沙灘（提交 b0aa51c／21546dd），這裡測室內有牆
 };
+context.netSubbed = () => false;   // 代打中的人（07-net.js）
 vm.createContext(context);
 vm.runInContext(block('const AVP =', 'function avMix(') + block('function avMix(', '// 左右對調的姿勢') + block('function collide(', 'function updateWalk(') + block('const EMO =', 'const emoTeam =') + block('function netPeerSnapshot(', 'function netOnMessage(') + block('function emoDo(', 'function emoHi5Join(') + block('function emoOnNet(', 'function emoPose('), context);
 const run = code => vm.runInContext(code, context);

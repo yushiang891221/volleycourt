@@ -1,8 +1,9 @@
 // 大廳背景影片：每一段每一種檔案都在、開頭就能播（moov 在前）、換過檔有加版本號、不再用糊的 540、播不了會往下退
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..'), dir = path.join(root, 'assets/video/lobby'), js = fs.readFileSync(path.join(root, 'js/lobby-bg.js'), 'utf8');
-const clips = [...js.match(/: (\[\['hall3'.*?\]\]);/)[1].matchAll(/\['(\w+)', '\w+'\]/g)].map((m) => m[1]);
-assert.equal(clips.length, 5);
+const clips = [...js.match(/: (\[\['pick1'.*?\]\]);/)[1].matchAll(/\['(\w+)', '\w+'\]/g)].map((m) => m[1]);
+assert.deepEqual(clips, ['pick1', 'pick2', 'pick3']);
+assert.deepEqual([...new Set(fs.readdirSync(dir).map((f) => f.replace(/(-(1080a?|720)\.mp4|\.webp)$/, '')))].sort(), clips, '沒在用的影片不要留在網站裡');
 for (const c of clips) {
   assert(fs.statSync(path.join(dir, c + '.webp')).size < 400e3, `${c}.webp 太大`);
   for (const k of ['-1080', '-1080a', '-720']) {

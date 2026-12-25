@@ -549,6 +549,7 @@ AI 強度 | AI level | AI
 還沒一起打過 | No matches together yet | まだ一緒に遊んでいません
 一起打 | Together | 一緒に
 同隊勝率 | Win rate | 勝率
+最近 | Recent | 最近
 最常玩 | Top mode | よく遊ぶ
 回好友資料 | Back to profile | プロフィールに戻る
 輸入訊息（Enter 送出） | Type a message (Enter to send) | メッセージを入力（Enterで送信）
