@@ -248,7 +248,7 @@ def clouds():   # 積雲：真的立體的雲層，太陽照得到的那面亮�
     def noise(sc, det, rough):
         n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = sc; n.inputs['Detail'].default_value = det; n.inputs['Roughness'].default_value = rough; L.new(g.outputs['Position'], n.inputs[0]); return n.outputs[0]
     z = mth('DIVIDE', mth('SUBTRACT', sep.outputs[2], 1000), 1300); n1, n2 = noise(1 / 2600, 1.5, .5), noise(1 / 700, 9, .62)
-    base = mth('MULTIPLY', z, 14, cl=True); shape = mth('ADD', mth('MULTIPLY', n1, 1.15), mth('MULTIPLY', n2, .62)); thr = mth('ADD', .935, mth('MULTIPLY', mth('POWER', mth('MAXIMUM', z, 0), 1.3), .34)); d = mth('MULTIPLY', mth('MULTIPLY', mth('SUBTRACT', shape, thr), 16, cl=True), base)
+    base = mth('MULTIPLY', z, 14, cl=True); shape = mth('ADD', mth('MULTIPLY', n1, 1.15), mth('MULTIPLY', n2, .62)); thr = mth('ADD', .985, mth('MULTIPLY', mth('POWER', mth('MAXIMUM', z, 0), 1.3), .34)); d = mth('MULTIPLY', mth('MULTIPLY', mth('SUBTRACT', shape, thr), 16, cl=True), base)
     v = N.new('ShaderNodeVolumePrincipled'); v.inputs['Color'].default_value = (.995, .995, .995, 1); v.inputs['Anisotropy'].default_value = .45; L.new(mth('MULTIPLY', d, .06), v.inputs['Density']); o = N.new('ShaderNodeOutputMaterial'); L.new(v.outputs[0], o.inputs['Volume'])
     s = 9500; V = [(x * s, y * s, zz) for zz in (1000, 2300) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; ob = mesh('cloud', V, BOX, m); C = S.cycles; C.volume_bounces = 12; C.max_bounces = 16
     for k, val in dict(volume_step_rate=1.4, volume_preview_step_rate=1.4, volume_max_steps=320, volume_biased=True).items():
@@ -272,7 +272,8 @@ elif MODE == 'sky': setup(int(4096 * K), int(2048 * K)); world(); clouds(); rend
 elif MODE == 'land':
     setup(int(8192 * K), int(4096 * K), True); world(); land(); S.render.use_border = True; S.render.use_crop_to_border = True; S.render.border_min_x, S.render.border_max_x = 0, 1; S.render.border_min_y, S.render.border_max_y = (90 + EL0) / 180, (90 + EL1) / 180; render('land')
 elif MODE == 'comp':
-    sky, ld = load('sky'), load('land'); H, W = ld.shape[:2]; sh, sw = sky.shape[:2]
+    sky, ld = load('sky'), load('land'); c3 = sky[..., :3]; gr = np.clip(1 - (c3.max(-1) - c3.min(-1)) / np.maximum(c3.max(-1), 1e-3) * 1.9, 0, 1)[..., None]; sky[..., :3] = c3 * (1 + .75 * gr) * np.array([1.0, 1.0, 1.03]); ld[..., :3] = ld[..., :3] * 1.18; ld[..., :3] += .012 * ld[..., 3:]   # 雲提亮成白的、樹的暗處提一點
+    H, W = ld.shape[:2]; sh, sw = sky.shape[:2]
     def samp(im, u, v): h, w = im.shape[:2]; x = u * w - .5; y = np.clip(v * h - .5, 0, h - 1.001); x0 = np.floor(x).astype(int); y0 = np.floor(y).astype(int); fx = (x - x0)[..., None]; fy = (y - y0)[..., None]; a = im[y0, x0 % w]; b = im[y0, (x0 + 1) % w]; c = im[np.minimum(y0 + 1, h - 1), x0 % w]; d = im[np.minimum(y0 + 1, h - 1), (x0 + 1) % w]; return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
     U, Vv = np.meshgrid((np.arange(W) + .5) / W, (np.arange(H) + .5) / H); el = EL0 + (EL1 - EL0) * Vv; bg = samp(sky, U, (el + 90) / 180)[..., :3]
     hz = np.array(HAZE) * .95; k = np.clip(1 - el / 6.0, 0, 1)[..., None] ** 1.8 * .7; bg = bg * (1 - k) + hz * k; band = bg * (1 - ld[..., 3:]) + ld[..., :3]   # 地平線附近的空氣，跟遠山的霧同一個顏色

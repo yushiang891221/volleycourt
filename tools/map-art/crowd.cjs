@@ -24,19 +24,19 @@ const PAGE = () => String.raw`(async () => {
     [19, 0, fist, '#7FA8C4', '#2B3550'], [20, 1, hold, '#2F6B5E', '#33415E'], [21, 0, hold, '#8A8F98', '#22262E'], [22, 1, fist, '#E8E3D8', '#1A1C20'], [23, 0, one, '#A33B34', '#33415E'], [24, 0, lean, '#2F86D6', '#22262E'], [25, 1, hip, '#2F86D6', '#22262E'], [26, 0, { ...A.sit, arm: 0, gait: 0 }, '#2F86D6', '#22262E']];
   window.requestAnimationFrame = () => 0; await sl(200); try { if (g.BATCH.on) g.batchOff(); } catch (e) {}
   const av = W.map(([s, sx, , top, low], i) => { const k = 'cr' + i; P.KITS[k] = { name: k, label: k, body: top, trim: top, num: top, numEdge: top, shorts: low, accent: top, sleeve: top }; const a = P.makeAvatar('#fff', P.encodeReal({ ...P.randomReal(s, sx), knee: 0 }), -1, k); a.g.position.set(0, 0, 60 + i * 4); sc.add(a.g); return a; });
-  for (let i = 0; i < 60 && !av.every((a) => a.real); i++) await sl(200); await sl(2500);
+  for (let i = 0; i < 60 && !av.every((a) => a.real); i++) await sl(200); await Promise.race([Promise.all(av.map((a) => a.real.ready)), sl(40000)]); await sl(500);
   for (let n = 0; n < 45; n++) { av.forEach((a, i) => { a.g.rotation.y = 0; P.avDrive(a, W[i][2], 1, 0, false); P.driveReal(a, 0.03); }); await sl(6); }
-  sc.children.forEach((o) => { if (!o.isLight && !av.some((a) => a.g === o)) o.visible = false; }); sc.background = null; sc.fog = null;
-  sc.traverse((o) => { if (o.isSprite) o.visible = false; }); R.shadowMap.enabled = false;
+  const vis = av.filter((a) => a.real.root.visible).length, S2 = new T.Scene(); S2.environment = null; { const h = new T.HemisphereLight('#DCE8F6', '#A89C80', 2.1), d = new T.DirectionalLight('#FFF0D8', 2.7); S2.add(h, d, d.target); } av.forEach((a) => S2.add(a.g));
+  S2.traverse((o) => { if (o.isSprite) o.visible = false; }); R.shadowMap.enabled = false; let sum = 0;
   const CW = 192, CH = 384, S = 3, w = CW * S, h = CH * S, rt = new T.WebGLRenderTarget(w, h, { type: T.FloatType, colorSpace: T.LinearSRGBColorSpace }), buf = new Float32Array(w * h * 4), cv = document.createElement('canvas'); cv.width = CW * 8; cv.height = CH * 2; const cx = cv.getContext('2d'), im = cx.createImageData(CW, CH);
-  const cam = new T.OrthographicCamera(-0.61, 0.61, 2.4, -0.04, 0.1, 6); cam.layers.mask = -1 >>> 0; R.setClearColor(0, 0); const dir = sc.children.filter((o) => o.isDirectionalLight); let mx = 0;
+  const cam = new T.OrthographicCamera(-0.61, 0.61, 2.4, -0.04, 0.1, 6); cam.layers.enableAll(); R.setClearColor(0, 0); const dir = S2.children.filter((o) => o.isDirectionalLight); let mx = 0;
   const face = []; av.forEach((a, i) => {
     const q = a.real.root.getWorldQuaternion(new T.Quaternion()), f = new T.Vector3(0, 0, 1).applyQuaternion(q); face.push([+f.x.toFixed(2), +f.z.toFixed(2)]); av.forEach((b) => b.g.visible = b === a);
     const z = a.g.position.z, F = new T.Vector3(Math.sin(a.g.rotation.y), 0, Math.cos(a.g.rotation.y)); dir.forEach((l) => { l.position.set(F.x * 40 + 30, 50, z + F.z * 40); l.target.position.set(0, 0, z); l.target.updateMatrixWorld(true); });
-    cam.position.set(F.x * 3, 0, z + F.z * 3); cam.lookAt(0, 0, z); cam.updateMatrixWorld(true); R.setRenderTarget(rt); R.clear(); R.render(sc, cam); R.readRenderTargetPixels(rt, 0, 0, w, h, buf);
-    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { let c = [0, 0, 0], al = 0; for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) { const o = (((CH - 1 - y) * S + j) * w + x * S + k) * 4, v = Math.min(1, buf[o + 3]); al += v; for (let n = 0; n < 3; n++) { c[n] += buf[o + n] * v; mx = Math.max(mx, buf[o + n]); } } const o = (y * CW + x) * 4; for (let n = 0; n < 3; n++) { const l = al ? Math.min(1, c[n] / al * 0.6) : 0; im.data[o + n] = 255 * (l < 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055); } im.data[o + 3] = 255 * al / (S * S); }
+    cam.position.set(F.x * 3, 0, z + F.z * 3); cam.lookAt(0, 0, z); cam.updateMatrixWorld(true); R.setRenderTarget(rt); R.clear(); S2.updateMatrixWorld(true); R.render(S2, cam); R.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { let c = [0, 0, 0], al = 0; for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) { const o = (((CH - 1 - y) * S + j) * w + x * S + k) * 4, v = Math.min(1, buf[o + 3]); al += v; sum += v; for (let n = 0; n < 3; n++) { c[n] += buf[o + n] * v; mx = Math.max(mx, buf[o + n]); } } const o = (y * CW + x) * 4; for (let n = 0; n < 3; n++) { const l = al ? Math.min(1, c[n] / al * 0.6) : 0; im.data[o + n] = 255 * (l < 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055); } im.data[o + 3] = 255 * al / (S * S); }
     cx.putImageData(im, i % 8 * CW, (i / 8 | 0) * CH); });
-  return { out: { crowd: cv.toDataURL('image/png') }, real: av.filter((a) => a.real).length, mx, face: face.slice(0, 3), err2: window.__e };
+  return { out: { crowd: cv.toDataURL('image/png') }, real: av.filter((a) => a.real).length, mx, vis, cover: +(sum / (w * h * 16)).toFixed(3), face: face.slice(0, 3), err2: window.__e };
 })()`;
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -52,7 +52,7 @@ const PAGE = () => String.raw`(async () => {
     const ev = async (ex) => { const r = await send('Runtime.evaluate', { expression: ex, awaitPromise: true, returnByValue: true, timeout: 150000 }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.__e = []; addEventListener('error', (e) => __e.push(String(e.message).slice(0, 200)));" });
     for (const m of MODES) {
-      const t0 = Date.now(); await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug&map=paddy${m === 'lite' ? '&lite=1' : ''}` }); await new Promise((r) => setTimeout(r, 800));
+      const t0 = Date.now(); await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug${m === 'lite' ? '&lite=1' : ''}` }); await new Promise((r) => setTimeout(r, 800));
       await ev(paddy + ';1'); const o = await ev(PAGE(m === 'lite')); if (o.err) { console.log(m, o.err); continue; }
       for (const [n, u] of Object.entries(o.out)) fs.writeFileSync(path.join(OUT, `${n}.png`), Buffer.from(u.split(',')[1], 'base64')); delete o.out; console.log(m, ((Date.now() - t0) / 1000).toFixed(0) + ' 秒', JSON.stringify(o));
     }

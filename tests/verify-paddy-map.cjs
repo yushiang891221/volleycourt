@@ -43,7 +43,7 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.match(scene, /mapBare = \(k\) => k === 'beach' \|\| k === 'paddy'/, '水田光腳'); assert.match(scene, /realSetBare\(av, mapBare\(kind\)\)/, '自訂房間換場地也換光腳');
   assert.match(paddy, /NF = MAP_LITE \? 0 : 14/, '手機水面不算每個人的水波'); assert.match(paddy, /N = MAP_LITE \? 12 : 28/, '手機水花少');
   const words = paddy.match(/const words = (\[\[.*?\]\]),/)[1]; assert(!/水田|二林|盃/.test(words), '旗子只寫我們自己的字：' + words);
-  for (const f of ['sky2', 'sky2-s', 'far', 'far-s', 'mirror', 'mirror-s', 'rice2', 'splash']) { const n = fs.statSync(path.join(root, 'assets/img/paddy', f + '.webp')).size; assert(n > 3000 && n < 1.2e6, f + ' ' + n); } assert(fs.existsSync(path.join(root, 'assets/img/loading/paddy.webp')), '載入畫面的圖');
+  for (const f of ['sky2', 'sky2-s', 'far', 'far-s', 'mirror', 'mirror-s', 'rice2', 'splash', 'crowd']) { const n = fs.statSync(path.join(root, 'assets/img/paddy', f + '.webp')).size; assert(n > 3000 && n < 1.2e6, f + ' ' + n); } assert(fs.existsSync(path.join(root, 'assets/img/loading/paddy.webp')), '載入畫面的圖');
   console.log('PASS 腳在水面下、圈圈看得到、光腳、手機減量、圖檔齊全');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

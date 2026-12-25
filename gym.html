@@ -4894,13 +4894,13 @@ function paddyWater(nz) {
       vec2 s = (c.ba - 0.5) * 0.06 + (e.ba - 0.5) * 0.034;
       ${NF ? `for (int i = 0; i < ${NF}; i++) { if (uF[i].w <= 0.0) continue; vec2 d = p - uF[i].xy; float l = length(d), env = exp(-l * l / (uF[i].z * uF[i].z)) * uF[i].w; s += d / max(l, 0.02) * sin(l * 24.0 - uT * 9.0) * env * 0.13; murk = max(murk, env); }` : ''}
       vec3 N = normalize(vec3(s.x, 1.0, s.y)), R = reflect(V, N); R.y = abs(R.y) + 0.004;
-      vec3 rc = sk(normalize(R)) * 1.5;
+      vec3 rc = sk(normalize(R)) * 1.05;
       vec2 sg = sign(R.xz), t2 = (uO - p * sg) / (abs(R.xz) + 1e-5); float t = min(t2.x, t2.y), hh = R.y * t; vec2 hit = p + R.xz * t;
       float bank = t2.x < t2.y ? step(0.0, R.x) : step(0.0, R.z), al = t2.x < t2.y ? hit.y : hit.x, bn = texture2D(nz, hit * 0.21).g;
       float who = texture2D(nz, vec2(al * 0.11, 0.3)).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
       vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), texture2D(nz, vec2(al * 0.4, hh * 0.3)).r), smoothstep(0.18, 0.3, hh));
       rc = mix(rc, mix(rice, men, bank), 1.0 - smoothstep(top - 0.1, top + 0.05, hh));
-      float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.05, 0.66, pow(1.0 - c0, 3.0)) * (1.0 - murk * 0.4) * (1.0 - silt * 0.22);
+      float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.04, 0.56, pow(1.0 - c0, 3.0)) * (1.0 - murk * 0.4) * (1.0 - silt * 0.22);
       rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.66) * vec3(0.78, 0.69, 0.56);
       vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.112, 0.074, 0.038), mudN) * (0.74 + 0.52 * mudF); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
       gl_FragColor = vec4(mix(mud, rc, F), 1.0);${PADDY_END}` }));
@@ -4950,7 +4950,7 @@ function paddyCrowd(spots) {
   const G = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1.22, 2.44).translate(0, 1.18, 0); G.index = q.index; G.attributes.position = q.attributes.position; G.attributes.uv = q.attributes.uv; G.setAttribute('iC', new THREE.InstancedBufferAttribute(cell, 3)); G.setAttribute('iP', new THREE.InstancedBufferAttribute(pos, 4)); G.instanceCount = n;
   const m = new THREE.Mesh(G, new THREE.ShaderMaterial({ uniforms: { map: { value: paddyImg('crowd') } }, side: THREE.DoubleSide,
     vertexShader: 'attribute vec3 iC; attribute vec4 iP; varying vec2 u; void main(){ u = (vec2(iC.z > 0.5 ? 1.0 - uv.x : uv.x, uv.y) * vec2(0.98, 0.99) + vec2(0.01, 0.005) + iC.xy) * vec2(0.125, 0.5); vec4 o = modelMatrix * vec4(iP.xyz, 1.0); vec2 d = normalize(cameraPosition.xz - o.xz); o.xyz += vec3(d.y * position.x, position.y, -d.x * position.x) * iP.w; gl_Position = projectionMatrix * viewMatrix * o; }',
-    fragmentShader: `uniform sampler2D map; varying vec2 u; void main(){ vec4 t = texture2D(map, u); if (t.a < 0.5) discard; gl_FragColor = vec4(t.rgb * 1.6, 1.0);${PADDY_END}` }));
+    fragmentShader: `uniform sampler2D map; varying vec2 u; void main(){ vec4 t = texture2D(map, u); if (t.a < 0.5) discard; gl_FragColor = vec4(t.rgb * 1.3, 1.0);${PADDY_END}` }));
   m.frustumCulled = false; m.raycast = () => {};
   const st = canvasTex(64, 64, (k) => { const gr = k.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(18,14,8,.62)'); gr.addColorStop(1, 'rgba(18,14,8,0)'); k.fillStyle = gr; k.fillRect(0, 0, 64, 64); });
   const f = new THREE.Mesh(mergeGeometries(sh, false), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, fog: false })); f.raycast = () => {}; return [m, f];
