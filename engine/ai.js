@@ -302,7 +302,7 @@ export function createAi(G) {
   /* 12-25 使用者「很誇張地站在一米直接不攔網把我們扣在三米內的球接起來」：人在網前（3 m 內，越近越明顯）手舉著準備攔，重球來不及放下來墊
      → 比平常多 0.25 秒才能接（誰扣的都算）。後排的反應照舊：電腦扣的重球多 0.16 秒是 12-06 就有的，真人扣的沒有加（加了新手連正對自己打的球都接不到） */
   const vmNetLate = (o, vs) => 0.25 * G.clamp((3 - Math.abs(o.x)) / 1.2, 0, 1) * G.clamp((vs - 9) / 5, 0, 1);
-  const AI_HIT = new WeakMap();   // 這個電腦看過的上一次碰球（VM.touch 每碰一下換一個新的）
+  const AI_HIT = new WeakMap();   // 這個電腦看過的上一次碰球（每碰一下就換一個新的 touch）
   const vmSeeHit = function (a, b, live) {
     const T = G.VM.touch; if (!live || !T || AI_HIT.get(a) === T) return; AI_HIT.set(a, T);
     if (T.team === a.team || T.team < 0 || T.serve || T.blk || (b.lk !== 'spike' && b.lk !== 'hit')) return;
@@ -1401,7 +1401,11 @@ export function createAi(G) {
   function vmSmallPossession(team,B) {
     if(G.VM.poss[team])return G.VM.poss[team];
     const p=G.vmPredL(B,G.BALL_R)||G.vmPredL(B,0.9);if(!p)return null;
-    const sd=G.vmSide(team),k=CourtFormations.owner(G.vmSmallCount(),p.x*sd,p.z/sd),passer=G.VM.rot[team][k];
+    const sd=G.vmSide(team),k=CourtFormations.owner(G.vmSmallCount(),p.x*sd,p.z/sd);let passer=G.VM.rot[team][k];
+    /* 12-25：球落在兩區交界時，落點晃一下就換人接，真人已經跑過去了還改派給遠遠的電腦 → 這一球本來是真人的、他正往球跑而且跑得到，就一直算他的 */
+    const T=G.VM.touch,key=G.VM.srvSeq+'|'+T.team+'|'+T.n+'|'+T.last,S=G.VM._so||(G.VM._so=[null,null]),w=S[team];
+    if(w&&w.key===key&&w.id!==passer&&!G.VM.ai.has(w.id)&&vmHumGoing(w.id,G.vmPredL(B,0.9)||p,null))passer=w.id;
+    S[team]={key,id:passer};
     return G.VM.poss[team]={stage:0,passer,setter:vm6SetterFor(team,passer),attacker:null};
   }
   function vmBlockLane(a, th) {
