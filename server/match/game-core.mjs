@@ -1148,7 +1148,7 @@ export function createGameCore(S = {}) {
   function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
   function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
   const netSubbed = (id) => VM.on && VM.ai.has(id);
-  function netPeer(id, d) {
+  function netPeer(id, d, quiet) {
     let p2 = NET.peers.get(id);
     if (!p2) {
       const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
@@ -1158,7 +1158,7 @@ export function createGameCore(S = {}) {
       p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
       NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
       NET.tjAt = -Infinity;   // 12-25 有人進來：下一筆就帶球衣，不用等 4 秒
-      if (NET.on) toast(`${p2.n} 進來了`);
+      if (NET.on && !quiet) toast(`${p2.n} 進來了`);
     } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
     if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
     return p2;
@@ -1429,6 +1429,10 @@ export function createGameCore(S = {}) {
     emoHi5Go(H, [...new Set(d.m)].filter((id) => typeof id === 'string' && emoTeam(id) === H.team && emoPos(id)).slice(0, 12));
   }
   function emoOnNet(...a) { return S.emoOnNet ? S.emoOnNet(...a) : undefined; }
+  const SET_CODE = new Set([2, 20, 22, 23]);
+  function setLowK() { return walk.air || walk.dive || walk.down > 0 ? 0 : clamp((walk.low || 0) / 0.45, 0, 1); }
+  function avSetLow(P, k, push) { k = clamp(k || 0, 0, 1) * (push ? 0.75 : 1); const C = AVP.crouch; return k < 0.02 ? P : { ...avMix(P, { ...P, hip: C.hip, kn: C.kn, hab: C.hab, sp: P.sp + 0.25, gait: C.gait }, k), low: k }; }
+  const avSetPose = (code, t, low) => { const P = avPoseOf(code, t); return low > 0 && SET_CODE.has(code) ? avSetLow(P, low, P === AVP.setPush || P === AVP.setBack) : P; };
   function myPoseCode(...a) { return S.myPoseCode ? S.myPoseCode(...a) : 0; }
   function netSmoothBall(b, dt, courts) {
     const p = b.m.position, before = p.clone();
@@ -1884,7 +1888,7 @@ export function createGameCore(S = {}) {
     const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
     const toss = walk.jserve && !walk.jserve.hit ? walk.jserve.ball : walk.serve && !walk.serve.hit ? walk.serve.ball : null;   // 正在拋球發球
     let bp = null; if (walk.hold || toss) { const v = new THREE.Vector3(); (toss || walk.hold).getWorldPosition(v); bp = v.toArray().map((q) => +q.toFixed(2)); }
-    const st = { tm: +(now / 1000).toFixed(3), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : walkUpY()).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
+    const st = { tm: +(now / 1000).toFixed(3), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : walkUpY()).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : walk.low > 0.03 && SET_CODE.has(myPoseCode()) ? +setLowK().toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
     // 2 對 2 的主機：比分、階段、AI 位置一起放在自己的狀態裡送（不另外送）；有事（得分、換發球、觸球數變了）馬上送
     if (VM.on && VM.host) { st.vm = vmStatePayload(); if (NET.vmPend) { Object.assign(st.vm, NET.vmPend); NET.vmPend = null; } }
     /* 12-16 省流量（使用者「更即時更順暢」）：有比賽畫格（match-frame）時，AI 位置畫格裡每 0.07～0.1 秒就有一份，狀態（st）又帶一份＝重複送
@@ -1924,7 +1928,7 @@ export function createGameCore(S = {}) {
       // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
       if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
       av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
-      avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
+      avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
       av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }

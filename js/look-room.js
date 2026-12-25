@@ -47,13 +47,13 @@ const SWATCH = {   // 顏色：直接看顏色選
   browColor: ['跟髮色', '黑', '深棕', '棕', '淺棕', '金棕', '金', '灰', '紅', '藍', '粉紅'], sockColor: ['白', '黑', '紅', '藍', '橘'],
 };
 const EQ = {   // 配件的短名字（格子窄）；0＝不戴
-  hat: ['', '黑帽子', '白帽子'], band: ['', '白頭帶', '黑頭帶', '紅頭帶', '藍頭帶', '', '閃電頭帶'], phones: ['', '霧白耳機', '午夜藍耳機', '曜石黑耳機', '煙燻粉耳機', '鼠尾草耳機', '薰衣草耳機'],
-  glasses: ['不戴', '粗框眼鏡', '細框眼鏡', '墨鏡', '藍鏡墨鏡'], neck: ['不戴', '銀項鍊', '金項鍊'], sleeve: ['不戴', '單手白', '單手黑', '雙手白', '雙手黑'], elbow: ['不戴', '黑護肘', '白護肘'], wrist: ['不戴', '白護腕', '黑護腕'], tape: ['不貼', '白膠帶'], ankle: ['不戴', '黑護踝'],
-  shoe: ['基本款', '白黑', '白銀', '白紅', '白灰青', '白金', '全黑', '海軍藍', '紅白', '螢光黃', '白藍', '櫻花粉', '夜光'],
+  hat: ['', '黑帽子', '白帽子'], band: ['', '白頭帶', '黑頭帶', '紅頭帶', '藍頭帶', '', '閃電頭帶', '火焰頭帶', '櫻花頭帶'], deco: ['', '蝴蝶結', '星星髮夾', '小皇冠'], phones: ['', '霧白耳機', '午夜藍耳機', '曜石黑耳機', '煙燻粉耳機', '鼠尾草耳機', '薰衣草耳機'],
+  glasses: ['不戴', '粗框眼鏡', '細框眼鏡', '墨鏡', '藍鏡墨鏡', '粉鏡墨鏡', '極光墨鏡', '白框墨鏡'], neck: ['不戴', '銀項鍊', '金項鍊'], sleeve: ['不戴', '單手白', '單手黑', '雙手白', '雙手黑'], elbow: ['不戴', '黑護肘', '白護肘'], wrist: ['不戴', '白護腕', '黑護腕'], tape: ['不貼', '白膠帶'], ankle: ['不戴', '黑護踝'],
+  shoe: ['基本款', '白黑', '白銀', '白紅', '白灰青', '白金', '全黑', '海軍藍', '紅白', '螢光黃', '白藍', '櫻花粉', '夜光', '冰晶藍', '熔岩', '香檳金', '薄荷'],
 };
 const short = (n) => n.replace(/^(.+)（(.+)）$/, '$2$1').replace('雙馬尾瀏海鮑伯', '瀏海鮑伯').replace('齊瀏海長直髮', '長直髮').replace('齊瀏海雙馬尾', '齊瀏海雙辮').replace('長髮側馬尾', '側馬尾');   // 格子窄
 const DYE = ['不染', '髮尾', '臉旁', '瀏海', '內層'], dyeCol = (l) => (l.dye ? l.dyeColor : l.hairColor > 3 && l.hairColor < 7 ? 9 : 5);   // 第一次染：深色頭髮先給金色、淺色先給粉紅
-const OFF_NAME = { hat: '帽子', band: '頭帶', phones: '耳機', sleeve: '袖套', elbow: '護肘', wrist: '護腕' };
+const OFF_NAME = { hat: '帽子', band: '頭帶', deco: '頭飾', phones: '耳機', sleeve: '袖套', elbow: '護肘', wrist: '護腕' };
 const KNEE = ['不戴', '黑護膝', '白護膝'], KIT_CUT = (n) => (n > 3 ? '藍白' : '橘色') + CUTS[n % 4];
 // 鏡頭看哪裡：[中心高度, 看到多高, 最少看到多寬, 轉幾度]；e＝眼睛的高度（男女、臉型高矮不同都對得準）
 const VIEW = { hit: (e) => [(e + 0.58) / 2, (e + 0.62) * 1.04, 0.6, 0.1], full: (e) => [(e + 0.19) / 2, (e + 0.19) * 1.06, 0.6, 0.1], hair: (e) => [e - 0.05, 0.6, 0.46, 0.35], face: (e) => [e - 0.03, 0.42, 0.36, 0.08], head: (e) => [e - 0.03, 0.56, 0.44, 0.25], jersey: (e) => [e - 0.42, 0.86, 0.62, 0.1], arm: (e) => [e - 0.52, 0.84, 0.7, 0.35], leg: () => [0.3, 0.7, 0.5, 0.4] };
@@ -143,7 +143,7 @@ async function run(d, P, create, at) {
     if (k === 'hand') return REAL_OPTIONS.hand.map((name, v) => ({ v, name, on: l.hand === v, big: v ? '左' : '右' }));
     if (k === 'knee') return KNEE.map((name, v) => ({ v, name, on: l.knee === v, none: !v, shot: v && bare('knee', { knee: v }) }));
     if (k === 'sock') return REAL_OPTIONS.sock.map((name, v) => ({ v, name, on: l.sock === v, none: !v, shot: v && bare('sock', { sock: v, sockColor: l.sockColor }) }));
-    if (k === 'top') return [{ v: 0, name: '不戴', none: 1, on: !HEAD_ONE.some((s) => D.eq[s]) }, ...['hat', 'band', ...(weekGot(1) ? ['phones'] : [])].flatMap((s) => EQ[s].map((name, v) => v && name && canWear(s, v) && { k: s, v, name, on: D.eq[s] === v, shot: spec('top', l, { hair: l.hair, hairColor: l.hairColor }, { [s]: v }) }).filter(Boolean))];
+    if (k === 'top') return [{ v: 0, name: '不戴', none: 1, on: !HEAD_ONE.some((s) => D.eq[s]) }, ...['hat', 'band', 'deco', ...(weekGot(1) ? ['phones'] : [])].flatMap((s) => EQ[s].map((name, v) => v && name && canWear(s, v) && { k: s, v, name, on: D.eq[s] === v, shot: spec('top', l, { hair: l.hair, hairColor: l.hairColor }, { [s]: v }) }).filter(Boolean))];
     if (k === 'kit') {
       const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ v: 200 + n, name: t.text, on: D.kit.t === 'tee' && D.kit.n === n, shot: bare('torso', {}, {}, { tee: n }) })).filter((x, n) => own < 0 || n === own) : [];
       return [...BASIC_JERSEYS.map((b, v) => ({ v, name: KIT_CUT(v), on: D.kit.t === b.kit && l.top === b.top, warn: off('kit', b.top), shot: bare('torso', { top: b.top }, {}, b.kit) })), ...tees,
@@ -172,7 +172,7 @@ async function run(d, P, create, at) {
   const nameOf = (list, v) => (list.find((x) => x[1] === v) || [''])[0];
   function brief(k) {   // 全身畫面那 8 格底下的小字
     const l = L(), e = D.eq, first = (ks) => { const s = ks.find((x) => e[x]); return s ? EQ[s][e[s]] : '沒有'; };
-    return { hair: () => short(nameOf(hairList(l.sex), l.hair)), face: () => nameOf(faceList(l.sex), l.face), head: () => first(['hat', 'band', 'phones', 'glasses', 'neck']), arm: () => first(['sleeve', 'elbow', 'wrist', 'tape']), leg: () => EQ.shoe[e.shoe | 0], ball: () => BALLS[D.ball]?.name || '', emo: () => `${D.wheel.filter(Boolean).length} 個`,
+    return { hair: () => short(nameOf(hairList(l.sex), l.hair)), face: () => nameOf(faceList(l.sex), l.face), head: () => first(['hat', 'band', 'deco', 'phones', 'glasses', 'neck']), arm: () => first(['sleeve', 'elbow', 'wrist', 'tape']), leg: () => EQ.shoe[e.shoe | 0], ball: () => BALLS[D.ball]?.name || '', emo: () => `${D.wheel.filter(Boolean).length} 個`,
       jersey: () => `${D.kit.t === 'team' ? '球隊' : D.kit.t === 'tee' ? '限量' : D.kit.t === 'blue' ? '藍白' : '橘色'} ${l.num}` }[k]();
   }
   const cols = (n) => (n === 5 ? 5 : n < 9 ? 4 : n < 11 ? 5 : 6);

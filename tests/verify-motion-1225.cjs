@@ -36,8 +36,12 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
       vm.runInContext(cut(vol, 'function vbSetLowStep', '\n}\n') + '\n}\nvbSetLowStep();', c); return +(w.setLow || 0).toFixed(2); };
     assert.equal(go({ y: 2.2 }), 0); assert.equal(go({ y: 1.85 }), 0, '差一點點不蹲'); assert.equal(go({ y: 1.5 }), 0.27); assert.equal(go({ y: 0.8 }), 0.45, '最多跟按 Ctrl 一樣');
     assert.equal(go({ y: 1.2, vy: 5 }), 0, '還會飛高的球不蹲'); assert.equal(go({ y: 1.5, hot: 1 }), 0); assert.equal(go({ y: 1.5, air: {} }), 0); assert.equal(go({ y: 1.5, pc: 1 }), 0); assert.equal(go({ y: 1.5, w: { setAim: null, setLow: 0.3 } }), 0, '舉完站起來');
-    const c = vm.createContext({ Math, walk: { low: 0.45 }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), AVP: { crouch: { hip: [1.25, 1.25], kn: [1.95, 1.95] } }, avMix: (a, b, t) => ({ ...b, t }) }); vm.runInContext(cut(vol, 'function vbSetLegs', '\n}\n') + '\n}', c);
-    const S = { sh: [[-2.6, 0.7]], hip: [0.3, 0.3], kn: [0.6, 0.6], sp: 0 }, q = c.vbSetLegs(S), u = c.vbSetLegs(S, true); assert(q.t === 1 && q.kn[0] === 1.95 && q.sh === S.sh, '腿蹲低、手還是舉球的手'); assert(u.t < 1, '推出去腿往上送'); c.walk.low = 0; assert.equal(c.vbSetLegs(S), S, '站著舉跟以前一樣');
+    // 12-25「第三人稱看是沒有蹲下舉球的」：自己、別人看到的、重播都要蹲（蹲多低跟著姿勢送出去）
+    const nt = read('src/gym/game/07-net.js'), AV = { crouch: { hip: [1.25, 1.25], kn: [1.95, 1.95] }, setReady: { hip: [0.3, 0.3], kn: [0.6, 0.6], sp: 0, sh: [[-2.6, 0.7]] }, setPush: { hip: [0.1, 0.1], kn: [0.1, 0.1], sp: 0 } }, c = vm.createContext({ Math, walk: { low: 0.45 }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), AVP: AV, avMix: (a, b, t) => ({ ...b, t }), avPoseOf: (k, t) => (k === 20 ? AV.setReady : k === 2 ? (t < 0.15 ? AV.setReady : AV.setPush) : AV.crouch) });
+    vm.runInContext(cut(nt, 'const SET_CODE', 'function myPoseCode') + cut(vol, 'function vbSetLegs', '\n}\n') + '\n}\nthis.avSetPose = avSetPose;', c);
+    const S = AV.setReady, q = c.vbSetLegs(S), u = c.vbSetLegs(S, true); assert(q.t === 1 && q.kn[0] === 1.95 && q.sh === S.sh, '腿蹲低、手還是舉球的手'); assert(u.t < 1, '推出去腿往上送'); c.walk.low = 0; assert.equal(c.vbSetLegs(S), S, '站著舉跟以前一樣');
+    assert.equal(c.avSetPose(20, 0, 1).kn[0], 1.95, '別人看到的也蹲'); assert(c.avSetPose(2, 0.5, 1).t < 1, '推出去腿往上送'); assert.equal(c.avSetPose(20, 0, 0), S); assert.equal(c.avSetPose(20, 0, undefined), S, '舊版沒送就站著'); assert.equal(c.avSetPose(3, 0, 1), AV.crouch, '接球的角度不當成蹲');
+    assert(/walk\.low > 0\.03 && SET_CODE\.has\(myPoseCode\(\)\) \? \+setLowK\(\)/.test(nt) && /avSetPose\(p2\.pose, p2\.poseT \/ 0\.45, p2\.rt\)/.test(nt), '有送出去、別人那台有用'); for (const f of ['09-replay.js', '09-z-share.js']) assert(/avSetPose\(poseC, av\.poseT \/ 0\.45, bs\)/.test(read('src/gym/game/' + f)), f);
     pass('蹲下來舉球：手機球低自動蹲、電腦按 Ctrl');
   }
 })().catch((e) => { console.error(e); process.exit(1); });
