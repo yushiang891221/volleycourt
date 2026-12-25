@@ -18,12 +18,12 @@ export function seedOrder(size) {
 
 // ---------- 位置、名稱 ----------
 export function matchAt(br, r, i) { return r >= PRE ? br?.pre?.[r - PRE]?.[i] : r === THIRD ? (i === 0 ? br?.third : undefined) : br?.rounds?.[r]?.[i]; }
-// 全部的場次照打的順序：[{ r, i, m, s }]；s＝第幾階段（排時間用）。季軍戰跟準決賽同一階段、排在決賽前面
+// 全部的場次照打的順序：[{ r, i, m, s }]；s＝第幾階段（排時間用）。季軍戰跟決賽同一階段、同時開打（12-25 使用者「季軍戰跟冠軍戰同時打啊」）；同時只能打一場時季軍戰先打
 export function allMatches(br) {
   const P = br?.pre?.length || 0, R = br?.rounds?.length || 0, out = [];
   (br?.pre || []).forEach((rd, p) => rd.forEach((m, i) => out.push({ r: PRE + p, i, m, s: p })));
   (br?.rounds || []).forEach((rd, r) => {
-    if (r === R - 1 && br.third) out.push({ r: THIRD, i: 0, m: br.third, s: P + R - 2 });
+    if (r === R - 1 && br.third) out.push({ r: THIRD, i: 0, m: br.third, s: P + R - 1 });
     rd.forEach((m, i) => out.push({ r, i, m, s: P + r }));
   });
   return out;
@@ -162,9 +162,9 @@ const lastEnd = (br, t) => allMatches(br).reduce((v, { m }) => ((m.a === t || m.
 export function readyAt(c, br, x) {
   const { m, r } = x; if (m.st !== 'wait' || !(m.a >= 0) || !(m.b >= 0) || m.a == null || m.b == null) return null;
   if (r >= PRE && allMatches(br).some((y) => y.r >= PRE && y.r < r && !over(y.m) && [m.a, m.b].some((t) => y.m.a === t || y.m.b === t))) return null;
-  if (br.third && r === br.rounds.length - 1 && !over(br.third)) return null;   // 季軍戰先打，決賽壓軸
   if (m.go) return m.go;   // 主辦按了「現在開打」
-  const ends = [m.a, m.b].map((t) => lastEnd(br, t)); if (br.third && r === br.rounds.length - 1) ends.push(br.third.end || 0);
+  const ends = [m.a, m.b].map((t) => lastEnd(br, t)), semi = br.rounds.length - 2;
+  if (br.third && semi >= 0 && (r === THIRD || r === semi + 1)) { if (!br.rounds[semi].every(over)) return null; ends.push(...br.rounds[semi].map((y) => y.end || 0)); }   // 季軍戰、決賽：兩場準決賽都打完一起開
   const e = Math.max(...ends);
   return Math.max(Date.parse(c.starts_at), planAt(c, br)[x.s] || 0, holdMs(br), e ? e + restMs(c) : 0);
 }
@@ -186,7 +186,6 @@ export function forecast(c, br, now) {
     if (m.st === 'play') { st = m.at || now; en = Math.max(st + dur, now + 2 * MIN); }
     else {
       const feeds = r >= PRE ? [m.a, m.b].map((t) => teamEnd.get(t) || 0) : r === THIRD ? [end(R - 2, 0), end(R - 2, 1)] : r > 0 ? [end(r - 1, i * 2), end(r - 1, i * 2 + 1)] : P ? br.pre.flatMap((rd, p) => rd.map((_, k) => end(PRE + p, k))) : [0];
-      if (br.third && r === R - 1) feeds.push(end(THIRD, 0));
       const f = Math.max(0, ...feeds);
       st = m.go || Math.max(start, plan[s] || 0, hold, f ? f + rest : 0, now); if (court) st = Math.max(st, Math.min(...court));
       en = st + dur; if (Number.isFinite(st)) take(st, en);

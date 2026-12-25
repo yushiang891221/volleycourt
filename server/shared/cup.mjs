@@ -241,16 +241,17 @@ export function createCups(deps) {
     const cm = came.get(cu.id);
     for (const id of rk.came || []) { const pl = rk.byId.get(id); if (!pl) continue; const tm = side(id) ? m.b : m.a; if (!cm.has(tm)) cm.set(tm, new Set()); cm.get(tm).add(pl); }
     br.came ||= {}; for (const t of [m.a, m.b]) br.came[t] = [...new Set([...(br.came[t] || []), ...teamList(cu.id, t).map((e, k) => (cm.get(t)?.has(e.u) ? k : -1)).filter(k => k >= 0)])];
-    const final = isDone(br), pods = podiumOf(br), place = t => pods.find(x => x.t === t)?.p;
+    const final = isDone(br), champ = cu.m.r === br.rounds.length - 1, pods = podiumOf(br), place = t => pods.find(x => x.t === t)?.p;
     // 決賽打完：頒獎畫面要的名次＋每隊隊員（報到的人，含假人）；要在存檔前算（存成 done 會清掉名單）
-    const pod = final ? pods.map(x => { const es = (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).slice(0, 6);   // 12-20 looks＝角色外觀（064；假人空字串＝電腦臉）
+    //   12-25 季軍戰跟決賽同時打：決賽先打完就先頒冠亞軍；季軍戰比較晚打完，季軍戰那間房看完整的三名
+    const pod = final || champ ? pods.map(x => { const es = (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).slice(0, 6);   // 12-20 looks＝角色外觀（064；假人空字串＝電腦臉）
       return { ...x, tn: tname(c, x.t), names: es.map(e => e.name), looks: es.map(e => (typeof e.look === 'string' ? e.look : '')) }; }) : null;
     const saved = await save(c, final ? 'done' : 'playing');
     log(cu.id, '打完', matchLabel(br, cu.m.r, cu.m.i), tname(c, m.a) + ' 對 ' + tname(c, m.b), '贏', tname(c, m.w), JSON.stringify(A));
     pushAll(users(ents.get(cu.id) || []), { k: 'cup', e: 'update', cup: info(c) });
     const res = {};
     for (const [id] of rk.byId) {
-      const won = side(id) === win, tm = side(id) ? m.b : m.a, nx = final ? null : nextOf(br, tm), p = cu.m.r === THIRD ? (won ? 3 : 0) : final ? place(tm) : 0;
+      const won = side(id) === win, tm = side(id) ? m.b : m.a, nx = final ? null : nextOf(br, tm), p = cu.m.r === THIRD ? (won ? 3 : 0) : final || champ ? place(tm) : 0;
       // 還有比賽：贏了進淘汰賽下一輪＝晉級；循環／分組、準決賽輸了打季軍戰＝還沒結束（stay），不寫「止步」
       res[id] = { cup: 1, name: cu.name, round: matchLabel(br, cu.m.r, cu.m.i), won, ...(p ? { place: p, title: p === 1 ? cu.title : '' } : {}),
         ...(nx ? { next: nx.r === THIRD ? '季軍戰' : stageName(br, nx) } : {}), ...(!p && alive(br, tm) && (cu.m.r >= PRE || !won) ? { stay: 1 } : {}) };
@@ -326,7 +327,7 @@ export function createCups(deps) {
   // 重打、改判前：後面靠這場結果排的比賽都還沒開打才行，把那些格子清回「還不知道」
   function undo(br, r, i) {
     const R = br.rounds.length, dep = [], blank = m => { m.a = -1; m.b = -1; delete m.w; m.st = 'wait'; delete m.go; };
-    if (r === THIRD) return !['play', 'done'].includes(br.rounds[R - 1][0].st);
+    if (r === THIRD) return true;   // 跟決賽同時打，後面沒有別場靠它
     if (r >= PRE) { if (R) dep.push(...br.rounds.flat(), ...(br.third ? [br.third] : [])); }
     else { if (r < R - 1) dep.push(br.rounds[r + 1][i >> 1]); if (r === R - 2 && br.third) dep.push(br.third); }
     if (dep.some(m => m.st === 'play' || (m.st === 'done'))) return false;

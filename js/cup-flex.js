@@ -60,7 +60,7 @@ export function gamesHtml(br, o) {
   const rows = []; let cur = null;
   for (const x of mix ? [...todo, ...past.reverse()] : A) {
     const old = mix && x.m.st === 'done', st = old ? '已打完' : stageName(br, x);
-    if (cur?.st !== st) rows.push(cur = { st, n: 0, li: [], small: !old && plan[x.s] > 0 && x.r !== -1 && plan[x.s] !== plan[x.s - 1] ? `<small>${whenText(plan[x.s], now)} 起</small>` : '' });
+    if (cur?.st !== st) rows.push(cur = { st, n: 0, li: [], small: !old && plan[x.s] > 0 && plan[x.s] !== plan[x.s - 1] ? `<small>${whenText(plan[x.s], now)} 起</small>` : '' });
     else if (cur.li.length === 4) rows.push(cur = { st, more: true, li: [], small: '' });
     const { m } = x, tm = (t) => `<b class="${m.st === 'done' ? (m.w === t ? 'w' : 'l') : ''}${t === mine ? ' me' : ''}"><i style="--tc:${tc(t)}"></i>${TN(c, t)}</b>`;
     const ka = m.a != null && m.a >= 0, kb = m.b != null && m.b >= 0, unk = (s) => `<b class="unk">${fromText(br, x, s)}</b>`;

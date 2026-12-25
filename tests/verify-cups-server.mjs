@@ -352,10 +352,26 @@ const label = (S, x) => RU.matchLabel(S.cups.bracketOf(7), x.r, x.i);
   const S = await begin(4, { format: 'rr' }), p = playing(S); assert.equal(p.length, 2, '沒設同時場數：同一輪一起打');
   const res = await win(S, p[0], 0); assert.equal(res.list.p10.won, false); assert.equal(res.list.p10.stay, 1); assert.equal(res.list.p10.next, '循環賽 第 2 輪'); assert.equal(res.list.p10.place, undefined);
 }
-{ // 分組 8 隊＋季軍戰：分組打完才排淘汰賽；季軍戰先打、決賽壓軸；決賽可以多打幾局
+{ // 分組 8 隊＋季軍戰：分組打完才排淘汰賽；季軍戰跟決賽同時開打（12-25 使用者）；決賽可以多打幾局
   const S = await begin(8, { format: 'gko', third: true, best_of: 1, best_final: 5 }), seq = []; let fin = null;
-  for (let k = 0; k < 3000 && S.cups.bracketOf(7); k++) { const p = playing(S); if (p.length) { seq.push(label(S, p[0])); const bo = S.rooms.get(p[0].m.room).m.bo; assert.equal(bo, label(S, p[0]) === '決賽' ? 5 : 1); clock += 5 * MIN; const r = await win(S, p[0], k % 2); if (r?.cup.podium) fin = r; if (label(S, p[0]) === '季軍戰') assert.ok(Object.values(r.list).some((x) => x.place === 3)); } else { clock += 15e3; await S.cups.tick(true); } }
+  for (let k = 0; k < 3000 && S.cups.bracketOf(7); k++) { const p = playing(S); if (p.length) { seq.push(label(S, p[0])); const bo = S.rooms.get(p[0].m.room).m.bo; assert.equal(bo, label(S, p[0]) === '決賽' ? 5 : 1); clock += 5 * MIN; const r = await win(S, p[0], k % 2); if (r?.cup.podium) fin = r; if (label(S, p[0]) === '季軍戰') assert.equal(p.length, 2, '季軍戰、決賽同時在打'), assert.ok(Object.values(r.list).some((x) => x.place === 3)); } else { clock += 15e3; await S.cups.tick(true); } }
   assert.equal(seq.length, 12 + 2 + 2); assert.match(seq[0], /^分組賽 第 [12] 組 第 \d 場$/); assert.deepEqual(seq.slice(-4), ['準決賽 第 1 場', '準決賽 第 2 場', '季軍戰', '決賽']); assert.deepEqual(fin.cup.podium.map((x) => x.p), [1, 2, 3]);
+}
+for (const first of ['決賽', '季軍戰']) {   // 12-25 使用者「季軍戰跟冠軍戰同時打啊」：4 隊，兩場一起開；哪一場先打完都要對，整場等兩場都打完才結束
+  const S = await begin(4, { third: true, best_of: 1 }); await win(S, playing(S)[0], 0); clock += 90e3; await S.cups.tick(true); assert.deepEqual(playing(S).map((x) => label(S, x)), ['準決賽 第 2 場'], '另一場準決賽還沒打完：都不開');
+  await win(S, playing(S)[0], 1); clock += 30e3; await S.cups.tick(true); assert.equal(playing(S).length, 0, '還在休息 1 分鐘'); clock += 45e3; await S.cups.tick(true);
+  const two = playing(S); assert.deepEqual(two.map((x) => label(S, x)), ['季軍戰', '決賽']); assert.equal(two[0].m.at, two[1].m.at, '同一時間開打');
+  const T3 = [two[0].m.a, two[0].m.b], T1 = [two[1].m.a, two[1].m.b]; assert.equal(new Set([...T3, ...T1]).size, 4);
+  const x1 = two.find((x) => label(S, x) === first), x2 = two.find((x) => x !== x1), r1 = await win(S, x1, 0); clock += 5 * MIN; await S.cups.tick(true);
+  assert.ok(S.cups.bracketOf(7), '還有一場在打：整場還沒結束'); assert.ok(!S.calls.some(([fn]) => fn === 'cup_finish'));
+  const places = (r) => [...new Set(Object.values(r.list).map((x) => x.place || 0))].sort();
+  if (first === '決賽') { assert.deepEqual(places(r1), [1, 2], '決賽先打完：馬上知道冠亞軍'); assert.deepEqual(r1.cup.podium.map((x) => x.p), [1, 2]); } else { assert.deepEqual(places(r1), [0, 3]); assert.equal(r1.cup.podium, undefined, '季軍戰先打完：等決賽才頒獎'); }
+  const r2 = await win(S, x2, 0); assert.deepEqual(places(r2), first === '決賽' ? [0, 3] : [1, 2]); assert.deepEqual(r2.cup.podium.map((x) => x.p), [1, 2, 3]);
+  assert.equal(S.calls.filter(([fn]) => fn === 'cup_finish').length, 1, '兩場都打完才發獎，只發一次'); const [, fin] = S.calls.find(([fn]) => fn === 'cup_finish'); assert.ok(fin.p_first.length && fin.p_second.length && fin.p_third.length); assert.ok(!S.cups.bracketOf(7));
+}
+{ // 同時只能打一場：季軍戰先打、決賽壓軸；決賽改天打的話季軍戰跟著改到同一天
+  const S = await begin(4, { third: true, best_of: 1, courts: 1 }), seq = []; for (let k = 0; k < 400 && S.cups.bracketOf(7); k++) { const p = playing(S); assert.ok(p.length <= 1); if (p.length) { seq.push(label(S, p[0])); await win(S, p[0], 0); } else { clock += 15e3; await S.cups.tick(true); } } assert.deepEqual(seq.slice(-2), ['季軍戰', '決賽']);
+  const D1 = clock + 24 * 60 * MIN, Q = await begin(4, { third: true, best_of: 1, plan: { k0: new Date(D1).toISOString() } }); for (const x of playing(Q)) await win(Q, x); clock = D1 - 60 * MIN; await Q.cups.tick(true); assert.equal(playing(Q).length, 0); clock = D1 + 1000; await Q.cups.tick(true); assert.deepEqual(playing(Q).map((x) => label(Q, x)), ['季軍戰', '決賽']);
 }
 { // 改天：準決賽隔天才打。隔天之前不開、不會被當成中斷取消；開打前 30、5 分鐘提醒；剛好那時候開
   const D1 = T0 + 24 * 60 * MIN, S = await begin(8, { plan: { k1: new Date(D1).toISOString() } });
