@@ -18,7 +18,7 @@ const { pathToFileURL } = require('node:url');
   P.stop();
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server', 'rt', 'server.mjs'), 'utf8');
   assert.ok(srv.includes("m.k === 'lfg'") && srv.includes('parties.lfg(ws, m.mode)') && srv.includes("'剛揪過團，30 秒後再試'"));
-  assert.equal((srv.match(/dm: 1, lfg: 1 \}/g) || []).length, 3, '三個 state 都帶 lfg:1');
+  assert.equal((srv.match(/dm: 1, lfg: 1(, cr: 1)? \}/g) || []).length, 3, '三個 state 都帶 lfg:1');
   const lobby = fs.readFileSync(path.join(__dirname, '..', 'js', 'lobby.js'), 'utf8');
   assert.ok(lobby.includes('if(c.lfg)return lfgLine(c,play);') && lobby.includes('lfgButton(!!m.lfg)'));
   console.log('PASS 揪團：開隊伍拿代碼、按加入進隊、滿了／不是隊長不能揪、過期換新、網頁有鈕有卡');
