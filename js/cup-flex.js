@@ -78,12 +78,12 @@ export function gamesHtml(br, o) {
 const btn = (o, op, label, sure, attr = '', k = 2) => `<button type="button" class="b${k}" data-op="${op}"${attr}>${o.armed === op + attr ? `再按一次：${sure || label}` : label}</button>`;
 export function gameTool(br, x, o) {
   const { c, TN, now } = o, { m, r, i } = x, at = ` data-g="${r}:${i}"`, name = (t) => TN(c, t);
-  const wait = m.st === 'wait', done = m.st === 'done';
-  return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? (m.ask ? '有隊沒進場' : '比賽中') : ''}</span></div>`
-    + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p><div class="cx-btns" data-pg="game">`
+  const wait = m.st === 'wait', done = m.st === 'done', ask = m.st === 'play' ? m.ask | 0 : 0;   // ask：1＝a 隊沒人進場、2＝b 隊、3＝兩隊（server/shared/cup.mjs）
+  return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? (ask ? '等主辦決定' : '比賽中') : ''}</span></div>`
+    + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p>${ask ? `<p class="ros-note cx-gone">${ask === 3 ? '兩隊都還沒有人進場' : `${name(ask === 1 ? m.a : m.b)}還沒有人進場`}</p>` : ''}<div class="cx-btns" data-pg="game">`
     + (wait && c.status === 'playing' ? btn(o, 'now', '現在開打', '不等休息時間，現在開打', at, 1) : '')
-    + (m.st === 'play' && m.ask ? btn(o, 'start', '直接開打', '沒來的位子電腦補，開打', at, 1) : '')
-    + (done || m.st === 'play' ? btn(o, 'redo', m.ask ? '再等一次' : '這場重打', m.ask ? '重開房間，再叫大家進場' : '這場重打', at) : '')
+    + (ask && ask !== 3 ? btn(o, 'start', '直接開打', '沒來的位子電腦補，開打', at, 1) : '')
+    + (done || m.st === 'play' ? btn(o, 'redo', ask ? '再等一次' : '這場重打', ask ? '重開房間，再叫大家進場' : '這場重打', at) : '')
     + [m.a, m.b].filter((t) => !(done && m.w === t)).map((t) => btn(o, 'win', `判 ${name(t)} 獲勝`, `判 ${name(t)} 獲勝`, `${at} data-t="${t}"`)).join('')
     + `</div>${wait && now < Date.parse(c.starts_at) ? '<p class="ros-note">開賽後才能提早開打</p>' : ''}</div>`;
 }

@@ -103,7 +103,12 @@ const root = path.resolve(__dirname, '..');
   // 球員都走了：觀眾也請出去、房間收掉（比賽沒在跑＝馬上收）
   host.running = false; host.stop = () => { host.stopped = true; };
   pa.close(1000); assert(!w1.closed, '還有球員：觀眾留著');
-  pb.close(1000); assert.equal(w1.closed, 4004, '球員都走了：觀眾請出去'); assert(!env.rooms.has('CUP1')); assert(host.stopped);
+  pb.close(1000); assert(!w1.closed && env.rooms.has('CUP1'), '12-25 還沒開打、球員都走了：主辦在看，觀眾留著');
+  const goOf = (w) => w.out.map((s) => { try { return JSON.parse(s); } catch { return s; } }).find((m) => m?.t === 'cup-go')?.d;
+  const pb2 = mkWs(); S.roomJoin(pb2, 'CUP1', 'qb', U(2)); assert.equal(goOf(pb2), undefined, '從沒開打過：不用說要重新開');
+  rk.started = 5; pb2.close(1000); assert.equal(w1.closed, 4004, '開打後球員都走了：觀眾請出去'); assert(!env.rooms.has('CUP1')); assert(host.stopped);
+  assert.equal(rk.started, 0, '12-25 打到一半人走光、沒有結果：當作沒開打（盃賽會問主辦）'); assert.equal(rk.go, 0);
+  const pb3 = mkWs(); S.roomJoin(pb3, 'CUP1', 'qb', U(2)); assert.deepEqual(goOf(pb3), { fresh: 1 }, '回來的人：跟網頁說這場要重新開'); pb3.close(1000); assert(!env.rooms.has('CUP1'));
   assert.deepEqual(warned, [], '沒有被接住的錯誤');
   console.log('PASS cup-watch：等候室合併送出、只送同場；觀眾進得來、不佔位子、送的不轉、開賽資料只回自己；不是盃賽／打完不收；球員走光觀眾請出去');
   // 比賽頁（src/gym）：觀眾只收不送、被請出不重連、兩種場地各 3 個位子、看得到的介面

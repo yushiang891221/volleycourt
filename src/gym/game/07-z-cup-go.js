@@ -3,7 +3,7 @@
 //   按兩次才送（第一次變「再按一次」）；伺服器回：
 //     {}      → 大家不用再等，沒到的位子電腦補，馬上開選位（07-net.js 的 cupWaitUntil 收到就當時間到了）
 //     { ff }  → 主辦判沒來的隊棄賽（server/shared/cup.mjs 馬上判）
-//     { no }  → 不是主辦（1）、查不到（2）、不能判棄賽（3：沒來的隊剛剛有人進來了）
+//     { no }  → 不是主辦（1）、查不到（2）、不能判棄賽（3：沒來的隊剛剛有人進來了）、房間裡沒有球員（4：沒人能開賽）
 // 12-25 使用者「讓主辦處理 讓主辦決定」：有一隊整隊沒來時多一顆「判沒來的隊棄賽」；「直接開打」＝整隊也由電腦補
 const CUPGO = { el: null, b: [], armed: 0, op: 0, sent: 0, done: false, ff: '' };
 const CUPGO_TXT = [['不等了，直接開打', '再按一次：沒到的位子電腦補'], ['判沒來的隊棄賽', '再按一次：判棄賽']];
@@ -45,11 +45,12 @@ function cupGoPlace(b) {
 }
 function cupGoMsg(d) {
   if (d && d.no) {
-    toast(d.no === 1 ? '只有這場的主辦可以這樣做' : d.no === 3 ? '現在不能判棄賽' : '現在連不上，等一下再按', 3500);
+    toast(d.no === 1 ? '只有這場的主辦可以這樣做' : d.no === 3 ? '現在不能判棄賽' : d.no === 4 ? '房間裡還沒有球員' : '現在連不上，等一下再按', 3500);
     cupGoText();
     if (d.no === 1) { CUPGO.done = true; cupGoBtn(false); }
     return;
   }
+  if (d && d.fresh) { NET.cupFresh = 1; return; }   // 打到一半人都走光、伺服器當作沒開打：07-net.js 不再當成「打過了」
   CUPGO.done = true; cupGoBtn(false);
   if (d && d.ff) { const why = CUPGO.ff = `${d.ffn ? String(d.ffn).slice(0, 26) : String(d.ff).slice(0, 12) + ' 隊'}沒來，主辦判棄賽`;   /* ffn：隊名（12-22 球隊賽），舊伺服器只有代號 */ NET.cupWaitTxt = why; netStatus(why, 'warn'); toast(why, 5000); return; }
   NET.cupGo = 1;
