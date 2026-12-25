@@ -16,7 +16,7 @@ function ailLow(a, B, dt) {
 function ailPose(a, B, dt) { return { ...avMix(AVP.idle, AVP.ready, ailLow(a, B, dt)), rest: true }; }
 // 球在對面時臉朝哪：朝球（發球前看發球的人），最多往旁邊轉 50 度
 function ailFace(net, x, z, b) {
-  let px, pz; if (b) { px = b.m.position.x; pz = b.m.position.z; } else { const srv = VM.host ? vmServer() : VM.srvId, q = srv && vmPos(srv); if (!q) return net; [px, pz] = vmW(q.x, q.z); }
+  let px, pz; if (b) { px = b.m.position.x; pz = b.m.position.z; } else { const srv = VM.host ? vmServer() : VM.srvId, q = srv && vmPosNow(srv); if (!q) return net; [px, pz] = vmW(q.x, q.z); }
   const to = Math.atan2(px - x, pz - z), d = Math.atan2(Math.sin(to - net), Math.cos(to - net));
   return Math.abs(d) > 2.2 ? net : net + clamp(d, -AIL.side, AIL.side);   // 在正後面（自己隊發球）：看對面就好，不扭著脖子
 }
@@ -31,7 +31,7 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
     const v = b.v, p = b.m.position, low = vmAnticLow(b), y0 = low ? 1.1 : 2.3, d = v.y * v.y + 19.6 * (p.y - y0), tb = d < 0 ? 0 : (v.y + Math.sqrt(d)) / 9.8, px = p.x + v.x * tb, pz = p.z + v.z * tb;
     if (tb / (VB.ts || 1) < 1.05 && Math.hypot(px - x, pz - z) < 1.7) {
       const sd = vmSide(a.team), [lx, lz] = vmL(x, z); let gz = (lz * sd > 2 ? -3.3 : 3.3) * sd;
-      if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPos(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
+      if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPosNow(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
       let ex = sd - lx, ez = gz - lz; if (Math.hypot(ex, ez) < 0.7) { ex = -sd; ez = 0; }   // 目標就在旁邊：面向網子
       const [ox, oz] = vmW(0, 0), [wx, wz] = vmW(ex, ez), e = Math.hypot(ex, ez);
       s = a._sf = { dx: (wx - ox) / e, dz: (wz - oz) / e, at: now, px, pz, low, hit: 0, back: false, w: s ? s.w : 0 };
@@ -75,6 +75,6 @@ function ailSetHold(b, kind, x, z) {
   HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
   if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
   const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
-  for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
+  for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPosNow(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
   if (who && VM.ai.has(who) && VM.ai.get(who).av) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: AIS.hold, cu: AIS.cu, soft: true }), VM.ai.get(who).av._sh = HSTOP.list[HSTOP.list.length - 1];
 }
