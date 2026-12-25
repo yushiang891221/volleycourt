@@ -35,7 +35,8 @@ function recFrame(t, idOf) {
   const bl = [];
   // 第 5 欄：1＝在手上（拿著、拋球中），這段不算擊球
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
-  for (const b of balls) bl.push([recId(b.m), +b.m.position.x.toFixed(3), +b.m.position.y.toFixed(3), +b.m.position.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]);
+  //   位置記畫面上看到的（12-25 使用者「精華球都一爭一爭」：以前記的是還沒加上『慢慢收掉的差距』的球路，每收到一筆就跳一下）
+  for (const b of balls) { const p = vmWireShown(b, b.m.position.clone()); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
   for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1, 0, s0.spin && s0.t > JS_REL ? TOSS_SPIN : 0]);
   if (VM.on && VM.ai) for (const a of VM.ai.values()) if (a._toss && a._toss.visible) bl.push([recId(a._toss), +a._toss.position.x.toFixed(3), +a._toss.position.y.toFixed(3), +a._toss.position.z.toFixed(3), 1, 0, a._tossSp ? TOSS_SPIN : 0]);   /* 12-10 電腦拋球發球的球（13-match-6v6.js vmTossBall）也錄進重播 */
@@ -48,7 +49,7 @@ function recFrame(t, idOf) {
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
   /* 12-22 連線（伺服器／別人當主機）時電腦的 swingT 一直是 0：撲救姿勢（10～12、24）以前被換成預備動作，精華認不出電腦撲救（同 13-match-6v6.js 倒地不轉身的判斷） */
-  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
+  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 ? a.pose : a.antic ? a.antic : a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : 0, a.color, a.name, a.ch, aiBs(a));
   if (VB.npc) npcRow('npc', VB.npc.av.g, 0, VB.npc.up > 0 ? 2 : 0, '#30A46C', '陪練', VB.npc.ch);
   if (RK.on) { for (const P of Object.values(RK.P)) if (P.ai && P.av) npcRow('rkai', P.av.g, P.jy, P.swing ? (P.swing.over ? 7 : 8) : 6, '#E5484D', P.name, P.ch); const q = RK.ballM.position; bl.push([recId(RK.ballM), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), RK.b.held != null ? 1 : 0, RK.k]); }
   return { t, b: bl, p: ppl };
@@ -358,7 +359,7 @@ function rpManAt(F, i, k, p0, q) {
 // 每格跟上幾成（以 60 張為準換算）：畫面張數不同，鏡頭、動作跟的快慢都一樣
 function rpK(k) { return 1 - Math.pow(1 - k, (RP.dt || 1 / 60) * 60); }
 function updateReplay(dt) {
-  const A = RP.A; RP.dt = dt;
+  const A = RP.A; RP.dt = dt; RP.povAv = null;
   if (RP.hl) hlPace();
   if (!RP.on) return;
   rpHideLive();
@@ -371,7 +372,7 @@ function updateReplay(dt) {
   for (const p0 of f0.p) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
     let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1, p0[11] || null); RP.g.add(av.g); RP.actors.set(id, av); }
-    seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovCam） */
+    seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovAfter） */
     const M = rpManAt(RF, fi, k, p0, q), X = M[0], Z = M[1], sp = M[4];
     av.g.position.set(X, 0, Z); av.g.rotation.y = M[3] + Math.PI; av.body.position.y = M[2];
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
@@ -740,12 +741,12 @@ function hlPace() {
     const late = H.srvAt != null && (now - H.srvAt > HL_SRV_LEAVE * 1000 || (VM.whDone && now >= VM.whT));
     if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { HL.why = !VM.on ? 'off' : late ? 'serve' : 'max'; hlLeave(); return; }   // why：檢查用（為什麼收掉）
   }
-  if (HL.tr && HL.tr.enter && !(HL.tr.p >= 0.78)) { RP.speed = 0; return; }   // 進場轉場的色帶還蓋著：先停在第一格，色帶退出時才開始播
+  if (HL.tr && HL.tr.enter && !HL.tr.go) { RP.speed = 0; return; }   // 進場轉場還蓋著：先停在第一格，掀開時才開始播
   const s = hlSeg();
   if (s && RP.t < s.t0) RP.t = s.t0;   // 兩段中間那一格：直接跳到下一段開頭（不然人會從上一段的位置滑過來）
   if (s && H.seg !== s) { H.seg = s; H.pov = 0; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
   // 12-16 第一人稱（12-23 起只有下載的精華）：主鏡頭播到這一球最後（球落地）→ 倒回擊球前 0.7 秒，從得分者眼睛看出去，播到擊球後 0.55 秒再接下一球（或收掉）
-  if (s && !s.pick && s.plan && s.hit != null && !s.povDone && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
+  if (s && !s.pick && s.plan && s.hit != null && !s.povDone && hlPovOk(s) && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
   if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { HL.why = 'end'; hlLeave(); return; } RP.t = back; }
   if (s && s.early) { RP.speed = s.hit != null && RP.t > s.hit - 0.1 && RP.t < s.hit + 0.25 ? 0.5 : 1; return; }   // 前面的操作：慢動作短一點
   RP.speed = s && s.hit != null && RP.t > s.hit - 0.15 && RP.t < s.hit + 0.3 ? 0.4 : 1;
@@ -760,7 +761,7 @@ function hlEnd() {
   RP.hl = null; RP.F = null; walk.paused = walkPauseWant();   /* 12-17 以前還原播之前的值（H.paused），中間開關過設定就會卡在暫停 */
   if (HL.hi5) { HL.hi5 = false; if (VM.on && !walk.paused && myWheel().includes('hi5')) emoDo('hi5'); }
   if (HL.tag) HL.tag.hidden = true;
-  if (!H.rec) hlFree(HL_TR + HL_GAP);   // 收尾轉場（1.2 秒）跑完、回到現場再等 HL_GAP 秒（12-match-2v2.js）
+  if (!H.rec) hlFree(HL_TR_OUT + HL_GAP);   // 收尾轉場剩下的時間跑完、回到現場再等 HL_GAP 秒（12-match-2v2.js）
 }
 // 自己當主機（練習、自己開的房）：得分時先把下一球延到最慢的重播也播得完（HL_HOLD），重播一收掉（或沒播成）就擺發球位置、2.5 秒後吹哨
 //   ＝播完約 2～3 秒就發球，電腦快慢都一樣；至少跟沒重播的球一樣等 3.2 秒。伺服器裁判沒有重播，照 HL_GAP
@@ -782,18 +783,11 @@ function hlSkipDraw() {
   if (!el) { hlCss(); el = HL.skEl = document.createElement('div'); el.className = 'hl-skip'; document.body.appendChild(el); }
   el.textContent = `(${n}/${m})`; el.hidden = false;
 }
-// ---- 轉場（照宣傳片的彩帶轉場，2026-12-02 使用者要求）：四條斜色帶（球黃、橘紅、深藍大色帶、青綠）從左往右掃過去，
-//      色帶右邊是原本的畫面（先凍結成一張圖）、左邊是新的畫面；深藍大色帶蓋滿整個畫面時放慢，中間是 REPLAY（回到現場時是 LIVE）大字。
-//      只動 transform（交給顯示卡合成），不用每格重算 clip-path。總長 HL_TR（1.2 秒），伺服器的等待時間不用改。
+// 轉場橫幕在 09-y-hl-wipe.js
 function hlCss() {
   if (HL.css) return; HL.css = true;
   const st = document.createElement('style');
-  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}.hl-fzw{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 100%;will-change:transform}.hl-fzw canvas{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
-.hl-band{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
-.hl-band.big{background:radial-gradient(rgba(255,244,223,.1) 1.6px,transparent 2.1px) 0 0/14px 14px,#0B1B3A}
-.hl-word{position:absolute;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.12em;white-space:nowrap}
-.hl-word b{font:400 1em/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:.05em .05em 0 #D8583A,.085em .085em 0 #101723}
-.hl-word i{font:400 .2em/1 Anton,'Noto Sans TC',sans-serif;font-style:normal;letter-spacing:.2em;color:#101723;background:#FFB81C;padding:.3em 1.1em;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}
+  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}
 .hl-tag{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:4px 0 4px 22px;color:#fff;font:900 22px/1.3 'Noto Sans TC','Segoe UI',sans-serif;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px rgba(8,12,22,.9),0 2px 12px rgba(8,12,22,.7)}
 .hl-tag::before{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:6px;background:#FFB81C;transform:skewX(-12deg)}
 .hl-tag:not(.rec){display:none!important}
@@ -806,47 +800,6 @@ body.touch-ui .hl-skip{font-size:15px}
 body:has(.hl-tag:not([hidden])) .temo{display:none!important}
 .hl-skip{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:61;font:400 22px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}`;
   document.head.appendChild(st);
-}
-const HL_BANDS = [['#FFB81C', 0.09], ['#D8583A', 0.09], ['big', 0], ['#1E9489', 0.09]];   // 左到右（最右邊那條先進畫面）；0＝大色帶，寬度另外算
-function hlWipe(swap, word = 'REPLAY') {
-  hlCss();
-  const src = renderer.domElement, r = src.getBoundingClientRect(), fz = document.createElement('canvas');
-  fz.width = src.width; fz.height = src.height;
-  // 2026-12-02 使用者：轉場出現穿模的臉——以前在主迴圈外拍，第三人稱的鏡頭沒移過去（鏡頭在自己頭裡）；照主迴圈一樣先 tpBegin 再拍
-  { let tp = false; try { tp = walk.on && tpBegin(0); renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有色帶 */ } finally { if (tp) tpEnd(); } }
-  const W = r.width, H = r.height, k = 0.26 * H;   // k：色帶上緣比下緣往右偏多少（斜度）
-  const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`;
-  const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; fzw.style.width = `${W + 2 * k + 60}px`; fzw.style.height = `${H}px`;
-  fz.style.width = `${W}px`; fz.style.height = `${H}px`; fzw.append(fz); el.append(fzw);
-  const big = W + k + 0.3 * W, bands = []; let off = 0;
-  for (const [col, f] of HL_BANDS) {
-    const w = col === 'big' ? big : f * W, d = document.createElement('div'); d.className = 'hl-band' + (col === 'big' ? ' big' : ''); d.style.cssText += `;width:${w + 2}px;height:${H}px` + (col === 'big' ? '' : `;background:${col}`);
-    if (col === 'big') { const t = document.createElement('div'); t.className = 'hl-word'; t.style.left = `${0.65 * W + k / 2}px`; t.style.fontSize = `${Math.round(Math.min(H * 0.22, W * 0.13))}px`; t.innerHTML = `<b>${word}</b><i>PLAY ONE</i>`; d.append(t); }
-    bands.push({ d, off, w }); off += w; el.append(d);
-  }
-  document.body.appendChild(el);
-  HL.tr = { el, fz, fzw, bands, tot: off, W, H, k, t0: 0, p: 0, enter: word === 'REPLAY' };
-  try { swap(); } catch (e) { console.error(e); }
-  // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
-  //   要編譯成「畫到後製暫存畫面」的版本（跟主迴圈一樣）；以前直接對螢幕編譯，編出 40 多個用不到的版本，第一次重播卡一下（2026-12-06）
-  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT()); try { renderer.compile({ traverse: (f) => scene.traverseVisible(f), traverseVisible() {} }, camera, scene); /* 只編譯看得到的：以前連藏起來的舊公仔也編譯，第一次重播多卡一下（12-12） */ } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
-  hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
-}
-function hlWipeStep() {
-  const T = HL.tr; if (!T) return;
-  try { hlWipeStep0(T); } catch (e) { console.error('[得分精華] 轉場出錯', e); T.el.remove(); HL.tr = null; }
-}
-function hlWipeStep0(T, p0) {
-  // 三段：快速掃進來蓋滿（前 28%）→ 大色帶蓋滿時慢慢移、看得清楚大字（到 78%）→ 加速掃出右邊
-  const now = performance.now(), p = T.p = p0 != null ? p0 : Math.min(1, (now - T.t0) / (HL_TR * 1000));
-  const { W, H, k, tot } = T, a = Math.atan(k / H), g0 = -tot - k - 10, gIn = -k - 0.47 * W, gOut = -k - 0.19 * W, g1 = W + 10;
-  const G = p < 0.28 ? g0 + (gIn - g0) * (1 - (1 - p / 0.28) ** 3) : p < 0.78 ? gIn + (gOut - gIn) * ((p - 0.28) / 0.5) : gOut + (g1 - gOut) * ((p - 0.78) / 0.22) ** 3;   // G：最左邊色帶下緣的 x
-  for (const b of T.bands) b.d.style.transform = `translateX(${G + b.off - 1}px) skewX(${-a}rad)`;
-  const lb = G + tot;   // 最右邊色帶的右下角：凍結畫面從這條斜線往右
-  T.fzw.style.transform = `translateX(${lb}px) skewX(${-a}rad)`; T.fz.style.transform = `skewX(${a}rad) translateX(${-lb}px)`;
-  if (p0 != null) return;
-  if (p < 1) { requestAnimationFrame(hlWipeStep); return; }
-  T.el.remove(); HL.tr = null;
 }
 // 下載影片左上角的字（12-25 使用者「那個REPLAY蠻醜的」→ 三種裡選甲：不要底框，黃斜線＋白色大字）
 //   整張畫面都算完才疊上去（02-render-setup.js vbDraw）：白就是白、黃就是黃，也不會跟著鏡頭遠近變大變小
@@ -928,8 +881,11 @@ function hlPlan(s) {
 //   第一人稱：照 hlPovCam 的看法，算擊球前 0.6 秒～後 0.35 秒看得到球的比例（最多 6 分），中間被別人擋住扣分；
 //     攔網從眼睛看出去最過癮（加分），扣球拉弓時自己的手臂和肩膀就在臉前面、擋掉畫面中間一大塊（12-24 實拍；眼睛往前移 10～18 cm 反而跑進手臂裡）→ 扣很多分，場邊真的拍不好才用，撲救（眼睛貼著地板、一片天花板）、發球（球一直往遠處飛）扣分
 //   第三人稱：最好的那個機位幾分（hlPlan，拍得到正面、沒被擋、不隔網）。兩邊比高低
-const HL_POV = { spike: -3.5, hit: -3.5, tip: -3.5, block: 1.5, touch: -3, dig: 0, dive: -4, serve: -2.5 };   // touch＝攔到但球往身後飛、繼續打：轉頭看球時整個畫面都是自己的手臂
+//   12-26 每種動作都實拍看過：只有攔網、接球用第一人稱。發球、扣球、吊球（揮手時視角甩一大圈、球不在畫面裡）、撲救（貼著地板看不到球）、舉球（自己的手擋住球）一律第三人稱；沒寫在下面的就是第三人稱
+const HL_POV = { block: 1.5, touch: -3, dig: 0 };   // touch＝攔到但球往身後飛、繼續打：轉頭看球時整個畫面都是自己的手臂
+function hlPovOk(s) { return s.kind in HL_POV && ![-0.25, -0.1, 0, 0.1, 0.25].some((d) => { const [f] = rpFrameAt(s.hit + d), r = f && f.p.find((q) => q[0] === s.by); return r && r[5] >= 10 && r[5] <= 12; }); }   // 撲著接起來的也算撲救
 function hlPovSc(s) {
+  if (!hlPovOk(s)) return -99;
   let n = 0, ok = 0, cover = 0;
   for (let t = Math.max(s.t0, s.hit - 0.6); t <= Math.min(s.t1, s.hit + 0.35); t += 0.08) {
     const [f] = rpFrameAt(t), row = f.p.find((r) => r[0] === s.by); if (!row) continue;
@@ -948,20 +904,47 @@ function hlPickView(s, av) { s.povSc = av.real && av.real.B ? hlPovSc(s) : -99; 
 function hlNearBall(p) { let m = null, md = Infinity; for (const q of RP.ballsM.values()) if (q.visible) { const d = p ? q.position.distanceTo(p) : 0; if (d < md) { md = d; m = q; } } return m; }
 // 第一人稱看哪裡：球的方向和前方場地的方向各一半。12-23 以前直接拿兩個點的中間，球在手邊（近）時幾乎只看前方場地，頭上的球不在畫面裡 → 改用方向算
 function hlPovLook(eye, ball, ahead) { const a = ball.clone().sub(eye).normalize(), b = ahead.clone().sub(eye).normalize(); const d = a.multiplyScalar(0.55).addScaledVector(b, 0.45).normalize(), h = Math.hypot(d.x, d.z) || 1e-3; d.y = Math.min(d.y, h * 0.45); return eye.clone().addScaledVector(d.normalize(), 6); }   // 最多抬頭 24 度：不然球在正上方時整個畫面都是天花板
+/* 12-26 使用者「第一人稱發球的時候就看到破圖了」（精華；手機、觀眾席）。本機把同一段真的打、再播一次：比賽中乾淨，精華裡整片是自己的脖子切口、領口、背 →
+     以前這裡只把頭縮掉，而且用的是上一格的脖子位置（人物的手腳在這之後才擺），揮臂、起跳時身體就跑到鏡頭前面。
+   → 這裡只選人；等這一格的手腳擺好（07-net.js realSync），hlPovAfter 再把鏡頭放到眼睛，照比賽中的第一人稱處理：貼著鏡頭的袖子不畫、切口補色、手臂太近往外轉開（11-z-fp-body.js） */
 function hlPovCam(s, av) {
-  const P = s.plan, nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head);   /* 12-18 使用者「精華回放看第一人稱那一段沒有看到手」：以前整個人藏起來（手也不見）→ 跟比賽第一人稱一樣只把脖子連頭縮到看不見，手、身體照畫 */
-  if (nk) nk.scale.setScalar(0.001); else av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
-  /* 12-22 使用者「第一人稱那段都會穿模 基本上都在看人的身體裡面 要把視角拉到正常的第一人稱視角」：以前眼睛＝腳下往上 1.62 m、往擊球那一刻的方向 0.15 m，
-     人一彎腰（接球、撲救）、往前傾（扣球）或轉身，身體就跑到鏡頭前面 → 改成跟著脖子骨頭（頭縮掉之前的位置）：脖子往上 11 cm、往身體現在面向的方向 10 cm＝眼睛 */
-  const yaw = av.g.rotation.y, face = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), neckB = av.real && av.real.B && av.real.B.neck_01;
-  const eye = neckB ? neckB.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.11, 0)).addScaledVector(face, 0.1) : av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
-  const ahead = eye.clone().addScaledVector(neckB ? face : P.fwd, 7).setY(0.6), tgt = m ? hlPovLook(eye, m.position, ahead) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
-  if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, rpK(0.3));
-  camera.position.copy(eye); camera.lookAt(RP.hlLook); camera.fov = 78; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
+  if (!(av.real && av.real.B && av.real.B.head)) av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
+  else { RP.povAv = av; fpcSwap(av, true); }
+  const yaw = av.g.rotation.y, eye = av.g.position.clone().setY(1.62 + av.body.position.y);
+  camera.position.copy(eye); camera.lookAt(eye.x + Math.sin(yaw), eye.y, eye.z + Math.cos(yaw)); camera.fov = HL_PV.fov; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
+  if (RP.followJump || RP.povWas !== av) { HL_PV.fresh = true; RP.followJump = false; } RP.povWas = av; RP.hlLook = null;
 }
+const HL_PV = { fov: 88, fresh: true, o: new THREE.Vector3(), e: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, pit: 0, bk: 0, net: 0.3 };   // net：鏡頭離網子至少幾公尺（攔網探過去時鏡頭不會穿過網子上緣）
+function hlPovAfter(av) {   // 每個人每格都會來：不是第一人稱那個人就只確認材質換回來了
+  if (av !== RP.povAv) { if (av.real && av.real.fpcOn) fpcSwap(av, false); return; }
+  const s = hlSeg(), B = av.real && av.real.B; if (!s || !B || !B.head) return;
+  const P = HL_PV, dt = RP.dt || 1 / 60, by = av.g.rotation.y, fx = Math.sin(by), fz = Math.cos(by), G = av.g.position, gy = av.body.position.y;
+  // 眼睛：跟比賽中同一個位置（頭的關節往頭頂 7.5 cm、往臉 8.5 cm）
+  const E = P.e.setFromMatrixPosition(B.head.matrixWorld); E.addScaledVector(P.v.setFromMatrixColumn(B.head.matrixWorld, 1).normalize(), 0.075).addScaledVector(P.v.setFromMatrixColumn(B.head.matrixWorld, 2).normalize(), 0.085);
+  // 看哪裡：球和前方場地各一半（hlPovLook）。左右最多離身體正面 50 度、往下最多 40 度：球到背後、腳邊時不會轉過去看自己的身體；左右、上下各自慢慢轉（以前拉的是空中一個點，會從自己身上掃過去）
+  const m = hlNearBall(E), D = P.v.set(E.x + fx * 7, 0.6, E.z + fz * 7), L = m ? hlPovLook(E, m.position, D) : D.clone(); L.sub(E);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hz = Math.hypot(L.x, L.z), wy = by + clamp(hz > 0.3 ? wrap(Math.atan2(L.x, L.z) - by) : 0, -0.87, 0.87), wp = clamp(Math.atan2(L.y, hz), -0.7, 0.45), k = P.fresh ? 1 : rpK(0.16);
+  P.yaw += wrap(wy - P.yaw) * k; P.pit += (wp - P.pit) * k;
+  // 鏡頭：跟著眼睛（小起伏磨平），但一定在眼睛前面或一樣前，往下看時更前面；上下左右最多差幾公分 → 鏡頭不會落在脖子、胸口裡
+  const dn = clamp((-P.pit - 0.15) / 0.85, 0, 1), F = 0.17 * dn, o = P.o, tx = E.x - G.x, ty = E.y - gy, tz = E.z - G.z, q = P.fresh ? 1 : rpK(0.21);
+  o.x += (tx - o.x) * q; o.y += (ty - o.y) * q; o.z += (tz - o.z) * q;
+  { const ah = (tx - o.x) * fx + (tz - o.z) * fz, sd = (tx - o.x) * fz - (tz - o.z) * fx, cs = clamp(sd, -0.12, 0.12); if (ah > -F) { o.x += (ah + F) * fx; o.z += (ah + F) * fz; } if (cs !== sd) { o.x += (sd - cs) * fz; o.z -= (sd - cs) * fx; } if (ty - o.y > 0.05) o.y = ty - 0.05; }
+  const blk = av.poseC === 9 && gy > 0.05, nb = blk || !m ? 0 : 0.2 * clamp((0.9 - m.position.distanceTo(E)) / 0.5, 0, 1); P.bk += ((blk ? FPB_BLK_BACK * (1 - dn) : nb) - P.bk) * (P.fresh ? 1 : rpK(nb > P.bk ? 0.35 : 0.16)); P.fresh = false;   // 攔網：退一點，兩隻手才進得了畫面（比賽中也是）；接球：球到臉前面時往後讓，不然鏡頭會鑽進球裡
+  const C = P.v.set(G.x + o.x - fx * P.bk, gy + o.y, G.z + o.z - fz * P.bk), ct = s.court || VM.c;
+  if (ct && C.y < 2.8) { const [bx] = toLocalOf(ct, G.x, G.z), [lx, lz] = toLocalOf(ct, C.x, C.z), sg = Math.sign(bx) || 1; if (lx * sg < P.net && Math.abs(lz) < 5) { const [wx, wz] = toWorldOf(ct, sg * P.net, lz); C.x = wx; C.z = wz; } }
+  camera.position.copy(C); camera.rotation.set(P.pit, P.yaw + Math.PI, 0, 'YXZ'); camera.updateMatrixWorld(true);
+  (B.neck_01 || B.head).scale.setScalar(0.001); av.g.updateMatrixWorld(true);
+  fpbArmClear(B, camera.position, by - Math.PI, dn);
+  FPC.c.value.copy(camera.position); FPC.r.value = 0; FPC.ra.value = 0; FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;
+}
+function hlSegPlan(s) { if (s.plan === undefined) { try { s.plan = s.by && s.hit != null ? hlPlan(s) : null; } catch (e) { console.error('[得分精華] 挑機位出錯', e); s.plan = null; } } return s.plan; }
 function hlCamera() {
   const s = hlSeg(); if (!s) return;
-  if (s.plan === undefined) { try { s.plan = s.by && s.hit != null ? hlPlan(s) : null; } catch (e) { console.error('[得分精華] 挑機位出錯', e); s.plan = null; } }
+  if (!RP.hl.prep) {   // 第一格（REPLAY 牌子蓋著）就把每一段的視角挑好，第一人稱那個人的材質先換上，hlWipe 接著編譯 → 播到一半切第一人稱時不會頓
+    RP.hl.prep = true;
+    for (const q of RP.hl.segs) { const a = q.by && RP.actors.get(q.by); if (!q.pick || q.view || !a || !a.real || !a.real.B || !hlSegPlan(q)) continue; q.view = hlPickView(q, a); if (q.view === 'pov') fpcSwap(a, true); }
+  }
+  hlSegPlan(s);
   const av = s.by ? RP.actors.get(s.by) : null;
   if (!s.plan || !av) { hlCamera0(); return; }
   if (RP.hl.pov) { hlPovCam(s, av); return; }

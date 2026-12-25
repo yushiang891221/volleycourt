@@ -268,7 +268,7 @@ function vbTrailAt(p) { const v = p.clone(); v.y += ballLift(p.y); return v; }  
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
 function vbTrailHead(b) {
   const v = b.m.position.clone();
-  if (VM.on && VM.wire && !VM.host && b === VM.ball && b.wireVisualError) v.add(b.wireVisualError);
+  vmWireShown(b, v);
   const U = b.m.userData; if (U.lock && U.pull) v.set(v.x + U.pull.x, v.y + U.pull.y, v.z + U.pull.z);
   v.y += ballLift(v.y); return v;
 }
@@ -344,7 +344,7 @@ function vbTrailStart(b, q, kind) {
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const T = { b, q, kind, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
+  const T = { b, q, kind, pts: [{ p: vbTrailAt(vmWireShown(b, b.m.position.clone())), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
   TRAIL.list.push(T); vbTrailDress(T);
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
@@ -1980,9 +1980,11 @@ function vbManualSetMove(vx, vz) {
   if (!VB.assist) return null;
   const L = vbManualSetLanding();
   if (typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW && typeof vbSetRun === 'function') return vbSetRun(L, vx, vz);   // 手機：A 自動跑到球下（電腦照舊下面）
-  if (!L || L.d < 0.04 || L.d > 2.5) return null;
-  const H = vbManualSetHand(), ux = (L.x - H.x) / L.d, uz = (L.z - H.z) / L.d, own = Math.hypot(vx, vz), along = own > 0.05 ? (vx * ux + vz * uz) / own : 1;
+  if (!L || L.d > 2.5) return null;
+  const H = vbManualSetHand(), st = { b: L.b, x: walk.x + L.x - H.x, z: walk.z + L.z - H.z, t: performance.now() }; if (L.d < 0.04) { VB.stand = st; return null; }
+  const ux = (L.x - H.x) / L.d, uz = (L.z - H.z) / L.d, own = Math.hypot(vx, vz), along = own > 0.05 ? (vx * ux + vz * uz) / own : 1;
   if (along < -0.3) return null;
+  VB.stand = st;
   const sp = Math.min(walk.setAim || walk.setQ ? 2 : 1.3, L.d / Math.max(0.15, L.t - 0.1), L.d * 6) * (own > 0.05 ? 0.5 : 1);
   return [ux * sp, uz * sp];
 }
@@ -1996,7 +1998,7 @@ function vbSetRun(L, vx, vz) {
   if (Math.hypot(vx, vz) > RCV_RUN * 0.3) st.own = true;
   if (st.own || (!st.go && L.d > SET_RUN_M)) { st.v = [0, 0]; return null; }
   st.go = true;
-  const H = vbManualSetHand(), dx = L.x - H.x, dz = L.z - H.z, d = Math.hypot(dx, dz), dt = Math.min(0.05, Math.max(0.001, VB.dt || 1 / 60));
+  const H = vbManualSetHand(), dx = L.x - H.x, dz = L.z - H.z, d = Math.hypot(dx, dz), dt = Math.min(0.05, Math.max(0.001, VB.dt || 1 / 60)); VB.stand = { b: L.b, x: walk.x + dx, z: walk.z + dz, t: performance.now() };
   let want = d < 0.04 ? 0 : RCV_RUN * Math.min(1, d / 0.5); if (want > d / dt) want = d / dt;
   const tx = d > 1e-6 ? (dx / d) * want : 0, tz = d > 1e-6 ? (dz / d) * want : 0, ax = tx - st.v[0], az = tz - st.v[1], am = Math.hypot(ax, az), lim = (RCV_RUN / 0.15) * dt;
   if (am > lim) { st.v[0] += (ax / am) * lim; st.v[1] += (az / am) * lim; } else st.v = [tx, tz];
@@ -2510,7 +2512,7 @@ function vbRcvRun(best, inputMag, dt) {
   if (!hold || st.own || !(VB.assistM > 0)) return stop();
   if (!st.go && best.d > VB.assistM) return stop();   // 起跑前才看距離；跑起來之後落點微動不會突然停
   const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 球到前臂平台那個高度時，落在平台上 */
-  st.go = true; dt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
+  st.go = true; VB.stand = { b: best.b, x: sx, z: sz, t: performance.now() }; dt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));   /* 正在帶你跑：落點圈滑到要站的地方（vbRings） */
   if (d <= 0.25 || pr2.t <= 0.32) st.at = true; else if (!st.at && walk.recv) walk.recv.up = performance.now();   /* 使用者 12-22 選「跑到位才開始算」：自動跑的路上手臂先不抬，跑到球下面才開始算接球時機（vbRecvArmDeg 從 recv.up 算）；到位後一直等照樣會抬太平；還沒到位但球 0.32 秒內就到（按下到最好角度要 0.32 秒）也開始算，免得碰球時手臂還很斜 */
   let want = d < 0.04 ? 0 : RCV_RUN * Math.min(1, d / 0.5), slide = false;   // 最後 0.5 m 慢慢減速
   if (d >= 0.04 && pr2.t < 0.5 && st.ex < 0.5) { const fast = Math.min(d / Math.max(0.08, pr2.t), want + (0.5 - st.ex) / dt); if (fast > want) { st.ex += (fast - want) * dt; want = fast; slide = true; } }   // 球快到了：最多多滑 0.5 m（滑步起得快一點）
@@ -2677,9 +2679,17 @@ function vbRingsMake() {
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
-  const t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null); VB.ringLand.visible = !!t && VBSettings.values.landing;
-  if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringHot.visible = t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); }
-  const s = VB.setSpot, on = !!(s && performance.now() < s.until && balls.includes(s.b));
+  /* 12-26 使用者「多數玩家會覺得沒看到落點圈 然後又把我人往那邊拉」→ 選「圈移到要站的地方」：平常圈在球落地的地方（看得出會不會出界）；
+     接球、舉球輔助開始帶你跑（VB.stand，每格更新），圈 0.18 秒滑到你要站的位置，人剛好跑進圈裡；自己推方向、放開就滑回落點。地上永遠只有一個圈 */
+  const now = performance.now(), w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
+  const t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w; VB.ringLand.visible = !!t && VBSettings.values.landing;
+  if (t) {
+    const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
+    R.k = clamp(R.k + ((on ? 1 : -1) * Math.min(100, now - R.t)) / 180, 0, 1); R.t = now; if (on) { R.x = w.x; R.z = w.z; }
+    const e = R.k * R.k * (3 - 2 * R.k);
+    VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1);
+  } else VB.ringGo = null;
+  const s = VB.setSpot, on = !!(s && now < s.until && balls.includes(s.b));
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
 }
