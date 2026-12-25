@@ -1128,8 +1128,9 @@ function vbSpikeSoon() {   // 揮臂那一刻：照球現在飛的路線，1.2 �
 //   一層黃色 Anton 斜體、沒有外框和底；時速從 0 跳上去，下一行只寫「3.42 m」，1.7 秒往上淡掉
 //   「擊球瞬間從球手旁邊那個位置瞬間往右橫移出現」→ 字的左邊貼在球旁邊，0.2 秒往右滑出來（第二行晚 0.04 秒）
 //   整場最快、最高照舊記在 MREC.spk（結算畫面用）
+//   12-25 使用者「手機做動作出來之後還是沒有跳黃字」：手機的球場畫面（.phone-walk .stage）在第 50 層，黃字以前在第 31 層，一直被球場蓋在後面 → 51（跟碰球第幾下 .vm-tn 一樣）
 const SPK_POP_CSS = `
-.spk-pop{position:fixed;z-index:31;pointer-events:none;transform:translate(0,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:left;white-space:nowrap;animation:spkPop 1.7s linear forwards}
+.spk-pop{position:fixed;z-index:51;pointer-events:none;transform:translate(0,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:left;white-space:nowrap;animation:spkPop 1.7s linear forwards}
 .spk-pop .sp-in{display:block;transform:skewX(-12deg)}
 .spk-pop .sp-row{display:block;animation:spkSlide .2s cubic-bezier(.15,.85,.3,1) both}
 .spk-pop .sp-row+.sp-row{font-size:.6em;margin-top:.06em;animation-delay:.04s}

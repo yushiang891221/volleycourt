@@ -108,7 +108,7 @@ function brkUi() {
   if (!BRK.el) {
     if (!document.getElementById('brk-css')) {
       const st = document.createElement('style'); st.id = 'brk-css';
-      st.textContent = `#brk{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:40;min-width:min(560px,92vw);padding:14px 18px 16px;background:rgba(16,23,35,.9);color:#FFF4DF;border:2px solid #FFB81C;border-radius:14px;text-align:center;font-family:'Noto Sans TC',sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+      st.textContent = `#brk{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:52;min-width:min(560px,92vw);padding:14px 18px 16px;background:rgba(16,23,35,.9);color:#FFF4DF;border:2px solid #FFB81C;border-radius:14px;text-align:center;font-family:'Noto Sans TC',sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45)}
 #brk[hidden]{display:none}#brk .bk-h{display:flex;align-items:center;justify-content:center;gap:14px}#brk .bk-h b{font-size:22px;font-weight:900}#brk .bk-h strong{font:400 46px/1 Anton,'Noto Sans TC',sans-serif;color:#FFB81C;min-width:60px}
 #brk .bk-r{margin:2px 0 10px;font-size:13px;opacity:.8}#brk .bk-pos{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
 #brk .bk-pos button{padding:6px 2px;border-radius:8px;border:1px solid rgba(255,244,223,.25);background:rgba(255,255,255,.06);color:inherit;font:700 12px/1.3 'Noto Sans TC',sans-serif;cursor:pointer}
