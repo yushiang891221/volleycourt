@@ -5,7 +5,7 @@
 //   水面最後才畫、不寫深度：蓋得住腳，但地上的圈圈、噴漆、影子照樣看得到；畫的時候一起抬到水面（paddyFloorUp），不然會跟人差半公尺；球快落地時也跟著抬（paddyBallUp），落點、判定都不變
 // 配置：兩邊是田埂（世界 +x 端線後、+z 邊線外）站觀眾，另外兩邊是稻子；東西照球場局部座標寫，整組轉 180 度
 // 手機（MAP_LITE）：天空小一半、觀眾六成、稻子稀一點、水上沒有一圈圈的波、水滴少
-const PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 還沒開放：只有測試站、本機的網址 ?map=paddy 有用；開放時跟 js/room-settings.js 的 PADDY_ON 一起改
+const PADDY_ON = true;   // 稻田：12-25 使用者「全部都可以現在上」→ 開放（要關時跟 js/room-options.js、js/room-settings.js 一起改）
 const PADDY_WY = 0.27, PADDY_OX = 17.2, PADDY_OZ = 12.2, PADDY_BANK = 0.36;   // 水面高度、泥水半長半寬、田埂高度
 const PADDY_SUN = new THREE.Vector3(0.455, 0.682, 0.573);   // 跟天空那張圖的太陽同一個方向
 const PADDY = { u: null, sp: null, rf: null, steps: [], t: 0, me: { up: 0, top: 0 }, hook: null };

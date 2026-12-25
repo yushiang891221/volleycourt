@@ -33,11 +33,10 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.equal(go(5, 0, 1, 0)[0], 17); assert.equal(go(5, 0, 0, -1)[1], -12); assert(go(0, 6, 0, 1)[1] < 8.8, '裁判梯會擋'); assert.equal(go(5, 6, 0, 1)[1], 12);
   console.log('PASS 走得到的範圍：到田埂、稻子前面');
 
-  const reg = [paddy, read('js/room-settings.js'), read('js/room-options.js')].map((s) => { const q = s.match(/PADDY_ON = (\/\^\(private-test.*?1\)\$\/)\.test/); assert(q, '三個地方都有開關'); return eval(q[1]); });
-  for (const r of reg) { for (const ok of ['private-test.volleycourt-static.pages.dev', '0a1b2c3d.volleycourt-static.pages.dev', 'localhost', '127.0.0.1']) assert(r.test(ok), ok); for (const no of ['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', '']) assert(!r.test(no), '正式站不能看到：' + no); }
-  assert.match(scene, /k === 'paddy' && PADDY_ON/, '網址 ?map=paddy 只有測試站有用'); assert.match(scene, /const MAP_POOL = \['', 'beach', 'snow'\];/, '積分賽不會抽到水田');
-  const RS = {}; vm.runInNewContext(read('js/room-settings.js'), { window: RS, setTimeout, clearTimeout, Date }); RS.createRoomSettings({ id: 'a', creator: true, send() {}, changed() {} }); assert.equal(RS.VB_PADDY_ON, false, '沒有網址的地方（伺服器）不會出錯');
-  console.log('PASS 還沒開放：正式站選單、網址、積分賽都進不去');
+  for (const [f, t] of [['03-z-map-paddy.js', paddy], ['room-settings.js', read('js/room-settings.js')], ['room-options.js', read('js/room-options.js')]]) assert.match(t, /PADDY_ON = true;/, f + '：稻田已開放（12-25 使用者「全部都可以現在上」），三個開關要一致');
+  assert.match(scene, /k === 'paddy' && PADDY_ON/, '網址 ?map=paddy 跟著開關走'); assert.match(scene, /const MAP_POOL = \['', 'beach', 'snow'\];/, '積分賽不會抽到稻田');
+  const RS = {}; vm.runInNewContext(read('js/room-settings.js'), { window: RS, setTimeout, clearTimeout, Date }); RS.createRoomSettings({ id: 'a', creator: true, send() {}, changed() {} }); assert.equal(RS.VB_PADDY_ON, true, '沒有網址的地方（伺服器）不會出錯');
+  console.log('PASS 自訂房間選得到；積分賽輪替不含稻田');
 
   assert.match(paddy, /m\.position\.y = PADDY_WY; m\.renderOrder = 5;/, '水面在人後面畫（蓋住腳）'); assert.match(paddy.slice(paddy.indexOf('function paddyWater'), paddy.indexOf('function paddyLand')), /depthWrite: false/, '水面不擋地上的圈圈、噴漆'); assert.match(paddy, /polygonOffsetFactor > -8/, '圈圈、噴漆畫在水面上'); assert.match(paddy, /paddyFall\(x, z, clamp\(/, '跳起來落地濺水花'); assert.match(read('src/gym/game/07-net.js'), /BALL_OPEN\.wet\) paddyLie\(av, true\)/, '趴下的人不會沉到水裡');
   assert.match(scene, /mapBare = \(k\) => k === 'beach' \|\| k === 'paddy'/, '水田光腳'); assert.match(scene, /realSetBare\(av, mapBare\(kind\)\)/, '自訂房間換場地也換光腳');
