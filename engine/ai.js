@@ -1396,18 +1396,18 @@ export function createAi(G) {
     return air ? { id } : null;
   }
   function vm6Quick(a, P, B, sd) {
-    if (P.qk === undefined) P.qk = G.gameRandom() < (G.VM.ai.has(P.setter) ? 0.5 : 0.75) ? a.id : null;   // 真人舉球時攔中比較常先跳，讓你有快攻可以舉
+    if (P.qk === undefined) P.qk = !G.VM.ai.has(P.setter) || G.gameRandom() < 0.5 ? a.id : null;   // 真人舉球時攔中一定先跳，讓你有快攻可以舉（12-25 使用者「舉快攻給 AI 他都來不及」：以前四次有一次不跳，球舉到中間沒有人）
     if (P.qk !== a.id) return false;
-    const pr = G.vmPredL(B, G.VM.ai.has(P.setter) ? 2.3 : 2.0); if (!pr || Math.abs(pr.x) > 2.6) { P.qk = null; return false; }   // 真人舉球員在額頭前碰球（比較低）   // 傳得不到位：不打快攻
+    const hum = !G.VM.ai.has(P.setter), hj = hum ? vmHumAir(P.setter) : null;   // 真人跳起來舉：碰球點跟著變高，攔中也要早一點跳
+    const pr = G.vmPredL(B, hum ? 2.0 + (hj ? G.clamp(hj.y, 0, 0.9) : 0) : 2.3); if (!pr || Math.abs(pr.x) > (hum ? 3.0 : 2.6)) { P.qk = null; return false; }   // 真人舉球員在額頭前碰球（比較低）   // 傳得不到位：不打快攻
     /* 12-18 玩家 Yolin「他很常跑到大砲位跳快攻」（大砲位＝4 號位）：快攻點＝舉球點往 4 號位那邊 0.9 m，第一球傳偏到左邊（真人接發常這樣）中間手就跟著跑到 4 號位起跳
        → 舉球點左右超出 -2.8～0.8 m（快攻點會超過 1.7 m）就不打快攻，照平常當誘敵、準備 */
-    { const pL = pr.z / sd; if (pL > 0.8 || pL < -2.8) { if (a.y <= 0) { P.qk = null; return false; } } }
+    { const pL = pr.z / sd; if (!hum && (pL > 0.8 || pL < -2.8)) { if (a.y <= 0) { P.qk = null; return false; } } }
     if (a.y > 0) return true;
     if (P.qkJ) return false;   // 跳過了、落地了（舉球員沒舉給他）：照平常當誘敵、準備
-    const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), tz = G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
+    const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), pL = pr.z / sd, qL = G.clamp(pL + 0.9, -2, 1.7), tz = hum ? sd * (Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) : G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
     const tJ = 0.25;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.48 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
     // 真人舉球（2026-12-01 實測：起跳時離該站的地方 1.1～1.2 m、左右差 0.4～1.6 m，還沒跑到就跳了，真人沒辦法瞄）：早一點起跑，跑到定點就停住等起跳
-    const hum = !G.VM.ai.has(P.setter);
     if (!a.run && pr.t - tJ > D / (hum ? 3.6 : 4.5) + (hum ? 0.2 : 0.05)) { a.tx = tx + sd * (hum ? 1.4 : 2.0); a.tz = tz; a.appr = false; }
     else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; if (hum && D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
     if (a.run && pr.t < tJ && D > 1.6) { P.qk = null; a.run = false; a.appr = false; return false; }   // 12-18：時間到了還離快攻點 1.6 m 以上（跑不到）就不跳，以前在半路原地起跳（實測約一成的快攻離快攻點 2～2.6 m）；1～1.5 m 是正常助跑最後一步，照跳

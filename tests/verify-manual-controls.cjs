@@ -232,9 +232,9 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   peer.y=.6;assert.equal(c.vbManualSetJumpers(ct).length,2);peer.pose=9;assert.equal(c.vbManualSetJumpers(ct).length,1);
   ai.blk={};assert.equal(c.vbManualSetJumpers(ct).length,0);ai.blk=null;
   c.VM.host=false;Object.assign(ai,{x:9,z:9,wx:1,wz:1.5});assert(Math.abs(c.vbManualSetJumpers(ct)[0].z-1.5)<1e-9,'joined players use synced positions');
-  c.vm6Front=()=>false;assert.equal(c.vbManualSetJumpers(ct).length,0);assert.equal(quick()[0].id,undefined);
+  c.vm6Front=()=>false;assert.equal(c.vbManualSetJumpers(ct).length,0);assert.equal(quick().length,0,'沒有人來打快攻，就不瞄快攻點（12-25）');
   // 還沒有人跳：快攻點在球旁邊 0.9 m（往 4 號位那邊），跟著舉球的人走，換邊也一樣
-  for(const sg of [1,-1])for(const z of [-1.2,.5]){const at={c:COURT,lx:sg*1.5,lz:z};c.vbCourt=()=>at;c.walk.x=sg*1.5;c.walk.z=z;c.walk.yaw=0;c.camera.position.set(sg*1.5,1.62,z);const H=c.vbManualSetHand(),s=quick()[0];assert(Math.abs((s.z-H.z)*sg-.9)<1e-9);assert(Math.abs(s.x)>=.7&&Math.abs(s.x)<=1.4&&Math.sign(s.x)===sg);}
+  for(const sg of [1,-1])for(const z of [-1.2,.5]){const at={c:COURT,lx:sg*1.5,lz:z};c.vbCourt=()=>at;c.walk.x=sg*1.5;c.walk.z=z;c.walk.yaw=0;c.camera.position.set(sg*1.5,1.62,z);const H=c.vbManualSetHand();c.vm6Front=()=>true;c.VM.role={ai1:'MB'};c.vmSmallCount=()=>0;ai.y=0;ai.vy=0;ai.pose=0;ai.x=sg*1.4;ai.z=H.z+sg*1.2;const pos=c.vmPos;c.vmPos=()=>ai;const s=quick()[0];ai.z=H.z-sg*3;assert.equal(quick().length,0,'中間手離太遠：不瞄快攻點');c.vmPos=pos;assert(Math.abs((s.z-H.z)*sg-.9)<1e-9);assert(Math.abs(s.x)>=.7&&Math.abs(s.x)<=1.4&&Math.sign(s.x)===sg);}
   const route=(name,kind,a)=>[...c.vbManualSetRoute({name,kind},a*deg)].join();
   assert.equal(route('4 號位','set',70),'1,high');assert.equal(route('4 號位','set',40),'1,flat');assert.equal(route('3 號位','set',60),'2,high3');
   assert.equal(route('2 號位','set',70),'3,high');assert.equal(route('後排 5 號位','set',60),'7,line3');assert.equal(route('快攻','quick',60),'2,wheelQuick');

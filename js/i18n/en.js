@@ -2904,7 +2904,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "沒有面向 4 號位":"not facing the left side",
 "背對舉球區":"back to the setter",
 "沒有面向舉球區":"not facing the setter",
-"6v6 跟人／A 快":"A quick / follow the hitter",
+"跟著隊友":"Follows your hitter",
 "三米線":"3 m line",
 "平快球":"Fast",
 "一般球":"Normal",
