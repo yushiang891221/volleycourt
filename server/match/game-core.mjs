@@ -1149,6 +1149,7 @@ export function createGameCore(S = {}) {
       scene.add(av.g);
       p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
       NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
+      NET.tjAt = -Infinity;   // 12-25 有人進來：下一筆就帶球衣，不用等 4 秒
       if (NET.on) toast(`${p2.n} 進來了`);
     } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
     if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
