@@ -154,7 +154,9 @@ export class MatchHost {
     }
     if (this.itStat) this.itTrack();
     const t0 = performance.now();
+    const sg0 = this.g.VM.sg;
     try { this.g.hostStep(dt); } catch (e) { this.fail(e); }   // 比賽途中出錯
+    if (this.g.VM.sg !== sg0) this.log('swap sides', JSON.stringify({ sg: this.g.VM.sg, set: this.g.VM.setNo || 1, sc: this.g.VM.sc }));   // 12-26 換邊記一行（12-25 盃賽有人換邊後站在對面，紀錄裡查不到）
     if (this.g.VM.phase === 'over' || !this.g.VM.on) {
       // 2026-11-20：每一格是先送狀態、再更新比賽，打完那一格的「結束」以前沒送出去就停了 → 網頁以為伺服器斷線、房主電腦在背景自動開一局。停之前強制送最後一次
       try { const g = this.g; g.NET.forceSt = true; if (g.VM.wire) g.VM.wire.dirty = true; g.netTick(0, performance.now()); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
@@ -259,10 +261,12 @@ export class MatchHost {
     if (Date.now() - (this.clAt || 0) > 60000) { this.clAt = Date.now(); this.clN = 0; } if (++this.clN > 60) return;   // 一場一分鐘最多記 60 筆
     if (!Array.isArray(d?.ball?.p)) { this.log('claim', JSON.stringify({ from, bad: '沒有球的位置' })); return; }
     const g = this.g, w = g.VM.wire, now = performance.now(), peer = g.NET.peers.get(from)?.last;
+    const ev = w?.event, end = g.VM.phase === 'dead' ? String(this.pointLog?.at(-1)?.why || '').split(/[（・]/)[0] : '';
     const at = Math.min(now, Math.max(now - 900, d.at));
     const hist = w ? w.history.filter(h => h.seq === d.base && Math.abs(h.at - at) < 150 && !h.floor) : [];
     const near = hist.length ? Math.min(...hist.map(h => Math.hypot(...h.p.map((n, i) => n - d.ball.p[i])))) : null;
-    this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1 }));
+    this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1,
+      ...(ev && w.order.seq !== d.base ? { first: [ev.actor === from ? '自己' : ev.actor, ev.kind] } : {}), ...(end ? { end } : {}) }));   // 12-26 first＝誰先碰到了；end＝這分怎麼結束的（不含名字）
   }
   // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 記下每個真人最後的外觀（角色代碼、球衣），電腦代打時大家的畫面用他自己的角色
   noteLook(id, d) {

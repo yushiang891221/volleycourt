@@ -86,3 +86,15 @@ console.log('PASS ranked startup timeout, stalled referee, authoritative score, 
   }
   console.log('PASS replaced connection stops retrying; ordinary disconnect reconnects and requests match sync');
 })().catch(e => { console.error(e); process.exitCode = 1; });
+{   // 12-26 伺服器部門：電腦代打中打完、對手離開、自己變房主 → 背景網頁一直請伺服器重送一個多小時，切回來還冒出「連線中斷」
+  const said = [], done = () => { const o = client(true); Object.assign(o.c, { netStatus: s => said.push(s), vmSay: s => said.push(s), vmAwayNote() {}, clearTimeout() {}, vmTeamOf: () => 0 }); o.rules.flow.picks = ['p', null, 'q', null]; o.c.roomPlaced = 1; return o; };
+  const run = o => { for (let k = 0; k < 8; k++) { o.c.clock += 1500; for (const f of o.timers.splice(0)) f(); } };
+  const over = o => { Object.assign(o.c.VM, { on: false, host: false, hostId: 'srv', subMe: true, subSes: 's1', srvDone: false }); o.c.vmOnNet({ e: 'result', id: 'm9', session: 's1', sc: [8, 15] }, 'srv'); assert.equal(o.c.results, 1); assert.equal(o.c.VM.srvDone, true); };
+  { const o = done(); o.rules.isHost = o.c.ROOM.isHost = false; over(o); o.sent.length = 0; o.rules.isHost = o.c.ROOM.isHost = true; o.c.roomRulesChanged(o.rules); run(o);
+    assert.deepEqual(o.sent.map(([t]) => t), [], '打完了：不請伺服器開賽、不一直要資料'); assert.deepEqual(said, [], '打完了：不顯示連線中斷'); }
+  { const o = done(); o.c.roomRulesChanged(o.rules); assert(o.sent.some(([t]) => t === 'srv-start')); over(o); o.sent.length = said.length = 0; run(o);
+    assert.deepEqual(o.sent, [], '等開賽的途中收到結算：停下來'); assert.deepEqual(said, []); assert.equal(o.timers.length, 0); }
+  { const o = done(); o.c.VM.srvDone = false; o.c.roomRulesChanged(o.rules); run(o); assert(o.sent.some(([t]) => t === 'srv-start') && o.sent.some(([t, d]) => t === 'room-match-sync' && d.stalled), '還沒打完、真的沒開成：照舊一直請'); }
+  const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8'); assert(/NET\.cupFresh = 0; if \(!VM\.on\) \{ played = false; VM\.srvDone = false;/.test(net), '盃賽同一頁重新開一場：清掉「打完了」');
+  console.log('PASS 打完後留在背景的網頁不再一直問');
+}
