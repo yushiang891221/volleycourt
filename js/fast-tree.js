@@ -18,6 +18,12 @@ function build(top) {
   add(top, -1, true);
   return { N, P, K, kind, M, late, D: new Uint8Array(N.length), all: new Uint8Array(N.length), C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
 }
+function bareOf(T) {
+  const { N, P, kind } = T, has = new Uint8Array(N.length), out = [];
+  for (let i = N.length - 1; i >= 0; i--) { const o = N[i]; if (kind[i] === 2 || !(o.isBone || o.type === 'Group' || o.type === 'Object3D') || o.isLight) has[i] = 1; if (has[i] && i) has[P[i]] = 1; }   // 不認得的都當成要畫（藏著的網格也算，隨時可能打開）
+  for (let i = 1; i < N.length; i++) if (!has[i] && has[P[i]]) out.push(N[i]);
+  return out;
+}
 // 跟內建一樣的矩陣相乘，只算位置那一欄（旋轉、縮放沒變時）
 function moveOnly(w, p, m) {
   const x = m[12], y = m[13], z = m[14];
@@ -63,6 +69,8 @@ export function fastTree(top) {
   let T = null;
   const go = (lite) => { for (let k = 0; k < 4; k++) { if (!T) T = build(top); if (run(T, lite)) return; T = null; } UW.call(top, true); };
   top.updateMatrixWorld = function () { go(top === LITE); };
+  // 這個人底下整串都沒有東西要畫的零件（多半是骨頭），只列每一串最上面那個：畫圖那一下先藏起來，three.js 就不用一根一根走過去（12-25）。零件有增減清單會重列
+  top.treeBare = function () { if (!T) go(false); return T.bare ||= bareOf(T); };
   top.treeLite = function () { go(true); };   // 只算主要的骨頭（不含手指、最末端的衣服頭髮網格、自己有清單的真人骨架）
   return top;
 }

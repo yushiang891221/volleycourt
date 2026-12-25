@@ -2597,7 +2597,7 @@ const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHON
    把人物排在最前面、同一種畫法的排在一起畫（電腦、手機都是）：被人擋住的地板、背景就不用算顏色（電腦內建顯示晶片每張再省約 1 毫秒）。不透明的東西誰先畫結果都一樣，
    三張地圖逐點比過 0 差別（場地維持原本的順序，地上的線、色塊疊法不變） */
 {
-  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => props.get(r.material).currentProgram?.id ?? 0;
+  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => { const m = r.material, f = renderer.info.render.frame; if (m._sortF !== f) { m._sortF = f; m._sortP = props.get(m).currentProgram?.id ?? 0; } return m._sortP; };   // 一張只查一次（排序會問上千次）
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 }
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
@@ -2747,6 +2747,12 @@ const buildingGroup = new THREE.Group();
 const zonesGroup = new THREE.Group();
 const itemsGroup = new THREE.Group();
 scene.add(buildingGroup, zonesGroup, itemsGroup);
+// 12-25 省計算：比賽地圖（體育館、沙灘…）把練球室的牆、天花板整組藏起來，畫每張畫面時還是約 700 個零件從頭重算位置 → 藏著時隔 30 張才算一次；
+//   看得到就照舊每張算，直接叫 buildingGroup.updateMatrixWorld() 也照樣算
+{
+  let draw = false; const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { draw = true; try { su.call(this, f); } finally { draw = false; } };
+  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !draw || n++ % 30 === 0) gu.call(this, f); }; }
+}
 let walls = [], cols = [];
 let roof = null;
 let ceilingGroup = null;     // 屋架與天花，只在室內看得到
@@ -3288,7 +3294,7 @@ function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale
 function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
   const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
   // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
   m.rotation.y = Math.PI / 2;
   m.position.set(0, top - depth / 2, 0);
   m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
@@ -4689,7 +4695,7 @@ function arenaStands() {
   arenaBand(S, path, o2, y2, o2, 20, K('#39404F')); arenaBand(S, path, o2, 20, 0, 20.5, K('#2A303C'), { lit: 0.5 });
   const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
   ARENA.ribbon = arenaLedTex(80, false); const led = arenaLedTex(128, true); if (ARENA.mirror) { ARENA.mirror.material.map = canvasTex(512, 32, (c, W, H) => { c.filter = 'blur(2px)'; c.drawImage(led.image, 0, 0, W, H); }); ARENA.mirror = null; }   // 倒影糊一點，像地墊反光不像鏡子
-  g.add(...arenaFrontCrowd(path, rows3d));
+  const front = arenaFrontCrowd(path, rows3d); if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
   g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: led })), arenaMesh(rb, V({ map: ARENA.ribbon })), arenaMesh(st, V()));
   return g;
 }
@@ -12572,7 +12578,8 @@ window.renderRankedLoadingCharacters = () => {
 };
 addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoadingCharacters(); });
 // 新角色不要伸進排球網（只動畫面）：每面排球場的網子（場地中線、左右各 5.5 m、上緣 2.43 m）
-setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
+let NET_SEG = null, NET_SEG_F = -1;   // 同一張畫面每個人都問兩次、答案一樣：一張只算一次（12-25 省計算）
+setRealObstacles(() => { if (!NET_SEG || NET_SEG_F !== frameNo) { NET_SEG_F = frameNo; NET_SEG = state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []; } return NET_SEG; });
 // 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
 const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
 // 12-10 使用者「電腦也要用正確部位碰球」：電腦接球、攔網、舉球常在球離身體 0.9～1.1 m 時碰（判定照舊），手臂搆不到 →
@@ -13110,6 +13117,7 @@ function avReachTo(av, kind, B, w) {
 // 1. 球靠近時手先伸過去（擊球前：自己、別人在等球時就看得到手迎向球）
 function avTouch(av, kind, noBody = false) {
   if (!TCH_CFG[kind] || !av.arms || !av.hands) return;
+  if (kind === 'set' && av._sh) { const w = ailHoldBall(av, av._reachB || (av._reachB = new THREE.Vector3())); if (w != null) { av._reachW = w; if (av._bodyKeep && !noBody) av._bodyT = av._bodyKeep; return; } }   /* 12-25 電腦舉球：球還在手上，手跟著畫面上的球（07-z-ai-look.js） */
   const Rv = BALL_R * BALL_VIS, reach = avShoulders(av);
   let best = null, bd = Infinity;
   for (const m of LIVE_BALLS) {
@@ -14508,17 +14516,60 @@ function ailFace(net, x, z, b) {
   const to = Math.atan2(px - x, pz - z), d = Math.atan2(Math.sin(to - net), Math.cos(to - net));
   return Math.abs(d) > 2.2 ? net : net + clamp(d, -AIL.side, AIL.side);   // 在正後面（自己隊發球）：看對面就好，不扭著脖子
 }
+/* 12-25 使用者「電腦要舉球的時候還是沒有面向要舉的方向」：以前身體一直對著球（＝傳球的人），球卻往旁邊出去
+   → 球再 0.65 秒到手上就轉向要舉的那一邊（6 對 6、小人數＝4 號位，自己就站在 4 號位邊上才轉另一邊；2 對 2＝隊友要打的地方），
+     舉出去那一下照球真正飛的方向；球還停在手上時轉完；往身後飛＝背舉，身體不轉。人也挪到球在額頭前 25 公分（最多挪 0.45 m）。
+   只動畫面、每台自己算，判定和連線資料不變。回傳 null＝沒在舉球；{ ry 面向, x, z 人畫在哪, back 背舉 } */
+function ailSetFace(a, x, z, b, Pa, Bl, dt) {
+  const now = performance.now(); let s = a._sf;
+  const hit = a.pose === 2 || a.pose === 23 || a.pose === 3, busy = VM.host ? a.swingT > 0.02 : a.pose > 0, live = VM.phase === 'rally' && !!b && !!Bl;
+  if (live && (!s || !s.hit) && a.y < 0.9 && vmAnticRole(a, Pa, Bl) === 'set') {
+    const v = b.v, p = b.m.position, low = vmAnticLow(b), y0 = low ? 1.1 : 2.3, d = v.y * v.y + 19.6 * (p.y - y0), tb = d < 0 ? 0 : (v.y + Math.sqrt(d)) / 9.8, px = p.x + v.x * tb, pz = p.z + v.z * tb;
+    if (tb / (VB.ts || 1) < 0.65 && Math.hypot(px - x, pz - z) < 1.7) {
+      const sd = vmSide(a.team), [lx, lz] = vmL(x, z); let gz = (lz * sd > 2 ? -3.3 : 3.3) * sd;
+      if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPos(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
+      let ex = sd - lx, ez = gz - lz; if (Math.hypot(ex, ez) < 0.7) { ex = -sd; ez = 0; }   // 目標就在旁邊：面向網子
+      const [ox, oz] = vmW(0, 0), [wx, wz] = vmW(ex, ez), e = Math.hypot(ex, ez);
+      s = a._sf = { dx: (wx - ox) / e, dz: (wz - oz) / e, at: now, px, pz, low, hit: 0, back: false, w: s ? s.w : 0 };
+    }
+  }
+  if (!s) return null;
+  if (!s.hit && hit && busy && live && now - s.at < 400) {   // 舉出去了
+    s.hit = now; const h = Math.hypot(b.v.x, b.v.z);
+    if (h > 0.5) { const c = (b.v.x * s.dx + b.v.z * s.dz) / h; if (c < -0.17) s.back = true; else { s.dx = b.v.x / h; s.dz = b.v.z / h; } }
+  }
+  const on = s.hit ? now - s.hit < (s.low ? 400 : AIS.up) : now - s.at < 250;
+  s.w = clamp(s.w + (on ? dt / 0.3 : -dt / 0.35), 0, 1); if (!on && s.w <= 0) { a._sf = null; return null; }
+  let mx = s.low ? 0 : s.px - s.dx * 0.25 - x, mz = s.low ? 0 : s.pz - s.dz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
+  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: x + mx * k, z: z + mz * k, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
+}
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
-// 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停 0.07 秒，再用 0.14 秒順順地接回真正的球路
+// 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停一下，再順順地接回真正的球路
+//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝 5 公分再推），手提早 0.75 秒舉好，推完手留在上面到 0.65 秒。
+//   快攻球（往上不到 0.4 秒）照舊只停 0.07 秒，不然攻擊手打的時候球還沒追上
 //   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
+const AIS = { hold: 160, cu: 280, lead: 0.75, full: 0.35, up: 650, dip: 0.05 };
+function ailHoldT(h) { if (h.k != null) return; h.k = clamp(((h.b.v ? h.b.v.y : 9) - 3.9) / 0.9, 0, 1); h.hold = 70 + (AIS.hold - 70) * h.k; h.cu = 140 + (AIS.cu - 140) * h.k; }   // 照球往上的速度分快攻和高球（畫第一張時才算，加入者那時球速才是新的）
+const ailHoldDip = (h, now) => { const u = (now - h.t0) / h.hold; return u > 0 && u < 1 ? AIS.dip * h.k * Math.sin(Math.PI * u) : 0; };
+// 畫面上的球在哪：手要跟著它，不是跟著已經飛走的真正的球（07-net.js avTouch）。回傳手貼球的比重；null＝沒在停
+function ailHoldBall(av, out) {
+  const h = av._sh; if (!h) return null; const now = performance.now(), u = now - h.t0 - h.hold; if (!HSTOP.list.includes(h) || u > 180) { av._sh = null; return null; }
+  ailHoldT(h); out.lerpVectors(h.p, h.b.m.position, hsBack(h, now)); out.y -= ailHoldDip(h, now); return 1 - clamp((u - 70) / 80, 0, 1);
+}
+// 舉球的手照時間走：進手裡先緩衝 → 推出去 → 手留在上面。u＝碰到球後幾毫秒
+function ailSetPose(u, back) {
+  const A = back ? AVP.setBackReady : AVP.setReady, B = back ? AVP.setBack : AVP.setPush, h = AIS.hold;
+  if (u < h * 0.55) return { ...A, kn: [A.kn[0] + 0.12, A.kn[1] + 0.12] };
+  return avMix(A, B, (u - h * 0.55) / (h * 0.7));
+}
 function ailSetHold(b, kind, x, z) {
   if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
   HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
   if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
   const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
   for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
-  if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+  if (who && VM.ai.has(who) && VM.ai.get(who).av) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: AIS.hold, cu: AIS.cu, soft: true }), VM.ai.get(who).av._sh = HSTOP.list[HSTOP.list.length - 1];
 }
 // 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
 //   以前切到別的分頁，連線還活著、網頁照樣回報收到畫格，伺服器不知道人不在，角色就站著不動。
@@ -21011,8 +21062,8 @@ function hsSwap(on) {
   const saved = [];
   HSTOP.list = HSTOP.list.filter((h) => {
     const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
-    const real = h.b.m.position.clone(), e = hsBack(h, now);
-    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
+    if (h.soft) ailHoldT(h); const real = h.b.m.position.clone(), e = hsBack(h, now);
+    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); if (h.soft) h.b.m.position.y -= ailHoldDip(h, now); h.b.m.updateMatrixWorld(); return true;
   });
   HSTOP.saved = saved.length ? saved : null;
 }
@@ -22757,8 +22808,19 @@ function vbManualSetBall() {
   return best;
 }
 // 隊友傳來（或自己剛拋）的球會掉到雙手高度的哪裡：按住 Q／E 時什麼來球都算；自己剛舉出去的球不算
+// 12-25 玩家建議「扣球練習 npc 拋球給舉球員時我會跟著球的方向移動影響我的練習」、使用者「人和視角都修」：
+//   練習裡以前沒看這球是不是要你舉，教練傳給舉球員的球也把人帶過去（攻擊練習站著不動被帶走約 3.4 m）→ 練習項目只有舉球那兩種才帶（DRILL_FEED 是 bump 的）；
+//   新手教學只有舉球課，和接球課自己按住「舉」上手接的時候；自己玩、陪練對碰照舊
+function vbSetFeed(held) {
+  const T = typeof TUT_COACH === 'object' ? TUT_COACH : null; if (VM.on || !T || !(T.drill || T.id)) return true;
+  if (T.drill) return DRILL_FEED[T.drill.mode] === 'bump';
+  return T.id === 'set' || (T.id === 'recv' && T.index > 0 && held);
+}
+// 攻擊練習：教練傳給舉球員的那一球（舉球員舉出來以後就不是了）→ 鏡頭不跟
+function vbCoachPass(b) { return !VM.on && typeof TUT_COACH === 'object' && TUT_COACH.drill?.mode === 'atk' && b === TUT_COACH.ball && b.lk === 'bump' && !b.mine; }
 function vbManualSetLanding() {
   const held = !!(walk.setAim || walk.setQ);
+  if (typeof vbSetFeed === 'function' && !vbSetFeed(held)) return null;
   if (VM.on && (VM.phase !== 'rally' || !(held || (vmSecond() && vbIsSetter())))) return null;   // 比賽：按住 Q／E，或輪到我舉第二球才幫
   if (!vbManualSetOn() || !walk.on || walk.hold || walk.air || walk.sit || walk.dive || walk.down > 0 || walk.recv) return null;
   const ct = vbCourt(); if (!ct) return null;
@@ -23318,7 +23380,7 @@ function vbCamAssist(dt) {
   if (!p && VB.target && (!walk.recv || walk.recv.hold)) p = VB.target.b.m.position;
   if (!p && !walk.hold && !skill.mode && !walk.sit) {
     let best = null; const cand = VM.on && VM.ball && balls.includes(VM.ball) ? [VM.ball] : balls;
-    for (const b of cand) { if (b.rest > 0.2 || b.v.lengthSq() < 0.25) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 18 && (!best || d < best.d)) best = { b, d }; }
+    for (const b of cand) { if (b.rest > 0.2 || b.v.lengthSq() < 0.25 || (typeof vbCoachPass === 'function' && vbCoachPass(b))) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 18 && (!best || d < best.d)) best = { b, d }; }
     if (best) {
       const q = best.b.m.position, ddx = q.x - walk.x, ddz = q.z - walk.z, kk = Math.min(1, dt * 2.5);
       let dy = Math.atan2(-ddx, -ddz) - walk.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -26173,8 +26235,9 @@ function vmAnticW(b, at, role) {
   const d = v.y * v.y + 2 * g * (p.y - y0); if (d < 0) return 0;
   const tb = (v.y + Math.sqrt(d)) / g; if (tb < 0) return 0;   // 往下掉經過碰球高度的那個時間（球的秒數）
   const real = tb / (VB.ts || 1), dh = Math.hypot(p.x + v.x * tb - at.x, p.z + v.z * tb - at.z);
-  if (real > ANTIC.lead || dh > ANTIC.near) return 0;
-  const k = clamp((ANTIC.lead - real) / (ANTIC.lead - ANTIC.full), 0, 1); return k * k * (3 - 2 * k);
+  const st = role === 'set' && AIL.on, ld = st ? AIS.lead : ANTIC.lead, fu = st ? AIS.full : ANTIC.full;   // 12-25 電腦舉球：手早一點舉好等球
+  if (real > ld || dh > ANTIC.near) return 0;
+  const k = clamp((ld - real) / (ld - fu), 0, 1); return k * k * (3 - 2 * k);
 }
 // 球的最高點到不了舉球高度（再加 0.1 m）＝傳得太低
 function vmAnticLow(b) { const p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0); return p.y + (v.y > 0 ? v.y * v.y / (2 * g) : 0) < ANTIC.y.set + 0.1; }
@@ -26314,6 +26377,7 @@ function vmRenderAi(dt) {
     if (VM.host) [x, z] = vmW(a.x, a.z);
     else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x, av.g.position.z);
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
+    const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);
@@ -26323,14 +26387,16 @@ function vmRenderAi(dt) {
     if (ailOn() && !(bb && Math.sign(vmL(bb.m.position.x, bb.m.position.z)[0]) === sd)) ry = ailFace(Math.atan2(ax - bx, az - bz), x, z, bb);   // 12-24 球在對面也看著球（07-z-ai-look.js）
     const netR = vm6NetReady(a, x, z); if (netR) ry = Math.atan2(ax - bx, az - bz);   // 準備攔網：面向對面，不回頭看自己隊的發球
     if (a.pose === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = Math.atan2(ax - bx, az - bz);   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
+    const sfOn = !!sf && sf.ry != null; if (sfOn) ry = sf.ry;
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
     if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
-    ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
-    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (a.antic === 20 || a.pose === 20 && a.swingT > 0 ? 14 : 8));   // 12-25 舉手等球：快一點轉正，碰球時面向球
+    ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR || sfOn, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
+    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (sfOn && sf.hit ? 26 : sfOn || a.antic === 20 || a.pose === 20 && a.swingT > 0 ? 14 : 8));   // 12-25 舉手等球：快一點轉正，碰球時面向球
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
     a._airT = a.y > 0 ? (a._airT || 0) + dt : 0;   // 離地幾秒（空中動作照這個）
-    const P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
+    let P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0; if (sfOn && (P2 === 2 || P2 === 23)) P2 = sf.back ? 23 : 2;   // 往身後舉＝背舉的手
+    const pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
     const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team));   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
     let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
@@ -26343,6 +26409,7 @@ function vmRenderAi(dt) {
       const up = role === 'set' && !vmAnticLow(VM.ball);   // 舉球＝雙手舉到額頭上方；接球、太低的球（低手墊舉）＝前臂平台
       if (w > 0) { pz = avMix(pz, up ? AVP.setReady : AVP.bump, w); if (w > 0.5) a.antic = up ? 20 : 21; }
     }
+    if (sfOn && sf.u >= 0 && (!P2 || P2 === 2 || P2 === 23 || P2 === 20)) pz = ailSetPose(sf.u, sf.back);   // 12-25 舉球：緩衝 → 推 → 手留在上面
     if (P2 === 9 && a.bs) { const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = av.g.rotation.y; pz = avBlockPose((ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r)); }   // 攔網雙手往左右移（換算成人物的右手邊）
     if (P2 === 4 && a.y <= 0.05 && a.swingT > 0.3) pz = avMix(AVP.serveToss, AVP.spikeHit, 0.6);
     av._srvBall = null; av._toB = null;
@@ -28973,7 +29040,8 @@ const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
    拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），重播中打開設定時 30；12-25 使用者「精華 FPS 太低、好卡」：做成影片時也 60（以前 30，影片本身也只有 30 格） */
 function phoneCalm() { try { if (RP.on) return typeof VBSettings !== 'undefined' && !!VBSettings.isOpen; return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
-const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
+const DLGS = document.getElementsByTagName('dialog');   // 會自己跟著增減的名單：先看有沒有開著的，沒有就不用問瀏覽器找整頁（12-25 省計算，每張畫面都要問）
+const panelCovers = () => { let any = false; for (let i = 0; i < DLGS.length; i++) if (DLGS[i].open) { any = true; break; } if (!any) return false; try { return !!document.querySelector('dialog:modal'); } catch (e) { return true; } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
 //   卡得明顯（最慢一格 ≥ 250 ms 或 ≥ 5 格超過 100 ms）才送一筆到錯誤紀錄（遊戲異常／開局卡頓，同一頁只送一次；切到背景就不算）
 const START_PERF = { was: false, done: false, on: false, t0: 0, last: 0, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], pu: 0, pr: 0, obs: null, lt: [], rx: 0, gap: 0, off: null, offN: 0, jobs: [], pg: 0, tx: 0 };

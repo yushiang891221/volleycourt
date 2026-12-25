@@ -257,7 +257,7 @@ const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHON
    把人物排在最前面、同一種畫法的排在一起畫（電腦、手機都是）：被人擋住的地板、背景就不用算顏色（電腦內建顯示晶片每張再省約 1 毫秒）。不透明的東西誰先畫結果都一樣，
    三張地圖逐點比過 0 差別（場地維持原本的順序，地上的線、色塊疊法不變） */
 {
-  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => props.get(r.material).currentProgram?.id ?? 0;
+  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => { const m = r.material, f = renderer.info.render.frame; if (m._sortF !== f) { m._sortF = f; m._sortP = props.get(m).currentProgram?.id ?? 0; } return m._sortP; };   // 一張只查一次（排序會問上千次）
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 }
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
@@ -407,6 +407,12 @@ const buildingGroup = new THREE.Group();
 const zonesGroup = new THREE.Group();
 const itemsGroup = new THREE.Group();
 scene.add(buildingGroup, zonesGroup, itemsGroup);
+// 12-25 省計算：比賽地圖（體育館、沙灘…）把練球室的牆、天花板整組藏起來，畫每張畫面時還是約 700 個零件從頭重算位置 → 藏著時隔 30 張才算一次；
+//   看得到就照舊每張算，直接叫 buildingGroup.updateMatrixWorld() 也照樣算
+{
+  let draw = false; const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { draw = true; try { su.call(this, f); } finally { draw = false; } };
+  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !draw || n++ % 30 === 0) gu.call(this, f); }; }
+}
 let walls = [], cols = [];
 let roof = null;
 let ceilingGroup = null;     // 屋架與天花，只在室內看得到

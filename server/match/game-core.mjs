@@ -237,7 +237,7 @@ export function createGameCore(S = {}) {
   function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
     const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
     // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
     m.rotation.y = Math.PI / 2;
     m.position.set(0, top - depth / 2, 0);
     m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
@@ -1927,13 +1927,14 @@ export function createGameCore(S = {}) {
     }
   }
   const AIL = { on: !/[?&]noailook\b/.test(location.search), side: 0.87 };
+  const AIS = { hold: 160, cu: 280, lead: 0.75, full: 0.35, up: 650, dip: 0.05 };
   function ailSetHold(b, kind, x, z) {
     if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
     HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
     if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
     const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
     for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
-    if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+    if (who && VM.ai.has(who) && VM.ai.get(who).av) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: AIS.hold, cu: AIS.cu, soft: true }), VM.ai.get(who).av._sh = HSTOP.list[HSTOP.list.length - 1];
   }
   function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
   function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
