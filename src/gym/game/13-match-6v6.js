@@ -267,22 +267,30 @@ function vmAnticW(b, at, role) {
   const k = clamp((ld - real) / (ld - fu), 0, 1), w = k * k * (3 - 2 * k); if (!st) return w;
   return Math.min(w, Math.max(clamp(1 - (dh - 0.7) / 2.6, 0, 1), dh < 1.7 ? clamp((0.45 - real) / 0.3, 0, 1) : 0));   // 還在跑過去：離落點越近手舉越高，不是到了才突然舉
 }
+// 現在是哪一隊碰的、第幾下、最後是誰。加入者（伺服器當裁判的比賽都是）自己的 VM.touch 永遠停在開局的值，要看同步來的 VM.tc
+//   12-25 使用者「沒有先舉起來等球啊」「打 22 我接球他舉球，球快到手上了才做」：以前這裡只看 VM.touch → 連線時永遠當成要接球，
+//   電腦舉球提早舉手、面向要舉的方向都沒作用，只剩伺服器碰球前 0.15 秒送來的舉手
+const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };   // 沒有 tc＝發球還在飛
 // 球的最高點到不了舉球高度（再加 0.1 m）＝傳得太低
 //   12-25 記住這一球最高到哪：以前只看現在的高度，正常的球掉到 2.65 m 以下也被當成低球 → 碰球前 0.1 秒手突然往下變墊球、再彈回來舉
 function vmAnticLow(b) {
-  const p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0), y = p.y + (v.y > 0 ? v.y * v.y / (2 * g) : 0), T = VM.touch || {}, k = VM.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last;
+  const p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0), y = p.y + (v.y > 0 ? v.y * v.y / (2 * g) : 0), T = vmTouchNow(), k = VM.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last;
   if (!b._top || b._top.k !== k) b._top = { k, y }; else if (y > b._top.y) b._top.y = y;
   return b._top.y < ANTIC.y.set + 0.1;
 }
+// 跳起來舉、還沒碰到球：a.pose 還留著他上一個動作（發球、攔網、撲救），離地後會照那個畫 → 手突然掉下去再彈回來（12-25）。要當成舉手等球
+const vmJumpSet = (a, Pa, Bl) => a.y > 0 && !(VM.host && a.swingT > 0) && a.pose !== 5 && a.pose !== 20 && !a.run && VM.phase === 'rally' && !!Bl && vmAnticRole(a, Pa, Bl) === 'set';
 // 這一球輪到誰、做什麼：主機有 AI 的回合資料（VM.poss）就照它；加入者沒有 → 用這隊碰了幾下推（對面打過來＝接、自己隊碰過一下＝舉），
 //   再挑球落到碰球高度時離那一點最近的那位 AI
 function vmAnticRole(a, Pa, Bl) {
   if (Pa) return Pa.setter === a.id && Pa.stage === 1 ? 'set' : Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team) ? 'bump' : null;
-  if (VM.host || !Bl || Math.sign(Bl.vx) !== vmSide(a.team) && VM.touch?.team !== a.team) return null;
-  const T = VM.touch || {}, role = T.team === a.team && T.n === 1 ? 'set' : T.team !== a.team ? 'bump' : null; if (!role) return null;
+  if (VM.host || !Bl || Math.sign(Bl.vx) !== vmSide(a.team) && vmTouchNow().team !== a.team) return null;
+  const T = vmTouchNow(), role = T.team !== a.team || T.blk ? 'bump' : T.n === 1 ? 'set' : null; if (!role) return null;
   const b = VM.ball, p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0), d = v.y * v.y + 2 * g * (p.y - ANTIC.y[role]); if (d < 0 || g <= 0) return null;
   const tb = (v.y + Math.sqrt(d)) / g, px = p.x + v.x * tb, pz = p.z + v.z * tb; let best = null, bd = Infinity;
-  const key = T.team + '|' + T.n + '|' + T.last, was = VM._an && VM._an.k === key ? VM._an.id : null;
+  const key = T.team + '|' + T.n + '|' + T.last;
+  if (role === 'set') { const S = VM.remoteSetters, id = VM.team[a.team].length === 2 ? VM.team[a.team].find((q) => q !== T.last) : S && S.key === key ? S[a.team] : null; if (id && id !== T.last) return id === a.id ? 'set' : null; }   // 2 對 2＝沒接球的那個；其他人數＝裁判說這一球輪到誰舉（真人舉＝電腦不舉手）
+  const was = VM._an && VM._an.k === key ? VM._an.id : null;
   for (const q of VM.ai.values()) { if (q.team !== a.team || role === 'set' && q.id === T.last) continue; const dd = Math.hypot(q.av.g.position.x - px, q.av.g.position.z - pz) - (q.id === was ? 0.6 : 0); if (dd < bd) { bd = dd; best = q; } }   // 12-25 剛傳球的人不能再舉；選好就不換來換去
   if (role === 'set' && best) for (const id of VM.team[a.team]) { if (!id || VM.ai.has(id) || id === T.last) continue; const h = vmPos(id); if (h) { const [hx, hz] = vmW(h.x, h.z); if (Math.hypot(hx - px, hz - pz) < bd - 0.3) return null; } }   // 真人比較近：他要舉
   if (best) VM._an = { k: key, id: best.id }; return best === a ? role : null;
@@ -440,23 +448,24 @@ function vmRenderAi(dt) {
     if (bb) { const ddx = bb.m.position.x - x, ddz = bb.m.position.z - z, dd = Math.hypot(ddx, ddz), [blx] = vmL(bb.m.position.x, bb.m.position.z); if (dd > 0.3 && dd < 10 && Math.sign(blx) === sd) ry = Math.atan2(ddx, ddz); }
     if (ailOn() && !(bb && Math.sign(vmL(bb.m.position.x, bb.m.position.z)[0]) === sd)) ry = ailFace(Math.atan2(ax - bx, az - bz), x, z, bb);   // 12-24 球在對面也看著球（07-z-ai-look.js）
     const netR = vm6NetReady(a, x, z); if (netR) ry = Math.atan2(ax - bx, az - bz);   // 準備攔網：面向對面，不回頭看自己隊的發球
-    if (a.pose === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = Math.atan2(ax - bx, az - bz);   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
+    const js = AIL.on && !!sb && vmJumpSet(a, VM.poss[a.team], vmBallL(sb)), ps = js ? 20 : a.pose;   // 跳起來舉：舉手等球
+    if (ps === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = Math.atan2(ax - bx, az - bz);   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
     const sfOn = !!sf && sf.ry != null; if (sfOn) ry = sf.ry;
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
-    if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
+    if ((!VM.host || a.swingT > 0 || a.y > 0) && ((ps >= 10 && ps <= 12) || ps === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
     ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR || sfOn, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
     let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (sfOn ? sf.hit ? 26 : 7 : a.antic === 20 || a.pose === 20 && a.swingT > 0 || a.faceW ? 14 : 8));   // faceW：擊掌快一點轉過去，手才不用往後伸   // 12-25 舉手等球：快一點轉正，碰球時面向球
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
     a._airT = a.y > 0 ? (a._airT || 0) + dt : 0;   // 離地幾秒（空中動作照這個）
-    let P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0; if (sfOn && (P2 === 2 || P2 === 23)) P2 = sf.back ? 23 : 2;   // 往身後舉＝背舉的手
+    let P2 = !VM.host ? ps : a.swingT > 0 || a.y > 0 ? ps : a.appr ? 13 : 0; if (sfOn && (P2 === 2 || P2 === 23)) P2 = sf.back ? 23 : 2;   // 往身後舉＝背舉的手
     const pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
     const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team));   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
     let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
     // 碰球前先擺好手（2026-11-20 使用者：舉球的手還沒舉起來球就出去了）：AI 碰到球那一格才切動作，手是球走了才舉。
     //   這一球輪到他舉／接、球再 ANTIC.lead 秒就到碰球高度 → 先把手擺到位（舉球＝雙手舉到額頭上方等球、接球＝前臂平台）。只改畫面、不加連線訊息。
-    a.antic = 0;
+    a.antic = js ? 20 : 0;
     if (!P2 && !a.blk && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball)) {
       const role = vmAnticRole(a, Pa, Bl);
       const w = role ? vmAnticW(VM.ball, av.g.position, role) : 0;
@@ -610,7 +619,7 @@ function vmOnNet(d, from) {
     const mySrv = d.srv === NET.me && (walk.jserve || walk.serve || balls.some((q) => q.serve && q.room && NET.hitBy === NET.me));
     if (!VM.wire && d.ph === 'serve' && VM.phase !== 'serve' && !mySrv) { vmClearBalls(); if (d.srv !== NET.me) vmDropHeld(); }
     if (!VM.wire) { VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
-    VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null;
+    VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null; if (VM.remoteSetters && Array.isArray(d.tc)) VM.remoteSetters.key = d.tc.slice(0, 3).join('|');   /* key＝是哪一下的舉球員（vmAnticRole） */
     if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
     if (d.sg) VM.sg = d.sg;
     if (d.six) vm6Apply(d.six);
