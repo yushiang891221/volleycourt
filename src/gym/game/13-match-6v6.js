@@ -299,7 +299,7 @@ function vmAnticRole(a, Pa, Bl) {
 //   等接球：球正往這邊來、離落點最近的那位先蹲低；6 對 6 隊友要攻擊時，攻擊手和舉球員以外的人蹲低準備救球
 function vmGuestExpect(a, Bl) {
   if (VM.host || VM.phase !== 'rally' || !Bl) return false; const T = vmTouchNow(), sd = vmSide(a.team);
-  if (T.team !== a.team || T.blk) return Math.sign(Bl.vx) === sd && vmAnticRole(a, null, Bl) === 'bump';
+  if (T.team !== a.team || T.blk) { const p = vmPredL(Bl, 0.95); return Math.sign(Bl.vx) === sd && !!p && p.x * sd > 0.3 && vmAnticRole(a, null, Bl) === 'bump'; }   // 12-26 落在自己這邊才蹲：對面自己傳球時球也會往網子飛，網前的人以前會白蹲一下
   if (!VM.six || T.n !== 2 || T.last === a.id) return false;
   const p = vmPredL(Bl, 2.9) || Bl; let who = null, bd = Infinity;   // 攻擊手＝離球掉到打點最近的人
   for (const id of VM.team[a.team]) { const q = id && id !== T.last && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; who = id; } }
