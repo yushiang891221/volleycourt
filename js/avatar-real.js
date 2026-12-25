@@ -2493,11 +2493,15 @@ const ease01 = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 *
 const rcvTurn = (a) => Math.sign(a) * Math.max(0, Math.abs(a) - RCV.yaw);   // 超過上身能轉的部分＝整個人（連腳）一起轉
 function recvReach(av, R, dt, ds) {
   const A = av._rcv, B = R.B, S = R.rcv || (R.rcv = { k: 0, on: false, u0: 0, t0: RCV.lead, x: V(0, 0, 0), a: 0, ft: 'l', rel: 1, x0: V(0, 0, 0), a0: 0 });
-  if (!RCV_ON.v || !B.hand_l || !B.spine_01 || av._fa > 0.05) { S.x.set(0, 0, 0); S.a = 0; S.on = false; S.rel = 1; return; }
+  if (!RCV_ON.v || !B.hand_l || !B.spine_01 || av._fa > 0.05) { S.x.set(0, 0, 0); S.a = 0; S.on = false; S.rel = 1; S.by = null; S.cy = 0; return; }
   const g = V(0, 0, 0).setFromMatrixPosition(av.g.matrixWorld), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), UP = V(0, 1, 0);
   let up = 0, foot = 0;   // 腳抬起來的高度
+  //   姿勢切換時骨盆會一格被墊高 8～17 公分（貼地那步穿進地板馬上推上來）→ 每秒最多升降 2.2 公尺，超過的分幾格補完；腳照樣踩在原地
+  const act = (R.bumpW || 0) > 0.05 && av.body.position.y < 0.05, py = wpos(B.pelvis).y - g.y;
+  if (act && S.by != null) { const dj = py - S.by, q = 2.2 * Math.max(dt, 0.008); S.cy = Math.max(-0.2, Math.min(0.2, (S.cy || 0) - (dj - Math.max(-q, Math.min(q, dj))))); }
+  S.by = act ? py : null; S.cy = (S.cy || 0) * Math.exp(-9 * dt); if (Math.abs(S.cy) < 0.002) S.cy = 0;
   if (A && A.on && (av._tk === 'bump' || !av._tk)) {
-    const pel = wpos(B.pelvis), S0 = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), P = A.p;
+    const pel = wpos(B.pelvis), S0 = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), P = A.p; pel.y += S.cy; S0.y += S.cy;
     const s = (wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + RCV.mid * wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l))) * 0.97, r = (av._bballR || 0.118) + BUMP_ARM_R, rho = Math.hypot(s, r);
     const d = P.clone().sub(pel), lat = Math.atan2(d.dot(L), A.fp ? Math.max(0.25, d.dot(F)) : d.dot(F));
     let a = Math.max(-RCV.yaw, Math.min(RCV.yaw, lat * (A.fp ? 1 : 0.6)));   // 轉身：先把胸口帶向球
@@ -2514,14 +2518,14 @@ function recvReach(av, R, dt, ds) {
     foot = Math.sin(Math.PI * Math.min(1, u / 0.85)) * Math.min(1, h / 0.15) * 0.07 * ds; up = -0.04 * ds * Math.sin(Math.PI * u);   // 碰球前先沉一下
     S.rx = S.x.clone(); S.ra = S.a; S.ld = ease01(u / 0.85);
   } else {
-    S.on = false; if ((S.rel >= 1 || !S.rx) && Math.abs(S.ap || 0) < 0.02) { S.x.set(0, 0, 0); S.a = S.ap = 0; return; }
+    S.on = false; if ((S.rel >= 1 || !S.rx) && Math.abs(S.ap || 0) < 0.02 && !S.cy) { S.x.set(0, 0, 0); S.a = S.ap = 0; return; }
     if (!S.rx) { S.rx = V(0, 0, 0); S.ra = 0; }
-    S.rel = Math.min(1, S.rel + dt / RCV.back); const k = 1 - ease01(S.rel); S.x.copy(S.rx).multiplyScalar(k); S.a = S.ra * k; S.ld = 1;
+    S.rel = Math.min(1, S.rel + dt * (av._spd ?? 1) / RCV.back); const k = 1 - ease01(S.rel); S.x.copy(S.rx).multiplyScalar(k); S.a = S.ra * k; S.ld = 1;
     foot = Math.sin(Math.PI * S.rel) * Math.min(1, Math.hypot(S.rx.x, S.rx.z) / 0.15) * 0.05 * ds; up = 0.045 * ds * Math.sin(Math.PI * Math.min(1, S.rel / 0.6));   // 碰到後腿往上送
   }
   { const m = 9 * Math.max(dt, 0.008), p = S.ap || 0; S.a = S.ap = p + Math.max(-m, Math.min(m, S.a - p)); }   // 轉身有上限（每秒約 1.4 圈）：猜的位置變來變去時不會一格甩過去
   const v = R.step && R.step.v ? Math.hypot(R.step.v.x, R.step.v.z) : 0, mv = Math.max(0, Math.min(1, (v - 0.8) / 0.8));   // 正在跑：兩腳本來就在跨，跟著身體一起過去
-  const H = L.clone().multiplyScalar(S.x.x).addScaledVector(F, S.x.z), hl = H.length(), M = H.clone(); M.y = S.x.y + up * (A && A.fp ? 0.4 : 1) - 0.05 * hl * (1 - mv);
+  const H = L.clone().multiplyScalar(S.x.x).addScaledVector(F, S.x.z), hl = H.length(), M = H.clone(); M.y = S.cy + S.x.y + up * (A && A.fp ? 0.4 : 1) - 0.05 * hl * (1 - mv);
   if (M.lengthSq() < 1e-6 && Math.abs(S.a) < 1e-3) return;
   const ft = ['l', 'r'].map((x) => [wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), wpos(B['calf_' + x])]);
   const e = rcvTurn(S.a), a1 = S.a - e; if (e) { const c = wpos(B.pelvis); for (const f of ft) { f[0].sub(c).applyAxisAngle(UP, e).add(c); f[2].sub(c).applyAxisAngle(UP, e).add(c); f[1].premultiply(new THREE.Quaternion().setFromAxisAngle(UP, e)); } }
@@ -2584,7 +2588,7 @@ function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度
   //   球碰完往上飛就不再追：手停在碰到那一刻的角度、0.3 秒放開（不然手一直跟著球，看起來像球沿著手臂滾上去）
   //   停住＝手臂在世界裡的方向停在碰球那一格（不是照基本姿勢加同樣角度：碰完基本姿勢會變，以前手會一下子掉下去）
-  const hold = () => { R.bbHold = (R.bbHold || 0) + dt; const k2 = (R.bbK || 0) * Math.max(0, 1 - R.bbHold / 0.3); if (k2 < 0.01 || !B.upperarm_l || !R.bbDir) { R.bbK = 0; return; }
+  const hold = () => { R.bbHold = (R.bbHold || 0) + dt * (av._spd ?? 1); const k2 = (R.bbK || 0) * Math.max(0, 1 - R.bbHold / 0.3); if (k2 < 0.01 || !B.upperarm_l || !R.bbDir) { R.bbK = 0; return; }
     const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), ax = SL.clone().sub(SR).normalize(), S0 = SL.add(SR).multiplyScalar(0.5);
     const D = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(S0), W = R.bbDir.clone(); D.addScaledVector(ax, -D.dot(ax)); W.addScaledVector(ax, -W.dot(ax)); if (D.lengthSq() < 1e-6 || W.lengthSq() < 1e-6) return;
     const phi = Math.atan2(new THREE.Vector3().crossVectors(D, W).dot(ax), D.dot(W)); rotWorld(B.upperarm_l, ax, phi * k2); rotWorld(B.upperarm_r, ax, phi * k2); R.root.updateMatrixWorld(true); };
