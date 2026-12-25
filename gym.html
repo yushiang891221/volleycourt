@@ -14798,7 +14798,11 @@ function cupGoMsg(d) {
     if (d.no === 1) { CUPGO.done = true; cupGoBtn(false); }
     return;
   }
-  if (d && d.fresh) { NET.cupFresh = 1; return; }   // 打到一半人都走光、伺服器當作沒開打：07-net.js 不再當成「打過了」
+  if (d && d.fresh) {   // 打到一半人都走光、伺服器當作沒開打：這頁要是沒重新整理（切去別的 App、斷網後自動連回），舊的那場還開著 → 當下就停掉，不然以為還在打、主辦再按開打也沒反應
+    if (VM.on) vmStop(true);
+    NET.srvStalled = false; NET.cupGo = 0; NET.cupWaitTxt = ''; CUPGO.done = false; CUPGO.ff = ''; CUPGO.sent = 0;
+    NET.cupFresh = 1; return;   // 07-net.js 不再當成「打過了」
+  }
   CUPGO.done = true; cupGoBtn(false);
   if (d && d.ff) { const why = CUPGO.ff = `${d.ffn ? String(d.ffn).slice(0, 26) : String(d.ff).slice(0, 12) + ' 隊'}沒來，主辦判棄賽`;   /* ffn：隊名（12-22 球隊賽），舊伺服器只有代號 */ NET.cupWaitTxt = why; netStatus(why, 'warn'); toast(why, 5000); return; }
   NET.cupGo = 1;
