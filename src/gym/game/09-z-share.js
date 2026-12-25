@@ -70,7 +70,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
         av.g.position.set(x, 0, z); av.g.rotation.y = yaw + Math.PI; av.body.position.y = y || 0;
         if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt;
         av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10], t: id === 'me' && mode === 'dive' && fi === ia ? Math.max(av.poseT, 0.32) : av.poseT } : poseC === 24 ? { a: 1, d: 0, fish: 'slip', t: av.poseT } : null;   // 撲出去幾秒（不給的話姿勢一直停在剛起步）；魚躍那張至少 0.32 秒＝人已經飛在空中
-        avDrive(av, poseC === 9 ? avBlockPose(bs || 0) : avPoseOf(poseC, av.poseT / 0.45), fi === ia ? 0.7 : 0.4, 0, (y || 0) > 0.08);
+        avDrive(av, poseC === 9 ? avBlockPose(bs || 0) : avSetPose(poseC, av.poseT / 0.45, bs), fi === ia ? 0.7 : 0.4, 0, (y || 0) > 0.08);
         if (poseC >= 25 && poseC <= 28) { let tb = null, td = 0.9; for (const b of f.b) { const d = b[4] === 1 ? Math.hypot(b[1] - x, b[3] - z) : 9; if (d < td) { td = d; tb = balls0.get(b[0]); } } avTossHand(av, tb, av.poseT, poseC < 27 ? AI_TOSS_REL : JS_REL, poseC === 25 || poseC === 28); } else av._toB = null;
         if (fi === ia) { if (id === 'me') { mePos = new THREE.Vector3(x, 0, z); meFwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); meY = y || 0; } else others.push(new THREE.Vector3(x, 1.2 + (y || 0), z)); }
       }

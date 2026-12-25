@@ -13,7 +13,7 @@ async function guestRoomJoin() {   // 回 true＝伺服器開賽了
     NET.me = G.me; NET.name = String(G.plan.names?.[G.me] || '訪客');
     const tx = NET.tx = await cfTransport(G.room, G.me, base); NET.room = G.room; NET.on = true; NET.peers.clear();
     tx.subscribe((t, d, f) => { if (t === 'guest-solo') { if (f === SRV_ID) GUEST_ROOM.done?.(false); } else if (t !== 'chat' && t !== 'room-settings') { if (t === 'vm' && d.e === 'start') d.c = c.id; netOnMessage(t, d, f); } });   // 伺服器不知道這一頁給球場的編號
-    tx.onPresence((a, id, d) => { if (id === NET.me) return; if (a === 'leave') netDropPeer(id); else netPeer(id, d); });
+    tx.onPresence((a, id, d) => { if (id === NET.me) return; if (a === 'leave') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); });
     for (const m of await tx.members()) if (m.id !== NET.me) netPeer(m.id, m);
     rankedPlacedOnCourt = false; rankedPlaceOnCourt(c, { picks: G.plan.picks, count: G.plan.count });
     await tx.enter({ dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });

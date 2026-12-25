@@ -19,6 +19,7 @@ import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from '
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
+import { farMerge, mergedMat } from './far-merge.js';
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -59,7 +60,7 @@ const OL_ALL = new Set(), OL_P = new THREE.Vector3(); let olN = 0;
 // 12-17 使用者「手機更不燙、像電腦一樣順暢」：人物的零件都關了自動略過（動作會把身體帶離原本的範圍，three.js 算的範圍不準），
 //   所以畫面外（鏡頭後面、兩側）的人每張照樣整個算骨架、畫一遍 → 畫之前整個人（腳下往上 1 m 為中心、半徑 3 m，撲救、跳扣都包得住）不在畫面裡就這一張不畫，畫完馬上放回。
 //   只在沒有即時陰影時用（手機、平板）：電腦畫面外的人影子還會照進畫面
-const RC_ALL = new Map(), RC_HID = [], RC_S = new THREE.Sphere(), RC_F = new THREE.Frustum(), RC_M = new THREE.Matrix4(); let rcN = 0;
+const RC_ALL = new Map(), RC_HID = [], RC_S = new THREE.Sphere(), RC_F = new THREE.Frustum(), RC_M = new THREE.Matrix4(), RC_ARG = []; let rcN = 0;
 // 12-17 使用者「不影響遊玩、玩家沒感覺的拿掉或降低」：每個人臉上的眼白、眼珠、眼睛反光、睫毛線各自一次畫圖指令（12 人 × 5 個）→
 //   遠到這些小東西（約 2 公分）在手機畫面上不到 1 個像素時，這一張先不畫（本來就看不到），畫完馬上放回；臉皮、眉毛、頭髮照畫
 const FACE_TINY = new Set(['white', 'iris', 'hl', 'line']), RC_FACE = new WeakMap();
@@ -69,7 +70,7 @@ function faceBits(r) {
   RC_FACE.set(r, { n: rcN, list }); return list;
 }
 export function realCull(cam, h = 0, lodOk = false, ball = null) {
-  RC_HID.length = 0; if (!cam) return;
+  RC_HID.length = 0; if (!cam) return; RC_ARG[0] = cam; RC_ARG[1] = h; RC_ARG[2] = lodOk; RC_ARG[3] = ball;
   const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
   if (++rcN % 600 === 0) for (const [r, at] of RC_ALL) { let t = r; while (t.parent) t = t.parent; if (!t.isScene && (at < 0 || rcN - at > 3000)) RC_ALL.delete(r); }
@@ -87,7 +88,7 @@ export function realCull(cam, h = 0, lodOk = false, ball = null) {
   }
   if (LOD.mode && lodOk) lodStep();
 }
-export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; }
+export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; for (let i = 0; i < MG.swap.length; i += 3) { MG.swap[i].geometry = MG.swap[i + 1]; MG.swap[i].material = MG.swap[i + 2]; } MG.swap.length = 0; }
 // 12-17 使用者「做三段」（簡化 關／遠處／全部）：手機上人物的身體、球衣、褲子、鞋、頭髮點數太多（一個人約 3 萬點、12 個人），顯示卡吃不消 →
 //   用 meshoptimizer 把三角形合併成比較少的一份（只換三角形清單，點的順序、骨架、貼圖、布料都共用原本的，動作完全一樣）。
 //   遠處（11 m 以外）用「少」那份（約剩 3 成），選「全部」時近處的人和自己也用「微」那份（約剩 6 成5）；
@@ -142,11 +143,15 @@ function lodStep() {
   while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
+const LOD_R = new WeakMap(), MG = { on: true, swap: [], n: 0 }; MG.again = (on) => { MG.on = on; realUncull(); realCull(...RC_ARG); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
+function lodReady(geo, lv) { const g = lodGeo(geo, lv); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
 function lodApply(r, d, nearBall) {
   const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
   const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
   const lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; LOD.lv.set(r, lv); if (!lv) return;
-  for (const m of lodParts(r)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
+  const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
+  for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
+  if (M) { for (const m of M.list) if (m !== H) { m.visible = false; RC_HID.push(m); } MG.swap.push(H, H.geometry, H.material); H.geometry = M.geo; H.material = M.mat; MG.n++; }
 }
 
 export function olCull(cam, h) {
@@ -922,7 +927,7 @@ function clipToon(lo, hi, color) {
     sh.uniforms.uLo = { value: lo }; sh.uniforms.uHi = { value: hi };
     sh.vertexShader = 'attribute float gy;\nvarying float vGy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGy = gy;');
     sh.fragmentShader = 'varying float vGy;\nuniform float uLo, uHi;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vGy < uLo || vGy > uHi) discard;');
-  }; m.customProgramCacheKey = () => 'gear'; return m;   // 上下邊界本來就是參數，護膝、襪子共用一個著色程式
+  }; m.userData.clip = { lo, hi }; m.customProgramCacheKey = () => 'gear'; return m;   // 上下邊界本來就是參數，護膝、襪子共用一個著色程式
 }
 
 // ---------- VRoid 頭 ----------
@@ -1173,6 +1178,8 @@ export function warmMats() {
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const o of [{}, { alphaTest: 0.5 }, { transparent: true, depthWrite: false, forceSinglePass: true }, { map: null }]) g.add(new THREE.Mesh(geo, toon({ map, side, ...o })));
   g.add(...hairWarm(map, toon));   // 會甩的頭髮（12-13）
   for (const m of [...g.children]) { m.castShadow = !m.material.transparent && m.material.side !== THREE.BackSide; m.frustumCulled = false; }
+  { const b = new THREE.Bone(), q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k, v = 0) => q.setAttribute(n, new THREE.BufferAttribute(new Float32Array(4 * k).fill(v), k)); F('skinIndex', 4); F('skinWeight', 4, 0.25); F('aP', 1); F('aC', 2, 1);   // 遠處併成一筆的畫法也先準備好，第一次用到才不會停一下
+    const h = new THREE.Group(), m = new THREE.SkinnedMesh(q, mergedMat(TOON_RAMP)); m.add(b); m.bind(new THREE.Skeleton([b])); m.receiveShadow = true; m.frustumCulled = false; m.material.dispose = () => {};   /* 樣本用完會被丟掉：畫法要留著，不然第一次用到又要重新準備 */ h.add(m); patchLit(h, { value: 0 }); g.add(h); }
   patchLit(g); return g;
 }
 async function attachHead(R, L) {
@@ -1208,6 +1215,7 @@ async function attachHead(R, L) {
   if (Hf.ears) { const n0 = gf.children.length; addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null); for (const o of gf.children.slice(n0)) o.userData.still = 1; }   // 貓耳跟著臉（不會像頭髮一樣甩）
   R.headF = gf; R.headH = gh;
   if (L.eq && L.eq.band && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, L.eq.band); }   // 12-15 頭帶（戴帽子就不戴）
+  if (L.eq && L.eq.deco && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addDeco(gf, [...groups.values()], Df, L.eq.deco); }   // 12-25 頭飾
   const hat = headAcc(L, Df, gf);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
@@ -1228,13 +1236,22 @@ const SHOP_M = new Map(), shopMat = (k, w, h, draw, make) => {
 };
 function bandMat(n) {
   if (n < 5) return accM(BAND_C[n - 1], { side: THREE.DoubleSide });
+  if (n === 7) return shopMat('band7', 2048, 96, (g, w, h) => {   // 火焰：三層火舌，左右接得起來
+    g.fillStyle = '#17181D'; g.fillRect(0, 0, w, h); const N = 26, R = (i) => { const v = Math.sin(i * 12.9 + 4.1) * 43758.5; return v - Math.floor(v); };
+    for (const [c, k] of [['#D92B12', 1], ['#FF7A1C', 0.74], ['#FFD04A', 0.46]]) { g.fillStyle = c; g.beginPath(); g.moveTo(-60, h); for (let i = -1; i <= N; i++) { const q = (i + N) % N, x0 = i * w / N, s = w / N, t = h - h * (0.55 + 0.42 * R(q)) * k; g.quadraticCurveTo(x0 + s * 0.12, h * (1 - 0.3 * k), x0 + s * (0.55 + 0.25 * R(q + 40)), t); g.quadraticCurveTo(x0 + s * 0.62, h * (1 - 0.22 * k), x0 + s, h * (1 - 0.16 * k)); } g.lineTo(w + 60, h); g.closePath(); g.fill(); }
+  }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
+  if (n === 8) return shopMat('band8', 2048, 96, (g, w, h) => {   // 櫻花：一大一小交錯
+    const flower = (x, y, s, a, c, m) => { g.save(); g.translate(x, y); g.rotate(a); for (let k = 0; k < 5; k++) { g.rotate(Math.PI * 0.4); g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-s * 0.62, -s * 0.35, -s * 0.42, -s, -s * 0.1, -s); g.lineTo(0, -s * 0.84); g.lineTo(s * 0.1, -s); g.bezierCurveTo(s * 0.42, -s, s * 0.62, -s * 0.35, 0, 0); g.fill(); } g.fillStyle = m; g.beginPath(); g.arc(0, 0, s * 0.2, 0, 7); g.fill(); g.restore(); };
+    g.fillStyle = '#FBE3EA'; g.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) { const x = (i + 0.5) * w / 18; flower(x, h * (i % 2 ? 0.4 : 0.6), h * 0.36, i * 1.3, '#EE6F98', '#FFF1B8'); flower(i === 17 ? w - w / 72 : x + w / 36, h * (i % 2 ? 0.76 : 0.24), h * 0.17, i, '#FFFFFF', '#EE6F98'); }
+  }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
   return shopMat('band6', 2048, 80, (g, w, h) => {
     g.fillStyle = '#17181D'; g.fillRect(0, 0, w, h); g.fillStyle = '#FFD02E';
     for (let i = 0; i <= 12; i++) { const x = i * w / 12; g.beginPath(); for (const [dx, y] of [[20, 3], [-26, h * 0.56], [-2, h * 0.56], [-20, h - 3], [28, h * 0.42], [3, h * 0.42]]) g.lineTo(x + dx, y); g.closePath(); g.fill(); }   // 第 0 道和第 12 道各半邊，接起來正好在額頭正中間
   }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
 }
-const mirrorLens = () => shopMat('lens4', 128, 128, (g, w, h) => {   // 藍鏡面：天空藍到深紫，斜斜一道反光
-  const l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, '#8FF3FF'); l.addColorStop(0.45, '#2C8BF0'); l.addColorStop(1, '#3B2BB8'); g.fillStyle = l; g.fillRect(0, 0, w, h);
+const LENS_C = { 4: ['#8FF3FF', '#2C8BF0', '#3B2BB8'], 5: ['#FFD3E6', '#FF6FA8', '#B13BC4'], 6: ['#4DFF9A', '#2FD0B8', '#C43CFF'], 7: ['#FFD04A', '#FF4A2E', '#A3123A'] };   // 藍、粉、極光、紅
+const mirrorLens = (n) => shopMat('lens' + n, 128, 128, (g, w, h) => {   // 鏡面：三個顏色斜著漸層，斜斜一道反光
+  const l = g.createLinearGradient(0, 0, w, h); LENS_C[n].forEach((c, i) => l.addColorStop([0, 0.45, 1][i], c)); g.fillStyle = l; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); for (const [x, y] of [[30, 0], [52, 0], [12, 128], [-10, 128]]) g.lineTo(x, y); g.closePath(); g.fill();
 }, (map) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide }));
 function addBand(gf, groups, Df, n) {
@@ -1267,6 +1284,75 @@ function addBand(gf, groups, Df, n) {
     BAND_G.set(key, geo);
   }
   const m = new THREE.Mesh(geo, bandMat(n)); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; gf.add(m); makeOutline(m, 0.0012);
+}
+// ---------- 頭飾（12-25 商店：1 蝴蝶結、2 星星髮夾、3 小皇冠） ----------
+// 每款合成一個形狀、顏色寫在頂點上：一個人只多畫一次（加描邊兩次），全部人共用。座標：z 往外（皇冠是 y 往上）
+const DECO_G = new Map(), DECO_AT = new Map(); let DECO_M = null;
+function decoGeo(n) {
+  if (DECO_G.has(n)) return DECO_G.get(n);
+  const P = [], C = [], I = [], col = new THREE.Color(), v = new THREE.Vector3();
+  const put = (g, c, m) => {   // 同一點併起來：法線才順、描邊不會裂開
+    const p = g.attributes.position, ix = g.index, at = new Map(), id = []; col.set(c);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m) v.applyMatrix4(m); const k = [v.x, v.y, v.z].map((x) => Math.round(x * 2e4)).join(); if (!at.has(k)) { at.set(k, P.length / 3); P.push(v.x, v.y, v.z); C.push(col.r, col.g, col.b); } id.push(at.get(k)); }
+    for (let i = 0, e = ix ? ix.count : p.count; i < e; i += 3) { const [a, b, d] = [0, 1, 2].map((j) => id[ix ? ix.getX(i + j) : i + j]); if (a !== b && b !== d && a !== d) I.push(a, b, d); }
+    g.dispose();
+  };
+  const M = (x, y, z, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), V(sx, sy, sz));
+  const flat = (sh, d, b) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -d / 2); return g; }, ball = (r) => new THREE.SphereGeometry(r, 10, 7);
+  if (n === 1) {
+    const k = 0.042;
+    for (const s of [-1, 1]) {
+      const a = new THREE.Shape(); a.moveTo(0, 0); a.bezierCurveTo(s * k * 0.5, k * 0.75, s * k * 1.35, k, s * k * 1.4, k * 0.35); a.bezierCurveTo(s * k * 1.45, -k * 0.2, s * k * 1.3, -k * 0.75, s * k * 0.95, -k * 0.62); a.bezierCurveTo(s * k * 0.6, -k * 0.5, s * k * 0.3, -k * 0.3, 0, 0); put(flat(a, 0.008, 0.005), '#B0102C', M(0, 0, 0, -s * 0.25));
+      const t = new THREE.Shape(); t.moveTo(0, 0); t.lineTo(s * k * 0.95, -k * 1.45); t.lineTo(s * k * 0.55, -k * 1.4); t.lineTo(s * k * 0.35, -k * 1.65); t.closePath(); put(flat(t, 0.004, 0.003), '#7A0A20', M(0, 0, -0.006));
+    }
+    put(ball(0.0115), '#B0102C', M(0, 0, 0.006, 0, 0, 1, 1.15, 0.9));
+  } else if (n === 2) {
+    for (const [x, y, r, c, a] of [[0, 0, 0.026, '#EE9A00', 0.15], [0.034, -0.026, 0.016, '#FFFFFF', -0.2], [-0.03, 0.026, 0.013, '#1A8FE0', 0.3]]) {
+      const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const b = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.5 : r; if (i) s.lineTo(Math.cos(b) * q, Math.sin(b) * q); else s.moveTo(q * Math.cos(b), q * Math.sin(b)); } s.closePath(); put(flat(s, 0.004, 0.003), c, M(x, y, 0.004, 0, a));
+    }
+  } else {
+    const R = 0.046, N = 6, H = 0.024, T = 0.03, seg = N * 8, p = [], ix = [];
+    for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, y = H + T * Math.abs(((i / 8) % 1) - 0.5) * 2; for (const [r, yy] of [[R, 0], [R * 1.12, y], [R * 1.05, y], [R * 0.93, 0]]) p.push(Math.cos(a) * r, yy, Math.sin(a) * r); if (i < seg) for (let k = 0; k < 4; k++) { const b = i * 4, q = (k + 1) % 4; ix.push(b + k, b + q, b + 4 + k, b + q, b + 4 + q, b + 4 + k); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); put(g, '#DB8600');
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, e = a + Math.PI / N; put(ball(0.0062), '#FFF1B8', M(Math.cos(a) * R * 1.09, H + T + 0.004, Math.sin(a) * R * 1.09)); put(ball(0.0058), i % 2 ? '#1A8FE0' : '#B0102C', M(Math.cos(e) * R * 1.05, 0.013, Math.sin(e) * R * 1.05)); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); DECO_G.set(n, g); return g;
+}
+// 放哪裡：看頭飾那塊範圍底下的頭髮有多高，貼在上面；範圍裡有東西凸出來（側馬尾、貓耳）就換另一邊或往下一點。每種髮型量一次就記住。頭朝 -Z，所以左右前後跟畫面相反
+const BOW_D = [[-0.72, 0.5, -0.42], [0.72, 0.5, -0.42], [-0.76, 0.4, -0.46], [0.76, 0.4, -0.46]], ring = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
+const DECO_POS = {
+  1: { d: BOW_D, in: ring(0.022, 4), at: [[-0.05, 0], [0.05, 0], [-0.045, 0.028], [0.045, 0.028], [-0.045, -0.02], [0.045, -0.02], [-0.025, 0.02], [0.025, 0.02], [-0.03, -0.055], [0.03, -0.055], [0, 0.02], [0, -0.03]], out: 0.001, spin: -0.12 },
+  2: { d: [[-0.62, 0.42, -0.62], [0.62, 0.42, -0.62]], in: ring(0.02, 4), at: [[0.034, -0.026], [0.045, -0.026], [0.034, -0.038], [-0.03, 0.026], [-0.04, 0.026], [-0.03, 0.036], [0, 0.022]], out: 0.004, spin: -0.1 },
+  3: { d: [[-0.22, 1, -0.1]], in: ring(0.04, 4), at: ring(0.05, 12), out: -0.004, up: 1 },
+};
+function addDeco(gf, groups, Df, n) {
+  const S = DECO_POS[n]; if (!S) return;
+  const use = (o) => o.isMesh && !o.userData.of && !o.userData.tail && (o.userData.hair || o.userData.kind === 'skin'), key = n + '|' + groups.map((g) => g.children.filter(use).map((o) => o.geometry.uuid).join()).join() + gf.matrix.elements.join();
+  let at = DECO_AT.get(key);
+  if (!at) {
+    const iris = Df.face.find((f) => f.kind === 'iris'), sb = Df.skinBox, c = V(0, sb.min.y + (sb.max.y - sb.min.y) * 0.5, 0); if (iris) { const p = iris.geo.attributes.position; let y = 0, z = 0; for (let k = 0; k < p.count; k++) { y += p.getY(k); z += p.getZ(k); } c.set(0, y / p.count + 0.035, z / p.count + 0.085); }
+    const inv = gf.matrix.clone().invert(), v = V(0, 0, 0), M = [];   // 頭髮、頭皮的點先搬到臉的座標（以頭中間為 0）
+    for (const g of groups) { const Mx = inv.clone().multiply(g.matrix); for (const o of g.children) { if (!use(o)) continue; const p = o.geometry.attributes.position, P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(Mx).sub(c); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; } M.push([P, o.geometry.index?.array || Uint32Array.from({ length: p.count }, (_, i) => i)]); } }
+    const pts = [[0, 0], ...S.in, ...S.at], nIn = 1 + S.in.length; let best = null;
+    for (const dir of S.d) {
+      const d = V(...dir).normalize(), u = V(0, 1, 0).cross(d).normalize(), w = d.clone().cross(u), H = new Float32Array(pts.length).fill(-1);   // H＝每一點底下的頭髮多高（從頭中間算）
+      for (const [P, ix] of M) {
+        const m = P.length / 3, A = new Float32Array(m), B = new Float32Array(m), T = new Float32Array(m); for (let i = 0; i < m; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; A[i] = x * u.x + y * u.y + z * u.z; B[i] = x * w.x + y * w.y + z * w.z; T[i] = x * d.x + y * d.y + z * d.z; }
+        for (let i = 0; i < ix.length; i += 3) {
+          const a = ix[i], b = ix[i + 1], e = ix[i + 2]; if (T[a] < 0 && T[b] < 0 && T[e] < 0) continue; const x0 = Math.min(A[a], A[b], A[e]), x1 = Math.max(A[a], A[b], A[e]), y0 = Math.min(B[a], B[b], B[e]), y1 = Math.max(B[a], B[b], B[e]); if (x0 > 0.06 || x1 < -0.06 || y0 > 0.06 || y1 < -0.06) continue;
+          const D = (B[b] - B[e]) * (A[a] - A[e]) + (A[e] - A[b]) * (B[a] - B[e]); if (Math.abs(D) < 1e-12) continue;
+          for (let q = 0; q < pts.length; q++) { const [x, y] = pts[q]; if (x < x0 || x > x1 || y < y0 || y > y1) continue; const l = ((B[b] - B[e]) * (x - A[e]) + (A[e] - A[b]) * (y - B[e])) / D, k = ((B[e] - B[a]) * (x - A[e]) + (A[a] - A[e]) * (y - B[e])) / D; if (l < 0 || k < 0 || l + k > 1) continue; H[q] = Math.max(H[q], l * T[a] + k * T[b] + (1 - l - k) * T[e]); }
+        }
+      }
+      const In = [...H.subarray(0, nIn)].filter((h) => h > 0).sort((a, b) => b - a), h0 = In.length ? In[Math.min(1, In.length - 1)] : 0.11, bump = Math.max(0, ...[...H].map((h) => h - h0));   // 中間第二高的＝貼著的高度；bump＝範圍裡最凸的比它高多少
+      if (!best || bump < best.bump - 0.004) best = { bump, d, u, w, h: h0 + Math.min(bump, 0.022), flip: dir[0] > 0 };
+      if (bump < 0.012) break;
+    }
+    const { d, u, w, h, flip } = best, m = new THREE.Matrix4();
+    if (S.up) m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); else m.makeBasis(u, w, d).multiply(new THREE.Matrix4().makeRotationZ(flip ? -S.spin : S.spin));
+    DECO_AT.set(key, at = m.setPosition(c.addScaledVector(d, h + S.out)));
+  }
+  const m = new THREE.Mesh(decoGeo(n), DECO_M ||= toon({ color: 0xffffff, vertexColors: true })); at.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.deco = n; gf.add(m); makeOutline(m, 0.0013);
 }
 const ACC_M = new Map(), accM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!ACC_M.has(k)) ACC_M.set(k, toon({ color: c, ...o })); return ACC_M.get(k); };
 function hangOn(bone, obj, wp, wq) { bone.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(wp, wq || new THREE.Quaternion(), V(1, 1, 1)); m.premultiply(bone.matrixWorld.clone().invert()); m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
@@ -1320,7 +1406,7 @@ function headAcc(L, Df, gf) {
   if (eq.glasses) {
     let hw = 0; { const a = skin.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - ey) < 0.015 && v.z < Le.z + 0.12) hw = Math.max(hw, Math.abs(v.x)); } if (!hw) hw = Math.abs(Le.x) * 1.7; }
     const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.07 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
-    const frameM = accM(kind === 2 ? 0xB98A2E : 0x1C1C20), lensM = kind === 4 ? mirrorLens() : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
+    const frameM = accM(kind === 2 ? 0xB98A2E : kind === 7 ? 0xF4F4F0 : 0x1C1C20), lensM = kind > 3 ? mirrorLens(kind) : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
     const sx = kind > 2 ? 1.15 : 1.05, sy = kind > 2 ? 0.72 : 0.8;
     // 鏡腳（12-24 使用者看照片：戳到耳朵外面）：停在耳朵前緣裡面一點，寬度貼著那裡的頭側，不照整顆頭最寬的地方
     const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), yA = ey + r * 0.2; let az = z + hw * 1.3, ax0 = hw * 1.02;
@@ -1534,7 +1620,12 @@ export function setRealLight(boost, sat) { if (boost != null) REAL_LIGHT.uBoost.
 const DEPTH = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 // 12-14 使用者「同一球內打一打身上沙子會越來越多」：沙灘時身上沾的沙（sandy＝0～1，遊戲那邊照撲救、跑跳加；換發球拍掉）
 //   照沒擺姿勢時的位置算斑點，沙才會黏在身上跟著動；正面多、背面少，越沾越多是斑點變大、變密
-const SAND_GLSL = `uniform float uSandy; varying vec3 vSdP, vSdN;
+// 12-25 使用者「稻田的身體跟雪地的身體沒有染上身體效果欸」：沾什麼看場地（全場共用一份參數，不多畫東西）：0 沙（一粒一粒）、1 稻田的泥（一塊一塊濕濕的、小腿以下裹一層）、2 雪（一團一團白的）
+const DIRT = { uDirtK: { value: 0 }, uDirtA: { value: new THREE.Color() }, uDirtB: { value: new THREE.Color() } };
+const DIRT_LOOK = { beach: [0, [0.50, 0.37, 0.22], [0.74, 0.60, 0.40]], paddy: [1, [0.028, 0.018, 0.010], [0.066, 0.044, 0.026]], snow: [2, [0.80, 0.87, 0.96], [1, 1, 1]] };
+export function setRealDirt(kind) { const [k, a, b] = DIRT_LOOK[kind] || DIRT_LOOK.beach; DIRT.uDirtK.value = k; DIRT.uDirtA.value.setRGB(...a); DIRT.uDirtB.value.setRGB(...b); }
+setRealDirt('beach');
+const SAND_GLSL = `uniform float uSandy, uDirtK; uniform vec3 uDirtA, uDirtB; varying vec3 vSdP, vSdN;
 float sdH(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float sdV(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(sdH(i), sdH(i + vec3(1,0,0)), f.x), mix(sdH(i + vec3(0,1,0)), sdH(i + vec3(1,1,0)), f.x), f.y), mix(mix(sdH(i + vec3(0,0,1)), sdH(i + vec3(1,0,1)), f.x), mix(sdH(i + vec3(0,1,1)), sdH(i + vec3(1,1,1)), f.x), f.y), f.z); }
@@ -1551,13 +1642,15 @@ function patchLit(root, sandy) {
         if (prev) prev.call(m, sh, r);
         Object.assign(sh.uniforms, REAL_LIGHT);
         if (sd) {
-          sh.uniforms.uSandy = sandy;
+          sh.uniforms.uSandy = sandy; Object.assign(sh.uniforms, DIRT);
           sh.vertexShader = 'varying vec3 vSdP, vSdN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSdP = position; vSdN = normal;');
           sh.fragmentShader = SAND_GLSL + sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
           if (uSandy > 0.01) {
             float sB = sdV(vSdP * 9.0) * 0.5 + sdV(vSdP * 27.0) * 0.32 + sdV(vSdP * 80.0) * 0.18, sG = sdH(floor(vSdP * 260.0)), sF = 0.5 + 0.5 * smoothstep(-0.5, 0.6, normalize(vSdN).z);
-            float sT = 0.82 - 0.5 * uSandy * sF, sC = smoothstep(sT, sT + 0.12, sB) * step(0.45 - 0.4 * uSandy, sG);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.50, 0.37, 0.22), vec3(0.74, 0.60, 0.40), sdH(floor(vSdP * 260.0) + 7.0)), sC * 0.9);
+            float sT = 0.82 - 0.5 * uSandy * sF, sC = smoothstep(sT, sT + 0.12, sB) * step(0.45 - 0.4 * uSandy, sG), sM = sdH(floor(vSdP * 260.0) + 7.0);
+            if (uDirtK > 0.5) { sC = smoothstep(sT, sT + 0.05, sB); sM = sB; }
+            if (uDirtK > 0.5 && uDirtK < 1.5) { float sL = 0.40 + 0.2 * uSandy + (sB - 0.5) * 0.3; sC = max(sC, 1.0 - smoothstep(sL - 0.03, sL + 0.02, vSdP.y)); }
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(uDirtA, uDirtB, sM), sC * 0.9);
           }`);
         }
         sh.fragmentShader = `uniform float uBoost, uSat;
@@ -1609,7 +1702,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; shareSkeletons(root); let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
+  const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); LOD_R.set(root, R); halfShoulderLink(R.B);
   fastTree(root); for (const b of skel.bones) { lazyRotation(b); if (LATE_BONE.test(b.name)) b._treeLate = true; }   // 12-24 省計算：位置只重算有變的骨頭；角度（rotation）有人讀才換算。加零件、換零件會自己跟上（js/fast-tree.js）
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   const top = L.top;
@@ -2029,7 +2122,7 @@ function driveReal0(av, dt) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
       if (setB && av._one && av._one.w > 0) mid.lerp(wpos(B['upperarm_' + av._one.sd]), av._one.w);   // 單手舉球：從那隻手的肩膀算，身體不用往網子跨那麼多
       const D = tgt.clone().sub(mid), dl = D.length() - arm - 0.02 * ds, air = Math.max(0, av.body ? av.body.position.y : 0) > 0.05;
-      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(air ? 0.3 : 0.15, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.5) { sh.x *= 0.5 / hl; sh.z *= 0.5 / hl; } sh.multiplyScalar(tw); }
+      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(air ? 0.3 : 0.15 * (1 - Math.min(1, 1.6 * (av._lowK || 0))), sh.y));   /* 12-25 蹲著舉球不往上抬：以前抬 15 公分，彎著腿浮在空中，看起來沒蹲（使用者「第三人稱看是沒有蹲下舉球的」） */ const hl = Math.hypot(sh.x, sh.z); if (hl > 0.5) { sh.x *= 0.5 / hl; sh.z *= 0.5 / hl; } sh.multiplyScalar(tw); }
     }
     const sv = R.stV || (R.stV = V(0, 0, 0)); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 25 : 6)));
     if (sv.lengthSq() > 4e-6) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); } }
@@ -2196,7 +2289,7 @@ const BUMP_ARM_R = 0.035;
 //   扣球時球進到揮臂那邊肩膀 1.3 m 內：手腕直接伸到球的表皮（掌心貼球）；手臂伸直還差的高度，人在空中往上補（最多 0.35 m）。只動畫面，判定、球路不變
 // 12-23 使用者「扣球的時候球會穿過輔助瞄準手…要參考實際真正的排球攻擊動作」：真人拉弓時輔助手指著球，揮臂一開始它就先往下收到肋骨前面（帶上身轉過去），碰球時已經不在球的路上。
 //   第一版收太早（球離肩膀 1.25 m 就收，慢球等於早 0.2 秒以上）、手又跑到身體中間（使用者試玩：「太早收了」「輔助手還伸到另一隻手的腰前面」「應該是握拳然後往自己的手肘方向往後收」）
-//   現在跟著揮臂走：手肘開始帶、或球再 0.12 秒到手邊才放（OFF_TUCK：開始收、收好），握拳、手肘往自己身後拉，拳頭停在自己那側肋骨旁；打完收手還留著，落地才放開。只動畫面
+//   現在跟著揮臂走：手肘開始帶、或球再 0.15 秒到手邊才放（OFF_TUCK：開始收、收好），握拳、手肘往自己身後拉，拳頭停在自己那側肋骨旁；打完收手還留著，落地才放開。只動畫面
 // 12-24 使用者「球已經很靠網了想要舉的話基本上一定是用單手舉，用靠近網子的那一隻手，正舉跟背舉都可以」（哪隻手、什麼時候＝07-net.js realOneSet）
 //   等球：那隻手舉在自己肩膀上方、手肘朝前（不往旁邊張，旁邊就是網子）→ 指尖從球的後下方托住（背舉＝前下方）→ 手臂往舉的方向推直；
 //   另一隻手放下來、彎著擺在肚子前面保持平衡。只動畫面
@@ -2224,7 +2317,7 @@ function oneSetHand(av, R, dt, ds, ball, w) {
   turnHand(R, od, wpos(B['hand_' + od]).sub(wpos(B['lowerarm_' + od])).normalize(), out.clone().addScaledVector(UP, -0.5), k);
   const qs = R.T.hands.natural[od]; FINGER_BONES(od).forEach((m, j) => B[m].quaternion.slerp(qs[j], k)); B['hand_' + od].updateMatrixWorld(true); B['hand_' + sd].updateMatrixWorld(true);
 }
-const OFF_TUCK = [0.12, 0.06];
+const OFF_TUCK = [0.15, 0.09];   // 12-25 使用者「攻擊輔助手早一點點拿下來，一點點就好」：各早 0.03 秒（以前 0.12、0.06）
 function offArmTuck(av, R, dt, ds) {
   const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', od = av.left ? 'r' : 'l'; if (!B.hand_l || !R.T.handRest) return;
   const on = av._tk === 'spike' && !(av._toB && av._toB.w);
@@ -2288,10 +2381,21 @@ function tossOnBall(av, R, dt, ds) {
   }
 }
 // 2026-12-14 使用者「擊掌要手掌對手掌」：兩手各自貼到跟對方約好的那一點（av._hi5＝07-net.js emoHi5Hands：p＝兩個人的手掌碰在一起的點、n＝掌心朝哪邊），手指朝上。只動畫面
+// 12-25 使用者「擊掌的時候兩隻手掌不會交叉，一定是往前伸，不會向後伸到背後做擊掌」：照身體面向的方向（F，水平）看，手掌至少在兩肩中間（C）前面 HI5_FWD、左手不過中線到右邊（右手一樣）、掌心不朝後。
+//   以前手只顧著找約好的那一點，人還沒轉過來時那一點在背後或另一邊 → 手就反折、交叉。面對面、圍圈站好時約好的點本來就在前面，不受影響
+const HI5_FWD = 0.2, HI5_SIDE = 0.03;
+function hi5Front(h, sd, F, C, ds) {
+  const O = V(F.z, 0, -F.x).multiplyScalar(sd === 'l' ? 1 : -1), t = { p: h.p.clone(), n: h.n.clone().normalize() }, e = t.p.clone().sub(C), fw = e.dot(F), sw = e.dot(O), nf = t.n.dot(F);
+  if (fw < HI5_FWD * ds || sw < HI5_SIDE * ds) t.p.addScaledVector(F, Math.max(fw, HI5_FWD * ds) - fw).addScaledVector(O, Math.max(HI5_SIDE * ds, Math.min(sw, fw < 0 ? 0.3 * ds : sw)) - sw);
+  if (nf < 0.25) t.n.addScaledVector(F, 0.25 - nf + (nf < 0 ? 0.75 : 0)).normalize();
+  return t;
+}
 function hi5OnHand(av, R, ds) {
   const H = av._hi5, B = R.B; if (!H || !(H.w > 0.01) || !B.hand_l || !R.T.handRest) return;
+  const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), C = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5);
   for (const sd of ['l', 'r']) {
-    const t = H[sd]; if (!t) continue; const n0 = t.n.clone().normalize(), f = V(0, 1, 0).addScaledVector(n0, 0.12 - n0.y).normalize(), th = V(0, 0, 0).crossVectors(n0, f).multiplyScalar(sd === 'l' ? 1 : -1), n = n0.clone().addScaledVector(th, 0.11).addScaledVector(f, -n0.dot(f)).normalize();   // 手掌根部比手指厚 → 手指往對方斜約 7 度、小指那側再往前 6 度，整隻手才會平平貼住、不穿過去
+    if (!H[sd]) continue; const t = hi5Front(H[sd], sd, F, C, ds);
+    const n0 = t.n, f = V(0, 1, 0).addScaledVector(n0, 0.12 - n0.y).normalize(), th = V(0, 0, 0).crossVectors(n0, f).multiplyScalar(sd === 'l' ? 1 : -1), n = n0.clone().addScaledVector(th, 0.11).addScaledVector(f, -n0.dot(f)).normalize();   // 手掌根部比手指厚 → 手指往對方斜約 7 度、小指那側再往前 6 度，整隻手才會平平貼住、不穿過去
     const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = wpos(up), hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
     const W = t.p.clone().addScaledVector(n0, -(0.028 * ds + (H.back || 0))).addScaledVector(f, -0.085 * ds);   // 手腕：掌心那一面剛好在約好的點上
     // 12-14 使用者「手掌一定在最外面、手肘不會超過前臂，手肘至少 90 度」：手肘在下面、靠身體那側；離肩膀太近就把手往外推，手肘不會折到 100 度以下

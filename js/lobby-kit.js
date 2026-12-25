@@ -7,7 +7,7 @@ const C = { clay: '#D8583A', teal: '#1E9489', sun: '#FFB81C', blue: '#2D55D0', i
 const K = {
   '#login-week': ['任務', 'clay', 'task', '.lw7-x', '.lw7-tabs', '', 'teal'],
   '#system-mail': ['郵件', 'blue', 'mail', '.sm-close', '', '', 'clay'],
-  '#friends-panel': ['好友', 'teal', 'fr', '.fr-back', '.fr-tabs', '', 'clay'],
+  '#friends-panel': ['好友', 'teal', 'fr', '.fr-back', '.fr-tabs', '.fr-add', 'clay'],
   '#lobby-news': ['公告', 'sun', 'news', '', '', '', 'clay'],
   '.vb-settings': ['設定', 'ink', 'set', '[data-close]', ':scope > nav', '', 'clay'],
   '#profile-panel': ['個人檔案', 'blue', 'fr', '.pf-x', '.pf-tabs', '[data-action]', 'clay'],

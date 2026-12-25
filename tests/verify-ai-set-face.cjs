@@ -7,7 +7,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
 (async () => {
   const { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href), venue = fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'), six = rd('13-match-6v6.js'); require(path.join(root, 'js/court-formations.js'));
   assert(/if \(sfOn\) ry = sf\.ry;/.test(six) && /ailSetFace\(a, x, z,/.test(six), '畫電腦的地方沒有用 ailSetFace');
-  const src = cut(rd('07-z-ai-look.js'), 'function ailSetFace(', 'function vmMindOf(') + cut(six, 'const ANTIC = {', '\n') + '\n' + cut(six, 'function vmAnticLow(', '\n') + '\n' + cut(six, 'function vmAnticRole(', '/* 電腦在某個時間點');
+  const src = cut(rd('07-z-ai-look.js'), 'function ailSetFace(', 'function vmMindOf(') + cut(rd('07-z-ai-look.js'), 'const AIS = {', '\n') + '\n' + cut(six, 'const ANTIC = {', '\n') + '\n' + cut(six, 'function vmAnticLow(', '// 這一球輪到誰') + '\n' + cut(six, 'function vmAnticRole(', '/* 電腦在某個時間點');
   function play(n, seed, guest) {
     let clock = 1e5; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM, R = { n: 0, off: [], back: 0, badBack: 0, move: 0 }, seats = [Array(n).fill(null), Array(n).fill(null)];
     g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = seed; g.vmApplyRoomRules({ lv: 3, to: 15, bestOf: 1, tactics: 'roles' });
@@ -26,7 +26,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
         if (b && Math.sign(B.x) === sd) { const dx = b.m.position.x - x, dz = b.m.position.z - z; if (Math.hypot(dx, dz) > .3) ry = Math.atan2(dx, dz); }
         if (guest) X.vmAnticRole = (q, P, Bl) => (T.team === a.team && T.n === 1 && V.poss[a.team] && V.poss[a.team].setter === a.id ? 'set' : null);
         const f = X.ailSetFace(at, x, z, b, guest ? null : V.poss[a.team], B, DT); if (f && f.ry != null && !process.env.OLD) ry = f.ry; if (f) R.move = Math.max(R.move, Math.hypot(f.x - x, f.z - z));
-        const y = yaw.get(a) ?? ry, d = Math.atan2(Math.sin(ry - y), Math.cos(ry - y)); yaw.set(a, y + d * Math.min(1, DT * (f && f.ry != null && !process.env.OLD ? (f.hit ? 26 : 14) : 8)));
+        const y = yaw.get(a) ?? ry, d = Math.atan2(Math.sin(ry - y), Math.cos(ry - y)); yaw.set(a, y + d * Math.min(1, DT * (f && f.ry != null && !process.env.OLD ? (f.hit ? 26 : 7) : 8)));
         if (key !== last && b && T.last === a.id && T.n === 2 && b.lk === 'set' && (a.pose === 2 || a.pose === 23) && Math.hypot(b.v.x, b.v.z) > .5) {
           wait.push({ a, dir: Math.atan2(b.v.x, b.v.z), bk: !process.env.OLD && !!(f && f.back), at: i + 4 });   // 球在手上停 0.07 秒（ailSetHold），離手那一格才量
         }

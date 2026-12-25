@@ -22,7 +22,11 @@ export const SHOE_STYLES = [
   { n: '白藍', g: 'curve', c: { up: '#F5F6F8', mesh: '#E3E7EE', g: '#2350C8', gl: '#F5F6F8', heel: '#D3DBEA', col: '#1A2C66', mid: '#F3F4F6', plate: '#2350C8', sole: '#2350C8', lace: '#F5F6F8', dot: '#2350C8' } },
   // 12-25 商店賣的兩雙（使用者挑的）
   { n: '櫻花粉', g: 'curve', c: { up: '#FBEFF2', mesh: '#F6DCE4', g: '#F27FA5', gl: '#FFFFFF', heel: '#F7BFD0', col: '#D9557F', mid: '#FFFFFF', plate: '#F27FA5', sole: '#F9A9C0', lace: '#FFFFFF', dot: '#D9557F' } },
-  { n: '夜光', g: 'curve', c: { up: '#17181D', mesh: '#22242B', g: '#5BFFB0', gl: '#17181D', heel: '#101115', col: '#5BFFB0', mid: '#23252C', plate: '#5BFFB0', sole: '#5BFFB0', lace: '#5BFFB0', dot: '#5BFFB0' } },
+  { n: '夜光', g: 'curve', c: { up: '#17181D', mesh: '#22242B', g: '#5BFFB0', gl: '#17181D', heel: '#101115', col: '#5BFFB0', mid: '#23252C', plate: '#5BFFB0', sole: '#5BFFB0', lace: '#5BFFB0', dot: '#5BFFB0' } },  // 12-25 第 2 批，商店賣的四雙（使用者全部都要）
+  { n: '冰晶藍', g: 'curve', c: { up: '#E9F6FD', mesh: '#CFEAF8', g: '#35B4F0', gl: '#FFFFFF', heel: '#A9DCF5', col: '#1C6FA8', mid: '#FFFFFF', plate: '#7FD2F7', sole: '#7FD2F7', lace: '#FFFFFF', dot: '#1C6FA8' } },
+  { n: '熔岩', g: 'curve1', c: { up: '#1B1819', mesh: '#2A2122', g: '#FF5A1F', gl: '#FFC247', heel: '#C9280F', col: '#FF5A1F', mid: '#1F1B1C', plate: '#FFB02E', sole: '#FF4A14', lace: '#FFB02E', dot: '#FFC247' } },
+  { n: '香檳金', g: 'curve', c: { up: '#E8CF9A', mesh: '#DDBF82', g: '#FFF8E6', gl: '#B98A35', heel: '#C99C48', col: '#5A3F1C', mid: '#FFFBF0', plate: '#C99C48', sole: '#B98A35', lace: '#FFF8E6', dot: '#5A3F1C' } },
+  { n: '薄荷', g: 'curve1', c: { up: '#C9F2E1', mesh: '#B4E8D3', g: '#FFFFFF', gl: '#3FBF95', heel: '#6FD6B2', col: '#1F7F62', mid: '#FFFFFF', plate: '#3FBF95', sole: '#FF9DB5', lace: '#FFFFFF', dot: '#FF9DB5' } },
 ];
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
