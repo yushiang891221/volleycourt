@@ -951,7 +951,7 @@ function realSync() {
   const pcMany = !PHONE_VIEW && REAL_AVS.size >= 10;
   const lod = (PHONE_VIEW || rsSlowPc || pcMany) && !RP.on;
   let nb = 0; if (lod) for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || nb >= RS_BP.length) continue; m.updateWorldMatrix(true, false); RS_BP[nb++].setFromMatrixPosition(m.matrixWorld); }
-  const far = 8, half = rsDt < (PHONE_VIEW ? 34 : 40);   /* 12-25 手機 25 → 34（每秒 30 張以上）：以前最慢的手機（30～40 張）反而沒有省到，一直卡在那裡；只有離鏡頭 8 m 外、離球 5 m 以上、沒在打球的人手腳隔一張，位置照樣每張動。電腦早就到 25 張都這樣 */   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
+  const far = 8, half = rsDt < (PHONE_VIEW ? 25 : 40);   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }

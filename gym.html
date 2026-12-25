@@ -10583,6 +10583,12 @@ function newBallMesh(decor) { const m = new THREE.Mesh(decor ? BALL_GEO_DECOR : 
 // 雙手（跟著鏡頭）：前臂＋手掌＋五根手指，每幀用「手肘、手腕、手指方向、掌心方向」擺出姿勢
 if (!camera.parent) scene.add(camera);
 const hands = new THREE.Group(); hands.visible = false; camera.add(hands);
+// 12-25 省計算：手藏著的時候（第三人稱大多數時間）不用跟著鏡頭重算——一張畫面鏡頭會更新六七次、每次 149 個零件。
+//   只省「鏡頭帶著算」的那次；直接叫 hands.updateMatrixWorld()、hands.localToWorld() 照樣算，變成看得到之後鏡頭更新也照樣算
+let camCarry = false;
+{ const up = camera.updateMatrixWorld, hu = hands.updateMatrixWorld;
+  camera.updateMatrixWorld = function (f) { camCarry = true; try { up.call(this, f); } finally { camCarry = false; } };
+  hands.updateMatrixWorld = function (f) { if (this.visible || !camCarry) hu.call(this, f); }; }
 const skinM = new THREE.MeshStandardMaterial({ color: '#D9A57E', roughness: 0.6 }), sleeveM = new THREE.MeshStandardMaterial({ color: '#F2B705', roughness: 0.7 });
 const trimM = new THREE.MeshStandardMaterial({ color: '#1C1C21', roughness: 0.7 }), wristM = new THREE.MeshStandardMaterial({ color: '#F4F4F0', roughness: 0.85 });
 for (const m of [skinM, sleeveM, trimM, wristM]) m.envMapIntensity = 0.45;   // 手貼著鏡頭，環境光照滿會整片發白：調暗一點，膚色、球衣顏色才看得出來
@@ -12651,7 +12657,7 @@ function realSync() {
   const pcMany = !PHONE_VIEW && REAL_AVS.size >= 10;
   const lod = (PHONE_VIEW || rsSlowPc || pcMany) && !RP.on;
   let nb = 0; if (lod) for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || nb >= RS_BP.length) continue; m.updateWorldMatrix(true, false); RS_BP[nb++].setFromMatrixPosition(m.matrixWorld); }
-  const far = 8, half = rsDt < (PHONE_VIEW ? 34 : 40);   /* 12-25 手機 25 → 34（每秒 30 張以上）：以前最慢的手機（30～40 張）反而沒有省到，一直卡在那裡；只有離鏡頭 8 m 外、離球 5 m 以上、沒在打球的人手腳隔一張，位置照樣每張動。電腦早就到 25 張都這樣 */   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
+  const far = 8, half = rsDt < (PHONE_VIEW ? 25 : 40);   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
@@ -14495,6 +14501,16 @@ function ailFace(net, x, z, b) {
 }
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
+// 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停 0.07 秒，再用 0.14 秒順順地接回真正的球路
+//   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
+function ailSetHold(b, kind, x, z) {
+  if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
+  HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
+  if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
+  const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
+  for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
+  if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+}
 // 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
 //   以前切到別的分頁，連線還活著、網頁照樣回報收到畫格，伺服器不知道人不在，角色就站著不動。
 //   → 人不在的時候，回報（match-frame-ack）改送「我離開了」{ away }：伺服器照斷線那套，5 秒後電腦代打（host.mjs SUB_MS）；5 秒內回來等於沒事
@@ -17560,7 +17576,7 @@ const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB
 })();
 // 碰到球的是誰的哪隻手：回傳 { B 骨頭, key, s 哪一側 }
 function mfxHand(p, fp) {
-  if (fp) { const R = FP_REAL.R; return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
+  if (fp) { const R = FP_REAL.R; if (R) R.root.updateWorldMatrix(true, true);   /* 手藏著時不跟著鏡頭算，讀之前先算 */ return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
   let best = null, bd = 1.3;
   for (const av of REAL_AVS) { const B = av.real && av.real.B; if (!B || !B.hand_l || !av.g.visible || !av.g.parent) continue; const [d, s] = mfxNear(B, p); if (d < bd) { bd = d; best = { B, key: av, s }; } }
   return best;
@@ -17715,11 +17731,13 @@ function smashCam(on) {
   camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 // 重扣：周圍暗一瞬間＋一圈往中間衝的線（中間看球的地方不擋），0.25 秒就沒了
+//   12-25 這兩層和白光（vbScreenFlash）、揮拳的閃光（bonkEdge）都用 50：手機的球場畫面在第 50 層，以前 38～40 在手機上整個被蓋住、從來沒看到過（跳的黃字是 51，不會被蓋到）
+//   同一層照先後疊：壓暗、衝擊線要在白光下面，所以插在白光前面
 function smashLines(o, hot, S) {
   let el = SMASH.el, dk = SMASH.dark;
   if (!el) {
-    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.appendChild(dk);
-    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;display:none'; document.body.appendChild(el);
+    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.insertBefore(dk, VB.flashEl || null);
+    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50;display:none'; document.body.insertBefore(el, VB.flashEl || null);
   }
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
   for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
@@ -20907,6 +20925,7 @@ function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET
 /* 記前兩下碰球的位置：判斷攔網攔回去（關燈模式地板亮禁止通行）。
    2026-12-09 使用者：「攔網攔到但沒有出現禁止通行」＝伺服器當裁判時，別人／電腦碰球只放聲音不走 vbImpact，位置沒記到 → 07-net 伺服器碰球事件也呼叫這個 */
 function vbFxTrack(b, kind, x, z, y) {
+  if (typeof ailSetHold === 'function') ailSetHold(b, kind, x, z);   /* 12-25 電腦舉球：球在手上停一下（07-z-ai-look.js） */
   b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
   if (typeof funTouchFx === 'function') funTouchFx(b, kind, b.fxPrev, b.fxCur, y);   /* 關燈模式：舉球路線點陣、防守護盾（07-z-fun-mode.js） */
   if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
@@ -20962,6 +20981,7 @@ function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停
   FP_HIT.stop = Math.max(FP_HIT.stop, dur + 0.02);   /* 第一人稱揮臂的手也一起定住 */
 }
 // renderScene 畫之前把球換到「顯示的位置」，畫完馬上換回真正位置（判定、連線永遠看真正位置）
+const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * w * (3 - 2 * w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，頭尾都平順（07-z-ai-look.js）
 function hsSwap(on) {
   if (!on) { if (HSTOP.saved) { for (const [m, p] of HSTOP.saved) { m.position.copy(p); m.updateMatrixWorld(); } HSTOP.saved = null; } return; }
   const now = performance.now(); if (HSTOP.lastT) { const d = Math.min(100, now - HSTOP.lastT); HSTOP.ft = HSTOP.ft ? HSTOP.ft * 0.9 + d * 0.1 : d; } HSTOP.lastT = now;
@@ -20969,7 +20989,7 @@ function hsSwap(on) {
   const saved = [];
   HSTOP.list = HSTOP.list.filter((h) => {
     const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
-    const real = h.b.m.position.clone(), e = u <= h.hold ? 0 : Math.pow((u - h.hold) / h.cu, 2);
+    const real = h.b.m.position.clone(), e = hsBack(h, now);
     saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
   });
   HSTOP.saved = saved.length ? saved : null;
@@ -21137,10 +21157,10 @@ function vbTrailStep(dt) {
     const b = T.b, p = b.m.position, P = T.pts;
     if (T.live) {
       if (!b.m.parent || !balls.includes(b)) vbTrailEnd(T, 6);
-      else if (HSTOP.list.some((h) => h.b === b)) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
+      else if (HSTOP.list.some((h) => h.b === b && !(h.soft && now - h.t0 > h.hold))) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
       else {
         const last = P[P.length - 1];
-        const hp0 = vbTrailHead(b);
+        const hp0 = vbTrailHead(b), sf = HSTOP.list.find((h) => h.b === b && h.soft); if (sf) hp0.lerpVectors(sf.p, hp0.clone(), hsBack(sf, now));   /* 光圈跟著畫面上的球 */
         if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
         if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
@@ -21186,7 +21206,7 @@ function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
 }
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
   fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
@@ -21239,7 +21259,8 @@ function vbWarmFx() {
   const hv = hands.visible;
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
-  const aim = vbAimMake(), sand = mapWarmList(); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
+  const aim = vbAimMake(), sand = [...mapWarmList(), staRingMesh()];   // 體力圈一起準備
+  aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
   const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ink, ...sand, ...ballW]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
@@ -26257,7 +26278,7 @@ function vmRenderAi(dt) {
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
     if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
     ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
-    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 8);
+    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (a.antic === 20 || a.pose === 20 && a.swingT > 0 ? 14 : 8));   // 12-25 舉手等球：快一點轉正，碰球時面向球
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
     a._airT = a.y > 0 ? (a._airT || 0) + dt : 0;   // 離地幾秒（空中動作照這個）
@@ -26290,17 +26311,23 @@ function vmRenderAi(dt) {
 }
 // 隊友腳下的體力圓環：剩幾格＝還有多少體力；青綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
 //   2026-12-23 使用者「體力圈改好看、更能讓玩家注意到體力，參考發球跟扣球的那個」：米白框＋墨黑底＋十格，顏色跟體力條同一組；快沒了會一脹一縮
-const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#FF3B2F' };
-function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
-  if (!staArcGeo.has(n)) {
-    const pos = [], idx = []; for (let k = 0; k < n; k++) {
-      const a = Math.PI / 2 - k * Math.PI / 20, b = a - Math.PI / 20 * (k % 4 === 3 ? 0.55 : 1), o = pos.length / 3;
-      for (const t of [a, (a + b) / 2, b]) for (const r of [0.46, 0.645]) pos.push(Math.cos(t) * r, Math.sin(t) * r, 0);
-      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3, o + 3, o + 4, o + 5);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); staArcGeo.set(n, g);
-  }
-  return staArcGeo.get(n);
+//   12-25 省畫圖：以前一個人拆四件各畫一次（外框、黑底、用掉的格子、剩下的格子），五個隊友二十筆 → 顏色和透明度寫在頂點上併成一件，照同樣順序疊，樣子不變；材質全部人共用
+const STA_RING = new Map(), staGeoMap = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#FF3B2F' };
+let STA_MAT = null;
+function staGeo(n, kind) {   // n＝剩幾小段（40 小段排成 10 格，格跟格中間留縫）
+  const key = n + kind; let g = staGeoMap.get(key); if (g) return g;
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  const strip = (angs, r0, r1, y, color, op) => { c.set(color); const o = pos.length / 3; for (const t of angs) for (const r of [r0, r1]) { pos.push(Math.cos(t) * r, y, -Math.sin(t) * r); col.push(c.r, c.g, c.b, op); } for (let k = 0; k < angs.length - 1; k++) { const q = o + k * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } };
+  const full = Array.from({ length: 49 }, (_, k) => k / 48 * Math.PI * 2), arc = (m, y, color, op) => { for (let k = 0; k < m; k++) { const a = Math.PI / 2 - k * Math.PI / 20, b = a - Math.PI / 20 * (k % 4 === 3 ? 0.55 : 1); strip([b, (a + b) / 2, a], 0.46, 0.645, y, color, op); } };
+  strip(full, 0.69, 0.73, 0, '#FFF4DF', 0.95); strip(full, 0.415, 0.69, 0, '#101723', 0.94);
+  arc(40, 0.0015, '#FFF4DF', 0.26);   // 用掉的格子（12-24 使用者「紅色的地方也有一格一格」：整圈都看得到 10 格，縫是深色，紅格子在紅色球場上才分得開）
+  arc(n, 0.003, STA_COL[kind], 1);
+  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); staGeoMap.set(key, g); return g;
+}
+function staRingMesh() {
+  // 深度往前推：遠處也不會跟地板打架。depthTest 要開（12-17 使用者「隊友的體力圈把我人物遮住了」），靠抬高 7 cm＋深度往前推不被地板蓋掉
+  STA_MAT ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+  const r = new THREE.Mesh(staGeo(40, ''), STA_MAT); r.renderOrder = 20; r.raycast = () => {}; r.userData.sta = 1; r.key = '40'; return r;   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
 }
 function vmStaRings() {
   const my = VM.on && VM.phase !== 'over' && !RP.on ? vmTeamOf(vmMe()) : -1, seen = new Set();
@@ -26309,14 +26336,10 @@ function vmStaRings() {
     const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), g = a ? a.av.g : p2 && p2.av ? p2.av.g : null, v = a ? a.sta ?? 1 : p2 ? p2.sta : null;
     if (!g || v == null) continue;
     let r = STA_RING.get(id);
-    if (!r) {
-      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
-      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.94)), em = new THREE.Mesh(staArc(40), M('#FFF4DF', 0.26)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));   // em：用掉的格子（12-24 使用者「紅色的地方也有一格一格」：整圈都看得到 10 格，縫是深色，紅格子在紅色球場上才分得開）
-      bd.rotation.x = bg.rotation.x = em.rotation.x = fg.rotation.x = -Math.PI / 2; em.position.y = 0.0015; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; em.renderOrder = 21; fg.renderOrder = 22; r.add(bd, bg, em, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
-    }
+    if (!r) { r = staRingMesh(); scene.add(r); STA_RING.set(id, r); }
     seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
-    if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(STA_COL[staKind(v)]); }
+    const kd = staKind(v), key = n + kd; if (key !== r.key) { r.key = key; r.geometry = staGeo(n, kd); }
     r.scale.setScalar(v < 0.3 ? 1.08 + 0.1 * Math.sin(performance.now() / 110) : 1);
   }
   for (const [id, r] of STA_RING) if (!seen.has(id)) r.visible = false;

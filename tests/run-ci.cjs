@@ -10,6 +10,7 @@ const LIST = [
   // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
   'verify-traffic-budget',   // 12-25 流量把關：單檔太大、程式變太胖、新的連線沒登記；也確認打包拿掉註解後程式沒變
+  'verify-dist-play',   // 12-25 拿打包好的網站（玩家真正拿到的那份）從開始畫面打一場到大廳
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
   // 12-23 沒登入先體驗一場 2 對 2（無畫面 Chrome 從開始畫面走到結算、登入；確認體驗場不連資料庫、改網址進不了別的模式）
@@ -40,6 +41,7 @@ const LIST = [
   'verify-ai-serve-net', 'verify-ai-takeover', 'verify-away-sub' /* 12-24 積分賽切到別的視窗：電腦先代打、回來馬上換回 */, 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
   'verify-fun-fix', 'verify-fun-picks' /* 12-25 關燈光帶都亮、隔著布和煙電腦慢一點、磁鐵一按就吸 */,   // 12-25 娛樂模式：換房主後電腦的道具有效、黑布和煙牆不會被看穿（不開瀏覽器）
   'verify-room-watch',   // 12-24 打到一半的房間可以進去觀戰
+  'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
@@ -105,7 +107,7 @@ const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : 
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-dist-play': 149, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

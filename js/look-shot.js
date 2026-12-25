@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { preloadAvatars, encodeEquip, lookFromReal, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js';
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
-import { REAL_DEFAULTS, normReal, encodeReal } from './real-look.js';
+import { REAL_DEFAULTS, normReal, encodeReal, dyeYaw } from './real-look.js';
 import { safeRenderer, idleRenderer, trackUses } from './gl-safe.js';
 
 // 鏡頭：[相機離目標多遠（右、上、前）, 看的點離目標多遠]；at＝對準哪裡：eye 兩眼中間、hand 右手、finger 右手中指、elbow 右手肘、沒寫＝離地高度（女生自動矮一點）
@@ -14,15 +14,17 @@ const CAM = {
   sleeve: { at: 'elbow', p: [-0.75, 0.1, 0.85], t: [0, 0.02, 0] }, elbow: { at: 'elbow', p: [-0.4, 0.05, 0.5], t: [0, 0, 0] }, wrist: { at: 'hand', p: [-0.3, 0.06, 0.38], t: [0, 0.02, 0] }, tape: { at: 'finger', p: [-0.27, 0.04, 0.22], t: [0, -0.02, 0] },
   knee: { p: [0.3, 0.45, 1.0], t: [0, 0.37, 0] }, sock: { p: [0.4, 0.28, 0.95], t: [0, 0.18, 0] }, ankle: { p: [0.35, 0.2, 0.8], t: [0, 0.12, 0] }, shoe: { p: [0.5, 0.28, 0.66], t: [0.01, 0.055, 0.04] },
 };
-const VER = 'v6|' + (typeof window === 'undefined' ? '' : window.PLAYONE_VER || '');   // 上新版就重拍（人物模型可能改了）
+const VER = 'v7|' + (typeof window === 'undefined' ? '' : window.PLAYONE_VER || '');   // 上新版就重拍（人物模型可能改了）
 const BG = '#2C3753', CACHE = new Map();
 // 要拍什麼 → { at, look（完整外觀）, eq, kit, bald }；L＝現在的樣子，其他用預設的
 export function spec(at, L, more = {}, eq = {}, kit = 'orange', bald = false) {
   const base = normReal({ ...REAL_DEFAULTS[L.sex], sex: L.sex, skin: L.skin, knee: 0, sock: 1, top: 1, num: L.num, ...more });
   return { at, look: base, eq, kit, bald };
 }
+// 染髮：轉到看得出染在哪的角度拍
+export const specDye = (L, more) => ({ ...spec('hair', L, more), yaw: dyeYaw(L.sex, more.hair, more.dye) });
 export const specFull = (L, eq, kit) => ({ at: 'set', look: L, eq, kit, bald: false });
-const keyOf = (s) => VER + JSON.stringify([s.at, encodeReal(s.look), encodeEquip(s.eq) || '', s.kit, s.bald ? 1 : 0, s.bg || '']);
+const keyOf = (s) => VER + JSON.stringify([s.at, encodeReal(s.look), encodeEquip(s.eq) || '', s.kit, s.bald ? 1 : 0, s.bg || '', s.yaw ?? '']);
 export const shotUrl = (s) => (s && CACHE.get(keyOf(s))) || '';
 
 let db = null, diskP = null;
@@ -61,6 +63,7 @@ async function draw(s, getR) {
   if (s.bald) av.g.traverse((o) => { if (o.userData.hair) o.visible = false; });
   const c = CAM[s.at] || CAM.torso, o = c.at ? aim(av, c.at) : new THREE.Vector3(), k = c.at || !s.look.sex ? 1 : 0.94;
   const cam = new THREE.PerspectiveCamera(30, 1, 0.02, 20); cam.position.set(o.x + c.p[0], o.y + c.p[1] * k, o.z + c.p[2]); cam.lookAt(o.x + c.t[0], o.y + c.t[1] * k, o.z + c.t[2]);
+  if (s.yaw != null) { const z = o.z - 0.05; cam.position.set(o.x + Math.sin(s.yaw) * 0.82, o.y + 0.08, z + Math.cos(s.yaw) * 0.82); cam.lookAt(o.x, o.y, z); }
   r.render(scene, cam); let url = r.domElement.toDataURL('image/webp', 0.86); if (!url.startsWith('data:image/webp')) url = r.domElement.toDataURL('image/jpeg', 0.88);
   r._note(av.g); dropPlayer(av);
   CACHE.set(key, url); diskSave(key, url); return url;

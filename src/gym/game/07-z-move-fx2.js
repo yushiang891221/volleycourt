@@ -25,7 +25,7 @@ const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB
 })();
 // 碰到球的是誰的哪隻手：回傳 { B 骨頭, key, s 哪一側 }
 function mfxHand(p, fp) {
-  if (fp) { const R = FP_REAL.R; return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
+  if (fp) { const R = FP_REAL.R; if (R) R.root.updateWorldMatrix(true, true);   /* 手藏著時不跟著鏡頭算，讀之前先算 */ return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
   let best = null, bd = 1.3;
   for (const av of REAL_AVS) { const B = av.real && av.real.B; if (!B || !B.hand_l || !av.g.visible || !av.g.parent) continue; const [d, s] = mfxNear(B, p); if (d < bd) { bd = d; best = { B, key: av, s }; } }
   return best;
@@ -180,11 +180,13 @@ function smashCam(on) {
   camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 // 重扣：周圍暗一瞬間＋一圈往中間衝的線（中間看球的地方不擋），0.25 秒就沒了
+//   12-25 這兩層和白光（vbScreenFlash）、揮拳的閃光（bonkEdge）都用 50：手機的球場畫面在第 50 層，以前 38～40 在手機上整個被蓋住、從來沒看到過（跳的黃字是 51，不會被蓋到）
+//   同一層照先後疊：壓暗、衝擊線要在白光下面，所以插在白光前面
 function smashLines(o, hot, S) {
   let el = SMASH.el, dk = SMASH.dark;
   if (!el) {
-    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.appendChild(dk);
-    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;display:none'; document.body.appendChild(el);
+    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.insertBefore(dk, VB.flashEl || null);
+    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50;display:none'; document.body.insertBefore(el, VB.flashEl || null);
   }
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
   for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }

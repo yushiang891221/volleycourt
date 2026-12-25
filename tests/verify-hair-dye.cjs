@@ -19,6 +19,9 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   assert(/attachHead\(R, L\)\.catch\([^\n]*?\.then\(\(\) => \(prep && PACE\.prep/.test(av) && av.indexOf('hairDye([') > av.indexOf('function attachHead('), '染髮要在準備上場之前套好');
   const R = await import(pathToFileURL(path.join(root, 'js/real-look.js')).href);
   assert(R.dyeOk(1, 3, 2)); assert(R.dyeOk(0, 0, 1) && !R.dyeOk(0, 1, 1)); R.DYE_OFF[1][3] = [2]; assert(!R.dyeOk(1, 3, 2) && R.dyeOk(1, 3, 1), '挑掉的組合當沒染');
-  assert(!R.dyeOk(1, 3, 0));
+  assert(!R.dyeOk(1, 3, 0)); R.DYE_OFF[1][3] = undefined;
+  // 商店的示範一定染得出來；男生沒有髮型能染的那兩種（臉旁、內層）用女生示範、不賣給他（12-25 使用者「看不出哪裡變了」）
+  for (const sex of [0, 1]) for (const n of [2, 3, 4]) { const m = R.dyeDemo(sex, n), any = R.hairList(sex).some(([, h]) => R.dyeOk(sex, h, n)); assert(R.dyeOk(m.sex, m.hair, n), '示範的髮型要染得出來'); assert.equal(m.sex === sex, any, '自己的性別有能染的就用自己的'); assert(R.realRenderLook({ ...R.REAL_DEFAULTS[m.sex], ...m }).dye === n); }
+  const shop = read('js/shop.js'); assert(/if \(never\) \{[^}]*\} else if \(x\.slot/.test(shop), '買了看不到的不能買'); assert(!/hairList/.test(shop));
   console.log('verify-hair-dye：四種染法、共用資料、不好看的組合當沒染 都對');
 })().catch((e) => { console.error(e); process.exit(1); });

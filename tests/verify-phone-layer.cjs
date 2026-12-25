@@ -14,7 +14,13 @@ for (const [name, re] of [
 for (const [name, re] of [
   ['水糊鏡頭', /el\.style\.cssText = `[^`]*?z-index: ?(\d+);opacity:1;transition:none;backdrop-filter/], ['小水滴', /box\.id = 'fun-drops'; box\.style\.cssText = '[^']*?z-index: ?(\d+)/],
   ['護盾', /sh\.id = 'fun-shield'; sh\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['磁鐵紅光', /f\.id = 'fun-mag'; f\.style\.cssText = '[^']*?z-index: ?(\d+)/],
-  ['被瞄準的警告', /#fun-warn\{[^}]*?z-index: ?(\d+)/], ['命中記號', /#fun-hitm\{[^}]*?z-index: ?(\d+)/], ['被揮拳打到的邊緣', /BONK\.el = document[^;]*; el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+  ['被瞄準的警告', /#fun-warn\{[^}]*?z-index: ?(\d+)/], ['命中記號', /#fun-hitm\{[^}]*?z-index: ?(\d+)/],
 ]) { const v = z(re, name); ok(v >= stage && v <= 50, `${name}看得到、也不蓋住字（${v}）`); }
+// 蓋滿畫面的閃光、衝擊線：跟球場同一層就看得到（掛在 body 最後面，同層畫在上面），但要比黃字低，字才不會被蓋住
+const word = z(/\.spk-pop\{[^}]*?z-index: ?(\d+)/, '黃字的層數');
+for (const [name, re] of [
+  ['重扣的周圍變暗', /dk\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['重扣的衝擊線', /el\.height = 360; el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+  ['扣球的邊緣白光', /VB\.flashEl = document\.createElement\('div'\); el\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['揮拳被打到的閃光', /BONK\.el = document\.createElement\('div'\); el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+]) { const v = z(re, name); ok(v >= stage && v < word, `${name}看得到、也不蓋住黃字（${v}，球場 ${stage}、黃字 ${word}）`); }
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); }
 console.log('PASS 手機比賽中該看到的字沒有被球場蓋住');

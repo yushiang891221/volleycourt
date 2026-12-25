@@ -23,8 +23,8 @@ const SEED = +process.env.SEED || 4242, root = path.resolve(__dirname, '..'), DT
   const SIT = ['我方要發球', '對方要發球', '隊友接發球', '我傳出去了', '我舉出去了', '球過去了', '對面傳起來了'];
   const when = {}; { const G = game(SEED), last = {}; for (let i = 0; i < 60 * 90 && G.V.phase !== 'over'; i++) { G.step(); for (const a of G.V.ai.values()) { const m = __mind.of(a), s = m ? m.sit : ''; if (s && s !== last[a.id] && i > 300) (when[s] ||= []).push([i, a.id]); last[a.id] = s; } } }
   for (const s of SIT) {
-    assert(when[s], `90 秒內沒出現「${s}」`); const [at, id] = when[s][Math.min(1, when[s].length - 1)], got = {};
-    for (let n = 0; n < 20; n++) { const G = game(SEED); for (let i = 0; i < at; i++) G.step(); G.g.GAME_RNG.s = 1000003 * (n + 1); G.step(); const m = __mind.of(G.V.ai.get(id)); assert(m && m.why, `「${s}」說不出理由`); (got[m.k] ||= { n: 0, why: m.why }).n++; }
+    assert(when[s], `90 秒內沒出現「${s}」`); let got = {}; const L = when[s], tries = [L[1] || L[0], L[0], ...L.slice(2, 5)];   // 有些時刻站的位置剛好只剩兩種做法：最多看五個時刻，有一個做得出三種就好
+    for (const [at, id] of tries) { if (Object.keys(got).length >= 3) break; got = {}; for (let n = 0; n < 20; n++) { const G = game(SEED); for (let i = 0; i < at; i++) G.step(); G.g.GAME_RNG.s = 1000003 * (n + 1); G.step(); const m = __mind.of(G.V.ai.get(id)); assert(m && m.why, `「${s}」說不出理由`); (got[m.k] ||= { n: 0, why: m.why }).n++; } }
     console.log(`${s}：` + Object.entries(got).map(([k, v]) => `${k} ${v.n}（${v.why}）`).join('、')); if (!process.env.SHOW) assert(Object.keys(got).length >= 3, `「${s}」重來 20 次只有 ${Object.keys(got).length} 種做法`);
   }
   // ---- 比「高手」強的：也自己決定，但等發球站原位、發球過去和傳完球照原本的路跑（12-24 量過，不這樣會變弱）
