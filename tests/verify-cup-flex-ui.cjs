@@ -169,7 +169,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       await page(phone); await ev(`ME={tester:false,sched:true,late:true};const X={};${ASK}await openC();await tick(200);return 1`); await shot((phone ? 'phone-' : '') + 'ask');
       assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-panel .cup-bar [data-op]')].map(x=>x.dataset.op).filter(x=>/draw|delay/.test(x))`), ['draw1', 'draw0', 'delay']); assert.match(await ev(`return tx('.cup-state')`), /B 隊、C 隊報到不到 3 人・由你決定/);
       await ev(`op('draw1');await tick();return 1`); assert.equal(await ev(`return SENT.filter(m=>m.k==='cup-run').length`), 0, '要按兩次'); await ev(`op('draw1');await tick();reply('draw');await tick(150);return 1`); assert.deepEqual(await ev(`const m=SENT.filter(m=>m.k==='cup-run').pop();return [m.op,m.t]`), ['draw', 1]);
-      await ev(`op('delay');await tick(150);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['delay', 1, 10]);
+      await ev(`op('delay');await tick(150);return 1`); assert.notEqual((await ev('return CALLS')).pop()?.[0], 'delay', '延長也要按兩次'); assert.match(await ev(`return tx('.cup-bar [data-op="delay"]')`), /再按一次/); await ev(`op('delay');await tick(150);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['delay', 1, 10]);
       await ev(`CUPS[0].me={team:0,checked:true};CUPS[0].ver++;VBCup.open(1);await tick(150);op('wait');await tick(200);return 1`); await shot((phone ? 'phone-' : '') + 'ask-wait');
       await ev(`await tick(1300);return 1`);   // 每秒跳一次的倒數不能蓋掉「等待中」
       assert.match(await ev(`return tx('.wr-clock')`), /報到人數不夠 等待中 等主辦決定/); assert.equal(await ev(`return document.querySelectorAll('#cup-panel .wr-ask [data-op]').length`), 3);
