@@ -1322,6 +1322,7 @@ body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: ca
 #tab-board tr.me td { background: linear-gradient(rgba(255,184,28,.2),rgba(255,184,28,.2)), #0D1D3C; } #tab-board tr.me td.tb-n { border-left-color: #FFB81C; color: #FFB81C; }
 #tab-board tr.tb-gap td { background: none; padding: 3px 0; }
 #tab-board .tb-ping { font-size: 14px; color: rgba(255,244,223,.45); } #tab-board .tb-ping small { font: 700 10px 'Noto Sans TC', sans-serif; margin-left: 2px; opacity: .7; }
+#tab-board .tb-ping.tb-sub { font: 700 11px 'Noto Sans TC', sans-serif; letter-spacing: 0; white-space: nowrap; color: rgba(255,244,223,.75); }
 #tab-board .tb-ping.ok { color: #6EE7A8; } #tab-board .tb-ping.mid { color: #FFB81C; } #tab-board .tb-ping.bad { color: #FF8A6E; }
 body.touch-ui #tab-board { top: calc(env(safe-area-inset-top, 0px) + 50px); width: min(520px, 70vw); }
 body.touch-ui #tab-board header { margin-bottom: 2px; gap: 12px; } body.touch-ui #tab-board header b { font-size: 22px; } body.touch-ui #tab-board header div, body.touch-ui #tab-board header div small { font-size: 10px; } body.touch-ui #tab-board header div span { font-size: 9px; }
@@ -14912,9 +14913,11 @@ function cwStep(dt) {
 function cwStart() {
   CW.on = true; if (typeof FPBODY !== 'undefined') FPBODY.lv = 0;   // 不畫自己的身體
   document.body.classList.add('cup-watch');
+  VBSettings.session?.({ nameTags: true });   // 12-25 使用者在觀眾席「看不到它們到底是真人玩家還是電腦在玩」：自己上場時關掉名牌的人，看比賽時名牌照樣打開（電腦寫「AI・」）；只有這一頁，不存，設定裡可以關
   if (!document.getElementById('cw-css')) {
     const st = document.createElement('style'); st.id = 'cw-css';
     st.textContent = `body.cup-watch .vpad, body.cup-watch .joy-zone, body.cup-watch .joy, body.cup-watch .tview, body.cup-watch .tflip, body.cup-watch .tlay, body.cup-watch .tgyro, body.cup-watch #xhair, body.cup-watch #room-flow, body.cup-watch #sta, body.cup-watch #wk-cross, body.cw-gone #vm-call { display: none !important; }
+body:has(#tab-board:not([hidden])) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
 #cw-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 10px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 800 15px system-ui, sans-serif; pointer-events: auto; }
 #cw-bar b { padding: 0 10px; white-space: nowrap; } #cw-bar b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #E5484D; vertical-align: 1px; animation: cwb 1s ease-in-out infinite; }
 @keyframes cwb { 50% { opacity: .3; } }
@@ -28737,14 +28740,17 @@ function toBtn() {
     if (id === vmMe()) { if (!NET.lat.size) return ''; let s = 0; for (const v of NET.lat.values()) s += v; return Math.round((s / NET.lat.size) * 2); }
     const v = NET.lat.get(id); return v == null ? '' : Math.round(v * 2);
   };
-  const pingCell = (ms) => ms === '' ? '<td class="tb-ping">–</td>' : `<td class="tb-ping ${ms < 60 ? 'ok' : ms < 120 ? 'mid' : 'bad'}">${ms}<small>ms</small></td>`;
+  // 12-25 使用者「我看不到它們到底是真人玩家還是電腦在玩」：電腦的名字跟名牌一樣寫「AI・」；真人離開由電腦代打的，延遲那格寫「電腦代打」
+  const isBot = (id) => !!VM.ai?.has?.(id), isSub = (id) => isBot(id) && !/^ai/.test(id);
+  const nameOf = (id) => { const n = vmName(id); return isBot(id) ? vmBotTag(n) : n; };
+  const pingCell = (ms, sub) => sub ? '<td class="tb-ping tb-sub">電腦代打</td>' : ms === '' ? '<td class="tb-ping">–</td>' : `<td class="tb-ping ${ms < 60 ? 'ok' : ms < 120 ? 'mid' : 'bad'}">${ms}<small>ms</small></td>`;
   const render = () => {
     if (!VM.on) { show(false); return; }
     const me = vmMe(), multi = vmMulti();
     const head = `<header><b class="tb-a">${VM.sc[0]}</b><div><small>${esc(vmTeamLabel(0))}</small><span>${multi ? `第 ${VM.setNo || 1} 局 · 局數 ${(VM.sets || [0, 0])[0]}：${(VM.sets || [0, 0])[1]}` : `先到 ${VM.to} 分`}</span><small>${esc(vmTeamLabel(1))}</small></div><b class="tb-b">${VM.sc[1]}</b></header>`;
     const rows = [0, 1].map((t) => (VM.team[t] || []).filter(Boolean).map((id) => {
       const [k, as, e] = stat(id);
-      return `<tr class="t${t}${id === me ? ' me' : ''}"><td class="tb-n">${esc(vmName(id))}</td><td>${k}</td><td>${as}</td><td>${e}</td>${pingCell(ping(id))}</tr>`;
+      return `<tr class="t${t}${id === me ? ' me' : ''}"><td class="tb-n">${esc(nameOf(id))}</td><td>${k}</td><td>${as}</td><td>${e}</td>${pingCell(ping(id), isSub(id))}</tr>`;
     }).join('')).join('<tr class="tb-gap"><td colspan="5"></td></tr>');
     el.innerHTML = `${head}<table><thead><tr><th class="tb-n">球員</th><th>攻擊得分</th><th>助攻</th><th>失誤</th><th>PING</th></tr></thead><tbody>${rows}</tbody></table>`;
   };
