@@ -7,6 +7,8 @@ const { spawn, spawnSync } = require('node:child_process'), fs = require('node:f
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
+  'verify-sand-fade',   // 12-26 沙灘腳印慢慢變平只算踩過的那一段，結果跟整條都算一樣
+  'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）
   'verify-far-merge',   // 12-25 遠處的人身體、短褲、鞋、護具併成一筆畫：跟原本幾件的三角形、顏色、貼圖一樣
   'verify-far-pose-mid',   // 12-25 遠處的人隔格算、中間補一格：手腳每格都在動，擺回來跟算好的一樣
   // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
@@ -54,7 +56,7 @@ const LIST = [
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
-  'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
+  'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-phone-feel' /* 12-26 手機手感試玩版：關掉時走路、方向、速度跟以前一模一樣；只有測試站的手機才有 */, 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
@@ -65,7 +67,7 @@ const LIST = [
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
-  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
+  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-after-match-ask' /* 12-26 打完後網頁一直問 */, 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',

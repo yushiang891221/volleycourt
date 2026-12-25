@@ -167,7 +167,7 @@ function roomJoin(ws, name, id, player, b = false) {
   if (rk && !watch) { (rk.came || (rk.came = new Set())).add(id); rk.fresh?.add?.(id); }   // 12-16：進過這場（補送進場通知 rankedNudge 就不再送給他）
   if (rk && hosts.get(name)?.running) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中重新連線', id, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase })); }
   ws.send(JSON.stringify({ k: 'hello', members: others.map(o => o.meta).filter(a => a.d).map(a => ({ id: a.id, ...a.d })) }));
-  if (rk?.fresh && !rk.started && !rk.cancelled && !watch) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d: { fresh: 1 }, f: HOST_ID }));   // 12-25 打到一半人走光、當作沒開打：回來的人網頁記得「這場打過了」不會再開，跟他說要重新開
+  if (rk?.fresh && !rk.started && !rk.cancelled) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d: { fresh: 1 }, f: HOST_ID }));   // 12-25 打到一半人走光、當作沒開打：回來的人網頁記得「這場打過了」不會再開，跟他說要重新開（12-26 觀眾席也說：主辦的按鈕才會再出來、舊的那場才會收掉）
   if (rk?.go && !rk.goFf && !rk.started) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d: {}, f: HOST_ID }));   // 主辦按過不等了：晚進來、重新整理的人也不用再等
   if (watch && rk?.cup?.bench?.some(t => t.some(x => x.player === player))) setTimeout(() => { cupBenchFill(name); cupBenchList(name); }, 0);   // 12-22 替補進觀眾席：有斷線的座位就換他上、場上的人看得到他
   ws.on('message', safeMsg((raw, binary) => {
@@ -192,7 +192,7 @@ function roomJoin(ws, name, id, player, b = false) {
       if (m.t === 'vc-ice') { if (!allow('vci:' + me.id, 12)) return; const vrk = rankedRooms.get(name); (m.d?.ice === 1 ? voiceIce.get(me.player) : Promise.resolve({ ice: null, relay: false })).then(r => {   /* 沒打開語音只問能跟誰講，不發通行證 */ if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'vc-ice', d: { ice: r.ice, relay: r.relay ? 1 : 0, mates: voiceMates(vrk, me.id) }, f: HOST_ID })); }); return; }
       if (m.t === 'srv-start') {   // B5：房主請伺服器開賽（伺服器當房主）
         const rk = rankedRooms.get(name);
-        if (rk && rk.started) { hosts.get(name)?.receive('room-match-sync', {}, me.id); return; }
+        if (rk && rk.started) { const h = hosts.get(name); if (!afterAsk(ws, h)) h?.receive('room-match-sync', {}, me.id); return; }
         if (rk && rk.cancelled) return;
         // 12-20 盃賽：等所有人進場最多 10 分鐘（人到齊就開；比賽頁也會等，這裡擋掉提早的開賽請求）
         if (rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < (rk.cup.wait || CUP_WAIT) && !rk.plan.picks.every(id => !id || [...set].some(o => o.readyState === 1 && o.meta?.id === id && !o.meta.w))) return;
@@ -249,10 +249,11 @@ function roomJoin(ws, name, id, player, b = false) {
       if (m.t === 'like') { rankedLike(name, set, ws, m.d); return; }
       if (m.t === 'chat' && rankedRooms.has(name)) { rankedTeamChat(name, set, ws, me, m.d); return; }   // 12-16 積分賽聊天只給隊友   // 12-16 積分賽打完點讚（只收不轉送）
       if (hosts.get(name)?.running && hosts.get(name).subbed?.has(me.id) && m.t !== 'room-match-sync') return;   /* 要比賽資料＝連回來了：交給 host.receive 換回本人 */   // 已經由電腦接手：他的位置、動作不再轉給別人（別人畫面上是電腦）
+      if (m.t === 'room-match-sync' && afterAsk(ws, hosts.get(name))) return;
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
       else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
       const h = hosts.get(name); if (h && (h.running || m.t === 'room-match-sync')) h.receive(m.t, m.d, me.id);
-      if (m.t === 'room-match-sync' && m.d?.stalled && ws.bufferedAmount > 0) console.log('[比賽]', name, '收不到資料時伺服器還沒送出去的量', me.id, ws.bufferedAmount);   // 12-10 查手機下行卡住：是伺服器塞住還是路上掉包
+      if (m.t === 'room-match-sync' && m.d?.stalled && h?.running && ws.bufferedAmount > 0) console.log('[比賽]', name, '收不到資料時伺服器還沒送出去的量', me.id, ws.bufferedAmount);   // 12-10 查手機下行卡住：是伺服器塞住還是路上掉包
     }
   }));
   ws.on('close', (code) => {
@@ -267,6 +268,18 @@ function roomJoin(ws, name, id, player, b = false) {
     if (!me.replaced && hosts.get(name)?.frameAcks?.has(me.id)) hosts.get(name).frameAcks.set(me.id, -Infinity);
     if (!hasPlayers(set)) roomGone(name, set, rk);
   });
+}
+// 12-26 打完了還來問「這場在嗎」（剛回來的人、藏在背景一直問的網頁）：結算只給問的人；同一條連線前 3 次馬上回，之後 30 秒最多一次。
+//   以前每問一次就整間房都重送一份、寫一行紀錄（12-25 有網頁每 2 秒問一次、問了一個多小時），超過一小時還會再去資料庫記一次戰績。回 true＝已經處理
+function afterAsk(ws, h) {
+  if (!h || h.running || !h.result) return false;
+  const me = ws.meta, now = Date.now(), A = me.after?.h === h ? me.after : (me.after = { h, n: 0, at: 0 });
+  if (A.n >= 3 && now - A.at < 30000) return true;
+  A.n++; A.at = now;
+  const rec = canWrite(), say = (t, d) => { try { ws.send(JSON.stringify({ k: 'm', t, d, f: HOST_ID })); } catch (_) { /* ignore */ } };
+  say('vm', rec ? { ...h.result, rec: 'srv' } : h.result);
+  if (rec) say('match-reward', { id: h.result.id, ok: true, r: { dup: true } });   // 告訴網頁這場已經記過
+  return true;
 }
 // 房裡還有沒有球員（觀眾不算）
 const hasPlayers = set => [...set].some(o => !o.meta?.w);

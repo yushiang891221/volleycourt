@@ -1,7 +1,8 @@
 -- 091 信譽分數（使用者 12-25「今天報名沒來報到打比賽的人 要讓他們扣信譽分數 要滿滿累積正常的積分賽回到一定程度以上才可以正常報名盃賽
 --   用隊伍去報也是 只要想報這個人如果他的信譽分數不夠高也是沒辦法報名他」「正常要90以上才能打盃賽」）
 --   每個人從 100 開始。報名盃賽、那場打完了卻沒報到 → 直接剩 60（使用者 12-26「扣到剩60好了」；已經低於 60 的不變）；正常打完一場積分賽 → 加 1；不到標準就報不了盃賽（自己報、隊長報都一樣）。
---   不扣：報到截止前自己退出、被主辦請出去、盃賽取消、主辦提早開始（原本的報到時間還沒到）。測試帳號和假人不扣也不擋。
+--   過了原本的報到截止還沒報到，就算主辦延長報到後把他請出去（或他自己退出、隊長換掉），一樣算沒來；延長的時間裡有來報到就不算。
+--   不扣：報到截止前退出或被請出去、盃賽取消、主辦提早開始（原本的報到時間還沒到）、報到過才被請出去。測試帳號和假人不扣也不擋。
 --   中途離開、電腦代打到最後、棄權的那場不加分。同一場同一個人只會扣一次、加一次。
 --   分數只有資料庫能改，每次加減留一筆紀錄。台北不用換。
 -- 在 Supabase → SQL Editor 貼上整段執行一次（可重複執行，分數不會重算）。要先執行過 072、081、089。以後重貼 089 的話，這份也要再貼一次。
@@ -30,10 +31,16 @@ create table if not exists public.credit_log (
 );
 create index if not exists credit_log_user_time on public.credit_log (user_id, created_at desc);
 create table if not exists public.credit_skip (cup_id bigint primary key references public.cups(id) on delete cascade);   -- 主辦提早開始的盃賽：不扣
+create table if not exists public.credit_late (                                                                       -- 主辦延長報到時，過了原本截止還沒報到的人：打完才結算，來報到就刪掉
+  cup_id bigint not null references public.cups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  primary key (cup_id, user_id)
+);
+alter table public.credit_late enable row level security;
 alter table public.player_credit enable row level security;
 alter table public.credit_log enable row level security;
 alter table public.credit_skip enable row level security;
-revoke all on public.player_credit, public.credit_log, public.credit_skip from public, anon, authenticated;
+revoke all on public.player_credit, public.credit_log, public.credit_skip, public.credit_late from public, anon, authenticated;
 
 create or replace function public.credit_score(p_user uuid) returns integer
 language sql stable security definer set search_path = '' as $$
@@ -59,13 +66,16 @@ begin
 end; $$;
 revoke all on function public.credit_add(uuid, text, text) from public, anon, authenticated;
 
--- ---------- 扣分：盃賽打完，報名了卻沒報到的人 ----------
+-- ---------- 扣分：盃賽打完，報名了卻沒報到的人（還在名單上的＋過了原本截止才被拿掉的） ----------
 create or replace function public.credit_noshow(p_cup bigint) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare e record; n integer := 0;
 begin
-  if not exists (select 1 from public.cups where id = p_cup and status = 'done') or exists (select 1 from public.credit_skip where cup_id = p_cup) then return 0; end if;
-  for e in select x.user_id from public.cup_entries x where x.cup_id = p_cup and x.checked_at is null and not public.cup_is_tester(x.user_id) order by x.user_id loop
+  if not exists (select 1 from public.cups where id = p_cup and status = 'done') then return 0; end if;
+  for e in select y.user_id from (
+      select x.user_id from public.cup_entries x where x.cup_id = p_cup and x.checked_at is null and not exists (select 1 from public.credit_skip where cup_id = p_cup)
+      union select l.user_id from public.credit_late l where l.cup_id = p_cup) y
+    where not public.cup_is_tester(y.user_id) order by y.user_id loop
     if public.credit_add(e.user_id, 'noshow', p_cup::text) then n := n + 1; end if;
   end loop;
   return n;
@@ -78,6 +88,9 @@ begin
   if old.status = 'open' and new.starts_at < old.starts_at and now() >= old.starts_at - make_interval(mins => old.checkin_min) and now() < old.starts_at - interval '5 minutes' then
     insert into public.credit_skip(cup_id) values (new.id) on conflict do nothing;   -- 報到中就提早開始：沒報到的人原本還有時間，這場不扣
   end if;
+  if old.status = 'open' and new.status = 'open' and new.starts_at > old.starts_at and now() >= old.starts_at - interval '5 minutes' and not exists (select 1 from public.credit_skip where cup_id = new.id) then
+    insert into public.credit_late(cup_id, user_id) select new.id, x.user_id from public.cup_entries x where x.cup_id = new.id and x.checked_at is null on conflict do nothing;   -- 截止後才延長：先記名單
+  end if;
   if new.status = 'done' and old.status <> 'done' then perform public.credit_noshow(new.id); end if;
   return null;
 exception when others then raise warning '信譽分數：盃賽 % 沒算成 %', new.id, sqlerrm; return null;   -- 算不成也不能害盃賽結算失敗；可以再執行一次 credit_noshow(編號)
@@ -85,6 +98,16 @@ end; $$;
 revoke all on function public.credit_on_cup() from public, anon, authenticated;
 drop trigger if exists credit_on_cup on public.cups;
 create trigger credit_on_cup after update on public.cups for each row execute function public.credit_on_cup();
+
+create or replace function public.credit_on_checkin() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.credit_late where cup_id = new.cup_id and user_id = new.user_id;   -- 延長的時間裡來報到了：不算沒來，之後被請出去也不扣
+  return null;
+end; $$;
+revoke all on function public.credit_on_checkin() from public, anon, authenticated;
+drop trigger if exists credit_on_checkin on public.cup_entries;
+create trigger credit_on_checkin after insert or update on public.cup_entries for each row when (new.checked_at is not null) execute function public.credit_on_checkin();
 
 -- ---------- 加分：正常打完一場積分賽 ----------
 --   台北打完會分開寫三筆，先後不一定：戰績（match_records，中途離開的是 partial）、計分板（match_boards，rk＝積分賽代碼）、積分（ranked_matches）。
