@@ -15069,7 +15069,7 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
 }
 // 2026-12-26 使用者「就是不夠精緻不夠好看」、站在地上像貼上去的 → 身體下面那塊圓圓的暗影，換成照燈光方向投下來的人形（頭、身體、手、腳各一段，離地越高越糊）。
 //   一個人一塊，全部的人還是只多畫 1 次；重疊的地方取最深的，不會越疊越黑。燈再斜，影子也不會拉太長（看得清楚地板）。球的影子不變，照樣在球的正下方（要靠它判斷落點）
-const BODY_SH = { on: true, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.07, 0.07, 0.13, 0.1, 0.035, 0.035, 0.03, 0.03], E: [0.05, 0.05, 0.09, 0.09, 0.15, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
+const BODY_SH = { on: true, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
   B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
 function bodyShMesh() {
   const F = BODY_SH, geo = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = F.B.length, f = (v) => v.toFixed(3); q.rotateX(-Math.PI / 2); geo.index = q.index; geo.setAttribute('position', q.attributes.position);
@@ -15080,7 +15080,11 @@ function bodyShMesh() {
 void main(){ vM = position.xz * aR.zw; vK = aK; ${ids.map((i) => `v${i} = c${i};`).join(' ')} gl_Position = projectionMatrix * modelViewMatrix * vec4(aR.x + vM.x, 0.0145, aR.y + vM.y, 1.0); }`,
     fragmentShader: `varying vec2 vM, vK; ${ids.map((i) => `varying vec4 v${i};`).join(' ')}
 float cap(vec4 c, float r, float e){ vec2 a = vM - c.xy, b = c.zw - c.xy; float t = clamp(dot(a, b) / max(dot(b, b), 1e-5), 0.0, 1.0); float k = 1.0 - clamp((length(a - b * t) - r) / (e + vK.y) + 0.35, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
-void main(){ float k = 0.0; ${ids.map((i) => `k = max(k, cap(v${i}, ${f(F.R[i])}, ${f(F.E[i])}) * ${f(i < 4 ? 1 : i === 4 ? 0.92 : i === 5 ? 0.8 : 0.72)});`).join(' ')} gl_FragColor = vec4(0.035, 0.02, 0.06, vK.x * k); }`,
+void main(){ float k = 0.0; ${ids.map((i) => `k = max(k, cap(v${i}, ${f(F.R[i])}, ${f(F.E[i])}) * ${f(i < 4 ? 1 : i === 4 ? 0.92 : i === 5 ? 0.8 : 0.72)});`).join(' ')} float a = vK.x * k;
+#ifndef TONE_MAPPING
+ a = 1.0 - pow(1.0 - a, 1.8);   // 電腦先畫到後製的暫存畫面（線性亮度）：同樣的濃度看起來會淡很多，這裡補回來，跟手機一樣深
+#endif
+gl_FragColor = vec4(0.02, 0.013, 0.012, a); }`,
     transparent: true, depthWrite: false, ...FLOOR_PO });
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; m.userData.noInk = m.userData.noPick = true; geo.instanceCount = 0; scene.add(m); return (F.mesh = m);
 }
