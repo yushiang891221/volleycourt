@@ -45,6 +45,7 @@ const LIST = [
   'verify-fun-fix', 'verify-fun-picks' /* 12-25 關燈光帶都亮、隔著布和煙電腦慢一點、磁鐵一按就吸 */,   // 12-25 娛樂模式：換房主後電腦的道具有效、黑布和煙牆不會被看穿（不開瀏覽器）
   'verify-room-watch',   // 12-24 打到一半的房間可以進去觀戰
   'verify-ai-quick-set',   // 12-25 真人舉快攻，電腦來得及打
+  'verify-ai-set-run',   // 12-26 2 對 2 電腦看真人往哪跑，舉到他前面
   'verify-ai-set-guest',   // 12-25 連線比賽時電腦舉球也先舉手、轉向（加入者只有 VM.tc）
   'verify-ai-set-hold',   // 12-25 電腦舉球：手先舉好、球在手上停一下、推完手留著
   'verify-ai-set-face',   // 12-25 電腦舉球面向要舉的方向
@@ -80,7 +81,7 @@ const LIST = [
   'verify-web002-state', 'verify-web002b', 'verify-web004', 'verify-web005e', 'verify-web014', 'verify-web016', 'verify-web028b', 'verify-chat-week',
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
   'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-shop-db', 'verify-record-once-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
-  'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-cups-flow-db',
+  'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-credit-db', 'verify-cups-flow-db',
   'verify-emo-rally',   // 12-25 回合進行中能用的炫技、揮拳不妨礙打球
   'verify-motion-1225',   // 12-25 練習打得到電腦、擊掌手往前不交叉、輔助手早一點收、蹲下來舉球
   'verify-emo-net',   // 12-25 體力圈比賽結束就收、炫技不能過網
