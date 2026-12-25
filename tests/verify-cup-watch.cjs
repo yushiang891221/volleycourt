@@ -108,7 +108,7 @@ const root = path.resolve(__dirname, '..');
   const pb2 = mkWs(); S.roomJoin(pb2, 'CUP1', 'qb', U(2)); assert.equal(goOf(pb2), undefined, '從沒開打過：不用說要重新開');
   rk.started = 5; pb2.close(1000); assert.equal(w1.closed, 4004, '開打後球員都走了：觀眾請出去'); assert(!env.rooms.has('CUP1')); assert(host.stopped);
   assert.equal(rk.started, 0, '12-25 打到一半人走光、沒有結果：當作沒開打（盃賽會問主辦）'); assert.equal(rk.go, 0);
-  const pb3 = mkWs(); S.roomJoin(pb3, 'CUP1', 'qb', U(2)); assert.deepEqual(goOf(pb3), { fresh: 1 }, '回來的人：跟網頁說這場要重新開'); assert.deepEqual([...rk.fresh], ['qb'], '重新開之後進來過的記下來（其他人回大廳照樣帶進場）'); assert(rk.came.has('qa'), '上場過的不清，拿獎盃要算'); pb3.close(1000); assert(!env.rooms.has('CUP1'));
+  const pb3 = mkWs(); S.roomJoin(pb3, 'CUP1', 'qb', U(2)); assert.deepEqual(goOf(pb3), { fresh: 1 }, '回來的人：跟網頁說這場要重新開'); { const wb = mkWs(); S.roomJoin(wb, 'CUP1', 'wchHOST77', U(8)); assert.deepEqual(goOf(wb), { fresh: 1 }, '12-26 觀眾席連回來也要說（主辦的按鈕才會再出來）'); wb.close(1000); } assert.deepEqual([...rk.fresh], ['qb'], '重新開之後進來過的記下來（其他人回大廳照樣帶進場）'); assert(rk.came.has('qa'), '上場過的不清，拿獎盃要算'); pb3.close(1000); assert(!env.rooms.has('CUP1'));
   assert.deepEqual(warned, [], '沒有被接住的錯誤');
   console.log('PASS cup-watch：等候室合併送出、只送同場；觀眾進得來、不佔位子、送的不轉、開賽資料只回自己；不是盃賽／打完不收；球員走光觀眾請出去');
   // 比賽頁（src/gym）：觀眾只收不送、被請出不重連、兩種場地各 3 個位子、看得到的介面
@@ -178,6 +178,10 @@ const root = path.resolve(__dirname, '..');
       r = await run([], 'start'); assert.equal(r.err, '房間裡還沒有球員'); r = await run(['b1'], 'start'); assert.equal(r.err, ''); assert.ok(r.rk.go);
       assert.match(sv, /rk\?\.cup\?\.hosted && !rk\.started && !rk\.go && cupPresence\(name\)\?\.side\.some/); }
     { // 12-25 網頁沒重新整理就連回來（切去別的 App、斷網）：舊的那場還開著 → 收到當下就停掉、鈕和等待的字重來；伺服器接著送的「主辦按過了」照樣算
+      { // 12-26 主辦在觀眾席：還沒開打有鈕 → 開打收掉 → 打完不再出來；伺服器說要重新開才再出來
+        const src = cw.match(/let played = false;\r?\n[^\n]*CW\.goT = setInterval[^\n]*/)[0], VM = { on: false }, NET = {}, out = []; let tick;
+        new Function('cupCanRun', 'URLSearchParams', 'location', 'CW', 'setInterval', 'VM', 'NET', 'cupGoBtn', src)(() => true, URLSearchParams, { search: '?cup=7' }, {}, (f) => { tick = f; }, VM, NET, (on) => out.push(on));
+        tick(); VM.on = true; tick(); VM.on = false; tick(); NET.cupFresh = 1; tick(); tick(); assert.deepEqual(out, [true, false, false, true, true]); assert.equal(NET.cupFresh, 0); VM.on = true; tick(); assert.equal(out.at(-1), false); }
       const i = go.indexOf('function cupGoMsg'), mk = (on) => { const s = { stop: 0 }, NET = { cupGo: 1, cupWaitTxt: '舊的', srvStalled: true }, CUPGO = { done: true, ff: '舊', sent: 9 }, VM = { on };
         const f = new Function('NET', 'CUPGO', 'VM', 'vmStop', 'toast', 'cupGoBtn', 'cupGoText', 'netStatus', go.slice(i, go.indexOf('\n}', i) + 2) + 'return cupGoMsg;')(NET, CUPGO, VM, (q) => { s.stop += q === true; VM.on = false; }, () => {}, () => {}, () => {}, () => {}); return { s, NET, CUPGO, VM, f }; };
       let m = mk(true); m.f({ fresh: 1 }); assert.equal(m.s.stop, 1, '舊的那場停掉'); assert.deepEqual([m.VM.on, m.NET.cupFresh, m.NET.cupGo, m.NET.cupWaitTxt, m.NET.srvStalled, m.CUPGO.done, m.CUPGO.ff], [false, 1, 0, '', false, false, '']);
