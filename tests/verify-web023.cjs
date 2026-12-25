@@ -42,6 +42,13 @@ ctx.BALL_OPEN = { on: false };   /* 室內；沙灘的落地在 verify-beach-san
   assert(/if \(!VM\.host\) sqFromMotion\(a, x, z, a\.y, dt\)/.test(gym), '加入者看到的 AI 要接上腳步聲');
 }
 
+/* 12-25 使用者「所有地圖的腳步聲都要調小聲一點」：踩地和球鞋聲六成，其他聲音不變 */
+{
+  const got = {}, c2 = vm.createContext({ Math, SFX: { recLoading: true }, mapSandSfx: (ac, k, q, v) => { got[k] = v; return true; } }); vm.runInContext(source('sfxPlay'), c2);
+  for (const k of ['step', 'squeak', 'land', 'floor', 'slide', 'spike']) c2.sfxPlay({}, k, 1, 1, 0);
+  assert.deepEqual(got, { step: 0.6, squeak: 0.6, land: 1, floor: 1, slide: 1, spike: 1 }, '只有腳步聲變小');
+}
+
 /* 2. 落點提示：用校正完成後的位置預測 */
 {
   const b = { m: { position: new V3(1, 2, 3) }, err: new V3(0.5, 0, -1) };

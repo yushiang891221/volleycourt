@@ -768,6 +768,7 @@ function sfxMix(ac, M, o) {
   return true;
 }
 function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
+  if (kind === 'step' || kind === 'squeak') vol *= 0.6;   /* 12-25 使用者「所有地圖的腳步聲都要調小聲一點」：踩沙、踩雪、踩水、球鞋唧聲都從這裡出去，一起變六成 */
   if (!SFX.recLoading) sfxLoad();
   if (typeof SMASH !== 'undefined' && (kind === 'spike' || kind === 'floor')) {   /* 重扣、重扣砸地（只有「特效 新」）：原本的聲音底下多疊一層放慢的落地錄音，又沉又厚 */
     const fs = kind === 'spike' ? SMASH.snd : Math.max(0, ...balls.map((b) => (b.smash && b.smash.mine ? b.smash.S : 0))); if (kind === 'spike') SMASH.snd = 0;
