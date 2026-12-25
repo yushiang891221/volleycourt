@@ -3540,4 +3540,9 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "請先登入":"Log in first",
 "藍鏡面墨鏡":"Blue mirror shades",
 "櫻花粉球鞋":"Cherry pink shoes",
-"夜光球鞋":"Glow shoes"});
+"夜光球鞋":"Glow shoes",
+"臉旁挑染":"Face-frame dye",
+"瀏海換色":"Bangs dye",
+"內層染":"Inner dye",
+"換這款髮型才看得到":"Needs this hairstyle to show",
+"選顏色":"Pick a color"});
