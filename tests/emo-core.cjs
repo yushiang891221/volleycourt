@@ -18,7 +18,7 @@ module.exports = async () => {
     const V = g.VM, peers = g.NET.peers, w = g.walk, sd = Math.sign(g.vmL(...g.vmW(1, 0))[0]);
     if (!match) V.on = false;
     // 旁邊那個人（不在比賽裡＝誰都能打）；face＝他面向哪裡（球場座標）
-    const put = (x, z, px, pz, fx = 0, fz = 1) => { [w.x, w.z] = g.vmW(x, z); const [a, b] = g.vmW(px, pz), [p, q] = g.vmW(px + fx, pz + fz), o = new THREE.Group(); o.position.set(a, 0, b); o.rotation.y = Math.atan2(p - a, q - b); peers.set('p', { id: 'p', x: a, z: b, n: 'p', av: { g: o } }); };
+    const put = (x, z, px, pz, fx = 0, fz = 1) => { [w.x, w.z] = g.vmW(x, z); const [a, b] = g.vmW(px, pz), [p, q] = g.vmW(px + fx, pz + fz), o = new THREE.Group(); o.position.set(a, 0, b); o.rotation.y = Math.atan2(p - a, q - b); peers.set('p', { id: 'p', x: a, z: b, n: 'p', av: { g: o } }); w.yaw = Math.atan2(-(a - w.x), -(b - w.z)); w.pitch = 0; };   // 預設瞄準他
     const said = [], x = { ...g, THREE, Math, Map, Object, walk: w, VM: V, NET: g.NET, EMO: g.EMO, performance: { now: () => G.clock }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), toast: (t) => said.push(t), camera: new THREE.PerspectiveCamera(), emoAvOf: (id) => (id === 'p' ? peers.get('p').av : null), sfx() {}, vbBurst() {}, coarse: () => false, navigator: {}, tpActive: () => true, reduceMotion: true, MFX: { on: false }, fxFade() {}, document: { createElement: () => ({ style: {} }), body: { appendChild() {} } }, hands: {}, pose: '' };
     vm.createContext(x); vm.runInContext(bonk + '\nthis.BONK = BONK;', x);
     return Object.assign(G, { g, V, w, put, x, said, sd, at: () => g.vmL(w.x, w.z) });
