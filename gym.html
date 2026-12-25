@@ -12211,7 +12211,7 @@ async function netJoin(room) {
     return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
   tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
-  tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else netPeer(id, d); renderMpList(); });
+  tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); renderMpList(); });
   let others;
   try { others = (await tx.members()).filter((m) => m.id !== NET.me); } catch (e) { tx.close(); NET.on = false; NET.tx = null; netStatus('進不了房間，請稍後再試', 'warn'); return; }
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
@@ -13294,6 +13294,8 @@ function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTag
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
 function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
+// 12-25 使用者「我打他會跑出影分身」：隊友切走、由電腦代打時，他的網頁常常還開著、照樣送位置 → 以前會把他本人再加回場上（同一個人變兩個，站在原地）。代打中不收他的位置，換回來（unsub）才收
+const netSubbed = (id) => VM.on && VM.ai.has(id);
 function netPeer(id, d) {
   let p2 = NET.peers.get(id);
   if (!p2) {
@@ -13596,6 +13598,7 @@ function langziReceive(d, from) {
   b.kickSource = d.source; b.m.position.set(...d.p); langziLaunch(b, d.v); b.kickId = d.kid;
 }
 function emoKeyReceive(d) {
+  if (netSubbed(d.id)) return;
   if (![d.x, d.z, d.yaw].every(Number.isFinite) || ![-1, 1].includes(d.dir) || emoKeyBlocked(d.id)) return;
   const peer = NET.peers.get(d.id) || netPeer(d.id, {});
   if (!peer.last) { peer.last = { t: performance.now(), x: d.x, z: d.z, yaw: d.yaw, y: 0, vx: 0, vz: 0 }; peer.buf = [peer.last]; }
@@ -14347,6 +14350,7 @@ function netOnMessage(t, d, from) {
       return;
     }
     if (from === 'srv') return;   /* 伺服器不是球員：其他時候送來的狀態不要當成一個人（以前會多一個看不到的「伺服器裁判」，斷糧也被它灌高） */
+    if (netSubbed(from)) return;
     const p2 = NET.peers.get(from) || netPeer(from, { n: d.n, c: d.c });
     // 位置與朝向依個別真人時間軸播放，動作保留最新狀態。
     if (!netPeerSnapshot(p2, d, performance.now())) return;
@@ -18230,7 +18234,7 @@ const vcMyTeam = () => { const T = vcTeams(); return !T ? -1 : T[0].includes(NET
 function vcCan() { return !LOBBY_MODE && !GUEST && !CUP_WATCH && typeof RTCPeerConnection === 'function' && vcLink() && vcMyTeam() >= 0; }
 function vcMates() {
   const t = vcMyTeam(); if (t < 0 || !VC.info) return [];
-  return vcTeams()[t].filter((id) => id !== NET.me && NET.peers.has(id) && (!VC.info.mates || VC.info.mates.has(id)));
+  return vcTeams()[t].filter((id) => id !== NET.me && (NET.peers.has(id) || (netSubbed(id) && !/^ai/.test(id))) &&   /* 代打中的隊友人還在，照樣能講話 */ (!VC.info.mates || VC.info.mates.has(id)));
 }
 const vcName = (id) => (VM.names && VM.names[id]) || (NET.peers.get(id) || {}).n || '隊友';
 function vcSend(id, s) { if (NET.on && NET.tx) NET.tx.publish('vc', { to: id, s }); }
@@ -28457,7 +28461,7 @@ async function guestRoomJoin() {   // 回 true＝伺服器開賽了
     NET.me = G.me; NET.name = String(G.plan.names?.[G.me] || '訪客');
     const tx = NET.tx = await cfTransport(G.room, G.me, base); NET.room = G.room; NET.on = true; NET.peers.clear();
     tx.subscribe((t, d, f) => { if (t === 'guest-solo') { if (f === SRV_ID) GUEST_ROOM.done?.(false); } else if (t !== 'chat' && t !== 'room-settings') { if (t === 'vm' && d.e === 'start') d.c = c.id; netOnMessage(t, d, f); } });   // 伺服器不知道這一頁給球場的編號
-    tx.onPresence((a, id, d) => { if (id === NET.me) return; if (a === 'leave') netDropPeer(id); else netPeer(id, d); });
+    tx.onPresence((a, id, d) => { if (id === NET.me) return; if (a === 'leave') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); });
     for (const m of await tx.members()) if (m.id !== NET.me) netPeer(m.id, m);
     rankedPlacedOnCourt = false; rankedPlaceOnCourt(c, { picks: G.plan.picks, count: G.plan.count });
     await tx.enter({ dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });
@@ -30146,7 +30150,7 @@ if (LOBBY_MODE) {
   function lobbyJoin() {
     NET.me = me; NET.name = [...(VBSettings.values.nickname || '球友')].slice(0, 12).join(''); NET.color = colorOf(me);
     NET.tx = tx; NET.room = 'lobby'; NET.on = true; NET.peers.clear(); NET.forceSt = true;
-    if (!subs.length) { tx.subscribe(netOnMessage); tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave') netDropPeer(id); else netPeer(id, d); renderMpList(); }); }
+    if (!subs.length) { tx.subscribe(netOnMessage); tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); renderMpList(); }); }
     for (const m of others) netPeer(m.id, m);
   }
   function lobbyLeave() {

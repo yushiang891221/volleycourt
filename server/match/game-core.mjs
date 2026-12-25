@@ -1147,6 +1147,7 @@ export function createGameCore(S = {}) {
   function peerTagsAll(...a) { return S.peerTagsAll ? S.peerTagsAll(...a) : undefined; }
   function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
   function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
+  const netSubbed = (id) => VM.on && VM.ai.has(id);
   function netPeer(id, d) {
     let p2 = NET.peers.get(id);
     if (!p2) {
@@ -1763,6 +1764,7 @@ export function createGameCore(S = {}) {
         return;
       }
       if (from === 'srv') return;   /* 伺服器不是球員：其他時候送來的狀態不要當成一個人（以前會多一個看不到的「伺服器裁判」，斷糧也被它灌高） */
+      if (netSubbed(from)) return;
       const p2 = NET.peers.get(from) || netPeer(from, { n: d.n, c: d.c });
       // 位置與朝向依個別真人時間軸播放，動作保留最新狀態。
       if (!netPeerSnapshot(p2, d, performance.now())) return;
