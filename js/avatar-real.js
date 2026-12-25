@@ -2487,22 +2487,26 @@ function recvCenter(av, R) {
 // 12-26 接球：人去就球。av._rcv＝{ p 會碰到球的那一點, t 再幾秒碰到, on, fp 第一人稱 }（07-net.js realRecvAim）
 //   碰球前約 0.3 秒：近的那隻腳踏出去、身體沉下去、上身轉向球，讓球剛好落在前臂中段；碰到之後腿把身體往上送一下，再收腳站回來
 //   前臂上下的角度交給 bumpOnBall（只轉手臂，剩一點點）。第一人稱身體少動（鏡頭跟著頭，會晃），多用轉肩。只動畫面
-const RCV = { lead: 0.32, back: 0.42, side: 0.45, fore: 0.42, rear: 0.25, down: 0.34, up: 0.09, yaw: 0.5, mid: 0.62 };
+const RCV = { lead: 0.32, back: 0.42, side: 0.45, fore: 0.42, rear: 0.4, down: 0.34, up: 0.09, yaw: 0.5, turn: 1.7, mid: 0.62 };
 export const RCV_ON = { v: true };
 const ease01 = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+const rcvTurn = (a) => Math.sign(a) * Math.max(0, Math.abs(a) - RCV.yaw);   // 超過上身能轉的部分＝整個人（連腳）一起轉
 function recvReach(av, R, dt, ds) {
   const A = av._rcv, B = R.B, S = R.rcv || (R.rcv = { k: 0, on: false, u0: 0, t0: RCV.lead, x: V(0, 0, 0), a: 0, ft: 'l', rel: 1, x0: V(0, 0, 0), a0: 0 });
   if (!RCV_ON.v || !B.hand_l || !B.spine_01 || av._fa > 0.05) { S.x.set(0, 0, 0); S.a = 0; S.on = false; S.rel = 1; return; }
   const g = V(0, 0, 0).setFromMatrixPosition(av.g.matrixWorld), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), UP = V(0, 1, 0);
   let up = 0, foot = 0;   // 腳抬起來的高度
-  if (A && A.on && av._tk === 'bump') {
+  if (A && A.on && (av._tk === 'bump' || !av._tk)) {
     const pel = wpos(B.pelvis), S0 = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), P = A.p;
     const s = (wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + RCV.mid * wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l))) * 0.97, r = (av._bballR || 0.118) + BUMP_ARM_R, rho = Math.hypot(s, r);
-    const d = P.clone().sub(pel), lat = Math.atan2(d.dot(L), Math.max(0.25, d.dot(F))), a = Math.max(-RCV.yaw, Math.min(RCV.yaw, lat * (A.fp ? 1 : 0.6)));   // 轉身：先把胸口帶向球
+    const d = P.clone().sub(pel), lat = Math.atan2(d.dot(L), A.fp ? Math.max(0.25, d.dot(F)) : d.dot(F));
+    let a = Math.max(-RCV.yaw, Math.min(RCV.yaw, lat * (A.fp ? 1 : 0.6)));   // 轉身：先把胸口帶向球
+    if (!A.fp && Math.abs(lat) > 0.85) { const sg = Math.abs(lat) > 1.9 && S.on && S.sg ? S.sg : Math.sign(lat); S.sg = sg; a = sg * Math.min(RCV.turn, RCV.yaw + (sg === Math.sign(lat) ? Math.abs(lat) - 0.85 : Math.PI)); }   // 球落到側後方（從頭上飛過去、擦手變向）：整個人轉過去接
     const F1 = F.clone().applyAxisAngle(UP, a), Sh = S0.clone().sub(pel).applyAxisAngle(UP, a).add(pel), q = P.clone().sub(Sh);
     const y = Math.max(-RCV.down * ds * (A.fp ? 0.6 : 1), Math.min(RCV.up * ds, q.y - rho * Math.max(-0.76, Math.min(-0.2, q.y / rho))));   // 肩膀要沉（升）多少
     const D = q.addScaledVector(F1, -Math.sqrt(Math.max(0.03, rho * rho - (q.y - y) ** 2)));   // 球落在前臂中段時肩膀要在哪（高度補不完就用遠近補）
-    const lim = A.fp ? 0.3 : 1, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), x = cl(D.dot(L), -RCV.side * lim, RCV.side * lim), z = cl(D.dot(F), -RCV.rear * lim, RCV.fore * lim), h = Math.hypot(x, z);
+    const lim = A.fp ? 0.3 : 1, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), e = rcvTurn(a), Fe = F.clone().applyAxisAngle(UP, e), Le = L.clone().applyAxisAngle(UP, e);
+    const W = Le.clone().multiplyScalar(cl(D.dot(Le), -RCV.side * lim, RCV.side * lim)).addScaledVector(Fe, cl(D.dot(Fe), -RCV.rear * lim, RCV.fore * lim)), x = W.dot(L), z = W.dot(F), h = Math.hypot(x, z);
     if (!S.on) { S.on = true; S.t0 = Math.max(0.06, Math.min(RCV.lead, A.t)); S.x0.copy(S.x); S.a0 = S.a; S.hit = false;
       S.ft = Math.abs(x) > 0.08 ? (x > 0 ? 'l' : 'r') : (wpos(B.foot_l).sub(wpos(B.foot_r)).dot(F) * (z >= 0 ? 1 : -1) >= 0 ? 'l' : 'r'); }   // 往哪邊就用哪隻腳跨；正前方用已經在前面的那隻
     const u = Math.max(0, Math.min(1, 1 - A.t / S.t0)), k = ease01(u) * Math.min(1, S.t0 / 0.12 + 0.2);   // 按得很晚：來不及走那麼遠，少動一點，不要一格衝過去
@@ -2510,20 +2514,23 @@ function recvReach(av, R, dt, ds) {
     foot = Math.sin(Math.PI * Math.min(1, u / 0.85)) * Math.min(1, h / 0.15) * 0.07 * ds; up = -0.04 * ds * Math.sin(Math.PI * u);   // 碰球前先沉一下
     S.rx = S.x.clone(); S.ra = S.a; S.ld = ease01(u / 0.85);
   } else {
-    S.on = false; if (S.rel >= 1 || !S.rx) { S.x.set(0, 0, 0); S.a = 0; return; }
+    S.on = false; if ((S.rel >= 1 || !S.rx) && Math.abs(S.ap || 0) < 0.02) { S.x.set(0, 0, 0); S.a = S.ap = 0; return; }
+    if (!S.rx) { S.rx = V(0, 0, 0); S.ra = 0; }
     S.rel = Math.min(1, S.rel + dt / RCV.back); const k = 1 - ease01(S.rel); S.x.copy(S.rx).multiplyScalar(k); S.a = S.ra * k; S.ld = 1;
     foot = Math.sin(Math.PI * S.rel) * Math.min(1, Math.hypot(S.rx.x, S.rx.z) / 0.15) * 0.05 * ds; up = 0.045 * ds * Math.sin(Math.PI * Math.min(1, S.rel / 0.6));   // 碰到後腿往上送
   }
+  { const m = 9 * Math.max(dt, 0.008), p = S.ap || 0; S.a = S.ap = p + Math.max(-m, Math.min(m, S.a - p)); }   // 轉身有上限（每秒約 1.4 圈）：猜的位置變來變去時不會一格甩過去
   const v = R.step && R.step.v ? Math.hypot(R.step.v.x, R.step.v.z) : 0, mv = Math.max(0, Math.min(1, (v - 0.8) / 0.8));   // 正在跑：兩腳本來就在跨，跟著身體一起過去
   const H = L.clone().multiplyScalar(S.x.x).addScaledVector(F, S.x.z), hl = H.length(), M = H.clone(); M.y = S.x.y + up * (A && A.fp ? 0.4 : 1) - 0.05 * hl * (1 - mv);
   if (M.lengthSq() < 1e-6 && Math.abs(S.a) < 1e-3) return;
   const ft = ['l', 'r'].map((x) => [wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), wpos(B['calf_' + x])]);
-  rotWorld(B.pelvis, UP, S.a * 0.45); R.root.updateMatrixWorld(true);
+  const e = rcvTurn(S.a), a1 = S.a - e; if (e) { const c = wpos(B.pelvis); for (const f of ft) { f[0].sub(c).applyAxisAngle(UP, e).add(c); f[2].sub(c).applyAxisAngle(UP, e).add(c); f[1].premultiply(new THREE.Quaternion().setFromAxisAngle(UP, e)); } }
+  rotWorld(B.pelvis, UP, a1 * 0.45 + e); R.root.updateMatrixWorld(true);
   R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(new THREE.Vector3()).add(M))); R.root.updateMatrixWorld(true);
-  for (const n of ['spine_01', 'spine_02', 'spine_03']) rotWorld(B[n], UP, S.a * 0.55 / 3);
-  if (B.neck_01) rotWorld(B.neck_01, UP, -S.a * (A && A.fp ? 1 : 0.35));
-  ['l', 'r'].forEach((x, i) => { const T = ft[i][0], q = ft[i][1], st = x === S.ft; T.addScaledVector(H, st ? 1.15 - 0.15 * mv : mv); if (st) { T.y += foot; q.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, S.a * 0.8)); }
-    ikLeg(B, x, T, ft[i][2].addScaledVector(H, st ? 1 : 0.5).addScaledVector(F, 0.3)); setWorldQ(B['foot_' + x], q); });
+  for (const n of ['spine_01', 'spine_02', 'spine_03']) rotWorld(B[n], UP, a1 * 0.55 / 3);
+  if (B.neck_01) rotWorld(B.neck_01, UP, -a1 * (A && A.fp ? 1 : 0.35));
+  ['l', 'r'].forEach((x, i) => { const T = ft[i][0], q = ft[i][1], st = x === S.ft; T.addScaledVector(H, st ? 1.15 - 0.15 * mv : mv); if (st) { T.y += foot; q.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, a1 * 0.8)); }
+    ikLeg(B, x, T, ft[i][2].addScaledVector(H, st ? 1 : 0.5).addScaledVector(F.clone().applyAxisAngle(UP, e), 0.3)); setWorldQ(B['foot_' + x], q); });
   R.root.updateMatrixWorld(true);
 }
 function bumpOnBall(av, R, dt) {
@@ -2539,7 +2546,9 @@ function bumpOnBall(av, R, dt) {
   const E = wpos(B.lowerarm_l).add(wpos(B.lowerarm_r)).multiplyScalar(0.5), H = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5);
   const b1 = H.clone().sub(S); b1.addScaledVector(axis, -b1.dot(axis)); if (b1.lengthSq() < 1e-6) return; b1.normalize(); const b2 = new THREE.Vector3().crossVectors(axis, b1);
   const to2 = (v) => { const d = v.clone().sub(S); return [d.dot(b1), d.dot(b2)]; }, E2 = to2(E), H2 = to2(H), P2 = to2(bb);
-  const r = Math.hypot(P2[0], P2[1]); if (r < 0.05 || P2[0] < 0) return;
+  const r = Math.hypot(P2[0], P2[1]); if (r < 0.05) return;
+  const up1 = !av._db && av._rcv && av._rcv.on && P2[0] < 0 && bb.clone().sub(S).dot(V(0, 0, 0).crossVectors(axis, V(0, 1, 0))) > 0.08;   // 手還垂著、球在身體前面偏高（超過手臂上方 90 度）：照樣抬上去接（以前直接放棄，手就一直垂著）
+  if (P2[0] < 0 && !up1) return;
   R.bbUp = R.bbPrevR != null && bb.y > R.bbPrevR + 0.002 ? (R.bbUp || 0) + 1 : 0; R.bbPrevR = bb.y; const leaving = R.bbUp >= 2;   // 碰到那一格還貼著，往上飛第二格才放   // 墊出去的球是往上飛（來球都是往下掉）
   if (leaving) { if (R.bbK) hold(); return; }
   const k = bw * Math.max(0, Math.min(1, (0.95 - r) / 0.15)); R.bbK = 0; if (k < 0.01) return;
@@ -2550,7 +2559,7 @@ function bumpOnBall(av, R, dt) {
   const ua = Math.atan2(uy, ux), along = (t) => r * Math.cos(al - ua - t);   // 轉完之後球在手臂方向上的位置（正的＝在手那一側）
   const t1 = wrap(al - be - ac), t2 = wrap(al - be + ac), ok1 = along(t1) > 0, ok2 = along(t2) > 0;
   const th = ok1 && ok2 ? (Math.abs(t1) < Math.abs(t2) ? t1 : t2) : ok1 ? t1 : ok2 ? t2 : null; if (th == null) return;   // 只要球在前臂外側那一解（另一解是手臂往身體倒、球貼在手臂前面）
-  let ang = Math.max(-1.5, Math.min(1.5, th)) * k;
+  const am = up1 ? 2.3 : 1.5; let ang = Math.max(-am, Math.min(am, th)) * k;
   if (!av._db) {   // 12-26 手臂不會一格甩過去（最快每秒約 9 公尺）：球突然變向（擦手、攔回來）、碰完球底下的骨架手臂一下子放掉時都會
     const u0 = V(0, 1, 0).addScaledVector(axis, -axis.y).normalize(), base = Math.atan2(V(0, 0, 0).crossVectors(u0, b1).dot(axis), u0.dot(b1)), m = 18 * Math.max(dt, 0.008), p = R.bbA == null ? base : R.bbA;
     ang = wrap(Math.max(-m, Math.min(m, wrap(base + ang - p))) + p - base); R.bbA = base + ang; }
