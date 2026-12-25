@@ -27,7 +27,7 @@ const root = path.resolve(__dirname, '..'), read = (p) => fs.readFileSync(path.j
 
   const src = read('src/gym/game/07-z-fun-mode.js'), a = src.indexOf('function funVeil(p)'), cut = src.slice(a); assert(a > 0);
   const at = (x) => ({ position: { x, y: 2, z: 0 } }), mk = () => ({ userData: { xray: { visible: true } } });
-  const c = vm.createContext({ Math, VM: { c: {} }, FUN: { mode: 'none' }, IT2: { smoke: null }, camera: at(5), toLocalOf: (_, x, z) => [x, z], balls: [], TRAIL: { list: [] }, vbTrailStep() { for (const b of c.balls) b.m.userData.xrayBall.visible = true; } });
+  const c = vm.createContext({ Math, VM: { c: {} }, FUN: { mode: 'none' }, IT2: { smoke: null }, camera: at(5), toLocalOf: (_, x, z) => [x, z], balls: [], TRAIL: { list: [] }, vbTrailStep() { for (const b of c.balls) b.m.userData.xrayBall.visible = true; }, rpTrail() {}, RP: { trails: new Map() }, vbDirect: () => true, DARK: { k: 0.017 } });
   vm.runInContext(cut, c);
   const look = (mode, x, smoke = null, cam = 5) => { const m = { ...at(x), userData: { xrayBall: { visible: true } } }, b = { m }, T = { b, glow: mk(), core: mk(), halo: mk() }; Object.assign(c, { balls: [b], camera: at(cam) }); c.FUN.mode = mode; c.IT2.smoke = smoke; c.TRAIL.list = [T]; c.vbTrailStep(0.016); return [m.userData.xrayBall.visible, T.halo.userData.xray.visible, T.glow.userData.xray.visible, T.core.userData.xray.visible].map(Number).join(''); };
   assert.equal(look('none', -3), '1111', '一般模式照樣透過網子看得到'); assert.equal(look('dark', -3), '1111', '關燈照樣');

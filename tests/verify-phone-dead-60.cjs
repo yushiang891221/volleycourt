@@ -1,5 +1,5 @@
 'use strict';
-// 12-23 使用者「死球也是遊戲的一環」：手機死球、等發球、拋球跟比賽中一樣每秒 60 張；「重播也改成 60 張」：得分重播也 60（錄成影片時 30）；暫停、結算、大廳照舊 30。
+// 12-23 使用者「死球也是遊戲的一環」：手機死球、等發球、拋球跟比賽中一樣每秒 60 張；「重播也改成 60 張」：得分重播也 60（12-25 起錄成影片時也 60）；暫停、結算、大廳照舊 30。
 //   把 14-loop.js 的節奏那行、phoneCalm，和 02-render-setup.js 的 watchPerf 原樣抽出來，用假時鐘跑（不開瀏覽器，1 秒內跑完）
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const DIR = process.env.GYM_SRC || path.join(__dirname, '..', 'src/gym/game');   // GYM_SRC：拿別的版本來比（確認這支真的會抓到）
@@ -24,7 +24,7 @@ const cases = [
   ['自己發球、還沒吹哨', { VM: { phase: 'serve', whT: 1e9 }, vmServer: () => 'me' }, 60],
   ['比賽結算', { VM: { phase: 'over' } }, 30], ['暫停（開選單）', { VM: { phase: 'dead' }, walk: { paused: true } }, 30], ['得分重播', { VM: { phase: 'dead' }, walk: { paused: true }, RP: { on: true } }, 60], ['最後一分的重播', { VM: { phase: 'over' }, walk: { paused: true }, RP: { on: true } }, 60],
   ['錄過影片之後再看重播', { walk: { paused: true }, RP: { on: true, recorder: { state: 'inactive' } } }, 60],
-  ['做精華影片（錄影中）', { VM: { phase: 'over' }, walk: { paused: true }, RP: { on: true, recorder: { state: 'recording' } } }, 30], ['重播中打開設定', { walk: { paused: true }, RP: { on: true }, VBSettings: { isOpen: true } }, 30], ['大廳', { LOBBY_MODE: true }, 30],
+  ['做精華影片（錄影中）', { VM: { phase: 'over' }, walk: { paused: true }, RP: { on: true, recorder: { state: 'recording' } } }, 60], ['重播中打開設定', { walk: { paused: true }, RP: { on: true }, VBSettings: { isOpen: true } }, 30], ['大廳', { LOBBY_MODE: true }, 30],
 ];
 for (const [name, o, want] of cases) for (const hz of [60, 120]) { const f = fps(o, hz); ok(Math.abs(f - want) <= 2, `${name}（${hz} Hz 螢幕）每秒 ${f} 張，要 ${want}`); }
 // 二、自動降畫質：dts 依序餵給 watchPerf，回最後降到第幾階
@@ -38,4 +38,4 @@ for (const p of ['dead', 'serve']) {
 ok(lite('rally', 20, (i) => (i % 12 === 5 ? 0.12 : N)) >= 1, '來回中一直頓，照舊會降');
 ok(lite('over', 20, () => 0.0333) === 0, '結算本來就 30 張，不算變慢');
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); }
-console.log('PASS 手機死球、等發球、拋球、得分重播 60 張；選單、結算、錄影 30 張；載東西頓一下不會降畫質');
+console.log('PASS 手機死球、等發球、拋球、得分重播、錄影片 60 張；選單、結算 30 張；載東西頓一下不會降畫質');
