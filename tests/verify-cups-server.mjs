@@ -188,7 +188,7 @@ assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], 
     const f = S.calls.find(([fn]) => fn === 'cup_finish')?.[1].p_bracket.rounds[0][0];
     const absentTeam = aT === 0 ? bT : aT;   // 隊伍 1（B）不在
     assert.ok(f && f.ff === 1 && f.w === 0 && absentTeam === 1, '沒進場的隊棄賽、另一隊晉級');
-    assert.equal(closed[0][0], code); assert.match(closed[0][1], /B 隊沒有進場，棄賽/); }
+    assert.equal(closed[0][0], code); assert.match(closed[0][1], /B 隊沒有進場，棄賽/); assert.match(closed[0][1], /獲勝$/, '決賽、季軍戰棄賽寫獲勝，不寫晉級'); }
   { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 0]] }));   // 12-21 主辦按了「不等了」（roomGo）：不用等滿 10 分鐘就判
     let go = false; S.deps.roomGo = () => go;
     clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
@@ -494,9 +494,9 @@ for (const first of ['決賽', '季軍戰']) {   // 12-25 使用者「季軍戰�
 { // 還沒貼 081：清單沒有新欄位 → 跟以前一樣（單淘汰、休息 1 分鐘、等 10 分鐘、不會把不在清單上的當取消）
   const S = await begin(4, { rest_min: undefined, host: undefined }); assert.equal(S.rooms.values().next().value.m.wait, 10 * MIN); for (const x of playing(S)) await win(S, x); clock += 61e3; await S.cups.tick(true); assert.equal(playing(S).length, 1); assert.equal(RU.podiumOf(S.cups.bracketOf(7)).length, 0);
 }
-{ // 預估時間：8 隊單淘汰三局兩勝約 1 個半小時；同時一場就要接近 4 小時；改天的照改天算
+{ // 預估時間：8 隊單淘汰三局兩勝約 2 小時多（12-25 真人盃賽實際一場 31～53 分鐘）；同時一場就要將近 5 小時；改天的照改天算
   const c = { starts_at: new Date(T0).toISOString(), score_to: 25, best_of: 3, rest_min: 5, format: 'ko' }, h = (x) => (x.end - T0) / 36e5;
   const a = RU.estimate(c, 8), b = RU.estimate({ ...c, courts: 1 }, 8), d = RU.estimate({ ...c, plan: { k0: new Date(T0 + 24 * 36e5).toISOString() } }, 8);
-  assert.equal(a.games, 7); assert.ok(h(a) > 1.4 && h(a) < 2, String(h(a))); assert.ok(h(b) > 3.3 && h(b) < 4.5, String(h(b))); assert.ok(h(d) > 24 && h(d) < 25);
+  assert.equal(a.games, 7); assert.ok(h(a) > 2 && h(a) < 2.5, String(h(a))); assert.ok(h(b) > 4.4 && h(b) < 5.4, String(h(b))); assert.ok(h(d) > 24 && h(d) < 25);
 }
 console.log('PASS 盃賽各種賽制：2～16 隊單淘汰／循環／分組＋淘汰／季軍戰都打得完；休息、改天、提醒、同時場數、暫停、重打、改判、退賽、取消、預估時間');
