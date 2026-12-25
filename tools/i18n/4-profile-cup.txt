@@ -531,7 +531,6 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 發起 | Create | 開催する
 發起（付 {n} 金幣） | Create ({0} coins) | 開催する（{0}コイン）
 例：週末友誼盃 | e.g. Weekend Cup | 例：週末カップ
-比賽說明（選填），例：慶祝球隊成立一週年，新手也歡迎一起來打 | About (optional), e.g. Our team turns one. Beginners welcome | 説明（任意）例：チーム1周年記念。初心者も大歓迎
 不填＝名稱＋冠軍 | Blank = cup name + Champion | 空欄＝大会名＋優勝
 比賽名稱 | Cup name | 大会名
 開賽時間 | Start time | 開始時間
@@ -646,6 +645,7 @@ Lv{n} 以下 | Up to Lv{0} | Lv{0}以下
 已打完 | Finished matches | 終了した試合
 回到時間表 | Back to times | 時間表へ
 時間表 | Times | 時間表
+等上一輪 | TBD | 未定
 各組前兩名 | Top 2 of each group | 各グループ上位2
 {}贏的兩隊 | {0*} winners | {0*}の勝者
 {}輸的兩隊 | {0*} losers | {0*}の敗者

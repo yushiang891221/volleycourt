@@ -64,7 +64,7 @@ function roomReady() {
 }
 // 12-17 使用者「不用走上場就可以準備」：拿掉「先走到球場上」（12-15 加的 rf-away）；房間的球場＝館裡第一面排球場
 function roomMainCourt() { const c = state.items.find(i => CAT[i.type].court === 'vb' && i.mode !== 'lines'); return c ? c.id : null; }
-function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人準備'); }
+function roomStart() { if (!ROOM?.begin()) toast(document.querySelector('#room-flow.rf-maint #room-flow-note')?.textContent || '由房主開始；至少一人準備'); }
 function roomRulesChanged(rules) {
   VB.ts = 0.7; renderRoomRules();   /* 12-16 全部模式統一 70%（12-16 晚使用者「固定都70%就好」）（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
@@ -857,7 +857,8 @@ window.renderRankedLoadingCharacters = () => {
 };
 addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoadingCharacters(); });
 // 新角色不要伸進排球網（只動畫面）：每面排球場的網子（場地中線、左右各 5.5 m、上緣 2.43 m）
-setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
+let NET_SEG = null, NET_SEG_F = -1;   // 同一張畫面每個人都問兩次、答案一樣：一張只算一次（12-25 省計算）
+setRealObstacles(() => { if (!NET_SEG || NET_SEG_F !== frameNo) { NET_SEG_F = frameNo; NET_SEG = state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []; } return NET_SEG; });
 // 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
 const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
 // 12-10 使用者「電腦也要用正確部位碰球」：電腦接球、攔網、舉球常在球離身體 0.9～1.1 m 時碰（判定照舊），手臂搆不到 →
@@ -939,6 +940,25 @@ function realBumpSlide(av, p) {
 //   手機已經因為卡降過畫質（gameLite ≥ 1），中距離（8 m 以上）也隔一格
 const RS_BP = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];   // 球的位置（realSync 每格算一次，球附近的人不降級）
 const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16, rsSlowPc = false;
+// 12-25 使用者「繼續把安卓 6 對 6 拉到 50 張」「先上測試站看」：遠處的人隔格算以前只在每秒 40 張以上才開（怕一頓一頓），最卡的手機反而省不到 → 放寬到每秒 20 張；
+//   不到 50 張時沒算的那格不再停在舊動作：算好的那格先畫「上一次跟這次的中間」，下一格才畫到位 → 手腳照樣每格都在動（只晚半步，約一格），踩地的腳也不會一格滑一格停
+const RSH = { ms: 50, mid: 20 };   // 平均一格不到 ms 毫秒才隔格；超過 mid 毫秒才補中間
+function rsPut(R, P, Q) {   // 骨頭擺成 P（有給 Q＝擺成 P、Q 正中間）
+  const b = R.skel.bones, n = b.length, o = R.root;
+  for (let i = 0; i <= n; i++) {
+    const j = i * 4, q = i < n ? b[i].quaternion : o.quaternion; if (!Q) { q.set(P[j], P[j + 1], P[j + 2], P[j + 3]); continue; }
+    const g = P[j] * Q[j] + P[j + 1] * Q[j + 1] + P[j + 2] * Q[j + 2] + P[j + 3] * Q[j + 3] < 0 ? -1 : 1, x = P[j] * g + Q[j], y = P[j + 1] * g + Q[j + 1], z = P[j + 2] * g + Q[j + 2], w = P[j + 3] * g + Q[j + 3], l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1);
+    q.set(x * l, y * l, z * l, w * l);
+  }
+  const k = n * 4 + 4; if (Q) o.position.set((P[k] + Q[k]) / 2, (P[k + 1] + Q[k + 1]) / 2, (P[k + 2] + Q[k + 2]) / 2); else o.position.set(P[k], P[k + 1], P[k + 2]);
+}
+function rsMid(R, now) {   // 剛算好的姿勢記下來，畫面上先擺中間
+  const b = R.skel.bones, n = b.length, o = R.root, H = R.hp || (R.hp = { a: new Float64Array(n * 4 + 7), b: new Float64Array(n * 4 + 7), t: 0, mid: false }), P = H.b; H.b = H.a; H.a = P;   // a＝上一次、b＝這次
+  for (let i = 0; i <= n; i++) { const q = i < n ? b[i].quaternion : o.quaternion, j = i * 4; H.b[j] = q.x; H.b[j + 1] = q.y; H.b[j + 2] = q.z; H.b[j + 3] = q.w; }
+  const k = n * 4 + 4; H.b[k] = o.position.x; H.b[k + 1] = o.position.y; H.b[k + 2] = o.position.z;
+  if (H.t && now - H.t < 200) { rsPut(R, H.a, H.b); H.mid = true; if (o.treeLite) o.treeLite(); } H.t = now;
+}
+function rsTrue(R) { const H = R && R.hp; if (H && H.mid) { H.mid = false; rsPut(R, H.b); } }   // 擺到位（沒算的那格、下一次重算之前）
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
   let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
@@ -951,26 +971,28 @@ function realSync() {
   const pcMany = !PHONE_VIEW && REAL_AVS.size >= 10;
   const lod = (PHONE_VIEW || rsSlowPc || pcMany) && !RP.on;
   let nb = 0; if (lod) for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || nb >= RS_BP.length) continue; m.updateWorldMatrix(true, false); RS_BP[nb++].setFromMatrixPosition(m.matrixWorld); }
-  const far = 8, half = rsDt < (PHONE_VIEW ? 25 : 40);   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
+  const far = 8, half = rsDt < RSH.ms;   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const fdt = Math.min(0.1, (now - (av._rsFt || now)) / 1000); av._rsFt = now; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
+    let mid = false;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
       let nearB = false; for (let i = 0; i < nb; i++) if (RS_BP[i].distanceToSquared(RS_S.center) < 25) { nearB = true; break; }   /* 離球 5 m 內不降級 */
-      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? 2 : 1;
-      if (step > 1 && (rsN + k) % step !== 0) { if (av.real.root.treeLite) av.real.root.treeLite(); footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
+      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
+      if (step > 1 && (rsN + k) % step !== 0) { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
-    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
+    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now; rsTrue(av.real);
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     if (av === TP.av) { fpbBefore(av); av._bball = fpbBumpTarget(av, av._bball); }   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
+    if (mid) rsMid(av.real, now); else if (av.real && av.real.hp) av.real.hp.t = 0;
     if (av === TP.av) fpbAfter(av);   // 第一人稱畫自己：藏頭、眼睛對準鏡頭（11-z-fp-body.js）
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
     footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
@@ -1395,6 +1417,7 @@ function avReachTo(av, kind, B, w) {
 // 1. 球靠近時手先伸過去（擊球前：自己、別人在等球時就看得到手迎向球）
 function avTouch(av, kind, noBody = false) {
   if (!TCH_CFG[kind] || !av.arms || !av.hands) return;
+  if (kind === 'set' && av._sh) { const w = ailHoldBall(av, av._reachB || (av._reachB = new THREE.Vector3())); if (w != null) { av._reachW = w; if (av._bodyKeep && !noBody) av._bodyT = av._bodyKeep; return; } }   /* 12-25 電腦舉球：球還在手上，手跟著畫面上的球（07-z-ai-look.js） */
   const Rv = BALL_R * BALL_VIS, reach = avShoulders(av);
   let best = null, bd = Infinity;
   for (const m of LIVE_BALLS) {

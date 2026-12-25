@@ -65,6 +65,10 @@
       if(o.count)r.setCount(o.count);if(o.tactics)r.setTactics(o.tactics);if(o.lv)r.setLevel(o.lv);if(o.to)r.setPoints(o.to);if(o.bestOf)r.setBestOf(o.bestOf);if(o.view)r.setView(o.view);if(o.fun)r.setFun(o.fun);if(o.map)r.setMap(o.map);
       /* 12-16 球速統一 70%：沒有 room-speed 了 */
     }
+    // 12-25 維修前打不完：「開始」變灰，寫明幾點能開（js/room-settings.js VBMaintLock）；時間往前走、維修結束、改分數局數都會自己變
+    let maintAt='';
+    const maintWhy=()=>{const s=getRoom()?.snapshot,m=!ranked&&!practice&&s&&window.VBMaintLock?.(s);if(!m)return '';const h=new Date(m.at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});return m.less?`${h} 維修前打不完，請改少分數或局數`:`${h} 維修後再開`;};
+    setInterval(()=>{if(maintWhy()!==maintAt)render();},1000);
     function render(){
       const s=getRoom()?.snapshot;if(!s)return;
       const {flow:f,count:n}=s, mine=f.ready.includes(me()), locked=f.phase!=='waiting';
@@ -94,10 +98,11 @@
       $('room-tactics-note').textContent=rotation?'當輪 3 號位舉球；依號位輪轉，不判越位。後排攻擊與攔網限制保留。':'固定 S／OH／OP／MB，發球後跑到專職位置；接發球時判越位。';
       panel.querySelector('header + p').textContent=(n===6&&rotation?'依當輪號位分工，3 號位負責舉球；接第一球時由隊友補舉。':'發球時維持正確的前後左右相對位置，發球後依分工行動。')+(view?` 這場${view}。`:'');
       $('room-ready').hidden=locked;$('room-ready').textContent=mine?'取消準備':'準備';$('room-ready').setAttribute('aria-pressed',String(mine));
-      $('room-start').hidden=!s.isHost||locked;$('room-start').disabled=!f.ready.length;
+      $('room-start').hidden=!s.isHost||locked;$('room-start').disabled=!f.ready.length||!!maintWhy();
       const wait=f.phase==='playing'&&window.__srvWait===f.round;   /* 12-25 開賽時台北還沒回應：留一句話，不要像當掉 */
       $('room-flow').classList.toggle('rf-off',f.phase==='playing'&&!wait);   /* 12-07 準備列搬到下方中間：自己上場打球時收起來；12-18 使用者「不用寫比賽中。你是觀眾吧」→ 觀眾也收起來 */
-      $('room-flow-note').textContent=wait?'等台北伺服器回應':f.phase==='playing'?'':[f.phase==='pick'?'選位中…':'',view&&('開始後'+view)].filter(Boolean).join('・');   /* 拿掉「走到球場上按準備…」長說明，只留選位中、房主規定的視角／模式 */
+      const why=f.phase==='waiting'?maintWhy():'';maintAt=maintWhy();$('room-flow').classList.toggle('rf-maint',!!why);
+      $('room-flow-note').textContent=why?why:wait?'等台北伺服器回應':f.phase==='playing'?'':[f.phase==='pick'?'選位中…':'',view&&('開始後'+view)].filter(Boolean).join('・');   /* 拿掉「走到球場上按準備…」長說明，只留選位中、房主規定的視角／模式 */
       $('room-ready-list').textContent=wait?'':`${f.ready.length} 人準備／需要 ${2*n} 人`+(f.ready.length?'：'+f.ready.map(name).join('、'):'');
       if(f.phase!=='pick'||!mine){if(panel.open)panel.close();return;}
       if(!panel.open){const cover=document.getElementById('game-loading');if(cover&&!cover.hidden)return;release();panel.showModal();}   /* 2026-12-06 使用者：進場動畫還在播就跳出選位面板——等載入畫面收掉才打開 */

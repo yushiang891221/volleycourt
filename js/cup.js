@@ -512,7 +512,29 @@ const CUP_OPEN = true;
 // 12-21 這場能不能用主辦工具（主辦、或測試員）；看過的記在 sessionStorage，比賽頁才畫「不等了，直接開打」（src/gym/game/07-z-cup-go.js，伺服器會再查一次）
 // 12-25 使用者「不想要會捲動到頁面」：一場的頁面＝一個畫面。.cd.cd 只是讓優先順序贏過上面舊的手機規則
 const FIT_CSS = `
-html body dialog#cup-panel:is([data-view="cup"], [data-view="list"]) .cup-in { overflow:hidden !important; }
+html body dialog#cup-panel:is([data-view="cup"], [data-view="list"], [data-view="wait"]) .cup-in { overflow:hidden !important; }
+/* 等候室：上面一排（身分、倒數、離開），下面兩隊名單各兩欄＋右邊隊伍聊天，一個畫面放完 */
+#cup-panel .wr.wr { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; padding:0; } #cup-panel .wr.wr > * { flex:none; margin:0; }
+#cup-panel .wr.wr .wr-top { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:14px; } #cup-panel .wr.wr .wr-l { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; } #cup-panel .wr.wr .wr-eye { white-space:nowrap; }
+#cup-panel .wr.wr .wr-clock { gap:0; } #cup-panel .wr.wr .wr-clock b { font-size:clamp(40px, 7vh, 72px); line-height:1.05; } #cup-panel .wr.wr .wr-clock span { font-size:14px; }
+#cup-panel .wr.wr .wr-foot { justify-content:flex-end; margin:0; } #cup-panel .wr.wr .wr-foot button { white-space:nowrap; }
+#cup-panel .wr.wr > .wr-body { flex:1 1 0; display:flex; gap:20px; min-height:0; } #cup-panel .wr.wr .wr-vs { flex:1 1 0; grid-template-rows:minmax(0, 1fr); gap:16px; min-width:0; min-height:0; max-width:none; margin:0; }
+#cup-panel .wr.wr .wr-team { display:flex; flex-direction:column; min-width:0; min-height:0; padding:14px 14px 10px; } #cup-panel .wr.wr .wr-team h4 { flex:none; margin:0 0 8px; font-size:20px; white-space:nowrap; }
+#cup-panel .wr.wr .wr-team ol { flex:1 1 0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(4, minmax(24px, 46px)); grid-auto-rows:minmax(24px, 46px); gap:6px; min-height:0; } #cup-panel .wr.wr .wr-team li { min-width:0; min-height:0; margin:0; padding:0 10px; font-size:15px; line-height:1.2; } #cup-panel .wr.wr .wr-team li > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #cup-panel .wr.wr .wr-team li em { flex:none; }
+#cup-panel .wr.wr .wr-live { flex:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); align-content:center; } #cup-panel .wr.wr .wr-games { flex:1; align-content:center; }
+#cup-panel .wr.wr .wr-chat { flex:0 0 290px; box-sizing:border-box; width:auto; min-height:0; margin:0; } #cup-panel .wr.wr .wr-chat ol { flex:1 1 0; height:auto; min-height:0; }
+.m-touch #cup-panel .wr.wr { gap:5px; } .m-touch #cup-panel .wr.wr .wr-l { flex-direction:column; align-items:flex-start; gap:3px; } .m-touch #cup-panel .wr.wr .wr-clock b { font-size:28px; } .m-touch #cup-panel .wr.wr .wr-clock :is(small, span) { font-size:11px; line-height:1.25; } .m-touch #cup-panel .wr.wr .cup-notice { padding:2px 10px; font-size:11.5px; }
+.m-touch #cup-panel .wr.wr > .wr-body { gap:8px; } .m-touch #cup-panel .wr.wr .wr-vs { gap:6px; } .m-touch #cup-panel .wr.wr .wr-mid b { font-size:20px; } .m-touch #cup-panel .wr.wr .wr-mid small { font-size:10px; letter-spacing:0; } .m-touch #cup-panel .wr.wr .wr-team { padding:6px 6px 4px; } .m-touch #cup-panel .wr.wr .wr-team h4 { margin:0 0 3px; font-size:13px; }
+.m-touch #cup-panel .wr.wr .wr-team ol { grid-template-rows:repeat(4, minmax(16px, 28px)); grid-auto-rows:minmax(16px, 28px); gap:2px 3px; } .m-touch #cup-panel .wr.wr .wr-team li { padding:0 5px; font-size:11px; } .m-touch #cup-panel .wr.wr .wr-team li em { display:none; } .m-touch #cup-panel .wr.wr .wr-chat { flex-basis:180px; gap:3px; padding:4px 6px; } .m-touch #cup-panel .wr.wr .wr-chat h5 { font-size:12px; } .m-touch #cup-panel .wr.wr .wr-chat h5 small { display:none; } .m-touch #cup-panel .wr.wr .wr-chat :is(input, button) { min-height:28px; height:28px; padding:0 8px !important; font-size:12px !important; }
+.m-touch #cup-panel .wr.wr .wr-live { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; } .m-touch #cup-panel .wr.wr .wr-live button { min-height:32px; padding:2px 8px !important; font-size:12px !important; }
+#cup-panel .wr.wr::before { inset:0; } #cup-panel .wr.wr .wr-team li .sub { flex:none; margin-left:0; margin-right:auto; }
+/* 辦比賽、編輯：用滿整個寬度，分頁、預估時間、發起鈕同一排，每一頁兩三排放完 */
+#cup-panel .cup-form.cup-form { display:grid; grid-template:"t e b" auto "m m m" auto "p p p" auto / 360px minmax(0, 1fr) auto; gap:12px 20px; align-content:start; align-items:center; width:100%; max-width:none; margin:0; }
+#cup-panel .cup-form.cup-form > .cs-tabs { grid-area:t; } #cup-panel .cup-form.cup-form > .cx-est { grid-area:e; min-height:0; gap:2px 16px; } #cup-panel .cup-form.cup-form > .cup-msg { grid-area:m; margin:0; } #cup-panel .cup-form.cup-form > .b1 { grid-area:b; min-height:42px; padding:4px 30px; white-space:nowrap; }
+#cup-panel .cup-form.cup-form > .cf-p { grid-area:p; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:12px 14px; align-items:start; } #cup-panel .cup-form.cup-form .cf-p label { min-width:0; } #cup-panel .cup-form.cup-form .cup-about { grid-column:span 2; } #cup-panel .cup-form.cup-form .cup-about textarea { box-sizing:border-box; width:100%; height:42px; padding:9px 12px; resize:none; }
+#cup-panel .cup-form.cup-form .cup-tro { order:1; grid-column:1 / 3; grid-row:span 3; margin:0; } #cup-panel .cup-form.cup-form .cf-p > p.w2 { order:2; grid-column:3 / -1; margin:0; } #cup-panel .cup-form.cup-form .cx-days { grid-column:1 / -1; } #cup-panel .cup-form.cup-form .cx-daygrid { grid-template-columns:repeat(5, minmax(0, 1fr)); }
+.m-touch #cup-panel .cup-form.cup-form { grid-template-columns:240px minmax(0, 1fr) auto; gap:3px 10px; } .m-touch #cup-panel .cup-form.cup-form > .cs-tabs { margin:0; } .m-touch #cup-panel .cup-form.cup-form > .cf-p { gap:5px 8px; } .m-touch #cup-panel .cup-form.cup-form > .cx-est { gap:0 10px; font-size:11px; line-height:1.3; } .m-touch #cup-panel .cup-form.cup-form > .b1 { min-height:30px; padding:3px 14px !important; font-size:12.5px !important; } .m-touch #cup-panel .cup-form.cup-form .cup-about textarea { height:30px; padding:5px 8px; }
+.m-touch #cup-panel .cup-form.cup-form .cup-note { font-size:11px; line-height:1.35; } .m-touch #cup-panel .cup-form.cup-form .cup-about > span { display:inline; } .m-touch #cup-panel .cup-form.cup-form .cx-days legend { padding:0; line-height:1.2; } .m-touch #cup-panel .cup-form.cup-form .cf-p label { gap:1px; line-height:1.25; } .m-touch #cup-panel .cup-form.cup-form .cx-daygrid { gap:5px 6px; } .m-touch #cup-panel .cup-form.cup-form .cx-daygrid input { padding:0 4px !important; }
 #cup-panel .cup-in [hidden] { display:none !important; }
 #cup-panel .cd.cd { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; }
 #cup-panel .cd.cd > * { flex:none; margin:0; }
@@ -530,7 +552,7 @@ html body dialog#cup-panel:is([data-view="cup"], [data-view="list"]) .cup-in { o
 #cup-panel .cd.cd .cup-br > .cup-svg { flex:1 1 0; min-width:0; min-height:0; width:100%; height:0; max-height:none; } #cup-panel .cd.cd .cup-cap { margin:4px 0 0; } #cup-panel .cd.cd .cup-br > .cup-empty { margin:auto; }
 #cup-panel .cb-3 { fill:#FFB81C; font:900 13px 'Noto Sans TC', sans-serif; } #cup-panel .cb-3 .t { fill:#C9D3E6; } #cup-panel .cb-3t { fill:#FFF4DF; font:800 13px 'Noto Sans TC', sans-serif; } #cup-panel .cb-3t .v { fill:#A9B6D1; } #cup-panel .cb-3t .w { fill:#FFB81C; }
 #cup-panel .cd.cd .cx-tb tr { height:clamp(17px, calc((100cqh - 90px - var(--x)) / var(--n)), 40px); line-height:1.1; } #cup-panel .cd.cd .cx-tabs { grid-template-columns:repeat(auto-fit, minmax(205px, 1fr)); gap:8px 12px; } #cup-panel .cd.cd .cx-tb :is(th, td) { padding:0 5px; } #cup-panel .cd.cd .cx-tb th:nth-child(2) { color:#FFB81C; font-weight:900; }
-#cup-panel [data-pg] { position:relative; flex:1 1 0 !important; min-height:0; max-height:none !important; overflow:hidden !important; }
+#cup-panel [data-pg]:not(.tall) { overflow:hidden !important; } #cup-panel [data-pg].tall { overflow:hidden auto !important; } #cup-panel [data-pg] { position:relative; flex:1 1 0 !important; min-height:0; max-height:none !important; }
 #cup-panel .cup-pg { flex:none; display:flex; align-items:center; justify-content:center; gap:14px; padding-top:6px; } #cup-panel .cup-pg b { min-width:44px; text-align:center; font:400 16px Anton, sans-serif; color:#FFF4DF; }
 #cup-panel .cup-pg button { width:52px; height:34px; min-height:0; padding:0; border:0; background:#FFB81C; color:#101723; font:900 20px/1 sans-serif; cursor:pointer; clip-path:polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); } #cup-panel .cup-pg button:disabled { background:rgba(16,23,35,.85); color:#6F7E9C; cursor:default; }
 #cup-panel .cpl { grid-template-rows:minmax(0, 1fr); } #cup-panel .cpl-side > .cl:hover { transform:none; }
@@ -540,10 +562,14 @@ html body dialog#cup-panel:is([data-view="cup"], [data-view="list"]) .cup-in { o
 #cup-panel .cd.cd .ct { --h:calc((100cqh - 60px) / var(--r)); min-width:0; min-height:0; padding:5px 4px 2px; gap:0 5px; } #cup-panel .cd.cd .ct b { font-size:clamp(14px, calc(var(--h) * .42), 30px); line-height:1.1; } #cup-panel .cd.cd .ct small { font-size:clamp(10.5px, calc(var(--h) * .24), 13px); line-height:1.2; } #cup-panel .cd.cd .ct small { display:flex; justify-content:center; max-width:100%; white-space:nowrap; } #cup-panel .cd.cd .ct small em { min-width:0; margin-right:5px; overflow:hidden; text-overflow:ellipsis; font-style:normal; } #cup-panel .cd.cd .ct small span { flex:none; } #cup-panel .ct .ck { margin-left:6px; font-style:normal; color:#7FE0C9; } #cup-panel .ct.me .ck { color:#FFF4DF; } #cup-panel .ct .ck svg { width:.85em; height:.85em; margin-right:1px; vertical-align:-.06em; fill:none; stroke:currentColor; stroke-width:2; }
 @container (max-height:200px) { #cup-panel .cd.cd .ct-grid[data-r="4"] { gap:3px; } #cup-panel .cd.cd .ct-grid[data-r="4"] .ct { flex-direction:row; } #cup-panel .cd.cd .ct-grid[data-r="4"] .ct small em { display:none; } }
 /* 時間表：一輪一排，左邊是哪一輪 */
-#cup-panel .cd.cd .cg-list { display:flex; flex-direction:column; gap:8px; } #cup-panel .cd.cd .cg-r { flex:none; display:grid; grid-template-columns:120px minmax(0, 1fr); gap:12px; } #cup-panel .cd.cd .cg-r[hidden] { display:none; } #cup-panel .cd.cd .cg-r h5 { display:flex; flex-direction:column; justify-content:center; margin:0; color:#FFB81C; font:900 17px/1.2 system-ui, sans-serif; text-wrap:balance; } #cup-panel .cd.cd .cg-r h5 small { color:#C9D3E6; font-size:12px; } #cup-panel .cd.cd .cg-r.more:not(.top) h5 { visibility:hidden; } #cup-panel .cd.cd .cg-r > div { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
+#cup-panel .cd.cd .cg-list { display:flex; flex-direction:column; gap:8px; } #cup-panel .cd.cd .cg-r { flex:none; display:grid; grid-template-columns:120px minmax(0, 1fr); gap:12px; } #cup-panel .cd.cd .cg-r[hidden] { display:none; } #cup-panel .cd.cd .cg-r h5 { display:flex; flex-direction:column; justify-content:center; margin:0; color:#FFB81C; font:900 17px/1.2 system-ui, sans-serif; text-wrap:balance; } #cup-panel .cd.cd .cg-r h5 small { color:#C9D3E6; font-size:12px; } #cup-panel .cd.cd .cg-r.more:not(.pg-top) h5 { visibility:hidden; } #cup-panel .cd.cd .cg-r > div { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
 #cup-panel .cd.cd .cg { flex-direction:column; align-items:stretch; justify-content:center; gap:3px; min-width:0; min-height:54px; margin:0; padding:5px 12px; } #cup-panel .cd.cd .cg-t { display:flex; align-items:baseline; justify-content:space-between; gap:8px; white-space:nowrap; } #cup-panel .cd.cd .cg-t small { color:#A9B6D1; font-size:12px; } #cup-panel .cd.cd .cg .tm { color:#FFB81C; font-size:14px; } #cup-panel .cd.cd .cg .vs2 { flex-wrap:nowrap; } #cup-panel .cd.cd .cg .vs2 em { flex:none; } #cup-panel .cd.cd .cg .vs2 b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #cup-panel .cd.cd .cg b.unk { color:#C9D3E6; font-weight:700; }
 /* 名單：兩欄 */
-#cup-panel .cd.cd .rb > div + div { padding-top:6px; } #cup-panel .cd.cd .jn { display:flex; align-items:flex-end; gap:8px; } #cup-panel .cd.cd .jn .cup-code { flex:0 0 40%; margin:0; } #cup-panel .cd.cd .jn .go { flex:1; width:auto; min-width:0; padding:0 8px; }
+#cup-panel .cd.cd .rb { flex:1 1 0 !important; display:flex; flex-direction:column; gap:8px; min-height:0; } #cup-panel .cd.cd .rm { display:flex; flex-direction:column; flex:1 1 0; min-width:0; min-height:0; } #cup-panel .cd.cd .rm.rx { flex:none; } #cup-panel .cd.cd .rm.rx > [data-pg] { flex:none !important; } #cup-panel .cd.cd .rm.rx [data-pg] > * + * { margin-top:6px; }
+/* 旁邊放不下整隊：賽程表先收起來，名單用滿整排（四欄），按鈕放右邊（fitPages 加 full） */
+#cup-panel .cd.cd.lean > .cup-facts { display:none; } #cup-panel .cd.cd .cup-body.full .rb { display:grid; grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); gap:16px; } #cup-panel .cd.cd .cup-body.full .rb:has(.rx) { grid-template-columns:minmax(0, 1fr) 340px; } #cup-panel .cd.cd .cup-body.full .rm.rx > [data-pg] { flex:1 1 0 !important; } #cup-panel .cd.cd .cup-body.full .cup-ros :is(ol, .pk-list) { grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); }
+.m-touch #cup-panel .cd.cd .cup-body.full .rb { gap:8px; } .m-touch #cup-panel .cd.cd .cup-body.full .rb:has(.rx) { grid-template-columns:minmax(0, 1fr) 230px; } .m-touch #cup-panel .cd.cd .cup-body.full .cup-ros :is(ol, .pk-list) { grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); }
+#cup-panel .cd.cd .jn { display:flex; align-items:flex-end; gap:8px; } #cup-panel .cd.cd .jn .cup-code { flex:0 0 40%; margin:0; } #cup-panel .cd.cd .jn .go { flex:1; width:auto; min-width:0; padding:0 8px; }
 #cup-panel .cd.cd .cup-ros ol { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 8px; align-content:start; margin:0 0 10px; } #cup-panel .cd.cd .cup-ros li { min-width:0; align-items:center; } #cup-panel .cd.cd .cup-ros li:not(:has(.pk)) { padding:6px 8px; background:rgba(255,244,223,.05); border:0; } #cup-panel .cd.cd .cup-ros li > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #cup-panel .cd.cd .cup-ros li > i { flex:none; } #cup-panel .cd.cd .pk { margin:0; min-width:0; } #cup-panel .cd.cd .pk > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* 對戰卡：照位子高度縮 */
 #cup-panel .cd.cd .vs { flex:1 1 0; min-height:0; justify-content:center; gap:3cqh; padding:0; } #cup-panel .cd.cd .vs-trimg { height:min(150px, 26cqh); } #cup-panel .cd.cd .vs-t { min-height:0; height:min(190px, 50cqh); padding:8px 6px; } #cup-panel .cd.cd .vs-t b { font-size:min(60px, 20cqh); } #cup-panel .cd.cd .vs-mid b { font-size:min(48px, 17cqh); }
@@ -750,7 +776,7 @@ function waitHtml(c) {
     const names = T.get(tm) || [], inN = names.filter((x) => ready.has(x.name) || x.fake).length;
     const rr = roles(c, names);
     return `<div class="wr-team${c.me?.team === tm && P ? ' me' : ''}" style="--tc:${tc(tm)}"><h4><i></i>${TN(c, tm)}<small>就位 ${inN}/${names.length}</small></h4>`
-      + `<ol>${names.map((x, k) => { const on = ready.has(x.name) || x.fake; return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}${rr[k] === 'sub' ? '<small class="sub">替補</small>' : ''}</span>${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
+      + `<ol data-pg="wr${tm}">${names.map((x, k) => { const on = ready.has(x.name) || x.fake; return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${rr[k] === 'sub' ? '<small class="sub">替補</small>' : ''}${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
   };
   // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
   const liveList = !P && br ? allMatches(br).filter((x) => x.m.st === 'play' && x.m.room) : [];
@@ -759,15 +785,14 @@ function waitHtml(c) {
   const sub = hd ? (FX.holdText(br, n).replace(/^賽程暫停・?/, '') || '等主辦繼續') : c.status === 'playing' ? (P ? (myPlaying(c) ? (myBench(c) ? '你是替補：按下面的鍵進觀眾席看隊友打' : '你這場開打了，馬上帶你進場') : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
   const mx = br && pair ? (P && c.me ? nextOf(br, c.me.team) : allMatches(br).find((x) => x.m.a === pair[0] && x.m.b === pair[1])) : null;
   const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${mx ? `<small>${matchLabel(br, mx.r, mx.i)}</small>` : ''}</div>${col(pair[1])}</div>`
-    : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '?'} 對 ${m.b >= 0 ? TN(c, m.b) : '?'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
+    : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '等上一輪'} 對 ${m.b >= 0 ? TN(c, m.b) : '等上一輪'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
   return `<div class="wr${P ? ' p' : ' w'}">
-    <div class="wr-top"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
-    ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
+    <div class="wr-top"><div class="wr-l"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
     <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${tgt}"><small>${label}</small><b>${hd ? '暫停中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
-    ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : ''}
-    ${vs}
-    ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}
-    <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
+    <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>
+    ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
+    <div class="wr-body">${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : vs}
+    ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}</div></div>`;
 }
 // 觀眾進場：比賽頁網址帶 watch=1（js 端 07-net.js 照觀眾進房、坐觀眾席）
 function goWatch(room) { if (wait) watchRoom(wait.id, room); }
@@ -859,7 +884,7 @@ function rosterHtml(c, i) {
   // 12-18 使用者「測試站要怎麼模擬加入人物」→「做加假人」：測試員在報到截止前可以加假人（一律算已報到，比賽時電腦代打）、清掉這隊的假人（supabase/061）
   const fk = names.filter((x) => x.fake).length;
   if (tester && c.status === 'open' && n < closeAt(c)) tool += `<div class="fk-row">${names.length < cupCap(c) ? `<button type="button" class="b2" data-op="fake" data-t="${i}" data-n="1">加 1 個假人</button><button type="button" class="b2" data-op="fake" data-t="${i}" data-n="${Math.max(1, SEAT - names.length)}">${names.length < SEAT ? '補滿假人' : '加 1 個假人'}</button>` : ''}${fk ? `<button type="button" class="b0" data-op="fake" data-t="${i}" data-n="0">清掉假人</button>` : ''}</div>`;
-  return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${TN(c, i)}</b><span>${names.length}/${cupCap(c)}</span></div><div class="rb" data-pg="ros"><div><ol>${rows}</ol></div>${btn ? `<div>${btn}</div>` : ''}${tool ? `<div>${tool}</div>` : ''}</div></div>`;
+  return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${TN(c, i)}</b><span>${names.length}/${cupCap(c)}</span></div><div class="rb"><div class="rm"><ol data-pg="ros">${rows}</ol></div>${btn || tool ? `<div class="rm rx"><div data-pg="rosx">${btn ? `<div>${btn}</div>` : ''}${tool}</div></div>` : ''}</div></div>`;
 }
 function heroSub(c) {
   if (stale(c)) return '比賽中斷';
@@ -929,19 +954,27 @@ function sideHtml(c, br, o) {
 const pgAt = {};
 function fitPages() {
   if (!dlg?.open) return;
-  for (const el of dlg.querySelectorAll('.cup-in [data-pg]')) {
-    const kids = [...el.children]; if (el.nextElementSibling?.matches('.cup-pg')) el.nextElementSibling.remove();
-    for (const k of kids) k.hidden = false;
+  const all = [...dlg.querySelectorAll('.cup-in [data-pg]')];
+  for (const el of all) { if (el.nextElementSibling?.matches('.cup-pg')) el.nextElementSibling.remove(); el.classList.remove('tall'); for (const k of el.children) { k.hidden = false; k.classList.remove('pg-top'); } }
+  // 12-25 使用者「這個是怎樣 被壓縮成這樣」：整隊的名單要一次看完——旁邊那一欄放不下就換成整排
+  const ros = all.find((el) => /^(ros|pick)$/.test(el.dataset.pg)), bd = ros?.closest('.cup-body'); if (bd) {
+    const cd = bd.parentElement, over = () => [...bd.querySelectorAll('.cup-ros [data-pg]')].some((x) => x.scrollHeight > x.clientHeight + 1);
+    cd.classList.remove('lean'); bd.classList.remove('full'); if (over()) { bd.classList.add('full'); if (over()) cd.classList.add('lean'); }   // 整排還放不下（視窗很矮）：看名單時先不寫那排規則
+  }
+  for (const el of all) {
+    const kids = [...el.children];
     if (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1) continue;
     const nav = document.createElement('div'); nav.className = 'cup-pg'; nav.innerHTML = '<button type="button" data-pgn="-1" aria-label="上一頁">‹</button><b></b><button type="button" data-pgn="1" aria-label="下一頁">›</button>'; el.after(nav);
-    const max = el.clientHeight, at = [0], head = (k) => k.matches('.cl-sec');
+    const max = el.clientHeight, at = [0];
+    if (kids.some((k) => k.offsetHeight > max)) { nav.remove(); el.classList.add('tall'); continue; }   // 視窗矮到連一塊都放不下：這一格自己捲，不要切掉一半
+    const head = (k) => k.matches('.cl-sec');
     for (let s = 0; s < kids.length;) {
       const top = kids[s].offsetTop; let i = s + 1; while (i < kids.length && kids[i].offsetTop + kids[i].offsetHeight - top <= max) i++;
       if (i < kids.length && i - 1 > s && head(kids[i - 1])) i--;
       if (i < kids.length) at.push(i); for (let k = s; k < i; k++) kids[k].hidden = true; s = i;
     }
     const p = pgAt[el.dataset.pg] = Math.max(0, Math.min(at.length - 1, pgAt[el.dataset.pg] || 0));
-    kids.forEach((k, i) => { k.classList.toggle('top', i === at[p]); k.hidden = i < at[p] || i >= (at[p + 1] ?? kids.length); });
+    kids.forEach((k, i) => { k.classList.toggle('pg-top', i === at[p]); k.hidden = i < at[p] || i >= (at[p + 1] ?? kids.length); });
     nav.querySelector('b').textContent = `${p + 1}／${at.length}`; nav.firstChild.disabled = p === 0; nav.lastChild.disabled = p === at.length - 1;
   }
 }
@@ -1003,7 +1036,7 @@ function hostHtml(e, keep) {
     <div class="cf-p" data-p="base"${formTab === 'base' ? '' : ' hidden'}>${top}
     <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃" value="${src ? esc(src.name) : ''}"></label>
     <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${e ? localDt(t(e, 'starts_at')) : nextEight()}"></label>
-    <label class="w4 cup-about"><span>比賽說明</span><textarea name="about" maxlength="200" rows="2" placeholder="比賽說明（選填），例：慶祝球隊成立一週年，新手也歡迎一起來打">${src ? esc(src.about || '') : ''}</textarea></label>
+    <label class="w4 cup-about"><span>比賽說明</span><textarea name="about" maxlength="200" rows="2" placeholder="可留空">${src ? esc(src.about || '') : ''}</textarea></label>
     <label>每局<select name="score_to">${opts([[25, 25], [21, 21], [15, 15]], src?.score_to ?? 25)}</select></label>
     <label>局數<select name="best_of">${opts([[3, '三局兩勝'], [1, '一局'], [5, '五局三勝']], src?.best_of ?? 3)}</select></label>
     <label>最多幾隊<input name="max_teams" type="number" min="2" max="16" step="1" required value="${src?.max_teams ?? 8}"></label>

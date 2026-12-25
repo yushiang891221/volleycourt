@@ -80,7 +80,7 @@ export function gameTool(br, x, o) {
   const { c, TN, now } = o, { m, r, i } = x, at = ` data-g="${r}:${i}"`, name = (t) => TN(c, t);
   const wait = m.st === 'wait', done = m.st === 'done';
   return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? '比賽中' : ''}</span></div>`
-    + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p><div class="cx-btns">`
+    + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p><div class="cx-btns" data-pg="game">`
     + (wait && c.status === 'playing' ? btn(o, 'now', '現在開打', '不等休息時間，現在開打', at, 1) : '')
     + (done || m.st === 'play' ? btn(o, 'redo', '這場重打', '這場重打', at) : '')
     + [m.a, m.b].filter((t) => !(done && m.w === t)).map((t) => btn(o, 'win', `判 ${name(t)} 獲勝`, `判 ${name(t)} 獲勝`, `${at} data-t="${t}"`)).join('')
