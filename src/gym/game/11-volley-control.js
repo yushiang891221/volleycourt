@@ -576,18 +576,16 @@ function vbParts(dt) {
 // 全部再過一個鐵皮球館的殘響（約 2 秒，越遠殘響比例越高）。真實比賽錄音裡擊球的主要能量在 150～300 Hz、後面拖著長殘響
 const SFX = { on: true, ctx: null, floorT: 0, bus: null, noise: null };
 // 12-10：iPad 有時不准開音效裝置（resume 被拒「Failed to start the audio device」）→ 接住錯誤，等玩家下一次點畫面或按鍵再試，不讓錯誤丟出來
+// 12-25 玩家「一進比賽就沒有聲音」：從大廳換到比賽頁，手機要手指點過才准出聲。沒點過就叫 resume，瀏覽器不會說失敗、只會一直不回應，
+//   以前等它回應才肯再試 → 整場都沒聲音。改成：只要聲音還沒開，每一次點畫面、按鍵都直接再開一次（來電、切出去被停掉也一樣救得回來）
 function sfxWake(ac) {
-  if (!ac || ac.state === 'running' || ac.state === 'closed' || SFX.waking) return;
-  SFX.waking = true;
-  let p; try { p = ac.resume(); } catch (e) { p = Promise.reject(e); }
-  Promise.resolve(p).then(() => { SFX.waking = false; if (ac.state !== 'running') sfxWakeLater(ac); }, () => { SFX.waking = false; sfxWakeLater(ac); });
+  if (!ac || ac.state === 'running' || ac.state === 'closed') return;
+  const now = performance.now(); if (now - (SFX.wakeT || -1e9) < 500) return; SFX.wakeT = now;   /* 每一下碰球都會叫，不用一直試 */
+  sfxResume(ac);
 }
-function sfxWakeLater(ac) {
-  if (SFX.wakeWait) return; SFX.wakeWait = true;
-  const ev = ['pointerdown', 'touchend', 'keydown'];
-  const go = () => { SFX.wakeWait = false; for (const t of ev) removeEventListener(t, go, true); sfxWake(ac); };
-  for (const t of ev) addEventListener(t, go, true);
-}
+function sfxResume(ac) { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 下一次點再試 */ } }
+function sfxGesture() { const ac = SFX.ctx; if (ac && ac.state !== 'running' && ac.state !== 'closed') sfxResume(ac); }
+for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, sfxGesture, { capture: true, passive: true });
 const SFX_TOUCH = new Set(['spike', 'serve', 'hit', 'tip', 'block', 'bump', 'set']);   // 碰到球的聲音
 SFX.on = !VBSettings.values.mute;
 function sfxNoise(ac, dur, shape = 3) { const len = Math.max(1, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (fxRandom() * 2 - 1) * Math.pow(1 - i / len, shape); return buf; }
