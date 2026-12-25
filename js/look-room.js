@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { preloadAvatars, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js';
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
-import { REAL_OPTIONS, faceList, hairList, eyeList, browList, dyeOk, dyeTop } from './real-look.js';
+import { REAL_OPTIONS, faceList, hairList, eyeList, browList, dyeOk, dyeTop, dyeYaw } from './real-look.js';
 import { CUTS, decodeJersey } from './jersey.js';
 import { SHOP, canWear, ownsShop, shopOpen, signedIn } from './shop-own.js';
 import { svg } from './lobby-art.js';
@@ -17,7 +17,7 @@ import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, ownedSprays } from './spray.js';
 import { emoIcon, WHEEL_RING, WHEEL_MOUSE } from './emote-icons.js';
 import { safeRenderer, trackUses } from './gl-safe.js';
-import { spec, shotUrl, diskLoad, lazyShots, lights, eyeAt } from './look-shot.js';
+import { spec, specDye, shotUrl, diskLoad, lazyShots, lights, eyeAt } from './look-shot.js';
 import * as T from './look-draft.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -53,7 +53,6 @@ const EQ = {   // 配件的短名字（格子窄）；0＝不戴
 };
 const short = (n) => n.replace(/^(.+)（(.+)）$/, '$2$1').replace('雙馬尾瀏海鮑伯', '瀏海鮑伯').replace('齊瀏海長直髮', '長直髮').replace('齊瀏海雙馬尾', '齊瀏海雙辮').replace('長髮側馬尾', '側馬尾');   // 格子窄
 const DYE = ['不染', '髮尾', '臉旁', '瀏海', '內層'], dyeCol = (l) => (l.dye ? l.dyeColor : l.hairColor > 3 && l.hairColor < 7 ? 9 : 5);   // 第一次染：深色頭髮先給金色、淺色先給粉紅
-export { dyeCol };
 const OFF_NAME = { hat: '帽子', band: '頭帶', phones: '耳機', sleeve: '袖套', elbow: '護肘', wrist: '護腕' };
 const KNEE = ['不戴', '黑護膝', '白護膝'], KIT_CUT = (n) => (n > 3 ? '藍白' : '橘色') + CUTS[n % 4];
 // 鏡頭看哪裡：[中心高度, 看到多高, 最少看到多寬, 轉幾度]；e＝眼睛的高度（男女、臉型高矮不同都對得準）
@@ -63,12 +62,12 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
   const r = safeRenderer(THREE, { antialias: true, alpha: true }), cv = r.domElement, note = trackUses(THREE, r); cv.className = 'lr-cv'; host.append(cv);
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.05; r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20); lights(scene);
-  let av = null, gen = 0, raf = 0, last = 0, part = 'full', pose = 'idle', H = 1.33, yaw = 0, zoom = 1, dead = false, now = null; const pts = new Map(); let pinch = 0;
+  let av = null, gen = 0, raf = 0, last = 0, part = 'full', turn = null, pose = 'idle', H = 1.33, yaw = 0, zoom = 1, dead = false, now = null; const pts = new Map(); let pinch = 0;
   const draw = (t) => {
     raf = 0; if (dead || !cv.isConnected || document.hidden) return;
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
     if (cv.width !== Math.round(w * r.getPixelRatio()) || cv.height !== Math.round(h * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    const V = (VIEW[part] || VIEW.full)(H), want = [V[0], Math.max(V[1], V[2] / cam.aspect) / zoom, V[3] + yaw], k = now ? 1 - Math.exp(-Math.min(0.05, (t - last) / 1000 || 0.016) * 11) : 1; last = t;
+    const V = (VIEW[part] || VIEW.full)(H), want = [V[0], Math.max(V[1], V[2] / cam.aspect) / zoom, (turn ?? V[3]) + yaw], k = now ? 1 - Math.exp(-Math.min(0.05, (t - last) / 1000 || 0.016) * 11) : 1; last = t;
     now = now ? now.map((v, i) => v + (want[i] - v) * k) : want;
     const d = now[1] / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(Math.sin(now[2]) * d, now[0] + d * 0.06, Math.cos(now[2]) * d); cam.lookAt(0, now[0], 0);
     if (av) syncReal(av); r.render(scene, cam);
@@ -85,7 +84,7 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
   const ro = new ResizeObserver(ask); ro.observe(cv);
   return {
     pose(k) { if (k === pose) return; pose = k; if (av) applyStaticPose(av, PREVIEW_POSES[k], av._h); ask(); },   // 站姿：手微微張開不會插進褲子；選慣用手時擺扣球
-    look(p) { if (p !== part) { part = p; yaw = 0; zoom = 1; } ask(); },
+    look(p, t = null) { if (p !== part || t !== turn) { part = p; turn = t; yaw = 0; zoom = 1; } ask(); },   // t：固定從哪邊看（染髮轉到看得出來的角度）
     wear(D) { const n = ++gen; return Promise.all([preloadAvatars(D.L.sex), preloadReal(D.L.sex)]).then(async () => { if (n !== gen) return; const a = makePlayer(T.lookOf(D), T.kitArg(D.kit)); a._h = D.L.hand; applyStaticPose(a, PREVIEW_POSES[pose], a._h); await realReadyOf(a); if (n !== gen || dead) { dropPlayer(a); return; } if (av) { note(av.g); scene.remove(av.g); dropPlayer(av); } av = a; applyStaticPose(a, PREVIEW_POSES[pose], a._h); scene.add(a.g); syncReal(a); a.g.updateMatrixWorld(true); H = eyeAt(a).y; host.dataset.on = ''; ask(); realFontsOf(a).then(ask); }).catch((e) => console.warn('[造型間] 人物載入失敗', e)); },   // 載好才換上，中間不會空一下
     ask, get av() { return av; }, view: () => ({ part, now, H }),
     dispose() { dead = true; gen++; cancelAnimationFrame(raf); ro.disconnect(); if (av) { note(av.g); dropPlayer(av); av = null; } r._forget(); r.dispose(); r.forceContextLoss(); cv.remove(); delete host.dataset.on; },
@@ -136,7 +135,7 @@ async function run(d, P, create, at) {
     const l = L(), bare = (at, more, eq, kit) => spec(at, l, more, eq, kit, true);
     if (SWATCH[k]) return SWATCH[k].map((name, v) => ({ v, name, color: k === 'dyeColor' ? REAL_OPTIONS.hairColor[v] : REAL_OPTIONS[k][v] || REAL_OPTIONS.hairColor[l.hairColor], on: l[k] === v && (k !== 'dyeColor' || l.dye > 0), lock: k === 'sockColor' && !l.sock ? '沒穿襪子' : k === 'dyeColor' && !dyeOk(l.sex, l.hair, l.dye) ? '還沒染' : '' }));
     if (k === 'hair') return hairList(l.sex).map(([name, v]) => ({ v, name: short(name), on: l.hair === v, shot: spec('hair', l, { hair: v, hairColor: l.hairColor, dye: l.dye, dyeColor: l.dyeColor }) }));
-    if (k === 'dye') return DYE.map((name, v) => ({ v, name: v === 1 && dyeTop(l.sex, l.hair) ? '頭頂' : name, none: !v, on: v ? l.dye === v : !dyeOk(l.sex, l.hair, l.dye), shot: v && spec('hair', l, { hair: l.hair, hairColor: l.hairColor, dye: v, dyeColor: dyeCol(l) }), price: canWear('dye', v) ? 0 : SHOP['dye' + v].price })).filter((x) => !x.v || (dyeOk(l.sex, l.hair, x.v) && (!x.price || sells())));
+    if (k === 'dye') return DYE.map((name, v) => ({ v, name: v === 1 && dyeTop(l.sex, l.hair) ? '頭頂' : name, none: !v, on: v ? l.dye === v : !dyeOk(l.sex, l.hair, l.dye), shot: v && specDye(l, { hair: l.hair, hairColor: l.hairColor, dye: v, dyeColor: dyeCol(l) }), price: canWear('dye', v) ? 0 : SHOP['dye' + v].price })).filter((x) => !x.v || (dyeOk(l.sex, l.hair, x.v) && (!x.price || sells())));
     if (k === 'face') return faceList(l.sex).map(([name, v]) => ({ v, name, on: l.face === v, shot: spec('face', l, { face: v }) }));
     if (k === 'eye') return eyeList().map(([name, v]) => ({ v, name, on: l.eye === v, shot: bare('eyes', { eye: v, eyeColor: l.eyeColor }) }));
     if (k === 'brow') return browList().map(([name, v]) => ({ v, name, on: l.brow === v, shot: bare('eyes', { brow: v, browColor: l.browColor || l.hairColor + 1 }) }));
@@ -197,7 +196,7 @@ async function run(d, P, create, at) {
     }
     const b = $q('.lr-ball'); b.hidden = tab !== 'ball'; if (tab === 'ball') b.src = BALLS[D.ball].img;
     d.querySelector('[data-a=undo]').disabled = !undo.length; const sv = d.querySelector('.lr-tools [data-a=save]'); sv.disabled = !dirty(); sv.firstElementChild.textContent = '儲存';
-    const hit = tab === 'arm' && sub === 'hand'; stage.pose(hit ? 'spikeHit' : 'idle'); stage.look(hit ? 'hit' : sub === 'num' || tab === 'jersey' ? 'jersey' : tab || 'full');
+    const hit = tab === 'arm' && sub === 'hand'; stage.pose(hit ? 'spikeHit' : 'idle'); stage.look(hit ? 'hit' : sub === 'num' || tab === 'jersey' ? 'jersey' : tab || 'full', tab === 'hair' && (sub === 'dye' || sub === 'dyeColor') && dyeOk(l.sex, l.hair, l.dye) ? dyeYaw(l.sex, l.hair, l.dye) : null);
   }
 
   // ---------- 炫技輪盤：先點技能，再選放哪一格（8 格＝兩頁，按 T、滾輪或點中間換頁） ----------

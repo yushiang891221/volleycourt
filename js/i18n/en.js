@@ -3557,5 +3557,6 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "臉旁挑染":"Face-frame dye",
 "瀏海換色":"Bangs dye",
 "內層染":"Inner dye",
+"女生髮型才能染":"Female hairstyles only",
 "換這款髮型才看得到":"Needs this hairstyle to show",
 "選顏色":"Pick a color"});

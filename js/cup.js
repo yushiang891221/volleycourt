@@ -97,11 +97,13 @@ const tc = (i) => TC[((i % TC.length) + TC.length) % TC.length];
 const TROPHY = (c) => `assets/img/cup/trophy-${c?.trophy === 'ball' ? 'ball' : 'cup'}.webp`;
 const scoreOf = FX.scoreText;
 
+const isPhone = () => document.documentElement.classList.contains('m-touch');
+const isLow = () => document.documentElement.classList.contains('m-touch') || innerHeight < 640;
 // 畫成 SVG：左半邊往右打、右半邊往左打、中間決賽（像春高的組合表）；贏的線變橘色發光、輸的隊變淡；決賽上面一座獎盃
 function bracketSvg(br, mine, best, o = {}) {
-  const R = br.rounds.length, P = br.size, half = Math.max(1, P / 2);
-  const rowH = 44, labW = o.tn?.size ? 112 : 96, colW = (R > 3 ? 46 : 64) + (o.wide ? 26 : 0), gap = 170, top = Math.max(44, 130 - half * rowH / 2) + 40;   // 12-20 上面多留給寫實獎盃   // 隊少的時候上面留空間給獎盃、冠軍
-  const sideW = labW + Math.max(0, R - 1) * colW, W = sideW * 2 + gap, H = top + half * rowH + 40, mid = W / 2;
+  const R = br.rounds.length, P = br.size, half = Math.max(1, P / 2), low = isLow(), fin = br.rounds[R - 1][0].st === 'done';   // 12-25 low＝畫面矮（手機橫放）：上下少留白，整張縮進去字才不會太小
+  const rowH = low ? 38 : 44, labW = o.tn?.size ? 112 : 96, colW = (R > 3 ? 46 : 64) + (o.wide ? 26 : 0), gap = 170, top = low ? Math.max(40, (fin ? 156 : 120) - half * rowH / 2) : Math.max(44, 130 - half * rowH / 2) + 40;   // 12-20 上面多留給寫實獎盃   // 隊少的時候上面留空間給獎盃、冠軍
+  const sideW = labW + Math.max(0, R - 1) * colW, W = sideW * 2 + gap, H = top + half * rowH + (low ? 24 : 40), mid = W / 2;
   const X = (left, x) => (left ? x : W - x);
   const leafY = (j) => top + ((j % half) + 0.5) * rowH;
   const ny = (r, i) => (r === 0 ? (leafY(i * 2) + leafY(i * 2 + 1)) / 2 : (ny(r - 1, i * 2) + ny(r - 1, i * 2 + 1)) / 2);
@@ -163,6 +165,7 @@ function bracketSvg(br, mine, best, o = {}) {
       + `<text x="${mid}" y="${yF - 30}" text-anchor="middle">冠軍 ${cw}</text></g>`);
   }
   note(f, mid, yF + 24, 'middle', R - 1, 0);
+  if (o.third) { const y = H - (low ? 21 : 26); notes.push(`<text class="cb-3" x="${mid}" y="${y}" text-anchor="middle"><tspan>季軍戰</tspan><tspan class="t" dx="8">${o.third[2]}</tspan></text><text class="cb-3t" x="${mid}" y="${y + 17}" text-anchor="middle">${o.third[0]}<tspan class="v" dx="6">對</tspan><tspan dx="6"></tspan>${o.third[1]}</text>`); }   // 12-25 從賽程表下面一格搬進中間空的地方
   return `<svg class="cup-svg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 2.2)}px" role="img" aria-label="賽程表"><g class="cb-h">${heads.join('')}</g><g class="cb-l">${lines.join('')}</g>${notes.join('')}${labels.join('')}</svg>`;
 }
 
@@ -507,6 +510,61 @@ html.m-touch #cup-panel .cup-form .cup-note { font-size:11px; } html.m-touch #cu
 // 12-20 使用者「比賽開放讓所有人可以點進去看 但是舉辦一樣只有測試帳號可以」→ 正式站也開；辦比賽照舊只給測試員（按鈕只畫給 tester，資料庫 063／065 cup_host 擋 testers only）
 const CUP_OPEN = true;
 // 12-21 這場能不能用主辦工具（主辦、或測試員）；看過的記在 sessionStorage，比賽頁才畫「不等了，直接開打」（src/gym/game/07-z-cup-go.js，伺服器會再查一次）
+// 12-25 使用者「不想要會捲動到頁面」：一場的頁面＝一個畫面。.cd.cd 只是讓優先順序贏過上面舊的手機規則
+const FIT_CSS = `
+html body dialog#cup-panel:is([data-view="cup"], [data-view="list"]) .cup-in { overflow:hidden !important; }
+#cup-panel .cup-in [hidden] { display:none !important; }
+#cup-panel .cd.cd { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; }
+#cup-panel .cd.cd > * { flex:none; margin:0; }
+#cup-panel .cd.cd .cd-hero { display:flex; flex-wrap:nowrap; align-items:center; gap:22px; padding:0; }
+#cup-panel .cd.cd .cd-when { flex:none; flex-direction:column; align-items:flex-start; gap:2px; padding:0; border:0; } #cup-panel .cd.cd .cd-when b, #cup-panel .cd.cd .cd-when span { white-space:nowrap; }
+#cup-panel .cd.cd .cup-bar { flex:1; min-width:0; min-height:56px; margin:0; padding:6px 20px 6px 16px; }
+#cup-panel .cd.cd .cup-facts { display:flex; flex-wrap:wrap; gap:6px 8px; overflow:visible; } #cup-panel .cd.cd .cup-facts li { padding:3px 8px; font-size:13px; } #cup-panel .cd.cd .cup-facts li.cup-hosts { border:0; background:none; color:#C9D3E6; }
+#cup-panel .cd.cd .cup-state small { display:inline-block; white-space:nowrap; margin-left:16px; color:#FFB81C; font-size:.86em; }
+#cup-panel .cd.cd .cup-facts li.cd-about { display:block; flex:0 0 100%; box-sizing:border-box; margin:0; padding:8px 12px; white-space:normal; line-height:1.5; } #cup-panel .cd.cd .cup-facts[data-pg] { align-content:flex-start; }
+#cup-panel .cd.cd .cup-body { flex:1 1 0; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) 320px; grid-template-rows:minmax(0, 1fr); gap:20px; align-items:stretch; }
+#cup-panel .cd.cd .cup-body.m { grid-template-columns:minmax(0, 1fr) 360px; } #cup-panel .cd.cd .cup-body.w { grid-template-columns:minmax(0, 1fr) 420px; }
+#cup-panel .cd.cd .cup-body.full { grid-template-columns:minmax(0, 1fr); } #cup-panel .cd.cd .cup-body.full > .cup-br { display:none; } #cup-panel .cd.cd .cup-body.full .cs-tabs { width:360px; max-width:100%; }
+#cup-panel .cd.cd :is(.cup-br, .cup-side, .cup-ros), #cup-panel .cpl-r { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+#cup-panel .cd.cd :is(.cup-br, .cup-side) { padding:0; container-type:size; } #cup-panel .cd.cd :is(.cup-br, .cup-side, .cup-ros) > * { flex:none; } #cup-panel .cd.cd .cup-side > .cup-ros { flex:1 1 0; }
+#cup-panel .cd.cd .cup-br > .cup-svg { flex:1 1 0; min-width:0; min-height:0; width:100%; height:0; max-height:none; } #cup-panel .cd.cd .cup-cap { margin:4px 0 0; } #cup-panel .cd.cd .cup-br > .cup-empty { margin:auto; }
+#cup-panel .cb-3 { fill:#FFB81C; font:900 13px 'Noto Sans TC', sans-serif; } #cup-panel .cb-3 .t { fill:#C9D3E6; } #cup-panel .cb-3t { fill:#FFF4DF; font:800 13px 'Noto Sans TC', sans-serif; } #cup-panel .cb-3t .v { fill:#A9B6D1; } #cup-panel .cb-3t .w { fill:#FFB81C; }
+#cup-panel .cd.cd .cx-tb tr { height:clamp(17px, calc((100cqh - 90px - var(--x)) / var(--n)), 40px); line-height:1.1; } #cup-panel .cd.cd .cx-tabs { grid-template-columns:repeat(auto-fit, minmax(205px, 1fr)); gap:8px 12px; } #cup-panel .cd.cd .cx-tb :is(th, td) { padding:0 5px; } #cup-panel .cd.cd .cx-tb th:nth-child(2) { color:#FFB81C; font-weight:900; }
+#cup-panel [data-pg] { position:relative; flex:1 1 0 !important; min-height:0; max-height:none !important; overflow:hidden !important; }
+#cup-panel .cup-pg { flex:none; display:flex; align-items:center; justify-content:center; gap:14px; padding-top:6px; } #cup-panel .cup-pg b { min-width:44px; text-align:center; font:400 16px Anton, sans-serif; color:#FFF4DF; }
+#cup-panel .cup-pg button { width:52px; height:34px; min-height:0; padding:0; border:0; background:#FFB81C; color:#101723; font:900 20px/1 sans-serif; cursor:pointer; clip-path:polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); } #cup-panel .cup-pg button:disabled { background:rgba(16,23,35,.85); color:#6F7E9C; cursor:default; }
+#cup-panel .cpl { grid-template-rows:minmax(0, 1fr); } #cup-panel .cpl-side > .cl:hover { transform:none; }
+/* 隊伍格 */
+#cup-panel .cd.cd .cup-side > .cs-tabs + h3 { display:none; } #cup-panel .cd.cd .cup-side > h3 { margin:0 0 8px; }
+#cup-panel .cd.cd .ct-grid { flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(var(--c), minmax(0, 1fr)); grid-template-rows:repeat(var(--r), minmax(0, 110px)); gap:8px; align-content:start; }
+#cup-panel .cd.cd .ct { --h:calc((100cqh - 60px) / var(--r)); min-width:0; min-height:0; padding:5px 4px 2px; gap:0 5px; } #cup-panel .cd.cd .ct b { font-size:clamp(14px, calc(var(--h) * .42), 30px); line-height:1.1; } #cup-panel .cd.cd .ct small { font-size:clamp(10.5px, calc(var(--h) * .24), 13px); line-height:1.2; } #cup-panel .cd.cd .ct small { display:flex; justify-content:center; max-width:100%; white-space:nowrap; } #cup-panel .cd.cd .ct small em { min-width:0; margin-right:5px; overflow:hidden; text-overflow:ellipsis; font-style:normal; } #cup-panel .cd.cd .ct small span { flex:none; } #cup-panel .ct .ck { margin-left:6px; font-style:normal; color:#7FE0C9; } #cup-panel .ct.me .ck { color:#FFF4DF; } #cup-panel .ct .ck svg { width:.85em; height:.85em; margin-right:1px; vertical-align:-.06em; fill:none; stroke:currentColor; stroke-width:2; }
+@container (max-height:200px) { #cup-panel .cd.cd .ct-grid[data-r="4"] { gap:3px; } #cup-panel .cd.cd .ct-grid[data-r="4"] .ct { flex-direction:row; } #cup-panel .cd.cd .ct-grid[data-r="4"] .ct small em { display:none; } }
+/* 場次：整排，一輪的名字也佔一格 */
+#cup-panel .cd.cd .cup-body.full .cg-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:6px 10px; align-content:start; } #cup-panel .cd.cd .cg-h { align-items:center; justify-content:flex-start; margin:0; padding:0 4px; font-size:16px; } #cup-panel .cd.cd .cg { height:100%; margin:0; }
+/* 名單：兩欄 */
+#cup-panel .cd.cd .rb > div + div { padding-top:6px; } #cup-panel .cd.cd .jn { display:flex; align-items:flex-end; gap:8px; } #cup-panel .cd.cd .jn .cup-code { flex:0 0 40%; margin:0; } #cup-panel .cd.cd .jn .go { flex:1; width:auto; min-width:0; padding:0 8px; }
+#cup-panel .cd.cd .cup-ros ol { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 8px; align-content:start; margin:0 0 10px; } #cup-panel .cd.cd .cup-ros li { min-width:0; align-items:center; } #cup-panel .cd.cd .cup-ros li:not(:has(.pk)) { padding:6px 8px; background:rgba(255,244,223,.05); border:0; } #cup-panel .cd.cd .cup-ros li > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #cup-panel .cd.cd .cup-ros li > i { flex:none; } #cup-panel .cd.cd .pk { margin:0; min-width:0; } #cup-panel .cd.cd .pk > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* 對戰卡：照位子高度縮 */
+#cup-panel .cd.cd .vs { flex:1 1 0; min-height:0; justify-content:center; gap:3cqh; padding:0; } #cup-panel .cd.cd .vs-trimg { height:min(150px, 26cqh); } #cup-panel .cd.cd .vs-t { min-height:0; height:min(190px, 50cqh); padding:8px 6px; } #cup-panel .cd.cd .vs-t b { font-size:min(60px, 20cqh); } #cup-panel .cd.cd .vs-mid b { font-size:min(48px, 17cqh); }
+@container (max-height:420px) { #cup-panel .cd.cd .vs-sets { flex-flow:row wrap; justify-content:center; gap:0 14px; margin:0; } #cup-panel .cd.cd .vs { gap:2cqh; } #cup-panel .cd.cd .vs-trimg { height:18cqh; } #cup-panel .cd.cd .vs-top { line-height:1.1; } #cup-panel .cd.cd .vs-t { height:44cqh; } }
+@container (max-height:240px) { #cup-panel .cd.cd .vs-top { display:none; } #cup-panel .cd.cd .vs-t { height:min(130px, 78cqh); } #cup-panel .cd.cd .vs-sets { flex-flow:row wrap; justify-content:center; gap:0 12px; margin:0; } #cup-panel .cd.cd .vs-mid { gap:2px; } }
+/* 頒獎台：左邊圖、右邊名次（分頁已經寫「頒獎典禮」，標題不重複） */
+#cup-panel .cd.cd .cup-pod { flex:1 1 0; min-height:0; margin:0; } #cup-panel .cd.cd .cup-pod .pd { display:flex; flex-direction:column; height:100%; box-sizing:border-box; padding:0; border:0; } #cup-panel .cd.cd .pd-head { display:none; }
+#cup-panel .cd.cd .pd-3d:not([hidden]) { flex:1 1 0; min-height:0; display:flex; align-items:center; gap:18px; } #cup-panel .cd.cd .pd-3d img { flex:1 1 0; min-width:0; width:0; height:100%; max-width:none; max-height:none; aspect-ratio:auto; } #cup-panel .cd.cd .pd-names { flex:none; flex-direction:column; flex-wrap:nowrap; margin:0; padding:0; }
+#cup-panel .cd.cd .pd-stage:not([hidden]) { flex:1 1 0; min-height:0; margin:0; overflow:hidden; } .m-touch #cup-panel .cd.cd .pd-who ol { display:none; } .m-touch #cup-panel .cd.cd .pd-step { height:46px; } .m-touch #cup-panel .cd.cd .p1 .pd-step { height:64px; }
+/* 主辦面板：整排，三格並排、時間在下面一整排 */
+#cup-panel .cd.cd .cup-body.full .cx-run { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px 24px; align-content:start; } #cup-panel .cd.cd .cup-body.full .cx-run section { margin:0; min-width:0; } #cup-panel .cd.cd .cup-body.full .cx-time { grid-column:1 / -1; } #cup-panel .cd.cd .cup-body.full .cx-grid { grid-template-columns:repeat(5, minmax(0, 1fr)); align-items:end; } #cup-panel .cd.cd .cup-body.full .cx-grid .cx-btns { margin:0; } #cup-panel .cd.cd .cx-run label { margin:0; } #cup-panel .cd.cd .cup-body.full .cx-time h4 { display:none; } #cup-panel .cd.cd .cup-body.full .cx-grid :is(input, select) { min-height:32px; height:32px; padding:0 8px; } #cup-panel .cd.cd .cup-body.full .cx-grid .cx-btns button { min-height:32px; padding:2px 8px; }
+/* 手機橫放 */
+.m-touch #cup-panel .cd.cd { gap:6px; } .m-touch #cup-panel .cd.cd .cd-hero { gap:12px; } .m-touch #cup-panel .cd.cd .cd-when { gap:0; } .m-touch #cup-panel .cd.cd .cd-when b { font-size:16px; } .m-touch #cup-panel .cd.cd .cd-when span { font-size:11px; }
+.m-touch #cup-panel .cd.cd .cup-bar { min-height:36px; padding:3px 12px 3px 10px; gap:6px; } .m-touch #cup-panel .cd.cd .cup-state { min-width:0; font-size:14px; line-height:1.25; }
+.m-touch #cup-panel .cd.cd .cup-facts { gap:4px 5px; } .m-touch #cup-panel .cd.cd .cup-facts li { padding:1px 6px; font-size:12px; } .m-touch #cup-panel .cd.cd .cup-facts li.cd-about { padding:3px 8px; font-size:11px; line-height:1.35; } .m-touch #cup-panel .cd.cd .cup-notice { padding:3px 10px; }
+.m-touch #cup-panel .cd.cd .cup-body { grid-template-columns:minmax(0, 1fr) 220px; gap:10px; } .m-touch #cup-panel .cd.cd .cup-body.m { grid-template-columns:minmax(0, 1fr) 310px; } .m-touch #cup-panel .cd.cd .cup-body.w { grid-template-columns:minmax(0, 1fr) 330px; } .m-touch #cup-panel .cd.cd .cup-body.full { grid-template-columns:minmax(0, 1fr); }
+.m-touch #cup-panel .cd.cd .ct-grid { gap:4px; } .m-touch #cup-panel .cd.cd .ct { --h:calc((100cqh - 46px) / var(--r)); padding:4px 2px 0; gap:0 3px; }
+.m-touch #cup-panel .cd.cd .cup-ros { padding:5px 8px; } .m-touch #cup-panel .cd.cd .cup-ros ol { gap:2px 6px; margin:0 0 5px; } .m-touch #cup-panel .cd.cd .cup-ros li:not(:has(.pk)) { padding:1px 6px; } .m-touch #cup-panel .cd.cd .ros-note { margin:0 0 4px; font-size:11px; line-height:1.3; } .m-touch #cup-panel .cd.cd .cup-ros:not(.pick) ol { margin:0; } .m-touch #cup-panel .cd.cd .jn .cup-code { flex-direction:row; align-items:center; white-space:nowrap; } .m-touch #cup-panel .cd.cd .cup-body.full .cg-list { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px 6px; } .m-touch #cup-panel .cd.cd .cg-h { font-size:13px; } .m-touch #cup-panel .cd.cd .cg { min-height:28px; padding:2px 7px; gap:5px; } .m-touch #cup-panel .cd.cd .cx-tb { font-size:11.5px; } .m-touch #cup-panel .cd.cd .cx-tb tr { height:clamp(14px, calc((100cqh - 44px - var(--x)) / var(--n)), 26px); } .m-touch #cup-panel .cd.cd .cx-tb td { line-height:1; }
+.m-touch #cup-panel .cd.cd .cs-tabs { margin-bottom:5px; } .m-touch #cup-panel .cup-pg { gap:10px; padding-top:3px; } .m-touch #cup-panel .cup-pg button { width:52px; height:28px; font-size:17px; } .m-touch #cup-panel .cup-pg b { font-size:14px; }
+.m-touch #cup-panel .cd.cd .pd-names { gap:5px; } .m-touch #cup-panel .cd.cd .pd-names li { padding:3px 8px; font-size:12px; } .m-touch #cup-panel .cpl-side > .cl { margin-bottom:5px; } .m-touch #cup-panel .cpl-side > .cl-sec { margin:2px 0 4px; } .m-touch #cup-panel .cpl-side .cl .cl-date { min-height:46px; line-height:1; } .m-touch #cup-panel .cpl-side .cl .cl-date b { margin:0; font-size:19px; } .m-touch #cup-panel .cpl-side .cl .cl-main { gap:1px; padding:2px 0; }
+.m-touch #cup-panel .cd.cd .cup-body.full .cx-run { gap:6px 14px; } .m-touch #cup-panel .cd.cd .cup-body.full .cx-grid { gap:3px 8px; } .m-touch #cup-panel .cd.cd .cup-body.full .cx-grid :is(input, select) { height:28px; min-height:28px; } .m-touch #cup-panel .cd.cd .cx-tabs + .cup-cap, .m-touch #cup-panel .cd.cd .cx-tabs + .cup-pg + .cup-cap { display:none; } .m-touch #cup-panel .cd.cd .cx-run textarea { height:30px; min-height:30px; padding:5px 8px; } .m-touch #cup-panel .cd.cd .cx-run h4 { margin:0 0 2px; line-height:1.2; } .m-touch #cup-panel .cd.cd .cx-run :is(input, select) { min-height:28px; } .m-touch #cup-panel .cd.cd .cx-run label { gap:1px; line-height:1.2; } .m-touch #cup-panel .cd.cd .cx-btns { margin-top:4px; } .m-touch #cup-panel .cd.cd .cx-row { margin:0 0 3px; } .m-touch #cup-panel .cd.cd .cx-btns button { min-height:28px; padding:2px 8px; }`;
+
 function runner(c) {
   const ok = !!c && (tester || c.host === 'lead' || c.host === 'co');
   if (ok && c.id) try { const s = JSON.parse(sessionStorage.getItem('vb.cup.run') || '[]').filter((x) => x !== c.id); s.push(c.id); sessionStorage.setItem('vb.cup.run', JSON.stringify(s.slice(-20))); } catch {}
@@ -518,7 +576,7 @@ let tester = false, testerAsked = false, benchWant = 0;   // benchWant：替補�
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
 function drawTab() {
-  if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS; document.head.append(st); }
+  if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS + FIT_CSS; document.head.append(st); }
   if (!tab || !tab.isConnected) {
     const nav = document.querySelector('nav.lobby-tabs'); if (!nav) return;
     tab = document.getElementById('tab-cup') || document.createElement('button'); tab.id = 'tab-cup'; tab.type = 'button'; tab.onclick = () => openCup();
@@ -575,7 +633,7 @@ function listHtml() {
   const rest = (l) => l.filter((c) => c !== hero);
   const side = (rest(up).length ? '<h3 class="cl-sec">即將開打</h3>' + rest(up).map((c) => cardHtml(c)).join('') : '')
     + (rest(past).length ? '<h3 class="cl-sec">過去的比賽</h3>' + rest(past).map((c) => cardHtml(c, 1)).join('') : '');
-  return `<div class="cpl">${heroHtml(hero)}<div class="cpl-side">${top}${side || '<p class="cup-empty">沒有其他比賽</p>'}</div></div>`;
+  return `<div class="cpl">${heroHtml(hero)}<div class="cpl-r"><div class="cpl-side" data-pg="list">${top}${side || '<p class="cup-empty">沒有其他比賽</p>'}</div></div></div>`;
 }
 
 // 自己的隊還在比（回到比賽鈕）
@@ -746,7 +804,7 @@ function onAir(m) {
   const id = m.cup?.id | 0, room = String(m.room || ''); if (!id || !/^[A-Za-z0-9]{3,64}$/.test(room)) return;
   if (wait && wait.id === id && wait.role === 'w') return;   // 觀眾席的人會自己被帶進場
   document.getElementById('cup-onair')?.remove();
-  if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS; document.head.append(st); }
+  if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS + FIT_CSS; document.head.append(st); }
   const el = document.createElement('div'); el.id = 'cup-onair'; el.setAttribute('role', 'status');
   const tn = Array.isArray(m.tn) ? m.tn : [], nm = (t, k) => (typeof tn[k] === 'string' && tn[k].trim() ? esc(tn[k].trim().slice(0, 12)) : `${L(t)} 隊`);   // 12-22 球隊賽寫隊名
   const team = (t, k) => (Number.isInteger(t) && t >= 0 && t < 16 ? `<i style="--tc:${tc(t)}"></i>${nm(t, k)}` : '?');
@@ -772,10 +830,11 @@ function teamsHtml(c) {
   const idx = open ? Array.from({ length: c.max_teams }, (_, i) => i) : [...T.keys()].sort((a, b) => a - b);
   if (!idx.length) return '<p class="cup-empty">沒有隊伍</p>';
   const sq = tnMap(c);
-  return `<h3>${window.VBI18n && VBI18n.lang !== 'zh' ? VBI18n.t('參賽隊伍') : '隊伍'}</h3>${teamCupBar(c)}<div class="ct-grid">${idx.map((i) => {
+  const cols = idx.length <= 4 ? 2 : idx.length <= 9 ? 3 : 4, rows = Math.ceil(idx.length / cols);   // 12-25 不捲：最多 16 隊，格子跟著高度縮
+  return `<h3>${window.VBI18n && VBI18n.lang !== 'zh' ? VBI18n.t('參賽隊伍') : '隊伍'}</h3>${teamCupBar(c)}<div class="ct-grid" data-r="${rows}" style="--c:${cols};--r:${rows}">${idx.map((i) => {
     const names = T.get(i) || [], ok = names.filter((x) => x.checked).length, nm = sq.get(i);
     if (isTeamCup(c) && !nm && !names.length) return `<div class="ct empty" style="--tc:${tc(i)}"><b>${L(i)}</b><small>空位</small></div>`;   // 球隊賽：還沒有球隊報的位子
-    const sub = out.has(i) ? '棄權' : `${nm ? `${esc(nm.slice(0, 8))}・` : ''}${names.length}/${cupCap(c)}${showCheck && names.length ? `・報到 ${ok}` : ''}`;
+    const sub = out.has(i) ? '棄權' : `${nm ? `<em data-raw>${esc(nm.slice(0, 8))}</em>` : ''}<span>${names.length}/${cupCap(c)}${showCheck && names.length ? `<i class="ck" title="報到 ${ok}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.6 2.6L10 3.4"/></svg>${ok}</i>` : ''}</span>`;
     return `<button type="button" class="ct${c.me?.team === i ? ' me' : ''}${names.length >= cupCap(c) ? ' full' : ''}${out.has(i) ? ' out' : ''}" data-team="${i}" style="--tc:${tc(i)}"><b>${L(i)}</b><small>${sub}</small></button>`;
   }).join('')}</div>`;
 }
@@ -789,18 +848,17 @@ function rosterHtml(c, i) {
   const rr = roles(c, names), drawn = !!c.bracket?.rounds, onN = rr.filter((r) => r === 'on').length;
   const rows = names.map((x, k) => `<li class="${x.me ? 'me' : ''}${x.fake ? ' fk' : ''}${rr[k] === 'sub' ? ' sub' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}${x.fake ? '<em>電腦代打</em>' : ''}${rr[k] === 'sub' ? '<small class="sub">替補</small>' : ''}</span>${x.checked ? '<i>已報到</i>' : c.status !== 'open' ? '<i class="no">沒報到</i>' : ''}</li>`).join('')
     + Array.from({ length: drawn ? Math.max(0, SEAT - onN) : Math.max(0, cupCap(c) - names.length) }, (_, k) => `<li class="sl0"><span>${c.status === 'open' ? (names.length + k >= SEAT ? '替補空位' : '空位') : '電腦補上'}</span></li>`).join('');
-  const note = cupCap(c) > SEAT && c.status === 'open' ? `<p class="ros-note">前 ${SEAT} 位上場、後面是替補；前面有人沒報到，後面的人遞補上去</p>` : '';
-  let btn = '';
+  let btn = '', tool = '';
   if (c.status === 'open' && me?.team === i && n < closeAt(c)) btn = '<button type="button" class="go b2" data-op="leave">退出比賽</button>';
   else if (isTeamCup(c)) btn = '';   // 球隊賽：隊長在上面幫球隊報名
   else if (canJoin && names.length < cupCap(c)) btn = `<button type="button" class="go b1" data-op="join" data-t="${i}">${me ? '換到這隊' : c.fee > 0 ? `加入這隊（${c.fee} 金幣）` : '加入這隊'}${names.length >= SEAT ? '・替補' : ''}</button>`;
   else if (canJoin) btn = '<button type="button" class="go b0" disabled>這隊滿了</button>';
-  if (sched && c.locked && !me && canJoin && !isTeamCup(c)) btn = codeBox() + btn;
-  if (sched && runner(c) && n < (c.status === 'open' ? closeAt(c) : Infinity) && ['open', 'drawn', 'playing'].includes(c.status)) btn += FX.rosterTool(brOf(c), i, names, fxo(c));   // 12-24 主辦：移人、請出去、整隊退出、判退賽
+  if (sched && c.locked && !me && canJoin && !isTeamCup(c)) btn = `<div class="jn">${codeBox()}${btn}</div>`;
+  if (sched && runner(c) && n < (c.status === 'open' ? closeAt(c) : Infinity) && ['open', 'drawn', 'playing'].includes(c.status)) tool += FX.rosterTool(brOf(c), i, names, fxo(c));   // 12-24 主辦：移人、請出去、整隊退出、判退賽
   // 12-18 使用者「測試站要怎麼模擬加入人物」→「做加假人」：測試員在報到截止前可以加假人（一律算已報到，比賽時電腦代打）、清掉這隊的假人（supabase/061）
   const fk = names.filter((x) => x.fake).length;
-  if (tester && c.status === 'open' && n < closeAt(c)) btn += `<div class="fk-row">${names.length < cupCap(c) ? `<button type="button" class="b2" data-op="fake" data-t="${i}" data-n="1">加 1 個假人</button><button type="button" class="b2" data-op="fake" data-t="${i}" data-n="${Math.max(1, SEAT - names.length)}">${names.length < SEAT ? '補滿假人' : '加 1 個假人'}</button>` : ''}${fk ? `<button type="button" class="b0" data-op="fake" data-t="${i}" data-n="0">清掉假人</button>` : ''}</div>`;
-  return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${TN(c, i)}</b><span>${names.length}/${cupCap(c)}</span></div><ol>${rows}</ol>${note}${btn}</div>`;
+  if (tester && c.status === 'open' && n < closeAt(c)) tool += `<div class="fk-row">${names.length < cupCap(c) ? `<button type="button" class="b2" data-op="fake" data-t="${i}" data-n="1">加 1 個假人</button><button type="button" class="b2" data-op="fake" data-t="${i}" data-n="${Math.max(1, SEAT - names.length)}">${names.length < SEAT ? '補滿假人' : '加 1 個假人'}</button>` : ''}${fk ? `<button type="button" class="b0" data-op="fake" data-t="${i}" data-n="0">清掉假人</button>` : ''}</div>`;
+  return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${TN(c, i)}</b><span>${names.length}/${cupCap(c)}</span></div><div class="rb" data-pg="ros"><div><ol>${rows}</ol></div>${btn ? `<div>${btn}</div>` : ''}${tool ? `<div>${tool}</div>` : ''}</div></div>`;
 }
 function heroSub(c) {
   if (stale(c)) return '比賽中斷';
@@ -809,46 +867,82 @@ function heroSub(c) {
   if (c.status === 'cancelled') return '已取消';
   const u = until(t(c, 'starts_at')); return u ? `${u}開賽` : '';
 }
+function factsHtml(c, br) {
+  const early = t(c, 'starts_at') - t(c, 'signup_until') > 6 * 60e3;
+  return [`${ic('ball')}6 對 6${isTeamCup(c) ? '・球隊賽' : ''}`, c.format ? `${ic('tro')}${FX.FMT[br.fmt && c.bracket ? br.fmt : c.format]}${c.third && c.format !== 'rr' ? '・有季軍戰' : ''}` : '', `${ic('clock')}${fmt(c)}${c.best_final && c.best_final !== c.best_of ? `・決賽${FX.BO[c.best_final]}` : ''}`, c.rest_min > 1 ? `${ic('clock')}兩場中間休息 ${c.rest_min} 分鐘` : '',
+    c.status === 'open' && early ? `${ic('cal')}${FX.whenText(t(c, 'signup_until'), now())} 報名截止` : '', c.locked ? `${ic('user')}${c.code ? `邀請碼 ${esc(c.code)}` : '要邀請碼'}` : '', lvText(c) ? `${ic('up')}${lvText(c)}` : '', `${ic('team')}每隊至少 ${c.min_humans} 人報到`,
+    cupCap(c) > SEAT ? `${ic('user')}每隊最多 ${cupCap(c)} 人（${cupCap(c) - SEAT} 位替補）` : '', `${ic('coin')}${feeText(c)}${(isTeamCup(c) ? c.team_fee : c.fee) > 0 ? ' 金幣' : ''}`]
+    .filter(Boolean).map((x) => `<li>${x}</li>`).join('') + `<li class="gold">${ic('tro')}冠軍稱號「${esc(c.title)}」</li>`
+    + ((c.hosts || []).length ? `<li class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</li>` : '');
+}
+const rulesHtml = (c, br) => `<ul class="cup-facts" data-pg="rules">${c.about ? `<li class="cd-about">${esc(c.about)}</li>` : ''}${isPhone() ? factsHtml(c, br) : ''}</ul>`;
 function detailHtml(c) {
   const br = brOf(c), o = fxo(c);
   const btn = barButtons(c), out = c.bracket?.out || [], mine = c.me?.checked || c.status === 'open' ? c.me?.team : undefined;
   const cap = !c.bracket?.rounds ? (c.status === 'open' ? (c.draw === 'order' ? '照隊伍順序排對戰' : `${FX.whenText(closeAt(c), now())} 抽籤`) : '') : out.length ? `棄權　${out.map((x) => TN(c, x)).join('、')}` : '';
-  const early = t(c, 'starts_at') - t(c, 'signup_until') > 6 * 60e3;
-  const facts = [`${ic('ball')}6 對 6${isTeamCup(c) ? '・球隊賽' : ''}`, c.format ? `${ic('tro')}${FX.FMT[br.fmt && c.bracket ? br.fmt : c.format]}${c.third && c.format !== 'rr' ? '・有季軍戰' : ''}` : '', `${ic('clock')}${fmt(c)}${c.best_final && c.best_final !== c.best_of ? `・決賽${FX.BO[c.best_final]}` : ''}`, c.rest_min > 1 ? `${ic('clock')}兩場中間休息 ${c.rest_min} 分鐘` : '',
-    c.status === 'open' && early ? `${ic('cal')}${FX.whenText(t(c, 'signup_until'), now())} 報名截止` : '', c.locked ? `${ic('user')}${c.code ? `邀請碼 ${esc(c.code)}` : '要邀請碼'}` : '', lvText(c) ? `${ic('up')}${lvText(c)}` : '', `${ic('team')}每隊至少 ${c.min_humans} 人報到`,
-    cupCap(c) > SEAT ? `${ic('user')}每隊最多 ${cupCap(c)} 人（${cupCap(c) - SEAT} 位替補）` : '', `${ic('coin')}${feeText(c)}${(isTeamCup(c) ? c.team_fee : c.fee) > 0 ? ' 金幣' : ''}`]
-    .filter(Boolean).map((x) => `<li>${x}</li>`).join('') + `<li class="gold">${ic('tro')}冠軍稱號「${esc(c.title)}」</li>`;
-  const sub = heroSub(c);
-  return `<div class="cd-hero"><div class="cd-when"><b>${day(t(c, 'starts_at'))}</b>${sub ? `<span>${sub}</span>` : ''}</div>
-      <div class="cd-info">${c.about ? `<p class="cd-about">${esc(c.about)}</p>` : ''}<ul class="cup-facts">${facts}</ul>${(c.hosts || []).length ? `<span class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</span>` : ''}</div></div>
-    <div class="cup-bar"><span class="cup-state">${stateLine(c)}</span>${btn.map(([op, label, k]) => `<button type="button" class="b${k}"${op ? ` data-op="${op}"` : ' disabled'}${busy ? ' disabled' : ''}>${label}</button>`).join('')}</div>
+  const facts = isPhone() ? '' : factsHtml(c, br);   // 手機：規則收進右邊的分頁，高度留給賽程表
+  const sub = heroSub(c), wide = sideKind(c, br, o);
+  // 12-25 使用者「不想要會捲動到頁面」：一場的頁面固定一個畫面高。上面兩行（時間＋狀態＋按鈕、規則），剩下的高度全給賽程表和右邊，賽程表整張縮進去；
+  //   右邊放不下的清單分頁（fitPages）；打完的頒獎台從最上面搬進左邊的分頁
+  return `<div class="cd"><div class="cd-hero"><div class="cd-when"><b>${day(t(c, 'starts_at'))}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+      <div class="cup-bar"><span class="cup-state">${stateLine(c)}${cap ? `<small>${cap}</small>` : ''}</span>${btn.map(([op, label, k]) => `<button type="button" class="b${k}"${op ? ` data-op="${op}"` : ' disabled'}${busy ? ' disabled' : ''}>${label}</button>`).join('')}</div></div>
+    ${facts ? `<ul class="cup-facts">${facts}</ul>` : ''}
     ${c.notice && live(c) ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
     ${msg ? `<p class="cup-msg${msg === good ? ' ok' : ''}" role="status">${esc(msg)}</p>` : ''}
-    ${c.status === 'done' && c.bracket?.rounds ? podiumBlock(c) : ''}
-    <div class="cup-body"><div class="cup-br">${mainHtml(c, br, mine, o)}${cap ? `<p class="cup-cap">${cap}</p>` : ''}</div>
-      <div class="cup-side">${sideHtml(c, br, o)}</div></div>`;
+    <div class="cup-body${wide ? ' ' + wide : ''}"><div class="cup-br">${mainHtml(c, br, mine, o)}</div>
+      <div class="cup-side">${sideHtml(c, br, o)}</div></div></div>`;
 }
 // 左邊：兩隊畫對戰卡、單淘汰畫賽程表、循環賽畫積分表；分組＋淘汰可以切換
 function mainHtml(c, br, mine, o) {
   const drawn = !!c.bracket?.rounds, F = forecast(c, br, o.now), R = br.rounds.length;
-  if (R === 1 && !br.pre?.length) return vsHtml(c, br, mine);
+  const pod = c.status === 'done' && drawn && podOf(c).length > 0, vs = R === 1 && !br.pre?.length;
   const table = () => (drawn ? FX.tablesHtml(br, o) : `<p class="cup-empty">${br.groups.length > 1 ? `${c.nteams} 隊分 ${br.groups.length} 組，組內每隊都打一場，每組前兩名進淘汰賽` : '每隊都跟其他隊打一場，照勝場排名'}</p>`);
-  if (!R) return table();
-  const x3 = br.third && br.third.st !== 'bye' ? { r: THIRD, i: 0, m: br.third, s: 0 } : null, nm = (t) => (t >= 0 && t != null ? `<b class="${br.third.w === t ? 'w' : ''}">${TN(c, t)}</b>` : '<b class="unk">？</b>');
-  const ko = () => bracketSvg(br, mine, (r) => bestOf(c, br, r), { trophy: TROPHY(c), tn: tnMap(c), wide: Object.keys(c.plan || {}).length > 0, time: (r, i) => FX.timeText(c, br, allMatches(br).find((x) => x.r === r && x.i === i), F, o.now, true) })
-    + (x3 ? `<div class="cb3"><div class="cg"><strong>季軍戰</strong><span class="vs2">${nm(br.third.a)}<em>對</em>${nm(br.third.b)}</span><span class="${br.third.st === 'done' ? 'sc' : 'tm'}">${br.third.st === 'done' ? FX.scoreText(br.third, c.best_of) : FX.timeText(c, br, allMatches(br).find((x) => x.r === THIRD), F, o.now)}</span></div></div>` : '');
-  if (!br.pre?.length) return ko();
-  const cur2 = mainTab || (drawn && br.pre.flat().every((m) => m.st === 'done') ? 'ko' : 'pre');
-  return `<div class="cs-tabs" role="tablist">${[['pre', '分組賽'], ['ko', '淘汰賽']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${cur2 === k}" data-main="${k}">${l}</button>`).join('')}</div>${cur2 === 'ko' ? ko() : table()}`;
+  const x3 = br.third && br.third.st !== 'bye' ? allMatches(br).find((x) => x.r === THIRD) : null, nm = (t) => { if (!(t >= 0) || t == null) return '<tspan>？</tspan>'; const n = tnMap(c).get(t); return `<tspan class="${br.third.w === t ? 'w' : ''}">${n ? esc(n.length > 5 ? n.slice(0, 5) + '…' : n) : TN(c, t)}</tspan>`; };
+  const ko = () => (vs ? vsHtml(c, br, mine) : !R ? table() : bracketSvg(br, mine, (r) => bestOf(c, br, r), { trophy: TROPHY(c), tn: tnMap(c), wide: Object.keys(c.plan || {}).length > 0, time: (r, i) => FX.timeText(c, br, allMatches(br).find((x) => x.r === r && x.i === i), F, o.now, true),
+    third: x3 && [nm(br.third.a), nm(br.third.b), br.third.st === 'done' ? FX.scoreText(br.third, c.best_of) : FX.timeText(c, br, x3, F, o.now, true)] }));
+  const tabs = [...(pod ? [['pod', '頒獎典禮']] : []), ...(br.pre?.length && R ? [['pre', '分組賽'], ['ko', '淘汰賽']] : pod ? [['ko', '賽程']] : [])];
+  if (!tabs.length) return ko();
+  const cur2 = tabs.some(([k]) => k === mainTab) ? mainTab : pod ? 'pod' : drawn && br.pre.flat().every((m) => m.st === 'done') ? 'ko' : 'pre';
+  return `<div class="cs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${cur2 === k}" data-main="${k}">${l}</button>`).join('')}</div>${cur2 === 'pod' ? podiumBlock(c) : cur2 === 'ko' ? ko() : table()}`;
 }
 // 右邊：隊伍、場次時間表、主辦現場面板
+const gameOf = (br, o) => { if (!game || !o.host) return null; const [r, i] = game.split(':').map(Number), x = allMatches(br).find((y) => y.r === r && y.i === i); return x && x.m.a >= 0 && x.m.b >= 0 ? x : null; };
+function sideTabs(c, br) {
+  const many = allMatches(br).filter((x) => x.m.st !== 'bye').length > 1, run = sched && runner(c) && ['open', 'drawn', 'playing'].includes(c.status);
+  const tabs = [['teams', '隊伍'], ...(many ? [['games', '場次']] : []), ...(c.about || isPhone() ? [['rules', '規則']] : []), ...(run ? [['run', '主辦']] : [])];
+  return { tabs, on: tabs.some(([k]) => k === side) ? side : 'teams' };   // 12-25 場次改成整排一次看完；一打開先看賽程表＋隊伍
+}
+// 右邊要多寬：名單、一場的工具寬一點；場次、主辦面板整排（賽程表先收起來）
+function sideKind(c, br, o) {
+  if (pick || roster != null || gameOf(br, o)) return 'w';
+  const { on } = sideTabs(c, br); return on === 'run' || on === 'games' || (on === 'rules' && isPhone()) ? 'full' : on === 'rules' || (c.max_teams || 0) > 9 ? 'm' : '';
+}
 function sideHtml(c, br, o) {
   if (pick) return pickHtml(c); if (roster != null) return rosterHtml(c, roster);
-  if (game && o.host) { const [r, i] = game.split(':').map(Number), x = allMatches(br).find((y) => y.r === r && y.i === i); if (x && x.m.a >= 0 && x.m.b >= 0) return FX.gameTool(br, x, o); }
-  const drawn = !!c.bracket?.rounds, many = allMatches(br).filter((x) => x.m.st !== 'bye').length > 1, run = sched && runner(c) && ['open', 'drawn', 'playing'].includes(c.status);
-  const tabs = [['teams', '隊伍'], ...(many ? [['games', '場次']] : []), ...(run ? [['run', '主辦']] : [])], on = tabs.some(([k]) => k === side) ? side : drawn && many ? 'games' : 'teams';
+  const x = gameOf(br, o); if (x) return FX.gameTool(br, x, o);
+  const { tabs, on } = sideTabs(c, br);
   const bar = tabs.length > 1 ? `<div class="cs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${on === k}" data-side="${k}">${l}</button>`).join('')}</div>` : '';
-  return bar + (on === 'games' ? FX.gamesHtml(br, o) : on === 'run' ? FX.runHtml(br, o) : teamsHtml(c));
+  return bar + (on === 'games' ? FX.gamesHtml(br, o) : on === 'run' ? FX.runHtml(br, o) : on === 'rules' ? rulesHtml(c, br) : teamsHtml(c));
+}
+// 12-25 不捲：標了 data-pg 的清單放不下就分頁（‹ 1／2 ›）；重畫、轉方向、改視窗大小都重算
+const pgAt = {};
+function fitPages() {
+  if (!dlg?.open) return;
+  for (const el of dlg.querySelectorAll('.cup-in [data-pg]')) {
+    const kids = [...el.children]; if (el.nextElementSibling?.matches('.cup-pg')) el.nextElementSibling.remove();
+    for (const k of kids) k.hidden = false;
+    if (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1) continue;
+    const nav = document.createElement('div'); nav.className = 'cup-pg'; nav.innerHTML = '<button type="button" data-pgn="-1" aria-label="上一頁">‹</button><b></b><button type="button" data-pgn="1" aria-label="下一頁">›</button>'; el.after(nav);
+    const max = el.clientHeight, at = [0], head = (k) => k.matches('.cg-h, .cl-sec');
+    for (let s = 0; s < kids.length;) {
+      const top = kids[s].offsetTop; let i = s + 1; while (i < kids.length && kids[i].offsetTop + kids[i].offsetHeight - top <= max) i++;
+      if (i < kids.length && i - 1 > s && head(kids[i - 1])) i--;
+      if (i < kids.length) at.push(i); for (let k = s; k < i; k++) kids[k].hidden = true; s = i;
+    }
+    const p = pgAt[el.dataset.pg] = Math.max(0, Math.min(at.length - 1, pgAt[el.dataset.pg] || 0));
+    kids.forEach((k, i) => { k.hidden = i < at[p] || i >= (at[p + 1] ?? kids.length); });
+    nav.querySelector('b').textContent = `${p + 1}／${at.length}`; nav.firstChild.disabled = p === 0; nav.lastChild.disabled = p === at.length - 1;
+  }
 }
 
 // 12-20 使用者「打完全確定名次的是不是要有頒獎畫面」：比賽結束的盃賽，最上面放頒獎台（冠軍、亞軍、季軍＋隊員、冠軍稱號）
@@ -874,7 +968,7 @@ function pickHtml(c) {
     return `<li><button type="button" class="pk${k >= 0 ? ' on' : ''}" data-pk="${esc(m.u)}"${off || (k < 0 && full) ? ' disabled' : ''}><span>${esc(m.name)}${m.role === 'owner' ? '<em>隊長</em>' : m.role === 'vice' ? '<em>副隊長</em>' : ''}</span>${tag}</button></li>`;
   }).join('');
   return `<div class="cup-ros pick"><div class="rh"><button type="button" data-op="tcancel" aria-label="取消">‹</button><i></i><b>${esc(P.team)}</b><span>${sel.length}/${cupCap(c)}</span></div>`
-    + `<p class="ros-note">照點的順序排：前 ${SEAT} 位上場${cupCap(c) > SEAT ? `、第 ${SEAT + 1}～${cupCap(c)} 位替補` : ''}；被勾的人自己還是要報到</p><ol class="pk-list">${rows}</ol>`
+    + `<p class="ros-note">照點的順序排：前 ${SEAT} 位上場${cupCap(c) > SEAT ? `、第 ${SEAT + 1}～${cupCap(c)} 位替補` : ''}；被勾的人自己還是要報到</p><ol class="pk-list" data-pg="pick">${rows}</ol>`
     + `${sched && c.locked && first ? codeBox() : ''}<button type="button" class="go b1" data-op="tsave"${sel.length ? '' : ' disabled'}>${first ? `報名${c.team_fee > 0 && !tester ? `（付 ${c.team_fee} 金幣）` : ''}` : '儲存名單'}</button></div>`;
 }
 async function openPick(c) {
@@ -963,6 +1057,9 @@ async function submitHost(f) {
 
 function drawDlg() {
   if (!dlg?.open) return;
+  try { drawIn(); } finally { fitPages(); requestAnimationFrame(fitPages); }   // 第二次：英文、日文換好字以後
+}
+function drawIn() {
   const h2 = dlg.querySelector('h2'), back = dlg.querySelector('.cup-back'), box = dlg.querySelector('.cup-in');
   dlg.dataset.view = view === 'cup' && !cur ? 'list' : view;   // 整頁樣式照現在哪一頁換（清單／一場／辦比賽／等候室）
   if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries([...box.querySelectorAll('form [name]')].filter((i) => i.type !== 'radio' || i.checked).map((i) => [i.name, i.value])) : null;   // 鎖住的欄位也留（循環賽時的季軍戰）
@@ -978,7 +1075,7 @@ function drawDlg() {
 
 let sideSig = '';
 async function showCup(id) {
-  view = 'cup'; roster = null; pick = null; msg = ''; side = mainTab = game = code = '';
+  view = 'cup'; roster = null; pick = null; msg = ''; side = mainTab = game = code = ''; for (const k in pgAt) if (k !== 'list') delete pgAt[k];
   const c = cups.find((x) => x.id === id);
   cur = cur && cur.id === id ? cur : c ? { ...c } : null; drawDlg();
   await loadCur(id);
@@ -1074,6 +1171,7 @@ export async function openCup(id) {
       if (el.closest('[data-ros]')) { roster = null; drawDlg(); return; }
       const pk = el.closest('[data-pk]'); if (pk && !pk.disabled) { togglePick(pk.dataset.pk); return; }   // 12-22 球隊報名勾人
       const sd = el.closest('[data-side]'); if (sd) { side = sd.dataset.side; game = ''; roster = null; armed = ''; drawDlg(); return; }
+      const pn = el.closest('[data-pgn]'); if (pn) { const k = pn.parentElement.previousElementSibling?.dataset.pg; if (k) { pgAt[k] = (pgAt[k] || 0) + Number(pn.dataset.pgn); fitPages(); } return; }
       const mt = el.closest('[data-main]'); if (mt) { mainTab = mt.dataset.main; drawDlg(); return; }
       const gm = el.closest('[data-game]'); if (gm) { game = gm.dataset.game; armed = msg = ''; drawDlg(); return; }
       const ft = el.closest('[data-ft]'); if (ft) { formTab = ft.dataset.ft; const f = ft.closest('form'); f.querySelectorAll('[data-ft]').forEach((x) => x.setAttribute('aria-selected', String(x === ft))); f.querySelectorAll('.cf-p').forEach((x) => { x.hidden = x.dataset.p !== formTab; }); return; }
@@ -1086,7 +1184,7 @@ export async function openCup(id) {
     dlg.addEventListener('submit', (e) => { const f = e.target.closest('.cup-form'); if (f) { e.preventDefault(); submitHost(f); } });
     dlg.addEventListener('keydown', (e) => { const tm = e.target.closest?.('g[data-team]'); if (tm && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); roster = Number(tm.dataset.team); drawDlg(); } });
     dlg.addEventListener('close', () => { clearInterval(openTimer); openTimer = 0; msg = ''; leaveWait(false); if (view === 'wait') view = 'cup'; });
-    document.body.append(dlg);
+    document.body.append(dlg); new ResizeObserver(() => fitPages()).observe(dlg.querySelector('.cup-in'));
   }
   fitDlg(); if (!dlg.open) dlg.showModal();
   if (!testerAsked) { testerAsked = true; api('me').then((r) => { gotMe(r); if ((tester || sched) && dlg?.open) drawDlg(); }, () => { testerAsked = false; }); }   // 測試員才看得到「加假人」（一個網頁只問一次）
