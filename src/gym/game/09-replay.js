@@ -290,7 +290,7 @@ function rpCurve(T, i, u, out) {   // T[i] → T[i+1] 這段的 u（0～1）位�
   const m1 = rpTan(T, i, _rpM1) || _rpM1.set(lx, ly, lz);
   const m2 = rpTan(T, i + 1, _rpM2) || _rpM2.set(lx, ly, lz);
   const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-  out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.sand ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
+  out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.sand && !BALL_OPEN.wet ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
   if (T.lands) { const t = a.t + u * h, L = T.lands.find((q) => t >= q.t0 && t <= q.t1); if (L) { const y = rpArc(L, t, T.g), k = L.back ? clamp((t - L.t1 + 0.15) / 0.15, 0, 1) : 0; out.y = y + (out.y - y) * k * k * (3 - 2 * k); } }   /* 落地後的高度：照物理彈（rpLand） */
   return out;
 }
