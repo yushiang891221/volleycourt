@@ -84,6 +84,10 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     assert.deepEqual(await ev(`document.querySelector('.cr-pill').click();await tick(200);const r=document.querySelector('.cr-pill i').hidden;VBCupRoom.voice.on(false);__log.length=0;q('.k-x').click();await tick(80);const a=[...__log];await VBCupBoard.mine(null);return [r,a,!!document.querySelector('.cr-pill')]`), [true, ['close'], false], '沒有盃賽就沒有按鈕');
     for (const [why, re] of [['not-member', /同隊/], ['ended', /結束/], ['offline', /重試/], ['old-server', /還不能用/]]) assert.match(await ev(`S.ok=false;S.why='${why}';await VBCupBoard.open(7);await tick(80);const t=q('.cr-why').textContent,h=getComputedStyle(q('.cr')).display;q('.k-x').click();return h==='none'?t:'還看得到'`), re);
     assert.deepEqual(await ev(`await VBCupBoard.mine({id:7});await VBCupBoard.open(7);S.ok=false;S.why='ended';VBCupRoom._fire('gone');await tick(80);const o=[!!document.querySelector('.cr-pill'),q('.cr-why').textContent];q('.k-x').click();return o`), [false, '比賽結束了']);
+    for (const [W, H, ph] of [[1440, 810, false], [844, 390, true]]) {   // 12-26 看得到但按不到過（pointer-events 被關掉）：用真的位置問瀏覽器按到誰
+      await page(W, H, ph); await ev(`document.querySelector('#cup-room .k-x').click();await tick(400);return 1`);
+      assert.equal(await ev(`const p=document.querySelector('.cr-pill'),r=p.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return p.contains(h)&&r.width>0?'按得到':'按到 '+(h?.className||h?.tagName)`), '按得到', `${W}×${H} 大廳的戰術板按鈕`);
+    }
     ok('大廳按鈕、紅點、用不了的時候說原因');
 
     // 2. 各種大小都不切到、不用捲（語音開著、有連不到的人＝最擠）
