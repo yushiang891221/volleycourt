@@ -1,19 +1,19 @@
-// 12-10 錯誤紀錄：玩家畫面出錯時，背景自動送到 /api/log（functions/api/log.js），管理平台「錯誤紀錄」分頁看得到
-//   抓：程式錯誤、Promise 沒接住、檔案載不到；遊戲裡用 errReport.note(種類, 說明, 補充) 回報載入失敗、斷線、發球沒球等
-//   省流量：同一種錯誤一頁只送一次（3 秒內的合成一包），之後重複的只數次數、離開頁面時一起送；一頁最多 20 種
-//   不送帳號、Email；「幾個人遇到」用這台裝置自己產生的隨機代號（vb.eid）
-//   本機（localhost）不送；網址加 ?errlog 才送（測試用）
+
+
+
+
+
 (() => {
   if (window.errReport) return;
-  // 12-16 使用者：版本號用 1.0.0 寫法，開始畫面＋設定頁看得到。要換版本只改這一行（小修正加最後一位、新功能加中間、大改版加第一位）
-  const APP_VER = '1.2.2';
+
+  const APP_VER = '2.10.1';
   window.PLAYONE_VER = APP_VER;
-  let VER = '@@BUILD_VER@@';   // tools/build-cloudflare-pages.cjs 換成建置時間＋提交編號
+  let VER = '1225-1511-v2.10.1-b7fb9485';
   if (VER.startsWith('@@')) VER = 'dev';
-  VER = APP_VER + '-' + VER;   // 錯誤紀錄看得出是哪一版
+  VER = APP_VER + '-' + VER;
   const host = location.hostname;
   const env = /(^|\.)playone\.fyi$/.test(host) ? 'prod' : /\.pages\.dev$/.test(host) ? 'test' : 'dev';
-  // 12-13：搜尋引擎的爬蟲（Googlebot 會真的執行程式，新舊檔混著用就報錯）不是玩家，不回報
+
   const bot = /bot\b|bot\/|crawl|spider|Google-InspectionTool|GoogleOther|Lighthouse|HeadlessChrome/i.test(navigator.userAgent);
   const on = !bot && (env !== 'dev' || /[?&]errlog\b/.test(location.search));
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -33,26 +33,26 @@
   let queue = [], timer = 0;
   const api = window.errReport = { ctx: null, note: (kind, msg, extra) => add(kind, msg, '', extra), flush: () => flush(false) };
 
-  // 12-15 使用者「把這些問題都解決不要再發生」：大廳的 lobby-ranked.js／account-line.js 每天幾十人載不到（網路一時斷、剛部署新舊檔混到），
-  //   載不到大廳就整個不能用 → 網頁打開 1 分鐘內有程式檔沒載到：先自動重新整理一次（同一頁 3 分鐘內最多一次），不回報；重新整理後還是載不到才回報（retried:1）
+
+
   const RETRY_KEY = 'vb.loadRetry';
   function retried() { try { return Date.now() - (JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}')[location.pathname] || 0) < 180000 ? 1 : 0; } catch (e) { return 0; } }
   function retryOnce() {
     if (Date.now() - t0 > 60000 || retried() || !navigator.onLine) return false;
-    try { const o = JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}'); o[location.pathname] = Date.now(); sessionStorage.setItem(RETRY_KEY, JSON.stringify(o)); } catch (e) { return false; }   // 記不住就不重整（免得一直重整）
+    try { const o = JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}'); o[location.pathname] = Date.now(); sessionStorage.setItem(RETRY_KEY, JSON.stringify(o)); } catch (e) { return false; }
     setTimeout(() => location.reload(), 200); return true;
   }
   function ctxNow(extra) {
     const c = { t: Math.round((Date.now() - t0) / 1000), ua, vis: document.visibilityState, online: navigator.onLine ? 1 : 0, w: innerWidth, h: innerHeight };
     if (navigator.deviceMemory) c.mem = navigator.deviceMemory;
-    if (IOS_OLD) c.osv = IOS_OLD;   // 12-17：iOS 16 進不了球館要分得出是 16.4 以前（不支援 importmap）還是之後
+    if (IOS_OLD) c.osv = IOS_OLD;
     if (!IM_OK) c.im = 0;
-    try { const g = api.ctx && api.ctx(); if (g && typeof g === 'object') Object.assign(c, g); } catch (e) { /* 補充資料本身壞掉就算了 */ }
+    try { const g = api.ctx && api.ctx(); if (g && typeof g === 'object') Object.assign(c, g); } catch (e) {   }
     if (extra && typeof extra === 'object') Object.assign(c, extra);
     return c;
   }
   function add(kind, msg, stack, extra) {
-    msg = String(msg == null ? '' : msg).trim().replace(/^Uncaught /, ''); stack = String(stack || '');   // Chrome 多加的 Uncaught 拿掉，跟 Safari 的同一個錯誤才會合併
+    msg = String(msg == null ? '' : msg).trim().replace(/^Uncaught /, ''); stack = String(stack || '');
     if (!msg) return;
     const key = kind + '|' + msg.slice(0, 200) + '|' + (stack.split('\n').find((l) => /\d+:\d+/.test(l)) || '');
     const old = seen.get(key);
@@ -72,31 +72,31 @@
       try {
         if (leaving && navigator.sendBeacon) navigator.sendBeacon('/api/log', new Blob([body], { type: 'text/plain' }));
         else fetch('/api/log', { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
-      } catch (e) { /* 送不出去就算了，不能影響遊戲 */ }
+      } catch (e) {   }
     }
   }
   addEventListener('error', (e) => {
     const el = e.target;
-    if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
+    if (el && el !== window && el.tagName) {
       const url = el.currentSrc || el.src || el.href || '';
-      if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } const at = Date.now(), tag = el.tagName.toLowerCase(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden' && !(tag === 'script' && retryOnce())) add('res', '載不到 ' + u, '', { tag, retried: retried() }); }, 1500); }   /* 12-10：切走、離開頁面時載到一半被瀏覽器中斷的不算（等 1.5 秒，這段時間有離開就丟掉） */
+      if (url.startsWith(location.origin + '/')) {     let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) {   } const at = Date.now(), tag = el.tagName.toLowerCase(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden' && !(tag === 'script' && retryOnce())) add('res', '載不到 ' + u, '', { tag, retried: retried() }); }, 1500); }
       return;
     }
-    if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
-    if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
-    if (/ResizeObserver loop/.test(e.message)) return;   // 瀏覽器自己的警告，不影響畫面
-    if (/_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;   // Threads／IG 內建瀏覽器塞進頁面的程式出錯，不是遊戲的
+    if (!e.message || /^Script error\.?$/i.test(e.message)) return;
+    if (e.filename && !e.filename.startsWith(location.origin)) return;
+    if (/ResizeObserver loop/.test(e.message)) return;
+    if (/_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;
     add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));
   }, true);
   addEventListener('unhandledrejection', (e) => {
     const r = e.reason;
-    if (r && r.name === 'AbortError') return;   // 自己取消的請求
-    if (/Importing a module script failed|dynamically imported module|error loading dynamically/i.test((r && r.message) || '') && retryOnce()) return;   // 程式檔沒載到：一樣先重新整理一次
+    if (r && r.name === 'AbortError') return;
+    if (/Importing a module script failed|dynamically imported module|error loading dynamically/i.test((r && r.message) || '') && retryOnce()) return;
     add('promise', (r && (r.message || r.name)) || String(r), r && r.stack);
   });
-  // 12-23 使用者「手機版很容易當掉」「開始修」：網頁整個被手機關掉（閃退）時什麼都送不出來 → 手機、平板每 5 秒在自己手機裡記一次「還開著」，
-  //   正常離開就清掉；下次打開還在＝上次不是正常離開的，送一筆「疑似閃退」（在哪個畫面、開多久、比賽到哪）。
-  //   切到背景時被關掉是手機的正常行為，不算。只存在這台手機，不含帳號
+
+
+
   if (coarse) alive();
   function alive() {
     const PRE = 'vb.alive.', EVERY = 5000, STALE = 25000;
@@ -107,29 +107,29 @@
       let hit = null, n = 0;
       for (const k of Object.keys(localStorage)) {
         if (!k.startsWith(PRE)) continue;
-        let m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) { /* 壞掉的記號：清掉 */ }
+        let m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) {   }
         const old = m ? Date.now() - m.at : Infinity, mine = !!same && k === PRE + same;
-        if (!mine && m && old < STALE) continue;   // 別的分頁還開著
-        if (!mine && m && m.hid && old < 86400000) continue;   // 別的分頁在背景：留著，過一天才清
+        if (!mine && m && old < STALE) continue;
+        if (!mine && m && m.hid && old < 86400000) continue;
         localStorage.removeItem(k);
         if (m && !m.hid && old < 7 * 86400000) { n++; if (!hit || m.at > hit.at) hit = m; }
       }
       if (hit) add('game', '上次畫面突然關掉（疑似閃退）', '', { cnt: n, was: { page: hit.page, ver: hit.ver, sec: Math.round((hit.at - hit.t0) / 1000), ago: Math.round((Date.now() - hit.at) / 1000), ld: hit.ld, ...hit.c } });
-    } catch (e) { return; }   // 不能存（無痕模式）：整個不記
+    } catch (e) { return; }
     const save = () => {
       if (gone) return;
       try {
         const cover = document.getElementById('game-loading'), g = api.ctx ? api.ctx() : null;
         localStorage.setItem(PRE + tab, JSON.stringify({ at: Date.now(), t0, page, ver: VER, hid: document.visibilityState === 'hidden' ? 1 : 0, ld: cover && !cover.hidden ? Math.round(window.__mlState?.value || 0) : undefined, c: g || undefined }));
-      } catch (e) { /* 這次沒記到就算了 */ }
+      } catch (e) {   }
     };
     save(); setInterval(() => { if (document.visibilityState !== 'hidden') save(); }, EVERY);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') gone = false; save(); });
-    addEventListener('pagehide', () => { gone = true; try { localStorage.removeItem(PRE + tab); } catch (e) { /* ignore */ } });
+    addEventListener('pagehide', () => { gone = true; try { localStorage.removeItem(PRE + tab); } catch (e) {   } });
     addEventListener('pageshow', (e) => { if (e.persisted) { gone = false; save(); } });
   }
-  let leftAt = 0;   // 最後一次離開頁面／切走的時間
+  let leftAt = 0;
   addEventListener('beforeunload', () => { leftAt = Date.now(); });
   addEventListener('pagehide', () => { leftAt = Date.now(); flush(true); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leftAt = Date.now(); flush(true); } });   // 手機切走常常不會觸發 pagehide
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leftAt = Date.now(); flush(true); } });
 })();
