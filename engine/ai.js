@@ -299,11 +299,29 @@ export function createAi(G) {
     G.VM.poss[team] = { stage: 0, passer, setter, attacker: passer };
     return G.VM.poss[team];
   };
+  // 娛樂模式：隔著黑布或煙看球，反應慢一點（2026-12-25 使用者選的；以前電腦隔著布也知道球在哪）。一般模式這兩個都沒有，第一行就離開：不加時間、不抽亂數
+  //   G.VM.funCloth＝黑布模式；G.VM.funSmoke＝{ x 煙牆離網幾公尺（帶正負）, t0, t1, key 哪一球 }。網頁由 07-z-fun-mode／07-z-fun-items2 設，伺服器裁判由 server/match/host.mjs 設
+  const VEIL_T = 0.35, VEIL_K = new WeakMap();   // 慢多少秒（比賽時間；電腦對打量過：一球少來回一點、偶爾來不及攔，發球得分沒變多）；每個電腦看過的是哪一下 { k, until }
+  const vmVeil = function (a) {   // 從電腦的眼睛到球畫一條線，中間被布（離地 0.8 m 到網子上緣、兩根標誌桿之間）或煙擋住＝看不到；高過網子的球看得到
+    const V = G.VM, S = V.funSmoke; if ((!V.funCloth && !S) || !V.ball || !V.ball.m) return 0;
+    const B = G.vmBallL(V.ball), ey = 1.65 + (a.y || 0), h = G.NETS[G.state.net].h;
+    const cut = (x, lo, hi, w) => { if ((a.x - x) * (B.x - x) >= 0) return false; const k = (x - a.x) / (B.x - a.x), y = ey + (B.y - ey) * k; return y > lo && y < hi && Math.abs(a.z + (B.z - a.z) * k) < w; };
+    return (V.funCloth && cut(0, 0.8, h, 4.5)) || (S && S.key === aiRallyKey() && V.t >= S.t0 && V.t < S.t1 && cut(S.x, 0, h + 1.9, 4.9)) ? VEIL_T : 0;
+  };
+  const vmVeilStep = function (a) {
+    const V = G.VM, S = V.funSmoke; if (!V.funCloth && !S) return false;   // 回傳：對面剛碰球、還沒看清楚球往哪去
+    if (S && V.ball && V.ball.m) { const B = G.vmBallL(V.ball), s = Math.sign(B.x); if (V.t >= S.t0) { if (S.s && s && s !== S.s && Math.abs(B.z) < 4.9 && B.y < 5) V.funSmoke = null; else S.s = s || S.s; } }   // 球穿過去，煙就散了（跟網頁 itSmokeTick 一樣）
+    if (V.phase !== 'rally') return false;
+    const T = V.touch, k = V.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last; let e = VEIL_K.get(a);
+    if (!e || e.k !== k) { VEIL_K.set(a, e = { k, until: 0 }); const d = T.team !== a.team ? vmVeil(a) : 0; if (d) { e.until = V.t + d; a.reactAt = Math.max(a.reactAt || 0, V.t) + d; } }   // 對面碰到球（接、舉、發球、打過來）那一下看不到
+    return V.t < e.until;
+  };
   function vmAiStep(a, dt) {
     const sd = G.vmSide(a.team), b = G.VM.ball, live = G.VM.phase === 'rally' && b && G.balls.includes(b);
     a.swingT = Math.max(0, a.swingT - dt);
     // 道具模式踩到香蕉滑倒（2026-12-07 使用者）：a.down 秒內躺在地上——不能移動、不能碰球、不能攔網；姿勢 a.downPose（10 魚躍／11、12 側倒）
     const downNow = a.down > 0; if (downNow) { a.down = Math.max(0, a.down - dt); a.kt = Math.max(a.kt || 0, 0.05); a.appr = false; a.tx = a.x; a.tz = a.z; if (a.down > 0) { a.pose = a.downPose || 10; a.swingT = Math.max(a.swingT, 0.02); } else { a.pose = 0; a.swingT = 0; } }
+    const blind = vmVeilStep(a), bx = a.tx, bz = a.tz;
     if (a.srvPlan) vmAiServeStep(a);   // 拋球中：時間到才發
     if (!downNow && G.VM.phase === 'serve' && G.vmServer() === a.id && G.VM.t > G.VM.serveAt && Math.hypot(a.x - a.tx, a.z - a.tz) < 0.4) { vmAiServe(a); G.VM.serveAt = 1e9; }
     a.extGo = false;
@@ -338,6 +356,7 @@ export function createAi(G) {
       }
     }
     vmMind(a, sd, b, live);   // 沒輪到碰球：自己決定（12-24）
+    if (blind && !downNow && a.y <= 0) { a.tx = bx; a.tz = bz; }   // 隔著布、煙：照原本要去的地方走，還不知道要改去哪
     // 動作狀態由引擎收尾，不能依賴網頁繪圖（伺服器不執行 vmRenderAi）。
     const possession = G.VM.poss[a.team];
     if (!live || a.y > 0 || !possession || possession.stage !== 2 || (possession.attacker !== a.id && possession.qk !== a.id)) a.appr = false;
@@ -620,7 +639,7 @@ export function createAi(G) {
     /* 2026-12-09 使用者：電腦在標誌桿外、或旁邊根本沒人攻擊的地方跳攔網——以前看到攻擊手起跳就跳，人還在半路（離攔網點好幾公尺）也照跳；
        改成要跑到攔網點附近（1.2 m 內）才跳，來不及就不跳（下去防守）；攻擊手在標誌桿外（打不過來）也不跳 */
     const atSpot = Math.abs(a.z - a.tz) < 1.2 && Math.abs(a.x) < 1.6, inAnt = Math.abs(th.z) < 4.7;
-    if (th.air && atSpot && inAnt && a.y <= 0 && a.vy <= 0 && !a.blk.jumped) { a.blk.jumpAt = a.blk.jumpAt || G.VM.t + Math.max(0, L.react * 0.6 + G.rkGauss() * (0.16 - 0.12 * L.blockSkill)); if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block', 0.1); a.pose = 9; a.swingT = 0.9; a.blk.jumped = true; a.blk.until = G.VM.t + 1.2; } }   // 起跳時機有誤差：程度低的常常跳早或跳晚
+    if (th.air && atSpot && inAnt && a.y <= 0 && a.vy <= 0 && !a.blk.jumped) { a.blk.jumpAt = a.blk.jumpAt || G.VM.t + Math.max(0, L.react * 0.6 + G.rkGauss() * (0.16 - 0.12 * L.blockSkill)) + vmVeil(a) / 2; if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block', 0.1); a.pose = 9; a.swingT = 0.9; a.blk.jumped = true; a.blk.until = G.VM.t + 1.2; } }   // 起跳時機有誤差：程度低的常常跳早或跳晚
     if (!th.air) a.blk.jumpAt = 0;
     return true;
   }
