@@ -9,9 +9,10 @@ const CAST_T = new THREE.Vector3();
 const CAST = { shot: '', whAt: -1e9, srvAt: 0, ph: '', pt: null, pan: 0, idleAt: 0, idle: false, pos: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 40, fitK: '', fitV: 40, overAt: 0 };
 const CAST_IDLE = 3000, CAST_NEAR_MAX = 3600;   // 滑鼠不動多久收按鈕；近拍發球的人最多幾毫秒（第一球等 10 秒、哨音漏收都不會一直停在近拍）
 // 全場鏡頭：放在觀眾席同一邊（+z）的半空中。體育館吊著的大記分板最低 11 m，鏡頭在它下面
-const castMain = () => (mapSoft() ? [0, 8.6, 19.5] : [0, 9.4, 21]);
+const castZ = () => (MAPX.kind === 'paddy' ? -1 : 1);   // 稻田的裁判椅和陽傘在 +z 那邊的網子前面，會擋住場中間 → 從對面拍
+const castMain = () => (mapSoft() ? [0, 8.6, 19.5 * castZ()] : [0, 9.4, 21]);
 // 要看得到的範圍：兩邊發球的人、近邊的人的腳、網子上面的高球
-const CAST_VIEW = [[-12.8, 0, 5], [12.8, 0, 5], [-12.8, 2.4, -5], [12.8, 2.4, -5], [0, 0, 6], [0, 7.5, 0], [-6, 7, 0], [6, 7, 0]];
+const CAST_VIEW = [[-12, 0, 4], [12, 0, 4], [-12, 2.4, -4], [12, 2.4, -4], [0, 0, 6], [0, 7.5, 0], [-6, 7, 0], [6, 7, 0]];
 // 現在該用哪個鏡頭：'full' 全場／'srv' 發球的人／'team' 得分那一隊
 function castShot(s) {
   if (!s.on || s.hold || s.phase === 'over') return 'full';
@@ -26,17 +27,8 @@ function castFit(pos, aim, pts, aspect, lo = 18, hi = 75) {
   return clamp((Math.atan(t / 0.93) * 360) / Math.PI, lo, hi);
 }
 const castAt = (id) => { const g = id && emoAvOf(id)?.g; return g ? [g.position.x, g.position.z] : null; };
-// 近拍發球的人：從場內側面看過去；幾個位置裡挑中間沒有別人擋住的
-function castServer(id) {
-  const p = castAt(id); if (!p) return null;
-  const sg = Math.sign(p[0]) || 1, others = VM.team.flat().filter((q) => q && q !== id).map(castAt).filter(Boolean); let best = null;
-  for (const [dx, dz] of [[-3, 5.5], [-1, 6], [-4.5, 4], [2, 5.5]]) {
-    const x = p[0] + sg * dx, z = p[1] + dz, L = Math.hypot(x - p[0], z - p[1]); let gap = 9;
-    for (const [ox, oz] of others) { const k = clamp(((ox - p[0]) * (x - p[0]) + (oz - p[1]) * (z - p[1])) / (L * L), 0, 1); gap = Math.min(gap, Math.hypot(ox - p[0] - (x - p[0]) * k, oz - p[1] - (z - p[1]) * k)); }
-    if (!best || gap > best.gap) best = { gap, dx: sg * dx, dz }; if (gap > 0.9) break;
-  }
-  return best;
-}
+// 近拍發球的人：鏡頭站在邊線外、比底線前面一點，隊友走不到鏡頭前面（12-25 放在場內時被走回來的隊友整個擋住）
+function castSrvPos(x, z) { const k = castZ(); return [(Math.sign(x) || 1) * (Math.max(Math.abs(x), 10.2) - 2), 1.9, k * Math.max(z * k + 5.5, 6.4)]; }
 // 每一格（07-z-cup-watch.js cwStep）：k＝0 自動導播、1 全場
 function castStep(dt, k) {
   const now = performance.now();
@@ -55,12 +47,11 @@ function castStep(dt, k) {
     const key = asp.toFixed(3) + MAPX.kind; if (CAST.fitK !== key) { CAST.fitK = key; CAST.fitV = castFit(P, A, CAST_VIEW, asp, 24); }
     CAST.fov = CAST.fitV; A.x = CAST.pan;
   } else if (shot === 'srv') {
-    const p = castAt(srv); if (cut || CAST.srv !== srv) { CAST.srv = srv; CAST.off = castServer(srv); }
-    const x = p[0], z = p[1], o = CAST.off; A.lerp(CAST_T.set(x, 1.3, z), ease); P.lerp(CAST_T.set(x + o.dx, 1.9, z + o.dz), ease);
-    if (cut) CAST.fov = castFit(P, A, [[x, 0, z], [x, 2.6, z]], asp, 18, 50);
+    const [x, z] = castAt(srv); A.lerp(CAST_T.set(x, 1.3, z), ease); P.lerp(CAST_T.set(...castSrvPos(x, z)), ease);
+    const fit = castFit(P, A, [[x, 0, z], [x, 2.6, z]], asp, 14, 50); CAST.fov = cut ? fit : CAST.fov + (fit - CAST.fov) * ease;
   } else {
     let x = 0, z = 0; for (const q of T) { x += q[0] / T.length; z += q[1] / T.length; }
-    A.lerp(CAST_T.set(x, 1.1, z), ease); P.lerp(CAST_T.set(x * 0.45, 2.6, 11.5), ease);
+    A.lerp(CAST_T.set(x, 1.1, z), ease); P.lerp(CAST_T.set(x * 0.45, 2.6, 11.5 * castZ()), ease);
     if (cut) CAST.fov = castFit(P, A, T.flatMap(([a, b]) => [[a - 0.6, 0, b], [a + 0.6, 2.3, b]]), asp, 24, 50);
   }
   CW.fov = CAST.fov; camera.position.copy(P); camera.rotation.order = 'YXZ'; camera.lookAt(A);
@@ -80,6 +71,8 @@ body.cast.touch-ui.vm-live .vm-hud .vm-sb { transform: none; opacity: 1; visibil
 body.cast #cw-bar, body.cast .w-menu, body.cast #tmenu { transition: opacity .25s; }
 body.cast-idle #cw-bar, body.cast-idle .w-menu, body.cast-idle #walk-top, body.cast-idle #tmenu, body.cast-idle .room-info, body.cast-idle .sitebar { opacity: 0 !important; pointer-events: none !important; }
 body.cast-idle, body.cast-idle * { cursor: none !important; }
+body.cast .vm-call[data-k="srv"] { display: none !important; }
+body.cast .app:has(#vm-call[data-k="srv"]) .label-layer { opacity: 1 !important; }
 body.cast-demo #rk-menu { display: none !important; }`;
     document.head.append(st);
   }

@@ -17,7 +17,7 @@ const src = rd('07-z-cup-z-cast.js'), cw = rd('07-z-cup-watch.js'), go = rd('07-
     document: { body: { classList: { toggle: (c, v) => { v ? cls.add(c) : cls.delete(c); }, remove: (c) => cls.delete(c), add: (c) => cls.add(c) } }, getElementById: () => null, createElement: () => css, head: { append() {} }, addEventListener() {} },
     addEventListener: (t, f) => { on[t] = f; }, window: {},
   });
-  const mk = (query = '?watch=1', watch = true) => { const E = env(query, watch); return { E, ...new Function(...Object.keys(E), `let hlOnPoint = (...a) => { log.push(['hl', a.length]); }, vmWhistle = () => { log.push(['wh']); }; const log = [];\n${src}\nreturn { castStep, castShot, castFit, castMain, castSet, CAST, CAST_VIEW, CAST_DEMO, castDemoStep, log, point: (...a) => hlOnPoint(...a), whistle: () => vmWhistle() };`)(...Object.values(E)) }; };
+  const mk = (query = '?watch=1', watch = true) => { const E = env(query, watch); return { E, ...new Function(...Object.keys(E), `let hlOnPoint = (...a) => { log.push(['hl', a.length]); }, vmWhistle = () => { log.push(['wh']); }; const log = [];\n${src}\nreturn { castStep, castShot, castFit, castMain, castSet, castSrvPos, CAST, CAST_VIEW, CAST_DEMO, castDemoStep, log, point: (...a) => hlOnPoint(...a), whistle: () => vmWhistle() };`)(...Object.values(E)) }; };
   // ---- 一分一分走：記下每一次切鏡頭
   const M = mk(), V = M.E.VM, move = on.pointermove; let last = ''; const cuts = []; M.castSet(true);
   const run = (sec) => { for (let i = 0; i < sec * 50; i++) { now += 20; const p0 = M.E.camera.position.clone(); M.castStep(0.02, 0); if (M.CAST.shot !== last) { last = M.CAST.shot; cuts.push([last, V.phase]); } else if (last === 'full') assert(p0.distanceTo(M.E.camera.position) < 1e-6, '全場鏡頭的位置不動'); } };
@@ -27,6 +27,7 @@ const src = rd('07-z-cup-z-cast.js'), cw = rd('07-z-cup-watch.js'), go = rd('07-
   M.point(1, '發球出界', null); V.phase = 'dead'; now += 1; run(0.8); assert.equal(last, 'full', '先看完球落地'); run(2.3); assert.equal(last, 'team', '失誤送分：近拍得分那隊');
   assert(M.E.camera.position.x > 0, '拍的是得分的右隊'); V.phase = 'serve'; run(0.2); assert.equal(last, 'full'); run(1); assert.equal(last, 'srv');
   { const s = pos.ai00, c = new THREE.Vector3(s[0], 1.3, s[1]).project(M.E.camera); assert(Math.abs(c.x) < 0.2 && Math.abs(c.y) < 0.3, '發球的人在畫面中間'); }
+  for (const [x, z] of [[-10.4, 4], [10.4, -4.4], [8, 0], [-12, 1]]) { const c = M.castSrvPos(x, z); assert(Math.abs(c[2]) >= 6.4, '近拍鏡頭在邊線外，隊友不會走到鏡頭前面'); const k = (4.5 - z) / (c[2] - z); assert(k >= 1 || Math.abs(x) < 9 || Math.abs(x + (c[0] - x) * k) > 8.4, '從鏡頭到發球的人中間不穿過場內'); }
   M.whistle(); run(0.02); assert.equal(last, 'full', '一吹哨馬上回全場（電腦最快 0.5 秒就發）'); V.phase = 'rally'; run(3); const n = cuts.length;
   M.point(0, '落地得分', 'ai03', 'spike'); V.phase = 'dead'; run(6); assert.equal(cuts.length, n, '有重播：不搶鏡頭'); V.phase = 'serve'; run(1); assert.equal(last, 'srv');
   V.phase = 'rally'; run(0.02); assert.equal(last, 'full', '哨音漏收、球已經發出去：馬上回全場');
