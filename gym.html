@@ -12236,16 +12236,17 @@ async function netJoin(room) {
       const court = state.items.find(i => i.type === 'vb');
       const flow = ROOM?.snapshot?.flow;
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') { if (rankedPlaceOnCourt(court, plan) && plan.cup) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); } }   /* 12-20 盃賽：最多等 10 分鐘，先站上場（不然 75 秒就「進場失敗」） */
-      if (plan?.cup && !played && flow?.phase === 'waiting') {
+      if (NET.cupFresh) { NET.cupFresh = 0; if (!VM.on) { played = false; try { sessionStorage.removeItem(doneKey); } catch (_) {} } }   // 12-25 盃賽打到一半人都走光：這場重新開
+      const gone = plan?.cup && !played && !VM.on ? cupGone(plan) : [], wait4 = gone.length > 0 && !!plan.cup.hosted && !NET.cupGo && Date.now() >= cupWaitUntil(plan);
+      if (plan?.cup && !played && (flow?.phase === 'waiting' || wait4)) {   /* wait4：選位時有一隊又走光了，也停下來等主辦（不然只看到連線中斷、主辦沒有鈕） */
         const ids = plan.picks.filter(Boolean), here = ids.filter(id => id === NET.me || NET.peers.has(id)).length, until = cupWaitUntil(plan), d = new Date(until);
-        const gone = cupGone(plan), wait4 = gone.length && Date.now() >= until && plan.cup.hosted;
         cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id), gone.length === 1);   // 12-21 主辦才看得到「不等了，直接開打」
         const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : wait4 ? `${gone.map(t => plan.cup.tn?.[t] || '對手').join('、')}還沒有人進場・等主辦決定` : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
         if (NET.cupWaitTxt !== txt) { NET.cupWaitTxt = txt; netStatus(txt); toast(txt, 2500); }
       }
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
-      if (!played && VM.on) {   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {}
+      if (!played && VM.on) { cupGoBtn(false);   /* 開打了：主辦的鈕收掉 */   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {}
         if (plan?.cup) toast(`${String(plan.cup.name || '盃賽').slice(0, 20)}・${String(plan.cup.round || '').slice(0, 16)} 開打`, 4000); }   /* 12-20 使用者「沒有寫預賽第幾輪 或是複賽 決賽半決賽」 */
       if (played) return;   // 這場已經開打過：結束後不再自動開選位
       rankedStartGuard(court, plan);   // 12-16 等太久沒開賽：直接請伺服器開
@@ -14750,7 +14751,7 @@ function bonkStep() {
 //   按兩次才送（第一次變「再按一次」）；伺服器回：
 //     {}      → 大家不用再等，沒到的位子電腦補，馬上開選位（07-net.js 的 cupWaitUntil 收到就當時間到了）
 //     { ff }  → 主辦判沒來的隊棄賽（server/shared/cup.mjs 馬上判）
-//     { no }  → 不是主辦（1）、查不到（2）、不能判棄賽（3：沒來的隊剛剛有人進來了）
+//     { no }  → 不是主辦（1）、查不到（2）、不能判棄賽（3：沒來的隊剛剛有人進來了）、房間裡沒有球員（4：沒人能開賽）
 // 12-25 使用者「讓主辦處理 讓主辦決定」：有一隊整隊沒來時多一顆「判沒來的隊棄賽」；「直接開打」＝整隊也由電腦補
 const CUPGO = { el: null, b: [], armed: 0, op: 0, sent: 0, done: false, ff: '' };
 const CUPGO_TXT = [['不等了，直接開打', '再按一次：沒到的位子電腦補'], ['判沒來的隊棄賽', '再按一次：判棄賽']];
@@ -14792,11 +14793,12 @@ function cupGoPlace(b) {
 }
 function cupGoMsg(d) {
   if (d && d.no) {
-    toast(d.no === 1 ? '只有這場的主辦可以這樣做' : d.no === 3 ? '現在不能判棄賽' : '現在連不上，等一下再按', 3500);
+    toast(d.no === 1 ? '只有這場的主辦可以這樣做' : d.no === 3 ? '現在不能判棄賽' : d.no === 4 ? '房間裡還沒有球員' : '現在連不上，等一下再按', 3500);
     cupGoText();
     if (d.no === 1) { CUPGO.done = true; cupGoBtn(false); }
     return;
   }
+  if (d && d.fresh) { NET.cupFresh = 1; return; }   // 打到一半人都走光、伺服器當作沒開打：07-net.js 不再當成「打過了」
   CUPGO.done = true; cupGoBtn(false);
   if (d && d.ff) { const why = CUPGO.ff = `${d.ffn ? String(d.ffn).slice(0, 26) : String(d.ff).slice(0, 12) + ' 隊'}沒來，主辦判棄賽`;   /* ffn：隊名（12-22 球隊賽），舊伺服器只有代號 */ NET.cupWaitTxt = why; netStatus(why, 'warn'); toast(why, 5000); return; }
   NET.cupGo = 1;
