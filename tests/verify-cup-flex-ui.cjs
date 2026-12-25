@@ -76,7 +76,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     await ev(`CUPS=[];VBCup.open();await tick();q('[data-go="host"]').click();await tick(150);return 1`);
     assert.deepEqual(await ev(`return [...document.querySelectorAll('[data-ft]')].map(x=>x.innerText)`), ['基本', '賽程', '報名']); await shot('form-base');
     await ev(`setv('cupname','彈性盃');setv('max_teams','8');q('[data-ft="plan"]').click();return 1`);
-    assert.match(await ev(`return tx('.cx-est')`), /報滿 8 隊共 7 場 約 1 小時.*預計 .* 打完/); assert.deepEqual(await ev(`return [...document.querySelectorAll('.cx-daygrid label')].map(x=>x.innerText.trim())`), ['準決賽', '決賽']);
+    assert.match(await ev(`return tx('.cx-est')`), /報滿 8 隊共 7 場 約 2 小時.*預計 .* 打完/); assert.deepEqual(await ev(`return [...document.querySelectorAll('.cx-daygrid label')].map(x=>x.innerText.trim())`), ['準決賽', '決賽']);
     await ev(`setv('format','gko');setv('rest_min','15');setv('courts','1');return 1`); assert.match(await ev(`return tx('.cx-est')`), /共 15 場.*分 2 組.*一天打不完可以分天/);
     assert.deepEqual(await ev(`return [...document.querySelectorAll('.cx-daygrid label')].map(x=>x.innerText.trim())`), ['分組賽第 2 輪', '分組賽第 3 輪', '準決賽', '決賽']);
     const D = new Date(Date.now() + 3 * 864e5); D.setHours(20, 0, 0, 0); const lt = `${D.getFullYear()}-${String(D.getMonth() + 1).padStart(2, '0')}-${String(D.getDate()).padStart(2, '0')}T20:00`;
