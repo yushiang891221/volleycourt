@@ -34,7 +34,7 @@ function resize() {
   window.wakeRender && window.wakeRender();
 }
 new ResizeObserver(resize).observe(host);
-let renderUntil = 0, lastCamKey = '', frameNo = 0, lastT = performance.now();
+let renderUntil = 0, lastCamKey = '', frameNo = 0, lastT = performance.now(), frameT = 0;   // frameT＝螢幕換這一張的時間（連線的球照它走，07-net.js vmWireNow）
 window.wakeRender = (ms = 700) => { renderUntil = Math.max(renderUntil, performance.now() + ms); };
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'touchmove']) addEventListener(ev, () => window.wakeRender(), { passive: true, capture: true });
 addEventListener('resize', () => window.wakeRender(400));
@@ -203,7 +203,7 @@ function tick(now) {
   /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
      比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }
-  const w0 = performance.now(); fpsTick(now); drawFrame(false); PERF_WK = performance.now() - w0;
+  const w0 = performance.now(); fpsTick(now); frameT = now; drawFrame(false); PERF_WK = performance.now() - w0;
   if (MATCH_PERF.on) { MATCH_PERF.wk += PERF_WK; MATCH_PERF.wn++; }
   if (PROBE.k) PROBE.step(now);
 }
@@ -287,7 +287,7 @@ function drawFrame(force) {
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
   if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
   if (walk.on && !held) { realStep(); updateBalls(dt); }
-  if (walk.on && !held) { recTick(now); hlTick(now); }   /* 12-21 使用者「回放球落地之後都會瘋狂彈」：以前在更新球之前錄，伺服器的球路剛收到、球還在伺服器的高度（沙灘沒陷進沙、體育館落地低彈沒壓低），下一格才擺回畫面上的位置 → 錄到的球在兩個高度之間跳。改成球更新完（跟畫面一樣的位置）才錄 */
+  if (walk.on && !held) { const t = vmWireNow(); recTick(t); hlTick(t); }   /* 12-21 使用者「回放球落地之後都會瘋狂彈」：以前在更新球之前錄，伺服器的球路剛收到、球還在伺服器的高度（沙灘沒陷進沙、體育館落地低彈沒壓低），下一格才擺回畫面上的位置 → 錄到的球在兩個高度之間跳。改成球更新完（跟畫面一樣的位置）才錄 */
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on && !held) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
