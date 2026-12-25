@@ -15,8 +15,10 @@ const HOOKS = [
   ['05-walk.js', "  if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */\n", ''],
   ['05-walk.js', `${GUARD} ? PF.yaw : okCam()`, 'okCam()'],
   ['05-walk.js', ", pr = typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null; if (pr) { vx = pr[0]; vz = pr[1]; } if (as)", '; if (as)'],
-  ['05-walk.js', `[qx, qz] = ${GUARD} && PF.raw ? [vx - PF.v[0] + PF.raw[0], vz - PF.v[1] + PF.raw[1]] : [vx, vz], pv`, 'pv'],
+  ['05-walk.js', `[qx, qz] = ${GUARD} ? pfRaw(vx, vz) : [vx, vz], pv`, 'pv'],
   ['05-walk.js', 'Math.hypot(qx, qz)', 'Math.hypot(vx, vz)'], ['05-walk.js', 'pv[0] * qx + pv[1] * qz', 'pv[0] * vx + pv[1] * vz'], ['05-walk.js', 'walk.pv = [qx, qz]', 'walk.pv = [vx, vz]'],
+  ['05-walk.js', `const fv = ${GUARD} ? pfIce(vx, vz, dt) : funWalkVel(vx, vz, dt);`, 'const fv = funWalkVel(vx, vz, dt);'],
+  ['05-walk.js', `  if (${GUARD}) PF.cmd = [vx, vz];\n`, ''],
   ['11-volley-control.js', `  if (${GUARD}) return pfBody(dt);\n`, ''],
   ['11-volley-control.js', "  if (typeof pfSetStart === 'function') pfSetStart();\n", ''],
   ['11-volley-control.js', `  if (${GUARD}) { pfPlace(dt, inX, inZ); pfBlend(dt); camera.updateMatrixWorld(true); return true; }\n`, ''],
@@ -28,6 +30,9 @@ const HOOKS = [
   ['17-touch.js', ` && !(${GUARD} && !(walk.setAim && !walk.setAim.shot))`, ''],
   ['17-touch.js', `, kx = ${GUARD} ? k * 1.6 : k`, ''], ['17-touch.js', '(e.clientX - p.mx) * kx', '(e.clientX - p.mx) * k'],
   ['17-touch.js', " const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; }", ''],
+  ['07-z-bonk.js', `yw = ${GUARD} ? PF.yaw : walk.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), tp`, 'fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp'],
+  ['07-z-bonk.js', `  if (${GUARD}) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */\n`, ''],
+  ['07-z-spray.js', `${GUARD} ? pfDir(PF_C.spray) : camera`, 'camera'], ['07-z-fun-items3.js', `${GUARD} ? pfDir(0) : camera`, 'camera'],
   ['07-z-bonk.js', `((typeof okCam === 'function' && okCam()) || (${GUARD}))`, "typeof okCam === 'function' && okCam()"],
 ];
 const plain = { ...files }; delete plain[PF_FILE];
@@ -75,7 +80,7 @@ function world(src, over = {}) {
     blank.add(k); return nil();
   }
   function ok(s) { try { new Function(s); return true; } catch { return false; } }
-  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfRun, pfPlace, pfBlend };`); Object.assign(E, L); }
+  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfPlace, pfBlend };`); Object.assign(E, L); }
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }
@@ -166,10 +171,9 @@ function same(a, b, name) {
       for (let i = 0; i < 600; i++) { T.t += 16; b.m.position.set(x + Math.sin(i / 20) * 6, 3 + 2 * Math.sin(i / 9), z + Math.cos(i / 15) * 4); E.pfStep(1 / 60); E.pfBody(1 / 60); E.pfPlace(1 / 60, id, id); E.camera.updateMatrixWorld(true); E.camera.getWorldDirection(f);
         assert.equal(E.PF.yaw, y0); assert(Math.abs(E.okAng(Math.atan2(-f.x, -f.z) - y0)) < 1e-6); if (i > 120) assert(Math.abs(E.okAng(E.walk.yaw - E.PF.net)) < 1.4, '身體不會背對網子'); }
     }
-    { const { E, T } = newOn(); const go = (k, j) => { E.walk.joy = j; for (let i = 0; i < k; i++) { T.t += 1000 / 60; E.pfStep(1 / 60); } };   // 拖了以後：推著不轉回、放開 1.5 秒才慢慢轉回、做動作中不轉
-      go(1, { x: 0, y: 0 }); E.pfLook(0.8); go(300, { x: 0, y: -1 }); near(E.PF.off, -0.8, 1e-12, '推著搖桿不轉回'); E.pfLook(0); E.walk.setAim = {}; go(200, { x: 0, y: 0 }); near(E.PF.off, -0.8, 1e-12, '瞄準中不轉回'); E.walk.setAim = null; E.pfLook(0); go(80, { x: 0, y: 0 }); near(E.PF.off, -0.8, 1e-12, '1.5 秒內不轉回');
-      let mx = 0, o = E.PF.off; for (let i = 0; i < 400; i++) { go(1, { x: 0, y: 0 }); mx = Math.max(mx, Math.abs(E.PF.off - o) * 60); o = E.PF.off; } assert(mx <= 0.9 + 1e-9 && Math.abs(o) < 0.02, '慢慢轉回'); }
-    pass('方向：推著搖桿 600 格、球繞著人飛，搖桿和畫面的方向完全不動；球場轉 0／37／90 度、兩邊都朝網子；拖過以後放開才慢慢轉回');
+    { const { E, T } = newOn(), go = (k, j) => { E.walk.joy = j; for (let i = 0; i < k; i++) { T.t += 1000 / 60; E.pfStep(1 / 60); E.pfBody(1 / 60); E.pfPlace(1 / 60, id, id); } };   // 視角不會自己轉：拖到哪就停在哪（手指還按著、放開、推著、站著都一樣）
+      ballAt(E, [2, 3, 5]); go(1, { x: 0, y: 0 }); E.pfLook(0.8); const y = E.PF.yaw - 0.8; for (const [look, joy] of [[{ id: 1 }, { x: 0, y: 0 }], [null, { x: 0, y: 0 }], [null, { x: 0, y: -1 }]]) for (const ph of ['rally', 'dead', 'serve']) { E.walk.look = look; E.VM.phase = ph; go(400, joy); assert.equal(E.PF.off, -0.8, '不自己轉'); assert.equal(E.PF.yaw, y); } }
+    pass('方向：推著搖桿 600 格、球繞著人飛，搖桿和畫面的方向完全不動；球場轉 0／37／90 度、兩邊都朝網子；拖過以後停在那裡，不會自己轉回');
   }
 
   { // 起步、煞車：真的 updateWalk
@@ -186,13 +190,23 @@ function same(a, b, name) {
     }
     { // 頂著網子（這裡是 x=0.3 的牆）再回頭：不黏
       const { E, T } = newOn(); E.walk.x = 1; E.walk.z = 0; const go = (k, y) => { E.walk.joy = { x: 0, y }; for (let i = 0; i < k; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } }; go(90, -1); near(E.walk.x, 0.3, 1e-9, '頂到牆'); go(1, 1); assert(E.walk.x > 0.31, '下一格就離開：' + E.walk.x); }
+    { // 斜斜頂著網子：沿著網子滑跟舊手感一樣快（攔網、舉球要跟著對面攻擊手移動）；頂著時聊天打開再關掉不會衝
+      const slide = (nu, fps, deg, run, dt = 1 / fps) => { const w = nu ? newOn() : world(files), { E, T } = w, a = deg / 180 * Math.PI; E.VBSettings.values.cameraAssist = false; E.walk.x = 0.3; E.walk.z = -6; if (!nu) E.walk.yaw = E.okNetYaw(E.okCourt()); E.walk.joy = { x: -Math.cos(a), y: -Math.sin(a) }; E.walk.joyRun = run; let z0 = 0; const N = Math.round(1.1 * fps); for (let i = 0; i < N; i++) { if (i === N - Math.round(0.3 * fps)) z0 = E.walk.z; T.t += dt * 1000; E.updateWalk(dt); } near(E.walk.x, 0.3, 1e-9, '貼著網子'); return Math.abs(E.walk.z - z0) / (Math.round(0.3 * fps) * dt); };
+      for (const fps of [60, 30, 20]) for (const run of [false, true]) for (const deg of [20, 40, 45, 50, 60, 70, 80, 85]) { const o = slide(false, fps, deg, run), v = slide(true, fps, deg, run); assert(o > 0.2); assert(Math.abs(v - o) < o * 0.05 + 0.02, `${fps} 格、${deg} 度、${run ? '衝' : '走'}：沿網子 ${v.toFixed(2)}，舊 ${o.toFixed(2)}`); }
+      const { E, T } = newOn(); E.walk.x = 0.3; E.walk.joyRun = true; const st = (j) => { E.walk.joy = j; const z = E.walk.z, x = E.walk.x; T.t += 1000 / 60; E.updateWalk(1 / 60); return Math.hypot(E.walk.x - x, E.walk.z - z) * 60; }; for (let i = 0; i < 40; i++) st({ x: -0.7, y: -0.7 }); E.RoomChat.isOpen = true; for (let i = 0; i < 5; i++) near(st({ x: -0.7, y: -0.7 }), 0, 1e-9, '聊天時不動'); E.RoomChat.isOpen = false; assert(st({ x: 0, y: 0 }) < 0.6, '關掉聊天不會自己衝'); }
+    { // 道具模式的冰：滑法跟舊手感完全一樣（站在冰上起步、走進去再回頭）；放開搖桿滑進去接著真的速度
+      const ice = (nu, r = 1.8) => { const w = nu ? newOn() : world(files); delete w.raw.funWalkVel; const { E } = w; Object.assign(E, { FUN: { mode: 'items' }, itOn: () => true, IT2: { ice: new Map([['a', { x: 8, z: 0, k: r / 1.8 }]]), iceV: null } }); E.VBSettings.values.cameraAssist = false; E.walk.x = 8; E.walk.z = 0; if (!nu) E.walk.yaw = E.okNetYaw(E.okCourt()); return w; };
+      const run = (w, s) => { const { E, T } = w, out = []; for (const [k, y, run] of s) { E.walk.joy = { x: 0, y }; E.walk.joyRun = run; for (let i = 0; i < k; i++) { const x = E.walk.x; T.t += 1000 / 60; E.updateWalk(1 / 60); out.push([(E.walk.x - x) * 60, E.walk.x]); } } return out; };
+      for (const s of [[[90, -1, false]], [[90, -1, true]], [[40, -1, true], [50, 1, true]]]) { const a = run(ice(false, 6), s), b = run(ice(true, 6), s); for (let i = 0; i < a.length; i++) near(b[i][1], a[i][1], 1e-9, `冰上第 ${i} 格位置`); }
+      const w = ice(true), { E } = w; E.walk.x = 12; let q = []; const step = (y) => q.push(...run(w, [[1, y, true]])); while (E.walk.x > 9.95) step(-1); const n0 = q.length; while (E.walk.x > 9.81) step(0); for (let i = 0; i < 5; i++) step(0); let jump = 0; for (let i = n0; i < q.length; i++) jump = Math.max(jump, Math.abs(q[i][0] - q[i - 1][0])); assert(E.IT2.iceV && q.at(-1)[0] < -2, '滑進去還在滑：' + q.at(-1)[0]); assert(jump < 0.6, '踏上冰不會突然停：' + jump);
+      while (E.IT2.iceV) step(-1); jump = 0; for (let i = 0; i < 10; i++) { step(-1); jump = Math.max(jump, Math.abs(q.at(-1)[0] - q.at(-2)[0])); } assert(jump < 0.6, '滑出來接得上：' + jump); }
     { // 落地、撲救起來不往前衝
       const { E, T } = newOn(); E.walk.x = 9; const st = () => { const x = E.walk.x, z = E.walk.z; T.t += 1000 / 60; E.updateWalk(1 / 60); return Math.hypot(E.walk.x - x, E.walk.z - z) * 60; };
       E.walk.joy = { x: 0, y: -1 }; E.walk.joyRun = true; for (let i = 0; i < 40; i++) st(); E.vbJump('attack'); for (let i = 0; i < 8; i++) st(); assert(E.walk.air); const va = Math.hypot(E.walk.air.vx, E.walk.air.vz); E.walk.joy = { x: 0, y: 0 }; while (E.walk.air) st(); for (let i = 0; i < 10; i++) assert(st() <= va + 0.05, '落地不衝');
       E.walk.dive = { t: 0, vx: -4, vz: 0 }; E.walk.diveFish = false; while (E.walk.dive || E.walk.down > 0) st(); for (let i = 0; i < 10; i++) assert(st() < 0.05, '起來不衝'); }
     { // 放開搖桿：自動跑去舉、接還是會跑（輔助拿到的是搖桿原本的速度）
       const { E } = newOn(); let got = null; E.vbManualSetMove = (x, z) => { got = [x, z]; return [1.5, 0]; }; E.PF.v = [2.6, 0]; E.updateWalk(1 / 60); E.PF.v = [2, 0]; const x0 = E.walk.x; E.updateWalk(1 / 60); assert.deepEqual(got.map((v) => v + 0), [0, 0]); assert(E.walk.x > x0 + 1.5 / 60 - 1e-9, '輔助的速度另外加'); }
-    pass('起步、煞車：60／30／20 格第一格就 1 m/s、0.11 秒內到走路速度、0.11 秒內停、不超速；walk.vel 照舊；頂牆回頭不黏、落地和撲救起來不衝、自動跑位照舊');
+    pass('起步、煞車：60／30／20 格第一格就 1 m/s、0.11 秒內到走路速度、0.11 秒內停、不超速；walk.vel 照舊；頂牆回頭不黏、斜著頂網子照樣滑得快、冰上跟以前一樣、落地和撲救起來不衝、自動跑位照舊');
   }
 
   { // 同一個姿勢打出去一樣
@@ -220,13 +234,42 @@ function same(a, b, name) {
     console.log('NOTE 舊手感（正式站也是）：按著「扣」時搖桿的手指放開，window 的 pointerup 會呼叫 vbPointerRelease（提早揮）——要用真的手指再確認');
   }
 
+  { // 起跳前搖：身體剛好在離地前轉到前方（60／30／20 格都一樣），這段時間自己瞄的（轉手機）全部留著
+    const out = [];
+    for (const fps of [60, 30, 20, 13]) for (const off of [0, 57, -74]) for (const aim of [0, 12, -9]) for (const drag of [0, 0.3]) {
+      const { E, T } = newOn(), dt = 1 / fps, W = E.walk; ballAt(E, [30, 3, 0]); T.t += 1000; for (let i = 0; i < 3; i++) E.updateWalk(dt); E.PF.off = 0; W.yaw = E.PF.net + off / D2; E.PF.by = W.yaw; W.pitch = E.PF.bp = 0.1;
+      E.GYRO.on = true; W.chargeArm = 'jump'; W.chargeArmGround = true; E.vbJump('attack'); assert(W.jumpPrep); if (drag) E.pfLook(-drag);
+      const N = Math.ceil(0.1 * fps - 1e-6); let k = 0; while (!W.air) { W.yaw += aim / D2 / N; W.pitch += aim / 2 / D2 / N; E.updateWalk(dt); assert(++k <= N + 1); } if (k > N) k = N + 1;
+      const got = E.okAng(W.yaw - E.PF.net) * D2; near(got, aim * k / N + drag * D2, 0.01, `${fps} 格、一開始偏 ${off} 度：離地時的方向`); if (!drag && off === 57 && aim === 12) out.push(`${fps} 格 ${got.toFixed(1)} 度`);
+      near((W.pitch - (W.air.camOff || 0) - E.PF_C.hit) * D2, aim / 2 * k / N, 0.01, '高低也留著');
+    }
+    { const { E } = newOn(), W = E.walk; E.pfStep(1 / 60); E.pfBody(1 / 60); W.jumpPrep = { t: 0 }; W.setAim = {}; const y = W.yaw = 0.4; E.pfStep(1 / 60); assert.equal(W.yaw, y, '瞄準舉球時不轉'); }
+    pass('起跳：離地時身體剛好面向畫面前方，張數多少都一樣；按下「扣」就開始轉手機，瞄的角度全部留著（瞄 12 度：' + out.join('、') + '）');
+  }
+
+  { // 揮拳、噴漆、丟道具：照畫面，不照身體
+    for (const ph of ['serve', 'rally', 'dead']) for (const d of [1.2, -1.2, 0]) {
+      const mk = (a) => { const { E, T } = newOn(), W = E.walk; E.VM.phase = ph; ballAt(E, [2, 3, ph === 'rally' ? 5 : 0]); E.updateWalk(1 / 60); E.pfLook(-d); for (let i = 0; i < 60; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } const y = E.PF.yaw + a, M = new THREE.Vector3(W.x - Math.sin(y) * 1.1, 2.1, W.z - Math.cos(y) * 1.1), got = [];
+        Object.assign(E, { bonkCast() {}, bonkAim: () => 'f', bonkPos: (q) => (q === 'mate' ? M : null), emoPos: () => new THREE.Vector3(W.x, 2.1, W.z), emoTeam: () => 0, emoNet: () => false, emoLive: () => ph === 'rally', emoHot: () => false, emoHi5Ok: () => true, bonkStart: (me, t) => { got.push(t); E.BONK.on.set(me, {}); } }); E.VM.ai = new Map([['mate', {}]]); E.BONK.on.clear(); E.BONK.last = -1e9;
+        const off = E.PF.off; E.bonkDo(); near(E.okAng(W.yaw - E.PF.yaw), 0, 1e-9, '身體轉向畫面'); near(E.camera.rotation.y, E.PF.yaw, 1e-9, '挑部位也照畫面'); for (let i = 0; i < 20; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } near(E.okAng(W.yaw - E.PF.yaw), 0, 1e-9, ph + '：揮拳時不會被轉走'); assert.equal(E.PF.off, off); return got; };
+      assert.deepEqual(mk(0), ['mate'], ph + '：畫面中間的隊友打得到'); assert.deepEqual(mk(1.5), [null], ph + '：沒在看他就揮空'); }
+    { // 噴漆：沒有牆的場地，死球拖到哪一邊都噴得到腳前的地上，往下拖也一樣
+      const { E, T } = newOn(), W = E.walk; Object.assign(E, { SPRAY: { ray: new THREE.Raycaster(), RANGE: 9, WALL: 0.9 }, _spN: new THREE.Vector3(), hallBounds: () => ({ x0: -17, x1: 17, z0: -13, z1: 13 }), buildingGroup: { visible: false }, mapSoft: () => false, sprayWalkable: () => true }); E.VM.phase = 'dead';
+      for (const d of [0, 1, -2]) { E.pfLook(d); for (let i = 0; i < 60; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } const a = E.sprayAim(); assert(a && !a.wall, '噴得到'); const dx = a.p.x - W.x, dz = a.p.z - W.z, r = Math.hypot(dx, dz); assert(r > 2.5 && r < 4, '腳前：' + r); near(E.okAng(Math.atan2(-dx, -dz) - E.PF.yaw), 0, 1e-6, '噴在畫面前方'); } }
+    { // 丟道具：身體看球時，往上拖＝畫面上往前、往右拖＝往右
+      const { E, T } = newOn(), W = E.walk; ballAt(E, [4, 3, -6]); for (let i = 0; i < 120; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } assert(Math.abs(E.okAng(W.yaw - E.PF.yaw)) > 0.5, '身體真的轉開了'); E.it3AimClamp = (x, z) => [x, z]; E.IT = { hold: 'water' };
+      const drag = (dx, dy) => { E.IT3.drag = { id: 1, x: 0, y: 0, lx: 0, lz: 0 }; E.it3PhoneMove({ pointerId: 1, clientX: dx, clientY: dy }); const [ax, az] = E.vmW(E.IT3.aim.lx, E.IT3.aim.lz), [bx, bz] = E.vmW(0, 0), x = ax - bx, z = az - bz, y = E.PF.yaw; return [-x * Math.sin(y) - z * Math.cos(y), x * Math.cos(y) - z * Math.sin(y)]; };
+      const u = drag(0, -80), r = drag(80, 0); near(u[0], 2.4, 1e-6, '往前'); near(u[1], 0, 1e-6, '不歪'); near(r[0], 0, 1e-6, '不歪'); near(r[1], 2.4, 1e-6, '往右'); }
+    pass('揮拳打畫面中間的人（等發球、回合中、死球）、噴漆噴在畫面前方腳邊、丟道具照手指的方向');
+  }
+
   { // 換新舊：做動作中先等；接得順；dt＝0 不出錯
     const w = world(files), { E, T } = w, cam = E.camera; E.PF.test = true; E.walk.joy = { x: 0, y: 0 }; E.walk.yaw = 2.6; const snap = () => { cam.updateMatrixWorld(true); E.VIEW_SNAP.inv.copy(cam.matrixWorldInverse); E.VIEW_SNAP.pos.copy(cam.position); E.VIEW_SNAP.f = 1; };
     cam.position.set(9, 2.5, 2); cam.lookAt(0, 1, -3); snap();
     E.walk.air = { vx: 0, vz: 0, y: 1, block: false }; E.pfTap(); assert.equal(E.pfLabel(), '手感 新', '字馬上換'); for (let i = 0; i < 20; i++) { T.t += 16; E.pfStep(1 / 60); assert(!E.pfCam(), '空中先不換'); } E.walk.air = null; E.pfStep(0); assert(E.pfCam(), '落地才換'); near(E.PF.yaw, 2.6, 1e-9, '從原本看的方向開始');
     let mp = 0, ma = 0; const lp = cam.position.clone(), lq = cam.quaternion.clone(); const draw = (dt) => { E.pfPlace(dt, id, id); E.pfBlend(dt); snap(); mp = Math.max(mp, cam.position.distanceTo(lp)); ma = Math.max(ma, cam.quaternion.angleTo(lq)); lp.copy(cam.position); lq.copy(cam.quaternion); };
-    draw(0); near(mp, 0, 1e-9, 'dt＝0 不動'); for (let i = 0; i < 400; i++) { T.t += 1000 / 60; E.pfStep(1 / 60); E.pfBody(1 / 60); draw(1 / 60); } assert(mp < 0.5 && ma * D2 < 8, `接得順：每格最多 ${mp.toFixed(2)} 公尺、${(ma * D2).toFixed(1)} 度`); assert(Math.abs(E.PF.off) < 0.1, '放開搖桿慢慢轉回網子');
-    E.pfLook(0.5); E.pfStep(1 / 60); const y = E.PF.yaw; E.walk.setAim = { shot: false }; E.pfTap(); E.pfStep(1 / 60); assert(E.pfCam(), '舉球中先不換'); E.walk.setAim = null; E.pfStep(1 / 60); assert(!E.pfCam()); near(E.walk.yaw, y, 0.02, '換回舊的看同一邊'); assert(E.PF.bl); assert.equal(E.pfRun(1, 0, 0.016), null);
+    draw(0); near(mp, 0, 1e-9, 'dt＝0 不動'); for (let i = 0; i < 400; i++) { T.t += 1000 / 60; E.pfStep(1 / 60); E.pfBody(1 / 60); draw(1 / 60); } assert(mp < 0.5 && ma * D2 < 8, `接得順：每格最多 ${mp.toFixed(2)} 公尺、${(ma * D2).toFixed(1)} 度`); near(E.PF.yaw, 2.6, 1e-9, '換過來以後畫面不會自己轉');
+    E.pfLook(0.5); E.pfStep(1 / 60); near(E.PF.yaw, 2.1, 1e-9, '自己拖才轉'); const y = E.PF.yaw; E.walk.setAim = { shot: false }; E.pfTap(); E.pfStep(1 / 60); assert(E.pfCam(), '舉球中先不換'); E.walk.setAim = null; E.pfStep(1 / 60); assert(!E.pfCam()); near(E.walk.yaw, y, 0.02, '換回舊的看同一邊'); assert(E.PF.bl); assert.equal(E.pfRun(1, 0, 0.016), null);
     // 從第一人稱換過來：先看同一邊；按「視角」回去也看同一邊
     const q = newOn().E; q.TP.manual = false; q.walk.yaw = 2.9; q.pfStep(1 / 60); q.pfTap(); q.walk.joy = { x: 0, y: -1 }; q.pfStep(1 / 60); near(q.okAng(q.PF.yaw - 2.9), 0, 1e-9, '第一人稱→新手感看同一邊'); assert.equal(q.PF.bl, null, '不從頭裡面滑出來'); const o = q.PF.off; q.pfLook(0.01); near(q.PF.off, o - 0.01, 1e-9, '背對時拖一下不會跳'); q.pfStep(1 / 60); const yy = q.PF.yaw; q.walk.yaw = 0; q.TP.manual = false; q.pfStep(1 / 60); near(q.walk.yaw, yy, 1e-9, '回第一人稱看同一邊');
     // 換邊、被排位置：這一格就切過去，不會先畫一格舊方向
