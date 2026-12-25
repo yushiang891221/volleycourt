@@ -5,14 +5,14 @@ const HOME = [[820, 780], [820, 260], [500, 220], [180, 260], [180, 780], [500, 
 const SEG = 40, TICK = 250, HOLD = 1200, clamp = (v) => Math.max(0, Math.min(1000, Math.round(+v || 0)));
 const br = () => window.VBPartyBridge, send = (m) => !!br()?.online && !!br().send({ k: 'cr', id, ...m });
 
-let id = null, asked = 0, tick = 0, seq = Date.now() % 1e9 * 100, cur = null, n = 0, pend = null, clearing = null;
+let seen, id = null, asked = 0, tick = 0, seq = Date.now() % 1e9 * 100, cur = null, n = 0, pend = null, clearing = null;
 const subs = [], out = new Map() /* 線號 → 還沒送的點 */, moved = new Map() /* 第幾個球員 → 還沒送的位置 */, held = new Map() /* 剛拖過：先不聽台北的 */, srvTok = HOME.map((p) => p.slice());
 const state = { ok: false, why: '', me: null, bench: false, team: [], strokes: [], tokens: HOME.map((p) => p.slice()), pos: Array(6).fill(null), chat: [] };
 const tell = (k) => { for (const f of subs) try { f(k); } catch (e) { console.error(e); } };
 const sidOf = (s) => state.me + '.' + s, numOf = (sid) => +sid.slice(sid.lastIndexOf('.') + 1);
 
 function reset() { state.ok = false; state.me = null; state.bench = false; state.team = []; state.strokes = []; state.tokens = HOME.map((p) => p.slice()); state.pos = Array(6).fill(null); state.chat = []; HOME.forEach((p, k) => { srvTok[k] = p.slice(); }); out.clear(); moved.clear(); held.clear(); cur = pend = clearing = null; }
-function ask() { asked = Date.now(); if (!br()?.online) { state.why = 'offline'; return; } if (!br().cr) { state.why = 'old-server'; return; } state.why = ''; send({ e: 'open' }); }
+function ask() { asked = Date.now(); if (!br()?.online) { state.why = 'offline'; return; } if (!br().cr) { state.why = br().cr === undefined ? '' : 'old-server'; return; } state.why = ''; send({ e: 'open' }); }
 function open(v) { if (!Number.isInteger(v) || v <= 0) return; if (id !== null && id !== v) close(); if (id === v && state.ok) return; id = v; ask(); if (!tick) tick = setInterval(step, TICK); tell('state'); }
 function close() { if (id === null) return; vcOff(); send({ e: 'close' }); id = null; clearInterval(tick); tick = 0; reset(); state.why = ''; tell('state'); }
 function lost(why) { if (!state.ok && state.why === why) return; state.ok = false; state.why = why; cur = null; out.clear(); moved.clear(); vcDrop(); tell('state'); }   // 畫面先留著原本的樣子，連回來台北會送整份
@@ -21,7 +21,7 @@ function lost(why) { if (!state.ok && state.why === why) return; state.ok = fals
 function step() {
   if (id === null) return;
   if (!br()?.online) { lost('offline'); return; }
-  if (!state.ok) { if (state.why !== 'not-member' && state.why !== 'ended' && Date.now() - asked > (state.why === 'old-server' ? 30000 : 6000)) { ask(); tell('state'); } return; }
+  if (!state.ok) { const flag = seen; seen = br().cr; if (state.why !== 'not-member' && state.why !== 'ended' && (Date.now() - asked > 6000 && (br().cr || state.why === 'old-server') || flag !== br().cr)) { ask(); tell('state'); } return; }
   const d = [], t = [...moved].map(([k, p]) => [k, ...p]); moved.clear();
   for (const [s, o] of out) {
     if (d.length >= 4) break;

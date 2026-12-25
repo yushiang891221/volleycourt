@@ -53,6 +53,7 @@ const T = {
   },
   async '不是這隊、沒這場、舊台北、讀不到名單：打不開而且說得出原因'() {
     const W = world(eight()), x = W.page('zz'), y = W.page('a1'), o = W.page('a2', { cr: false }); x.r.open(7); y.r.open(99); o.r.open(7); await W.run(4000); assert.equal(S(x).why, 'not-member'); assert.equal(S(y).why, 'ended'); assert.equal(S(o).why, 'old-server'); assert.ok(!o.sent, '舊台北不送，免得跳錯誤'); assert.equal(x.r.say('hi'), false); draw(x, 0, [[1, 1]]); assert.equal(S(x).strokes.length, 0);
+    const early = W.page('a3'); early.br.cr = undefined; early.r.open(7); await W.run(1000); assert.equal(S(early).why, ''); assert.ok(!early.sent); early.br.cr = true; await W.run(600); assert.ok(S(early).ok, '台北的記號一到就打開'); o.br.cr = true; await W.run(600); assert.ok(S(o).ok, '台北換新的，馬上能用');
     const V = world(eight()), d = V.page('a1'); V.down = true; d.r.open(7); await V.run(300); assert.equal(S(d).why, 'offline'); V.down = false; await V.run(14000); assert.ok(S(d).ok, '好了會自己打開');
   },
   async '剛報名（名單是幾秒前讀的）也打得開'() { const W = world(eight()), a = W.page('a1'), n = W.page('new'); a.r.open(7); await W.run(5000); W.list = [...W.list, P('new', 0)]; n.r.open(7); await W.run(300); assert.ok(S(n).ok); },
