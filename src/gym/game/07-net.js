@@ -2913,6 +2913,35 @@ function netBallMsg(b, kind) {
   return m;
 }
 function netGrab() { if (!NET.on) return; NET.hitN++; NET.hitBy = NET.me; NET.ownBall = false; NET.tx.publish('grab', { h: NET.hitN, by: NET.me }); }
+// 一個人的人形：位置、朝向、動作、手上的球（netTick 每格每個人叫一次）
+function netPeerTick(p2, dt, now, k) {
+  refreshPeerAppearance(p2);
+  const Ls = p2.last; if (!Ls) return;
+  const ox = p2.x, oz = p2.z;
+  p2.keyPose = null;
+  const [x, z, yaw, y] = netPeerPlayback(p2, dt, now);
+  p2.vx = (x - ox) / Math.max(dt, 1e-3); p2.vz = (z - oz) / Math.max(dt, 1e-3);
+  const sp = Math.hypot(p2.vx, p2.vz);
+  p2.x = x; p2.z = z; p2.y = y; p2.yaw = yaw; p2.posAt = now;   // posAt：這一格的位置算好了（netPeerFail 用）
+  sqFromMotion(p2, x, z, y, dt);   /* WEB-023：別的真人的腳步聲 */
+  const av = p2.av; av.g.position.set(x, 0, z); av.g.rotation.y = yaw + Math.PI; av.body.position.y = y;
+  // 走路：速度越快腿擺越大；空中時兩腳收起
+  av.phase += dt * Math.min(12, sp * 5.5);
+  // 手臂：0 一般（跟著走路擺）、1 拿球、2 舉球（兩手高舉）、3 墊球（兩手併攏往前下）、4 攻擊（右手高舉）、5 跳
+  if (p2.rk && p2.racketK !== p2.rk) { if (p2.racket) av.hands[0].remove(p2.racket); p2.racket = makeRacket(p2.rk); av.hands[0].add(p2.racket); p2.racketK = p2.rk; }
+  else if (!p2.rk && p2.racket) { av.hands[0].remove(p2.racket); p2.racket = null; p2.racketK = null; }
+  // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
+  if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
+  av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
+  avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
+  av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
+  if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
+}
+// 略過出錯的人：裁判判站位、同時碰球要用他的位置（vmPos 讀 p2.x、p2.z），這一格還沒算出來就用他最後送來的，不能凍在舊的地方
+function netPeerFail(p2, now, e) {
+  const L = p2.last; if (p2.posAt !== now && L && Number.isFinite(L.x) && Number.isFinite(L.z)) { p2.x = L.x; p2.z = L.z; p2.y = Number.isFinite(L.y) ? L.y : 0; }
+  NET.softErr('peer', e);
+}
 function netTick(dt, now) {
   if (!NET.on) return;
   /* 比賽每 5 秒量一次延遲；剛開賽的加入者先密集量 4 次（每 0.5 秒）校正跟房主的時鐘。房主是伺服器（srv）時它不算玩家，也要量（B5） */
@@ -2943,27 +2972,8 @@ function netTick(dt, now) {
   if (rb && rb.rest < 0.5 && now - NET.lastBall > (VM.on && VM.phase === 'rally' ? 400 : 1000) * NETQ.slow) { NET.lastBall = now; NET.tx.publish('ball', netBallMsg(rb)); }
   // 對方的人形：緩衝位置與朝向；起跳、動作維持現在時間。
   const k = 1 - Math.exp(-dt * 14);
-  for (const p2 of NET.peers.values()) {
-    refreshPeerAppearance(p2);
-    const Ls = p2.last; if (!Ls) continue;
-    const ox = p2.x, oz = p2.z;
-    p2.keyPose = null;
-    const [x, z, yaw, y] = netPeerPlayback(p2, dt, now);
-    p2.vx = (x - ox) / Math.max(dt, 1e-3); p2.vz = (z - oz) / Math.max(dt, 1e-3);
-    const sp = Math.hypot(p2.vx, p2.vz);
-    p2.x = x; p2.z = z; p2.y = y; p2.yaw = yaw;
-    sqFromMotion(p2, x, z, y, dt);   /* WEB-023：別的真人的腳步聲 */
-    const av = p2.av; av.g.position.set(x, 0, z); av.g.rotation.y = yaw + Math.PI; av.body.position.y = y;
-    // 走路：速度越快腿擺越大；空中時兩腳收起
-    av.phase += dt * Math.min(12, sp * 5.5);
-    // 手臂：0 一般（跟著走路擺）、1 拿球、2 舉球（兩手高舉）、3 墊球（兩手併攏往前下）、4 攻擊（右手高舉）、5 跳
-    if (p2.rk && p2.racketK !== p2.rk) { if (p2.racket) av.hands[0].remove(p2.racket); p2.racket = makeRacket(p2.rk); av.hands[0].add(p2.racket); p2.racketK = p2.rk; }
-    else if (!p2.rk && p2.racket) { av.hands[0].remove(p2.racket); p2.racket = null; p2.racketK = null; }
-    // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
-    if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
-    av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
-    avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
-    av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
-    if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
+  for (const p2 of NET.peers.values()) {   // 12-26 NET.softErr：只有伺服器主持比賽時才有（server/match/host.mjs）——一個人的畫面出錯只略過他、寫紀錄，不停整場；網頁沒有設，照樣丟出來
+    if (!NET.softErr) { netPeerTick(p2, dt, now, k); continue; }
+    try { netPeerTick(p2, dt, now, k); } catch (e) { netPeerFail(p2, now, e); }
   }
 }
