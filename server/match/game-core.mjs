@@ -3344,7 +3344,7 @@ export function createGameCore(S = {}) {
       const mySrv = d.srv === NET.me && (walk.jserve || walk.serve || balls.some((q) => q.serve && q.room && NET.hitBy === NET.me));
       if (!VM.wire && d.ph === 'serve' && VM.phase !== 'serve' && !mySrv) { vmClearBalls(); if (d.srv !== NET.me) vmDropHeld(); }
       if (!VM.wire) { VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
-      VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null;
+      VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null; if (VM.remoteSetters && Array.isArray(d.tc)) VM.remoteSetters.key = d.tc.slice(0, 3).join('|');   /* key＝是哪一下的舉球員（vmAnticRole） */
       if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
       if (d.sg) VM.sg = d.sg;
       if (d.six) vm6Apply(d.six);
