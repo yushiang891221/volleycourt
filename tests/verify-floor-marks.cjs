@@ -41,7 +41,7 @@ const fn = (src, name) => { const i = src.indexOf('function ' + name + '('); ass
 
   assert.match(scene, /MAPX\.gnd = \{ xs, zs, nx, nz, pos \}/); assert.match(scene, /MAPX\.softKind = null; MAPX\.gnd = null/, '換場地要清掉舊地面');
   assert.match(venue, /if \(lines\) plane\.renderOrder = -3;/); assert(+spray.match(/m\.renderOrder = (-?\d+)/)[1] > -3, '噴漆在球場線之後畫');
-  assert.match(fn(spray, 'sprayPlace'), /\.\.\.FLOOR_PO/); assert.match(fn(match, 'vmStaRings'), /FLOOR_PO|polygonOffsetFactor: -8/);
+  assert.match(fn(spray, 'sprayPlace'), /\.\.\.FLOOR_PO/); assert.match(fn(match, 'staRingMesh'), /FLOOR_PO|polygonOffsetFactor: -8/);
   assert.match(fn(spray, 'sprayAim'), /if \(buildingGroup\.visible\) for \(const h of SPRAY\.ray\.intersectObject\(buildingGroup, true\)\)/, '看不見的牆不能噴');
   console.log('PASS 練球室白線先畫、看不見的牆不能噴');
 })().catch((e) => { console.error(e); process.exit(1); });

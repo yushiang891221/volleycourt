@@ -361,7 +361,7 @@ function itMagFx(by, p) {
   itBeam(A, B, '#FF3B5C', 0.6); itPoof(B, '#FFE0E6', 6, 0.14, 0.8, 0.4); itSfx('magnet', me ? null : B);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 28), new THREE.MeshBasicMaterial({ color: '#FF5C7A', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(ring); IT2.fx.push({ beam: ring, life: 0.9, life0: 0.9, follow: 1 });
-  if (me && itFP()) { let f = document.getElementById('fun-mag'); if (!f) { f = document.createElement('div'); f.id = 'fun-mag'; f.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:29;box-shadow:inset 0 0 80px 20px rgba(255,70,100,.55)'; document.body.append(f); } f.hidden = false; f.style.opacity = '1'; IT2.magFlash = performance.now(); }
+  if (me && itFP()) { let f = document.getElementById('fun-mag'); if (!f) { f = document.createElement('div'); f.id = 'fun-mag'; f.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;box-shadow:inset 0 0 80px 20px rgba(255,70,100,.55)'; document.body.append(f); } f.hidden = false; f.style.opacity = '1'; IT2.magFlash = performance.now(); }
 }
 // ---- 身上的東西：衝刺鞋（腳下橘色光圈；12-08 使用者：揚起的煙不用）、彈簧鞋（腳下兩個彈簧）、磁力手套（頭上一塊馬蹄磁鐵）、滑倒（頭上轉星星）
 const IT2_HELIX = (() => { const pts = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 8; pts.push(new THREE.Vector3(Math.cos(a) * 0.06, (i / 64) * 0.14, Math.sin(a) * 0.06)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.012, 5); })();

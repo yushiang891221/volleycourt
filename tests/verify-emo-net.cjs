@@ -11,8 +11,8 @@ function fn(src, name) { const i = src.indexOf(`function ${name}(`); assert(i >=
     const two = read('src/gym/game/12-match-2v2.js'), six = read('src/gym/game/13-match-6v6.js');
     const ends = fs.readdirSync(path.join(root, 'src/gym/game')).flatMap((f) => (read('src/gym/game/' + f).match(/VM\.on = false/g) || []).map(() => f));
     assert.deepEqual(ends, ['12-match-2v2.js'], '比賽只能從 vmStop 結束（別的地方關掉就會留下東西）');
-    const ring = () => ({ visible: true, n: 40, fg: { material: { color: { set() {} } } }, scale: { setScalar() {} } });
-    const c = { Map, Set, Math, Number, performance, NET: { on: false, peers: new Map() }, RP: { on: false }, VBSettings: { values: { rings: true } }, ROOM: null, balls: [], netRanked: () => false, vbTrailClear() {}, peerTagsAll() {}, vmAiDrop() {}, mapLayFlat() {}, staArc() {}, STA_COL: {}, staKind: () => '',
+    const ring = () => ({ visible: true, key: '40', scale: { setScalar() {} } });
+    const c = { Map, Set, Math, Number, performance, NET: { on: false, peers: new Map() }, RP: { on: false }, VBSettings: { values: { rings: true } }, ROOM: null, balls: [], netRanked: () => false, vbTrailClear() {}, peerTagsAll() {}, vmAiDrop() {}, mapLayFlat() {}, staGeo() {}, staKind: () => '',
       clamp: (v, a, b) => Math.max(a, Math.min(b, v)), $: () => ({ hidden: true, classList: { remove() {} } }), vmMe: () => 'me', vmTeamOf: () => 0, STA_RING: new Map([['ai1', ring()], ['ai2', ring()]]) };
     const start = () => { c.VM = { on: true, host: true, phase: 'rally', team: [['me', 'ai1', 'ai2'], []], ai: new Map(['ai1', 'ai2'].map((id) => [id, { sta: 1, av: { g: { position: { x: 1, z: 1 } } } }])) }; };
     vm.createContext(c); vm.runInContext(fn(six, 'vmStaRings') + '\n' + fn(two, 'vmStop'), c);

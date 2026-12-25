@@ -36,6 +36,14 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i + a.length
       const k = V.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last; if (k === key) return; key = k; wait.length = 0; const y = b.m.position.y;
       if (T.team >= 0 && T.n >= 1 && (y < 1.6 || (y > 2.9 && Math.abs(g.vmL(b.m.position.x, b.m.position.z)[0]) < 2.5))) for (const a of V.ai.values()) if (a.team !== T.team && a.y <= 0 && (y < 1.6 || Math.abs(a.x) > 3) && Math.abs(a.z) < 3.5 && !(a.down > 0)) { if (y > 2) { st.high++; st.highWait = Math.max(st.highWait, a.reactAt - V.t); } else wait.push({ a, x: a.tx, z: a.tz, until: V.t + 0.25, k: 'low' }); } });
     return st; };
+  { let n = 0, moved = 0, key = '', wait = [];   // 攔網彈回來的球不加慢（煙比網子高，會擋到；黑布擋不到，攔網的球都高過網子）：打過去那邊一直放煙，被攔回來要馬上跟
+    play(false, 400, (g) => { const V = g.VM, T = V.touch; if (V.phase !== 'rally') { wait = []; return; }
+      for (const w of wait) if (Math.abs(w.a.tx - w.x) + Math.abs(w.a.tz - w.z) > 0.05) w.moved = true;
+      while (wait.length && V.t > wait[0].until) { n++; if (wait.shift().moved) moved++; }
+      const k = V.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last;
+      if (k !== key) { key = k; wait = []; if (T.blk) for (const a of V.ai.values()) if (a.team !== T.team && Math.abs(a.x) > 1.2 && a.y <= 0) wait.push({ a, x: a.tx, z: a.tz, until: V.t + 0.25 }); }
+      if (T.team >= 0) V.funSmoke = { x: 0.9 * g.vmSide(T.blk ? 1 - T.team : T.team), t0: 0, t1: 1e9, key: `${V.setNo || 1}:${V.sc}` }; });
+    assert(n > 5, '沒有量到攔網 ' + n); assert(moved / n > 0.3, '攔網彈回來的球不能變慢 ' + moved + '/' + n); }
   const on = watch(true), off = watch(false);
   assert(on.low > 8 && off.low > 8, '量到的次數太少 ' + JSON.stringify([on, off]));
   assert(on.lowMoved / on.low < 0.15, '隔著布看不到的低球：0.25 秒內不該改跑去哪 ' + JSON.stringify(on)); assert(off.lowMoved / off.low > 0.5, '沒有布：馬上就跟 ' + JSON.stringify(off));

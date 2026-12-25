@@ -25,7 +25,7 @@ const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB
 })();
 // 碰到球的是誰的哪隻手：回傳 { B 骨頭, key, s 哪一側 }
 function mfxHand(p, fp) {
-  if (fp) { const R = FP_REAL.R; return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
+  if (fp) { const R = FP_REAL.R; if (R) R.root.updateWorldMatrix(true, true);   /* 手藏著時不跟著鏡頭算，讀之前先算 */ return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
   let best = null, bd = 1.3;
   for (const av of REAL_AVS) { const B = av.real && av.real.B; if (!B || !B.hand_l || !av.g.visible || !av.g.parent) continue; const [d, s] = mfxNear(B, p); if (d < bd) { bd = d; best = { B, key: av, s }; } }
   return best;

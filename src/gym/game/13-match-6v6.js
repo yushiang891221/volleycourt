@@ -446,17 +446,23 @@ function vmRenderAi(dt) {
 }
 // 隊友腳下的體力圓環：剩幾格＝還有多少體力；青綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
 //   2026-12-23 使用者「體力圈改好看、更能讓玩家注意到體力，參考發球跟扣球的那個」：米白框＋墨黑底＋十格，顏色跟體力條同一組；快沒了會一脹一縮
-const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#FF3B2F' };
-function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
-  if (!staArcGeo.has(n)) {
-    const pos = [], idx = []; for (let k = 0; k < n; k++) {
-      const a = Math.PI / 2 - k * Math.PI / 20, b = a - Math.PI / 20 * (k % 4 === 3 ? 0.55 : 1), o = pos.length / 3;
-      for (const t of [a, (a + b) / 2, b]) for (const r of [0.46, 0.645]) pos.push(Math.cos(t) * r, Math.sin(t) * r, 0);
-      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3, o + 3, o + 4, o + 5);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); staArcGeo.set(n, g);
-  }
-  return staArcGeo.get(n);
+//   12-25 省畫圖：以前一個人拆四件各畫一次（外框、黑底、用掉的格子、剩下的格子），五個隊友二十筆 → 顏色和透明度寫在頂點上併成一件，照同樣順序疊，樣子不變；材質全部人共用
+const STA_RING = new Map(), staGeoMap = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#FF3B2F' };
+let STA_MAT = null;
+function staGeo(n, kind) {   // n＝剩幾小段（40 小段排成 10 格，格跟格中間留縫）
+  const key = n + kind; let g = staGeoMap.get(key); if (g) return g;
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  const strip = (angs, r0, r1, y, color, op) => { c.set(color); const o = pos.length / 3; for (const t of angs) for (const r of [r0, r1]) { pos.push(Math.cos(t) * r, y, -Math.sin(t) * r); col.push(c.r, c.g, c.b, op); } for (let k = 0; k < angs.length - 1; k++) { const q = o + k * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } };
+  const full = Array.from({ length: 49 }, (_, k) => k / 48 * Math.PI * 2), arc = (m, y, color, op) => { for (let k = 0; k < m; k++) { const a = Math.PI / 2 - k * Math.PI / 20, b = a - Math.PI / 20 * (k % 4 === 3 ? 0.55 : 1); strip([b, (a + b) / 2, a], 0.46, 0.645, y, color, op); } };
+  strip(full, 0.69, 0.73, 0, '#FFF4DF', 0.95); strip(full, 0.415, 0.69, 0, '#101723', 0.94);
+  arc(40, 0.0015, '#FFF4DF', 0.26);   // 用掉的格子（12-24 使用者「紅色的地方也有一格一格」：整圈都看得到 10 格，縫是深色，紅格子在紅色球場上才分得開）
+  arc(n, 0.003, STA_COL[kind], 1);
+  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); staGeoMap.set(key, g); return g;
+}
+function staRingMesh() {
+  // 深度往前推：遠處也不會跟地板打架。depthTest 要開（12-17 使用者「隊友的體力圈把我人物遮住了」），靠抬高 7 cm＋深度往前推不被地板蓋掉
+  STA_MAT ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+  const r = new THREE.Mesh(staGeo(40, ''), STA_MAT); r.renderOrder = 20; r.raycast = () => {}; r.userData.sta = 1; r.key = '40'; return r;   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
 }
 function vmStaRings() {
   const my = VM.on && VM.phase !== 'over' && !RP.on ? vmTeamOf(vmMe()) : -1, seen = new Set();
@@ -465,14 +471,10 @@ function vmStaRings() {
     const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), g = a ? a.av.g : p2 && p2.av ? p2.av.g : null, v = a ? a.sta ?? 1 : p2 ? p2.sta : null;
     if (!g || v == null) continue;
     let r = STA_RING.get(id);
-    if (!r) {
-      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
-      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.94)), em = new THREE.Mesh(staArc(40), M('#FFF4DF', 0.26)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));   // em：用掉的格子（12-24 使用者「紅色的地方也有一格一格」：整圈都看得到 10 格，縫是深色，紅格子在紅色球場上才分得開）
-      bd.rotation.x = bg.rotation.x = em.rotation.x = fg.rotation.x = -Math.PI / 2; em.position.y = 0.0015; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; em.renderOrder = 21; fg.renderOrder = 22; r.add(bd, bg, em, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
-    }
+    if (!r) { r = staRingMesh(); scene.add(r); STA_RING.set(id, r); }
     seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
-    if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(STA_COL[staKind(v)]); }
+    const kd = staKind(v), key = n + kd; if (key !== r.key) { r.key = key; r.geometry = staGeo(n, kd); }
     r.scale.setScalar(v < 0.3 ? 1.08 + 0.1 * Math.sin(performance.now() / 110) : 1);
   }
   for (const [id, r] of STA_RING) if (!seen.has(id)) r.visible = false;

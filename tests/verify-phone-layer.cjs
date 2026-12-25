@@ -10,6 +10,12 @@ for (const [name, re] of [
   ['做完動作跳的黃字', /\.spk-pop\{[^}]*?z-index: ?(\d+)/], ['碰球第幾下', /\.vm-tn \{[^}]*?z-index: ?(\d+)/],
   ['局間休息的面板', /#brk\{[^}]*?z-index: ?(\d+)/], ['球跑出畫面的箭頭', /ballArrowEl\.style\.cssText = '[^']*?z-index: ?(\d+)/],
 ]) { const v = z(re, name); ok(v > stage, `${name}在球場上面（${v}，球場 ${stage}）`); }
+// 整片的效果跟球場同一層就好（掛在 body 最後面，同層時後面的畫在上面），這樣不會蓋住 51 層的字
+for (const [name, re] of [
+  ['水糊鏡頭', /el\.style\.cssText = `[^`]*?z-index: ?(\d+);opacity:1;transition:none;backdrop-filter/], ['小水滴', /box\.id = 'fun-drops'; box\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+  ['護盾', /sh\.id = 'fun-shield'; sh\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['磁鐵紅光', /f\.id = 'fun-mag'; f\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+  ['被瞄準的警告', /#fun-warn\{[^}]*?z-index: ?(\d+)/], ['命中記號', /#fun-hitm\{[^}]*?z-index: ?(\d+)/],
+]) { const v = z(re, name); ok(v >= stage && v <= 50, `${name}看得到、也不蓋住字（${v}）`); }
 // 蓋滿畫面的閃光、衝擊線：跟球場同一層就看得到（掛在 body 最後面，同層畫在上面），但要比黃字低，字才不會被蓋住
 const word = z(/\.spk-pop\{[^}]*?z-index: ?(\d+)/, '黃字的層數');
 for (const [name, re] of [
