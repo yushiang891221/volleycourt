@@ -953,9 +953,9 @@ function hlPovAfter(av) {   // 每個人每格都會來：不是第一人稱那�
 function hlSegPlan(s) { if (s.plan === undefined) { try { s.plan = s.by && s.hit != null ? hlPlan(s) : null; } catch (e) { console.error('[得分精華] 挑機位出錯', e); s.plan = null; } } return s.plan; }
 function hlCamera() {
   const s = hlSeg(); if (!s) return;
-  if (!RP.hl.prep) {   // 第一格（REPLAY 牌子蓋著）就把每一段的視角挑好，第一人稱那個人的材質先換上，hlWipe 接著編譯 → 播到一半切第一人稱時不會頓
+  if (!RP.hl.prep) {   // 第一格（轉場的彩帶蓋著）就把每一段的視角挑好，第一人稱那個人的材質先換上、當場交給背景編譯（下一格 hlPovAfter 就換回來，等 hlWipe 編譯已經太晚）。第一次準備和第一次畫共要 0.2～0.35 秒，都落在彩帶蓋著時；播到一半切第一人稱最久一格 20 毫秒（12-26 觀眾席量的）
     RP.hl.prep = true;
-    for (const q of RP.hl.segs) { const a = q.by && RP.actors.get(q.by); if (!q.pick || q.view || !a || !a.real || !a.real.B || !hlSegPlan(q)) continue; q.view = hlPickView(q, a); if (q.view === 'pov') fpcSwap(a, true); }
+    for (const q of RP.hl.segs) { const a = q.by && RP.actors.get(q.by); if (!q.pick || q.view || !a || !a.real || !a.real.B || !hlSegPlan(q)) continue; q.view = hlPickView(q, a); if (q.view === 'pov') { fpcSwap(a, true); realPrep(a.real.root.parent).catch(() => {}); } }
   }
   hlSegPlan(s);
   const av = s.by ? RP.actors.get(s.by) : null;
