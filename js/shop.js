@@ -5,9 +5,9 @@ import { EQUIP } from './avatar-toy.js';
 import { readEquip, saveEquip, wearEquip } from './appearance.js';
 import { TEST_SITE } from './ball-look.js';
 import { SHOP, canWear, ownsShop, shopOwned, saveShopOwned, readTestShop, saveTestShop } from './shop-own.js';
-import { spec, shotUrl, diskLoad, lazyShots } from './look-shot.js';
-import { makeStage, dyeCol, openLookRoom } from './look-room.js';
-import { dyeOk, hairList } from './real-look.js';
+import { spec, specDye, shotUrl, diskLoad, lazyShots } from './look-shot.js';
+import { makeStage, openLookRoom } from './look-room.js';
+import { dyeOk, dyeYaw, dyeDemo, REAL_DEFAULTS } from './real-look.js';
 import * as T from './look-draft.js';
 import { svg } from './lobby-art.js';
 
@@ -32,8 +32,14 @@ export async function shopBuy(id, price) {   // 回傳剩下的金幣
   if (TEST_SITE) { await buyTest(id, price); return testState().coins; }
   const r = await P.shopApi('buy', id, price); saveShopOwned(r.own); P.loadProgress({ force: true }).catch(() => {}); return r.coins;   // 大廳的金幣跟著變
 }
-// 自己的髮型看不出這種染法時，換一款看得出來的給他看
-const dyeHair = (L, n) => (dyeOk(L.sex, L.hair, n) ? L.hair : hairList(L.sex).map((x) => x[1]).find((h) => dyeOk(L.sex, h, n)) ?? L.hair);
+// 染髮示範：小圖固定用染得最清楚的髮型；左邊的人用自己的髮型染，染不了才換示範的那款。男生的臉旁、內層沒有髮型能染 → 用女生示範、不賣給他（12-25 使用者「看不出哪裡變了」）
+const dyeShot = (L, n) => { const { sex, ...m } = dyeDemo(L.sex, n); return specDye({ ...REAL_DEFAULTS[sex], skin: L.skin, num: L.num }, { ...m, hairColor: 1 }); };
+const dyeNever = (L, n) => dyeDemo(L.sex, n).sex !== L.sex;
+function dyeTry(D, n) {   // 顏色跟小圖一樣；跟自己的髮色太像就換一色；帽子、頭帶先拿掉才看得到
+  const m = dyeDemo(D.L.sex, n), L = D.L; T.setEq(D, 'top', 0); if (m.sex !== L.sex) T.setSex(D, m.sex);
+  if (!dyeOk(D.L.sex, D.L.hair, n)) D.L.hair = m.hair;
+  D.L.hairColor = L.hairColor; D.L.dyeColor = m.dyeColor === 9 ? (L.hairColor === 9 || L.hairColor === 7 ? 5 : 9) : L.hairColor > 3 && L.hairColor < 7 ? 9 : 5; T.setPart(D, 'dye', n);
+}
 
 let d = null, cssP = null;
 const loadCss = () => cssP ||= new Promise((res) => { const l = mk('link'); l.rel = 'stylesheet'; l.href = 'css/shop.css?v=1225b'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
@@ -54,7 +60,7 @@ function run(d) {
   let S = null, sel = '', sure = false, busy = false, msg = '', bad = false, stop = null;
   const worn = (id) => SHOP[id].slot !== 'dye' && (readEquip()[SHOP[id].slot] | 0) === SHOP[id].n, alive = () => d.open && !stage.dead;
   const say = (t, b = false) => { msg = t; bad = b; };
-  const tryOn = () => { const D = T.readDraft(), x = SHOP[sel]; if (x.slot === 'dye') { D.L.hair = dyeHair(D.L, x.n); D.L.dyeColor = dyeCol(D.L); T.setPart(D, 'dye', x.n); } else T.setEq(D, x.slot, x.n); stage.look(VIEW[x.slot][0]); return stage.wear(D); };
+  const tryOn = () => { const D = T.readDraft(), x = SHOP[sel]; if (x.slot === 'dye') dyeTry(D, x.n); else T.setEq(D, x.slot, x.n); stage.look(VIEW[x.slot][0], x.slot === 'dye' ? dyeYaw(D.L.sex, D.L.hair, x.n) : null); return stage.wear(D); };
   async function load() {
     try {
       const r = await shopState();
@@ -78,15 +84,15 @@ function run(d) {
     const shots = new Map(); g.toggleAttribute('data-many', S.items.length > 4);
     g.replaceChildren(...S.items.map((it) => {
       const x = SHOP[it.id], own = ownsShop(it.id), c = btn('sp-c' + (it.id === sel ? ' on' : ''), null, () => { if (busy || sel === it.id) return; sel = it.id; sure = false; say(''); tryOn(); draw(); }), im = mk('img');
-      const s = x.slot === 'dye' ? spec('hair', L, { hair: dyeHair(L, x.n), hairColor: L.hairColor, dye: x.n, dyeColor: dyeCol(L) }) : spec(VIEW[x.slot][1], L, x.slot === 'shoe' ? { sock: L.sock, sockColor: L.sockColor } : { hair: L.hair, hairColor: L.hairColor }, { [x.slot]: x.n }), u = shotUrl(s);
+      const s = x.slot === 'dye' ? dyeShot(L, x.n) : spec(VIEW[x.slot][1], L, x.slot === 'shoe' ? { sock: L.sock, sockColor: L.sockColor } : { hair: L.hair, hairColor: L.hairColor }, { [x.slot]: x.n }), u = shotUrl(s);
       im.alt = ''; if (u) im.src = u; else { im.hidden = true; c.dataset.shot = it.id; shots.set(it.id, s); }
       c.dataset.id = it.id; c.setAttribute('aria-pressed', String(it.id === sel)); c.append(im, mk('b', '', x.name), own ? mk('em', '', worn(it.id) ? '穿著' : '有了') : coin(it.price, 'em', 'sp-coin')); return c;
     }));
     stop = lazyShots(g, (el) => shots.get(el.dataset.shot));
     const bar = $q('.sp-b'), it = S.items.find((x) => x.id === sel), p = mk('p', bad ? 'bad' : '', msg || (S.next ? `${+S.next.slice(5, 7)}/${+S.next.slice(8)} 換一批` : '')); p.setAttribute('role', 'status'); bar.replaceChildren(p);
     if (!it) { if (!msg) p.textContent = '目前沒有商品'; return; }
-    const x = SHOP[it.id]; if (!msg && x.slot === 'dye' && !dyeOk(L.sex, L.hair, x.n)) p.textContent = '換這款髮型才看得到';
-    if (x.slot === 'dye' && ownsShop(it.id)) bar.append(btn('sp-bt go', '選顏色', () => { d.close(); openLookRoom({ at: ['hair', 'dye'] }); }));
+    const x = SHOP[it.id], never = x.slot === 'dye' && dyeNever(L, x.n); if (!msg && x.slot === 'dye' && !dyeOk(L.sex, L.hair, x.n)) p.textContent = never ? '女生髮型才能染' : '換這款髮型才看得到';
+    if (never) { /* 買了也看不到：不賣 */ } else if (x.slot === 'dye' && ownsShop(it.id)) bar.append(btn('sp-bt go', '選顏色', () => { d.close(); openLookRoom({ at: ['hair', 'dye'] }); }));
     else if (ownsShop(it.id)) { const on = worn(it.id); bar.append(btn('sp-bt' + (on ? '' : ' go'), on ? '脫下' : '穿上', () => wear(it.id, !on))); }
     else if (sure) bar.append(btn('sp-bt', '取消', () => { sure = false; draw(); }), btn('sp-bt go', `確定花 ${it.price} 金幣`, () => buy(it)));
     else { const less = it.price - S.coins, b = btn('sp-bt go', less > 0 ? `還差 ${less} 金幣` : '購買', () => { sure = true; say(''); draw(); }); b.disabled = busy || less > 0; bar.append(b); }
