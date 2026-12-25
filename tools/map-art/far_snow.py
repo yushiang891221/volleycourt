@@ -1,4 +1,4 @@
-# 雪地遠景：blender -b --factory-startup -t 4 -P far_snow.py -- <倍率> <取樣>　輸出 out/winter.exr（只有地景，天空透明）
+# 雪地近一點的雪坡和樹林（遠山是 snow_mountains.py，pack_far.py 疊起來）：blender -b --factory-startup -t 4 -P far_snow.py -- <倍率> <取樣>　輸出 out/winter.exr（只有雪坡和樹，後面透明）
 import sys, os
 _a = sys.argv[sys.argv.index('--') + 1:]; sys.argv = sys.argv[:sys.argv.index('--') + 1] + ['winter'] + _a
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pano.py'), encoding='utf-8').read().split("if MODE == 'rice'")[0])
@@ -10,15 +10,11 @@ def nd(x, y):
     h = lambda a, b: _v[(_p[a & 2047] + b) & 2047]
     a, b, c, d = h(ix, iy), h(ix + 1, iy), h(ix, iy + 1), h(ix + 1, iy + 1); s = lambda f: f * f * f * (f * (f * 6 - 15) + 10); q = lambda f: 30 * f * f * (f * (f - 2) + 1)
     u, v = s(fx), s(fy); k = a - b - c + d; return a + (b - a) * u + (c - a) * v + k * u * v, q(fx) * ((b - a) + k * v), q(fy) * ((c - a) + k * u)
-def ero(x, y, n=11):   # 像被水沖過的山：越陡的地方細節越少，山脊尖、山溝順
-    a = np.zeros_like(x); b = 1.0; dx = np.zeros_like(x); dy = np.zeros_like(x)
-    for i in range(n): v, p, q = nd(x, y); dx += p; dy += q; a += b * v / (1 + dx * dx + dy * dy); b *= .5; x, y = (0.8 * x - 0.6 * y) * 2, (0.6 * x + 0.8 * y) * 2
-    return a
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def height(x, y, n=11):
-    d = np.hypot(x, y); an = nd(x / np.maximum(d, 1) * 1.6 + 9, y / np.maximum(d, 1) * 1.6 + 4)[0]
+    d = np.hypot(x, y)
     hill = ss(45, 500, d) * (nd(x / 260 + 3, y / 260 + 8)[0] - .28) * 46 + ss(45, 160, d) * nd(x / 60, y / 60)[0] * 3
-    e = ss(1100, 5200, d); r = ero(x / 2100 + 5.3, y / 2100 + 2.1, n); return hill * (1 - e * .6) + e * (0.30 + 1.05 * an) * 1950 * np.maximum(r - .20, -.02) + ss(300, 1500, d) * 14
+    return hill + ss(300, 1500, d) * 14
 def world2():
     w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; N, L = w.node_tree.nodes, w.node_tree.links; N.clear(); g = N.new('ShaderNodeTexCoord'); s = N.new('ShaderNodeSeparateXYZ'); L.new(g.outputs['Generated'], s.inputs[0]); r = N.new('ShaderNodeValToRGB'); L.new(s.outputs[2], r.inputs[0])
     e = r.color_ramp.elements; e[0].position = 0; e[0].color = (.115, .20, .40, 1); e[1].position = .6; e[1].color = (.022, .045, .15, 1); b = N.new('ShaderNodeBackground'); b.inputs[1].default_value = 1.35; o = N.new('ShaderNodeOutputWorld'); L.new(r.outputs[0], b.inputs[0]); L.new(b.outputs[0], o.inputs[0])
@@ -58,9 +54,9 @@ def ring(name, r0, r1, na, nr, mat):
     rr = r0 * (r1 / r0) ** (np.arange(nr) / (nr - 1)); th = np.arange(na) / na * 2 * np.pi; T, Rr = np.meshgrid(th, rr, indexing='ij'); x, y = (np.cos(T) * Rr).ravel(), (np.sin(T) * Rr).ravel(); V = np.stack([x, y, height(x, y)], 1)
     I, J = np.meshgrid(np.arange(na), np.arange(nr - 1), indexing='ij'); a = (I * nr + J).ravel(); b = (((I + 1) % na) * nr + J).ravel(); mesh(name, V, np.stack([a, a + 1, b + 1, b], 1), mat, smooth=True)
 W_, H_ = int(8192 * K), int(4096 * K); setup(W_, H_, True); world2(); sm = material('sr', snowrock); q = max(.4, min(1, K * 1.6))
-ring('near', 20, 900, int(1800 * q), int(300 * q), sm); ring('mt', 880, 11000, int(6400 * q), int(520 * q), sm); print('山', round(time.time() - T0, 1))
+ring('near', 20, 1300, int(2400 * q), int(340 * q), sm)
 fm = material('fir', firmat); F = [fir(60 + i, fm, h, w, s) for i, (h, w, s) in enumerate([(13, 2.5, .6), (10, 2.3, .5), (16, 2.8, .55), (8, 2.0, .7), (12, 2.1, .4)])]
-n = 60000; a = R.uniform(0, 6.283, n); d = 85 * (3200 / 85) ** R.random(n); x, y = np.cos(a) * d, np.sin(a) * d; de = nd(x / 90 + 30, y / 90)[0] * .5 + nd(x / 340 + 3, y / 340 + 60)[0] * .6
+n = 46000; a = R.uniform(0, 6.283, n); d = 85 * (1300 / 85) ** R.random(n); x, y = np.cos(a) * d, np.sin(a) * d; de = nd(x / 90 + 30, y / 90)[0] * .5 + nd(x / 340 + 3, y / 340 + 60)[0] * .6
 h = height(x, y, 6); e = 6.0; sl = np.hypot(height(x + e, y, 6) - h, height(x, y + e, 6) - h) / e
 ok = (de + R.normal(0, .06, n) > np.where(d < 190, .66, .54)) & (sl < 1.0) & (h < 330 + 90 * de); x, y, h, d = x[ok], y[ok], h[ok], d[ok]; print('樹', len(x)); pick = R.integers(0, 5, len(x))
 for i, f in enumerate(F): o = pick == i; scatter(f'S{i}', f, np.stack([x[o], y[o], h[o] - .3], 1), R.uniform(0, 6.283, o.sum()), R.uniform(.5, 1.2, o.sum()))
