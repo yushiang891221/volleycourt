@@ -12,10 +12,10 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     let clock = 1e5; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM, R = { n: 0, off: [], back: 0, badBack: 0, move: 0 }, seats = [Array(n).fill(null), Array(n).fill(null)];
     g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = seed; g.vmApplyRoomRules({ lv: 3, to: 15, bestOf: 1, tactics: 'roles' });
     const c = g.state.items.find((i) => i.type === 'vb'); if (n === 2) g.vmStart(c, -1, null, [], seats); else g.vm6Start(c, -1, {}, seats);
-    const X = vm.createContext({ Math, performance: { now: () => clock }, VM: V, VB: g.VB, vmSide: g.vmSide, vmL: g.vmL, vmW: g.vmW, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), vmPos: (id) => V.ai.get(id), vmTeamOf: g.vmTeamOf }); vm.runInContext(src, X);
+    const X = vm.createContext({ Math, performance: { now: () => clock }, VM: V, VB: g.VB, vmSide: g.vmSide, vmL: g.vmL, vmW: g.vmW, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), vmPos: (id) => V.ai.get(id), vmTeamOf: (id) => V.team[0].includes(id) ? 0 : V.team[1].includes(id) ? 1 : -1 }); vm.runInContext(src, X);
     // guest：加入者那邊沒有 VM.poss、host，姿勢和動作時間用送來的
     const none = { team: -1, n: 0, last: null }, tcOf = () => V.phase === 'rally' && V.touch.team >= 0 && !V.touch.serve ? [V.touch.team, V.touch.n, V.touch.last, V.touch.blk ? 1 : 0] : null;   // 跟伺服器送的一樣（07-net.js match-frame）
-    const view = guest ? Object.create(V, { host: { value: false }, touch: { value: none }, poss: { value: [null, null] }, tc: { get: tcOf }, srvId: { get: () => g.vmServer() }, remoteSetters: { get: () => Object.assign(V.poss.map((p) => p?.setter || null), { key: (tcOf() || []).slice(0, 3).join('|') }) } }) : V; if (guest) X.VM = view;
+    const view = guest ? Object.create(V, { host: { value: false }, touch: { value: none }, poss: { value: [null, null] }, tc: { get: tcOf }, srvId: { get: () => V.touch.serve ? V.touch.last : null }, remoteSetters: { get: () => Object.assign(V.poss.map((p) => p?.setter || null), { key: (tcOf() || []).slice(0, 3).join('|') }) } }) : V; if (guest) X.VM = view;
     const L = (b) => { const p = b.m.position, [x, z] = g.vmL(p.x, p.z), [x1, z1] = g.vmL(p.x + b.v.x, p.z + b.v.z); return { x, z, y: p.y, vx: x1 - x, vz: z1 - z, vy: b.v.y }; };
     const wait = [], yaw = new Map(), sf = new Map(); let last = '', ph = '';
     for (let i = 0; i < 60 * 400 && V.phase !== 'over'; i++) {
