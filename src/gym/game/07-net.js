@@ -44,7 +44,7 @@ function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
 //   等待 40 秒（正常最多等隊友 30 秒就開選位）、選位 45 秒（21 秒＋晚到加時）、比賽中卻沒開賽 12 秒（正常 1～4 秒）；每 8 秒最多問一次
 function rankedStartGuard(court, plan) {
   if (VM.on || !court || !plan || !Array.isArray(plan.picks) || !NET.tx || !/^cf/.test(NET.tx.kind || '')) return;
-  if (plan.cup && Date.now() < cupWaitUntil(plan) && !plan.picks.every(id => !id || id === NET.me || NET.peers.has(id))) return;   // 12-20 盃賽：等所有人最多 10 分鐘
+  if (plan.cup && cupHold(plan) && !plan.picks.every(id => !id || id === NET.me || NET.peers.has(id))) return;   // 12-20 盃賽：等所有人最多 10 分鐘
   const ph = ROOM?.snapshot?.flow?.phase || 'waiting', st = NET.rkStuck || (NET.rkStuck = { ph, at: Date.now() }), now = Date.now();
   if (st.ph !== ph) { st.ph = ph; st.at = now; }
   if (now - st.at < (ph === 'playing' ? 12000 : ph === 'pick' ? 45000 : 40000) || now - (NET.rkAskAt || 0) < 8000) return;
@@ -58,6 +58,12 @@ function rankedStartGuard(court, plan) {
 //   盃賽比賽房：人到齊就開；沒到齊最多等到開房後 10 分鐘（plan.cup.at＋wait，伺服器給的），到了就在場的人照常開、沒來的位子電腦補
 //   （有真人的隊一個都沒來＝棄賽，伺服器判，見 server/shared/cup.mjs）。打到一半斷線＝電腦代打、連回來換回本人（積分賽本來就這樣）
 function cupWaitUntil(plan) { return plan?.cup && !NET.cupGo ? (Number(plan.cup.at) || 0) + (Number(plan.cup.wait) || 600000) : 0; }   // NET.cupGo：主辦按了不等了（07-z-cup-go.js）
+// 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有主辦的盃賽（plan.cup.hosted）時間到了還有一隊整隊沒來 → 不自己開打，等主辦按
+function cupGone(plan) {   // 整隊真人都沒進來的是哪幾隊（0 左、1 右）
+  const n = plan.count, here = id => id === NET.me || NET.peers.has(id);
+  return [0, 1].filter(t => { const ids = plan.picks.slice(t * n, (t + 1) * n).filter(Boolean); return ids.length > 0 && !ids.some(here); });
+}
+const cupHold = plan => Date.now() < cupWaitUntil(plan) || (!!plan?.cup?.hosted && !NET.cupGo && cupGone(plan).length > 0);
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
   ROOM.toggleReady();
@@ -517,8 +523,9 @@ async function netJoin(room) {
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') { if (rankedPlaceOnCourt(court, plan) && plan.cup) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); } }   /* 12-20 盃賽：最多等 10 分鐘，先站上場（不然 75 秒就「進場失敗」） */
       if (plan?.cup && !played && flow?.phase === 'waiting') {
         const ids = plan.picks.filter(Boolean), here = ids.filter(id => id === NET.me || NET.peers.has(id)).length, until = cupWaitUntil(plan), d = new Date(until);
-        cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id));   // 12-21 主辦才看得到「不等了，直接開打」
-        const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
+        const gone = cupGone(plan), wait4 = gone.length && Date.now() >= until && plan.cup.hosted;
+        cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id), gone.length === 1);   // 12-21 主辦才看得到「不等了，直接開打」
+        const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : wait4 ? `${gone.map(t => plan.cup.tn?.[t] || '對手').join('、')}還沒有人進場・等主辦決定` : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
         if (NET.cupWaitTxt !== txt) { NET.cupWaitTxt = txt; netStatus(txt); toast(txt, 2500); }
       }
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
@@ -536,7 +543,7 @@ async function netJoin(room) {
         return;
       }
       if (!since) since = Date.now();
-      if ((!fill || plan.cup) && !plan.picks.every(id => id === null || present(id)) && (plan.cup ? Date.now() < cupWaitUntil(plan) : Date.now() - since < 30000)) return;   /* 盃賽：等到開房 10 分鐘 */   /* 等所有真人進場：最多 30 秒（載入慢的電腦以前 15 秒會被丟下） */
+      if ((!fill || plan.cup) && !plan.picks.every(id => id === null || present(id)) && (plan.cup ? cupHold(plan) : Date.now() - since < 30000)) return;   /* 盃賽：等到開房 10 分鐘 */   /* 等所有真人進場：最多 30 秒（載入慢的電腦以前 15 秒會被丟下） */
       if (!court || ROOM.snapshot.flow.phase !== 'waiting') return;
       if (typeof ROOM.startPlannedPick === 'function') {   /* 先選位置（只能選自己隊上的） */
         const lock = {}; plan.picks.forEach((id, i) => { if (id) lock[id] = i < plan.count ? 0 : 1; });

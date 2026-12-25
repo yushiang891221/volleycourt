@@ -53,19 +53,24 @@ const coinsChanged = () => import('./progress.js').then((P) => P.loadProgress({ 
 // 現在玩家該做什麼（分頁紅點）
 function todo(c) {
   if (c && c.status === 'draft' && c.host === 'ask') return 'host';
+  if (c && (c.host === 'lead' || c.host === 'co') && asking(c)) return 'ask';   // 12-25 等我（主辦）決定
   if (!c || c.status !== 'open') return '';
   const n = now(), me = c.me;
   if (!me) return n < t(c, 'signup_until') ? 'join' : '';
-  if (!me.checked && n >= checkinAt(c) && n < closeAt(c)) return 'checkin';
+  if (!me.checked && n >= checkinAt(c) && canCheck(c, n)) return 'checkin';
   return '';
 }
 // 12-19 開賽 5 小時還沒打完＝中斷（台北會取消退費；台北還沒處理到之前畫面先當中斷，不再叫人進等候室）
 //   12-24 可以分好幾天打 → 該打的時間過了 5 小時都沒動靜才算（跟台北同一條）；清單沒帶賽程表，分天打的多等一天
 const stale = (c) => (c.status === 'drawn' || c.status === 'playing') && now() - lastActivity(c, c.bracket) > STALE + (c.bracket || !c.format ? 0 : 24 * 3600e3);
+// 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：報到截止了還沒抽籤（台北 20 秒內會抽）＝有隊人數不夠，等主辦按
+const asked = new Set(); let askDrawn = false;   // asked＝台北說在等我決定的（不用等 20 秒）
+const asking = (c, n = now()) => c.status === 'open' && !!c.hosts?.length && n >= closeAt(c) + (asked.has(`${c.id}:${closeAt(c)}`) ? 0 : 20e3);
+const canCheck = (c, n) => n < closeAt(c) || (late && !!c.hosts?.length);
 function statusText(c) {
   const n = now();
   if (stale(c)) return '已中斷';
-  if (c.status === 'open') return n < t(c, 'signup_until') && n < checkinAt(c) ? '報名中' : n < closeAt(c) ? '報到中' : '抽籤中';
+  if (c.status === 'open') return n < t(c, 'signup_until') && n < checkinAt(c) ? '報名中' : n < closeAt(c) ? '報到中' : asking(c, n) ? '等主辦決定' : '抽籤中';
   return { draft: '籌備中', drawn: '已抽籤', playing: '比賽中', done: '已結束', cancelled: '已取消' }[c.status] || '';
 }
 
@@ -352,6 +357,7 @@ html.m-touch #cup-panel .pk { min-height: 30px; padding: 3px 8px; font-size: 12p
 #cup-panel .wr-games { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #cup-panel .wr-games span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: rgba(255,244,223,.08); font-weight: 900; }
 #cup-panel .wr-games i { width: 12px; height: 12px; border-radius: 3px; background: var(--tc); }
+#cup-panel .wr-ask { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; } #cup-panel .wr-ask .cup-msg { flex-basis:100%; margin:0; }
 #cup-panel .wr-foot { display: flex; justify-content: center; gap: 10px; margin-top: auto; }
 #cup-panel .wr-chat { display: flex; flex-direction: column; gap: 6px; max-width: 980px; width: 100%; margin: 0 auto; padding: 10px 12px; border: 2px solid rgba(255,244,223,.14); border-radius: 10px; background: rgba(5,10,22,.55); }   /* 12-21 等候室隊內聊天 */
 #cup-panel .wr-chat h5 { display: flex; align-items: baseline; gap: 10px; margin: 0; color: #FFF4DF; font: 900 15px system-ui, sans-serif; } #cup-panel .wr-chat h5 small { color: #A9B6D1; font-size: 12px; font-weight: 800; }
@@ -597,8 +603,9 @@ function runner(c) {
   if (ok && c.id) try { const s = JSON.parse(sessionStorage.getItem('vb.cup.run') || '[]').filter((x) => x !== c.id); s.push(c.id); sessionStorage.setItem('vb.cup.run', JSON.stringify(s.slice(-20))); } catch {}
   return ok;
 }
+let late = false;   // 12-25 資料庫有 089：報到截止後還沒抽籤也能報到、主辦能延長報到
 let sched = false, copyFrom = null, side = '', mainTab = '', game = '', formTab = 'base', code = '';   // 12-24 sched＝資料庫有 081（沒有就不畫新的設定）；side 右邊看哪一頁（teams／games／run）、game 主辦點的那一場、code 打的邀請碼
-const gotMe = (r) => { tester = !!r?.tester; sched = !!r?.sched; };
+const gotMe = (r) => { tester = !!r?.tester; sched = !!r?.sched; late = !!r?.late; };
 let tester = false, testerAsked = false, benchWant = 0;   // benchWant：替補按了「看隊友比賽」（伺服器回 bench 就直接進觀眾席）   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
@@ -610,15 +617,15 @@ function drawTab() {
     nav.insertBefore(tab, document.getElementById('tab-team') || null);
   }
   if (!CUP_OPEN) { tab.disabled = true; tab.innerHTML = '比賽<small class="cup-soon">尚未開放</small>'; tab.setAttribute('aria-label', '比賽（尚未開放）'); return; }
-  const all = cups.map(todo), need = ['checkin', 'host', 'join'].find((k) => all.includes(k)) || '';   // 報到最急、再來是邀你主辦
+  const all = cups.map(todo), need = ['ask', 'checkin', 'host', 'join'].find((k) => all.includes(k)) || '';   // 報到最急、再來是邀你主辦
   tab.innerHTML = `比賽${need ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}`;
   { const n = now(), up = cups.filter((c) => live(c) && c.status !== 'draft' && t(c, 'starts_at') > n - 3 * 3600e3).sort((a, b) => t(a, 'starts_at') - t(b, 'starts_at'));   // 12-24 新大廳的「比賽」海報：最近一場時間、紅點
     dispatchEvent(new CustomEvent('vb-cup-tab', { detail: { need, live: cups.some((c) => c.status === 'playing'), next: up.length ? t(up[0], 'starts_at') : 0 } })); }
-  tab.setAttribute('aria-label', need === 'checkin' ? '比賽（要報到）' : need === 'host' ? '比賽（有人邀你一起主辦）' : need === 'join' ? '比賽（可以報名）' : '比賽');
+  tab.setAttribute('aria-label', need === 'ask' ? '比賽（等你決定）' : need === 'checkin' ? '比賽（要報到）' : need === 'host' ? '比賽（有人邀你一起主辦）' : need === 'join' ? '比賽（可以報名）' : '比賽');
 }
 
 // 狀態標籤的顏色
-const ST_COLOR = { 已中斷: '#3A4560', 報名中: '#1E9489', 報到中: '#2E86DE', 抽籤中: '#2B57A8', 籌備中: '#7A5BB5', 已抽籤: '#2B57A8', 比賽中: '#E5484D', 已結束: '#4A5878', 已取消: '#3A4560' };
+const ST_COLOR = { 已中斷: '#3A4560', 報名中: '#1E9489', 報到中: '#2E86DE', 抽籤中: '#2B57A8', 等主辦決定: '#C2571A', 籌備中: '#7A5BB5', 已抽籤: '#2B57A8', 比賽中: '#E5484D', 已結束: '#4A5878', 已取消: '#3A4560' };
 // 還有多久（清單、大標用）
 function until(ms) {
   const d = ms - now(); if (d <= 0) return '';
@@ -680,16 +687,26 @@ function stateLine(c) {
     const mi = br?.rounds ? nextOf(br, me.team) : null, at = mi ? FX.timeText(c, br, mi, forecast(c, br, n), n) : '';
     return `${head}・你在 ${TN(c, me.team)}${myBench(c) ? '（替補）' : ''}${mi ? `・${mi.m.st === 'play' ? '' : '下一場：'}${matchLabel(br, mi.r, mi.i)}${at ? ` ${at}` : ''}` : ''}`;   // 12-20 使用者「沒有寫預賽第幾輪 或是複賽 決賽半決賽」
   }
+  if (asking(c, n)) { const s = shortTeams(c); return me && !me.checked && late ? '你還沒報到' : runner(c) && s.length ? `${s.map((x) => TN(c, x)).join('、')}報到不到 ${c.min_humans} 人・由你決定` : '報到人數不夠・等主辦決定'; }
   if (!me) return n < t(c, 'signup_until') ? (isTeamCup(c) ? (c.cap ? (c.cap.slot != null ? `${esc(c.cap.name)}已報名` : '球隊賽・可以幫球隊報名') : '球隊賽・請隊長或副隊長幫球隊報名') : '點一隊加入') : '報名已截止';
   if (n < checkinAt(c)) return `你在 ${TN(c, me.team)}・${FX.whenText(checkinAt(c), n)} 開放報到`;
   if (n < closeAt(c)) return `你在 ${TN(c, me.team)}・報到到 ${hm(closeAt(c))}`;
   return '抽籤中';
 }
+// 報到人數不夠的隊（一個都沒報到的也算）
+const shortTeams = (c) => [...teamsOf(c)].filter(([, l]) => l.length && l.filter((x) => x.checked).length < (c.min_humans || 1)).map(([k]) => k);
+// 等主辦決定時主辦的鈕：缺人電腦補／不夠的隊棄權／延長報到（取消整場在「主辦」分頁）
+function askButtons(c) {
+  if (!runner(c) || !asking(c)) return [];
+  const all = [...teamsOf(c).values()], some = all.filter((l) => l.some((x) => x.checked)).length, full = all.filter((l) => l.length).length - shortTeams(c).length;
+  return [...(some >= 2 ? [['draw1', armed === 'draw1' ? '再按一次：缺人電腦補，開打' : '缺人電腦補，開打', 1]] : []), ...(full >= 2 ? [['draw0', armed === 'draw0' ? '再按一次：不夠的隊棄權，開打' : '不夠的隊棄權', 2]] : []),
+    ...(late ? [['delay', '報到延長 10 分鐘', 2]] : [])];
+}
 function barButtons(c) {
   const n = now(), me = c.me, out = [];
   if (c.status === 'draft' && c.host === 'ask') return [['yes', '同意主辦（付 333 金幣）', 1], ['no', '拒絕', 2]];
   if ((c.host === 'lead' || c.host === 'co') && ['draft', 'open'].includes(c.status) && n < closeAt(c)) out.push(['edit', '編輯', 2], ['quit', armed === 'quit' ? '再按一次：整場取消、全退' : '退出主辦', 2]);
-  if (c.status === 'open' && me && n >= checkinAt(c) && n < closeAt(c)) out.push(me.checked ? ['', '已報到', 0] : ['checkin', '報到', 1]);
+  if (c.status === 'open' && me && n >= checkinAt(c) && canCheck(c, n)) out.push(me.checked ? ['', '已報到', 0] : ['checkin', '報到', 1]);
   // 12-21 主辦工具（supabase/070）：報到時間內踢掉還沒報到的人（退報名費）；報到夠人的隊有兩隊以上就能「現在開始」（報到馬上截止、1 分鐘後開打）
   //   使用者「你現在來得及做一個可以讓測試帳號把沒報到的人踢掉的功能嗎」「我要利馬開打的」；按兩次才做
   if (runner(c) && c.status === 'open' && n >= checkinAt(c) && n < closeAt(c)) {
@@ -698,6 +715,7 @@ function barButtons(c) {
     if (unchecked) out.push(['kick', armed === 'kick' ? `再按一次：踢掉 ${unchecked} 位沒報到的` : '踢掉沒報到的人', 2]);
     if (ready >= 2) out.push(['go', armed === 'go' ? '再按一次：報到截止、1 分鐘後開打' : '人到齊了，現在開始', 2]);
   }
+  out.push(...askButtons(c));
   if (['done', 'cancelled'].includes(c.status) && sched && tester) out.push(['copy', '照這場再辦一場', 2]);   // 12-24 設定全部帶過來，只要改時間
   if (stale(c)) return out;   // 12-19 中斷的比賽：不再叫人進等候室／觀眾席
   // 等候室（報到過、隊伍還在比的選手）／觀眾席（其他人）：開賽前 30 分鐘起
@@ -780,17 +798,18 @@ function waitHtml(c) {
   };
   // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
   const liveList = !P && br ? allMatches(br).filter((x) => x.m.st === 'play' && x.m.room) : [];
-  const hd = FX.held(br, n) && !liveList.length && !(P && myPlaying(c));
-  const label = hd ? '賽程暫停' : more ? (P ? '距離你的下一場' : '距離下一場') : c.status === 'playing' ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
-  const sub = hd ? (FX.holdText(br, n).replace(/^賽程暫停・?/, '') || '等主辦繼續') : c.status === 'playing' ? (P ? (myPlaying(c) ? (myBench(c) ? '你是替補：按下面的鍵進觀眾席看隊友打' : '你這場開打了，馬上帶你進場') : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
+  const hd = FX.held(br, n) && !liveList.length && !(P && myPlaying(c)), ask = asking(c, n);
+  const label = hd ? '賽程暫停' : ask ? '報到人數不夠' : more ? (P ? '距離你的下一場' : '距離下一場') : c.status === 'playing' ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
+  const sub = hd ? (FX.holdText(br, n).replace(/^賽程暫停・?/, '') || '等主辦繼續') : ask ? '等主辦決定' : c.status === 'playing' ? (P ? (myPlaying(c) ? (myBench(c) ? '你是替補：按下面的鍵進觀眾席看隊友打' : '你這場開打了，馬上帶你進場') : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
   const mx = br && pair ? (P && c.me ? nextOf(br, c.me.team) : allMatches(br).find((x) => x.m.a === pair[0] && x.m.b === pair[1])) : null;
   const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${mx ? `<small>${matchLabel(br, mx.r, mx.i)}</small>` : ''}</div>${col(pair[1])}</div>`
     : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '等上一輪'} 對 ${m.b >= 0 ? TN(c, m.b) : '等上一輪'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
   return `<div class="wr${P ? ' p' : ' w'}">
     <div class="wr-top"><div class="wr-l"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
-    <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${tgt}"><small>${label}</small><b>${hd ? '暫停中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
+    <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${tgt}"><small>${label}</small><b>${hd ? '暫停中' : ask ? '等待中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
     <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>
     ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
+    ${ask && (msg || askButtons(c).length) ? `<div class="wr-ask">${msg ? `<p class="cup-msg${msg === good ? ' ok' : ''}" role="status">${esc(msg)}</p>` : ''}${askButtons(c).map(([op, txt, k]) => `<button type="button" class="b${k}" data-op="${op}"${busy ? ' disabled' : ''}>${txt}</button>`).join('')}</div>` : ''}
     <div class="wr-body">${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : vs}
     ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}</div></div>`;
 }
@@ -905,7 +924,7 @@ const rulesHtml = (c, br) => `<ul class="cup-facts" data-pg="rules">${c.about ? 
 function detailHtml(c) {
   const br = brOf(c), o = fxo(c);
   const btn = barButtons(c), out = c.bracket?.out || [], mine = c.me?.checked || c.status === 'open' ? c.me?.team : undefined;
-  const cap = !c.bracket?.rounds ? (c.status === 'open' ? (c.draw === 'order' ? '照隊伍順序排對戰' : `${FX.whenText(closeAt(c), now())} 抽籤`) : '') : out.length ? `棄權　${out.map((x) => TN(c, x)).join('、')}` : '';
+  const cap = asking(c) ? '' : !c.bracket?.rounds ? (c.status === 'open' ? (c.draw === 'order' ? '照隊伍順序排對戰' : `${FX.whenText(closeAt(c), now())} 抽籤`) : '') : out.length ? `棄權　${out.map((x) => TN(c, x)).join('、')}` : '';
   const facts = isPhone() ? '' : factsHtml(c, br);   // 手機：規則收進右邊的分頁，高度留給賽程表
   const sub = heroSub(c), wide = sideKind(c, br, o);
   // 12-25 使用者「不想要會捲動到頁面」：一場的頁面固定一個畫面高。上面兩行（時間＋狀態＋按鈕、規則），剩下的高度全給賽程表和右邊，賽程表整張縮進去；
@@ -1094,6 +1113,7 @@ function drawDlg() {
   try { drawIn(); } finally { fitPages(); requestAnimationFrame(fitPages); }   // 第二次：英文、日文換好字以後
 }
 function drawIn() {
+  askDrawn = !!cur && asking(cur);
   const h2 = dlg.querySelector('h2'), back = dlg.querySelector('.cup-back'), box = dlg.querySelector('.cup-in');
   dlg.dataset.view = view === 'cup' && !cur ? 'list' : view;   // 整頁樣式照現在哪一頁換（清單／一場／辦比賽／等候室）
   if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries([...box.querySelectorAll('form [name]')].filter((i) => i.type !== 'radio' || i.checked).map((i) => [i.name, i.value])) : null;   // 鎖住的欄位也留（循環賽時的季軍戰）
@@ -1118,7 +1138,7 @@ async function loadCur(id = cur?.id) {
   if (!id) return;
   try {
     const v = await api('get', id, cur && cur.id === id && cur.teams ? cur.ver : null);
-    if (v && v.same) { skew = Date.parse(v.now) - Date.now() || skew; return; }   // 沒變：不重畫
+    if (v && v.same) { skew = Date.parse(v.now) - Date.now() || skew; if (asking(cur) !== askDrawn) drawDlg(); return; }   // 沒變：不重畫（變成等主辦決定才畫）
     if (v && v.id) { take(v); cur = v; }
   } catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
   drawDlg();
@@ -1137,7 +1157,7 @@ function cupRun(id, op, x = {}) {
   if (!window.VBPartyBridge?.send?.({ k: 'cup-run', id, op, ...x })) return Promise.reject(new Error('大廳還沒連上，等一下再按'));
   return new Promise((ok, no) => { clearTimeout(runWait?.t); runWait = { id, op, ok, no, t: setTimeout(() => { runWait = null; no(new Error('伺服器沒有回應，等一下再按')); }, 12e3) }; });
 }
-const SURE = ['stop', 'now', 'redo', 'win', 'tout', 'putout', 'drop'], RUN = [...SURE, 'hold', 'resume', 'notice', 'plansave', 'put'];
+const SURE = ['draw1', 'draw0', 'start', 'stop', 'now', 'redo', 'win', 'tout', 'putout', 'drop'], RUN = [...SURE, 'hold', 'resume', 'notice', 'plansave', 'put', 'delay'];
 async function runAct(op, el) {
   const c = cur; if (!c || busy) return;
   const key = op + (el.dataset.g != null ? ` data-g="${el.dataset.g}"` : '') + (el.dataset.t != null ? ` data-t="${el.dataset.t}"` : '');
@@ -1155,10 +1175,12 @@ async function runAct(op, el) {
     } else if (op === 'stop') { v = await api('stop', c.id, val('stop_why').trim()); say = '比賽取消了，報名費都退了'; }
     else if (op === 'put' || op === 'putout') { v = await api('put', c.id, { name: val('put_who'), t: op === 'put' ? Number(val('put_to')) : null }); say = op === 'put' ? '移過去了' : '請出去了'; }
     else if (op === 'drop') { v = await api('drop', c.id, T); say = '整隊退出了'; roster = null; }
+    else if (op === 'draw1' || op === 'draw0') { await cupRun(c.id, 'draw', { t: op === 'draw1' ? 1 : 0 }); say = '抽好籤了'; }
+    else if (op === 'delay') { v = await api('delay', c.id, 10); say = '報到延長 10 分鐘'; cupRun(c.id, 'sync').catch(() => {}); }
     else if (op === 'hold') { await cupRun(c.id, 'hold', { min: +val('hold_min') || 0, why: val('hold_why').trim() }); say = '賽程暫停了'; }
     else if (op === 'resume') { await cupRun(c.id, 'resume'); say = '比賽繼續'; }
     else if (op === 'tout') { await cupRun(c.id, 'out', { t: T }); say = '這隊退賽了'; }
-    else { await cupRun(c.id, op, { r, i, ...(op === 'win' ? { w: T } : {}) }); say = { now: '開打了', redo: '這場會重打', win: '判定好了' }[op]; game = ''; }
+    else { await cupRun(c.id, op, { r, i, ...(op === 'win' ? { w: T } : {}) }); say = { now: '開打了', start: '沒來的位子電腦補，馬上開打', redo: '這場會重打', win: '判定好了' }[op]; game = ''; }
     if (v && v.id) { take(v); cur = v; if (['notice', 'plansave', 'stop'].includes(op) && c.bracket?.rounds) cupRun(c.id, 'sync').catch(() => {}); }   // 改了設定：請台北馬上讀一次
     else await loadCur();
     msg = good = say;
@@ -1232,7 +1254,7 @@ function draw() {
   drawTab(); drawDlg();
   // 下一個時間點（報到開放、報到截止、開賽）過 5 秒再讀一次：紅點、按鈕跟著變
   clearTimeout(edgeTimer);
-  const n = now(), next = cups.filter((c) => c.status === 'open' || c.status === 'drawn').flatMap((c) => [checkinAt(c), closeAt(c), t(c, 'starts_at')]).filter((x) => x > n).sort((a, b) => a - b)[0];
+  const n = now(), next = cups.filter((c) => c.status === 'open' || c.status === 'drawn').flatMap((c) => [checkinAt(c), closeAt(c), closeAt(c) + 21e3, t(c, 'starts_at')]).filter((x) => x > n).sort((a, b) => a - b)[0];
   edgeTimer = setTimeout(() => { load(true); if ((view === 'cup' || view === 'wait') && dlg?.open) loadCur(); }, next ? Math.min(next - n + 5000 + Math.random() * 20e3, 6 * 3600e3) : 60 * 60e3);   // 加亂數：大家不要同一秒一起讀
 }
 
@@ -1267,6 +1289,11 @@ addEventListener('vb-cup', (e) => {
   if (m.e === 'soon') { soonBar(m); return; }
   // 12-22 替補（071 每隊 6～8 人）：自己隊開打 → 在等候室、或剛按了「看隊友比賽」就直接進觀眾席；不然跳橫幅（按觀賽進去）
   if (m.e === 'bench') { const room = String(m.room || ''); if ((wait && wait.id === id) || benchWant === id) { benchWant = 0; watchRoom(id, room); } else onAir(m); return; }
+  if (m.e === 'ask') {   // 12-25 有隊沒到，等我（主辦）決定：在等候室就更新按鈕，不然打開那一場（r、i＝比賽房等不到人的那場）
+    const c0 = cups.find((x) => x.id === id); if (c0 && !Number.isInteger(m.r)) asked.add(`${id}:${closeAt(c0)}`);
+    if (view === 'wait' && wait?.id === id && dlg?.open) { drawDlg(); loadCur(); return; }
+    load(true).then(async () => { await openCup(id); if (Number.isInteger(m.r)) { side = 'games'; game = `${m.r}:${m.i}`; drawDlg(); } }); return;
+  }
   if (m.e === 'checkin') { load(true).then(() => { if (id != null && !(dlg?.open && view === 'cup' && cur?.id === id)) openCup(id); }); return; }
   if (!dlg?.open) return;   // 「有更新」（抽籤、一場打完）：視窗沒開就不讀，開的時候再讀
   setTimeout(() => { if (view === 'cup' && cur?.id === id) loadCur(); else if (view === 'list') load(true); }, Math.random() * 8000);   // 錯開：幾十個人不要同一秒一起讀
