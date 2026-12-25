@@ -221,6 +221,7 @@ function vmUpdate(dt) {
     for (const a of VM.ai.values()) vmAiStep(a, dt);
   }
   vmRenderAi(dt);
+  vmMissStep(dt);
   vbWallFx();
 }
 const AI_TO = { p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3() };
@@ -353,24 +354,43 @@ function vmTossE(a, dt) {
 }
 const vmTossSpin = (a, jp) => (a.srvPlan ? a.srvPlan.type === 'jump' || a.srvPlan.type === 'std' : a.tossSpin ?? jp);   // 會轉的發球＝單手高拋；飄球＝雙手、球不轉
 // 別人拋球（2026-12-14）：收到出手點＋初速就照拋物線自己畫：球離手前跟著他的手、離手後每一格都順；時間扣掉網路延遲，跟真的球接得上
+// 12-25 使用者「她拋起來球不見」：拋起來的球沒等到真的球（沒打到、裁判沒算到、網路頓住）就被收掉，場上一顆都沒有 → 照樣掉到地上、小彈兩下留著，真的球出現或換下一球才收
+const vmRoundNow = () => (VM.wire && VM.wire.order ? VM.wire.order.round : VM.srvSeq);
+function tossDrop(P, p1, v, h) {
+  const g = 9.8, hl = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * g * (p1.y - BALL_R)))) / g, r = h - hl;
+  P.copy(p1).addScaledVector(v, r > 0 ? hl + 0.4 * (1 - Math.exp(-r / 0.4)) : h);
+  if (r <= 0) { P.y -= 4.9 * h * h; return false; }
+  P.y = BALL_R; if (typeof BALL_OPEN !== 'undefined' && BALL_OPEN.sand) return true;   // 沙灘、稻田、雪地：不彈
+  for (let k = 0, u = (g * hl - v.y) * 0.5, t = r; k < 4; k++, u *= 0.5) { const d = 2 * u / g; if (t < d) { P.y += u * t - 4.9 * t * t; break; } t -= d; }
+  return true;
+}
+function vmTossMissed(m, p1, v, h) { vmMissClear(); VM.missB = { m, p1: p1.clone(), v: v.clone(), h, rd: vmRoundNow() }; }   // 自己拋了沒打到（連線）：只是畫面上的球，不能打、不能撿
+function vmMissClear() { const M = VM.missB; if (M) { ballsGroup.remove(M.m); VM.missB = null; } }
+function vmMissStep(dt) {
+  const M = VM.missB; if (!M) return;
+  if (!VM.on || M.rd !== vmRoundNow() || VM.ball && balls.includes(VM.ball)) { vmMissClear(); return; }
+  M.h += dt; tossDrop(M.m.position, M.p1, M.v, M.h);
+}
 function peerTossSync(p2, d, from) {
   const q = d.tp, now = performance.now();
+  if (d.b && !d.ts && p2.tossP && p2.tossP.end) p2.tossP = null;   // 手上又拿到球了：地上那顆收掉
   if (Array.isArray(q) && q.length === 8 && q.every(Number.isFinite) && d.b && Math.hypot(q[0] - d.x, q[2] - d.z) < 3 && Math.hypot(q[3], q[4], q[5]) < 20) {
     const t0 = now - q[6] * 1000 - netLat(from) * 1000, T = p2.tossP;
     if (T && !T.end && Math.abs(t0 - T.t0) < 600) { T.t0 = Math.min(T.t0, t0); return; }   // 同一次拋球：用最早到的那筆對時（比較準）
     p2.tossP = { p0: p2.ball && p2.ball.visible ? p2.ball.position.clone() : new THREE.Vector3(...d.b), p1: new THREE.Vector3(q[0], q[1], q[2]), v: new THREE.Vector3(q[3], q[4], q[5]), t0, e: null, spin: !!q[7], end: 0 };
-  } else if (!d.ts && p2.tossP && !p2.tossP.end) p2.tossP.end = now;   // 打出去了（或沒打到）
+  } else if (!d.ts && p2.tossP && !p2.tossP.end) { p2.tossP.end = now; p2.tossP.rd = vmRoundNow(); }   // 打出去了（或沒打到）
 }
 function peerTossDraw(p2, av, dt) {
   const T = p2.tossP; if (!T || !p2.ball) { av._toB = av._srvBall = null; return false; }
   const now = performance.now(), live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
-  if (T.end && (live || now - T.end > 250)) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
-  if (now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
+  if (T.end && (live || (VM.on ? T.rd !== vmRoundNow() : now - T.end > 250))) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
+  if (!T.end && now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
   const want = (now - T.t0) / 1000; T.e = T.e == null ? want : T.e + dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
   const h = T.e - JS_REL, P = p2.ball.position;
   if (h < 0) tossCarry(P, T.p0, T.p1, T.v, T.e / JS_REL, JS_REL);
-  else { P.copy(T.p1).addScaledVector(T.v, h); P.y = Math.max(BALL_R, P.y - 4.9 * h * h); if (T.spin) p2.ball.rotateOnWorldAxis(TOSS_V.set(T.v.z, 0, -T.v.x).normalize(), dt * TOSS_SPIN); }
-  avTossHand(av, p2.ball, T.e, JS_REL, !T.spin); tossSeen(p2.id, P);
+  else if (!tossDrop(P, T.p1, T.v, h)) { if (T.spin) p2.ball.rotateOnWorldAxis(TOSS_V.set(T.v.z, 0, -T.v.x).normalize(), dt * TOSS_SPIN); }
+  tossSeen(p2.id, P); if (T.end && now - T.end > 250) { av._toB = av._srvBall = null; return true; }   // 手不再跟著掉下去的球
+  avTossHand(av, p2.ball, T.e, JS_REL, !T.spin);
   const up = P.y - (p2.y || 0); av._srvBall = h > 0 && T.v.y - 9.8 * h < 0 && up > 1.8 && up < 3.1 && Math.hypot(P.x - p2.x, P.z - p2.z) < 1 ? p2.ball : null;   // 球掉到手邊：揮臂的手伸過去
   return true;
 }
@@ -384,7 +404,7 @@ function tossHandoff(actor) {
 }
 function vmTossBall(a, av, jump, e, dt = 0, spin = jump) {
   const T = AI_TOSS_T[jump ? 1 : 0];
-  if (e > T + 0.02 && !VM.host && VM.phase === 'serve' && e < T + 0.35 && a._toss) e = T + 0.02 + (e - T - 0.02) * 0.5;   /* 加入者：真的球還沒收到，拋起來的球先繼續往下掉一點，不要消失 */
+  if (e > T + 0.02 && !VM.host && !VM.watchFrames && VM.phase === 'serve' && a._toss) e = T + 0.02 + 0.18 * (1 - Math.exp((T + 0.02 - e) / 0.36));   /* 加入者：真的球還沒收到，拋起來的球停在手邊慢慢往下，不要消失（12-25：以前最多等 0.35 秒，網路頓久一點就不見） */
   else if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
   if (!a._toss) { a._toss = newBallMesh(); a._toss.userData.held = true; scene.add(a._toss); }
   if (!a._tossP0 || e < 0.05) { const sd = vmSide(a.team), [x0, z0] = vmW(0, 0), [x1, z1] = vmW(-sd, 0); a._tossP0 = { x: av.g.position.x, z: av.g.position.z, dx: x1 - x0, dz: z1 - z0 }; }
@@ -450,7 +470,8 @@ function vmRenderAi(dt) {
     if ((P2 === 25 || P2 === 26) && VM.phase === 'serve') { const jp = P2 === 26, Tt = AI_TOSS_T[jp ? 1 : 0], e = VM.host ? Tt + 0.2 - a.swingT : vmTossE(a, dt), sp1 = vmTossSpin(a, jp); vmTossBall(a, av, jp, e, dt, sp1); pz = avTossPose(e, AI_TOSS_REL, !sp1); kk = 0.5; avTossHand(av, a._toss?.visible ? a._toss : null, e, AI_TOSS_REL, !sp1);
       if (jp && a.y > 0.05) pz = avAirPose(a._airT);
       if (a._toss?.visible && e > Tt - 0.35) { pz = avMix(pz, AVP.spikeHit, clamp((e - Tt + 0.35) / 0.25, 0, 1)); av._srvBall = a._toss; }   // 打之前 0.35 秒：揮臂手舉到球那邊（js/avatar-real.js spikeOnBall）
-    } else if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; }
+    } else if (a._toss && !(P2 === 4 && a._toss.visible && !VM.host && !VM.watchFrames && VM.srvId === a.id && !(VM.ball && balls.includes(VM.ball)))) {   /* 揮手的姿勢比真的球早到：拋起來的球先留著 */
+      if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; }
     if (P2 === 4 && performance.now() - (a._tossEnd || -1e9) < 200 && VM.ball && balls.includes(VM.ball)) av._srvBall = VM.ball.m;   // 剛發出去那一下：手還貼著球
     av.fall = P2 >= 10 && P2 <= 12 ? { a: 1, d: DIVE_D[P2 - 10], t: VM.host ? 1.25 - a.swingT : a.poseT } : P2 === 24 ? { a: 1, d: 0, fish: 'slip', t: VM.host ? 1.25 - a.swingT : a.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, pz, kk, sp, a.y > 0.05);
