@@ -452,7 +452,7 @@ const HANDS = {
   fist: { curl: [1.45, 1.65, 1.0], spread: -0.04, thumb: [0.55, 0.7], tspread: -0.5 },   // 握緊的拳頭（12-23 揮拳）
   grip: { curl: [1.25, 1.35, 0.8], spread: -0.04, thumb: [0.3, 0.3], tspread: 0 },   // 握拳握住東西（道具模式的平底鍋柄）
 };
-const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
+const FB_LIST = {}, FINGER_BONES = s => FB_LIST[s] || (FB_LIST[s] = Object.freeze([...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)]));   // 12-25 省計算：名單只做一次（以前每人每張重做兩次、30 個字串）
 function poseHand(B, s, P) {
   const h = wpos(B['hand_' + s]), fd = wpos(B['middle_01_' + s]).sub(h).normalize(), across = wpos(B['index_01_' + s]).sub(wpos(B['pinky_01_' + s])).normalize();
   const n = new THREE.Vector3().crossVectors(fd, across).normalize(); if (n.dot(wpos(B['thumb_02_' + s]).sub(h)) < 0) n.negate();
