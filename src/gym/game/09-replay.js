@@ -45,7 +45,7 @@ function recFrame(t, idOf) {
   // 第 11 欄：哪一隊（比賽中才有，-1＝沒分隊）：重播照隊伍穿隊服（以前沒記，重播時對手跟我們穿一樣的衣服）
   const tmOf = (id) => (VM.on && typeof vmTeamOf === 'function' ? vmTeamOf(id) : -1);
   const ppl = [['me', walk.x, walk.z, window.__rkOn ? RK.P[RK.my].jy || 0 : walkUpY(), (walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0), myPoseCode(), NET.color || '#F2B705', NET.on ? NET.name : '你', myChar(), +(SET_CODE.has(myPoseCode()) ? setLowK() : walk.blkShift || 0).toFixed(3), tmOf(vmMe()), tjOk(myWornForNet(performance.now()))]];   /* 第 12 欄：身上的球衣（12-07 使用者：換新衣服，精華裡還是穿預設的） */
-  for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(SET_CODE.has(p2.pose) ? p2.rt || 0 : p2.bs || 0), tmOf(p2.id), tjOk(p2.tj)]);
+  for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.seeY ?? p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(SET_CODE.has(p2.pose) ? p2.rt || 0 : p2.bs || 0), tmOf(p2.id), tjOk(p2.tj)]);
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
   /* 12-22 連線（伺服器／別人當主機）時電腦的 swingT 一直是 0：撲救姿勢（10～12、24）以前被換成預備動作，精華認不出電腦撲救（同 13-match-6v6.js 倒地不轉身的判斷） */

@@ -7,6 +7,7 @@ const { spawn, spawnSync } = require('node:child_process'), fs = require('node:f
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
+  'verify-fp-arm-back',   // 12-26 第一人稱：鏡頭後面看不到的手臂不推開（以前扣偏左的球手離球 25～50 公分）
   'verify-block-pose',   // 12-26 攔網：手從臉前推上去、每一跳都不閃、身體不會被上一次接球的補高拉上去
   'verify-set-only-set',   // 12-26 扣、吊、攔、發都不能被當成舉球（扣完兩手又一起舉高那次，當時沒有一支檢查會看）
   'verify-sand-fade',   // 12-26 沙灘腳印慢慢變平只算踩過的那一段，結果跟整條都算一樣

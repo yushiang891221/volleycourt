@@ -50,20 +50,25 @@ function fpNetWide() {
 // 12-17 使用者電腦錄影、截圖（扣球拉弓、攔網手舉高）：上臂從鏡頭旁邊、甚至穿過鏡頭往上伸 → 畫面一大片手臂、袖套，鏡頭在手臂裡面時只看到描邊殼的深色內面
 //   → 第一人稱畫自己時，上臂、前臂的骨頭離眼睛（鏡頭）太近就把上臂從肩膀往外轉開一點（每格照當下的動作重算，不會累積）；
 //     手臂整條還在、一樣從畫面邊緣伸出來，只是不穿過眼睛。只動這一格的畫面，判定、別人看到的動作都不變
-const FPB_AC = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), ax: new THREE.Vector3() };
+const FPB_AC = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), ax: new THREE.Vector3(), k: new THREE.Vector3(), h: new THREE.Vector3() }, FPB_RAD = 0.08;   // 手臂連袖子最粗的半徑（公尺）
 const FPB_FWD = [0, 0.17];   // 鏡頭至少在眼睛前面幾公尺（往前看、往下看到底；12-17 第三輪；往前看不移：攔網手在頭頂前面一點，鏡頭往前會跑到手前面、看不到手）
 const FPB_CLEAR = [0.23, 0.18];   // 骨頭中心線離眼睛至少幾公尺（上臂、前臂；上臂約 6 cm 粗、前臂 4 cm → 表面離眼睛約 12～13 cm）
 const FPB_BLK_EL = 0.4;   // 攔網手舉好後在眼睛上方幾弧度（實測）
-function fpbArmClear(B, C, yaw = walk.yaw, dn = FPBODY.dn || 0) {   // 精華的第一人稱也用（09-replay.js hlPovAfter）
-  const T = FPB_AC;
+function fpbArmClear(B, C, yaw = walk.yaw, dn = FPBODY.dn || 0, hs = '', hw = 0) {   // hs、hw：扣球碰球時哪隻手要留在球上、多少（0～1）
+  // 精華的第一人稱也用（09-replay.js hlPovAfter）
+  // 12-26 只推「連粗細會進到畫面裡」的那一段：扣偏左的球，碰球時整條手臂在鏡頭後上方（看不到），以前還是推開快 30 度，手離球 25～50 公分
+  const T = FPB_AC, K = camera.getWorldDirection(T.k), tn = Math.tan(camera.fov * 0.00873) * Math.hypot(1, camera.aspect), cs = 1 / Math.hypot(1, tn), sn = tn * cs;   // 畫面角落的張角
   for (const sd of ['l', 'r']) {
     const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd]; if (!up || !lo || !ha) continue;
+    const H0 = sd === hs && hw > 0.01 ? T.h.setFromMatrixPosition(ha.matrixWorld) : null; let push = false;
     for (let it = 0; it < 3; it++) {
       let worst = 0, hit = false;
       const ex = 0.09 * dn, segs = [[up, lo, FPB_CLEAR[0] + ex], [lo, ha, FPB_CLEAR[1] + ex]];   // 往下看時手臂再離遠一點（拉弓往下看手臂貼在臉旁邊）
       for (const [x, y, D] of segs) {
         const A = T.a.setFromMatrixPosition(x.matrixWorld), V = T.b.setFromMatrixPosition(y.matrixWorld).sub(A), L2 = V.lengthSq(); if (L2 < 1e-6) continue;
-        const t = clamp(T.c.copy(C).sub(A).dot(V) / L2, 0, 1), Q = T.q.copy(A).addScaledVector(V, t), d = Q.distanceTo(C);
+        const t = clamp(T.c.copy(C).sub(A).dot(V) / L2, 0, 1); if (D - T.q.copy(A).addScaledVector(V, t).distanceTo(C) <= worst) continue;
+        let d = 9; const Q = T.q;
+        for (let n = 0; n <= 10; n++) { const e = T.c.copy(A).addScaledVector(V, n ? (n - 1) / 9 : t).sub(C), l = e.length(); if (l >= d) continue; const f = e.dot(K); if (Math.sqrt(Math.max(0, l * l - f * f)) * cs - f * sn < FPB_RAD) { d = l; Q.copy(e).add(C); } }
         if (D - d > worst) { worst = D - d; T.p.copy(Q); hit = true; }
       }
       if (!hit) break;
@@ -74,7 +79,13 @@ function fpbArmClear(B, C, yaw = walk.yaw, dn = FPBODY.dn || 0) {   // 精華的
       if (away.lengthSq() < 0.04) { away.copy(T.p).sub(C); away.addScaledVector(r, -away.dot(r) / (rl * rl)); }   // 手臂本來就朝旁邊伸：改往離開鏡頭的方向
       if (away.lengthSq() < 1e-8) break;
       const ax = T.ax.crossVectors(r, away).normalize(), q = up.getWorldQuaternion(FPB_Q1).invert();
-      up.quaternion.multiply(FPB_Q2.setFromAxisAngle(ax.applyQuaternion(q).normalize(), Math.min(0.5, worst / rl))); up.updateMatrixWorld(true);
+      up.quaternion.multiply(FPB_Q2.setFromAxisAngle(ax.applyQuaternion(q).normalize(), Math.min(0.5, worst / rl))); up.updateMatrixWorld(true); push = true;
+    }
+    if (H0 && push) {   // 上臂推開了，前臂轉回去指著球：手肘微彎，手只差幾公分
+      const E = T.a.setFromMatrixPosition(lo.matrixWorld), u = T.r.setFromMatrixPosition(ha.matrixWorld).sub(E).normalize(), v = T.w.copy(H0).sub(E).normalize(), hq = ha.getWorldQuaternion(new THREE.Quaternion());
+      const Q = FPB_Q1.identity().slerp(FPB_Q2.setFromUnitVectors(u, v), hw), pq = lo.parent.getWorldQuaternion(new THREE.Quaternion());
+      lo.quaternion.premultiply(pq.clone().invert().multiply(Q).multiply(pq)); lo.updateMatrixWorld(true);
+      ha.quaternion.copy(lo.getWorldQuaternion(pq).invert().multiply(hq)); ha.updateMatrixWorld(true);
     }
   }
 }
@@ -191,7 +202,7 @@ function fpbAfter(av) {
     app.y = Math.max(app.y - Math.min(0.19 * FPBODY.dn, 0.05 + 0.04 * FPBODY.dn), E.y - cam0.y - 0.05 - 0.04 * FPBODY.dn + FPBODY.ru); }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
-  fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
+  fpbArmClear(B, camera.position, walk.yaw, FPBODY.dn || 0, av.left ? 'l' : 'r', av.real.skW || 0);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
   //   12-17 使用者「第一人稱跳發不會抬頭看球」：以前整個跳發都算 → 拋完手放下助跑，這裡把鏡頭往下拉 0.7（40 度），蓋掉抬頭看球 → 跳發只算球還在手上那段（揮臂照 walk.swing）；球一離手就快速回正，不然球往上飛出畫面
   let want = 0;
