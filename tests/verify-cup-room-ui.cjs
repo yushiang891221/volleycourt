@@ -23,9 +23,10 @@ let cur = null, id = 9; const log = window.__log = [];
 window.VBCupRoom = { state: s, voice: v, on: (f) => fns.push(f), open(i) { log.push('open' + i); fire('state'); }, close() { log.push('close'); }, penStart(c) { cur = { id: id++, m: s.me, c, p: [] }; s.strokes.push(cur); }, penMove(x, y) { cur?.p.push(x, y); fire('draw'); }, penEnd() { cur = null; fire('draw'); }, undo() { const i = s.strokes.findLastIndex((x) => x.m === s.me); if (i >= 0) s.strokes.splice(i, 1); fire('draw'); }, clear() { s.strokes = []; s.tokens = [[820,780],[820,260],[500,220],[180,260],[180,780],[500,800]]; fire('draw'); fire('token'); }, token(k, x, y) { s.tokens[k] = [x, y]; fire('token'); }, pick(k) { s.pos = s.pos.map((p) => p === s.me ? null : p); if (k >= 0) s.pos[k] = s.me; fire('pos'); }, say(t) { s.chat.push({ m: s.me, n: names[0], t, at: 0 }); fire('chat'); }, _fire: fire };
 })();
 `;
-const PAGE = `<!doctype html><html lang="zh-Hant" class="lb2"><head><meta charset="utf-8"><base href="/">${links}</head><body><div id="l2"></div><script>window.VBLobbyNew=true;${FAKE}</script><script type="module" src="/js/cup-room.js"></script></body></html>`;
+const PAGE = `<!doctype html><html lang="zh-Hant" class="lb2"><head><meta charset="utf-8"><base href="/">${links}</head><body><div id="l2"></div><script>window.VBLobbyNew=true;window.VBPartyBridge={online:true,cr:1};${FAKE}</script><script type="module" src="/js/cup-room.js"></script></body></html>`;
 const web = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/t') { r.writeHead(200, { 'content-type': MIME['.html'] }); r.end(PAGE); return; }
+  if (u === '/js/cup-room-net.js') { r.writeHead(200, { 'content-type': MIME['.js'] }); r.end(''); return; }   // 用下面假的同隊
   const f = path.join(root, path.normalize(u)); if (!f.startsWith(root)) { r.writeHead(404); r.end(); return; }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
 });

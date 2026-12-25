@@ -2,6 +2,7 @@
 //   盃賽隊伍空間的畫面：同隊一起畫戰術板、拖球員、先選位置、講話、打字。報名後在大廳任何地方都打得開，不用進等候室。
 //   只管畫面；連線、語音、上限、同隊檢查都在 js/cup-room-net.js（window.VBCupRoom）和台北（格式：交接\盃賽隊伍空間_格式.md）。
 //   點球員＝選那個位置（再點一次不選）、拖球員＝移動、其他地方＝畫線，所以不用切換工具。
+import './cup-room-net.js';   // 連線和語音（window.VBCupRoom）
 import { panel } from './lobby-kit.js';
 import { svg } from './lobby-art.js';
 
@@ -134,9 +135,11 @@ export async function openCupRoom(id) {
 
 // ── 大廳的按鈕：報名了一場還沒打完的盃賽才有（c＝{ id }，沒有＝null）──
 let mine = null;
-export async function setMyCup(c) { mine = c && c.id > 0 ? { id: c.id } : null; if (mine) { await loadCss(); hook(); } drawPill(); }
+export async function setMyCup(c) { mine = c && c.id > 0 ? { id: c.id } : null; if (mine) { await loadCss(); hook(); } drawPill(); clearInterval(watch); if (mine) watch = setInterval(() => { if (can() !== shown) drawPill(); }, 2000); }
+let watch = 0, shown = false; const can = () => !!window.VBPartyBridge?.cr;   // 台北有這個功能才出現按鈕（重連、換台北會變）
 function drawPill() {
-  if (!mine) { pill?.remove(); pill = null; return; }
+  shown = can();
+  if (!mine || !shown) { pill?.remove(); pill = null; return; }
   if (!pill) { pill = el('button', 'cr-pill'); pill.type = 'button'; pill.innerHTML = `${svg('pen')}<b>戰術板</b><em></em><i></i>`; pill.onclick = () => openCupRoom(mine.id); }
   const host = document.getElementById('l2') || document.body; if (pill.parentElement !== host) host.append(pill);
   const v = net()?.voice; pill.querySelector('em').innerHTML = v?.listening ? (v.micOn ? IC.mic : IC.ear) : ''; pill.querySelector('i').hidden = !news;
