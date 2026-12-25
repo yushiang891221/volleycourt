@@ -63,7 +63,7 @@ const LIST = [
   'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
-  'verify-manual-controls', 'verify-srv-host', 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
+  'verify-manual-controls', 'verify-srv-host', 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
@@ -158,7 +158,7 @@ for (const name of RUN) {
   if (Date.now() - t0 > TOTAL_MS) { bad++; rows.push([name, '沒跑（整輪超時）', 0]); console.log(`::error title=${name}::整輪超過 ${dur(TOTAL_MS)}，這個沒跑`); continue; }
   const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);
   if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
-  const limit = SLOW[name] || DEF_MS, r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0;
+  const limit = SLOW[name] || DEF_MS, r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0 && !/\[比賽\] 小錯略過/.test(r.out);   // 12-26 伺服器裁判略過的小錯（server/match/host.mjs softFail）也算沒過，不能被保護蓋掉
   rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完` : '失敗', sec]);
   if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); for (const l of r.out.split('\n').filter((x) => x.startsWith('NOTE ')).slice(0, 2)) console.log(`::notice title=${name}::${l.slice(5, 400).trim()}`); continue; }
   bad++;

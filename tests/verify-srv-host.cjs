@@ -2,6 +2,7 @@
 // 回 ping、收到 room-match-sync 會補送開賽資料；房間伺服器不讓任何人用 srv 這個代號連進來
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..');
+const warns = [], warn0 = console.warn; console.warn = (...a) => { warns.push(String(a[0])); warn0(...a); };   // 12-26 裁判略過的小錯也算沒過
 (async () => {
   const { MatchHost, HOST_ID } = await import(pathToFileURL(path.join(root, 'server/match/host.mjs')).href);
   assert.equal(HOST_ID, 'srv');
@@ -123,4 +124,5 @@ const root = path.resolve(__dirname, '..');
   const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
   for (const s of ['d.at >= now - 900', 'Math.abs(h.at - at) < 150', '< 1.3);', 'd.ball.p[2]) < 4.5', "now - 1100"]) assert(net.includes(s), '審核門檻：' + s);
   assert(hostSrc.includes("this.log('claim rejected')"), '擊球被拒絕要記原因');
+  assert.deepEqual(warns.filter(w => w.startsWith('[比賽]')), [], '伺服器裁判不能有任何出錯（含略過的小錯）');
 })().catch(e => { console.error(e); process.exit(1); });
