@@ -57,7 +57,7 @@ const src = rd('07-z-cup-z-cast.js'), cw = rd('07-z-cup-watch.js'), go = rd('07-
   // ---- 收按鈕：3 秒不動才收，動一下就回來；主辦的按鈕、比分一律留著
   now += 5000; M.castStep(0.02, 0); assert(cls.has('cast-idle')); move(); M.castStep(0.02, 0); assert(!cls.has('cast-idle'), '動一下就回來');
   assert.match(css.textContent, /cast-idle \.w-menu/); assert.doesNotMatch(css.textContent, /#cw-bar/, '五種看法那條不整條藏掉（12-26 使用者找不到）'); assert.doesNotMatch(css.textContent, /cup-go|vm-hud \{|#vm-hud/, '主辦按鈕、計分板不能收');
-  assert.match(go, /box\.id = 'cup-go-box'/); assert.match(go, /document\.body\.append\(box\)/, '主辦按鈕直接掛在 body，不會跟著別的東西一起收'); assert.match(cw, /CW\.goT = setInterval\(\(\) => \{ cupGoBtn\(!VM\.on, true\)/);
+  assert.match(go, /box\.id = 'cup-go-box'/); assert.match(go, /document\.body\.append\(box\)/, '主辦按鈕直接掛在 body，不會跟著別的東西一起收'); assert.match(cw, /CW\.goT = setInterval\(\(\) => \{[^\n]*cupGoBtn\(!played, true\); \}, 1000\);/);
   // ---- ‹ ›：自動導播 → 全場 → 原本三個位子；進來先坐原本的位子
   { const cut = (n) => { const i = cw.indexOf('function ' + n + '('); return cw.slice(i, cw.indexOf('\n}', i) + 2); }, sat = [], set = [], b = {}, CW = { view: +cw.match(/const CW = \{[^}]*view: (\d)/)[1], ui: { querySelectorAll: () => [0, 1, 2, 3, 4].map((i) => ({ setAttribute: (n, v) => { if (v) b.on = i; } })) } };
     const view = new Function('CW', 'cwSeats', 'cwSit', 'castSet', cut('cwView') + 'return cwView;')(CW, () => [1, 2, 3], (k) => sat.push(k), (v) => set.push(v));

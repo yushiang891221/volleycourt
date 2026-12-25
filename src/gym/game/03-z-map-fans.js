@@ -1,5 +1,76 @@
 // ---------------------------------------------------------------- 沙灘的觀眾（2026-12-15 使用者：「在觀賽台上的，還有一點點站在靠海那側沙灘上的人，這邊一點點就好不然會擋到海的風景」）
-// 12-22 沙灘、雪地看台拆掉（使用者「室外的拿掉」）；12-25 體育館看台上坐著的人改成算好的圖（03-z-map-far.js）→ 這裡只剩一個一個站著、蹲著的人（雪地場邊、聖誕老公公）
+// 12-22 沙灘、雪地看台整個拆掉（使用者「室外的拿掉」）；以前：使用者「不要，我只想要跟體育館的一樣，觀眾是不會動的」→ 同一張觀眾貼圖（arenaCrowdTex），一排一片、不會動；只有椅子換成沙灘看台的顏色
+// 靠海那側 5 個立體的人也不會動，併進沙灘擺設那一件裡；都在 |x| 9 公尺以外：從球場中間、從看台往海看都不會擋到
+// 12-22 使用者「把場邊觀眾都做成逼真版的 不要只是紙板而已（然後不要影響效能 不增加負擔）」：
+//   看台上換成立體、坐著的人（跟靠海那幾個人同一套做法），不會動（使用者以前說觀眾不要動）
+//   省效能的做法：只做 8 種姿勢（男女 × 手放腿上／拍手／一手舉高／兩手舉高），同一種姿勢的人一次畫（InstancedMesh）＝整個看台 8 個畫圖指令；
+//   每個人自己的膚色、頭髮、上衣、褲子顏色由顯示卡換（aPart 記這個點是哪一塊），身高、轉向也每個人不一樣；
+//   每個人約 400 面：看不到的地方不做（脖子、屁股、眼睛；後排的小腿和鞋子被前一排椅背擋住，只有第一排另外畫一件）
+//   以前那張 2048 的觀眾貼圖不用了（省記憶體）；手機的人面數更少（零件段數 5）
+const FAN_PARTS = { '#FE0001': 1, '#FE0002': 2, '#FE0003': 3, '#FE0004': 4, '#FE0005': 5 };
+function fanCrowdMat() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; attribute vec3 iSkin; attribute vec3 iHair; attribute vec3 iTop; attribute vec3 iLow; attribute vec3 iHat;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb = aPart < 0.5 ? vColor.rgb : aPart < 1.5 ? iSkin : aPart < 2.5 ? iHair : aPart < 3.5 ? iTop : aPart < 4.5 ? iLow : iHat;');
+  };
+  m.customProgramCacheKey = () => 'fanCrowd'; return m;
+}
+function fanCrowd(spots, seg = MAP_LITE ? 3 : 4, pants = false, winter = false) {   // spots：座位 [x, 地板 y, z, 面向, 第一排]（現在只有大型體育館前 2 排用；12-22 沙灘、雪地看台拆掉了）
+  const NV = 8, arms = [0, 0, 0, 0, 0, 5, 3, 4], wt = [0.15, 0.15, 0.14, 0.14, 0.12, 0.15, 0.1, 0.05], r = rnd32(131), seats = Array.from({ length: NV }, () => []), pick = (a) => a[Math.floor(r() * a.length)];
+  // 12-22 寫實：衣服顏色收斂一點（深藍、炭灰、酒紅、墨綠、米白、駝色為主，少數亮色），帽子每個人自己的顏色
+  const TOP = winter ? ['#2B3550', '#1F2430', '#3B3F46', '#6B2430', '#2E4A3A', '#D9D2C4', '#8A6A4A', '#4A5468', '#B23A3A', '#1E5A8C', '#E8E3D8', '#5E4636', '#C9A24A', '#7A8088'] : ['#C9532F', '#2C9C90', '#DEDBD3', '#B4B9C2', '#2B3550', '#15181F', '#D9AC45', '#6C7688', '#8A3C3C', '#3D5684', '#F7F3EA', '#EE6A4A', '#1FA597', '#E88FA2'];
+  const HAT = ['#2B3550', '#8C2F3A', '#D9D2C4', '#3B3F46', '#2E5E4E', '#B5162B', '#C9A24A', '#1F2430', '#6E7E8E', '#E8E3D8'];
+  const LOW = winter || pants ? SNOW_LOW : ['#1D2433', '#2A2E38', '#4A5268', '#2B3B5E', '#E9DFC8', '#4C7FA8'];
+  for (const [x, y, z, ry, front] of spots) {
+    if (r() > 0.86) continue;   // 有些位子空著
+    let v = 0; for (let q = r(); v < NV - 1 && (q -= wt[v]) > 0;) v++;   // 七成手放腿上、一成五拍手、一成舉一手、半成舉兩手
+    seats[v].push({ m: mapM4(x + (r() - 0.5) * 0.05, y, z, ry + (r() - 0.5) * 0.2, 0, 0, 0.93 + r() * 0.12), c: [pick(FAN_SKIN), pick(FAN_HAIR), pick(TOP), pick(LOW), pick(HAT)], front });
+  }
+  const mat = fanCrowdMat(), out = [];
+  seats.forEach((list, v) => {
+    if (!list.length) return;
+    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(140 + v * 7), s: 1, sit: true, seg, crowd: true, pants, fem: v % 2 === 1, arm: arms[v], winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
+    const geo = mergeGeometries(parts, false), n = list.length, cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3)), c = new THREE.Color();
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    list.forEach((p, i) => { im.setMatrixAt(i, p.m); p.c.forEach((h, k) => { c.set(h); cols[k].set([c.r, c.g, c.b], i * 3); }); });
+    ['iSkin', 'iHair', 'iTop', 'iLow', 'iHat'].forEach((a, k) => geo.setAttribute(a, new THREE.InstancedBufferAttribute(cols[k], 3)));
+    im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.userData.fans = true; im.computeBoundingSphere(); out.push(im);
+  });
+  { const front = seats.flat().filter((p) => p.front); if (front.length) {   // 第一排的小腿＋鞋子（大家姿勢一樣，一件畫完）
+    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(139), s: 1, sit: true, seg, crowd: true, pants, only: 'shin', winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
+    const geo = mergeGeometries(parts, false), n = front.length, cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3)), c = new THREE.Color(), im = new THREE.InstancedMesh(geo, mat, n);
+    front.forEach((p, i) => { im.setMatrixAt(i, p.m); p.c.forEach((h, k) => { c.set(h); cols[k].set([c.r, c.g, c.b], i * 3); }); });
+    ['iSkin', 'iHair', 'iTop', 'iLow', 'iHat'].forEach((a, k) => geo.setAttribute(a, new THREE.InstancedBufferAttribute(cols[k], 3)));
+    im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.userData.fans = true; im.computeBoundingSphere(); out.push(im);
+  } }
+  return out;
+}
+// 12-26 省效能、樣子不變：不會動的觀眾照原本的位置、顏色直接擺好，合成繞場 12 段（一段一筆畫）→ 沒看到的那幾段不用畫；同一個點只存一次
+//   以前 10 筆畫、不管看哪裡 20 萬個三角形整圈都畫
+function fanBake(ims, sect = 12) {
+  const B = Array.from({ length: sect }, () => ({ p: [], n: [], c: [], i: [] })), m = new THREE.Matrix4(), v = new THREE.Vector3(), c = new THREE.Color();
+  for (const im of ims) {
+    const A = im.geometry.attributes, key = new Map(), use = [], idx = [], who = [null, A.iSkin, A.iHair, A.iTop, A.iLow, A.iHat];
+    for (let k = 0; k < A.position.count; k++) {
+      const s = [A.position.getX(k), A.position.getY(k), A.position.getZ(k), A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)].map((q) => Math.round(q * 1e4)).join() + ',' + (A.aPart ? A.aPart.getX(k) : 0) + ',' + A.color.getX(k) + ',' + A.color.getZ(k);
+      let q = key.get(s); if (q === undefined) { key.set(s, q = use.length); use.push(k); } idx.push(q);
+    }
+    for (let q = 0; q < im.count; q++) {
+      im.getMatrixAt(q, m); const b = B[Math.floor((Math.atan2(m.elements[14], m.elements[12]) / Math.PI / 2 + 1) * sect) % sect], at = b.p.length / 3;
+      for (const k of use) {
+        v.fromBufferAttribute(A.position, k).applyMatrix4(m); b.p.push(v.x, v.y, v.z); v.fromBufferAttribute(A.normal, k).transformDirection(m); b.n.push(Math.round(v.x * 127), Math.round(v.y * 127), Math.round(v.z * 127), 0);
+        const w = who[A.aPart ? A.aPart.getX(k) : 0]; w ? c.fromBufferAttribute(w, q) : c.fromBufferAttribute(A.color, k); b.c.push(Math.round(c.r * 65535), Math.round(c.g * 65535), Math.round(c.b * 65535), 65535);
+      }
+      for (const k of idx) b.i.push(at + k);
+    }
+  }
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 });
+  return B.filter((b) => b.i.length).map((b) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b.n), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(b.c), 4, true)); g.setIndex(b.i); g.computeBoundingSphere();
+    const o = new THREE.Mesh(g, mat); o.raycast = () => {}; o.userData.fans = true; return o;
+  });
+}
 const FAN_SKIN = ['#F0C7A2', '#E3B088', '#CF9A70', '#B37B52', '#8A5A3B'], FAN_HAIR = ['#1B1512', '#2A1D16', '#4A3020', '#7A5230', '#C79A55'];
 const SNOW_TOP = ['#C21F2B', '#1E7A46', '#F4F1EC', '#27406F', '#E6B33A', '#3E86C8', '#8C2F3A', '#2E5E4E', '#D9D2C4', '#5A3E2B'], SNOW_LOW = ['#1F2430', '#2B3B5E', '#3B3F46', '#4A3A2E', '#1E2A24'];   // 雪地觀眾：羽絨外套、毛衣；深色長褲
 const FAN_TOP = ['#F7F3EA', '#F7F3EA', '#F2B632', '#EE6A4A', '#1FA597', '#3E86C8', '#27406F', '#E88FA2', '#8CC9B4', '#F3D9A6'], FAN_LOW = ['#2B3B5E', '#E9DFC8', '#4C7FA8', '#C9653F', '#3B3F46', '#F4F1EA'];
