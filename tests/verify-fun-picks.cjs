@@ -9,10 +9,10 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i + a.length
 (async () => {
   // ---- 1 光帶
   { const src = read('src/gym/game/07-z-fun-mode.js'), col = (r, g, b) => ({ r, g, b, copy(o) { Object.assign(this, { r: o.r, g: o.g, b: o.b }); return this; }, multiplyScalar(k) { this.r *= k; this.g *= k; this.b *= k; return this; }, setScalar(k) { this.r = this.g = this.b = k; return this; } });
-    let phone = false; const c = vm.createContext({ FUN: { mode: 'dark' }, DARK: { k: 0.02 }, vbDirect: () => phone }); vm.runInContext(src.slice(src.indexOf('function funTrailGlow(')), c);
+    let phone = false; const c = vm.createContext({ FUN: { mode: 'dark' }, DARK: { k: 0.02 }, vbDirect: () => phone }); vm.runInContext(src.slice(src.indexOf('const TRAIL_LIT = ')), c);
     const C = col(1, 0.8, 0.2), ink = () => ({ uniforms: { C: { value: col(1, 0.8, 0.2) } } }), flat = () => ({ color: col(1, 1, 1) });
     const T = { glow: { material: ink(), userData: { xray: { material: ink() } } }, core: { material: flat(), userData: { xray: { material: flat() } } }, halo: { material: { color: col(1, 0.8, 0.2) }, userData: { xray: { material: { color: col(1, 0.8, 0.2) } } } } };
-    const look = () => [T.glow.material.uniforms.C.value.r, T.glow.userData.xray.material.uniforms.C.value.r, T.core.material.color.r, T.core.userData.xray.material.color.r, T.halo.material.color.r, T.halo.userData.xray.material.color.r].map((v) => +(v * (c.FUN.mode === 'dark' && !phone ? 0.02 : 1)).toFixed(6));
+    const look = () => [T.glow.material.uniforms.C.value.r, T.glow.userData.xray.material.uniforms.C.value.r, T.core.material.color.r, T.core.userData.xray.material.color.r, T.halo.material.color.r, T.halo.userData.xray.material.color.r].map((v) => +(v * (c.FUN.mode === 'dark' && !phone ? 0.02 / 1.6 : 1)).toFixed(6));
     const same = [1, 1, 1, 1, 1, 1];
     c.funTrailGlow(T, C); c.funTrailGlow(T, C); assert.deepEqual(look(), same, '電腦關燈：乘回去後跟平常一樣亮，連叫兩次不會越來越亮');
     c.FUN.mode = 'none'; c.funTrailGlow(T, C); assert.deepEqual(look(), same, '離開關燈恢復'); c.FUN.mode = 'dark'; phone = true; c.funTrailGlow(T, C); assert.deepEqual(look(), same, '手機本來就亮，不動'); }
