@@ -950,9 +950,10 @@ function realRecvAim(av) {
   for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || now - L.t0 > 150 || now - A.hit < 600) continue;   // 剛碰到球（連線、重播時同一下會認到兩次，只算第一次）
     if (now - A.at > 150) A.p.copy(L.C); A.lk = L; A.hit = L.t0; }
   if (now - A.hit < 600) { A.t = 0; A.on = now - A.hit < 90; return A; }   // 碰到後前臂在原地停一下，再收回來
-  if (av._tk !== 'bump') return A;
+  if (av._tk === 'bump') A.tk = now; else if (av._tk || now - (A.tk || -1e9) > 130) return A;   // 電腦的姿勢有時在碰球前一兩格就先收掉：再撐一下
   if (av === TP.av && walk.on && !RP.on) { const P = fpbRecvAt(), t = P ? FPBODY.rt / (VB.ts || 1) : 9; if (P && t < RCV_LEAD) { A.p.copy(P); A.t = t; A.on = true; A.at = now; } return rcvStay(A, now); }
-  const g = av.g.position, ry = av.g.rotation.y, st = av.real.step, sx = st ? st.v.x : 0, sz = st ? st.v.z : 0, k = RP.on ? RP.speed : VB.ts || 1, G2 = 4.9 * k * k; let bc = 0.95, ai = false; if (RP.on) { for (const [id, v] of RP.actors) if (v === av) { ai = /^ai/.test(id); break; } } else for (const a of VM.ai.values()) if (a.av === av) { ai = true; break; }
+  if (RP.on && RP.A && RP.A.tracks) { const h = rcvRpHit(av); if (h) { A.p.set(h.x, h.y, h.z); A.t = Math.max(0, (h.t - RP.t) / Math.max(0.05, RP.speed)); if (A.t < RCV_LEAD) { A.on = true; A.at = now; } } return rcvStay(A, now); }
+  const g = av.g.position, ry = av.g.rotation.y, st = av.real.step, sx = st ? st.v.x : 0, sz = st ? st.v.z : 0, k = VB.ts || 1, G2 = 4.9 * k * k; let bc = 0.95, ai = false; for (const a of VM.ai.values()) if (a.av === av) { ai = true; break; }
   for (const m of LIVE_BALLS) {
     const U = m.userData, hv = U.hv; if (!m.parent || !ballShown(m) || U.held || !hv || hv.lengthSq() < 1 || hv.y > 1) continue;   // 往上飛的球＝已經碰過了
     m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
@@ -963,6 +964,19 @@ function realRecvAim(av) {
     }
   }
   return rcvStay(A, now);
+}
+// 重播：球什麼時候、在哪裡轉彎都錄好了，直接拿來用（不用猜）；球在畫面上走的是錄到的那幾個點，所以碰球點取轉彎的那一點
+function rcvRpHit(av) {
+  const g = av.g.position; let best = null, bd = 1.5;
+  for (const h of RP.A.hits) {
+    if (h.t < RP.t - 0.03) continue; if (h.t > RP.t + RCV_LEAD * Math.max(0.05, RP.speed)) break;
+    if (h.rc === undefined) { h.rc = null; let c = 0.9; for (const T of RP.A.tracks.values()) for (let i = Math.max(1, rpTrackIdx(T, h.t - 0.08)); i < T.length - 1 && T[i].t < h.t + 0.08; i++) {
+      const a = T[i - 1], b = T[i], d = T[i + 1], ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, bx = d.x - b.x, by = d.y - b.y, bz = d.z - b.z, q = (ax * bx + ay * by + az * bz) / ((Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz)) || 1);
+      if (q < c && !b.held && Math.hypot(b.x - h.x, b.z - h.z) < 2) { c = q; h.rc = b; } } }
+    const b = h.rc; if (!b || b.y > 1.7) continue;
+    const d = Math.hypot(b.x - g.x, b.z - g.z); if (d < bd) { bd = d; best = b; }
+  }
+  return best;
 }
 function rcvStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.t = 0; A.on = true; } return A; }   // 球到了、已經彈走（畫面還沒認出是誰碰的）：這一格就是碰到球
 // 平台要貼的那顆球：碰到之前先擺到碰球點等球（球一到就彈走，不會黏在手臂上滑）；碰到後停住，不追著飛走的球
