@@ -1240,6 +1240,10 @@ body:not(.touch-ui) .room-info { padding: 7px 12px; }
 body.touch-ui .walk-ui #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 2px) !important; right: auto !important; bottom: auto; max-width: min(52vw, 440px); padding: 4px 5px 4px 10px; gap: 8px; }
 body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
+/* 12-25 維修前打不完（js/room-flow-ui.js 加 rf-maint）：那句話要看得完，手機先收起準備名單、讓它換行 */
+#room-flow.rf-maint #room-flow-note { white-space: normal; font-size: 14px; font-weight: 700; line-height: 1.3; }
+body.touch-ui #room-flow.rf-maint #room-ready-list { display: none; }
+body.touch-ui #room-flow.rf-maint #room-flow-note { font-size: 12px; }
 html.phone-walk .app[data-mode="walk"]:has(#room-flow:not(.rf-off)) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
@@ -11775,7 +11779,7 @@ function roomReady() {
 }
 // 12-17 使用者「不用走上場就可以準備」：拿掉「先走到球場上」（12-15 加的 rf-away）；房間的球場＝館裡第一面排球場
 function roomMainCourt() { const c = state.items.find(i => CAT[i.type].court === 'vb' && i.mode !== 'lines'); return c ? c.id : null; }
-function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人準備'); }
+function roomStart() { if (!ROOM?.begin()) toast(document.querySelector('#room-flow.rf-maint #room-flow-note')?.textContent || '由房主開始；至少一人準備'); }
 function roomRulesChanged(rules) {
   VB.ts = 0.7; renderRoomRules();   /* 12-16 全部模式統一 70%（12-16 晚使用者「固定都70%就好」）（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
