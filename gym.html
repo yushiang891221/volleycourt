@@ -12699,9 +12699,10 @@ function rcvStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit =
 function realSetAim(av) {
   const A = av._snd || (av._snd = { p: new THREE.Vector3(), out: new THREE.Vector3(0, 1, 0), t: 9, on: false, at: -1e9, hit: -1e9, push: -1, lk: null, m: null, fp: false }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; rcvFix(A, now); A.on = false; A.push = -1; A.fp = av === TP.av && FPBODY.act;
   if (!av.arms || !av.real || av._db || (av._fa || 0) > 0.05) return A;
+  if (av._spk && now - av._spk.hit >= 0 && now - av._spk.hit < 600) { A.hit = -1e9; return A; }   // 剛扣完球：同一下不算舉球
   const h = av._sh; if (h && av._reachB && pn - h.t0 < (h.hold || 70)) { A.p.copy(av._reachB); A.t = 0; A.on = true; A.at = now; A.hit = -1e9; A.hs = h; A.m = h.b.m; return A; }
   if (A.hs) { A.hit = now; A.lk = A.m && A.m.userData.lock; A.hs = null; }
-  else for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || (L.kind !== 'set' && av._tk !== 'set')) continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
+  else for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || (av._tk ? av._tk !== 'set' : L.kind !== 'set')) continue;   /* 正在扣球、攔網的人碰到球不算舉球（球速不到 12 時會被猜成舉球 → 扣完兩手又舉高） */ A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
   if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 4 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.08) { if (v && v.lengthSq() > 4 && v.y > 0) A.out.copy(v).normalize(); else A.out.set(0, 1, 0); } return A; }
   if (av._tk === 'set') A.tk = now; else if (av._tk || now - (A.tk || -1e9) > 130) return A;
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.2, 4); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; } } return sndStay(A, now); }
@@ -12719,6 +12720,31 @@ function realSetAim(av) {
   return sndStay(A, now);
 }
 function sndStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; A.out.set(0, 1, 0); } return A; }   // 球到了、已經彈走
+// 12-26 扣球（跟接球、舉球同一套）：以前球碰到時手還收在胸前，球飛走了手才舉到最高、又一直指著球，人被拖著往前 30～43 公分，看起來像揮了兩次
+//   → 先算出再幾秒打到（av._spk）：剩 0.16 秒手肘先帶、碰球那一刻手剛好打直，之後一路往下揮（spkPose＋js/avatar-real.js spikeOnBall）。打到球的時機、球路都不變
+function realHitAim(av) {
+  const A = av._spk || (av._spk = { p: new THREE.Vector3(), out: new THREE.Vector3(0, 0, 1), t: 9, on: false, at: -1e9, hit: -1e9, push: -1, lk: null, m: null }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; rcvFix(A, now); A.on = false; A.push = -1;
+  if (!av.arms || !av.real || av._db || (av._fa || 0) > 0.05 || av._srvBall) return A;
+  for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || av._tk !== 'spike') continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
+  if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); return A; }
+  const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y; if (av._tk !== 'spike' || y0 < 0.05 || (own && !(walk.swing && !walk.swing.done && !walk.swing.dump))) return A;
+  const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; } return A; };
+  if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.9, 4.5); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; A.out.set(Math.sin(av.g.rotation.y), -0.35, Math.cos(av.g.rotation.y)).normalize(); } } return stay(); }
+  const g = av.g.position, ry = av.g.rotation.y, k = VB.ts || 1, G2 = 4.9 * k * k, hx = g.x + Math.sin(ry) * 0.35, hy = own ? (TP.saved ? TP.saved.p.y : camera.position.y) - (walk.blApp ? walk.blApp.y : 0) + 0.75 /* 11-volley-control.js vbHand */ : g.y + y0 + 2.3, hz = g.z + Math.cos(ry) * 0.35; let bc = 0.75;
+  for (const m of LIVE_BALLS) {
+    const U = m.userData, hv = U.hv; if (!m.parent || !ballShown(m) || U.held || !hv || hv.lengthSq() < 0.2) continue;
+    m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
+    for (let t = 0; t <= 0.3; t += 0.015) { const x = B.x + hv.x * t, y = B.y + hv.y * t - G2 * t * t, z = B.z + hv.z * t, c = Math.hypot(x - hx, y - hy, z - hz); if (c < bc) { bc = c; A.p.set(x, y, z); A.t = t; A.on = true; A.at = now; A.m = m; A.out.set(Math.sin(ry), -0.35, Math.cos(ry)).normalize(); } }
+  }
+  return stay();
+}
+// 扣球的姿勢照「再幾秒打到」排：手肘先帶 → 打直碰球 → 往下揮到身體另一側
+function spkPose(av, P, air) {
+  const A = av._spk; if (!A || !air || !P.hd || av.fall || av._emo || av._srvBall) return P; let Q = null;
+  if (A.push >= 0 && A.push < 0.34) Q = A.push < 0.03 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (A.push - 0.03) / 0.17);
+  else if (A.on && A.t < 0.16 && P.touch === 'spike') Q = A.t > 0.06 ? avMix(P, AVP.airLead, (0.16 - A.t) / 0.08) : avMix(AVP.airLead, AVP.spikeHit, (0.06 - A.t) / 0.045);
+  if (!Q) return P; return { ...Q, hd: 1, kf: 1, touch: A.push > 0.05 ? undefined : 'spike' };   // 打到後手就不再去找球
+}
 // 平台要貼的那顆球：碰到之前先擺到碰球點等球（球一到就彈走，不會黏在手臂上滑）；碰到後停住，不追著飛走的球
 function realRecvBall(av, cur) {
   const A = av._rcv, now = rcvClock(); if (!A) return cur;
@@ -12791,7 +12817,7 @@ function realSync() {
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
-    if (av.real) { realSetAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
+    if (av.real) { realSetAim(av); realHitAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
     if (av === TP.av) fpbBefore(av);   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
@@ -13050,7 +13076,7 @@ function avGroundPts(av) {
 const avTree = (av) => (av.g.treeLite ? av.g.treeLite() : av.g.updateMatrixWorld(true));   // 只重算公仔的關節（js/fast-tree.js）
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
-  P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
+  P = spkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   av._lowK = air ? 0 : P.low || 0;   // 蹲著舉球：真人模型不要為了搆球把人往上抬（js/avatar-real.js）
   if (P.kf) k = Math.max(k, 0.75);   // 已經照時間排好的動作：緊跟著，不要再慢半拍
@@ -13262,7 +13288,8 @@ function avTouch(av, kind, noBody = false) {
 // A2（2026-11-19）身體去找球（只改畫面，判定不變）：lean＝上身最多傾幾弧度、dip＝最多蹲低幾公尺
 const BODY_REACH = { lean: 0.32, dip: 0.32, up: 0.8 };   // up＝球比手高時整個人最多往上多跳幾公尺（舉高球＝跳舉、扣球跳更高迎球）
 function avBodyReach(av, dt) {   // 12-26 接球不在這裡傾：以前球還遠就先衝出去 25 公分又縮回來，改由 js/avatar-real.js recvReach 照碰球點踏步過去
-  const T = av.real && (av._tk === 'bump' || (av._tk === 'set' && av.body.position.y < 0.05)) ? null : av._bodyT, S = av._br || (av._br = { x: 0, z: 0, dip: 0 }); av._bodyT = null;
+  // 扣球也不用：這裡會把整個人再拉高最多 80 公分（給矮公仔搆球用），真人模型手夠長，拉高後頭跑到球旁邊、手彎著打
+  const T = av.real && (av._tk === 'bump' || (av._tk === 'set' && av.body.position.y < 0.05) || (av._tk === 'spike' && av.body.position.y > 0.05)) ? null : av._bodyT, S = av._br || (av._br = { x: 0, z: 0, dip: 0 }); av._bodyT = null;
   const k = 1 - Math.exp(-dt * (T ? 14 : 5));
   S.x += ((T ? T.x : 0) - S.x) * k; S.z += ((T ? T.z : 0) - S.z) * k; S.dip += ((T ? T.dip : 0) - S.dip) * k; S.up = (S.up || 0) + ((T ? T.up : 0) - (S.up || 0)) * k;
   if (Math.abs(S.x) + Math.abs(S.z) + S.up < 1e-3) return false;

@@ -2337,23 +2337,28 @@ function offArmTuck(av, R, dt, ds) {
   const Rr = R.T.handRest[od], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
   setWorldQ(ha, ha.getWorldQuaternion(new THREE.Quaternion()).slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), k)); fistOn(R, od, Math.min(1, k * 1.5));
 }
+const SPK = { go: 0.05, thru: 0.2 };   // 打到球後手再往出球方向送 0.05 秒、20 公分，才往下揮
 function spikeOnBall(av, R, dt, ds, gs, jy) {
   const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', UP = B['upperarm_' + sd], LO = B['lowerarm_' + sd], HA = B['hand_' + sd], S = wpos(UP);   // sd＝慣用手
   const srv = !!av._srvBall;   // 12-10 發球（拋球中、打出去那一下）：手先舉到拋起來的球那邊，站著也可以墊腳往上 0.15 m
-  let k = 0; if (bb && srv) k = 1; else if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
-  R.skW = (R.skW || 0) + (k - (R.skW || 0)) * Math.min(1, dt * (k > (R.skW || 0) ? 30 : 8));
+  //   12-26 使用者「人物動作不好看 不自然」：以前打到球之後手還一直指著飛走的球、人被拖著往前 30～43 公分，停在最高處 0.2 秒才揮下來
+  //   → 再幾秒打到球先算好（av._spk，07-net.js realHitAim）：人提早一點點靠過去、手在碰球點剛好打直；打到後手順著出球方向甩過去就往下揮，人不再追球
+  const A = av._spk, sp = av._spd ?? 1, hit1 = !!A && !srv && A.push >= 0 && A.push < 0.6, pre = !!A && !srv && A.on && !hit1;
+  let k = 0; if (bb && srv) k = 1; else if (hit1) k = A.push < SPK.go ? 1 : 0; else if (pre) k = Math.max(0, Math.min(1, (0.1 - A.t) / 0.06)); else if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
+  R.skW = (R.skW || 0) + (k - (R.skW || 0)) * Math.min(1, dt * (hit1 ? sp * 18 : k > (R.skW || 0) ? 30 : 8));
   const sh = new THREE.Vector3();   // 手臂伸直還差的部分：人在空中往球那邊補（往上最多 0.45 m、水平最多 0.35 m）
-  if (bb && R.skW > 0.01 && (jy > 0.05 || srv)) {
+  const aim = pre ? A.p : bb, near = pre ? Math.max(0, Math.min(1, 1 - A.t / 0.28)) : Math.min(1, R.skW * 1.5);
+  if (aim && !hit1 && near > 0.01 && (jy > 0.05 || srv)) {
     const Lr = (S.distanceTo(wpos(LO)) + wpos(LO).distanceTo(wpos(HA))) * 0.99, Rv = (av._bballR || 0.105) + 0.07 * ds;
-    const D = bb.clone().sub(S), dl = D.length() - Rv - Lr;
-    if (dl > 0) { sh.copy(D).setLength(dl); const ground = jy <= 0.05, uM = ground ? 0.15 : 0.45, hM = ground ? 0.15 : 0.35; sh.y = Math.max(0, Math.min(uM, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > hM) { sh.x *= hM / hl; sh.z *= hM / hl; } sh.multiplyScalar(Math.min(1, R.skW * 1.5)); }
+    const D = aim.clone().sub(S), dl = D.length() - Rv - Lr;
+    if (dl > 0) { sh.copy(D).setLength(dl); const ground = jy <= 0.05, uM = ground ? 0.15 : 0.45, hM = ground ? 0.15 : 0.35; sh.y = Math.max(0, Math.min(uM, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > hM) { sh.x *= hM / hl; sh.z *= hM / hl; } sh.multiplyScalar(near * near * (3 - 2 * near)); }
   }
-  const sv = R.skV || (R.skV = new THREE.Vector3()); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6))); R.skUp = sv.length();
+  const sv = R.skV || (R.skV = new THREE.Vector3()); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6 * sp))); R.skUp = sv.length();
   if (R.skUp > 0.002) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); }
-  if (!bb || R.skW < 0.01) return;
+  if (!aim && !hit1 || R.skW < 0.01) return;
   //   掌心貼在球的後上方、朝球要飛的方向（身體前方往下），手指順著手臂；以前用揮臂姿勢原本的手腕方向，碰到球的是彎著的手背（12-10 實拍）
   const S2 = wpos(UP), Rb = av._bballR || 0.105, fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
-  const hit = fwd.clone().add(new THREE.Vector3(0, srv ? -0.1 : -0.45, 0)).normalize(), Pc = bb.clone().addScaledVector(hit, -(Rb + 0.015 * ds));
+  const hit = fwd.clone().add(new THREE.Vector3(0, srv ? -0.1 : -0.45, 0)).normalize(), Pc = (hit1 ? A.p.clone().addScaledVector(A.out, SPK.thru * ds * Math.min(1, A.push / SPK.go)) : aim.clone()).addScaledVector(hit, -(Rb + 0.015 * ds));
   const f = Pc.clone().sub(S2).normalize(), Wt = Pc.clone().addScaledVector(f, -0.085 * ds);
   const up0 = UP, lo0 = LO, hq = HA.getWorldQuaternion(new THREE.Quaternion()), q0 = [up0.quaternion.clone(), lo0.quaternion.clone()];
   ikArm(B, sd, Wt, wpos(LO).add(new THREE.Vector3(0, -0.15, 0)));
