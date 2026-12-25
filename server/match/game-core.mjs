@@ -1309,7 +1309,8 @@ export function createGameCore(S = {}) {
   }
   function emoPos(id) {
     if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
-    const a = VM.ai.get(id); if (a) { const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
+    // 12-25 使用者「已經貼在 AI 臉上打了也沒成功，但有時候卻又成功」：連線時電腦由伺服器動，這台的 a.x、a.z 停在開場那一點 → 揮拳、擊掌都找錯地方（連線只中 2%）。改看畫面上的人站哪
+    const a = VM.ai.get(id); if (a) { if (!VM.host && a.av) return new THREE.Vector3(a.av.g.position.x, 2.1 + a.y, a.av.g.position.z); const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
     const p2 = NET.peers.get(id); return p2 ? Number.isFinite(p2.x) ? new THREE.Vector3(p2.x, 2.1, p2.z) : new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
   }
   function emoSet(id, k, sec) { const now = performance.now(); if (id === vmMe()) walk.emote = { k, t0: now, until: now + sec * 1000 }; else { const a = VM.ai.get(id); if (a) { a.pose = k === 'slap' ? 15 : 17; a.swingT = sec; } } }

@@ -22,12 +22,13 @@ function bonkPick(live, mp) {
     if (id === me || (VM.on && emoTeam(id) !== mine && emoTeam(id) < 0)) continue;   // 觀戰的人不擋
     const p = bonkPos(id); if (!p) continue;
     const dx = p.x - walk.x, dz = p.z - walk.z, far = dx * fx + dz * fz; if (far < 0.05 || far > BONK.SEE) continue;
-    const off = Math.abs(dz * fx - dx * fz - (tp && !ok ? 0.6 * (2.5 - far) / 5.5 : 0));   // 第三人稱鏡頭在右肩後面、看向前方 2.5 m（tpBegin），畫面中間稍微偏右
-    if (off > (ok ? 0.9 : BONK.W)) continue;   // 手機簡單操作從高處看全場，沒有準星：放寬
-    const s = off < 0.25 ? far - 10 : off; if (s < bs) { bs = s; best = id; }   // 正對著身體的，前面的人先；都沒正對就挑最靠近中間的
+    const off = Math.abs(dz * fx - dx * fz - (tp && !ok ? 0.6 * (2.5 - far) / 5.5 : 0)), near = Math.hypot(dx, dz) < 1;   // 第三人稱鏡頭在右肩後面、看向前方 2.5 m（tpBegin），畫面中間稍微偏右
+    if (off > (ok ? 0.9 : BONK.W) && !(near && off < 0.6 && far > off * 0.7)) continue;   // near：貼在身上時他佔滿畫面，差一點（60 公分、55 度內）也是在打他
+      // 手機簡單操作從高處看全場，沒有準星：放寬
+    const s = off < (near ? 0.4 : 0.25) ? far - 10 : off; if (s < bs) { bs = s; best = id; }   // 正對著身體的，前面的人先；都沒正對就挑最靠近中間的
   }
   const p = best && bonkPos(best);
-  return p && (!VM.on || emoTeam(best) === mine) && emoD(p, mp) < (live ? BONK.RL : BONK.R) && !emoNet(p, mp) && !(live && emoHot(best)) ? best : null;
+  return p && (!VM.on || emoTeam(best) === mine) && emoD(p, mp) < (live ? BONK.RL : BONK.R) && !emoNet(p, mp) ? best : null;   // 12-25：他正要打球也打得到（以前變揮空，看起來像沒成功），只是身體不晃（K.soft）
 }
 function bonkDo() {
   const me = vmMe();
@@ -107,8 +108,8 @@ function bonkCam(on) {
 }
 // 回合中：打人的、被打的只要要打球了就放掉；打到之前走太遠＝沒打到
 function bonkFree(K, ts) {
-  if (emoHot(K.by)) return true; if (!K.t) return false; if (emoHot(K.t)) return true;
-  const p = emoPos(K.by), q = emoPos(K.t); return !p || !q || (ts < K.at && emoD(p, q) > 1.6);
+  if (emoHot(K.by)) return true; if (!K.t) return false; if (emoHot(K.t)) K.soft = true;   // soft：他正在打球 → 只有頭甩一下，手和身體照樣打球
+  const p = emoPos(K.by), q = emoPos(K.t); return !p || !q || (ts < K.at && emoD(p, q) > 2);
 }
 // 回合中靠過去：最多走 0.7 公尺、不轉鏡頭；自己在走就不帶
 function bonkStep1(K, q, sec) {
@@ -162,7 +163,7 @@ function bonkStep() {
     // 被打的人：頭 0.05 秒甩過去，身體、手、腳晚一點跟上，OUCH 毫秒內全部回正（一下就好，不來回晃）
     if (v && K.hit && ![...BONK.on.values()].some((q) => q !== K && q.t === K.t && q.hit && q.th > K.th)) {
       const t = now - K.th, own = K.t === me && !tpActive() ? 0.25 : 1, c = (t1, t2) => own * (t < t1 ? s(t / t1) : 1 - s((t - t2) / (BONK.OUCH - t2)));   // own：自己第一人稱靠鏡頭感覺，身體只動一點（歪太多會擋在畫面下面）；別人看到的照舊
-      v._bonkd = t >= BONK.OUCH ? null : { h: c(50, 120), b: c(100, 150), a: c(130, 170), s: c(120, 170), st: t < 120 ? Math.sin(Math.PI * t / 120) : t > 230 ? Math.sin(Math.PI * clamp((t - 230) / (BONK.OUCH - 230), 0, 1)) * 0.5 : 0, d: K.d, part };
+      v._bonkd = t >= BONK.OUCH ? null : { h: c(50, 120), b: K.soft ? 0 : c(100, 150), a: K.soft ? 0 : c(130, 170), s: K.soft ? 0 : c(120, 170), st: K.soft ? 0 : t < 120 ? Math.sin(Math.PI * t / 120) : t > 230 ? Math.sin(Math.PI * clamp((t - 230) / (BONK.OUCH - 230), 0, 1)) * 0.5 : 0, d: K.d, part: K.soft ? 'f' : part };
     }
     // 第一人稱（舊的手 ?fpb=0）也看得到自己的手；新的第一人稱直接看到自己的身體
     if (by === me && !tpActive() && !walk.hold) { EMO.bonk = 1; EMO.mine = { w, back: 0, one: 1, [K.side]: { p, n: new THREE.Vector3(0, -1, 0), f: fd } }; pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (K.t && ts < K.at + 200 && !K.live) walk.pitch += ((part === 'f' ? -0.06 : clamp(Math.atan2(hp.y - camera.position.y, Math.max(0.5, Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z))), -0.75, 0)) - walk.pitch) * Math.min(1, EMO.dt * 8); }
