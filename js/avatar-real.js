@@ -1294,34 +1294,54 @@ function decoGeo(n) {
   if (n === 1) {
     const k = 0.042;
     for (const s of [-1, 1]) {
-      const a = new THREE.Shape(); a.moveTo(0, 0); a.bezierCurveTo(s * k * 0.5, k * 0.75, s * k * 1.35, k, s * k * 1.4, k * 0.35); a.bezierCurveTo(s * k * 1.45, -k * 0.2, s * k * 1.3, -k * 0.75, s * k * 0.95, -k * 0.62); a.bezierCurveTo(s * k * 0.6, -k * 0.5, s * k * 0.3, -k * 0.3, 0, 0); put(flat(a, 0.008, 0.005), '#CF1A3A', M(0, 0, 0, -s * 0.25));
-      const t = new THREE.Shape(); t.moveTo(0, 0); t.lineTo(s * k * 0.95, -k * 1.45); t.lineTo(s * k * 0.55, -k * 1.4); t.lineTo(s * k * 0.35, -k * 1.65); t.closePath(); put(flat(t, 0.004, 0.003), '#9E1230', M(0, 0, -0.006));
+      const a = new THREE.Shape(); a.moveTo(0, 0); a.bezierCurveTo(s * k * 0.5, k * 0.75, s * k * 1.35, k, s * k * 1.4, k * 0.35); a.bezierCurveTo(s * k * 1.45, -k * 0.2, s * k * 1.3, -k * 0.75, s * k * 0.95, -k * 0.62); a.bezierCurveTo(s * k * 0.6, -k * 0.5, s * k * 0.3, -k * 0.3, 0, 0); put(flat(a, 0.008, 0.005), '#B0102C', M(0, 0, 0, -s * 0.25));
+      const t = new THREE.Shape(); t.moveTo(0, 0); t.lineTo(s * k * 0.95, -k * 1.45); t.lineTo(s * k * 0.55, -k * 1.4); t.lineTo(s * k * 0.35, -k * 1.65); t.closePath(); put(flat(t, 0.004, 0.003), '#7A0A20', M(0, 0, -0.006));
     }
-    put(ball(0.0115), '#CF1A3A', M(0, 0, 0.006, 0, 0, 1, 1.15, 0.9));
+    put(ball(0.0115), '#B0102C', M(0, 0, 0.006, 0, 0, 1, 1.15, 0.9));
   } else if (n === 2) {
-    for (const [x, y, r, c, a] of [[0, 0, 0.026, '#F5A80A', 0.15], [0.034, -0.026, 0.016, '#FFFFFF', -0.2], [-0.03, 0.026, 0.013, '#1A8FE0', 0.3]]) {
+    for (const [x, y, r, c, a] of [[0, 0, 0.026, '#EE9A00', 0.15], [0.034, -0.026, 0.016, '#FFFFFF', -0.2], [-0.03, 0.026, 0.013, '#1A8FE0', 0.3]]) {
       const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const b = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.5 : r; if (i) s.lineTo(Math.cos(b) * q, Math.sin(b) * q); else s.moveTo(q * Math.cos(b), q * Math.sin(b)); } s.closePath(); put(flat(s, 0.004, 0.003), c, M(x, y, 0.004, 0, a));
     }
   } else {
     const R = 0.046, N = 6, H = 0.024, T = 0.03, seg = N * 8, p = [], ix = [];
     for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, y = H + T * Math.abs(((i / 8) % 1) - 0.5) * 2; for (const [r, yy] of [[R, 0], [R * 1.12, y], [R * 1.05, y], [R * 0.93, 0]]) p.push(Math.cos(a) * r, yy, Math.sin(a) * r); if (i < seg) for (let k = 0; k < 4; k++) { const b = i * 4, q = (k + 1) % 4; ix.push(b + k, b + q, b + 4 + k, b + q, b + 4 + q, b + 4 + k); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); put(g, '#E89A0C');
-    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, e = a + Math.PI / N; put(ball(0.0062), '#FFF1B8', M(Math.cos(a) * R * 1.09, H + T + 0.004, Math.sin(a) * R * 1.09)); put(ball(0.0058), i % 2 ? '#1A8FE0' : '#CF1A3A', M(Math.cos(e) * R * 1.05, 0.013, Math.sin(e) * R * 1.05)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); put(g, '#DB8600');
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, e = a + Math.PI / N; put(ball(0.0062), '#FFF1B8', M(Math.cos(a) * R * 1.09, H + T + 0.004, Math.sin(a) * R * 1.09)); put(ball(0.0058), i % 2 ? '#1A8FE0' : '#B0102C', M(Math.cos(e) * R * 1.05, 0.013, Math.sin(e) * R * 1.05)); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); DECO_G.set(n, g); return g;
 }
-// 放哪裡：從頭外面往裡打幾條平行線，取第二高的頭髮（只有一撮翹出來不算，刺蝟頭也不會穿出來）；每種髮型量一次就記住。頭朝 -Z，所以左右前後跟畫面相反
-const DECO_POS = { 1: { d: [-0.72, 0.5, -0.42], r: 0.022, out: 0.001, spin: -0.12 }, 2: { d: [-0.62, 0.42, -0.62], r: 0.02, out: 0.004, spin: -0.1 }, 3: { d: [-0.22, 1, -0.1], r: 0.04, out: -0.004, up: 1 } };
+// 放哪裡：看頭飾那塊範圍底下的頭髮有多高，貼在上面；範圍裡有東西凸出來（側馬尾、貓耳）就換另一邊或往下一點。每種髮型量一次就記住。頭朝 -Z，所以左右前後跟畫面相反
+const BOW_D = [[-0.72, 0.5, -0.42], [0.72, 0.5, -0.42], [-0.76, 0.4, -0.46], [0.76, 0.4, -0.46]], ring = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
+const DECO_POS = {
+  1: { d: BOW_D, in: ring(0.022, 4), at: [[-0.05, 0], [0.05, 0], [-0.045, 0.028], [0.045, 0.028], [-0.045, -0.02], [0.045, -0.02], [-0.025, 0.02], [0.025, 0.02], [-0.03, -0.055], [0.03, -0.055], [0, 0.02], [0, -0.03]], out: 0.001, spin: -0.12 },
+  2: { d: [[-0.62, 0.42, -0.62], [0.62, 0.42, -0.62]], in: ring(0.02, 4), at: [[0.034, -0.026], [0.045, -0.026], [0.034, -0.038], [-0.03, 0.026], [-0.04, 0.026], [-0.03, 0.036], [0, 0.022]], out: 0.004, spin: -0.1 },
+  3: { d: [[-0.22, 1, -0.1]], in: ring(0.04, 4), at: ring(0.05, 12), out: -0.004, up: 1 },
+};
 function addDeco(gf, groups, Df, n) {
   const S = DECO_POS[n]; if (!S) return;
   const use = (o) => o.isMesh && !o.userData.of && !o.userData.tail && (o.userData.hair || o.userData.kind === 'skin'), key = n + '|' + groups.map((g) => g.children.filter(use).map((o) => o.geometry.uuid).join()).join() + gf.matrix.elements.join();
   let at = DECO_AT.get(key);
   if (!at) {
     const iris = Df.face.find((f) => f.kind === 'iris'), sb = Df.skinBox, c = V(0, sb.min.y + (sb.max.y - sb.min.y) * 0.5, 0); if (iris) { const p = iris.geo.attributes.position; let y = 0, z = 0; for (let k = 0; k < p.count; k++) { y += p.getY(k); z += p.getZ(k); } c.set(0, y / p.count + 0.035, z / p.count + 0.085); }
-    const d = V(...S.d).normalize(), u = V(0, 1, 0).cross(d).normalize(), w = d.clone().cross(u), rays = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ o: c.clone().addScaledVector(u, a * S.r).addScaledVector(w, b * S.r).addScaledVector(d, 0.5), t: 9 })), dn = d.clone().negate(), inv = gf.matrix.clone().invert(), A = V(0, 0, 0), B = V(0, 0, 0), D = V(0, 0, 0), ray = new THREE.Ray(), hit = V(0, 0, 0);
-    for (const g of groups) { const Mx = inv.clone().multiply(g.matrix); for (const o of g.children) { if (!use(o)) continue; const p = o.geometry.attributes.position, ix = o.geometry.index, e = ix ? ix.count : p.count; for (let i = 0; i < e; i += 3) { const id = (j) => (ix ? ix.getX(i + j) : i + j); A.fromBufferAttribute(p, id(0)).applyMatrix4(Mx); B.fromBufferAttribute(p, id(1)).applyMatrix4(Mx); D.fromBufferAttribute(p, id(2)).applyMatrix4(Mx); for (const q of rays) { ray.set(q.o, dn); if (ray.intersectTriangle(A, B, D, false, hit)) q.t = Math.min(q.t, hit.distanceTo(q.o)); } } } }
-    const T = rays.map((q) => q.t).filter((t) => t < 9).sort((a, b) => a - b), h = T.length ? 0.5 - T[Math.min(1, T.length - 1)] : 0.11, m = new THREE.Matrix4();
-    if (S.up) m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); else m.makeBasis(u, w, d).multiply(new THREE.Matrix4().makeRotationZ(S.spin));
+    const inv = gf.matrix.clone().invert(), v = V(0, 0, 0), M = [];   // 頭髮、頭皮的點先搬到臉的座標（以頭中間為 0）
+    for (const g of groups) { const Mx = inv.clone().multiply(g.matrix); for (const o of g.children) { if (!use(o)) continue; const p = o.geometry.attributes.position, P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(Mx).sub(c); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; } M.push([P, o.geometry.index?.array || Uint32Array.from({ length: p.count }, (_, i) => i)]); } }
+    const pts = [[0, 0], ...S.in, ...S.at], nIn = 1 + S.in.length; let best = null;
+    for (const dir of S.d) {
+      const d = V(...dir).normalize(), u = V(0, 1, 0).cross(d).normalize(), w = d.clone().cross(u), H = new Float32Array(pts.length).fill(-1);   // H＝每一點底下的頭髮多高（從頭中間算）
+      for (const [P, ix] of M) {
+        const m = P.length / 3, A = new Float32Array(m), B = new Float32Array(m), T = new Float32Array(m); for (let i = 0; i < m; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; A[i] = x * u.x + y * u.y + z * u.z; B[i] = x * w.x + y * w.y + z * w.z; T[i] = x * d.x + y * d.y + z * d.z; }
+        for (let i = 0; i < ix.length; i += 3) {
+          const a = ix[i], b = ix[i + 1], e = ix[i + 2]; if (T[a] < 0 && T[b] < 0 && T[e] < 0) continue; const x0 = Math.min(A[a], A[b], A[e]), x1 = Math.max(A[a], A[b], A[e]), y0 = Math.min(B[a], B[b], B[e]), y1 = Math.max(B[a], B[b], B[e]); if (x0 > 0.06 || x1 < -0.06 || y0 > 0.06 || y1 < -0.06) continue;
+          const D = (B[b] - B[e]) * (A[a] - A[e]) + (A[e] - A[b]) * (B[a] - B[e]); if (Math.abs(D) < 1e-12) continue;
+          for (let q = 0; q < pts.length; q++) { const [x, y] = pts[q]; if (x < x0 || x > x1 || y < y0 || y > y1) continue; const l = ((B[b] - B[e]) * (x - A[e]) + (A[e] - A[b]) * (y - B[e])) / D, k = ((B[e] - B[a]) * (x - A[e]) + (A[a] - A[e]) * (y - B[e])) / D; if (l < 0 || k < 0 || l + k > 1) continue; H[q] = Math.max(H[q], l * T[a] + k * T[b] + (1 - l - k) * T[e]); }
+        }
+      }
+      const In = [...H.subarray(0, nIn)].filter((h) => h > 0).sort((a, b) => b - a), h0 = In.length ? In[Math.min(1, In.length - 1)] : 0.11, bump = Math.max(0, ...[...H].map((h) => h - h0));   // 中間第二高的＝貼著的高度；bump＝範圍裡最凸的比它高多少
+      if (!best || bump < best.bump - 0.004) best = { bump, d, u, w, h: h0 + Math.min(bump, 0.022), flip: dir[0] > 0 };
+      if (bump < 0.012) break;
+    }
+    const { d, u, w, h, flip } = best, m = new THREE.Matrix4();
+    if (S.up) m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); else m.makeBasis(u, w, d).multiply(new THREE.Matrix4().makeRotationZ(flip ? -S.spin : S.spin));
     DECO_AT.set(key, at = m.setPosition(c.addScaledVector(d, h + S.out)));
   }
   const m = new THREE.Mesh(decoGeo(n), DECO_M ||= toon({ color: 0xffffff, vertexColors: true })); at.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.deco = n; gf.add(m); makeOutline(m, 0.0013);
