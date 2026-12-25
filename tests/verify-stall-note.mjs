@@ -20,4 +20,5 @@ function game() {
 { const g = game(); g.run(5); g.run(7, false); const x = g.end('leave')[0][2]; assert.ok(Math.abs(x.left - 7) < 0.3, '停著等不到就離開'); assert.equal(x.end, 'leave'); }
 { const g = game(); g.run(5); g.RP.on = true; g.run(6, false); assert.equal(g.end('leave').length, 0, '看精華時資料會停，不算'); g.RP.on = false; g.run(3); assert.equal(g.end('leave').length, 0); }
 { const g = game(); g.run(5); g.run(3, false); g.run(1); const x = g.end('over')[0][2]; assert.deepEqual(Object.keys(x).sort(), ['d2', 'end', 'min', 'six'], '只有次數、秒數、幾分鐘、2 打 2 或 6 打 6、怎麼結束'); }
+{ const g = game(); g.VM.phase = 'over'; g.run(1); g.run(6, false); g.VM.phase = 'rally'; g.run(0.1, false); g.run(5); assert.equal(g.end('over').length, 0, '開始記之前就很久沒資料（剛切回來），不算停住'); }
 console.log('PASS 停住 2 秒以上、整房暫停都有記，順的和看精華不記');

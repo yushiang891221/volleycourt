@@ -208,7 +208,7 @@ function rpActor(p, soon = false) {
   const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null, soon); av.rpSig = sig; return av;
 }
 function rpPoolPut(id, av) {
-  if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; scene.add(RP_POOL.g); }
+  if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; RP_POOL.g.updateMatrixWorld = () => {};   /* 12-25：只關 matrixWorldAutoUpdate 沒用（three.js 從場景往下算時會強制算），藏著的 12 個人每張都白算一次 */ scene.add(RP_POOL.g); }
   if (!VM.on || RP_POOL.map.size >= 12 || RP_POOL.map.has(id)) return false;
   RP_POOL.g.add(av.g); RP_POOL.map.set(id, { av, sig: av.rpSig }); return true;
 }
