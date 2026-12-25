@@ -313,7 +313,7 @@ export function createAi(G) {
     if (S && V.ball && V.ball.m) { const B = G.vmBallL(V.ball), s = Math.sign(B.x); if (V.t >= S.t0) { if (S.s && s && s !== S.s && Math.abs(B.z) < 4.9 && B.y < 5) V.funSmoke = null; else S.s = s || S.s; } }   // 球穿過去，煙就散了（跟網頁 itSmokeTick 一樣）
     if (V.phase !== 'rally') return false;
     const T = V.touch, k = V.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last; let e = VEIL_K.get(a);
-    if (!e || e.k !== k) { VEIL_K.set(a, e = { k, until: 0 }); const d = T.team !== a.team ? vmVeil(a) : 0; if (d) { e.until = V.t + d; a.reactAt = Math.max(a.reactAt || 0, V.t) + d; } }   // 對面碰到球（接、舉、發球、打過來）那一下看不到
+    if (!e || e.k !== k) { VEIL_K.set(a, e = { k, until: 0 }); const d = T.team !== a.team && !T.blk ? vmVeil(a) : 0; if (d) { e.until = V.t + d; a.reactAt = Math.max(a.reactAt || 0, V.t) + d; } }   // 對面碰到球（接、舉、發球、打過來）那一下看不到；攔網彈回來的不算，不然會變成沒人接
     return V.t < e.until;
   };
   function vmAiStep(a, dt) {

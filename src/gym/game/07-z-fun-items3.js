@@ -9,10 +9,10 @@ function it3Css() {
   if (document.getElementById('fun-it3-css')) return;
   const st = document.createElement('style'); st.id = 'fun-it3-css';
   /* 被瞄準（12-08 使用者：不要驚嘆號 → 畫面四周紅色波紋，離開落點就淡掉）：常駐一圈淡紅邊＋兩道紅光從邊緣往內擴散 */
-  st.textContent = `#fun-warn{position:fixed;inset:0;pointer-events:none;z-index:28;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at center,transparent 58%,rgba(255,30,30,.22) 100%)}
+  st.textContent = `#fun-warn{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at center,transparent 58%,rgba(255,30,30,.22) 100%)}
 #fun-warn.on{opacity:1}#fun-warn::before,#fun-warn::after{content:'';position:absolute;inset:0;animation:fun-warn-r .9s ease-out infinite}#fun-warn::after{animation-delay:.45s}
 @keyframes fun-warn-r{0%{box-shadow:inset 0 0 26px 4px rgba(255,40,40,.8)}100%{box-shadow:inset 0 0 150px 80px rgba(255,40,40,0)}}
-#fun-hitm{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;z-index:40;opacity:0}
+#fun-hitm{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;z-index:50;opacity:0}
 #fun-hitm.on{animation:fun-hitm .38s ease-out}#fun-hitm svg{width:100%;height:100%}
 @keyframes fun-hitm{0%{opacity:1;transform:scale(.6)}35%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.35)}}`;
   document.head.append(st);

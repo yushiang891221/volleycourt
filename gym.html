@@ -14605,7 +14605,7 @@ function bonkFeel(K, p, f, me) {
 function bonkAxes() { const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(); return { r, f: new THREE.Vector3(r.z, 0, -r.x) }; }
 // 被打的那一側畫面邊緣閃一下（中間不擋）
 function bonkEdge(part, d) {
-  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none'; document.body.appendChild(el); }
+  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none'; document.body.appendChild(el); }
   const x = part === 'b' ? 50 : part === 'l' ? 0 : part === 'r' ? 100 : d.dot(bonkAxes().r) > 0 ? 0 : 100, y = part === 'b' ? 100 : part === 'f' ? 40 : 65;
   el.style.background = `radial-gradient(ellipse ${part === 'b' ? '75% 45%' : '38% 80%'} at ${x}% ${y}%,rgba(255,96,64,.85),rgba(255,96,64,0) 100%)`; fxFade(el, 0.6, 300, 30);
 }
@@ -15454,19 +15454,20 @@ function itSlipMe() {   // 踩到香蕉：照「走過去的方向」滑出去�
   walk.diveFish = Math.abs(walk.diveDir) <= 0.7; if (!walk.diveFish) walk.diveDir = (Math.sin(walk.diveDir) < 0 ? -1 : 1) * Math.PI / 2;
   setTimeout(() => { walk.down = Math.max(walk.down || 0, 2.3); }, 470);   // 12-07 使用者：要比撲救跌倒還久（撲救 1.1 秒）
 }
+// 直接掛在 body 上的畫面效果（水、水滴、護盾、磁鐵、警告、命中記號、被打的邊緣）一律第 50 層：手機的球場也在第 50 層，比它低就整個看不到（12-25 才發現）；要讓碰球第幾下、黃字（51）留在上面
 function itWet() {   // 12-07 使用者：一大片水糊在鏡頭上、視線超模糊（不要一顆一顆、不要立體）：整片背景模糊＋不規則邊緣，最後 1 秒慢慢退
   let el = document.getElementById('fun-wet');
   if (!el) { el = document.createElement('div'); el.id = 'fun-wet'; document.body.append(el); }
   const P = () => [20 + Math.random() * 60, 20 + Math.random() * 60], [x, y] = P(), [x2, y2] = P(), [x3, y3] = P();
   const mask = `radial-gradient(ellipse 80% 75% at ${x}% ${y}%,#000 45%,transparent 78%),radial-gradient(ellipse 60% 55% at ${x2}% ${y2}%,#000 40%,transparent 75%),radial-gradient(ellipse 55% 65% at ${x3}% ${y3}%,#000 35%,transparent 72%)`;
-  el.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:30;opacity:1;transition:none;backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);-webkit-backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);background:radial-gradient(ellipse 70% 60% at ${x}% ${y}%,rgba(230,244,255,.2),rgba(200,226,250,.1) 60%,rgba(200,226,250,0) 80%);-webkit-mask-image:${mask};mask-image:${mask}`;
+  el.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:50;opacity:1;transition:none;backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);-webkit-backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);background:radial-gradient(ellipse 70% 60% at ${x}% ${y}%,rgba(230,244,255,.2),rgba(200,226,250,.1) 60%,rgba(200,226,250,0) 80%);-webkit-mask-image:${mask};mask-image:${mask}`;
   IT.wetT = performance.now() + WET_MS - 1100; IT.wetEnd = performance.now() + WET_MS;
   itDrops();
 }
 // 12-07 使用者：被噴到的畫面再加一些小水滴（稍微寫實一點）：鏡頭上零星幾顆小水珠，有幾顆慢慢往下流，跟著水糊一起退
 function itDrops() {
   let box = document.getElementById('fun-drops');
-  if (!box) { box = document.createElement('div'); box.id = 'fun-drops'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:31;overflow:hidden'; document.body.append(box); }
+  if (!box) { box = document.createElement('div'); box.id = 'fun-drops'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden'; document.body.append(box); }
   box.textContent = ''; IT.drops = [];
   const n = 16 + Math.floor(Math.random() * 8), t0 = performance.now();
   for (let i = 0; i < n; i++) {
@@ -15535,7 +15536,7 @@ function itVisuals(now) {
   let sh = document.getElementById('fun-shield');
   const tsh = itTeamShield(itMyTeam(), now), tEnd = tsh ? IT.shields.get(tsh) : 0;   // 隊友開的護盾也會罩到自己
   const on = !!tsh && fp && itOn() && !rp && (tEnd - now > 2000 || Math.floor(now / 160) % 2 === 0);
-  if (on && !sh) { sh = document.createElement('div'); sh.id = 'fun-shield'; sh.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:29;box-shadow:inset 0 0 0 3px rgba(190,250,255,.7),inset 0 0 90px 34px rgba(110,228,255,.62);background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(127,232,255,0) 60%,rgba(127,232,255,.16) 100%)';   /* 12-08 使用者：第一人稱看不到青光 → 加粗加亮 */ document.body.append(sh); }
+  if (on && !sh) { sh = document.createElement('div'); sh.id = 'fun-shield'; sh.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;box-shadow:inset 0 0 0 3px rgba(190,250,255,.7),inset 0 0 90px 34px rgba(110,228,255,.62);background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(127,232,255,0) 60%,rgba(127,232,255,.16) 100%)';   /* 12-08 使用者：第一人稱看不到青光 → 加粗加亮 */ document.body.append(sh); }
   if (sh) sh.hidden = !on;
 }
 // ---- 畫面上的道具欄：大的＝下一個要用的（電腦右下角標 R）、小的＝第二個；旁邊 5 個點＝碰球進度
@@ -16038,7 +16039,7 @@ function itMagFx(by, p) {
   itBeam(A, B, '#FF3B5C', 0.6); itPoof(B, '#FFE0E6', 6, 0.14, 0.8, 0.4); itSfx('magnet', me ? null : B);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 28), new THREE.MeshBasicMaterial({ color: '#FF5C7A', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(ring); IT2.fx.push({ beam: ring, life: 0.9, life0: 0.9, follow: 1 });
-  if (me && itFP()) { let f = document.getElementById('fun-mag'); if (!f) { f = document.createElement('div'); f.id = 'fun-mag'; f.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:29;box-shadow:inset 0 0 80px 20px rgba(255,70,100,.55)'; document.body.append(f); } f.hidden = false; f.style.opacity = '1'; IT2.magFlash = performance.now(); }
+  if (me && itFP()) { let f = document.getElementById('fun-mag'); if (!f) { f = document.createElement('div'); f.id = 'fun-mag'; f.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;box-shadow:inset 0 0 80px 20px rgba(255,70,100,.55)'; document.body.append(f); } f.hidden = false; f.style.opacity = '1'; IT2.magFlash = performance.now(); }
 }
 // ---- 身上的東西：衝刺鞋（腳下橘色光圈；12-08 使用者：揚起的煙不用）、彈簧鞋（腳下兩個彈簧）、磁力手套（頭上一塊馬蹄磁鐵）、滑倒（頭上轉星星）
 const IT2_HELIX = (() => { const pts = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 8; pts.push(new THREE.Vector3(Math.cos(a) * 0.06, (i / 64) * 0.14, Math.sin(a) * 0.06)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.012, 5); })();
@@ -16276,10 +16277,10 @@ function it3Css() {
   if (document.getElementById('fun-it3-css')) return;
   const st = document.createElement('style'); st.id = 'fun-it3-css';
   /* 被瞄準（12-08 使用者：不要驚嘆號 → 畫面四周紅色波紋，離開落點就淡掉）：常駐一圈淡紅邊＋兩道紅光從邊緣往內擴散 */
-  st.textContent = `#fun-warn{position:fixed;inset:0;pointer-events:none;z-index:28;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at center,transparent 58%,rgba(255,30,30,.22) 100%)}
+  st.textContent = `#fun-warn{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at center,transparent 58%,rgba(255,30,30,.22) 100%)}
 #fun-warn.on{opacity:1}#fun-warn::before,#fun-warn::after{content:'';position:absolute;inset:0;animation:fun-warn-r .9s ease-out infinite}#fun-warn::after{animation-delay:.45s}
 @keyframes fun-warn-r{0%{box-shadow:inset 0 0 26px 4px rgba(255,40,40,.8)}100%{box-shadow:inset 0 0 150px 80px rgba(255,40,40,0)}}
-#fun-hitm{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;z-index:40;opacity:0}
+#fun-hitm{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;z-index:50;opacity:0}
 #fun-hitm.on{animation:fun-hitm .38s ease-out}#fun-hitm svg{width:100%;height:100%}
 @keyframes fun-hitm{0%{opacity:1;transform:scale(.6)}35%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.35)}}`;
   document.head.append(st);

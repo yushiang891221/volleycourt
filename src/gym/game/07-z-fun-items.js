@@ -575,19 +575,20 @@ function itSlipMe() {   // 踩到香蕉：照「走過去的方向」滑出去�
   walk.diveFish = Math.abs(walk.diveDir) <= 0.7; if (!walk.diveFish) walk.diveDir = (Math.sin(walk.diveDir) < 0 ? -1 : 1) * Math.PI / 2;
   setTimeout(() => { walk.down = Math.max(walk.down || 0, 2.3); }, 470);   // 12-07 使用者：要比撲救跌倒還久（撲救 1.1 秒）
 }
+// 直接掛在 body 上的畫面效果（水、水滴、護盾、磁鐵、警告、命中記號、被打的邊緣）一律第 50 層：手機的球場也在第 50 層，比它低就整個看不到（12-25 才發現）；要讓碰球第幾下、黃字（51）留在上面
 function itWet() {   // 12-07 使用者：一大片水糊在鏡頭上、視線超模糊（不要一顆一顆、不要立體）：整片背景模糊＋不規則邊緣，最後 1 秒慢慢退
   let el = document.getElementById('fun-wet');
   if (!el) { el = document.createElement('div'); el.id = 'fun-wet'; document.body.append(el); }
   const P = () => [20 + Math.random() * 60, 20 + Math.random() * 60], [x, y] = P(), [x2, y2] = P(), [x3, y3] = P();
   const mask = `radial-gradient(ellipse 80% 75% at ${x}% ${y}%,#000 45%,transparent 78%),radial-gradient(ellipse 60% 55% at ${x2}% ${y2}%,#000 40%,transparent 75%),radial-gradient(ellipse 55% 65% at ${x3}% ${y3}%,#000 35%,transparent 72%)`;
-  el.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:30;opacity:1;transition:none;backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);-webkit-backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);background:radial-gradient(ellipse 70% 60% at ${x}% ${y}%,rgba(230,244,255,.2),rgba(200,226,250,.1) 60%,rgba(200,226,250,0) 80%);-webkit-mask-image:${mask};mask-image:${mask}`;
+  el.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:50;opacity:1;transition:none;backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);-webkit-backdrop-filter:blur(18px) saturate(1.2) brightness(1.05);background:radial-gradient(ellipse 70% 60% at ${x}% ${y}%,rgba(230,244,255,.2),rgba(200,226,250,.1) 60%,rgba(200,226,250,0) 80%);-webkit-mask-image:${mask};mask-image:${mask}`;
   IT.wetT = performance.now() + WET_MS - 1100; IT.wetEnd = performance.now() + WET_MS;
   itDrops();
 }
 // 12-07 使用者：被噴到的畫面再加一些小水滴（稍微寫實一點）：鏡頭上零星幾顆小水珠，有幾顆慢慢往下流，跟著水糊一起退
 function itDrops() {
   let box = document.getElementById('fun-drops');
-  if (!box) { box = document.createElement('div'); box.id = 'fun-drops'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:31;overflow:hidden'; document.body.append(box); }
+  if (!box) { box = document.createElement('div'); box.id = 'fun-drops'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden'; document.body.append(box); }
   box.textContent = ''; IT.drops = [];
   const n = 16 + Math.floor(Math.random() * 8), t0 = performance.now();
   for (let i = 0; i < n; i++) {
@@ -656,7 +657,7 @@ function itVisuals(now) {
   let sh = document.getElementById('fun-shield');
   const tsh = itTeamShield(itMyTeam(), now), tEnd = tsh ? IT.shields.get(tsh) : 0;   // 隊友開的護盾也會罩到自己
   const on = !!tsh && fp && itOn() && !rp && (tEnd - now > 2000 || Math.floor(now / 160) % 2 === 0);
-  if (on && !sh) { sh = document.createElement('div'); sh.id = 'fun-shield'; sh.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:29;box-shadow:inset 0 0 0 3px rgba(190,250,255,.7),inset 0 0 90px 34px rgba(110,228,255,.62);background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(127,232,255,0) 60%,rgba(127,232,255,.16) 100%)';   /* 12-08 使用者：第一人稱看不到青光 → 加粗加亮 */ document.body.append(sh); }
+  if (on && !sh) { sh = document.createElement('div'); sh.id = 'fun-shield'; sh.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;box-shadow:inset 0 0 0 3px rgba(190,250,255,.7),inset 0 0 90px 34px rgba(110,228,255,.62);background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(127,232,255,0) 60%,rgba(127,232,255,.16) 100%)';   /* 12-08 使用者：第一人稱看不到青光 → 加粗加亮 */ document.body.append(sh); }
   if (sh) sh.hidden = !on;
 }
 // ---- 畫面上的道具欄：大的＝下一個要用的（電腦右下角標 R）、小的＝第二個；旁邊 5 個點＝碰球進度
