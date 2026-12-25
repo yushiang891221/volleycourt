@@ -64,7 +64,7 @@ function roomReady() {
 }
 // 12-17 使用者「不用走上場就可以準備」：拿掉「先走到球場上」（12-15 加的 rf-away）；房間的球場＝館裡第一面排球場
 function roomMainCourt() { const c = state.items.find(i => CAT[i.type].court === 'vb' && i.mode !== 'lines'); return c ? c.id : null; }
-function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人準備'); }
+function roomStart() { if (!ROOM?.begin()) toast(document.querySelector('#room-flow.rf-maint #room-flow-note')?.textContent || '由房主開始；至少一人準備'); }
 function roomRulesChanged(rules) {
   VB.ts = 0.7; renderRoomRules();   /* 12-16 全部模式統一 70%（12-16 晚使用者「固定都70%就好」）（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */

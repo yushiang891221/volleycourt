@@ -128,6 +128,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
         assert.ok(m[0] <= 1 && m[1] === 'hidden' && m[2] === 0, `${phone ? '手機' : '電腦'} ${nm} 一個畫面放不下：${m}`);
       }
     }
+    // 12-25「電腦版的盃賽也不想要太多捲動」：辦比賽三頁、選手等候室、觀眾席也一個畫面，按鈕都看得到
+    for (const phone of [true, false]) {
+      await page(phone); const fit = async (nm) => { const m = await ev(`const b=q('.cup-in'),B=b.getBoundingClientRect();return [b.scrollHeight-b.clientHeight,[...b.querySelectorAll('button,input,select,textarea,.wr-team li')].filter(x=>{const r=x.getBoundingClientRect();return r.width&&(r.bottom>B.bottom+1||r.right>B.right+1);}).length]`); await shot(`fit-${phone ? 'p' : 'd'}-${nm}`); assert.deepEqual([Math.max(0, m[0] - 1), m[1]], [0, 0], `${phone ? '手機' : '電腦'} ${nm} 一個畫面放不下：${m}`); };
+      await ev(`CUPS=[];VBCup.open();await tick();q('[data-go="host"]').click();await tick(150);return 1`); await fit('form1');
+      await ev(`setv('max_teams','16');q('[data-ft="plan"]').click();setv('format','gko');return 1`); await fit('form2'); await ev(`q('[data-ft="join"]').click();return 1`); await fit('form3');
+      await ev(`mk({done:4,inMin:-45,c:{status:'playing',rest_min:10,notice:'決賽改到明天晚上',me:{team:0,checked:true}}});await openC();op('wait');await tick();return 1`); await fit('wait'); await ev(`op('leave-wait');return 1`);
+      await ev(`mk({teamsN:16,done:0,play:8,c:{status:'playing',me:null}});await openC();op('watch');await tick();return 1`); await fit('watch'); await ev(`op('leave-wait');return 1`);
+    }
     await page(true); await ev(`mk({teamsN:16,done:4,c:{status:'playing',format:'gko'}});await openC();q('[data-side="games"]').click();await tick();return 1`);
     const p1 = await ev(`return tx('.cg-list')`); await ev(`q('.cup-pg button:last-child').click();return 1`); assert.notEqual(await ev(`return tx('.cg-list')`), p1, '翻頁換下一批'); await ev(`CUPS[0].ver++;q('[data-side="games"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-pg')`), /2／/, '重畫停在原本那一頁');
     ok('一場的頁面不用捲，時間表可以翻頁');
@@ -141,6 +149,25 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       }
     }
     ok('時間表一輪一排、看得懂誰從哪來');
+    // 10. 12-25 使用者「這個是怎樣 被壓縮成這樣」（D 隊名單第二排名字被切掉一半）：每一頁、每一種視窗高度，沒有任何字或按鈕被切到；整隊 8 個人一頁看完
+    const CUT = `const B=q('.cup-in'),bad=[];for(const e of B.querySelectorAll('li,button,input,select,textarea,h3,h4,h5,p,tr,svg,.cup-state,.ct :is(b,small),.cg-t,.rh b')){const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;
+      for(let a=e.parentElement;a&&a!==B.parentElement;a=a.parentElement){const o=getComputedStyle(a).overflowY;if(o==='auto'||o==='scroll')break;if(o==='visible')continue;const A=a.getBoundingClientRect();if(r.bottom>A.bottom+1.5||r.top<A.top-1.5){bad.push((e.innerText||e.name||e.className||e.tagName).toString().slice(0,14).replace(/\\n/g,' ')+' '+Math.round(r.bottom-A.bottom));break;}}}
+      return {bad:[...new Set(bad)].slice(0,6),roll:[...B.querySelectorAll('[data-pg].tall')].map(x=>x.dataset.pg),li:[...document.querySelectorAll('.cup-ros .rm li')].filter(x=>!x.hidden).length,full:!!q('.cup-body.full'),h:Math.round(B.clientHeight)}`;
+    const NAMES = ['系統管理員', '對面都低端殘障', '湯77', '黃世昌最狗啦啦', '小雨打球喔', '後排中間的人', '替補一號選手', '替補二號選手'];
+    const sizes = [[1920, 940], [1440, 810], [1366, 620], [1280, 560], [1100, 480], [844, 390, 1], [667, 360, 1]], fails = [];
+    for (const [W, H, ph] of sizes) {
+      await page(ph); await size(W, H, ph);
+      const look = async (nm, js, one) => { await ev(js + ';await tick(120);return 1'); const m = await ev(CUT); await shot(`cut-${W}x${H}-${nm}`); if (process.env.MEASURE) console.log(`  ${W}x${H} ${nm} ${JSON.stringify(m)}`); if (m.bad.length) fails.push(`${W}x${H} ${nm} 被切到：${m.bad.join('、')}`); if (one && m.li !== 8) fails.push(`${W}x${H} ${nm} 一頁只看到 ${m.li} 人`); if (m.roll.length && H >= 560) fails.push(`${W}x${H} ${nm} 要捲：${m.roll}`); };
+      for (const [k, who, c] of [[1, '主辦', "host:'lead'"], [4, '主辦', "host:'lead'"], [8, '主辦', "host:'lead'"], [4, '選手', 'host:null'], [8, '選手', 'host:null'], [8, '路人', 'host:null,me:null']])
+        await look(`${k}人${who}`, `ME={tester:${who === '主辦'},sched:true};mk({inMin:600,teamsN:4,c:{mode:'solo',max_teams:4,${c}}});CUPS[0].squads=[];CUPS[0].teams=[0,1,2,3].map(t=>({t,names:${JSON.stringify(NAMES)}.slice(0,${k}).map((name,i)=>({name:t?name+t:name,checked:i%2===0,me:!t&&!i&&!!CUPS[0].me}))}));await openC();q('[data-ros]')?.click();await tick();q('.ct[data-team="0"]').click()`, 1);
+      await look('打到一半的隊', `ME={tester:true,sched:true};mk({done:4,play:1,c:{status:'playing'}});await openC();q('.cg-list,.ct');q('[data-side="teams"]').click();await tick();q('.ct').click()`);
+      await look('四隊', `q('[data-ros]')?.click()`); await look('時間表', `mk({teamsN:16,done:5,play:2,c:{status:'playing'}});await openC();q('[data-side="games"]').click()`); await look('一場', `q('[data-game]').click()`); await look('主辦面板', `q('[data-side="games"]').click();await tick();q('[data-side="run"]').click()`);
+      await look('規則', `mk({inMin:600,c:{about:'${'比賽當天請提早十五分鐘進來，遲到就由電腦代打。'.repeat(4)}'}});await openC();q('[data-side="rules"]').click()`); await look('積分表', `mk({teamsN:16,done:6,c:{status:'playing',format:'gko'}});await openC()`); await look('循環賽', `mk({teamsN:6,done:6,c:{status:'playing',format:'rr'}});await openC()`);
+      await look('等候室', `mk({done:4,inMin:-45,c:{status:'playing',notice:'決賽改到明天晚上'}});for(const x of CUPS[0].teams)x.names=${JSON.stringify(NAMES)}.map((name,i)=>({name:name+x.t,checked:true,me:!x.t&&!i}));await openC();op('wait')`); await ev(`op('leave-wait');return 1`);
+      await look('觀眾席', `mk({teamsN:16,play:8,done:0,c:{status:'playing',me:null}});await openC();op('watch')`); await ev(`op('leave-wait');return 1`);
+      await look('清單', `mk({inMin:600});for(let i=2;i<9;i++)CUPS.push({...CUPS[0],id:i,name:'第'+i+'盃'});q('.cup-back').click();VBCup.open()`);
+    }
+    assert.deepEqual(fails, [], '有字或按鈕被切到'); ok('七種視窗大小：沒有切到的名字，整隊 8 人一頁看完');
     assert.deepEqual(errs, [], '網頁沒有錯誤'); code = 0; console.log('PASS 盃賽彈性安排畫面');
   } catch (e) { console.error(e); } finally { kill(ch); web.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 還在寫 */ } process.exit(code); }
 })();
