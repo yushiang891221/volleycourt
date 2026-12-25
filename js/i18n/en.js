@@ -2742,6 +2742,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "再按一次：缺人電腦補，開打":"Press again: fill with AI and start",
 "不夠的隊棄權":"Short teams forfeit",
 "再按一次：不夠的隊棄權，開打":"Press again: short teams forfeit, start",
+"再按一次：報到延長 10 分鐘":"Press again: extend check-in by 10 min",
 "報到延長 10 分鐘":"10 more minutes to check in",
 "抽好籤了":"Draw done",
 "{}還沒有人進場":"No one from {0} is here",

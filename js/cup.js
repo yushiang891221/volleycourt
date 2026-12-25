@@ -703,7 +703,7 @@ function askButtons(c) {
   if (!runner(c) || !asking(c)) return [];
   const all = [...teamsOf(c).values()], some = all.filter((l) => l.some((x) => x.checked)).length, full = all.filter((l) => l.length).length - shortTeams(c).length;
   return [...(some >= 2 ? [['draw1', armed === 'draw1' ? '再按一次：缺人電腦補，開打' : '缺人電腦補，開打', 1]] : []), ...(full >= 2 ? [['draw0', armed === 'draw0' ? '再按一次：不夠的隊棄權，開打' : '不夠的隊棄權', 2]] : []),
-    ...(late ? [['delay', '報到延長 10 分鐘', 2]] : [])];
+    ...(late ? [['delay', armed === 'delay' ? '再按一次：報到延長 10 分鐘' : '報到延長 10 分鐘', 2]] : [])];
 }
 function barButtons(c) {
   const n = now(), me = c.me, out = [];
@@ -1162,7 +1162,7 @@ function cupRun(id, op, x = {}) {
   if (!window.VBPartyBridge?.send?.({ k: 'cup-run', id, op, ...x })) return Promise.reject(new Error('大廳還沒連上，等一下再按'));
   return new Promise((ok, no) => { clearTimeout(runWait?.t); runWait = { id, op, ok, no, t: setTimeout(() => { runWait = null; no(new Error('伺服器沒有回應，等一下再按')); }, 12e3) }; });
 }
-const SURE = ['draw1', 'draw0', 'start', 'stop', 'now', 'redo', 'win', 'tout', 'putout', 'drop'], RUN = [...SURE, 'hold', 'resume', 'notice', 'plansave', 'put', 'delay'];
+const SURE = ['delay', 'draw1', 'draw0', 'start', 'stop', 'now', 'redo', 'win', 'tout', 'putout', 'drop'], RUN = [...SURE, 'hold', 'resume', 'notice', 'plansave', 'put'];
 async function runAct(op, el) {
   const c = cur; if (!c || busy) return;
   const key = op + (el.dataset.g != null ? ` data-g="${el.dataset.g}"` : '') + (el.dataset.t != null ? ` data-t="${el.dataset.t}"` : '');
