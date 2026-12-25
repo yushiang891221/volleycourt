@@ -515,7 +515,7 @@ async function vbWarmMatch(ids) {
   if (!REAL_ON || VM.on) return;
   vbWarmHeads();
   const todo = ids.map(([id, team, code]) => [id, team, code || aiLook(id)]).filter(([id, team, code]) => WARM.pool.get(id)?.key !== code + '|' + team); if (!todo.length) return;
-  if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
+  if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; g.updateMatrixWorld = () => {}; scene.add(g); }   // 藏著的人不算位置（09-replay.js rpPoolPut 同樣做法）
   const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
   for (const [id, team, code] of todo) WARM.pool.set(id, { key: code + '|' + team, av: null });
   for (const [id, team, code] of todo) {

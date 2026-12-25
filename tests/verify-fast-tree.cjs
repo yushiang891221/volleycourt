@@ -19,9 +19,9 @@ const root = path.resolve(__dirname, '..'), U = (f) => pathToFileURL(f).href;
       for (let i = 0; i < 70; i++) { const o = i % 9 === 0 ? new T.SkinnedMesh(new T.BufferGeometry(), new T.MeshBasicMaterial()) : i % 5 === 0 ? new T.Mesh() : i === 41 ? new T.PerspectiveCamera() : i % 3 ? new T.Bone() : new T.Group(); o.position.set(r(), r(), r()); o.quaternion.set(r(), r(), r(), r()).normalize(); L[ri2(L.length, r)].add(o); L.push(o); }
       const src = L[12], half = L[20]; half.updateMatrix = function () { this.quaternion.copy(src.quaternion); T.Object3D.prototype.updateMatrix.call(this); };
       L[25].matrixAutoUpdate = false; const bones = L.filter((o) => o.isBone); for (const o of L) if (o.isSkinnedMesh) o.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4());
-      if (fast) { fastTree(rt); fastTree(g); } return { sc, g, rt, L, out: [] };
+      for (const i of [15, 23, 31, 44]) L[i]._treeLate = true; if (fast) { fastTree(rt); fastTree(g); } return { sc, g, rt, L, out: [] };
     };
-    const ri2 = (n, r) => Math.floor(r() * n), A = make(false), B = make(true), W = [A, B]; let checks = 0;
+    const ri2 = (n, r) => Math.floor(r() * n), A = make(false), B = make(true), W = [A, B]; let checks = 0, lite = 0, part = 0;
     const same = (step) => { for (let i = 0; i < A.L.length; i++) { const a = A.L[i], b = B.L[i]; for (const k of ['matrixWorld', 'matrix', 'bindMatrixInverse', 'matrixWorldInverse']) if (a[k]) for (let e = 0; e < 16; e++) if (a[k].elements[e] !== b[k].elements[e]) assert.fail(`第 ${step} 步 零件 ${i} ${k}[${e}] 內建 ${a[k].elements[e]} 新的 ${b[k].elements[e]}`); checks++; } };
     const inTree = (o, w) => { for (; o; o = o.parent) if (o === w.g) return true; return false; };
     for (let step = 0; step < 12000; step++) {
@@ -32,9 +32,11 @@ const root = path.resolve(__dirname, '..'), U = (f) => pathToFileURL(f).href;
         else if (op === 6) o.updateMatrixWorld(true); else if (op === 7) o.updateWorldMatrix(false, false); else if (op === 8 && v[0] < 0.3) o.scale.setScalar(0.5 + v[1]);
         else if (op === 9 && v[0] < 0.2) { const p = w.L[j]; let bad = false; for (let x = p; x; x = x.parent) if (x === o) bad = true; if (!bad && i !== 12 && i !== 20) p.add(o); }   // 換到別的地方掛
         else if (op === 10 && v[0] < 0.1) { const m = new T.Object3D(); m.position.set(v[1], v[2], v[3]); o.add(m); w.L.push(m); } else if (op === 11) o.matrixWorld.elements[12] += 1; else if (op === 12 && w.L[25].matrixAutoUpdate === false) w.L[25].matrix.elements[13] = v[0]; }
+      // 12-25 擺姿勢途中只算主要的（treeLite）：主要零件當下就要跟內建一樣；沒算到的（手指、末端網格）下一次整個算時要補上（由下面的 same 檢查；網格不比，末端網格剛掛上東西要等整個算才會發現）；網格不比，末端網格剛掛上東西時要等整個算才會發現
+      if (ri(2) === 0) { const k = ri(2), a = k ? A.rt : A.g, b = k ? B.rt : B.g; a.updateMatrixWorld(true); b.treeLite(); lite++; a.traverse((x) => { let late = false, own = false; for (let y = x; y && y !== a; y = y.parent) { if (y._treeLate) late = true; if (y === A.rt) own = true; } if (late || own || x.isCamera) return; for (let y = x; y && y !== a; y = y.parent) if (y.isCamera || y.isMesh) return; const z = B.L[A.L.indexOf(x)]; for (let e = 0; e < 16; e++) if (x.matrixWorld.elements[e] !== z.matrixWorld.elements[e]) assert.fail(`第 ${step} 步 只算主要的：零件 ${A.L.indexOf(x)} 不一樣`); part++; }); }
       if (ri(3) === 0) { const k = ri(3); for (const w of W) (k === 0 ? w.sc : k === 1 ? w.g : w.rt).updateMatrixWorld(true); if (k < 2) same(step); }
     }
-    for (const w of W) w.sc.updateMatrixWorld(); same('最後'); assert(inTree(B.L[30], B)); console.log(`PASS 只算有變的，結果跟內建逐位元一樣（比了 ${checks} 個零件）`);
+    for (const w of W) w.sc.updateMatrixWorld(); same('最後'); assert(inTree(B.L[30], B)); console.log(`PASS 只算有變的，結果跟內建逐位元一樣（比了 ${checks} 個零件）`); assert(lite > 4000 && part > 40000, `只算主要的比太少 ${lite} ${part}`); console.log(`PASS 擺姿勢途中只算主要的 ${lite} 次，當下的主要零件和之後補算的全部零件都一樣`);
     let n = 0; const M = T.Matrix4.prototype, mm = M.multiplyMatrices; M.multiplyMatrices = function (a, b) { n++; return mm.call(this, a, b); }; const C = make(false), D = make(true); C.g.updateMatrixWorld(true); D.g.updateMatrixWorld(true); n = 0; C.g.updateMatrixWorld(true); const na = n; n = 0; D.g.updateMatrixWorld(true); const nb = n; M.multiplyMatrices = mm;
     assert(nb < na / 6, `沒動的時候內建乘 ${na} 次、新的 ${nb} 次`); console.log(`PASS 沒動的時候：內建乘 ${na} 次，新的 ${nb} 次`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
