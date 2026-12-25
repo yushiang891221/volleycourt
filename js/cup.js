@@ -512,7 +512,29 @@ const CUP_OPEN = true;
 // 12-21 這場能不能用主辦工具（主辦、或測試員）；看過的記在 sessionStorage，比賽頁才畫「不等了，直接開打」（src/gym/game/07-z-cup-go.js，伺服器會再查一次）
 // 12-25 使用者「不想要會捲動到頁面」：一場的頁面＝一個畫面。.cd.cd 只是讓優先順序贏過上面舊的手機規則
 const FIT_CSS = `
-html body dialog#cup-panel:is([data-view="cup"], [data-view="list"]) .cup-in { overflow:hidden !important; }
+html body dialog#cup-panel:is([data-view="cup"], [data-view="list"], [data-view="wait"]) .cup-in { overflow:hidden !important; }
+/* 等候室：上面一排（身分、倒數、離開），下面兩隊名單各兩欄＋右邊隊伍聊天，一個畫面放完 */
+#cup-panel .wr.wr { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; padding:0; } #cup-panel .wr.wr > * { flex:none; margin:0; }
+#cup-panel .wr.wr .wr-top { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:14px; } #cup-panel .wr.wr .wr-l { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; } #cup-panel .wr.wr .wr-eye { white-space:nowrap; }
+#cup-panel .wr.wr .wr-clock { gap:0; } #cup-panel .wr.wr .wr-clock b { font-size:clamp(40px, 7vh, 72px); line-height:1.05; } #cup-panel .wr.wr .wr-clock span { font-size:14px; }
+#cup-panel .wr.wr .wr-foot { justify-content:flex-end; margin:0; } #cup-panel .wr.wr .wr-foot button { white-space:nowrap; }
+#cup-panel .wr.wr > .wr-body { flex:1 1 0; display:flex; gap:20px; min-height:0; } #cup-panel .wr.wr .wr-vs { flex:1 1 0; grid-template-rows:minmax(0, 1fr); gap:16px; min-width:0; min-height:0; max-width:none; margin:0; }
+#cup-panel .wr.wr .wr-team { display:flex; flex-direction:column; min-width:0; min-height:0; padding:14px 14px 10px; } #cup-panel .wr.wr .wr-team h4 { flex:none; margin:0 0 8px; font-size:20px; white-space:nowrap; }
+#cup-panel .wr.wr .wr-team ol { flex:1 1 0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(4, minmax(0, 46px)); gap:6px; min-height:0; } #cup-panel .wr.wr .wr-team li { min-width:0; min-height:0; margin:0; padding:0 10px; font-size:15px; line-height:1.2; } #cup-panel .wr.wr .wr-team li > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #cup-panel .wr.wr .wr-team li em { flex:none; }
+#cup-panel .wr.wr .wr-live { flex:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); align-content:center; } #cup-panel .wr.wr .wr-games { flex:1; align-content:center; }
+#cup-panel .wr.wr .wr-chat { flex:0 0 290px; box-sizing:border-box; width:auto; min-height:0; margin:0; } #cup-panel .wr.wr .wr-chat ol { flex:1 1 0; height:auto; min-height:0; }
+.m-touch #cup-panel .wr.wr { gap:5px; } .m-touch #cup-panel .wr.wr .wr-l { flex-direction:column; align-items:flex-start; gap:3px; } .m-touch #cup-panel .wr.wr .wr-clock b { font-size:28px; } .m-touch #cup-panel .wr.wr .wr-clock :is(small, span) { font-size:11px; line-height:1.25; } .m-touch #cup-panel .wr.wr .cup-notice { padding:2px 10px; font-size:11.5px; }
+.m-touch #cup-panel .wr.wr > .wr-body { gap:8px; } .m-touch #cup-panel .wr.wr .wr-vs { gap:6px; } .m-touch #cup-panel .wr.wr .wr-mid b { font-size:20px; } .m-touch #cup-panel .wr.wr .wr-mid small { font-size:10px; letter-spacing:0; } .m-touch #cup-panel .wr.wr .wr-team { padding:6px 6px 4px; } .m-touch #cup-panel .wr.wr .wr-team h4 { margin:0 0 3px; font-size:13px; }
+.m-touch #cup-panel .wr.wr .wr-team ol { grid-template-rows:repeat(4, minmax(0, 28px)); gap:2px 3px; } .m-touch #cup-panel .wr.wr .wr-team li { padding:0 5px; font-size:11px; } .m-touch #cup-panel .wr.wr .wr-team li em { display:none; } .m-touch #cup-panel .wr.wr .wr-chat { flex-basis:180px; gap:3px; padding:4px 6px; } .m-touch #cup-panel .wr.wr .wr-chat h5 { font-size:12px; } .m-touch #cup-panel .wr.wr .wr-chat h5 small { display:none; } .m-touch #cup-panel .wr.wr .wr-chat :is(input, button) { min-height:28px; height:28px; padding:0 8px !important; font-size:12px !important; }
+.m-touch #cup-panel .wr.wr .wr-live { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; } .m-touch #cup-panel .wr.wr .wr-live button { min-height:32px; padding:2px 8px !important; font-size:12px !important; }
+#cup-panel .wr.wr::before { inset:0; } #cup-panel .wr.wr .wr-team li .sub { flex:none; margin-left:0; margin-right:auto; }
+/* 辦比賽、編輯：用滿整個寬度，分頁、預估時間、發起鈕同一排，每一頁兩三排放完 */
+#cup-panel .cup-form.cup-form { display:grid; grid-template:"t e b" auto "m m m" auto "p p p" auto / 360px minmax(0, 1fr) auto; gap:12px 20px; align-content:start; align-items:center; width:100%; max-width:none; margin:0; }
+#cup-panel .cup-form.cup-form > .cs-tabs { grid-area:t; } #cup-panel .cup-form.cup-form > .cx-est { grid-area:e; min-height:0; gap:2px 16px; } #cup-panel .cup-form.cup-form > .cup-msg { grid-area:m; margin:0; } #cup-panel .cup-form.cup-form > .b1 { grid-area:b; min-height:42px; padding:4px 30px; white-space:nowrap; }
+#cup-panel .cup-form.cup-form > .cf-p { grid-area:p; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:12px 14px; align-items:start; } #cup-panel .cup-form.cup-form .cf-p label { min-width:0; } #cup-panel .cup-form.cup-form .cup-about { grid-column:span 2; } #cup-panel .cup-form.cup-form .cup-about textarea { box-sizing:border-box; width:100%; height:42px; padding:9px 12px; resize:none; }
+#cup-panel .cup-form.cup-form .cup-tro { order:1; grid-column:1 / 3; grid-row:span 3; margin:0; } #cup-panel .cup-form.cup-form .cf-p > p.w2 { order:2; grid-column:3 / -1; margin:0; } #cup-panel .cup-form.cup-form .cx-days { grid-column:1 / -1; } #cup-panel .cup-form.cup-form .cx-daygrid { grid-template-columns:repeat(5, minmax(0, 1fr)); }
+.m-touch #cup-panel .cup-form.cup-form { grid-template-columns:240px minmax(0, 1fr) auto; gap:3px 10px; } .m-touch #cup-panel .cup-form.cup-form > .cs-tabs { margin:0; } .m-touch #cup-panel .cup-form.cup-form > .cf-p { gap:5px 8px; } .m-touch #cup-panel .cup-form.cup-form > .cx-est { gap:0 10px; font-size:11px; line-height:1.3; } .m-touch #cup-panel .cup-form.cup-form > .b1 { min-height:30px; padding:3px 14px !important; font-size:12.5px !important; } .m-touch #cup-panel .cup-form.cup-form .cup-about textarea { height:30px; padding:5px 8px; }
+.m-touch #cup-panel .cup-form.cup-form .cup-note { font-size:11px; line-height:1.35; } .m-touch #cup-panel .cup-form.cup-form .cup-about > span { display:inline; } .m-touch #cup-panel .cup-form.cup-form .cx-days legend { padding:0; line-height:1.2; } .m-touch #cup-panel .cup-form.cup-form .cf-p label { gap:1px; line-height:1.25; } .m-touch #cup-panel .cup-form.cup-form .cx-daygrid { gap:5px 6px; } .m-touch #cup-panel .cup-form.cup-form .cx-daygrid input { padding:0 4px !important; }
 #cup-panel .cup-in [hidden] { display:none !important; }
 #cup-panel .cd.cd { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; }
 #cup-panel .cd.cd > * { flex:none; margin:0; }
@@ -750,7 +772,7 @@ function waitHtml(c) {
     const names = T.get(tm) || [], inN = names.filter((x) => ready.has(x.name) || x.fake).length;
     const rr = roles(c, names);
     return `<div class="wr-team${c.me?.team === tm && P ? ' me' : ''}" style="--tc:${tc(tm)}"><h4><i></i>${TN(c, tm)}<small>就位 ${inN}/${names.length}</small></h4>`
-      + `<ol>${names.map((x, k) => { const on = ready.has(x.name) || x.fake; return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}${rr[k] === 'sub' ? '<small class="sub">替補</small>' : ''}</span>${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
+      + `<ol>${names.map((x, k) => { const on = ready.has(x.name) || x.fake; return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${rr[k] === 'sub' ? '<small class="sub">替補</small>' : ''}${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
   };
   // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
   const liveList = !P && br ? allMatches(br).filter((x) => x.m.st === 'play' && x.m.room) : [];
@@ -759,15 +781,14 @@ function waitHtml(c) {
   const sub = hd ? (FX.holdText(br, n).replace(/^賽程暫停・?/, '') || '等主辦繼續') : c.status === 'playing' ? (P ? (myPlaying(c) ? (myBench(c) ? '你是替補：按下面的鍵進觀眾席看隊友打' : '你這場開打了，馬上帶你進場') : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
   const mx = br && pair ? (P && c.me ? nextOf(br, c.me.team) : allMatches(br).find((x) => x.m.a === pair[0] && x.m.b === pair[1])) : null;
   const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${mx ? `<small>${matchLabel(br, mx.r, mx.i)}</small>` : ''}</div>${col(pair[1])}</div>`
-    : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '?'} 對 ${m.b >= 0 ? TN(c, m.b) : '?'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
+    : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '等上一輪'} 對 ${m.b >= 0 ? TN(c, m.b) : '等上一輪'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
   return `<div class="wr${P ? ' p' : ' w'}">
-    <div class="wr-top"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
-    ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
+    <div class="wr-top"><div class="wr-l"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
     <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${tgt}"><small>${label}</small><b>${hd ? '暫停中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
-    ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : ''}
-    ${vs}
-    ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}
-    <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
+    <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>
+    ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
+    <div class="wr-body">${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : vs}
+    ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}</div></div>`;
 }
 // 觀眾進場：比賽頁網址帶 watch=1（js 端 07-net.js 照觀眾進房、坐觀眾席）
 function goWatch(room) { if (wait) watchRoom(wait.id, room); }
@@ -1003,7 +1024,7 @@ function hostHtml(e, keep) {
     <div class="cf-p" data-p="base"${formTab === 'base' ? '' : ' hidden'}>${top}
     <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃" value="${src ? esc(src.name) : ''}"></label>
     <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${e ? localDt(t(e, 'starts_at')) : nextEight()}"></label>
-    <label class="w4 cup-about"><span>比賽說明</span><textarea name="about" maxlength="200" rows="2" placeholder="比賽說明（選填），例：慶祝球隊成立一週年，新手也歡迎一起來打">${src ? esc(src.about || '') : ''}</textarea></label>
+    <label class="w4 cup-about"><span>比賽說明</span><textarea name="about" maxlength="200" rows="2" placeholder="可留空">${src ? esc(src.about || '') : ''}</textarea></label>
     <label>每局<select name="score_to">${opts([[25, 25], [21, 21], [15, 15]], src?.score_to ?? 25)}</select></label>
     <label>局數<select name="best_of">${opts([[3, '三局兩勝'], [1, '一局'], [5, '五局三勝']], src?.best_of ?? 3)}</select></label>
     <label>最多幾隊<input name="max_teams" type="number" min="2" max="16" step="1" required value="${src?.max_teams ?? 8}"></label>

@@ -128,6 +128,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
         assert.ok(m[0] <= 1 && m[1] === 'hidden' && m[2] === 0, `${phone ? '手機' : '電腦'} ${nm} 一個畫面放不下：${m}`);
       }
     }
+    // 12-25「電腦版的盃賽也不想要太多捲動」：辦比賽三頁、選手等候室、觀眾席也一個畫面，按鈕都看得到
+    for (const phone of [true, false]) {
+      await page(phone); const fit = async (nm) => { const m = await ev(`const b=q('.cup-in'),B=b.getBoundingClientRect();return [b.scrollHeight-b.clientHeight,[...b.querySelectorAll('button,input,select,textarea,.wr-team li')].filter(x=>{const r=x.getBoundingClientRect();return r.width&&(r.bottom>B.bottom+1||r.right>B.right+1);}).length]`); await shot(`fit-${phone ? 'p' : 'd'}-${nm}`); assert.deepEqual([Math.max(0, m[0] - 1), m[1]], [0, 0], `${phone ? '手機' : '電腦'} ${nm} 一個畫面放不下：${m}`); };
+      await ev(`CUPS=[];VBCup.open();await tick();q('[data-go="host"]').click();await tick(150);return 1`); await fit('form1');
+      await ev(`setv('max_teams','16');q('[data-ft="plan"]').click();setv('format','gko');return 1`); await fit('form2'); await ev(`q('[data-ft="join"]').click();return 1`); await fit('form3');
+      await ev(`mk({done:4,inMin:-45,c:{status:'playing',rest_min:10,notice:'決賽改到明天晚上',me:{team:0,checked:true}}});await openC();op('wait');await tick();return 1`); await fit('wait'); await ev(`op('leave-wait');return 1`);
+      await ev(`mk({teamsN:16,done:0,play:8,c:{status:'playing',me:null}});await openC();op('watch');await tick();return 1`); await fit('watch'); await ev(`op('leave-wait');return 1`);
+    }
     await page(true); await ev(`mk({teamsN:16,done:4,c:{status:'playing',format:'gko'}});await openC();q('[data-side="games"]').click();await tick();return 1`);
     const p1 = await ev(`return tx('.cg-list')`); await ev(`q('.cup-pg button:last-child').click();return 1`); assert.notEqual(await ev(`return tx('.cg-list')`), p1, '翻頁換下一批'); await ev(`CUPS[0].ver++;q('[data-side="games"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-pg')`), /2／/, '重畫停在原本那一頁');
     ok('一場的頁面不用捲，時間表可以翻頁');
