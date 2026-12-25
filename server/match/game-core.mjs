@@ -3268,6 +3268,7 @@ export function createGameCore(S = {}) {
     if (msg || pt) NET.vmPend = { msg: msg || undefined, pt: pt || undefined };
     if (force) NET.forceSt = true;
   }
+  function vmSideAt(id, lx) { const t = vmTeamOf(id); if (t >= 0 && Number.isFinite(lx) && lx) VM.sg = (t === 0 ? 1 : -1) * Math.sign(lx); }
   function vmOnNet(d, from) {
     if (netRanked() && ['start', 'end', 'result'].includes(d.e) && from !== 'srv') return;
     // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
@@ -3340,11 +3341,12 @@ export function createGameCore(S = {}) {
       /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
       if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
       VM.srvGot = d.seq; VM.srvSide = d.s;   /* 沒球自己拿（vmNoBallWatch）用：有沒有收到過這一球的通知 */
+      vmSideAt(NET.me, d.s);
       vmPrepServe(d.s);
       if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
     }
     else if (d.e === 'whistle') vmWhistle();
-    else if (d.e === 'form') vm6GoHome(d.spots && d.spots[NET.me]);
+    else if (d.e === 'form') { const sp = d.spots && d.spots[NET.me]; if (sp) vmSideAt(NET.me, sp[0]); vm6GoHome(sp); }
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
     else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
     else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);
