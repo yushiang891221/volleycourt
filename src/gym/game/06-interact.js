@@ -399,7 +399,7 @@ function ballPullOff(m) { const p = m.userData.pd; if (p) { const e = m.matrixWo
 function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */, q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
+  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(e[12], e[13], e[14]) : 0), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
   (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
   if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
@@ -1386,7 +1386,7 @@ function vmExtSync(x) {
 const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
 // 沙灘、連線時別人負責的球：照回報的落點直接陷進沙裡停住（木地板是照回報的速度彈起來）
 //   hit＝往下的速度、d＝水平速度 [x, z]（落地那一刻的；越重插越深，噴沙和沙堆也照這個）
-function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0, BALL_OPEN.wet ? 0.3 : 1); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
+function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
 const BALL_HOOKS = {
   floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
     if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -1430,7 +1430,7 @@ function updateBalls(dt) {
     const flightDt = dt + catchup;
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
     BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
-    BALL_WORLD.sand = BALL_OPEN.wet ? 0.3 : BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
+    BALL_WORLD.wet = BALL_OPEN.wet; BALL_WORLD.sand = BALL_OPEN.sand && !BALL_OPEN.wet;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
     BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
     for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
     if (b.err) netSmoothBall(b, dt, netCourts);

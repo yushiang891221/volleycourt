@@ -1,7 +1,7 @@
 // 自動產生（node tools/build-headless.cjs）：不要直接改，改 src/gym/game 再重新產生。
 // 沒有畫面的比賽核心（B4）：遊戲本來的比賽程式，畫面／音效／提示換成空殼。每呼叫一次 createGameCore 就是一間獨立的比賽。
 import * as THREE from 'three';
-import { ballSubstep, ballSubsteps, sandSink, sandDepth } from '../../engine/ball.js';
+import { ballSubstep, ballSubsteps, sandSink, sandDepth, wetBounce, wetImpact } from '../../engine/ball.js';
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from '../../engine/rules.js';
 import { createAi } from '../../engine/ai.js';
 import fs from 'node:fs';
@@ -293,6 +293,12 @@ export function createGameCore(S = {}) {
     const X = ARENA_X, Z = ARENA_Z, c = ARENA_R, P = [[-X + c, -Z], [X - c, -Z], [X, -Z + c], [X, Z - c], [X - c, Z], [-X + c, Z], [-X, Z - c], [-X, -Z + c]];
     return P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
   })();
+  const PADDY_WY = 0.27, PADDY_OX = 17.2, PADDY_OZ = 12.2, PADDY_BANK = 0.36;
+  function paddyBallUp(x, y, z) {
+    const u = 1 - clamp((y - BALL_R) / 0.8, 0, 1); if (!u) return 0;
+    const bank = clamp((Math.max(x - PADDY_OX, z - PADDY_OZ) + 0.1) / 0.5, 0, 1), top = (PADDY_WY - 0.03) * (1 - bank) + PADDY_BANK * bank;
+    return top * Math.pow(u, 1.5) + (u > 0.99 && !bank ? Math.sin(performance.now() * 0.0045 + x * 3) * 0.008 : 0);
+  }
   const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
   const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);
   const BALL_OPEN = { on: false, sand: false, wet: false };
@@ -402,7 +408,7 @@ export function createGameCore(S = {}) {
   function ballLiftBefore(_r, _s, cam) {
     ballPullOn(this);
     const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-    const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */, q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
+    const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(e[12], e[13], e[14]) : 0), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
     (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
     if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
     if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
@@ -699,7 +705,7 @@ export function createGameCore(S = {}) {
     if (VM.ext && !was) vmExtSay(VM.ext);
   }
   const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
-  function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0, BALL_OPEN.wet ? 0.3 : 1); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
+  function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
   const BALL_HOOKS = {
     floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
       if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -743,7 +749,7 @@ export function createGameCore(S = {}) {
       const flightDt = dt + catchup;
       const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
       BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
-      BALL_WORLD.sand = BALL_OPEN.wet ? 0.3 : BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
+      BALL_WORLD.wet = BALL_OPEN.wet; BALL_WORLD.sand = BALL_OPEN.sand && !BALL_OPEN.wet;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
       BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
       for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
       if (b.err) netSmoothBall(b, dt, netCourts);
@@ -1648,7 +1654,7 @@ export function createGameCore(S = {}) {
     const age = VM.netPaused ? 0 : clamp((prediction ? now - prediction.at : now + (w.offset || 0) - frame.at) / 1000, 0, .35);
     const flight = VBMatchSync.sample(ball, age * VB.ts, BALL_R, age);
     b.m.position.set(...flight.p); b.v.set(...flight.v); if (b.float && ball.f) b.float.t = ball.f[0] + age * VB.ts;   /* 飄球飄到哪一拍：落點圈要用 */
-    if (BALL_OPEN.sand) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
+    if (BALL_OPEN.sand && !BALL_OPEN.wet) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
       if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
       if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
       if (ball.floor || b.m.position.y <= BALL_R + 1e-5) {
@@ -1676,14 +1682,14 @@ export function createGameCore(S = {}) {
         /* 12-12 使用者：「球落地都會頓一下」（四個真人，伺服器裁判幾乎每球都等 0.6 秒）→ 不再把球釘在落點不動：
            照伺服器那顆球的彈跳往前走，但高度只畫 35%（落地後低低彈、滾），救球被收下時一樣是從地板附近撈起來；落地白圈、壓扁在落地當下就放 */
         const P = b.m.position; P.y = BALL_R + Math.max(0, P.y - BALL_R) * 0.35; b.v.set(0, 0, 0); b.acc = null; b.float = null; b.wireVisualError = null;
-        if (b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), Math.abs(ball.v[1]) / 0.62); }
+        if (b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), (BALL_OPEN.wet ? wetImpact(Math.abs(ball.v[1])) : Math.abs(ball.v[1]) / 0.62)); }
         b.floorHeld = P.clone(); return;
       }
     }
     if (ball.floor && !prediction) {   /* 落地後：直接用房主回報的位置和速度（已經彈起來了），交給本機物理接著彈跳滾動，不再釘在落點 */
       b.m.position.set(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2]); b.v.set(...ball.v); b.acc = null; b.float = null;
       const fk = ball.floor.join(',');   /* 主機會重送同一個落地：同一個落地只放一次落地效果（以前每收到一次就再閃一次） */
-      if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, ball.floor.length >= 2 ? new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]) : b.m.position, Math.abs(b.v.y) / 0.62); }   /* 落地效果放在真正的落點（ball.floor＝[x, z]）：收到時球已經彈起來往前跑了，以前用現在位置＝波紋偏掉（2026-12-11 使用者：波紋位置錯） */ b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
+      if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, ball.floor.length >= 2 ? new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]) : b.m.position, (BALL_OPEN.wet ? wetImpact(Math.abs(b.v.y)) : Math.abs(b.v.y) / 0.62)); }   /* 落地效果放在真正的落點（ball.floor＝[x, z]）：收到時球已經彈起來往前跑了，以前用現在位置＝波紋偏掉（2026-12-11 使用者：波紋位置錯） */ b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
       if (b.floorHeld) {   /* 12-12 剛結束低彈：從畫面上的位置短短滑到真正位置（0.08 秒內淡掉），不瞬移 */
         const e = b.floorHeld.clone().sub(b.m.position); b.floorHeld = null;
         if (e.length() < 4) b.floorEase = { e, t0: performance.now() };
@@ -1823,7 +1829,7 @@ export function createGameCore(S = {}) {
       if (d.n && sameOwner) { const [q2, w2] = at(0.05 * VB.ts); cur.copy(q2); b.v.copy(w2); b.err = null; b.floorHit = null; }   // 碰網：照負責的人那邊的結果直接對齊（不會在你這邊過網、他那邊掛網）
       if (d.g && sameOwner && Array.isArray(d.g) && d.g.length === 2 && d.g.every(Number.isFinite)) {
         const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
-        if (BALL_OPEN.sand) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
+        if (BALL_OPEN.sand && !BALL_OPEN.wet) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
       }
       if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; b.hh = Number.isFinite(d.hh) ? d.hh : null; vmOnTouch(b, d.by, d.w); }
       for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }
@@ -2336,8 +2342,8 @@ export function createGameCore(S = {}) {
   function sqFromMotion(...a) { return S.sqFromMotion ? S.sqFromMotion(...a) : undefined; }
   function ballWaitFloor(b) {
     if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-      if (BALL_OPEN.sand) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
-      else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
+      if (BALL_OPEN.sand && !BALL_OPEN.wet) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
+      else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; if (BALL_OPEN.wet) b.v.set(v0.x * 0.25, wetBounce(-v0.y), v0.z * 0.25); else b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
       b.waitFloor = null; return false;
     }
     return true;

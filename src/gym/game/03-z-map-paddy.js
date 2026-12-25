@@ -1,15 +1,15 @@
 // ---------------------------------------------------------------- 水田（2026-12-24 使用者：「像可能都有那種水田…大家在泥巴裡面去打排球」「旁邊可以做像二林水田盃的場景」
 //   「不會穿鞋子在這裡打，腳本來就會陷在水裡面，然後跑起來會有泥水潑起來」「不要水田那個旗子」）
-// 跟沙灘同一套（03-z-map-scene.js）：球館資料照舊，只藏起來換景；沒有牆、沒有屋頂；球落地停在泥水裡不彈（BALL_OPEN.sand＋wet）
-// 腳陷在水裡：人、球、網子的高度都不動（碰球、跳的高度跟別的場地一樣），是把水面畫高 11 公分蓋過腳踝。
-//   水面最後才畫、不寫深度：蓋得住腳，但地上的圈圈、噴漆、影子（離地 1～3 公分）照樣看得到，不用一個一個抬高
+// 跟沙灘同一套（03-z-map-scene.js）：球館資料照舊，只藏起來換景；沒有牆、沒有屋頂；球落地浮在水面上輕輕彈（BALL_OPEN.wet，engine/ball.js）
+// 腳陷在水裡：人、球、網子的高度都不動（碰球、跳的高度跟別的場地一樣），是把水面畫高 27 公分蓋到小腿（12-25 使用者「水面不夠高…腳其實是到小腿都插在水裡面的」）。
+//   水面最後才畫、不寫深度：蓋得住腳，但地上的圈圈、噴漆、影子照樣看得到；畫的時候一起抬到水面（paddyFloorUp），不然會跟人差半公尺；球快落地時也跟著抬（paddyBallUp），落點、判定都不變
 // 配置：兩邊是田埂（世界 +x 端線後、+z 邊線外）站觀眾，另外兩邊是稻子；東西照球場局部座標寫，整組轉 180 度
 // 手機（MAP_LITE）：天空小一半、觀眾六成、稻子稀一點、水上沒有一圈圈的波、水滴少
 const PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 還沒開放：只有測試站、本機的網址 ?map=paddy 有用；開放時跟 js/room-settings.js 的 PADDY_ON 一起改
-const PADDY_WY = 0.11, PADDY_OX = 17.2, PADDY_OZ = 12.2, PADDY_BANK = 0.19;   // 水面高度、泥水半長半寬、田埂高度
+const PADDY_WY = 0.27, PADDY_OX = 17.2, PADDY_OZ = 12.2, PADDY_BANK = 0.36;   // 水面高度、泥水半長半寬、田埂高度
 const PADDY_SUN = new THREE.Vector3(0.455, 0.682, 0.573);   // 跟天空那張圖的太陽同一個方向
-const PADDY = { u: null, sp: null, rf: null, steps: [], t: 0 };
-const paddyImg = (n, set) => { const t = texLoader.load(`assets/img/paddy/${n}${MAP_LITE && n !== 'rice' ? '-s' : ''}.webp`, (x) => { set?.(x); window.wakeRender?.(800); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const PADDY = { u: null, sp: null, rf: null, steps: [], t: 0, me: { up: 0, top: 0 }, hook: null };
+const paddyImg = (n, set) => { const t = texLoader.load(`assets/img/paddy/${n}${MAP_LITE && n !== 'rice' && n !== 'splash' ? '-s' : ''}.webp`, (x) => { set?.(x); window.wakeRender?.(800); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const PADDY_VS = 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
 const PADDY_END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
@@ -30,8 +30,8 @@ function paddyWater(nz) {
     void main(){
       vec3 V = normalize(w - cameraPosition); vec2 p = w.xz;
       vec4 a = texture2D(nz, p * 0.09), b = texture2D(nz, p * 0.31 + 0.37), c = texture2D(nz, p * 0.17 + uT * vec2(0.005, 0.0035)), e = texture2D(nz, p * 0.83 - uT * vec2(0.011, 0.008));
-      float mudN = a.r, mudF = b.g, hump = smoothstep(0.68, 0.86, texture2D(nz, p * 0.13 + 0.61).r), murk = 0.0;
-      vec2 s = (c.ba - 0.5) * 0.045 + (e.ba - 0.5) * 0.022;
+      float mudN = a.r, mudF = b.g, silt = smoothstep(0.55, 0.85, b.r), rim = 1.0 - smoothstep(0.0, 1.6, min(uO.x - abs(p.x), uO.y - abs(p.y))), murk = 0.0;
+      vec2 s = (c.ba - 0.5) * 0.06 + (e.ba - 0.5) * 0.034;
       ${NF ? `for (int i = 0; i < ${NF}; i++) { if (uF[i].w <= 0.0) continue; vec2 d = p - uF[i].xy; float l = length(d), env = exp(-l * l / (uF[i].z * uF[i].z)) * uF[i].w; s += d / max(l, 0.02) * sin(l * 24.0 - uT * 9.0) * env * 0.13; murk = max(murk, env); }` : ''}
       vec3 N = normalize(vec3(s.x, 1.0, s.y)), R = reflect(V, N); R.y = abs(R.y) + 0.004;
       vec3 rc = sk(normalize(R));
@@ -40,9 +40,9 @@ function paddyWater(nz) {
       float who = texture2D(nz, vec2(al * 0.11, 0.3)).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
       vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), texture2D(nz, vec2(al * 0.4, hh * 0.3)).r), smoothstep(0.18, 0.3, hh));
       rc = mix(rc, mix(rice, men, bank), 1.0 - smoothstep(top - 0.1, top + 0.05, hh));
-      float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.13, 0.84, pow(1.0 - c0, 2.1)) * (1.0 - murk * 0.45) * (1.0 - hump * 0.6);
-      rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.62) * vec3(0.98, 0.92, 0.82);
-      vec3 mud = mix(vec3(0.185, 0.143, 0.092), vec3(0.32, 0.262, 0.185), mudN) * (0.72 + 0.56 * mudF); mud = mix(mud, vec3(0.2, 0.165, 0.115) * (0.6 + 0.8 * mudF), hump * 0.8) * (1.0 - murk * 0.28);
+      float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.05, 0.66, pow(1.0 - c0, 3.0)) * (1.0 - murk * 0.4) * (1.0 - silt * 0.22);
+      rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.66) * vec3(0.78, 0.69, 0.56);
+      vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.112, 0.074, 0.038), mudN) * (0.74 + 0.52 * mudF); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
       gl_FragColor = vec4(mix(mud, rc, F), 1.0);${PADDY_END}` }));
   m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
 }
@@ -53,7 +53,7 @@ function paddyLand(nz) {
     void main(){ vec2 p = w.xz, cell = vec2(46.0, 31.0), q = p + cell * 0.5, id = floor(q / cell), f = (fract(q / cell) - 0.5) * cell, e = cell * 0.5 - abs(f); float d = length(p), rd = min(e.x, e.y);
       vec3 a = mix(vec3(0.085, 0.19, 0.022), vec3(0.17, 0.27, 0.035), h2(id + 3.0)); a *= mix(0.55 + 0.6 * texture2D(nz, p * 0.3).g + 0.2 * (0.5 + 0.5 * sin(p.x * 20.0)), 0.95, smoothstep(15.0, 60.0, d)); a *= 0.82 + 0.36 * texture2D(nz, p * 0.02).r;
       a = mix(mix(vec3(0.17, 0.17, 0.06), vec3(0.24, 0.19, 0.1), texture2D(nz, p * 0.12).g), a, smoothstep(0.35, 0.7, rd)); a = mix(a, vec3(0.17, 0.27, 0.105), smoothstep(40.0, 260.0, d) * 0.95); gl_FragColor = vec4(a, 1.0);${PADDY_END}` }));
-  m.position.y = -0.06; m.renderOrder = -21; m.raycast = () => {}; return m;
+  m.position.y = 0.1; m.renderOrder = -21; m.raycast = () => {}; return m;
 }
 // 遠處一圈：矮樹、檳榔樹、農舍、電線桿（一條長圖）
 function paddyRing() {
@@ -69,7 +69,7 @@ function paddyRice() {
   const card = (ax, az, bx, bz, h) => {
     const mx = -(ax + bx) / 2, mz = -(az + bz) / 2; if (PADDY_BARE.some((q) => mx > q[0] && mx < q[1] && mz > q[2] && mz < q[3])) return;
     const k = P.length / 3, u = r(), len = Math.hypot(bx - ax, bz - az) / 2.4, s = 0.82 + r() * 0.3, jx = (r() - 0.5) * 0.1, jz = (r() - 0.5) * 0.1;
-    P.push(ax + jx, -0.05, az + jz, bx + jx, -0.05, bz + jz, bx + jx + 0.05, h, bz + jz + 0.05, ax + jx + 0.05, h, az + jz + 0.05); U.push(u, 0, u + len, 0, u + len, 1, u, 1); for (let i = 0; i < 4; i++) C.push(s, s, s); I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    P.push(ax + jx, 0.12, az + jz, bx + jx, 0.12, bz + jz, bx + jx + 0.05, h + 0.2, bz + jz + 0.05, ax + jx + 0.05, h + 0.2, az + jz + 0.05); U.push(u, 0, u + len, 0, u + len, 1, u, 1); for (let i = 0; i < 4; i++) C.push(s, s, s); I.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
   while (d < far) {
     const X = OX + d, Z = OZ + d, nx = Math.ceil(2 * X / 2.2), nz = Math.ceil(2 * Z / 2.2);
@@ -132,10 +132,10 @@ function paddyScene() {
   { const x = -24.2, z = 10.5, W = '#8A6A44'; for (const s of [-1.4, 1.4]) for (const q of [-0.8, 0.8]) paddyBar(S, [x + q, 0, z + s], [x, 3, z + s], 0.065, W); mapBox(S, 0.12, 0.12, 3.2, W, x, 3, z); for (const s of [-0.4, 0.4]) mapBox(S, 0.02, 2.2, 0.02, '#D8CDB4', x, 1.9, z + s); mapBox(S, 0.3, 0.05, 1, '#A07C50', x, 0.8, z); }
   for (const [x, z] of [[-18.4, 13.2], [-18.7, 13.8], [9.2, -13.9], [9.8, -13.7]]) { mapCyl(S, 0.26, 0.2, 0.42, '#E0672E', x, Y, z, 12); mapCyl(S, 0.24, 0.24, 0.02, '#7D6F5A', x, Y + 0.4, z, 12); }
   // 旁邊那塊田也在比賽
-  { const x = -33.2, w = new THREE.Mesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8C8170', roughness: 0.2, envMapIntensity: 0.9 })); w.position.set(x, 0, -0.8); w.raycast = () => {}; g.add(w);
+  { const x = -33.2, w = new THREE.Mesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8C8170', roughness: 0.2, envMapIntensity: 0.9 })); w.position.set(x, 0.2, -0.8); w.raycast = () => {}; g.add(w);
     for (const z of [-5.4, 3.8]) mapCyl(S, 0.035, 0.035, 2.5, '#A9AEB2', x, 0, z, 7); for (const y of [2.36, 1.5]) mapBox(S, 0.02, 0.07, 9.2, '#F2C81E', x, y, -0.8);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 0.8), new THREE.MeshBasicMaterial({ color: '#E8E8E0', transparent: true, opacity: 0.22, side: THREE.DoubleSide })); m.rotation.y = Math.PI / 2; m.position.set(x, 1.93, -0.8); m.raycast = () => {}; g.add(m);
-    for (const [a, b, v] of [[-3, -3, 4], [-5, 1, 1], [-2, 2.4, 3], [1, -1, 3], [3, 2, 4], [5, -3.4, 1], [3.4, -4.6, 1]]) man(x + a, -0.08, -0.8 + b, x, -0.8, { v, top: a < 0 ? '#2B3038' : '#4E4538', low: '#2A2622' }); }
+    for (const [a, b, v] of [[-3, -3, 4], [-5, 1, 1], [-2, 2.4, 3], [1, -1, 3], [3, 2, 4], [5, -3.4, 1], [3.4, -4.6, 1]]) man(x + a, -0.06, -0.8 + b, x, -0.8, { v, top: a < 0 ? '#2B3038' : '#4E4538', low: '#2A2622' }); }
   const m = new THREE.Mesh(mergeGeometries(S, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.5, side: THREE.DoubleSide })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {};
   g.add(m, ...paddyCrowd(who)); return g;
 }
@@ -146,7 +146,7 @@ function paddyMarks(it) {
   for (const s of [-1, 1]) {
     row(pw, s * hz, true); row(pd, s * hx, false); for (const x of [-3, 3]) S.push(mapCol(new THREE.SphereGeometry(0.13, 12, 8), '#FF7A2F', mapM4(x, PADDY_WY + 0.03, s * (hz + 0.4))));
     const z = s * (hz + 0.55); mapCyl(S, 0.036, 0.036, 2.75, '#B4BABF', 0, -0.15, z, 12); mapCyl(S, 0.046, 0.046, 0.05, '#7E858B', 0, 2.56, z, 12); for (const y of [1.02, 2.05]) mapCyl(S, 0.043, 0.043, 0.09, '#F2C81E', 0, y, z, 12);
-    for (const q of [-1.5, 1.5]) { paddyBar(S, [0, 2.5, z], [q, 0, z + s * 1.9], 0.009, '#E9C93A', 5); mapCyl(S, 0.03, 0.025, 0.3, '#8A6A44', q, -0.05, z + s * 1.95, 6); }
+    for (const q of [-1.5, 1.5]) { paddyBar(S, [0, 2.5, z], [q, 0.36, z + s * 1.9], 0.009, '#E9C93A', 5); mapCyl(S, 0.03, 0.025, 0.6, '#8A6A44', q, -0.12, z + s * 1.95, 6); }
   }
   const m = new THREE.Mesh(mergeGeometries(S, false).applyMatrix4(B), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, envMapIntensity: 0.7 })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return g;
 }
@@ -159,25 +159,16 @@ function paddyMirror() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const z = cv.getContext('2d'); z.filter = 'blur(3px)'; z.fillStyle = '#C79A7A'; z.fillRect(46, 0, 14, 110); z.fillRect(68, 0, 14, 110); z.fillStyle = '#17181C'; z.fillRect(42, 82, 44, 44); z.fillStyle = '#FFFFFF'; z.fillRect(38, 118, 52, 80); z.fillStyle = '#C79A7A'; z.fillRect(26, 124, 12, 70); z.fillRect(90, 124, 12, 70); z.beginPath(); z.ellipse(64, 218, 14, 18, 0, 0, 7); z.fill(); z.fillStyle = '#2A1C14'; z.beginPath(); z.ellipse(64, 226, 15, 14, 0, 0, 7); z.fill();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; const N = 14, g = new THREE.PlaneGeometry(1.05, 1.95).translate(0, -0.975, 0); g.setAttribute('iTop', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: t } }, side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   // 不是「半透明」那一批：要在圈圈、影子前面畫
-    vertexShader: 'attribute vec3 iTop; varying vec2 u; varying vec3 k; varying float s; void main(){ u = uv; k = iTop; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); s = o.x + o.z; gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
-    fragmentShader: `uniform sampler2D map; varying vec2 u; varying vec3 k; varying float s; void main(){ float d = 1.0 - u.y; vec2 q = vec2(u.x + sin(d * 46.0 + s * 3.0) * 0.035 * (0.3 + d) + sin(d * 19.0) * 0.02 * d, d); vec4 t = texture2D(map, q); float a = t.a * 0.62 * (1.0 - d * 0.45); if (a < 0.01) discard; float j = smoothstep(0.45, 0.48, q.y) * (1.0 - smoothstep(0.75, 0.78, q.y)) * (1.0 - smoothstep(0.19, 0.22, abs(q.x - 0.5))); gl_FragColor = vec4(mix(t.rgb, k, j) * 0.62, a);${PADDY_END}` }), N);
+    vertexShader: 'attribute vec3 iTop; varying vec2 u; varying vec3 k; varying float s, h; void main(){ u = uv; k = iTop; h = position.y * instanceMatrix[1].y + instanceMatrix[3].y; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); s = o.x + o.z; gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
+    fragmentShader: `uniform sampler2D map; varying vec2 u; varying vec3 k; varying float s, h; void main(){ if (h > ${PADDY_WY.toFixed(2)}) discard; float d = 1.0 - u.y; vec2 q = vec2(u.x + sin(d * 46.0 + s * 3.0) * 0.035 * (0.3 + d) + sin(d * 19.0) * 0.02 * d, d); vec4 t = texture2D(map, q); float a = t.a * 0.62 * (1.0 - d * 0.45); if (a < 0.01) discard; float j = smoothstep(0.45, 0.48, q.y) * (1.0 - smoothstep(0.75, 0.78, q.y)) * (1.0 - smoothstep(0.19, 0.22, abs(q.x - 0.5))); gl_FragColor = vec4(mix(t.rgb, k, j) * 0.62, a);${PADDY_END}` }), N);
   m.count = 0; m.frustumCulled = false; m.renderOrder = 6; m.raycast = () => {}; return (PADDY.rf = m);
 }
-// 踩出來的水花：一張畫好的圖（泥水往兩邊甩、尾端斷成水滴），最多同時幾朵、一次畫完
-function paddySplashTex() {
-  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), r = rnd32(12), bx = 256, by = 470, G = c.createRadialGradient(bx, by, 4, bx, by, 190); G.addColorStop(0, 'rgba(150,132,108,0.6)'); G.addColorStop(1, 'rgba(150,132,108,0)'); c.fillStyle = G; c.beginPath(); c.ellipse(bx, by, 190, 40, 0, 0, 7); c.fill(); c.lineCap = 'round';
-  for (let i = 0; i < 150; i++) {
-    const a = -Math.PI / 2 + (r() - 0.5) * 2.5, v = 90 + Math.pow(r(), 1.4) * 330, w0 = 2.5 + r() * 9, tone = r(), x0 = bx + (r() - 0.5) * 120, br = 0.35 + r() * 0.4, col = tone < 0.3 ? '208,198,180' : tone < 0.75 ? '140,122,98' : '104,88,68', P = Array.from({ length: 15 }, (_, k) => [x0 + Math.cos(a) * v * k / 14, by + Math.sin(a) * v * k / 14 + v * 0.5 * (k / 14) ** 2]);
-    for (let k = 1; k < 15 && k / 14 <= br; k++) { const t = k / 14; c.strokeStyle = `rgba(${col},${0.8 - t * 0.5})`; c.lineWidth = w0 * (1 - t / br * 0.75); c.beginPath(); c.moveTo(...P[k - 1]); c.lineTo(...P[k]); c.stroke(); }
-    for (let k = 0; k < 4; k++) { const j = Math.min(13, (br + r() * (1 - br)) * 14 | 0), s = 1.2 + r() * r() * 6; c.fillStyle = `rgba(${col},0.9)`; c.beginPath(); c.ellipse(P[j][0] + (r() - 0.5) * 16, P[j][1] + (r() - 0.5) * 16, s, s * 1.25, a, 0, 7); c.fill(); c.fillStyle = 'rgba(240,236,226,0.55)'; c.beginPath(); c.arc(P[j][0], P[j][1] - s * 0.3, s * 0.35, 0, 7); c.fill(); }
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+// 踩出來的水花：八格連續圖（assets/img/paddy/splash.webp，一條條水舌甩出去、斷成水珠），兩格之間淡接；最多同時幾朵、一次畫完
 function paddySplashMesh() {
   const N = MAP_LITE ? 12 : 28, g = new THREE.PlaneGeometry(1, 1).translate(0, 0.42, 0); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage));
-  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: paddySplashTex() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'attribute float iA; varying vec2 u; varying float a; void main(){ u = uv; a = iA; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
-    fragmentShader: `uniform sampler2D map; varying vec2 u; varying float a; void main(){ vec4 t = texture2D(map, u); gl_FragColor = vec4(t.rgb * vec3(0.5, 0.46, 0.41), min(1.0, t.a * 1.35) * (1.0 - smoothstep(0.45, 1.0, a)));${PADDY_END}` }), N);
+  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: paddyImg('splash') } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute float iA; varying vec2 u; varying float a; void main(){ u = uv; a = iA; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; a = max(a, 1.0 - smoothstep(0.25, 1.0, length(d.xz))); vec2 r = normalize(vec2(d.z, -d.x)); gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
+    fragmentShader: `uniform sampler2D map; varying vec2 u; varying float a; void main(){ float f = clamp(a, 0.0, 0.999) * 7.0, i = floor(f), j = i + 1.0; vec2 q = clamp(u, 0.01, 0.99); vec4 t = mix(texture2D(map, vec2((mod(i, 4.0) + q.x) * 0.25, (1.0 - floor(i * 0.25) + q.y) * 0.5)), texture2D(map, vec2((mod(j, 4.0) + q.x) * 0.25, (1.0 - floor(j * 0.25) + q.y) * 0.5)), f - i); if (t.a < 0.01) discard; gl_FragColor = vec4(t.rgb * 0.8, t.a * (1.0 - smoothstep(0.75, 1.0, a)));${PADDY_END}` }), N);
   m.count = 0; m.frustumCulled = false; m.renderOrder = 7; m.raycast = () => {}; return (PADDY.sp = { m, N, list: [] });
 }
 function paddySplash(x, z, s, life = 0.42) { const P = PADDY.sp; if (!P) return; if (P.list.length >= P.N) P.list.shift(); P.list.push({ x, z, s, life, t: 0, f: fxRandom() < 0.5 ? -1 : 1 }); }
@@ -192,8 +183,22 @@ function paddyStep(x, z, foot) {
   if (now - SAND.sndT > 45 && d < 14) { SAND.sndT = now; sfx('step', (run ? 0.7 : 0.4) + fxRandom() * 0.3, p.clone()); }
 }
 function paddyHit(p, k, n) {   // 球砸進泥水
-  const s = 0.7 + 1.1 * k + 0.5 * n; paddySplash(p.x, p.z, s, 0.5); paddySplash(p.x + 0.06, p.z + 0.04, s * 0.7, 0.42); for (const q of [0.5, 0.95]) paddyRing2(p.x, p.z, q * (0.8 + k), 0.6);
+  const s = 0.5 + 1.4 * k + 0.6 * n; paddySplash(p.x, p.z, s, 0.5); paddySplash(p.x + 0.06, p.z + 0.04, s * 0.7, 0.42); for (const q of [0.5, 0.95]) paddyRing2(p.x, p.z, q * (0.8 + k), 0.6);
   mapSandBurst(p.x, PADDY_WY, p.z, Math.round((40 + 90 * k) * (MAP_LITE ? 0.3 : 1)), 0.9 + 1.8 * k, 2 + 3 * k, 0, 0, 0, 0.05);
+}
+// 跳起來落地：腳一碰到水面，往四周濺一圈、中間沖高一柱，跳越高濺越大（12-25 使用者「跳起來落地應該會濺起蠻大的水花」）；離地那一下也帶起一點水
+function paddyFall(x, z, k) {
+  const d = Math.hypot(x - camera.position.x, z - camera.position.z); if (d > (MAP_LITE ? 16 : 26)) return;
+  const n = MAP_LITE ? 3 : 6, a0 = fxRandom() * 6.28; paddySplash(x, z, 0.9 + 1.0 * k, 0.62);
+  for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283, r = 0.28 + 0.22 * k; paddySplash(x + Math.cos(a) * r, z + Math.sin(a) * r, (0.6 + 0.75 * k) * (0.85 + fxRandom() * 0.3), 0.5 + fxRandom() * 0.12); }
+  paddyRing2(x, z, 0.7 + 0.8 * k, 0.6); paddyRing2(x, z, 1.2 + 1.3 * k, 0.4);
+  if (SAND.parts.length < 24 && d < 14) mapSandBurst(x, PADDY_WY, z, Math.round((45 + 75 * k) * (MAP_LITE ? 0.25 : 1)), 1.1 + 1.1 * k, 2.4 + 2.2 * k, 0, 0, 0, 0.05);
+}
+// 離地多高（公尺）→ 起跳、落地各濺一次；S＝這個人的紀錄 { up 上一格, top 這次跳到多高 }
+function paddyAir(S, up, x, z) {
+  if (up > 0.1 && S.up <= 0.1) { paddySplash(x, z, 0.7, 0.45); paddyRing2(x, z, 0.7, 0.45); }
+  S.top = up > 0.05 ? Math.max(S.top, up) : S.top; if (S.top > 0.16 && up < S.up && up <= Math.min(PADDY_WY, S.top * 0.6)) { paddyFall(x, z, clamp((S.top - 0.1) / 0.5, 0.2, 1.2)); S.top = -1; }
+  if (up < 0.03) S.top = 0; S.up = up;
 }
 function paddyDive(x, z, dx, dz) {   // 人撲進泥水：往前掀一大片，兩邊也濺起來
   for (const [f, s, k] of [[0.75, 0, 1.5], [0.45, 0.45, 1.15], [0.45, -0.45, 1.15], [-0.2, 0.4, 0.8], [-0.2, -0.4, 0.8]]) paddySplash(x + dx * f - dz * s, z + dz * f + dx * s, k, 0.6);
@@ -207,17 +212,19 @@ function paddyTick(dt) {
     if (n >= 14) break; if (now - av._drv > (av === TP.av ? 1000 : 200) || !av.g || !av.g.parent || !av.g.visible || av === TP.av && !tpActive()) continue;
     const E = av.real && av.real.B && av.real.B.pelvis ? av.real.B.pelvis.matrixWorld.elements : null; if (!E || E[13] < -5 || !av.real.root.visible) continue;   // 人還沒載好就不畫倒影
     const up = Math.max(0, E[13] - 0.98), low = clamp((0.75 - E[13]) / 0.4, 0, 1), x = E[12], z = E[14];   // 跳起來：倒影往下移一樣多；趴下：倒影變矮
-    R.setMatrixAt(n, _pdM.compose(_pdP.set(x, PADDY_WY - up, z), _pdQ, _pdS.set(1 + low * 0.6, 1 - low * 0.75, 1))); _pdC.set(av.real.look?.jersey || '#E9EDF2'); A.setXYZ(n, _pdC.r, _pdC.g, _pdC.b);
+    R.setMatrixAt(n, _pdM.compose(_pdP.set(x, PADDY_WY * 2 - up, z), _pdQ, _pdS.set(1 + low * 0.6, 1 - low * 0.75, 1))); _pdC.set(av.real.look?.jersey || '#E9EDF2'); A.setXYZ(n, _pdC.r, _pdC.g, _pdC.b);
+    paddyAir(av._pdA || (av._pdA = { up: 0, top: 0 }), low > 0.2 || av.fall ? 0 : up, x, z);
     if (F) F[n].set(x, z, 0.5 + low * 0.4, 0.85 * Math.max(0, 1 - up * 5)); n++;
   }
+  if (walk.on && !tpActive()) paddyAir(PADDY.me, walk.air ? walkUpY() : 0, walk.x, walk.z);   // 第一人稱看不到自己的身體，照鏡頭離地多高算
   if (F) for (let i = n; i < F.length; i++) F[i].w = 0;
   R.count = n; if (n) { R.instanceMatrix.needsUpdate = true; A.needsUpdate = true; }
   P.list = P.list.filter((q) => (q.t += dt / q.life) < 1); const a = P.m.geometry.attributes.iA;
-  P.list.forEach((q, i) => { const e = q.t < 0.35 ? 1 - (1 - q.t / 0.35) ** 2 : 1, y = e * (1 - 0.45 * Math.max(0, q.t - 0.35) ** 1.5); P.m.setMatrixAt(i, _pdM.compose(_pdP.set(q.x, PADDY_WY - 0.02, q.z), _pdQ, _pdS.set(q.s * q.f * (0.55 + 0.6 * q.t), q.s * (0.3 + 0.7 * y), 1))); a.setX(i, q.t); });
+  P.list.forEach((q, i) => { P.m.setMatrixAt(i, _pdM.compose(_pdP.set(q.x, PADDY_WY - 0.02, q.z), _pdQ, _pdS.set(q.s * q.f * 1.5, q.s * 1.35, 1))); a.setX(i, q.t); });
   P.m.count = P.list.length; if (P.list.length) { P.m.instanceMatrix.needsUpdate = true; a.needsUpdate = true; }
 }
 function paddyBuild() {
-  const g = new THREE.Group(), nz = paddyNoiseTex(); g.userData.mapScene = true; MAPX.softKind = 'paddy'; PADDY.steps.length = 0;
+  paddyFloorUp(); const g = new THREE.Group(), nz = paddyNoiseTex(); g.userData.mapScene = true; MAPX.softKind = 'paddy'; PADDY.steps.length = 0;
   g.add(paddyLand(nz), paddyRing(), paddyRice(), paddyScene(), paddyWater(nz), paddyMirror(), paddySplashMesh().m); return g;
 }
 function paddyLight() {
@@ -228,6 +235,25 @@ function paddyLight() {
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
   hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
   fill.intensity = 0.35; ground.visible = false; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
+}
+// 貼在地上的圖（圈圈、噴漆、影子、落點，全部共用 FLOOR_PO）：畫的那一刻抬到水面，畫完放回去；離開水田就不動
+function paddyFloorUp() {
+  if (PADDY.hook) return; PADDY.hook = true; const P = THREE.Object3D.prototype, a = P.onBeforeRender, b = P.onAfterRender;
+  P.onBeforeRender = function (r, s, c, g, m) { a.apply(this, arguments); if (MAPX.kind !== 'paddy' || !m || !m.polygonOffset || m.polygonOffsetFactor > -8 || this.isInstancedMesh) return; const e = this.matrixWorld.elements; if (e[13] > 0.12 || e[13] < -0.02) return; e[13] += PADDY_WY; this._pdUp = true; };
+  P.onAfterRender = function () { if (this._pdUp) { this.matrixWorld.elements[13] -= PADDY_WY; this._pdUp = false; } b.apply(this, arguments); };
+}
+// 球畫多高：離地 80 公分以下慢慢抬，碰地那一刻剛好浮在水面（沉三公分、輕輕晃）；滾上田埂就停在田埂上。只動畫面
+function paddyBallUp(x, y, z) {
+  const u = 1 - clamp((y - BALL_R) / 0.8, 0, 1); if (!u) return 0;
+  const bank = clamp((Math.max(x - PADDY_OX, z - PADDY_OZ) + 0.1) / 0.5, 0, 1), top = (PADDY_WY - 0.03) * (1 - bank) + PADDY_BANK * bank;
+  return top * Math.pow(u, 1.5) + (u > 0.99 && !bank ? Math.sin(performance.now() * 0.0045 + x * 3) * 0.008 : 0);
+}
+// 撲倒、坐下的人：身體抬到浮在水面上（只動畫面）。動作全部擺好之後才抬，下一格擺動作之前先放回去
+function paddyLie(av, on) {
+  const R = av.real, B = R && R.B; if (!B || !B.pelvis) return;
+  if (!on) { if (av._pdUp0) { R.root.position.y -= av._pdUp0; av._pdUp0 = 0; } return; }
+  const to = 0.25 * clamp((0.55 - B.pelvis.matrixWorld.elements[13]) / 0.3, 0, 1), k = av._pdLie = (av._pdLie || 0) + (to - (av._pdLie || 0)) * 0.35; if (k < 0.004) { av._pdLie = 0; return; }
+  const m = R.root.parent.matrixWorld.elements; av._pdUp0 = k / (Math.hypot(m[4], m[5], m[6]) || 1); R.root.position.y += av._pdUp0; R.root.updateMatrixWorld(true);
 }
 // 走得到的範圍：泥水裡（田埂、稻子不上去）；裁判梯會擋
 function paddyWalkClamp(x, z) {
