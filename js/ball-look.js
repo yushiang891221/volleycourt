@@ -1,6 +1,7 @@
 // 排球的外觀（球館和大廳共用，兩邊的球才會一樣）
 // 貼圖由 art/ball_texture.py 事先算好：顏色、法線（每片鼓起、接縫 V 形凹進去、細小凹點）、粗糙度
 import * as THREE from 'three';
+import { RAMP, SHADE, onShade } from './look-shade.js';
 
 const TEX_VER = 16;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
 
@@ -14,14 +15,26 @@ const LIGHT = {
   glow: 0.35,   // 發亮提示：球自己的顏色加亮多少
   rim: 0.45,    // 發亮提示：金色邊光
 };
+const NEW = { bright: 1.9, refl: 0.25, spot: 0.35, rim: 0.3, bump: 0.7 };   // 12-26 新受光（人的亮度也是 1.9）
 const f = (v) => v.toFixed(3);
 
 function ballShader(shader) {
-  shader.fragmentShader = shader.fragmentShader
+  Object.assign(shader.uniforms, SHADE); shader.uniforms.uRamp = { value: RAMP };
+  shader.fragmentShader = 'uniform float uLk; uniform sampler2D uRamp;\n' + shader.fragmentShader
     .replace('vec3 totalDiffuse =', `reflectedLight.directDiffuse *= ${f(LIGHT.key)};
 	reflectedLight.indirectDiffuse *= ${f(LIGHT.amb)};
 	reflectedLight.directSpecular *= ${f(LIGHT.spot)};
 	reflectedLight.indirectSpecular *= ${f(LIGHT.refl)};
+	if (uLk > 0.5) {   // 12-26 跟人同一套受光（look-shade.js）：同樣的亮暗坡度、同樣的亮度，反光收小，邊緣自己帶一圈深色當輪廓
+		reflectedLight.directDiffuse = vec3(0.0); reflectedLight.indirectDiffuse *= ${f(NEW.bright / LIGHT.amb)}; reflectedLight.indirectSpecular *= ${f(NEW.refl)}; reflectedLight.directSpecular *= ${f(NEW.spot)};
+		#if NUM_DIR_LIGHTS > 0
+			vec3 lkL = directionalLights[0].direction, lkC = directionalLights[0].color; float lkD = dot( normal, lkL );
+			reflectedLight.directDiffuse = diffuseColor.rgb * RECIPROCAL_PI * lkC * texture2D( uRamp, vec2( lkD * 0.5 + 0.5, 0.5 ) ).r * ${f(NEW.bright)};
+			vec3 lkU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ); float lkF = 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
+			reflectedLight.directDiffuse += ( diffuseColor.rgb * 0.75 + 0.05 ) * lkC * pow( lkF, 3.0 ) * smoothstep( 0.0, 0.8, dot( normal, lkU ) ) * ${f(NEW.rim)};
+			reflectedLight.indirectDiffuse *= mix( vec3( 0.90, 0.95, 1.12 ), vec3( 1.0 ), smoothstep( -0.15, 0.45, lkD ) );
+		#endif
+	}
 	vec3 totalDiffuse =`)
     // 黃色區的藍色值壓到略低於 0（AgX 之後才會是飽和的黃）；藍色區的 ballYellow 是 0，白色高光另外加，都不受影響
     // 發亮（totalEmissiveRadiance＝球自己的顏色）要先加進去再補黃色，不然會變成一片霧白；最後再加一圈金色邊光
@@ -29,6 +42,7 @@ function ballShader(shader) {
 	float ballYellow = max( min( ballColor.r, ballColor.g ) - ballColor.b, 0.0 );
 	ballColor.b = max( ballColor.b - ballYellow * ${f(LIGHT.yellow)}, - 0.2 );
 	outgoingLight = ballColor + totalSpecular;
+	if (uLk > 0.5) { outgoingLight = max( mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.12 ), vec3( - 0.2 ) ); outgoingLight *= mix( vec3( 0.20, 0.15, 0.18 ), vec3( 1.0 ), smoothstep( 0.17, 0.27, dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ); }
 	#ifdef BALL_HOT
 		outgoingLight += vec3( 1.0, 0.62, 0.12 ) * ( ${f(LIGHT.rim)} * pow( 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 2.0 ) );
 	#endif
@@ -91,6 +105,7 @@ export function makeBallMaterial(textures, hot = false) {
   if (textures.normalMap?.userData.vFlip) m.normalScale.set(1, -1);   // 貼圖座標上下翻了（loadBallTex）：法線的上下也反過來，凹縫才不會變凸
   m.userData.env = m.envMapIntensity; m.userData.envSet = true;   // 球車上的球也用這份材質：擺設備時（inkify）不要再改它的環境反射
   m.onBeforeCompile = ballShader;
+  const ns = m.normalScale.clone(); onShade((on) => m.normalScale.copy(ns).multiplyScalar(on ? NEW.bump : 1));
   m.customProgramCacheKey = () => 'ball-look';
   return m;
 }

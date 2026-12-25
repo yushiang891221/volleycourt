@@ -1,0 +1,49 @@
+// 12-26 使用者「整體畫面就是有精緻高級的感覺 但是我們的就是不夠精緻不夠好看」：人和球的受光（同一套算法，人跟球才像同一個遊戲）
+//   以前：亮暗只有兩段、暗面還有七成亮 → 平塗像貼紙；黑邊粗；球是寫實畫法，跟人不搭
+//   現在：明暗有過渡、暗面帶顏色（皮膚偏暖紅、衣服偏冷）、頭髮一圈淡淡的光澤、上緣有天花板燈的光邊、黑邊變細變淡
+//   不多讀圖、不多畫東西，只是每個點多幾行算式。畫法只有一種（不同材質用參數分），不會多編譯
+import * as THREE from 'three';
+const G = { uLk: { value: 1 }, uOlK: { value: 0.62 } };
+export const SHADE = G;
+// 亮暗的坡度（0～1）：背光 → 交界 → 正對光
+const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const N = 64, curve = (x) => 0.16 + 0.5 * S(-0.1, 0.26, x) + 0.34 * S(0.12, 0.95, x), OLD = (x) => (x < 0 ? 178 / 255 : 1);
+export const RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array(N * 4), N, 1); t.minFilter = t.magFilter = THREE.LinearFilter; return t; })();
+const fill = (f) => { for (let i = 0; i < N; i++) RAMP.image.data.fill(Math.round(255 * f((i + 0.5) / N * 2 - 1)), i * 4, i * 4 + 3), RAMP.image.data[i * 4 + 3] = 255; RAMP.needsUpdate = true; };
+fill(curve);
+// 黑邊：大家共用幾份材質，換顏色就好
+const OL = new Set(), OL_NEW = 0x3B2A30, OL_OLD = 0x2A1E1C;
+export function olMat(m) { m.color.setHex(G.uLk.value ? OL_NEW : OL_OLD); OL.add(m); m.addEventListener('dispose', () => OL.delete(m)); return m; }
+// 各種材質：t＝暗面的顏色、b＝明暗交界多一點的顏色、s＝光澤（強度、集中、頭髮 1）、r＝光邊
+const KIND = {
+  cloth: { t: [0.90, 0.95, 1.12], b: [0, 0, 0], s: [0, 20, 0], r: 0.55 },
+  skin: { t: [1.10, 0.93, 0.90], b: [0.16, 0.025, 0.01], s: [0.05, 14, 0], r: 0.5 },
+  hair: { t: [0.94, 0.95, 1.10], b: [0, 0, 0], s: [0.16, 46, 1], r: 0.4 },
+  shoe: { t: [0.90, 0.95, 1.12], b: [0, 0, 0], s: [0.22, 34, 0], r: 0.45 },
+};
+export const kindOf = (o) => (o.userData?.hair ? 'hair' : o.userData?.kind === 'skin' || o.name === 'Human' || o.name === 'feet' ? 'skin' : o.name === 'shoes' ? 'shoe' : 'cloth');
+export function shadeUniforms(sh, kind) { const k = KIND[kind] || KIND.cloth; Object.assign(sh.uniforms, G); sh.uniforms.uLkT = { value: new THREE.Vector3(...k.t) }; sh.uniforms.uLkB = { value: new THREE.Vector3(...k.b) }; sh.uniforms.uLkS = { value: new THREE.Vector4(...k.s, k.r) }; }
+export const SHADE_HEAD = 'uniform float uLk; uniform vec3 uLkT, uLkB; uniform vec4 uLkS;\n';
+export const SHADE_GLSL = `if (uLk > 0.5) {
+  vec3 lkN = normal, lkV = normalize(vViewPosition), lkU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  #if NUM_DIR_LIGHTS > 0
+    vec3 lkL = directionalLights[0].direction, lkC = directionalLights[0].color;
+  #else
+    vec3 lkL = lkU, lkC = vec3(1.0);
+  #endif
+  float lkD = dot(lkN, lkL), lkA = smoothstep(-0.15, 0.45, lkD), lkF = 1.0 - saturate(dot(lkN, lkV));
+  outgoingLight *= mix(uLkT, vec3(1.0), lkA);
+  outgoingLight += diffuseColor.rgb * uLkB * lkC * (lkA * (1.0 - lkA));
+  vec3 lkH = normalize(lkL + lkV);
+  if (uLkS.x > 0.0) {
+    vec3 lkT = lkU - lkN * dot(lkU, lkN); float lkTH = dot(normalize(lkT + vec3(1e-4)), lkH);
+    float lkP = uLkS.z > 0.5 ? sqrt(max(0.0, 1.0 - lkTH * lkTH)) : saturate(dot(lkN, lkH));
+    outgoingLight += (diffuseColor.rgb * 0.6 + 0.1) * lkC * uLkS.x * pow(lkP, uLkS.y) * lkA;
+  }
+  outgoingLight += (diffuseColor.rgb * 0.75 + 0.05) * lkC * uLkS.w * pow(lkF, 3.0) * smoothstep(-0.1, 0.75, dot(lkN, lkU)) * 0.32;
+}
+`;
+// 切新舊（對照用）：true＝新
+const ON = new Set();
+export const onShade = (f) => { ON.add(f); f(!!G.uLk.value); };
+export function setShade(on) { G.uLk.value = on ? 1 : 0; G.uOlK.value = on ? 0.62 : 1; fill(on ? curve : OLD); for (const m of OL) m.color.setHex(on ? OL_NEW : OL_OLD); for (const f of ON) f(on); }

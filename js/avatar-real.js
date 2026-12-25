@@ -20,6 +20,7 @@ import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from '.
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
+import { RAMP, SHADE, SHADE_HEAD, SHADE_GLSL, shadeUniforms, kindOf, olMat } from './look-shade.js';
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -31,17 +32,17 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export { REAL_HEADS };
 
 // ---------- 上色 ----------
-const TOON_RAMP = (() => { const d = new Uint8Array([178, 168, 172, 255, 255, 255, 255, 255]); const t = new THREE.DataTexture(d, 2, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const TOON_RAMP = RAMP;   // 亮暗的坡度（look-shade.js，人和球共用）
 const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: TOON_RAMP, ...o });
 const OUTLINE = new Map();
 function outlineMat(w, skinned) {
   const key = w + '|' + skinned; if (OUTLINE.has(key)) return OUTLINE.get(key);
-  const m = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
+  const m = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
   m.onBeforeCompile = sh => {   // 粗細用參數傳（12-12 開局卡頓）：以前每種粗細各編譯一個著色程式
-    sh.uniforms.uOl = { value: w };
-    sh.vertexShader = 'uniform float uOl;\n' + (skinned
-      ? sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * uOl;')
-      : sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uOl;'));
+    sh.uniforms.uOl = { value: w }; sh.uniforms.uOlK = SHADE.uOlK;
+    sh.vertexShader = 'uniform float uOl, uOlK;\n' + (skinned
+      ? sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * uOl * uOlK;')
+      : sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uOl * uOlK;'));
   };
   m.customProgramCacheKey = () => 'ol' + skinned;
   OUTLINE.set(key, m); return m;
@@ -857,8 +858,8 @@ function jerseyMats(R) {
       diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);`);
   };
   const m = toon({ map: R.jer.t, side: THREE.DoubleSide }); m.onBeforeCompile = sh => patch(sh, true); m.customProgramCacheKey = () => 'realJersey';
-  const ol = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
-  ol.onBeforeCompile = sh => { patch(sh, false); sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0022;'); };
+  const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
+  ol.onBeforeCompile = sh => { patch(sh, false); sh.uniforms.uOlK = SHADE.uOlK; sh.vertexShader = 'uniform float uOlK;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0022 * uOlK;'); };
   ol.customProgramCacheKey = () => 'realJerseyOl';
   return { m, ol };
 }
@@ -1636,11 +1637,11 @@ function patchLit(root, sandy) {
     if (o.castShadow && !o.customDepthMaterial && !Array.isArray(o.material) && !(o.material.alphaTest > 0)) o.customDepthMaterial = DEPTH[o.isSkinnedMesh ? 1 : 0];
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || m.userData.lit || !(m.isMeshToonMaterial || m.isMeshBasicMaterial) || m.side === THREE.BackSide) continue;
-      m.userData.lit = 1;
+      m.userData.lit = 1; const lk = kindOf(o), tn = m.isMeshToonMaterial && m.gradientMap === RAMP;   /* 第一人稱的手有自己的受光，不加 */
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), sd = !!sandy && o.isSkinnedMesh && !m.isMeshBasicMaterial;
       m.onBeforeCompile = (sh, r) => {
         if (prev) prev.call(m, sh, r);
-        Object.assign(sh.uniforms, REAL_LIGHT);
+        Object.assign(sh.uniforms, REAL_LIGHT); if (tn) shadeUniforms(sh, lk);
         if (sd) {
           sh.uniforms.uSandy = sandy; Object.assign(sh.uniforms, DIRT);
           sh.vertexShader = 'varying vec3 vSdP, vSdN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSdP = position; vSdN = normal;');
@@ -1654,8 +1655,8 @@ function patchLit(root, sandy) {
           }`);
         }
         sh.fragmentShader = `uniform float uBoost, uSat;
-` + sh.fragmentShader.replace('#include <opaque_fragment>',
-          `outgoingLight *= ${m.isMeshBasicMaterial ? '1.0' : 'uBoost'};
+${tn ? SHADE_HEAD : ''}` + sh.fragmentShader.replace('#include <opaque_fragment>',
+          `${tn ? SHADE_GLSL : ''}outgoingLight *= ${m.isMeshBasicMaterial ? '1.0' : 'uBoost'};
           outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), outgoingLight, uSat), 0.0);
           #include <opaque_fragment>`);
       };
