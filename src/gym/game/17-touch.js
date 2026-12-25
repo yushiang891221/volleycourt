@@ -79,8 +79,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (g !== null) {
       PF.test = true; PF.want = PF.on = g;
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
-      fb.addEventListener('pointerdown', (e) => e.stopPropagation());
-      fb.addEventListener('click', (e) => { e.stopPropagation(); if (pfTap()) toast('第三人稱', 1200); try { localStorage.setItem('vbFeel', PF.want ? '1' : '0'); } catch (er) { /* ignore */ } });
+      // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
+      let fid = null, fT = -1e9; const go = () => { fT = performance.now(); if (pfTap()) toast('第三人稱', 1200); try { localStorage.setItem('vbFeel', PF.want ? '1' : '0'); } catch (er) { /* ignore */ } };
+      fb.addEventListener('pointerdown', (e) => { e.stopPropagation(); fid = e.pointerId; });
+      fb.addEventListener('pointerup', (e) => { if (e.pointerId !== fid) return; fid = null; const r = fb.getBoundingClientRect(); if (e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10) go(); });
+      fb.addEventListener('pointercancel', () => { fid = null; });
+      fb.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - fT > 600) go(); });
     } }
   // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.innerHTML = uiIcon('can'); sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);

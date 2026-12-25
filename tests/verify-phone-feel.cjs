@@ -150,6 +150,17 @@ function same(a, b, name) {
     pass('只有測試站網址＋手機才有；正式站、帶編號的網址、平板、電腦、本機沒加 ?feel= 都沒有；四顆鍵玩法還是關著');
   }
 
+  { // 推著跑也按得到：另一根手指按著搖桿時瀏覽器不送 click（12-26 真的開比賽量到），所以手指放開就換
+    const s = files['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), body = s.slice(i, s.indexOf('  // 噴漆（12-07）', i)), on = {}, T = { t: 1000 }, st = {}; let n = 0;
+    const fb = { addEventListener: (k, f) => { on[k] = f; }, getBoundingClientRect: () => ({ left: 650, right: 714, top: 8, bottom: 52 }) };
+    new Function('localStorage', 'location', 'PHONE_DIRECT', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', body)({ getItem: () => null, setItem: (k, v) => { st[k] = v; } }, { hostname: 'x', search: '' }, true, () => true, { want: true }, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t });
+    const e = (id, x = 680, y = 30) => ({ pointerId: id, clientX: x, clientY: y, stopPropagation() {} });
+    on.pointerdown(e(7)); on.pointerup(e(3)); assert.equal(n, 0, '別根手指放開不算'); on.pointerup(e(7)); assert.equal(n, 1, '沒有 click 也換'); assert.equal(st.vbFeel, '1');
+    T.t += 20; on.click(e(7)); assert.equal(n, 1, '後面跟著的 click 不會又換回來'); T.t += 1000; on.click(e(1)); assert.equal(n, 2, '只有 click（鍵盤）照樣換');
+    T.t += 1000; on.pointerdown(e(8)); on.pointerup(e(8, 400, 200)); on.pointerdown(e(9)); on.pointercancel(e(9)); on.pointerup(e(9)); assert.equal(n, 2, '滑出去才放開、被系統取消：不換');
+    pass('手感鈕：一手推著搖桿也按得到，按一次只換一次');
+  }
+
   { // 按鈕
     const w = newOn(), { E } = w; E.TP.manual = null; E.VBSettings.values.third = false;   // 手機開賽＝第一人稱
     assert(E.pfShow(), '第一人稱也看得到按鈕'); assert.equal(E.pfLabel(), '手感 舊'); assert(!E.pfCam());
