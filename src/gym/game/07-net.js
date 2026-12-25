@@ -44,7 +44,7 @@ function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
 //   等待 40 秒（正常最多等隊友 30 秒就開選位）、選位 45 秒（21 秒＋晚到加時）、比賽中卻沒開賽 12 秒（正常 1～4 秒）；每 8 秒最多問一次
 function rankedStartGuard(court, plan) {
   if (VM.on || !court || !plan || !Array.isArray(plan.picks) || !NET.tx || !/^cf/.test(NET.tx.kind || '')) return;
-  if (plan.cup && Date.now() < cupWaitUntil(plan) && !plan.picks.every(id => !id || id === NET.me || NET.peers.has(id))) return;   // 12-20 盃賽：等所有人最多 10 分鐘
+  if (plan.cup && cupHold(plan) && !plan.picks.every(id => !id || id === NET.me || NET.peers.has(id))) return;   // 12-20 盃賽：等所有人最多 10 分鐘
   const ph = ROOM?.snapshot?.flow?.phase || 'waiting', st = NET.rkStuck || (NET.rkStuck = { ph, at: Date.now() }), now = Date.now();
   if (st.ph !== ph) { st.ph = ph; st.at = now; }
   if (now - st.at < (ph === 'playing' ? 12000 : ph === 'pick' ? 45000 : 40000) || now - (NET.rkAskAt || 0) < 8000) return;
@@ -58,6 +58,12 @@ function rankedStartGuard(court, plan) {
 //   盃賽比賽房：人到齊就開；沒到齊最多等到開房後 10 分鐘（plan.cup.at＋wait，伺服器給的），到了就在場的人照常開、沒來的位子電腦補
 //   （有真人的隊一個都沒來＝棄賽，伺服器判，見 server/shared/cup.mjs）。打到一半斷線＝電腦代打、連回來換回本人（積分賽本來就這樣）
 function cupWaitUntil(plan) { return plan?.cup && !NET.cupGo ? (Number(plan.cup.at) || 0) + (Number(plan.cup.wait) || 600000) : 0; }   // NET.cupGo：主辦按了不等了（07-z-cup-go.js）
+// 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有主辦的盃賽（plan.cup.hosted）時間到了還有一隊整隊沒來 → 不自己開打，等主辦按
+function cupGone(plan) {   // 整隊真人都沒進來的是哪幾隊（0 左、1 右）
+  const n = plan.count, here = id => id === NET.me || NET.peers.has(id);
+  return [0, 1].filter(t => { const ids = plan.picks.slice(t * n, (t + 1) * n).filter(Boolean); return ids.length > 0 && !ids.some(here); });
+}
+const cupHold = plan => Date.now() < cupWaitUntil(plan) || (!!plan?.cup?.hosted && !NET.cupGo && cupGone(plan).length > 0);
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
   ROOM.toggleReady();
@@ -517,8 +523,9 @@ async function netJoin(room) {
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') { if (rankedPlaceOnCourt(court, plan) && plan.cup) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); } }   /* 12-20 盃賽：最多等 10 分鐘，先站上場（不然 75 秒就「進場失敗」） */
       if (plan?.cup && !played && flow?.phase === 'waiting') {
         const ids = plan.picks.filter(Boolean), here = ids.filter(id => id === NET.me || NET.peers.has(id)).length, until = cupWaitUntil(plan), d = new Date(until);
-        cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id));   // 12-21 主辦才看得到「不等了，直接開打」
-        const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
+        const gone = cupGone(plan), wait4 = gone.length && Date.now() >= until && plan.cup.hosted;
+        cupGoBtn(here < ids.length && !NET.cupGo && cupCanRun(plan.cup.id), gone.length === 1);   // 12-21 主辦才看得到「不等了，直接開打」
+        const txt = here >= ids.length ? '人到齊了，馬上開打' : NET.cupGo ? '主辦說不等了，馬上開打' : CUPGO.ff ? CUPGO.ff : wait4 ? `${gone.map(t => plan.cup.tn?.[t] || '對手').join('、')}還沒有人進場・等主辦決定` : `等球員進場 ${here}/${ids.length}・最晚 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開打`;
         if (NET.cupWaitTxt !== txt) { NET.cupWaitTxt = txt; netStatus(txt); toast(txt, 2500); }
       }
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
@@ -536,7 +543,7 @@ async function netJoin(room) {
         return;
       }
       if (!since) since = Date.now();
-      if ((!fill || plan.cup) && !plan.picks.every(id => id === null || present(id)) && (plan.cup ? Date.now() < cupWaitUntil(plan) : Date.now() - since < 30000)) return;   /* 盃賽：等到開房 10 分鐘 */   /* 等所有真人進場：最多 30 秒（載入慢的電腦以前 15 秒會被丟下） */
+      if ((!fill || plan.cup) && !plan.picks.every(id => id === null || present(id)) && (plan.cup ? cupHold(plan) : Date.now() - since < 30000)) return;   /* 盃賽：等到開房 10 分鐘 */   /* 等所有真人進場：最多 30 秒（載入慢的電腦以前 15 秒會被丟下） */
       if (!court || ROOM.snapshot.flow.phase !== 'waiting') return;
       if (typeof ROOM.startPlannedPick === 'function') {   /* 先選位置（只能選自己隊上的） */
         const lock = {}; plan.picks.forEach((id, i) => { if (id) lock[id] = i < plan.count ? 0 : 1; });
@@ -940,6 +947,25 @@ function realBumpSlide(av, p) {
 //   手機已經因為卡降過畫質（gameLite ≥ 1），中距離（8 m 以上）也隔一格
 const RS_BP = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];   // 球的位置（realSync 每格算一次，球附近的人不降級）
 const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16, rsSlowPc = false;
+// 12-25 使用者「繼續把安卓 6 對 6 拉到 50 張」「先上測試站看」：遠處的人隔格算以前只在每秒 40 張以上才開（怕一頓一頓），最卡的手機反而省不到 → 放寬到每秒 20 張；
+//   不到 50 張時沒算的那格不再停在舊動作：算好的那格先畫「上一次跟這次的中間」，下一格才畫到位 → 手腳照樣每格都在動（只晚半步，約一格），踩地的腳也不會一格滑一格停
+const RSH = { ms: 50, mid: 20 };   // 平均一格不到 ms 毫秒才隔格；超過 mid 毫秒才補中間
+function rsPut(R, P, Q) {   // 骨頭擺成 P（有給 Q＝擺成 P、Q 正中間）
+  const b = R.skel.bones, n = b.length, o = R.root;
+  for (let i = 0; i <= n; i++) {
+    const j = i * 4, q = i < n ? b[i].quaternion : o.quaternion; if (!Q) { q.set(P[j], P[j + 1], P[j + 2], P[j + 3]); continue; }
+    const g = P[j] * Q[j] + P[j + 1] * Q[j + 1] + P[j + 2] * Q[j + 2] + P[j + 3] * Q[j + 3] < 0 ? -1 : 1, x = P[j] * g + Q[j], y = P[j + 1] * g + Q[j + 1], z = P[j + 2] * g + Q[j + 2], w = P[j + 3] * g + Q[j + 3], l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1);
+    q.set(x * l, y * l, z * l, w * l);
+  }
+  const k = n * 4 + 4; if (Q) o.position.set((P[k] + Q[k]) / 2, (P[k + 1] + Q[k + 1]) / 2, (P[k + 2] + Q[k + 2]) / 2); else o.position.set(P[k], P[k + 1], P[k + 2]);
+}
+function rsMid(R, now) {   // 剛算好的姿勢記下來，畫面上先擺中間
+  const b = R.skel.bones, n = b.length, o = R.root, H = R.hp || (R.hp = { a: new Float64Array(n * 4 + 7), b: new Float64Array(n * 4 + 7), t: 0, mid: false }), P = H.b; H.b = H.a; H.a = P;   // a＝上一次、b＝這次
+  for (let i = 0; i <= n; i++) { const q = i < n ? b[i].quaternion : o.quaternion, j = i * 4; H.b[j] = q.x; H.b[j + 1] = q.y; H.b[j + 2] = q.z; H.b[j + 3] = q.w; }
+  const k = n * 4 + 4; H.b[k] = o.position.x; H.b[k + 1] = o.position.y; H.b[k + 2] = o.position.z;
+  if (H.t && now - H.t < 200) { rsPut(R, H.a, H.b); H.mid = true; if (o.treeLite) o.treeLite(); } H.t = now;
+}
+function rsTrue(R) { const H = R && R.hp; if (H && H.mid) { H.mid = false; rsPut(R, H.b); } }   // 擺到位（沒算的那格、下一次重算之前）
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
   let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
@@ -952,26 +978,28 @@ function realSync() {
   const pcMany = !PHONE_VIEW && REAL_AVS.size >= 10;
   const lod = (PHONE_VIEW || rsSlowPc || pcMany) && !RP.on;
   let nb = 0; if (lod) for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || nb >= RS_BP.length) continue; m.updateWorldMatrix(true, false); RS_BP[nb++].setFromMatrixPosition(m.matrixWorld); }
-  const far = 8, half = rsDt < (PHONE_VIEW ? 25 : 40);   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
+  const far = 8, half = rsDt < RSH.ms;   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const fdt = Math.min(0.1, (now - (av._rsFt || now)) / 1000); av._rsFt = now; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
+    let mid = false;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
       let nearB = false; for (let i = 0; i < nb; i++) if (RS_BP[i].distanceToSquared(RS_S.center) < 25) { nearB = true; break; }   /* 離球 5 m 內不降級 */
-      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? 2 : 1;
-      if (step > 1 && (rsN + k) % step !== 0) { if (av.real.root.treeLite) av.real.root.treeLite(); footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
+      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
+      if (step > 1 && (rsN + k) % step !== 0) { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
-    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
+    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now; rsTrue(av.real);
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     if (av === TP.av) { fpbBefore(av); av._bball = fpbBumpTarget(av, av._bball); }   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
+    if (mid) rsMid(av.real, now); else if (av.real && av.real.hp) av.real.hp.t = 0;
     if (av === TP.av) fpbAfter(av);   // 第一人稱畫自己：藏頭、眼睛對準鏡頭（11-z-fp-body.js）
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
     footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）

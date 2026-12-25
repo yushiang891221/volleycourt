@@ -15,7 +15,7 @@ const REST = [1, 3, 5, 10, 15, 20, 30, 45, 60].map((x) => [x, `${x} 分鐘`]), C
 // ---------- 時間 ----------
 // 還沒打的一場：知道兩隊就寫確定時間，不知道就寫預估；主辦暫停中（沒說幾點）寫暫停中
 export function timeText(c, br, x, F, now, short = false) {
-  const m = x.m; if (m.st === 'play') return '比賽中'; if (m.st !== 'wait') return '';
+  const m = x.m; if (m.st === 'play') return m.ask ? '等主辦決定' : '比賽中'; if (m.st !== 'wait') return '';
   const at = readyAt(c, br, x); if (at === Infinity) return '暫停中';
   const base = short ? Date.parse(c.starts_at) : now, go = short ? '' : ' 開打';   // short＝賽程表上位子小：開賽那天只寫幾點、不寫「開打」
   const wt = (ms) => (short && ms - base < 12 * 36e5 ? hm(ms) : whenText(ms, base));   // 12-25 賽程表上跨過半夜：只寫幾點，日期會疊到獎盃
@@ -79,10 +79,11 @@ const btn = (o, op, label, sure, attr = '', k = 2) => `<button type="button" cla
 export function gameTool(br, x, o) {
   const { c, TN, now } = o, { m, r, i } = x, at = ` data-g="${r}:${i}"`, name = (t) => TN(c, t);
   const wait = m.st === 'wait', done = m.st === 'done';
-  return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? '比賽中' : ''}</span></div>`
-    + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p><div class="cx-btns">`
+  return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? (m.ask ? '有隊沒進場' : '比賽中') : ''}</span></div>`
+    + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p><div class="cx-btns" data-pg="game">`
     + (wait && c.status === 'playing' ? btn(o, 'now', '現在開打', '不等休息時間，現在開打', at, 1) : '')
-    + (done || m.st === 'play' ? btn(o, 'redo', '這場重打', '這場重打', at) : '')
+    + (m.st === 'play' && m.ask ? btn(o, 'start', '直接開打', '沒來的位子電腦補，開打', at, 1) : '')
+    + (done || m.st === 'play' ? btn(o, 'redo', m.ask ? '再等一次' : '這場重打', m.ask ? '重開房間，再叫大家進場' : '這場重打', at) : '')
     + [m.a, m.b].filter((t) => !(done && m.w === t)).map((t) => btn(o, 'win', `判 ${name(t)} 獲勝`, `判 ${name(t)} 獲勝`, `${at} data-t="${t}"`)).join('')
     + `</div>${wait && now < Date.parse(c.starts_at) ? '<p class="ros-note">開賽後才能提早開打</p>' : ''}</div>`;
 }
