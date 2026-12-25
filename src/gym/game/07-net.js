@@ -1726,11 +1726,11 @@ function emoKeyBlocked(id, k) {
 }
 const emoLive = () => VM.on && emoTossed();   // 回合進行中做的動作（live）：球拋出去不用停，但一打球就放掉
 function emoActing() { return !!(walk.air || walk.dive || walk.down > 0 || walk.recv || walk.swing || walk.setQ || walk.setAim || walk.ohQ || walk.jumpPrep || walk.spike || walk.charge || walk.serve || walk.jserve || walk.hold); }   // 自己正在打球（接、舉、扣、跳、撲、發）
-// 正要碰球的人：發球的人、正在打球的人、球 0.9 秒內會到身邊的人 → 不能打人也不能被打
+// 正要碰球的人：發球的人、正在打球的人、球 0.9 秒內會到身邊的人 → 不能打人；被打只有頭甩一下、手照樣打球（07-z-bonk.js K.soft）
 function emoHot(id) {
   if (VM.phase === 'serve' && id === emoServer()) return true;
   if (id === vmMe() && emoActing()) return true;
-  const a = VM.ai.get(id), p2 = NET.peers.get(id); if (a && (a.y > 0 || a.vy > 0 || a.swingT > 0.1 || a.appr || a.blk || a.run || a.ext || a.down > 0)) return true;
+  const a = VM.ai.get(id), p2 = NET.peers.get(id); if (a && (a.y > 0 || a.vy > 0 || a.swingT > 0.1 || a.appr || a.blk || a.run || a.ext || a.down > 0 || (!VM.host && a.pose > 0 && !(a.pose >= 13 && a.pose <= 17)))) return true;   // 連線時電腦在做什麼只看得到姿勢（13～17＝跑、擊掌、嘲諷）
   if (!a && p2 && (p2.pose || p2.y > 0.1)) return true;
   const b = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((q) => q.room), p = emoPos(id); if (!b || !p || b.rest > 0.3) return false;
   for (let t = 0; t <= 0.9; t += 0.1) { const s = t * (VB.ts || 1), y = b.m.position.y + b.v.y * s - 4.9 * s * s; if (y > 0 && y < 3.2 && Math.hypot(b.m.position.x + b.v.x * s - p.x, b.m.position.z + b.v.z * s - p.z) < 1.3) return true; }
@@ -1958,7 +1958,8 @@ function emoAiPlan(H) {
 }
 function emoPos(id) {
   if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
-  const a = VM.ai.get(id); if (a) { const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
+  // 12-25 使用者「已經貼在 AI 臉上打了也沒成功，但有時候卻又成功」：連線時電腦由伺服器動，這台的 a.x、a.z 停在開場那一點 → 揮拳、擊掌都找錯地方（連線只中 2%）。改看畫面上的人站哪
+  const a = VM.ai.get(id); if (a) { if (!VM.host && a.av) return new THREE.Vector3(a.av.g.position.x, 2.1 + a.y, a.av.g.position.z); const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
   const p2 = NET.peers.get(id); return p2 ? Number.isFinite(p2.x) ? new THREE.Vector3(p2.x, 2.1, p2.z) : new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
 }
 function emoSet(id, k, sec) { const now = performance.now(); if (id === vmMe()) walk.emote = { k, t0: now, until: now + sec * 1000 }; else { const a = VM.ai.get(id); if (a) { a.pose = k === 'slap' ? 15 : 17; a.swingT = sec; } } }

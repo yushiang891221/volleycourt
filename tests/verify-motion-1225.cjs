@@ -15,6 +15,9 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     face(coach.g.position); assert.equal(punch(), coach); let hit = false; const K = x.BONK.on.get(me); for (let i = 0; i < 90; i++) { G.clock += 1000 / 60; g.EMO.dt = 1 / 60; x.bonkStep(); hit = hit || !!K.hit; }
     assert(hit, '拳頭真的打到'); assert.equal(x.BONK.on.size, 0, '打完就結束'); pass('練習模式打得到教練和陪練，瞄準誰打誰');
   }
+  { // 12-25 使用者「已經貼在 AI 臉上打了也沒成功，但有時候卻又成功」：畫面上對到的人一定要中（連線、死球、回合中、第一第三人稱、貼身到 1 公尺、站著走動、旁邊有別人）
+    const R = await require('./bonk-rate.cjs')(60); for (const r of R) assert(r.中 >= 0.98, JSON.stringify(r)); assert.equal(R.length, 48); pass('揮拳：畫面上對到的人都打得到（連線以前只中 2%）');
+  }
   { // 擊掌的手：不管約好的點在哪（背後、旁邊、另一邊），手掌都在身體前面、左右不交叉、掌心不朝後；面對面完全不動
     const c = vm.createContext({ THREE, Math, V: (x, y, z) => new THREE.Vector3(x, y, z) }); vm.runInContext(cut(real, 'const HI5_FWD', 'function hi5OnHand') + '\nthis.f = hi5Front;', c);
     const F = new THREE.Vector3(0, 0, 1), C = new THREE.Vector3(0, 1.4, 0), P = (x, z, n) => ({ p: new THREE.Vector3(x, 1.7, z), n }); let n = 0;
