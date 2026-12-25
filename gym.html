@@ -14611,11 +14611,12 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
 // 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停一下，再順順地接回真正的球路
-//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝 5 公分再推），推完手留在上面再慢慢放下。
+//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝再推），推完手留在上面再慢慢放下。
 //   第三次說「手還是很晚突然舉起來」：開真的比賽量手腕，站好等球 1 秒多手都垂著、抬手只花 0.13 秒 → 球到之前 1.3 秒開始慢慢抬、0.55 秒前舉好（lead、full）。
 //   快攻球（往上不到 0.4 秒）照舊只停 0.07 秒，不然攻擊手打的時候球還沒追上
 //   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
-const AIS = { hold: 160, cu: 280, lead: 1.3, full: 0.55, up: 800, dip: 0.05 };
+//   晚上說「球停在電腦舉球手上太久了」：停 0.16 秒＋追球的前 0.1 秒幾乎沒動，看起來停 0.22 秒 → 停 0.07 秒、離手馬上往上走（hsBack），看起來約 0.1 秒。抬手、推完留手不變
+const AIS = { hold: 70, cu: 260, lead: 1.3, full: 0.55, up: 800, dip: 0.03 };
 function ailHoldT(h) { if (h.k != null) return; h.k = clamp(((h.b.v ? h.b.v.y : 9) - 3.9) / 0.9, 0, 1); h.hold = 70 + (AIS.hold - 70) * h.k; h.cu = 140 + (AIS.cu - 140) * h.k; }   // 照球往上的速度分快攻和高球（畫第一張時才算，加入者那時球速才是新的）
 const ailHoldDip = (h, now) => { const u = (now - h.t0) / h.hold; return u > 0 && u < 1 ? AIS.dip * h.k * Math.sin(Math.PI * u) : 0; };
 // 畫面上的球在哪：手要跟著它，不是跟著已經飛走的真正的球（07-net.js avTouch）。回傳手貼球的比重；null＝沒在停
@@ -21176,7 +21177,7 @@ function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停
   FP_HIT.stop = Math.max(FP_HIT.stop, dur + 0.02);   /* 第一人稱揮臂的手也一起定住 */
 }
 // renderScene 畫之前把球換到「顯示的位置」，畫完馬上換回真正位置（判定、連線永遠看真正位置）
-const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * w * (3 - 2 * w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，頭尾都平順（07-z-ai-look.js）
+const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * (2 - w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，離手馬上往上走、最後順順接回去（07-z-ai-look.js）
 function hsSwap(on) {
   if (!on) { if (HSTOP.saved) { for (const [m, p] of HSTOP.saved) { m.position.copy(p); m.updateMatrixWorld(); } HSTOP.saved = null; } return; }
   const now = performance.now(); if (HSTOP.lastT) { const d = Math.min(100, now - HSTOP.lastT); HSTOP.ft = HSTOP.ft ? HSTOP.ft * 0.9 + d * 0.1 : d; } HSTOP.lastT = now;
