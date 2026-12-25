@@ -1930,13 +1930,14 @@ export function createGameCore(S = {}) {
     }
   }
   const AIL = { on: !/[?&]noailook\b/.test(location.search), side: 0.87 };
+  const AIS = { hold: 160, cu: 280, lead: 0.75, full: 0.35, up: 650, dip: 0.05 };
   function ailSetHold(b, kind, x, z) {
     if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
     HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
     if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
     const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
     for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
-    if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+    if (who && VM.ai.has(who) && VM.ai.get(who).av) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: AIS.hold, cu: AIS.cu, soft: true }), VM.ai.get(who).av._sh = HSTOP.list[HSTOP.list.length - 1];
   }
   function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
   function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
