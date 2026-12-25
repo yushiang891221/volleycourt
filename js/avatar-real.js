@@ -2195,7 +2195,7 @@ const BUMP_ARM_R = 0.035;
 //   扣球時球進到揮臂那邊肩膀 1.3 m 內：手腕直接伸到球的表皮（掌心貼球）；手臂伸直還差的高度，人在空中往上補（最多 0.35 m）。只動畫面，判定、球路不變
 // 12-23 使用者「扣球的時候球會穿過輔助瞄準手…要參考實際真正的排球攻擊動作」：真人拉弓時輔助手指著球，揮臂一開始它就先往下收到肋骨前面（帶上身轉過去），碰球時已經不在球的路上。
 //   第一版收太早（球離肩膀 1.25 m 就收，慢球等於早 0.2 秒以上）、手又跑到身體中間（使用者試玩：「太早收了」「輔助手還伸到另一隻手的腰前面」「應該是握拳然後往自己的手肘方向往後收」）
-//   現在跟著揮臂走：手肘開始帶、或球再 0.12 秒到手邊才放（OFF_TUCK：開始收、收好），握拳、手肘往自己身後拉，拳頭停在自己那側肋骨旁；打完收手還留著，落地才放開。只動畫面
+//   現在跟著揮臂走：手肘開始帶、或球再 0.15 秒到手邊才放（OFF_TUCK：開始收、收好），握拳、手肘往自己身後拉，拳頭停在自己那側肋骨旁；打完收手還留著，落地才放開。只動畫面
 // 12-24 使用者「球已經很靠網了想要舉的話基本上一定是用單手舉，用靠近網子的那一隻手，正舉跟背舉都可以」（哪隻手、什麼時候＝07-net.js realOneSet）
 //   等球：那隻手舉在自己肩膀上方、手肘朝前（不往旁邊張，旁邊就是網子）→ 指尖從球的後下方托住（背舉＝前下方）→ 手臂往舉的方向推直；
 //   另一隻手放下來、彎著擺在肚子前面保持平衡。只動畫面
@@ -2223,7 +2223,7 @@ function oneSetHand(av, R, dt, ds, ball, w) {
   turnHand(R, od, wpos(B['hand_' + od]).sub(wpos(B['lowerarm_' + od])).normalize(), out.clone().addScaledVector(UP, -0.5), k);
   const qs = R.T.hands.natural[od]; FINGER_BONES(od).forEach((m, j) => B[m].quaternion.slerp(qs[j], k)); B['hand_' + od].updateMatrixWorld(true); B['hand_' + sd].updateMatrixWorld(true);
 }
-const OFF_TUCK = [0.12, 0.06];
+const OFF_TUCK = [0.15, 0.09];   // 12-25 使用者「攻擊輔助手早一點點拿下來，一點點就好」：各早 0.03 秒（以前 0.12、0.06）
 function offArmTuck(av, R, dt, ds) {
   const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', od = av.left ? 'r' : 'l'; if (!B.hand_l || !R.T.handRest) return;
   const on = av._tk === 'spike' && !(av._toB && av._toB.w);
@@ -2287,10 +2287,21 @@ function tossOnBall(av, R, dt, ds) {
   }
 }
 // 2026-12-14 使用者「擊掌要手掌對手掌」：兩手各自貼到跟對方約好的那一點（av._hi5＝07-net.js emoHi5Hands：p＝兩個人的手掌碰在一起的點、n＝掌心朝哪邊），手指朝上。只動畫面
+// 12-25 使用者「擊掌的時候兩隻手掌不會交叉，一定是往前伸，不會向後伸到背後做擊掌」：照身體面向的方向（F，水平）看，手掌至少在兩肩中間（C）前面 HI5_FWD、左手不過中線到右邊（右手一樣）、掌心不朝後。
+//   以前手只顧著找約好的那一點，人還沒轉過來時那一點在背後或另一邊 → 手就反折、交叉。面對面、圍圈站好時約好的點本來就在前面，不受影響
+const HI5_FWD = 0.2, HI5_SIDE = 0.03;
+function hi5Front(h, sd, F, C, ds) {
+  const O = V(F.z, 0, -F.x).multiplyScalar(sd === 'l' ? 1 : -1), t = { p: h.p.clone(), n: h.n.clone().normalize() }, e = t.p.clone().sub(C), fw = e.dot(F), sw = e.dot(O), nf = t.n.dot(F);
+  if (fw < HI5_FWD * ds || sw < HI5_SIDE * ds) t.p.addScaledVector(F, Math.max(fw, HI5_FWD * ds) - fw).addScaledVector(O, Math.max(HI5_SIDE * ds, Math.min(sw, fw < 0 ? 0.3 * ds : sw)) - sw);
+  if (nf < 0.25) t.n.addScaledVector(F, 0.25 - nf + (nf < 0 ? 0.75 : 0)).normalize();
+  return t;
+}
 function hi5OnHand(av, R, ds) {
   const H = av._hi5, B = R.B; if (!H || !(H.w > 0.01) || !B.hand_l || !R.T.handRest) return;
+  const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), C = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5);
   for (const sd of ['l', 'r']) {
-    const t = H[sd]; if (!t) continue; const n0 = t.n.clone().normalize(), f = V(0, 1, 0).addScaledVector(n0, 0.12 - n0.y).normalize(), th = V(0, 0, 0).crossVectors(n0, f).multiplyScalar(sd === 'l' ? 1 : -1), n = n0.clone().addScaledVector(th, 0.11).addScaledVector(f, -n0.dot(f)).normalize();   // 手掌根部比手指厚 → 手指往對方斜約 7 度、小指那側再往前 6 度，整隻手才會平平貼住、不穿過去
+    if (!H[sd]) continue; const t = hi5Front(H[sd], sd, F, C, ds);
+    const n0 = t.n, f = V(0, 1, 0).addScaledVector(n0, 0.12 - n0.y).normalize(), th = V(0, 0, 0).crossVectors(n0, f).multiplyScalar(sd === 'l' ? 1 : -1), n = n0.clone().addScaledVector(th, 0.11).addScaledVector(f, -n0.dot(f)).normalize();   // 手掌根部比手指厚 → 手指往對方斜約 7 度、小指那側再往前 6 度，整隻手才會平平貼住、不穿過去
     const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = wpos(up), hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
     const W = t.p.clone().addScaledVector(n0, -(0.028 * ds + (H.back || 0))).addScaledVector(f, -0.085 * ds);   // 手腕：掌心那一面剛好在約好的點上
     // 12-14 使用者「手掌一定在最外面、手肘不會超過前臂，手肘至少 90 度」：手肘在下面、靠身體那側；離肩膀太近就把手往外推，手肘不會折到 100 度以下
