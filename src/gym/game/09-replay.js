@@ -35,7 +35,8 @@ function recFrame(t, idOf) {
   const bl = [];
   // 第 5 欄：1＝在手上（拿著、拋球中），這段不算擊球
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
-  for (const b of balls) bl.push([recId(b.m), +b.m.position.x.toFixed(3), +b.m.position.y.toFixed(3), +b.m.position.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]);
+  //   位置記畫面上看到的（12-25 使用者「精華球都一爭一爭」：以前記的是還沒加上『慢慢收掉的差距』的球路，每收到一筆就跳一下）
+  for (const b of balls) { const p = vmWireShown(b, b.m.position.clone()); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
   for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1, 0, s0.spin && s0.t > JS_REL ? TOSS_SPIN : 0]);
   if (VM.on && VM.ai) for (const a of VM.ai.values()) if (a._toss && a._toss.visible) bl.push([recId(a._toss), +a._toss.position.x.toFixed(3), +a._toss.position.y.toFixed(3), +a._toss.position.z.toFixed(3), 1, 0, a._tossSp ? TOSS_SPIN : 0]);   /* 12-10 電腦拋球發球的球（13-match-6v6.js vmTossBall）也錄進重播 */
@@ -48,7 +49,7 @@ function recFrame(t, idOf) {
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
   /* 12-22 連線（伺服器／別人當主機）時電腦的 swingT 一直是 0：撲救姿勢（10～12、24）以前被換成預備動作，精華認不出電腦撲救（同 13-match-6v6.js 倒地不轉身的判斷） */
-  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
+  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 ? a.pose : a.antic ? a.antic : a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : 0, a.color, a.name, a.ch, aiBs(a));
   if (VB.npc) npcRow('npc', VB.npc.av.g, 0, VB.npc.up > 0 ? 2 : 0, '#30A46C', '陪練', VB.npc.ch);
   if (RK.on) { for (const P of Object.values(RK.P)) if (P.ai && P.av) npcRow('rkai', P.av.g, P.jy, P.swing ? (P.swing.over ? 7 : 8) : 6, '#E5484D', P.name, P.ch); const q = RK.ballM.position; bl.push([recId(RK.ballM), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), RK.b.held != null ? 1 : 0, RK.k]); }
   return { t, b: bl, p: ppl };

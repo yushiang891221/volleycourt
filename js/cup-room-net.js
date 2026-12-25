@@ -101,6 +101,7 @@ async function vcMic(on) {
   const k = ++VC.micAsk;
   if (!on) { voice.micOn = false; apply(); stopMic(); vcTell(); return; }
   if (!VC.on) vcOn(); if (!VC.on) return; voice.micOn = true; tell('voice');
+  globalThis.VBSettings?.audioMic?.();   // 12-25 iPhone：用麥克風前先放掉「只播放」
   let s = null, e0 = null; try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); } catch (e) { e0 = e; }
   if (k !== VC.micAsk || !VC.on) { s?.getTracks().forEach((t) => t.stop()); return; }   // 等的時候又關掉了
   if (!s) { voice.micOn = false; br()?.notify?.(e0?.name === 'NotAllowedError' ? '麥克風沒有開放，隊友聽不到你' : '找不到麥克風'); tell('voice'); return; }

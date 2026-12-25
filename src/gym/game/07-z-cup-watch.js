@@ -4,7 +4,7 @@
 //   進房只收不送（07-net.js netJoin：不送自己的樣子、不送位置；伺服器也不轉觀眾送的任何東西），別人看不到觀眾、選手不多吃流量；
 //   坐在觀眾席上看：只能轉頭，左右鍵（手機點上面的箭頭）換位子；不能走、不能碰球；手機的搖桿、按鍵都收起來
 const CUP_WATCH = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('watch') === '1' && q.get('ranked') === '1' && /^wch[A-Za-z0-9_-]{4,30}$/.test(q.get('me') || ''); } catch (e) { return false; } })();
-const CW = { on: false, seat: 0, keyAt: 0, ui: null, asked: 0, askT: 0, fov: 60 };
+const CW = { on: false, view: 2, seat: 0, keyAt: 0, ui: null, asked: 0, askT: 0, fov: 60 };
 // 座位（世界座標；球場中心在原點）：[名字, x, 眼睛高, z, 視野角度]。視野比平常窄（像拿望遠鏡），遠的位子球場才不會只有一小塊。體育館照 03-z-map-arena.js 看台（一樓每排深 0.85、高 0.42；二樓從 8.25 m 起每排高 0.56），
 //   坐在兩排之間（前一排觀眾的頭在眼睛下面）；側邊坐在中間的走道上，前面不會被擋。沙灘照 03-z-map-scene.js 看台（六階、每階深 0.85、高 0.45）
 function cwSeats() {
@@ -19,15 +19,25 @@ function cwSit(k) {
   if (CW.ui) CW.ui.querySelector('b').textContent = '觀眾席・' + S[CW.seat][0];
   window.wakeRender?.(600);
 }
+// 12-25 ‹ › 換鏡頭：0 自動導播、1 全場（07-z-cup-z-cast.js），2 起是上面三個位子
+function cwView(k) {
+  const n = cwSeats().length + 2; CW.view = ((k % n) + n) % n; const cast = CW.view < 2;
+  cwSit(cast ? 0 : CW.view - 2); castSet(cast);
+  if (cast && CW.ui) CW.ui.querySelector('b').textContent = CW.view ? '全場' : '自動導播';
+}
 // 每一格（05-walk.js updateWalk 一開始就交給這裡）：鏡頭在座位上，只能轉頭
 function cwStep(dt) {
   const s = walk.sit; if (!s) { cwSit(CW.seat); return; }
   const k = walk.keys, now = performance.now(), L = k.has('arrowleft') || k.has('a'), R = k.has('arrowright') || k.has('d');
-  if ((L || R) && now - CW.keyAt > 350) { CW.keyAt = now; cwSit(CW.seat + (R ? 1 : -1)); }
+  if ((L || R) && now - CW.keyAt > 350) { CW.keyAt = now; cwView(CW.view + (R ? 1 : -1)); }
   if (typeof hands !== 'undefined' && hands) hands.visible = false;
-  camera.position.set(s.x, s.eye, s.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(clamp(walk.pitch, -1.2, 1.0), walk.yaw, 0);
-  if (Math.abs(camera.fov - CW.fov) > 0.01) { camera.fov = CW.fov; camera.updateProjectionMatrix(); }
+  vbParts(dt);   // 12-25 擊球粒子要有人清：以前坐觀眾席不會清，看越久場上留越多、越來越卡（一般觀戰 05-walk.js 本來就有清）
+  if (CW.view < 2) castStep(dt, CW.view);
+  else {
+    camera.position.set(s.x, s.eye, s.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.set(clamp(walk.pitch, -1.2, 1.0), walk.yaw, 0);
+    if (Math.abs(camera.fov - CW.fov) > 0.01) { camera.fov = CW.fov; camera.updateProjectionMatrix(); }
+  }
   // 還沒收到開賽資料：每 3 秒再要一次（伺服器只回給自己）
   if (!VM.on && NET.on && NET.tx && now - CW.askT > 3000 && CW.asked < 60) { CW.askT = now; CW.asked++; NET.tx.publish('room-match-sync', {}); }
 }
@@ -35,9 +45,11 @@ function cwStep(dt) {
 function cwStart() {
   CW.on = true; if (typeof FPBODY !== 'undefined') FPBODY.lv = 0;   // 不畫自己的身體
   document.body.classList.add('cup-watch');
+  VBSettings.session?.({ nameTags: true });   // 12-25 使用者在觀眾席「看不到它們到底是真人玩家還是電腦在玩」：自己上場時關掉名牌的人，看比賽時名牌照樣打開（電腦寫「AI・」）；只有這一頁，不存，設定裡可以關
   if (!document.getElementById('cw-css')) {
     const st = document.createElement('style'); st.id = 'cw-css';
     st.textContent = `body.cup-watch .vpad, body.cup-watch .joy-zone, body.cup-watch .joy, body.cup-watch .tview, body.cup-watch .tflip, body.cup-watch .tlay, body.cup-watch .tgyro, body.cup-watch #xhair, body.cup-watch #room-flow, body.cup-watch #sta, body.cup-watch #wk-cross, body.cw-gone #vm-call { display: none !important; }
+body:has(#tab-board:not([hidden])) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
 #cw-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 10px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 800 15px system-ui, sans-serif; pointer-events: auto; }
 #cw-bar b { padding: 0 10px; white-space: nowrap; } #cw-bar b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #E5484D; vertical-align: 1px; animation: cwb 1s ease-in-out infinite; }
 @keyframes cwb { 50% { opacity: .3; } }
@@ -47,11 +59,11 @@ function cwStart() {
   if (!CW.ui) {
     const el = document.createElement('div'); el.id = 'cw-bar'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', '觀眾席位子');
     el.innerHTML = '<button type="button" data-cw="-1" aria-label="換到前一個位子">‹</button><b>觀眾席</b><button type="button" data-cw="1" aria-label="換到下一個位子">›</button>';
-    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); const b = e.target.closest('[data-cw]'); if (b) { e.preventDefault(); cwSit(CW.seat + Number(b.dataset.cw)); } });
+    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); const b = e.target.closest('[data-cw]'); if (b) { e.preventDefault(); cwView(CW.view + Number(b.dataset.cw)); } });
     for (const t of ['mousedown', 'click', 'touchstart']) el.addEventListener(t, (e) => e.stopPropagation());
     document.body.append(el); CW.ui = el;
   }
-  cwSit(0);
+  cwView(CW.view);
   // 12-21 主辦在觀眾席也可以按「不等了，直接開打」（還沒開打時）；開打了就收掉
   if (cupCanRun(new URLSearchParams(location.search).get('cup'))) CW.goT = setInterval(() => { cupGoBtn(!VM.on, true); if (VM.on) clearInterval(CW.goT); }, 1000);
   window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready'));   // 載入畫面不用等「隊伍進場」
@@ -67,7 +79,7 @@ function cwGone(code) {
   for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
   document.body.append(el); el.querySelector('button').focus();
 }
-if (CUP_WATCH && typeof window !== 'undefined' && /[?&]debug\b/.test(location.search)) window.VBCupWatch = { seat: (k) => cwSit(k), seats: () => cwSeats().map((s) => s[0]), start: () => { if (!CW.on) cwStart(); }, state: () => ({ on: CW.on, sit: walk.sit && { ...walk.sit, it: 0 }, cam: camera.position.toArray().map((v) => +v.toFixed(2)), fov: camera.fov, walkOn: walk.on, rp: RP.on, tp: tpActive(), map: MAPX.kind }) };   // 本機檢查用：沒有房間也能坐上去看位子
+if (CUP_WATCH && typeof window !== 'undefined' && /[?&]debug\b/.test(location.search)) window.VBCupWatch = { seat: (k) => cwView(k + 2), view: (k) => cwView(k), seats: () => cwSeats().map((s) => s[0]), start: () => { if (!CW.on) cwStart(); }, state: () => ({ on: CW.on, sit: walk.sit && { ...walk.sit, it: 0 }, cam: camera.position.toArray().map((v) => +v.toFixed(2)), fov: camera.fov, walkOn: walk.on, rp: RP.on, tp: tpActive(), map: MAPX.kind }) };   // 本機檢查用：沒有房間也能坐上去看位子
 
 // ---------------------------------------------------------------- 12-22 盃賽替補（supabase/071 每隊 6～8 人；使用者「局間可換＋斷線先替補」）
 //   伺服器（server/rt/server.mjs cupBenchSwap）叫我：cup-in＝我是觀眾席的替補，用這個座位代號重新進房上場；cup-bench＝我被換下，改成觀眾；

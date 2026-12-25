@@ -62,7 +62,7 @@
   function first() {
     if (started || window.__vbGated || document.hidden || target() <= 0 || !venueKnown()) return;   // __vbGated：手機還在「加到主畫面」教學頁；靜音或音量 0：不播也不下載
     if (sounding()) { started = true; fadeTo(target(), 250); return; }
-    resume(250).then(() => { if (sounding()) started = true; }).catch(() => {}).then(paint);
+    resume(250).then(() => { if (sounding()) started = true; }).catch(() => {});
   }
   function probe() {   // 沒人點的時候：確定能出聲才開始
     if (trying) { if (AC?.state === 'running') first(); return; }
@@ -71,42 +71,21 @@
     const c = ctx(); if (!c) { first(); return; }
     if (c.state === 'running') first();
   }
-  function woke() { if (AC.state === 'running') first(); paint(); }   // 聲音開關醒了：還沒播就播、喇叭圖示跟著換。每次開都要聽，靜音的人後來才打開聲音也一樣
+  function woke() { if (AC.state === 'running') first(); }   // 聲音開關醒了：還沒播就播
   function gesture(e) {
     if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
-    if (e.target?.closest?.('#ts-sound')) return;   // 喇叭自己處理
     if (!started) first();
     else if (music.paused && target() > 0 && !document.hidden) { if (music.error) music.load(); resume(200).catch(() => {}); }   // 沒網路、來電打斷停掉的：再點一下接著播
     else if (AC && AC.state !== 'running') AC.resume().catch(() => {});   // 12-17：iPhone 切回來 Web Audio 會停住，點一下就恢復
   }
   for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, gesture, { capture: true, passive: true });
 
-  // 開始畫面右上角的喇叭：現在有沒有聲音看圖就知道。沒聲音時點＝開始播（靜音的順便打開），有聲音時點＝靜音（跟設定的靜音同一個）
-  let icon = null;
-  function paint() {
-    if (!icon) return;
-    const on = sounding() && target() > 0;
-    icon.classList.toggle('off', !on); icon.setAttribute('aria-label', on ? '關閉聲音' : '開啟聲音');
-  }
-  function mountIcon() {
-    const box = document.getElementById('intro-content'); if (!box || icon) return;
-    icon = document.createElement('button'); icon.type = 'button'; icon.id = 'ts-sound';
-    icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
-    icon.addEventListener('click', () => {
-      const S = globalThis.VBSettings, v = settings();
-      if (sounding() && target() > 0) { S?.update({ mute: true }); return; }
-      if (target() <= 0) S?.update({ mute: false, volume: v.volume || 100, music: v.music || 100 });
-      if (!started) first(); else if (AC && AC.state !== 'running') AC.resume().catch(() => {});
-    });
-    box.append(icon); paint();
-  }
-  for (const t of ['playing', 'pause']) music.addEventListener(t, paint);
-  mountIcon(); probe();
-  document.addEventListener('DOMContentLoaded', () => { mountIcon(); probe(); });
+  // 12-25 使用者「右上角的聲音可以不要嗎 進畫面就是會放音樂」：開始畫面的喇叭拿掉，要關聲音到設定
+  probe();
+  document.addEventListener('DOMContentLoaded', probe);
   addEventListener('load', probe);
 
   addEventListener('vb-settings-change', () => {
-    paint();
     if (!started) { if (navigator.userActivation?.isActive === false) probe(); else first(); return; }   // 登入後帶回名字也會走到這裡，那不是玩家點的
     if (music.paused && target() > 0 && !document.hidden) resume(200).catch(() => {});
     else if (target() <= 0) fadeTo(0, 200, () => { if (target() <= 0) music.pause(); });   /* 關靜音：iPhone 音量調不動，淡完要真的暫停 */

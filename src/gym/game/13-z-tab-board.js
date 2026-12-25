@@ -14,14 +14,17 @@
     if (id === vmMe()) { if (!NET.lat.size) return ''; let s = 0; for (const v of NET.lat.values()) s += v; return Math.round((s / NET.lat.size) * 2); }
     const v = NET.lat.get(id); return v == null ? '' : Math.round(v * 2);
   };
-  const pingCell = (ms) => ms === '' ? '<td class="tb-ping">–</td>' : `<td class="tb-ping ${ms < 60 ? 'ok' : ms < 120 ? 'mid' : 'bad'}">${ms}<small>ms</small></td>`;
+  // 12-25 使用者「我看不到它們到底是真人玩家還是電腦在玩」：電腦的名字跟名牌一樣寫「AI・」；真人離開由電腦代打的，延遲那格寫「電腦代打」
+  const isBot = (id) => !!VM.ai?.has?.(id), isSub = (id) => isBot(id) && !/^ai/.test(id);
+  const nameOf = (id) => { const n = vmName(id); return isBot(id) ? vmBotTag(n) : n; };
+  const pingCell = (ms, sub) => sub ? '<td class="tb-ping tb-sub">電腦代打</td>' : ms === '' ? '<td class="tb-ping">–</td>' : `<td class="tb-ping ${ms < 60 ? 'ok' : ms < 120 ? 'mid' : 'bad'}">${ms}<small>ms</small></td>`;
   const render = () => {
     if (!VM.on) { show(false); return; }
     const me = vmMe(), multi = vmMulti();
     const head = `<header><b class="tb-a">${VM.sc[0]}</b><div><small>${esc(vmTeamLabel(0))}</small><span>${multi ? `第 ${VM.setNo || 1} 局 · 局數 ${(VM.sets || [0, 0])[0]}：${(VM.sets || [0, 0])[1]}` : `先到 ${VM.to} 分`}</span><small>${esc(vmTeamLabel(1))}</small></div><b class="tb-b">${VM.sc[1]}</b></header>`;
     const rows = [0, 1].map((t) => (VM.team[t] || []).filter(Boolean).map((id) => {
       const [k, as, e] = stat(id);
-      return `<tr class="t${t}${id === me ? ' me' : ''}"><td class="tb-n">${esc(vmName(id))}</td><td>${k}</td><td>${as}</td><td>${e}</td>${pingCell(ping(id))}</tr>`;
+      return `<tr class="t${t}${id === me ? ' me' : ''}"><td class="tb-n">${esc(nameOf(id))}</td><td>${k}</td><td>${as}</td><td>${e}</td>${pingCell(ping(id), isSub(id))}</tr>`;
     }).join('')).join('<tr class="tb-gap"><td colspan="5"></td></tr>');
     el.innerHTML = `${head}<table><thead><tr><th class="tb-n">球員</th><th>攻擊得分</th><th>助攻</th><th>失誤</th><th>PING</th></tr></thead><tbody>${rows}</tbody></table>`;
   };

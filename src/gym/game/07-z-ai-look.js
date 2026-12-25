@@ -7,8 +7,8 @@ const ailBend = (a) => a._ailB ?? (a._ailB = 0.8 + 0.4 * ((String(a.id).split(''
 function ailOn() { return AIL.on && VM.on && !VM.six && (VM.phase === 'rally' || VM.phase === 'serve'); }
 // 要蹲多低（0＝站著、1＝接球準備那麼低）
 function ailLow(a, B, dt) {
-  const sd = vmSide(a.team), T = VM.touch || {}; let w = 0.22;
-  const srv = VM.host ? vmServer() : VM.srvId, fly = VM.host ? T.serve : !VM.tc;
+  const sd = vmSide(a.team), T = vmTouchNow(); let w = 0.22;
+  const srv = VM.host ? vmServer() : VM.srvId, fly = T.serve;
   if (VM.phase === 'serve') w = !srv || vmTeamOf(srv) === a.team ? 0.24 : emoTossed() ? 0.72 : 0.42;
   else if (B) w = fly && T.team !== a.team ? 0.75 : T.team !== a.team ? (T.n >= 2 ? 0.7 : T.n === 1 ? 0.45 : 0.36) : T.n >= 3 || Math.sign(B.x) !== sd ? 0.36 : T.last === a.id ? 0.24 : 0.4;
   w = clamp(w * ailBend(a), 0, 0.85); a._ailW = (a._ailW ?? w) + (w - (a._ailW ?? w)) * Math.min(1, dt * 5); return a._ailW;
@@ -50,11 +50,12 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
 // 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停一下，再順順地接回真正的球路
-//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝 5 公分再推），推完手留在上面再慢慢放下。
+//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝再推），推完手留在上面再慢慢放下。
 //   第三次說「手還是很晚突然舉起來」：開真的比賽量手腕，站好等球 1 秒多手都垂著、抬手只花 0.13 秒 → 球到之前 1.3 秒開始慢慢抬、0.55 秒前舉好（lead、full）。
 //   快攻球（往上不到 0.4 秒）照舊只停 0.07 秒，不然攻擊手打的時候球還沒追上
 //   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
-const AIS = { hold: 160, cu: 280, lead: 1.3, full: 0.55, up: 800, dip: 0.05 };
+//   晚上說「球停在電腦舉球手上太久了」：停 0.16 秒＋追球的前 0.1 秒幾乎沒動，看起來停 0.22 秒 → 停 0.07 秒、離手馬上往上走（hsBack），看起來約 0.1 秒。抬手、推完留手不變
+const AIS = { hold: 70, cu: 260, lead: 1.3, full: 0.55, up: 800, dip: 0.03 };
 function ailHoldT(h) { if (h.k != null) return; h.k = clamp(((h.b.v ? h.b.v.y : 9) - 3.9) / 0.9, 0, 1); h.hold = 70 + (AIS.hold - 70) * h.k; h.cu = 140 + (AIS.cu - 140) * h.k; }   // 照球往上的速度分快攻和高球（畫第一張時才算，加入者那時球速才是新的）
 const ailHoldDip = (h, now) => { const u = (now - h.t0) / h.hold; return u > 0 && u < 1 ? AIS.dip * h.k * Math.sin(Math.PI * u) : 0; };
 // 畫面上的球在哪：手要跟著它，不是跟著已經飛走的真正的球（07-net.js avTouch）。回傳手貼球的比重；null＝沒在停

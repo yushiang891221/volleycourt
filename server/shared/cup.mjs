@@ -19,11 +19,19 @@ export const HOST_MAX = 60 * 60e3;   // 等主辦決定最多等 1 小時（使�
 export const SOON = [30, 5];   // 隔了一段時間才打的場次（改天、休息、暫停後）：開打前幾分鐘提醒
 
 // 報到截止：每隊報到的人；夠人數的隊抽籤、不夠的棄權
-export function closeSignup(c, rand, entries = c.entries || []) {
+//   fill＝主辦按了「缺人電腦補，開打」：12-25 使用者「要，整隊電腦補」——報名過、可是一個都沒報到的隊，整隊電腦上場，不要少一隊害別隊輪空乾等。
+//   只補到剛好沒人輪空（淘汰賽補到 2、4、8、16 隊；循環、分組補成雙數）：四隊有來、第五隊沒來就不補，補了反而有人輪空；
+//   至少要有兩隊有人報到才補，不然一隊真人打三隊電腦就拿冠軍
+export function closeSignup(c, rand, entries = c.entries || [], fill = false) {
   const by = new Map();
   for (const e of entries) { if (!by.has(e.team)) by.set(e.team, []); if (e.checked) by.get(e.team).push(e); }
   const ok = [], out = [];
   for (const [t, list] of [...by].sort((a, b) => a[0] - b[0])) (list.length >= (c.min_humans || 1) ? ok : out).push(t);
+  if (fill && ok.length >= 2) {
+    let size = 2; while (size < ok.length) size *= 2;
+    const add = !c.format || c.format === 'ko' ? size - ok.length : ok.length % 2;
+    ok.push(...out.splice(0, add)); ok.sort((a, b) => a - b);
+  }
   return { ok, out, bracket: ok.length >= 2 ? drawBracket(ok, out, rand, { format: c.format, third: c.third, order: c.draw === 'order', bo: c.best_of }) : null };
 }
 
@@ -137,7 +145,7 @@ export function createCups(deps) {
       }
       if (t < start - mins(CLOSE_MIN)) { say.delete(c.id); return; }
       const list = await entries(c, true), how = say.get(c.id);
-      const { ok, out, bracket } = closeSignup(how === 1 ? { ...c, min_humans: 1 } : c, deps.rand, list);
+      const { ok, out, bracket } = closeSignup(how === 1 ? { ...c, min_humans: 1 } : c, deps.rand, list, how === 1);
       // 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有隊人數不夠、或不到兩隊 → 不抽籤、不取消，等主辦按（run 的 draw、資料庫的 cup_delay／cup_stop）；
       //   等的時候人補齊了就自動抽籤。開賽時間過 1 小時都沒人處理才取消退費（報名費不能一直卡著）。沒有主辦的官方比賽照舊
       if (c.host && (!bracket || (how == null && out.length))) {
@@ -207,7 +215,7 @@ export function createCups(deps) {
         if (gone[0] !== gone[1]) {
           const w = gone[0] ? m.b : m.a, lose = gone[0] ? m.a : m.b;
           delete m.ask; delete m.aa; Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
-          deps.closeRoom?.(m.room, `${tname(c, lose)}沒有進場，棄賽・${tname(c, w)}${r >= PRE ? '獲勝' : '晉級'}`);
+          deps.closeRoom?.(m.room, `${tname(c, lose)}沒有進場，棄賽・${tname(c, w)}${r >= PRE || r === THIRD || r === br.rounds.length - 1 ? '獲勝' : '晉級'}`);
           log(c.id, t - (m.at || 0) > waitMs(c) ? '時間到沒進場，棄賽' : '主辦不等了，沒進場的隊棄賽', tname(c, lose), '贏', tname(c, w));
           continue;
         }
@@ -315,11 +323,11 @@ export function createCups(deps) {
     if (op === 'sync') { await tick(true); return { ok: 1 }; }   // 主辦剛在資料庫改了設定（休息、改天、公告、取消）：馬上讀一次
     for (let k = 0; busy && k < 60; k++) await new Promise(r => setTimeout(r, 100));
     if (busy) return { err: '伺服器忙，再按一次' };
-    if (op === 'draw') {   // 12-25 報到人數不夠，主辦決定怎麼打：t＝1 有人報到的隊都上場（缺人電腦補）、0 不夠的隊棄權
+    if (op === 'draw') {   // 12-25 報到人數不夠，主辦決定怎麼打：t＝1 有人報到的隊都上場（缺人電腦補），少一隊會有人輪空就整隊電腦補、0 不夠的隊棄權
       await tick(true);
       const c = cups.get(id); if (brk.has(id) || !c || c.status !== 'open') return { err: '這場已經抽籤或結束了' };
       if (now() < at(c) - mins(CLOSE_MIN)) return { err: '報到還沒截止' };
-      if (closeSignup(x.t === 1 ? { ...c, min_humans: 1 } : c, deps.rand, await entries(c, true)).ok.length < 2) return { err: x.t === 1 ? '有人報到的隊伍不到兩隊' : '人數夠的隊伍不到兩隊' };
+      if (closeSignup(x.t === 1 ? { ...c, min_humans: 1 } : c, deps.rand, await entries(c, true), x.t === 1).ok.length < 2) return { err: x.t === 1 ? '有人報到的隊伍不到兩隊' : '人數夠的隊伍不到兩隊' };
       say.set(id, x.t === 1 ? 1 : 0); log(id, '主辦決定', x.t === 1 ? '缺人電腦補' : '不夠的隊棄權');
       await tick(true); if (now() >= at(c)) await tick(true);   // 第一次抽籤，過了開賽時間就接著開打
       return brk.has(id) ? { ok: 1 } : { err: '伺服器忙，再按一次' };
