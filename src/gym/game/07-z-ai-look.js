@@ -45,7 +45,8 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
   const on = s.hit ? now - s.hit < (s.low ? 400 : AIS.up) : now - s.at < 250;
   s.w = clamp(s.w + (on ? dt / 0.3 : -dt / 0.35), 0, 1); if (!on && s.w <= 0) { a._sf = null; return null; }
   let mx = s.low ? 0 : s.px - s.dx * 0.25 - x, mz = s.low ? 0 : s.pz - s.dz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
-  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: x + mx * k, z: z + mz * k, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
+  let nx = x + mx * k, nz = z + mz * k; { const sd = vmSide(a.team), [q0] = vmL(x, z), [q, lz] = vmL(nx, nz), lim = Math.min(q0 * sd, 0.45); if (q * sd < lim) [nx, nz] = vmW(lim * sd, lz); }   // 12-26 球貼網或快過網：人留在網子前 0.45 m，不跟著球靠到網子上
+  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: nx, z: nz, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
 }
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
