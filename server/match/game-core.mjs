@@ -1432,7 +1432,7 @@ export function createGameCore(S = {}) {
   const SET_CODE = new Set([2, 20, 22, 23]);
   function setLowK() { return walk.air || walk.dive || walk.down > 0 ? 0 : clamp((walk.low || 0) / 0.45, 0, 1); }
   function avSetLow(P, k, push) { k = clamp(k || 0, 0, 1) * (push ? 0.75 : 1); const C = AVP.crouch; return k < 0.02 ? P : { ...avMix(P, { ...P, hip: C.hip, kn: C.kn, hab: C.hab, sp: P.sp + 0.25, gait: C.gait }, k), low: k }; }
-  const avSetPose = (code, t, low) => { const P = avPoseOf(code, t); return low > 0 && SET_CODE.has(code) ? avSetLow(P, low, P === AVP.setPush || P === AVP.setBack) : P; };
+  const avSetPose = (code, t, low) => { const P = avPoseOf(code, t); return P && low > 0 && SET_CODE.has(code) ? avSetLow(P, low, P === AVP.setPush || P === AVP.setBack) : P; };
   function myPoseCode(...a) { return S.myPoseCode ? S.myPoseCode(...a) : 0; }
   function netSmoothBall(b, dt, courts) {
     const p = b.m.position, before = p.clone();
