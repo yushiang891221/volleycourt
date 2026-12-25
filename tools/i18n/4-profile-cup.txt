@@ -595,7 +595,10 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 再按一次：不夠的隊棄權，開打 | Press again: short teams forfeit, start | もう一度押すと足りないチームは棄権で開始
 報到延長 10 分鐘 | 10 more minutes to check in | チェックインを10分延長
 抽好籤了 | Draw done | 抽選しました
-有隊沒進場 | A team is missing | 来ていないチームあり
+{}還沒有人進場 | No one from {0} is here | {0} がまだ来ていません
+有一場等你決定 | A match needs your decision | 判断待ちの試合があります
+兩隊都還沒有人進場 | Neither team is here | 両チームともまだ来ていません
+房間裡還沒有球員 | No players in the room yet | まだ選手がいません
 直接開打 | Start now | すぐ開始
 再按一次：沒來的位子電腦補，開打 | Press again: AI fills empty spots, start | もう一度押すとAIで補って開始
 再等一次 | Wait again | もう一度待つ

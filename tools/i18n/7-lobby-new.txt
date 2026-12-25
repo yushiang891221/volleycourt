@@ -253,6 +253,26 @@ T 換頁 | T: next page | Tで次へ
 藍鏡面墨鏡 | Blue mirror shades | 青ミラーサングラス
 櫻花粉球鞋 | Cherry pink shoes | 桜ピンクのシューズ
 夜光球鞋 | Glow shoes | 夜光シューズ
+頭飾 | Hair accessory | 髪飾り
+換掉頭飾 | Removes hair accessory | 髪飾りを外す
+火焰頭帶 | Flame band | 炎バンド
+櫻花頭帶 | Sakura band | 桜バンド
+粉鏡墨鏡 | Pink mirror | ピンクミラー
+極光墨鏡 | Aurora mirror | オーロラミラー
+白框墨鏡 | White frame | 白フレーム
+粉鏡面墨鏡 | Pink mirror shades | ピンクミラーサングラス
+白框紅鏡面墨鏡 | White-frame red mirror shades | 白フレーム赤ミラーサングラス
+冰晶藍 | Ice blue | アイスブルー
+熔岩 | Lava | 溶岩
+香檳金 | Champagne | シャンパン
+薄荷 | Mint | ミント
+冰晶藍球鞋 | Ice blue shoes | アイスブルーのシューズ
+熔岩球鞋 | Lava shoes | 溶岩シューズ
+香檳金球鞋 | Champagne shoes | シャンパンのシューズ
+薄荷球鞋 | Mint shoes | ミントのシューズ
+蝴蝶結 | Bow | リボン
+星星髮夾 | Star clips | 星のヘアピン
+小皇冠 | Crown | 王冠
 臉旁挑染 | Face-frame dye | 顔まわりカラー
 瀏海換色 | Bangs dye | 前髪カラー
 內層染 | Inner dye | インナーカラー

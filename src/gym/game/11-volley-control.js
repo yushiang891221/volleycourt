@@ -2081,11 +2081,23 @@ function vbTightLean(ct, p, H, tight) {   // 單手：球比手的位置更靠�
   return [-(bx - ax) * k, -(bz - az) * k];
 }
 // 手機：按住（或提早放開）舉、球會掉在貼網的地方 → 自動跳起來，在最高點附近碰球；還按著就在碰球那一刻自動推出去
+// 12-25 使用者「可以蹲下來舉球」：電腦＝按住 Ctrl 再按 Q／E；手機沒有蹲下鍵 → 抬手等球時，球已經低過站著舉的高度（傳得低、或太晚跑到）就自動蹲，球多低就蹲多低，最多跟按 Ctrl 一樣 0.45 公尺
+//   只管高度：碰球的點跟著眼睛一起變低（vbManualSetHand），出手方向、力道、準不準照舊算。上手接重球、接發球不自動蹲
+function vbSetLowStep() {
+  if (!vbSetPhone() || walk.air || walk.jumpPrep || !(walk.setAim || walk.setQ?.manual)) { if (!(walk.flash > 0) || walk.air) walk.setLow = 0; return; }
+  const b = walk.setQ?.manual ? walk.setQ.b : vbManualSetBall()?.b; if (!b || vbManualSetIsRecv(b)) return;
+  const p = b.m.position, top = b.v.y > 0 ? p.y + b.v.y * b.v.y / 19.6 : p.y; if (Math.hypot(p.x - walk.x, p.z - walk.z) > 1.5) return;
+  walk.setLow = Math.max(walk.setLow || 0, clamp(EYE + 0.3 - top - 0.15, 0, 0.45));
+}
+// 蹲著舉：上半身照舊（雙手在額頭前上方），腿換成蹲低的、背稍微前傾才不會往後坐倒；推出去時腿往上送，伸直四成
+function vbSetLegs(P, push) {
+  return avSetLow(P, setLowK(), push);
+}
 function vbTightHop() {
   const s = walk.setQ && walk.setQ.manual ? walk.setQ : null, a = walk.setAim; if (!s && !a) { walk.setHop = false; return; }
   const near = s ? { b: s.b } : vbManualSetBall(); if (!near || !near.b || vbManualSetPhase(near.b) !== 'set') return;
   if (walk.setHop) { if (walk.air && a && !a.shot && !s && near.t <= 0.02) vbManualSetRelease(); return; }
-  if (walk.air || walk.jumpPrep) return;
+  if (walk.air || walk.jumpPrep || walk.setLow > 0) return;   // 正在蹲著舉低球就不自動跳
   const p = near.b.m.position, y = vbManualSetHand().y, hi = vbPredict(p, near.b.v, y + 0.75), lo = hi || vbPredict(p, near.b.v, y + 0.35);
   if (!lo || lo.t > (hi ? 0.5 : 0.22) || vbSetTight(lo) < 0.5 || Math.hypot(lo.x - walk.x, lo.z - walk.z) > 0.9) return;
   walk.setHop = true; vbJump('attack');
@@ -2266,6 +2278,7 @@ function vbSetTimeRing() {
   m.material.color.set(t <= 0.18 ? '#FFC93C' : '#FFFFFF');
 }
 function vbSetStep() {
+  vbSetLowStep();
   if (vbSetPhone()) { vbTightHop(); vbSetTimeRing(); }
   const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
@@ -3091,8 +3104,8 @@ function myAvPose() {
   if (walk.jumpPrep) return [walk.setAim ? { ...AVP.setReady, hip: AVP.jpDip.hip, kn: AVP.jpDip.kn } : walk.jumpPrep.plain ? AVP.jpDip : avPrepPose(walk.jumpPrep.t), fast];   // 第三人稱前搖：蹲低、雙手甩到後面
   if (walk.air && !vbAirSet()) return [vbAirPose(), walk.air.plain ? 0.4 : 0.6];   // 空中舉球（跳舉）往下走，用舉球的手
   if (walk.landT && performance.now() - walk.landT < 220) return [AVP.land, 0.4];
-  if (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')) return [pose === 'setPush' ? AVP.setPush : AVP.setBack, fast];
-  if (walk.setQ || walk.setAim) return [walk.setAim?.back || walk.setQ?.manual?.back ? AVP.setBackReady : AVP.setReady, k];
+  if (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')) return [vbSetLegs(pose === 'setPush' ? AVP.setPush : AVP.setBack, true), fast];
+  if (walk.setQ || walk.setAim) return [vbSetLegs(walk.setAim?.back || walk.setQ?.manual?.back ? AVP.setBackReady : AVP.setReady), k];
   if (walk.flash > 0 && pose === 'bumpHit') return [AVP.bumpHit, fast];
   if (walk.recv) {   // 2026-12-06 使用者：第三人稱也要看得出按 V 的時機——手臂跟第一人稱一樣從斜下抬到平（20 度＝姿勢表原本的角度）
     const B0 = (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? AVP.bump : AVP.bumpStand, da = walk.recv.dive ? 0 : ((vbRecvArmDeg() - RECV_ARM.best) * Math.PI) / 180;
@@ -3166,7 +3179,7 @@ function tpBegin(dt) {
   // 鏡頭：在你右肩後上方（人不會擋住畫面中間），看你前方；不跑出建物
   const cp = Math.cos(walk.pitch), f = new THREE.Vector3(-Math.sin(walk.yaw) * cp, Math.sin(walk.pitch), -Math.cos(walk.yaw) * cp);
   const pos = E.clone().addScaledVector(f, -3.0); pos.y += 0.85; pos.x += Math.cos(walk.yaw) * 0.6; pos.z -= Math.sin(walk.yaw) * 0.6;
-  const ar = MAPX.kind === 'arena', P = ar ? [[-ARENA_X, -ARENA_Z], [ARENA_X, ARENA_Z]] : outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);   /* 大型體育館：鏡頭到場邊擋板為止 */
+  const cb = mapCamBox(), P = cb ? [[-cb[0], cb[1]], [cb[0], cb[2]]] : outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);   /* 大型體育館：鏡頭到場邊擋板為止；沙灘、雪地、稻田：比人走得到的地方再外面一點（03-z-map-scene.js mapCamBox） */
   const inX = (x) => clamp(x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3), inZ = (z) => clamp(z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
   // 坐著、背後就是牆（靠牆的沙發）：鏡頭擺到前面看著自己，不然會卡在牆裡什麼都看不到（2026-11-25 使用者回報）
   if (walk.sit && Math.hypot(inX(pos.x) - pos.x, inZ(pos.z) - pos.z) > 0.4) {
@@ -3178,7 +3191,7 @@ function tpBegin(dt) {
   if (okCam()) {   // 手機簡單操作：底線後面高處看全場（11-y-one-key.js）
     const c = okCamPlace(dt); camera.position.set(inX(c.x), Math.min(c.y, state.building.H - 0.3), inZ(c.z)); camera.lookAt(c.lx, c.ly, c.lz); camera.updateMatrixWorld(true); return true;
   }
-  pos.x = inX(pos.x); pos.z = inZ(pos.z); pos.y = clamp(pos.y, 0.5, state.building.H - 0.3);
+  pos.x = inX(pos.x); pos.z = inZ(pos.z); pos.y = clamp(pos.y, mapCamLow(pos.x, pos.z), state.building.H - 0.3);
   camera.position.copy(pos); camera.lookAt(E.clone().addScaledVector(f, 2.5)); camera.updateMatrixWorld(true);
   return true;
 }

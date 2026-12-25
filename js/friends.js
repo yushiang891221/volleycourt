@@ -156,7 +156,7 @@ export function startBadge(playing = () => false) {
 //   卡片資料走 supabase/054 friend_detail；還沒貼的話只顯示默契值
 const STATUS = { '大廳中': '在大廳', '比賽中': '比賽中', '匹配中': '配對中', '練習中': '練習中', '房間中': '在房間' };
 const SVG = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-const IC = { invite: SVG('<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a7 7 0 0 1 12-4.9M19 14v6M16 17h6"/>'), chat: SVG('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.1A8 8 0 1 1 21 12z"/>'), back: SVG('<path d="M15 18l-6-6 6-6"/>'), more: SVG('<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>') };
+const IC = { invite: SVG('<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a7 7 0 0 1 12-4.9M19 14v6M16 17h6"/>'), chat: SVG('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.1A8 8 0 1 1 21 12z"/>'), back: SVG('<path d="M15 18l-6-6 6-6"/>'), card: SVG('<rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16c.6-1.8 2-2.5 3.5-2.5s2.9.7 3.5 2.5M15 10h3.5M15 14h3.5"/>'), more: SVG('<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>') };
 const affNext = (v) => { const lv = affLevel(v), lo = lv === 1 ? 0 : AFF_T[lv - 2], hi = AFF_T[lv - 1]; return { lv, pct: hi ? Math.round(((v | 0) - lo) / (hi - lo) * 100) : 100, left: hi ? hi - (v | 0) : 0 }; };
 let detailOff = false; const detailCache = new Map();
 async function friendDetail(id, force) {
@@ -214,7 +214,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     }
     faces($q('.fr-list'));
   };
-  const load = async () => { try { list = await friendList(true); if (selectedName) { sel = list.find(f => f.nickname === selectedName && f.state === 'friend') || null; selectedName = null; if (sel) view = 'card'; } else if (sel) sel = list.find((f) => f.id === sel.id && f.state === 'friend') || null; drawList(); refreshBadge(); } catch (x) { $q('.fr-list').innerHTML = `<p class="eq-note">${esc(x.message)}</p>`; } };
+  const load = async () => { try { list = await friendList(true); if (selectedName) { sel = list.find(f => f.nickname === selectedName && f.state === 'friend') || null; selectedName = null; if (sel) view = 'card'; } else if (sel) sel = list.find((f) => f.id === sel.id && f.state === 'friend') || null; drawList(); syncCard(); refreshBadge(); } catch (x) { $q('.fr-list').innerHTML = `<p class="eq-note">${esc(x.message)}</p>`; } };
   // 好友卡片
   const drawCard = async (force = false) => {
     const who = sel; chatOf = null;
@@ -222,23 +222,29 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     const st = statusOf(who.nickname), a = affNext(who.aff);
     if (force || !$q(`.fr-card[data-id="${who.id}"]`)) {
       $q('.fr-chat').innerHTML = `<div class="fr-card" data-id="${who.id}">
-        <div class="fr-card-h">${face(who.nickname, who.appearance, ' big')}<div class="fr-card-who"><b>${esc(who.nickname)}</b><small class="fr-meta">${esc(st || '離線')}</small></div>
+        <div class="fr-card-h">${face(who.nickname, who.appearance, ' big')}<div class="fr-card-who"><b>${esc(who.nickname)}</b><small class="fr-meta${st ? '' : ' off'}"><em>${esc(st || '離線')}</em><span></span></small></div>
           <button type="button" class="fr-icon" data-op="menu" aria-label="更多">${IC.more}</button><div class="fr-menu" hidden><button type="button" data-op="remove">刪除好友</button></div></div>
-        <div class="fr-acts"><button type="button" data-op="invite" class="orange"${st === '在大廳' ? '' : ' disabled'}>${IC.invite}邀請組隊</button><button type="button" data-op="chat">${IC.chat}私訊${who.unread ? `<b class="fr-count">${who.unread}</b>` : ''}</button></div>
+        <div class="fr-acts"><button type="button" data-op="invite" class="orange"${st === '在大廳' ? '' : ' disabled'}>${IC.invite}邀請組隊</button><button type="button" data-op="chat">${IC.chat}私訊${who.unread ? `<b class="fr-count">${who.unread}</b>` : ''}</button><button type="button" data-op="profile">${IC.card}個人檔案</button></div>
         <div class="fr-affbox"><div class="fr-affh"><b>默契 Lv${a.lv}</b><small>${a.left ? `再 ${a.left} 升級` : '最高等級'}</small></div><i class="fr-bar"><i style="width:${a.pct}%"></i></i><small class="fr-tip">一起打就會累積，同隊加更多</small></div>
         <div class="fr-stats"></div></div>`;
       faces($q('.fr-chat'));
     }
     let det; try { det = await friendDetail(who.id, force); } catch (x) { msg(x.message); return; }
-    if (sel !== who || view !== 'card' || !det) return;
+    if (sel?.id !== who.id || view !== 'card' || !det) return;
     const box = $q('.fr-card .fr-stats'); if (!box) return;
     const meta = [`Lv${det.level | 0}`, det.r2 != null ? `2 對 2 ${esc(tierOf(det.r2))}` : '', det.team ? esc(det.team) : ''].filter(Boolean).join('　');
-    $q('.fr-card .fr-meta').textContent = ''; $q('.fr-card .fr-meta').innerHTML = `${esc(st || '離線')}<span>${meta}</span>`;
+    $q('.fr-card .fr-meta span').innerHTML = meta;
     const rate = det.same ? Math.round(det.sameWins / det.same * 100) + '%' : '—';
     const day = (t) => new Date(t).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' });
-    box.innerHTML = `<div class="fr-nums"><div><b>${det.games | 0}</b><small>一起打</small></div><div><b>${rate}</b><small>同隊勝率</small></div><div><b>${det.mode ? `${det.mode} 對 ${det.mode}` : '—'}</b><small>最常玩</small></div></div>
+    box.innerHTML = `<div class="fr-nums"><div><b>${det.games | 0}</b><small>一起打</small></div><div><b>${rate}</b><small>同隊勝率</small></div><div><b>${det.mode ? `${det.mode} 對 ${det.mode}` : '—'}</b><small>最常玩</small></div><div class="fr-last"><b>${det.recent?.length ? det.recent.slice(0, 5).map((g) => `<i class="${g.won ? 'w' : 'l'}">${g.won ? '勝' : '敗'}</i>`).join('') : '—'}</b><small>最近</small></div></div>
       ${det.recent?.length ? `<h4>最近一起打</h4><ul class="fr-recent">${det.recent.map((g) => `<li class="${g.won ? 'w' : 'l'}"><b>${g.won ? '勝' : '敗'}</b><span>${g.same ? '同隊' : '對手'}${g.n ? `・${g.n} 對 ${g.n}` : ''}</span><em>${Array.isArray(g.sc) ? `${g.sc[0]}：${g.sc[1]}` : ''}</em><small>${day(g.at)}</small></li>`).join('')}</ul>` : '<p class="eq-note">還沒一起打過</p>'}`;
   };
+  // 名單重讀後：右邊的狀態、能不能邀請跟著換（12-25 使用者的圖：左邊寫比賽中、右邊還寫在房間）
+  const syncCard = () => {
+    const c = $q('.fr-card'); if (!c || !sel || c.dataset.id !== String(sel.id)) return; const st = statusOf(sel.nickname), m = c.querySelector('.fr-meta'), t = st || '離線';
+    c.querySelector('[data-op=invite]').disabled = st !== '在大廳'; m.classList.toggle('off', !st); const e = m.querySelector('em'); if (e.textContent !== t) e.textContent = t;
+  };
+  const openProfile = async () => (await import('./public-profile.js')).openPublicProfile(sel.nickname);   // 12-25 使用者「還不能從這裡去看他的個人檔案」；關掉會回到好友頁
   const drawRight = (force) => (view === 'chat' ? drawChat(force) : drawCard(force));
   // 12-16 打字會被打斷（使用者「打字會一段時間會跳掉」）：以前每 8 秒把整個聊天區連輸入框一起重畫，焦點、注音選字都會斷
   //   → 選好友時才畫一次框（標題＋訊息＋輸入框），之後只換訊息那一塊，內容沒變就不動；捲到上面看舊訊息時不拉回最下面
@@ -269,6 +275,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     return fresh;
   };
   const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(), who = sel; if (!t || !who) return; try { await call('dm_send', { p_to: who.id, p_body: t }); inp.value = ''; msg(''); if (pushOn()) window.VBPartyBridge.send({ k: 'dm-ping', to: who.id }); idle = 0; await drawChat(true); } catch (x) { msg(x.message); } };
+  $q('[data-add]').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $q('[data-op=add]').click(); } };
   d._selectFriend = async nickname => { selectedName = nickname; tab = 'friends'; await load(); await drawRight(true); };
   d.onclick = async (e) => {
     const b = e.target.closest('button[data-op]'), r = e.target.closest('.fr-row'), t = e.target.closest('button[data-tab]');
@@ -277,7 +284,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     if (b) {
       const op = b.dataset.op, id = r && r.dataset.id;
       try {
-        if (op === 'add') { const n = $q('[data-add]').value.trim(); if (!n) return; msg(await addFriend(n)); $q('[data-add]').value = ''; await load(); }
+        if (op === 'add') { const n = $q('[data-add]').value.trim(); if (!n) return; if (d.classList.contains('k-online')) $q('[data-tab=friends]').click();   /* 新大廳的輸入框在標題列：在「在線」那頁也能加，結果寫在好友頁 */ msg(await addFriend(n)); $q('[data-add]').value = ''; await load(); }
         if (op === 'accept') { await respondFriend({ id }, true); msg('已經成為好友'); await load(); }
         if (op === 'reject' || op === 'cancel') { await respondFriend({ id }, false); await load(); }
         if (op === 'menu') { const m = $q('.fr-menu'); if (m) m.hidden = !m.hidden; }
@@ -285,10 +292,12 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
         if (op === 'invite' && sel) { window.PlayOneLobby?.openInvite?.(sel.nickname); msg(`已邀請「${sel.nickname}」`); }
         if (op === 'chat' && sel) { view = 'chat'; idle = 0; await drawChat(true); }
         if (op === 'card' && sel) { view = 'card'; await drawCard(true); }
+        if (op === 'profile' && sel) await openProfile();
         if (op === 'send') await send();
       } catch (x) { msg(x.message); }
       return;
     }
+    if (sel && e.target.closest('.fr-av.big, .fr-card-who')) { try { await openProfile(); } catch (x) { msg(x.message); } return; }   // 點大頭照、名字也可以
     if (r) { const f = list.find((x) => x.id === r.dataset.id); if (f && f.state === 'friend') { sel = f; idle = 0; view = 'card'; drawList(); d.classList.add('fr-picked'); await drawCard(true); } }
   };
   // 定時更新：私訊打開時有新訊息 8 秒，沒有就 16 → 30 秒（大廳連線在時台北會通知，最慢 60 秒）；分頁沒在看不讀；其他時候只偶爾更新名單

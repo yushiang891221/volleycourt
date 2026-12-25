@@ -30,7 +30,7 @@ function mapPicked() {
   if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
   return mapIndoor();
 }
-setRealBarefoot(mapBare(mapWanted())); setRealWinter(mapWanted() === 'snow');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
+setRealBarefoot(mapBare(mapWanted())); setRealWinter(mapWanted() === 'snow'); setRealDirt(mapWanted());   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
@@ -59,7 +59,7 @@ function mapSwitch(kind) {
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
   MAPX.kind = kind; MAPX.ballSand = 0;
   for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
-  setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
+  setRealDirt(kind); setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
   setRealWinter(kind === 'snow'); for (const av of REAL_AVS) realSetWinter(av, kind === 'snow');   // 雪地冬裝：長袖＋緊身褲
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
   if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
@@ -222,6 +222,17 @@ function mapWalkClamp(x, z) {
   }
   return [x, z];
 }
+// 第三人稱鏡頭能到哪裡 [半長, z 最小, z 最大]：人站在走得到的最外面，鏡頭還是要在他後面至少 1.2 m
+//   12-25 使用者「發球球會不見（在海灘的時候）」：人走得到水邊，鏡頭卻還停在舊球館的牆（離網 16.7 m）→ 退到底線後 8 m 以上，人走到鏡頭後面，自己和手上的球都不在畫面上
+function mapCamBox() {
+  if (MAPX.kind === 'arena') return [ARENA_X, -ARENA_Z, ARENA_Z];   // 體育館：跟以前一模一樣
+  if (!BALL_OPEN.on) return null;   // 室內球館：照牆
+  if (MAPX.kind === 'snow') return [29.5, -19.7, 23.5];   // 聖誕村的木屋、大樹在 z -20 以外
+  if (MAPX.kind === 'paddy') return [18.6, -13.5, 13.5];
+  return [MAP_SHORE_X + 3, MAP_SHORE0 - 3, 23.5];
+}
+// 稻田外圍的稻子高約 1.1 m：鏡頭到田外面時不低於 1.4 m，不會埋進稻子裡
+function mapCamLow(x, z) { return MAPX.kind === 'paddy' && (Math.abs(x) > 16.9 || Math.abs(z) > 11.9) ? 1.4 : 0.5; }
 // 地形（2026-12-11 使用者：「真正沙灘排球不會整片這麼平」）：
 //   球場區（|x|<12.5、|z|<7.5）只有幾公分的起伏（人和球的物理照平地算，腳會陷進沙裡一點）；
 //   往外一堆堆被風吹、被人踢起來的沙堆越來越大（球的牆以內壓低，免得人跑過去整個陷進沙堆）；
@@ -1207,12 +1218,14 @@ function mapDiveTrack(key, av, on, now) {
 }
 // 身上沾的沙（12-14 使用者：同一球內越打越多）：撲到沙上一次沾一大片，跑跳慢慢沾一點；下一球發球前 1.5 秒內拍掉。key＝'me' 或人物
 const BODY_SAND = new Map();
+// 每種場地：最少沾多少（泥站著就有、拍不掉）、撲一次加多少、跑跳每秒加多少、最多。12-25 使用者「稻田的身體跟雪地的身體沒有染上身體效果欸」（以前只有沙灘有）
+const BODY_DIRT = { beach: [0, 0.2, 0.012, 0.62], snow: [0, 0.22, 0.014, 0.62], paddy: [0.15, 0.28, 0.02, 0.75] };
 function mapBodySand(key, av, now) {
-  if (MAP_LITE || MAPX.kind !== 'beach') return 0;
-  let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: 0, done: false, t: now }));
+  const D = BODY_DIRT[MAPX.kind]; if (MAP_LITE || !D) return 0;
+  let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: D[0], done: false, t: now }));
   const dt = Math.min(0.1, (now - q.t) / 1000), dv = SAND.dives.get(key === 'me' && av ? av : key); q.t = now;
-  if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(0.62, q.v + 0.2); q.at = now; } q.done = !!(dv && dv.done);
-  if (VM.on && VM.phase === 'rally') q.v = Math.min(0.62, q.v + dt * 0.012); else if (VM.on && VM.phase === 'serve' && !q.done) q.v = Math.max(0, q.v - dt * 0.7);
+  if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(D[3], q.v + D[1]); q.at = now; } q.done = !!(dv && dv.done);
+  if (VM.on && VM.phase === 'rally') q.v = Math.min(D[3], q.v + dt * D[2]); else if (VM.on && VM.phase === 'serve' && !q.done) q.v = Math.max(D[0], q.v - dt * 0.7);
   if (av && av.real && av.real.sandy) av.real.sandy.value = q.v; return q.v;
 }
 function mapSandTick(now) {
