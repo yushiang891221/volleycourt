@@ -168,9 +168,9 @@ export function readyAt(c, br, x) {
   const e = Math.max(...ends);
   return Math.max(Date.parse(c.starts_at), planAt(c, br)[x.s] || 0, holdMs(br), e ? e + restMs(c) : 0);
 }
-// 一場大概多久（12-21 真的盃賽：25 分三局打滿 36 分鐘、一局 12 分鐘）
-const SET_MIN = { 15: 6.5, 21: 9, 25: 11 }, SETS = { 1: 1, 3: 2.5, 5: 4 };
-export const matchMs = (c, best) => ((SET_MIN[c?.score_to] || 11) * (SETS[best] || 1) + 3) * MIN;
+// 一場大概多久（12-25 真人盃賽：25 分兩局 31～32 分鐘、三局 53 分鐘；以前照 12-21 估一局 11 分太短。15、21 分照比例，還沒量過）
+const SET_MIN = { 15: 9, 21: 12.5, 25: 15 }, SETS = { 1: 1, 3: 2.5, 5: 4 };
+export const matchMs = (c, best) => ((SET_MIN[c?.score_to] || SET_MIN[25]) * (SETS[best] || 1) + 3) * MIN;
 // 每一場預估幾點開打：Map「r:i」→ { start, end }；暫停中（沒說到幾點）後面的都沒有時間
 export function forecast(c, br, now) {
   const A = allMatches(br), out = new Map(), key = (x) => `${x.r}:${x.i}`, rest = restMs(c), plan = planAt(c, br), start = Date.parse(c.starts_at), hold = holdMs(br), P = br.pre?.length || 0, R = br.rounds.length;

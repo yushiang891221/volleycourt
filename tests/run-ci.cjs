@@ -55,19 +55,21 @@ const LIST = [
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
-  'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
+  'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
   'verify-manual-controls', 'verify-srv-host', 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
-  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
+  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
   'verify-web029', 'verify-web029b', 'verify-web030',
   'verify-net-gate',   // 12-25 使用者「常常會發生人穿過網子」：每一條會挪人的路各跑很多次，過網要是 0
+  'verify-ball-smooth',   // 12-25 使用者「球不順」「觀眾的球跟軌跡沒有正常的畫」「精華球一爭一爭」：球員、觀眾、精華三種，每格走的距離要平均、不倒退、軌跡跟著球
+  'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
   'verify-cup-room', 'verify-cup-room-server',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
   'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%

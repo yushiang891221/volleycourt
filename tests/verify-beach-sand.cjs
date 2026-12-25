@@ -36,7 +36,7 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i >= 0 && j > i, a); return s.slice(i, j); };
   const fx = [], w = { offset: 0, latest: null, pending: null }, c = { Math, Number, performance: { now: () => T }, THREE, BALL_R: R, BALL_OPEN: { on: true, sand: true }, BALL_SPIN_STEP: 1, SPIN_AX: new THREE.Vector3(), sandSink: E.sandSink, VB: { ts: 1 }, VM: { on: true, wire: w, phase: 'rally' }, vmMe: () => 'me', vmTeamOf: () => -1, vbBlockTest() {}, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), vbFloorImpact: (b, p, v) => fx.push([p.x, p.z, v]), window: sync, globalThis: sync, module: undefined };
   vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(root, 'js/match-sync.js'), 'utf8'), c); c.VBMatchSync = sync.VBMatchSync || c.VBMatchSync; assert(c.VBMatchSync, 'match-sync 載得進來');
-  vm.runInContext(cut(ui, 'function ballSandLand(', '\n') + '\n' + cut(net, 'function vmWireRemoteStep(', 'function vmWireRender('), c);
+  vm.runInContext(cut(ui, 'function ballSandLand(', '\n') + '\n' + cut(net, 'function vmWireNow(', '\n') + '\n' + cut(net, 'function vmWireRemoteStep(', 'function vmWireRender('), c);
   const b = { m: new THREE.Object3D(), v: new THREE.Vector3(), room: true }, go = (ball, n) => { w.latest = { ball, at: T }; for (let i = 0; i < n; i++) { T += 1000 / 60; c.vmWireRemoteStep(b, 1 / 60); } };
   go({ p: [0, 1, 0], v: [8, -9, 0] }, 9); const pinned = b.m.position.y; assert(pinned < R && pinned > 0, '碰到沙就陷進去，不用等回報：' + pinned);
   go({ p: [1.6, 0.9, 0], v: [7, 5.5, 0], floor: [0.8, 0] }, 20);

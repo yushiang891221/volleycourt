@@ -215,7 +215,7 @@ export function createCups(deps) {
         if (gone[0] !== gone[1]) {
           const w = gone[0] ? m.b : m.a, lose = gone[0] ? m.a : m.b;
           delete m.ask; delete m.aa; Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
-          deps.closeRoom?.(m.room, `${tname(c, lose)}沒有進場，棄賽・${tname(c, w)}${r >= PRE ? '獲勝' : '晉級'}`);
+          deps.closeRoom?.(m.room, `${tname(c, lose)}沒有進場，棄賽・${tname(c, w)}${r >= PRE || r === THIRD || r === br.rounds.length - 1 ? '獲勝' : '晉級'}`);
           log(c.id, t - (m.at || 0) > waitMs(c) ? '時間到沒進場，棄賽' : '主辦不等了，沒進場的隊棄賽', tname(c, lose), '贏', tname(c, w));
           continue;
         }
