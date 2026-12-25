@@ -195,7 +195,7 @@ function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停
   FP_HIT.stop = Math.max(FP_HIT.stop, dur + 0.02);   /* 第一人稱揮臂的手也一起定住 */
 }
 // renderScene 畫之前把球換到「顯示的位置」，畫完馬上換回真正位置（判定、連線永遠看真正位置）
-const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * w * (3 - 2 * w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，頭尾都平順（07-z-ai-look.js）
+const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * (2 - w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，離手馬上往上走、最後順順接回去（07-z-ai-look.js）
 function hsSwap(on) {
   if (!on) { if (HSTOP.saved) { for (const [m, p] of HSTOP.saved) { m.position.copy(p); m.updateMatrixWorld(); } HSTOP.saved = null; } return; }
   const now = performance.now(); if (HSTOP.lastT) { const d = Math.min(100, now - HSTOP.lastT); HSTOP.ft = HSTOP.ft ? HSTOP.ft * 0.9 + d * 0.1 : d; } HSTOP.lastT = now;
