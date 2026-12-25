@@ -76,17 +76,17 @@
   raw.nickname=read('vb.mp.name') || raw.nickname;
   let values=clean(raw), dialog, capture='', selectedPhysical='', previousFocus;
   const keep={};   // 只在這一頁有效的設定（體驗場名牌預設關）：畫面照新的，存檔一直存原本的
-  function session(patch) { for(const k of Object.keys(patch)) if(!(k in keep)) keep[k]=values[k]; values=clean({...values,...patch}); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); }
+  function session(patch) { for(const k of Object.keys(patch)) if(!(k in keep)) keep[k]=values[k]; values=clean({...values,...patch}); audioKind(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); }
   function save() { try { localStorage.setItem('vb.settings',JSON.stringify({...values,...keep})); localStorage.setItem('vb.mp.name',values.nickname); return true; } catch (_) { return false; } }
-  function update(patch) { values=clean({...values,...patch}); const saved=save(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); if(dialog) dialog.querySelector('.settings-note').textContent=saved?'已儲存，立即生效':'已套用；瀏覽器無法儲存設定'; return saved; }
+  function update(patch) { values=clean({...values,...patch}); audioKind(); const saved=save(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); if(dialog) dialog.querySelector('.settings-note').textContent=saved?'已儲存，立即生效':'已套用；瀏覽器無法儲存設定'; return saved; }
   // 12-25 開始畫面的喇叭拿掉了（使用者「右上角的聲音可以不要嗎」）：那顆會把整個遊戲靜音而且一直記住，按過的人會找不到地方開 → 靜音的人恢復一次，之後照自己的設定
-  if(read('vb.unmute')!=='1') { try { localStorage.setItem('vb.unmute','1'); } catch (_) {} if(values.mute) { values.mute=false; save(); } }
+  if(read('vb.unmute')!=='1') { try { localStorage.setItem('vb.unmute','1'); } catch (_) {} if(values.mute && read('vb.settings')) { values.mute=false; save(); } }
   // 12-25 玩家「一進比賽就沒有聲音、手機聲音也調最大了」：iPhone 側邊切靜音時網頁的音效會整個不出聲 → 跟系統說這頁是在播放聲音。
   //   「只播放」時不能用麥克風，所以開語音前先改回自動（audioMic），這一頁之後都維持自動；自己關靜音的人也用自動，不要停掉他正在聽的音樂
   let micUsed=false;
   function audioKind() { try { const A=navigator.audioSession; if(A) { const t=micUsed||values.mute?'auto':'playback'; if(A.type!==t) A.type=t; } } catch (_) {} }
   function audioMic() { micUsed=true; audioKind(); }
-  audioKind(); addEventListener('vb-settings-change', audioKind);
+  audioKind();
   // 陀螺儀的允許（iPhone 才要問）。12-25 使用者「不小心按到不允許，整場沒辦法開」：iPhone 會記住「不允許」到 App 關掉為止，網頁再問也不跳視窗、重新整理也沒用
   //   → 只在玩家自己按「開啟」時才問，不再碰一下螢幕就跳；設定裡（大廳、比賽都有）也能開。state：ask＝還沒問、busy＝問題中、ok＝可以用、no＝被拒絕
   const GY=window.DeviceMotionEvent, gyro={ need:!!GY && typeof GY.requestPermission==='function', state:'ok',
