@@ -1207,6 +1207,7 @@ async function attachHead(R, L) {
   if (Hf.ears) { const n0 = gf.children.length; addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null); for (const o of gf.children.slice(n0)) o.userData.still = 1; }   // 貓耳跟著臉（不會像頭髮一樣甩）
   R.headF = gf; R.headH = gh;
   if (L.eq && L.eq.band && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, L.eq.band); }   // 12-15 頭帶（戴帽子就不戴）
+  if (L.eq && L.eq.deco && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addDeco(gf, [...groups.values()], Df, L.eq.deco); }   // 12-25 頭飾
   const hat = headAcc(L, Df, gf);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
@@ -1227,13 +1228,22 @@ const SHOP_M = new Map(), shopMat = (k, w, h, draw, make) => {
 };
 function bandMat(n) {
   if (n < 5) return accM(BAND_C[n - 1], { side: THREE.DoubleSide });
+  if (n === 7) return shopMat('band7', 2048, 96, (g, w, h) => {   // 火焰：三層火舌，左右接得起來
+    g.fillStyle = '#17181D'; g.fillRect(0, 0, w, h); const N = 26, R = (i) => { const v = Math.sin(i * 12.9 + 4.1) * 43758.5; return v - Math.floor(v); };
+    for (const [c, k] of [['#D92B12', 1], ['#FF7A1C', 0.74], ['#FFD04A', 0.46]]) { g.fillStyle = c; g.beginPath(); g.moveTo(-60, h); for (let i = -1; i <= N; i++) { const q = (i + N) % N, x0 = i * w / N, s = w / N, t = h - h * (0.55 + 0.42 * R(q)) * k; g.quadraticCurveTo(x0 + s * 0.12, h * (1 - 0.3 * k), x0 + s * (0.55 + 0.25 * R(q + 40)), t); g.quadraticCurveTo(x0 + s * 0.62, h * (1 - 0.22 * k), x0 + s, h * (1 - 0.16 * k)); } g.lineTo(w + 60, h); g.closePath(); g.fill(); }
+  }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
+  if (n === 8) return shopMat('band8', 2048, 96, (g, w, h) => {   // 櫻花：一大一小交錯
+    const flower = (x, y, s, a, c, m) => { g.save(); g.translate(x, y); g.rotate(a); for (let k = 0; k < 5; k++) { g.rotate(Math.PI * 0.4); g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-s * 0.62, -s * 0.35, -s * 0.42, -s, -s * 0.1, -s); g.lineTo(0, -s * 0.84); g.lineTo(s * 0.1, -s); g.bezierCurveTo(s * 0.42, -s, s * 0.62, -s * 0.35, 0, 0); g.fill(); } g.fillStyle = m; g.beginPath(); g.arc(0, 0, s * 0.2, 0, 7); g.fill(); g.restore(); };
+    g.fillStyle = '#FBE3EA'; g.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) { const x = (i + 0.5) * w / 18; flower(x, h * (i % 2 ? 0.4 : 0.6), h * 0.36, i * 1.3, '#EE6F98', '#FFF1B8'); flower(i === 17 ? w - w / 72 : x + w / 36, h * (i % 2 ? 0.76 : 0.24), h * 0.17, i, '#FFFFFF', '#EE6F98'); }
+  }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
   return shopMat('band6', 2048, 80, (g, w, h) => {
     g.fillStyle = '#17181D'; g.fillRect(0, 0, w, h); g.fillStyle = '#FFD02E';
     for (let i = 0; i <= 12; i++) { const x = i * w / 12; g.beginPath(); for (const [dx, y] of [[20, 3], [-26, h * 0.56], [-2, h * 0.56], [-20, h - 3], [28, h * 0.42], [3, h * 0.42]]) g.lineTo(x + dx, y); g.closePath(); g.fill(); }   // 第 0 道和第 12 道各半邊，接起來正好在額頭正中間
   }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
 }
-const mirrorLens = () => shopMat('lens4', 128, 128, (g, w, h) => {   // 藍鏡面：天空藍到深紫，斜斜一道反光
-  const l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, '#8FF3FF'); l.addColorStop(0.45, '#2C8BF0'); l.addColorStop(1, '#3B2BB8'); g.fillStyle = l; g.fillRect(0, 0, w, h);
+const LENS_C = { 4: ['#8FF3FF', '#2C8BF0', '#3B2BB8'], 5: ['#FFD3E6', '#FF6FA8', '#B13BC4'], 6: ['#4DFF9A', '#2FD0B8', '#C43CFF'], 7: ['#FFD04A', '#FF4A2E', '#A3123A'] };   // 藍、粉、極光、紅
+const mirrorLens = (n) => shopMat('lens' + n, 128, 128, (g, w, h) => {   // 鏡面：三個顏色斜著漸層，斜斜一道反光
+  const l = g.createLinearGradient(0, 0, w, h); LENS_C[n].forEach((c, i) => l.addColorStop([0, 0.45, 1][i], c)); g.fillStyle = l; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); for (const [x, y] of [[30, 0], [52, 0], [12, 128], [-10, 128]]) g.lineTo(x, y); g.closePath(); g.fill();
 }, (map) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide }));
 function addBand(gf, groups, Df, n) {
@@ -1266,6 +1276,55 @@ function addBand(gf, groups, Df, n) {
     BAND_G.set(key, geo);
   }
   const m = new THREE.Mesh(geo, bandMat(n)); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; gf.add(m); makeOutline(m, 0.0012);
+}
+// ---------- 頭飾（12-25 商店：1 蝴蝶結、2 星星髮夾、3 小皇冠） ----------
+// 每款合成一個形狀、顏色寫在頂點上：一個人只多畫一次（加描邊兩次），全部人共用。座標：z 往外（皇冠是 y 往上）
+const DECO_G = new Map(), DECO_AT = new Map(); let DECO_M = null;
+function decoGeo(n) {
+  if (DECO_G.has(n)) return DECO_G.get(n);
+  const P = [], C = [], I = [], col = new THREE.Color(), v = new THREE.Vector3();
+  const put = (g, c, m) => {   // 同一點併起來：法線才順、描邊不會裂開
+    const p = g.attributes.position, ix = g.index, at = new Map(), id = []; col.set(c);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m) v.applyMatrix4(m); const k = [v.x, v.y, v.z].map((x) => Math.round(x * 2e4)).join(); if (!at.has(k)) { at.set(k, P.length / 3); P.push(v.x, v.y, v.z); C.push(col.r, col.g, col.b); } id.push(at.get(k)); }
+    for (let i = 0, e = ix ? ix.count : p.count; i < e; i += 3) { const [a, b, d] = [0, 1, 2].map((j) => id[ix ? ix.getX(i + j) : i + j]); if (a !== b && b !== d && a !== d) I.push(a, b, d); }
+    g.dispose();
+  };
+  const M = (x, y, z, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), V(sx, sy, sz));
+  const flat = (sh, d, b) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -d / 2); return g; }, ball = (r) => new THREE.SphereGeometry(r, 10, 7);
+  if (n === 1) {
+    const k = 0.042;
+    for (const s of [-1, 1]) {
+      const a = new THREE.Shape(); a.moveTo(0, 0); a.bezierCurveTo(s * k * 0.5, k * 0.75, s * k * 1.35, k, s * k * 1.4, k * 0.35); a.bezierCurveTo(s * k * 1.45, -k * 0.2, s * k * 1.3, -k * 0.75, s * k * 0.95, -k * 0.62); a.bezierCurveTo(s * k * 0.6, -k * 0.5, s * k * 0.3, -k * 0.3, 0, 0); put(flat(a, 0.008, 0.005), '#CF1A3A', M(0, 0, 0, -s * 0.25));
+      const t = new THREE.Shape(); t.moveTo(0, 0); t.lineTo(s * k * 0.95, -k * 1.45); t.lineTo(s * k * 0.55, -k * 1.4); t.lineTo(s * k * 0.35, -k * 1.65); t.closePath(); put(flat(t, 0.004, 0.003), '#9E1230', M(0, 0, -0.006));
+    }
+    put(ball(0.0115), '#CF1A3A', M(0, 0, 0.006, 0, 0, 1, 1.15, 0.9));
+  } else if (n === 2) {
+    for (const [x, y, r, c, a] of [[0, 0, 0.026, '#F5A80A', 0.15], [0.034, -0.026, 0.016, '#FFFFFF', -0.2], [-0.03, 0.026, 0.013, '#1A8FE0', 0.3]]) {
+      const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const b = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.5 : r; if (i) s.lineTo(Math.cos(b) * q, Math.sin(b) * q); else s.moveTo(q * Math.cos(b), q * Math.sin(b)); } s.closePath(); put(flat(s, 0.004, 0.003), c, M(x, y, 0.004, 0, a));
+    }
+  } else {
+    const R = 0.046, N = 6, H = 0.024, T = 0.03, seg = N * 8, p = [], ix = [];
+    for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, y = H + T * Math.abs(((i / 8) % 1) - 0.5) * 2; for (const [r, yy] of [[R, 0], [R * 1.12, y], [R * 1.05, y], [R * 0.93, 0]]) p.push(Math.cos(a) * r, yy, Math.sin(a) * r); if (i < seg) for (let k = 0; k < 4; k++) { const b = i * 4, q = (k + 1) % 4; ix.push(b + k, b + q, b + 4 + k, b + q, b + 4 + q, b + 4 + k); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); put(g, '#E89A0C');
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, e = a + Math.PI / N; put(ball(0.0062), '#FFF1B8', M(Math.cos(a) * R * 1.09, H + T + 0.004, Math.sin(a) * R * 1.09)); put(ball(0.0058), i % 2 ? '#1A8FE0' : '#CF1A3A', M(Math.cos(e) * R * 1.05, 0.013, Math.sin(e) * R * 1.05)); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); DECO_G.set(n, g); return g;
+}
+// 放哪裡：從頭外面往裡打幾條平行線，取第二高的頭髮（只有一撮翹出來不算，刺蝟頭也不會穿出來）；每種髮型量一次就記住。頭朝 -Z，所以左右前後跟畫面相反
+const DECO_POS = { 1: { d: [-0.72, 0.5, -0.42], r: 0.022, out: 0.001, spin: -0.12 }, 2: { d: [-0.62, 0.42, -0.62], r: 0.02, out: 0.004, spin: -0.1 }, 3: { d: [-0.22, 1, -0.1], r: 0.04, out: -0.004, up: 1 } };
+function addDeco(gf, groups, Df, n) {
+  const S = DECO_POS[n]; if (!S) return;
+  const use = (o) => o.isMesh && !o.userData.of && !o.userData.tail && (o.userData.hair || o.userData.kind === 'skin'), key = n + '|' + groups.map((g) => g.children.filter(use).map((o) => o.geometry.uuid).join()).join() + gf.matrix.elements.join();
+  let at = DECO_AT.get(key);
+  if (!at) {
+    const iris = Df.face.find((f) => f.kind === 'iris'), sb = Df.skinBox, c = V(0, sb.min.y + (sb.max.y - sb.min.y) * 0.5, 0); if (iris) { const p = iris.geo.attributes.position; let y = 0, z = 0; for (let k = 0; k < p.count; k++) { y += p.getY(k); z += p.getZ(k); } c.set(0, y / p.count + 0.035, z / p.count + 0.085); }
+    const d = V(...S.d).normalize(), u = V(0, 1, 0).cross(d).normalize(), w = d.clone().cross(u), rays = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ o: c.clone().addScaledVector(u, a * S.r).addScaledVector(w, b * S.r).addScaledVector(d, 0.5), t: 9 })), dn = d.clone().negate(), inv = gf.matrix.clone().invert(), A = V(0, 0, 0), B = V(0, 0, 0), D = V(0, 0, 0), ray = new THREE.Ray(), hit = V(0, 0, 0);
+    for (const g of groups) { const Mx = inv.clone().multiply(g.matrix); for (const o of g.children) { if (!use(o)) continue; const p = o.geometry.attributes.position, ix = o.geometry.index, e = ix ? ix.count : p.count; for (let i = 0; i < e; i += 3) { const id = (j) => (ix ? ix.getX(i + j) : i + j); A.fromBufferAttribute(p, id(0)).applyMatrix4(Mx); B.fromBufferAttribute(p, id(1)).applyMatrix4(Mx); D.fromBufferAttribute(p, id(2)).applyMatrix4(Mx); for (const q of rays) { ray.set(q.o, dn); if (ray.intersectTriangle(A, B, D, false, hit)) q.t = Math.min(q.t, hit.distanceTo(q.o)); } } } }
+    const T = rays.map((q) => q.t).filter((t) => t < 9).sort((a, b) => a - b), h = T.length ? 0.5 - T[Math.min(1, T.length - 1)] : 0.11, m = new THREE.Matrix4();
+    if (S.up) m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); else m.makeBasis(u, w, d).multiply(new THREE.Matrix4().makeRotationZ(S.spin));
+    DECO_AT.set(key, at = m.setPosition(c.addScaledVector(d, h + S.out)));
+  }
+  const m = new THREE.Mesh(decoGeo(n), DECO_M ||= toon({ color: 0xffffff, vertexColors: true })); at.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.deco = n; gf.add(m); makeOutline(m, 0.0013);
 }
 const ACC_M = new Map(), accM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!ACC_M.has(k)) ACC_M.set(k, toon({ color: c, ...o })); return ACC_M.get(k); };
 function hangOn(bone, obj, wp, wq) { bone.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(wp, wq || new THREE.Quaternion(), V(1, 1, 1)); m.premultiply(bone.matrixWorld.clone().invert()); m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
@@ -1319,7 +1378,7 @@ function headAcc(L, Df, gf) {
   if (eq.glasses) {
     let hw = 0; { const a = skin.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - ey) < 0.015 && v.z < Le.z + 0.12) hw = Math.max(hw, Math.abs(v.x)); } if (!hw) hw = Math.abs(Le.x) * 1.7; }
     const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.07 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
-    const frameM = accM(kind === 2 ? 0xB98A2E : 0x1C1C20), lensM = kind === 4 ? mirrorLens() : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
+    const frameM = accM(kind === 2 ? 0xB98A2E : kind === 7 ? 0xF4F4F0 : 0x1C1C20), lensM = kind > 3 ? mirrorLens(kind) : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
     const sx = kind > 2 ? 1.15 : 1.05, sy = kind > 2 ? 0.72 : 0.8;
     // 鏡腳（12-24 使用者看照片：戳到耳朵外面）：停在耳朵前緣裡面一點，寬度貼著那裡的頭側，不照整顆頭最寬的地方
     const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), yA = ey + r * 0.2; let az = z + hw * 1.3, ax0 = hw * 1.02;
