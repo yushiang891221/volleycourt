@@ -114,11 +114,5 @@
   // 12-11 使用者「右上角有全螢幕的小按鍵，就不用再跳出小視窗要按全螢幕了」→ 拿掉進大廳的全螢幕邀請
   document.addEventListener('fullscreenchange', () => { full.classList.toggle('on', fsOn()); });
 
-  // ── 按鈕回饋：按下去縮一下（CSS）＋很小聲的「嗒」（照設定的音量、靜音）
-  let ac = null;
-  const tick = (hi) => {
-    const S = globalThis.VBSettings?.values || {}; if (S.mute) return; const vol = Math.max(0, Math.min(100, Number.isFinite(S.volume) ? S.volume : 100)) / 100 * 0.14; if (!vol) return;
-    try { ac = ac || new AudioContext(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(hi ? 900 : 620, t); o.frequency.exponentialRampToValueAtTime(hi ? 1500 : 380, t + 0.06); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.1); } catch (e) { /* ignore */ }
-  };
-  document.addEventListener('pointerdown', (e) => { const b = e.target.closest('button:not(:disabled), [role="button"]'); if (b) tick(b.id === 'start-match' || b.classList.contains('hud-card')); }, true);
+  // 按鈕回饋：按下去縮一下（CSS）；按鍵聲在 js/ui-sound.js
 })();

@@ -435,14 +435,6 @@ async function pullTeam(force) {
 setInterval(() => { if (globalThis.VBIntro?.entered && Date.now() - team.at > (ch === 'team' ? 3900 : 89e3)) pullTeam(); }, 1000);
 addEventListener('vb-team-change', () => { team.on = null; team.last = 0; teamBox.replaceChildren(); pullTeam(true); });
 
-// ── 按鈕聲：很小聲的「嗒」（照設定的音量、靜音）────────────────────────
-let ac = null;
-document.addEventListener('pointerdown', e => {
-  const b = e.target.closest?.('button:not(:disabled), [role="button"]'); if (!b || phone) return;
-  const V = window.VBSettings?.values || {}; if (V.mute) return; const vol = Math.max(0, Math.min(100, Number.isFinite(V.volume) ? V.volume : 100)) / 100 * .14, hi = b.classList.contains('l2-card'); if (!vol) return;
-  try { ac ||= new AudioContext(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(hi ? 900 : 620, t); o.frequency.exponentialRampToValueAtTime(hi ? 1500 : 380, t + .06); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .09); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .1); } catch {}
-}, true);
-
 // ── 開始 ───────────────────────────────────────────────
 document.body.dataset.lobbyPage = 'home';
 if (DEMO) { members = Array.from({ length: Math.min(6, DEMO) }, (_, i) => ({ id: `demo-${i}`, name: i ? ['小晴', '阿哲', '小宇', 'Momo', '阿凱'][i - 1] : nick(), rating: 6480 - i * 650, tier: tierOf(6480 - i * 650), placed: 10, shields: 2 - i % 3, likes: 36 + i, isLeader: i === 0, look: myLookCode() })); rating = members[0]; myLikes = 36; partyId = 'demo'; }
