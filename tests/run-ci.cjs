@@ -14,7 +14,7 @@ const LIST = [
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
   // 12-23 沒登入先體驗一場 2 對 2（無畫面 Chrome 從開始畫面走到結算、登入；確認體驗場不連資料庫、改網址進不了別的模式）
-  'verify-guest-trial', 'verify-title-music',
+  'verify-guest-trial', 'verify-title-music', 'verify-match-sound',
   'verify-guest-wait',   // 12-24 訪客大廳按快速 2 對 2 的等待畫面：倒數、返回、沒人就跟電腦打、來人進同一間
   'verify-cup-flex-ui',   // 12-24 盃賽彈性安排的畫面：辦比賽三頁、賽程、主辦工具、等候室、手機橫放（約 15 秒）
   'verify-guide-after-match',   // 12-24 大廳功能介紹：新帳號打完第一場回大廳才出現（不開瀏覽器）

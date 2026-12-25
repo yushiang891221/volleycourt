@@ -108,6 +108,7 @@ function vcMic() {
   if (VC.mic) return Promise.resolve(VC.mic);
   if (!VC.micAsk) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('這個瀏覽器不能用麥克風', 2500); return Promise.resolve(null); }
+    VBSettings.audioMic?.();   /* 12-25 iPhone：用麥克風前先放掉「只播放」 */
     VC.micAsk = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
       .then((s) => { VC.micAsk = null; if (!VC.want) { s.getTracks().forEach((t) => t.stop()); return null; } VC.mic = s; return s; },
         (e) => { VC.micAsk = null; toast(e && e.name === 'NotAllowedError' ? '麥克風沒有開放，隊友聽不到你' : '找不到麥克風', 2500); return null; });
