@@ -24,6 +24,7 @@ if(op==='host'){const n={id:99,status:'open',ver:1,now,checkin_min:30,teams:[],h
 if(op==='plan')Object.assign(c,arg);if(op==='stop'){c.status='cancelled';c.why='主辦取消';}return {...c,now};};</script><script type="module" src="/js/cup.js"></script></body></html>`;
 const web = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/t') { r.writeHead(200, { 'content-type': MIME['.html'] }); r.end(PAGE); return; }
+  if (u === '/gym.html') { r.writeHead(200, { 'content-type': MIME['.html'] }); r.end('<!doctype html><title>game</title>'); return; }   // 進比賽：只看網址，不真的開遊戲
   const f = path.join(root, path.normalize(u)); if (!f.startsWith(root)) { r.writeHead(404); r.end(); return; }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
 });
@@ -185,6 +186,29 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       await ev(`dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'ask',cup:{id:1},r:0,i:1,n:5}}));await tick(600);return 1`); assert.match(await ev(`return tx('.cx-gone')`), /還沒有人進場/, '選手等候室收到通知：打開那一場'); await shot((phone ? 'phone-' : '') + 'ask-from-wait');
     }
     ok('時間到有人沒到：主辦決定的按鈕（報到不夠、等候室、比賽房）');
+    // 12-26 使用者「要」：同時打兩場以上，觀眾自己選看哪一場；只有一場照舊自動帶進去
+    { const LIVE = (i, room, e = 'live') => `dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'${e}',cup:{id:1,name:'週末友誼盃'},room:'${room}',r:0,i:${i},round:'準決賽 第 ${i + 1} 場',teams:[${i ? '1,2' : '0,3'}],a:${i ? 1 : 0},b:${i ? 2 : 3}}}));`;
+      const seat = async (phone) => { await page(phone); await ev(`ME={tester:false,sched:true};mk({teamsN:4,inMin:-0.2,done:0,play:0,c:{status:'drawn',me:null,host:null}});await VBCup.load(true);await openC();op('watch');await tick(150);return 1`); };
+      const start = (rooms) => `CUPS[0].status='playing';CUPS[0].ver++;${rooms.map(([i, room]) => `Object.assign(CUPS[0].bracket.rounds[0][${i}],{st:'play',room:'${room}',at:Date.now()});`).join('')}`;
+      const went = async () => { for (const t = Date.now(); Date.now() - t < 7000; await sl(150)) { const u = await ev('return location.pathname+location.search').catch(() => ''); if (u.startsWith('/gym.html')) return new URLSearchParams(u.split('?')[1]); } return null; };
+      const games = () => ev(`return [...document.querySelectorAll('#cup-panel [data-go-watch]')].map(x=>[x.dataset.goWatch,x.innerText.replace(/\\s+/g,' ')])`);
+      for (const phone of [0, 1]) {
+        await seat(phone); await ev(`${LIVE(0, 'AAA1')}await tick(700);${start([[0, 'AAA1'], [1, 'BBB2']])}${LIVE(1, 'BBB2')}return 1`); await sl(5200);
+        assert.equal(await ev('return location.pathname'), '/t', '兩場一起開打：不自動帶進去'); assert.deepEqual(await games(), [['AAA1', '準決賽 第 1 場 北投飛鷹 對 晨曦・進觀眾席'], ['BBB2', '準決賽 第 2 場 海風 對 山頂・進觀眾席']]); assert.match(await ev(`return tx('.wr-clock')`), /比賽進行中 直播中 點一場進觀眾席/); await shot((phone ? 'phone-' : '') + 'two-live');
+        await ev(`setTimeout(()=>q('[data-go-watch="BBB2"]').click(),50);return 1`); const g = await went(); assert.equal(g?.get('room'), 'BBB2', '點哪一場就進哪一場'); assert.equal(g.get('watch'), '1');
+      }
+      await seat(0); await ev(`${start([[0, 'AAA1']])}${LIVE(0, 'AAA1')}return 1`); assert.equal((await went())?.get('room'), 'AAA1', '只有一場：照舊自動帶進去');
+      // 前一場剛打完、這頁還沒讀到：不能當成兩場
+      await seat(0); await ev(`${start([[0, 'AAA1']])}op('leave-wait');await VBCup.open(1);await tick(150);op('watch');await tick(150);Object.assign(CUPS[0].bracket.rounds[0][0],{st:'done',w:0,sets:[2,0]});Object.assign(CUPS[0].bracket.rounds[0][1],{st:'play',room:'BBB2'});CUPS[0].ver++;${LIVE(1, 'BBB2')}return 1`); assert.equal((await went())?.get('room'), 'BBB2', '前一場打完了：帶進新的那場');
+      // 讀不到資料庫：照台北說的列出來，照樣能選
+      await seat(0); await ev(`const old=__vbCupApi;window.__vbCupApi=async(o,...a)=>{if(o==='get')throw new Error('連不上');return old(o,...a)};${LIVE(0, 'AAA1')}${LIVE(1, 'BBB2')}return 1`); await sl(5000); assert.deepEqual((await games()).map((x) => x[0]), ['AAA1', 'BBB2'], '讀不到也列得出來');
+      // 大廳橫幅：一場照舊「觀賽」，兩場合成一條「選一場看」
+      for (const phone of [0, 1]) {
+        await page(phone); await ev(`ME={tester:false,sched:true};mk({teamsN:4,inMin:-1,done:0,play:2,c:{status:'playing',me:null,host:null}});await VBCup.load(true);${LIVE(0, 'AIR0', 'onair')}return 1`); const air = () => ev(`return [...document.querySelectorAll('#cup-onair')].map(x=>x.innerText.replace(/\\s+/g,' '))`);
+        assert.match((await air())[0], /準決賽 第 1 場.*觀賽/); await ev(`${LIVE(1, 'AIR1', 'onair')}return 1`); const two = await air(); assert.equal(two.length, 1); assert.match(two[0], /週末友誼盃.*2 場同時開打.*選一場看/); if (SHOT) fs.writeFileSync(path.join(SHOT, `air-${phone}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        await ev(`document.querySelector('#cup-onair .oa-go').click();await tick(400);return 1`); assert.match(await ev(`return tx('.wr-tag')`), /觀眾席/); assert.deepEqual((await games()).map((x) => x[0]), ['R0', 'R1'], '到觀眾席自己選');
+      }
+      ok('同時打兩場：觀眾自己選；一場照舊帶進去'); }
     // 10. 12-25 使用者「這個是怎樣 被壓縮成這樣」（D 隊名單第二排名字被切掉一半）：每一頁、每一種視窗高度，沒有任何字或按鈕被切到；整隊 8 個人一頁看完
     const CUT = `const B=q('.cup-in'),bad=[];for(const e of B.querySelectorAll('li,button,input,select,textarea,h3,h4,h5,p,tr,svg,.cup-state,.ct :is(b,small),.cg-t,.rh b')){const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;
       for(let a=e.parentElement;a&&a!==B.parentElement;a=a.parentElement){const o=getComputedStyle(a).overflowY;if(o==='auto'||o==='scroll')break;if(o==='visible')continue;const A=a.getBoundingClientRect();if(r.bottom>A.bottom+1.5||r.top<A.top-1.5){bad.push((e.innerText||e.name||e.className||e.tagName).toString().slice(0,14).replace(/\\n/g,' ')+' '+Math.round(r.bottom-A.bottom));break;}}}
