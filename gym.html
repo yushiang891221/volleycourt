@@ -12720,7 +12720,7 @@ function realSetAim(av) {
   return sndStay(A, now);
 }
 function sndStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; A.out.set(0, 1, 0); } return A; }   // 球到了、已經彈走
-// 12-26 扣球（跟接球、舉球同一套）：以前球碰到時手還收在胸前，球飛走了手才舉到最高、又一直指著球，人被拖著往前 30～43 公分，看起來像揮了兩次
+// 12-26 扣球（跟接球、舉球同一套）：以前碰球時人被多拉高、手肘常是彎的，打完手一直指著飛走的球，人被拖著往前 30～40 公分
 //   → 先算出再幾秒打到（av._spk）：剩 0.16 秒手肘先帶、碰球那一刻手剛好打直，之後一路往下揮（spkPose＋js/avatar-real.js spikeOnBall）。打到球的時機、球路都不變
 function realHitAim(av) {
   const A = av._spk || (av._spk = { p: new THREE.Vector3(), out: new THREE.Vector3(0, 0, 1), t: 9, on: false, at: -1e9, hit: -1e9, push: -1, lk: null, m: null }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; rcvFix(A, now); A.on = false; A.push = -1;
