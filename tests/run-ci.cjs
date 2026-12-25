@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..');
 const LIST = [
   // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
+  'verify-traffic-budget',   // 12-25 流量把關：單檔太大、程式變太胖、新的連線沒登記；也確認打包拿掉註解後程式沒變
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
   // 12-23 沒登入先體驗一場 2 對 2（無畫面 Chrome 從開始畫面走到結算、登入；確認體驗場不連資料庫、改網址進不了別的模式）
