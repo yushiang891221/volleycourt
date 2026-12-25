@@ -33,6 +33,10 @@ export const STYLES = [
   { name: '胸前橫帶', cat: '色塊' },
   { name: '迷彩點', cat: '紋理' },
   { name: '碎紋', cat: '紋理' },
+  { name: '閃電', cat: '圖案' },
+  { name: '櫻花', cat: '圖案' },
+  { name: '虎紋', cat: '圖案' },
+  { name: '星空', cat: '圖案' },
 ];
 // 袖型（球衣自己帶，穿上時角色換成這種袖子）；CUT_TOP＝對應到角色外觀 OPTIONS.top 的位置（無袖 0、短袖 1、長袖 2、短版 3）
 export const CUTS = ['短袖', '長袖', '短版', '無袖'];
@@ -174,6 +178,15 @@ const PATTERNS = [
   (x, w, h, c) => { x.fillStyle = c.trim; x.fillRect(0, h * 0.27, w, h * 0.19); x.fillStyle = c.accent; x.fillRect(0, h * 0.29, w, h * 0.15); },
   (x, w, h, c, r) => { for (let i = 0; i < 110; i++) { x.fillStyle = alpha([c.accent, c.trim, c.accent][i % 3], 0.85); x.beginPath(); x.ellipse(r() * w, r() * h, w * (0.012 + r() * 0.03), h * (0.02 + r() * 0.05), r() * 3, 0, 7); x.fill(); } },
   (x, w, h, c, r) => { for (let i = 0; i < 90; i++) { const px = r() * w, py = h * (0.35 + r() * 0.7), s = w * (0.015 + r() * 0.04); x.fillStyle = alpha(r() < 0.7 ? c.accent : c.trim, 0.45 + r() * 0.5); x.beginPath(); x.moveTo(px, py); x.lineTo(px + s, py - s * (0.4 + r())); x.lineTo(px + s * (0.3 + r()), py + s * 0.6); x.closePath(); x.fill(); } },
+  // 閃電：每一片從肩膀斜劈到腰，一大一小
+  (x, w, h, c) => eachPanel(x, w, h, (cx) => { const bolt = (ox, k, col, lw) => { x.beginPath(); [[0.11, -0.02], [-0.1, 0.5], [-0.005, 0.5], [-0.12, 1.04], [0.13, 0.36], [0.03, 0.36], [0.17, -0.02]].forEach(([u, t], i) => (i ? x.lineTo(cx + (ox + u * k) * w, t * h) : x.moveTo(cx + (ox + u * k) * w, t * h))); x.closePath(); x.lineJoin = 'miter'; if (lw) { x.strokeStyle = c.trim; x.lineWidth = w * lw; x.stroke(); } x.fillStyle = col; x.fill(); }; bolt(-0.14, 0.55, alpha(c.accent, 0.45)); bolt(0.09, 1, c.accent, 0.014); }),
+  // 櫻花：下面密、上面疏，胸口留給號碼
+  (x, w, h, c, r) => { const petal = (px, py, s, a) => { x.save(); x.translate(px, py); x.rotate(a); x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(-s * 0.62, -s * 0.35, -s * 0.42, -s, -s * 0.1, -s); x.lineTo(0, -s * 0.84); x.lineTo(s * 0.1, -s); x.bezierCurveTo(s * 0.42, -s, s * 0.62, -s * 0.35, 0, 0); x.fill(); x.restore(); };
+    for (let i = 0; i < 84; i++) { const t = r() ** 0.6, px = r() * w, py = t * h, s = w * (0.014 + t * 0.03), a = r() * 7; x.fillStyle = alpha(c.accent, 0.6 + r() * 0.4); if (i % 3 === 0) { petal(px, py, s, a); continue; } for (let k = 0; k < 5; k++) petal(px, py, s, a + k * Math.PI * 0.4); x.fillStyle = c.trim; x.beginPath(); x.arc(px, py, s * 0.17, 0, 7); x.fill(); } },
+  // 虎紋：從兩側往中間收尖
+  (x, w, h, c) => eachPanel(x, w, h, (cx) => { x.fillStyle = c.accent; for (const sd of [-1, 1]) for (let i = 0; i < 8; i++) { const y = h * (-0.02 + i * 0.125 + (sd > 0 ? 0.06 : 0)), L = w * (0.15 + 0.07 * ((i * 7 + (sd > 0 ? 3 : 0)) % 4) / 3), b = h * 0.05, ex = cx + sd * w * 0.255; x.beginPath(); x.moveTo(ex, y); x.quadraticCurveTo(ex - sd * L * 0.5, y + b * 1.5, ex - sd * L, y + b * 0.7); x.quadraticCurveTo(ex - sd * L * 0.45, y + b * 2.6, ex, y + b * 1.35); x.closePath(); x.fill(); } }),
+  // 星空：下面一片亮的，散著小星星和幾顆四角星
+  (x, w, h, c, r) => { const g = x.createLinearGradient(0, h, 0, h * 0.15); g.addColorStop(0, alpha(c.accent, 0.95)); g.addColorStop(1, alpha(c.accent, 0)); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = c.trim; for (let i = 0; i < 170; i++) { x.globalAlpha = 0.5 + r() * 0.5; x.beginPath(); x.arc(r() * w, r() * h, w * (0.0012 + r() ** 3 * 0.004), 0, 7); x.fill(); } x.globalAlpha = 1; for (let i = 0; i < 16; i++) { const px = r() * w, py = r() * h, s = w * (0.009 + r() * 0.014); x.beginPath(); for (let k = 0; k < 8; k++) { const q = k % 2 ? s * 0.2 : s, a = k * Math.PI / 4; x.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); } x.closePath(); x.fill(); } },
 ];
 // 點陣：size(u, t) 回傳 0～1，u 是離那一片中心的距離（-0.5～0.5，往右正），t 是高度比例
 function halftone(x, w, h, c, size) {
