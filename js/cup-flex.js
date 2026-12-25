@@ -2,7 +2,7 @@
 //   循環／分組積分表、場次時間表、主辦現場面板（暫停、改時間、公告、取消、現在開打、重打、改判、退賽）、辦比賽表單的「賽程」頁。
 //   只產生畫面文字；資料、按鈕動作在 js/cup.js，規則在 js/cup-rules.js（跟台北共用）
 //   o＝{ c 盃賽, now 現在, TN 隊名, tc 隊色, mine 我的隊, armed 按過一次的鈕 }
-import { PRE, allMatches, standings, stageName, matchLabel, readyAt, forecast, bestOf, planAt, planRows, estimate, realFormat, groupCount, alive, isDone } from './cup-rules.js';
+import { PRE, THIRD, allMatches, standings, stageName, matchLabel, readyAt, forecast, bestOf, planAt, planRows, estimate, realFormat, groupCount, alive, isDone } from './cup-rules.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const FMT = { ko: '單淘汰', rr: '循環賽', gko: '分組循環＋淘汰' }, BO = { 1: '一局', 3: '三局兩勝', 5: '五局三勝' };
 const hm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -41,18 +41,36 @@ export function tablesHtml(br, o) {
 }
 
 // ---------- 場次時間表（主辦可以點一場） ----------
+// 還不知道是誰：寫這個位子從哪來。side 0／1＝左右哪一隊，-1＝兩隊都還不知道
+function fromText(br, x, side) {
+  const R = br.rounds || [], prev = (r) => stageName(br, { r });
+  if (x.r === THIRD) return `${prev(R.length - 2)}輸的兩隊`;
+  if (x.r >= PRE || (x.r === 0 && !br.pre?.length)) return '抽籤後決定';
+  if (x.r === 0) return '各組前兩名';
+  const rd = R[x.r - 1], no = (i) => (rd[i].st === 'bye' ? 0 : rd.slice(0, i + 1).filter((m) => m.st !== 'bye').length), a = no(x.i * 2), b = no(x.i * 2 + 1);
+  if (side < 0 && rd.length === 2) return `${prev(x.r - 1)}贏的兩隊`;
+  if (side < 0) return a && b ? `${prev(x.r - 1)}第 ${a}、${b} 場贏的隊` : '抽籤後決定';
+  return side ? (b ? `${prev(x.r - 1)}第 ${b} 場贏家` : '抽籤後決定') : a ? `${prev(x.r - 1)}第 ${a} 場贏家` : '抽籤後決定';
+}
 export function gamesHtml(br, o) {
   const { c, now, TN, tc, mine, host } = o, F = forecast(c, br, now), A = allMatches(br).filter((x) => x.m.st !== 'bye'), plan = planAt(c, br);
   // 還沒打的放前面（一打開就看到現在和下一場），打完的放後面、最近的在上
   const todo = A.filter((x) => x.m.st !== 'done'), past = A.filter((x) => x.m.st === 'done'), mix = todo.length > 0 && past.length > 0;
-  let last = '', out = '';
+  // 12-25 使用者「看不懂這頁」：一輪一排，左邊寫哪一輪、右邊是那一輪的每一場（一排最多 4 場）；問號改寫這隊從哪來
+  const rows = []; let cur = null;
   for (const x of mix ? [...todo, ...past.reverse()] : A) {
-    const st = mix && x.m.st === 'done' ? '已打完' : stageName(br, x); if (st !== last) { last = st; out += `<li class="cg-h">${st}${st !== '已打完' && plan[x.s] > 0 && x.r !== -1 && plan[x.s] !== plan[x.s - 1] ? `<small>${whenText(plan[x.s], now)} 起</small>` : ''}</li>`; }
-    const { m } = x, tm = (t) => (t >= 0 && t != null ? `<b class="${m.st === 'done' ? (m.w === t ? 'w' : 'l') : ''}${t === mine ? ' me' : ''}"><i style="--tc:${tc(t)}"></i>${TN(c, t)}</b>` : '<b class="unk">？</b>');
+    const old = mix && x.m.st === 'done', st = old ? '已打完' : stageName(br, x);
+    if (cur?.st !== st) rows.push(cur = { st, n: 0, li: [], small: !old && plan[x.s] > 0 && x.r !== -1 && plan[x.s] !== plan[x.s - 1] ? `<small>${whenText(plan[x.s], now)} 起</small>` : '' });
+    else if (cur.li.length === 4) rows.push(cur = { st, more: true, li: [], small: '' });
+    const { m } = x, tm = (t) => `<b class="${m.st === 'done' ? (m.w === t ? 'w' : 'l') : ''}${t === mine ? ' me' : ''}"><i style="--tc:${tc(t)}"></i>${TN(c, t)}</b>`;
+    const ka = m.a != null && m.a >= 0, kb = m.b != null && m.b >= 0, unk = (s) => `<b class="unk">${fromText(br, x, s)}</b>`;
+    const who = ka || kb ? `${ka ? tm(m.a) : unk(0)}<em>對</em>${kb ? tm(m.b) : unk(1)}` : unk(-1);
     const right = m.st === 'done' ? `<span class="sc">${scoreText(m, bestOf(c, br, x.r))}</span>` : `<span class="${m.st === 'play' ? 'live' : 'tm'}">${timeText(c, br, x, F, now)}</span>`;
-    const can = host && m.a >= 0 && m.b >= 0 && m.a != null && m.b != null, tag = can ? 'button type="button"' : 'div';
-    out += `<li><${tag} class="cg"${can ? ` data-game="${x.r}:${x.i}"` : ''}><span class="vs2">${tm(m.a)}<em>對</em>${tm(m.b)}</span>${right}</${can ? 'button' : 'div'}></li>`;
+    const full = matchLabel(br, x.r, x.i), no = old ? full : x.r >= PRE && br.groups?.length > 1 ? `第 ${(m.g | 0) + 1} 組` : (full.match(/第 \d+ 場$/) || [''])[0];
+    const can = host && ka && kb;
+    cur.li.push(`<${can ? 'button type="button"' : 'div'} class="cg"${can ? ` data-game="${x.r}:${x.i}"` : ''}><span class="cg-t"><small>${no}</small>${right}</span><span class="vs2">${who}</span></${can ? 'button' : 'div'}>`);
   }
+  const out = rows.map((r) => `<li class="cg-r${r.more ? ' more' : ''}"><h5>${r.st}${r.small}</h5><div>${r.li.join('')}</div></li>`).join('');
   return `<ol class="cg-list" data-pg="games">${out}</ol>`;
 }
 
@@ -61,7 +79,7 @@ const btn = (o, op, label, sure, attr = '', k = 2) => `<button type="button" cla
 export function gameTool(br, x, o) {
   const { c, TN, now } = o, { m, r, i } = x, at = ` data-g="${r}:${i}"`, name = (t) => TN(c, t);
   const wait = m.st === 'wait', done = m.st === 'done';
-  return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到場次">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? '比賽中' : ''}</span></div>`
+  return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? '比賽中' : ''}</span></div>`
     + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p><div class="cx-btns">`
     + (wait && c.status === 'playing' ? btn(o, 'now', '現在開打', '不等休息時間，現在開打', at, 1) : '')
     + (done || m.st === 'play' ? btn(o, 'redo', '這場重打', '這場重打', at) : '')
@@ -142,7 +160,7 @@ export const CSS = `
 #cup-panel .cx-tb th { padding:8px 10px; color:#A9B6D1; font-size:13px; font-weight:800; text-align:right; white-space:nowrap; } #cup-panel .cx-tb td { padding:9px 10px; border-top:1px solid rgba(255,244,223,.1); text-align:right; font-weight:800; }
 #cup-panel .cx-tb th:nth-child(2), #cup-panel .cx-tb td:nth-child(2) { width:99%; text-align:left; } #cup-panel .cx-tb td:first-child { color:#A9B6D1; } #cup-panel .cx-tb td i, #cup-panel .cg b i { display:inline-block; width:10px; height:10px; margin-right:7px; background:var(--tc); } #cup-panel .cx-tb td em { margin-left:8px; color:#A9B6D1; font-size:12px; font-style:normal; }
 #cup-panel .cx-tb tbody tr { cursor:pointer; } #cup-panel .cx-tb tbody tr:hover { background:rgba(255,184,28,.1); } #cup-panel .cx-tb tr.up td:first-child { color:#FFB81C; box-shadow:inset 4px 0 0 #FFB81C; } #cup-panel .cx-tb tr.me { background:rgba(216,88,58,.35); } #cup-panel .cx-tb tr.out { opacity:.5; }
-#cup-panel .cg-list { margin:0; padding:0; list-style:none; } #cup-panel .cg-h { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:12px 0 6px; color:#FFB81C; font-weight:900; font-size:14px; } #cup-panel .cg-h:first-child { margin-top:0; } #cup-panel .cg-h small { color:#C9D3E6; font-size:13px; }
+#cup-panel .cg-list { margin:0; padding:0; list-style:none; } 
 #cup-panel .cg { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:40px; margin:0 0 4px; padding:6px 12px; border:0; background:rgba(16,23,35,.85); color:#FFF4DF; font:800 14px system-ui, sans-serif; text-align:left; } #cup-panel button.cg { cursor:pointer; } #cup-panel button.cg:hover { box-shadow:inset 0 0 0 2px #FFB81C; }
 #cup-panel .cg .vs2 { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; min-width:0; } #cup-panel .cg em { color:#A9B6D1; font-style:normal; font-size:12px; } #cup-panel .cg b { font-weight:800; } #cup-panel .cg b.w { color:#FFB81C; } #cup-panel .cg b.l { opacity:.5; } #cup-panel .cg b.unk { color:#6F7E9C; } #cup-panel .cg b.me { text-decoration:underline; text-underline-offset:4px; }
 #cup-panel .cg .sc { flex:none; color:#FFB81C; font:400 17px Anton, 'Noto Sans TC', sans-serif; } #cup-panel .cg .tm { flex:none; color:#C9D3E6; font-size:13px; font-variant-numeric:tabular-nums; } #cup-panel .cg .live { flex:none; color:#FF6B5C; font-weight:900; }
@@ -162,7 +180,7 @@ export const CSS = `
 #cup-panel .cx-est { display:flex; flex-wrap:wrap; gap:4px 18px; min-height:22px; margin:0; color:#FFF4DF; font-weight:800; font-size:15px; } #cup-panel .cx-est .bad { color:#FF8A70; }
 html.m-touch #cup-panel .cs-tabs { gap:4px; margin-bottom:5px; } html.m-touch #cup-panel .cs-tabs button, html.m-touch #cup-panel .cup-form .cs-tabs button { min-height:30px !important; padding:0 6px !important; font-size:12px !important; }
 html.m-touch #cup-panel .cx-tabs { grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; } html.m-touch #cup-panel .cx-tb { font-size:12px; } html.m-touch #cup-panel .cx-tb th { padding:3px 5px; font-size:11px; } html.m-touch #cup-panel .cx-tb td { padding:4px 5px; } html.m-touch #cup-panel .cx-tb caption { padding-bottom:3px; font-size:13px; }
-html.m-touch #cup-panel .cg { min-height:30px; padding:3px 8px; font-size:12px; } html.m-touch #cup-panel .cg .tm, html.m-touch #cup-panel .cg-h small { font-size:11px; } html.m-touch #cup-panel .cg .sc { font-size:14px; } html.m-touch #cup-panel .cg-h { margin:6px 0 3px; font-size:12px; }
+html.m-touch #cup-panel .cg { min-height:30px; padding:3px 8px; font-size:12px; } html.m-touch #cup-panel .cg .tm, html.m-touch #cup-panel .cg .sc { font-size:14px; } 
 html.m-touch #cup-panel .cx-run section { margin-bottom:8px; } html.m-touch #cup-panel .cx-run h4 { margin-bottom:4px; font-size:13px; } html.m-touch #cup-panel .cx-run label { font-size:11px; } html.m-touch #cup-panel .cx-run select, html.m-touch #cup-panel .cx-run input, html.m-touch #cup-panel .cx-put select, html.m-touch #cup-panel .cup-code input { min-height:30px; padding:0 6px; font-size:12px; } html.m-touch #cup-panel .cx-grid { gap:6px; } html.m-touch #cup-panel .cx-btns { gap:5px; margin-top:5px; } html.m-touch #cup-panel .cx-btns button { min-height:32px; padding:4px 8px !important; font-size:12px !important; } html.m-touch #cup-panel .cx-pair { margin:4px 0; font-size:14px; }
 html.m-touch #cup-panel .cup-notice { margin-bottom:5px; padding:4px 10px; font-size:12px; }
 html.m-touch #cup-panel .cup-form { gap:6px; } html.m-touch #cup-panel .cf-p { gap:5px 10px; } html.m-touch #cup-panel .cx-days legend { padding-bottom:2px; font-size:11px; } html.m-touch #cup-panel .cx-daygrid { gap:5px 10px; } html.m-touch #cup-panel .cx-daygrid input { font-size:11px !important; } html.m-touch #cup-panel .cx-est { font-size:12px; min-height:16px; }

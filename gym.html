@@ -22454,7 +22454,7 @@ const SET_OPT = { 1: [['high', '高的長攻'], ['flat', '平的長攻']], 2: [[
 const SET_DEF = { 1: 'high', 2: 'quick', 3: 'high' };   // 圓盤沒選就用這個（跟以前一樣）
 const SETM = { m: null, page: 0, last: [0, 0] };
 const SET_WHEEL = [
-  [[1,'high','4 號位','高球'],[1,'flat','4 號位','快球'],[2,'wheelQuick','快攻','6v6 跟人／A 快'],[3,'flat','2 號位','快球'],[3,'high','2 號位','高球'],[2,'high3','3 號位','高球']],
+  [[1,'high','4 號位','高球'],[1,'flat','4 號位','快球'],[2,'wheelQuick','快攻','跟著隊友'],[3,'flat','2 號位','快球'],[3,'high','2 號位','高球'],[2,'high3','3 號位','高球']],
   [[7,'line3','後排 5 號位','三米線'],null,null,null,[5,'line3','後排 1 號位','三米線'],[4,'line3','後排 6 號位','三米線']]
 ];
 // 12-08 使用者：輪轉模式＝當輪 3 號位的人舉球、沒有中間手，舉球選項不放快攻（按快攻改成 3 號位高球）
@@ -22625,7 +22625,7 @@ function vbManualSetJumpers(ct) {
     if (a ? a.blk || a.pose === 9 || a.tdFake || !(a.y > 0.02 || a.vy > 0) : p.pose === 9 || !((p.y || 0) > 0.3)) continue;
     const [x, z] = a ? (VM.host ? vmW(a.x, a.z) : [a.wx, a.wz]) : [p.x, p.z]; if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
     const [lx, lz] = toLocalOf(ct.c, x, z); if (lx * sg < 0 || Math.abs(lx) > 2.6) continue;
-    const [wx, wz] = toWorldOf(ct.c, sg * clamp(Math.abs(lx) - 0.1, 0.7, 1.4), lz);
+    const [wx, wz] = toWorldOf(ct.c, sg * clamp(Math.abs(lx) - 0.1, 0.7, 2.5), lz);
     list.push({ name: '快攻', x: wx, z: wz, y: 3.05, kind: 'quick', id });
   }
   return list;
@@ -22646,6 +22646,10 @@ function vbManualSetSpots(recv) {
   }
   const spots = L.map(([name, lx, lz, y, kind]) => { const [x, z] = toWorldOf(ct.c, sg * lx, sg * lz); return { name, x, z, y, kind: kind || 'set' }; }), J = recv ? [] : vbManualSetJumpers(ct);
   if (vmRotSet()) return spots.filter((s) => s.kind !== 'quick');   // 輪轉模式沒有快攻點
+  if (VM.on && !recv && !J.length) {   // 12-25：沒有人來打快攻（2～5 人的場沒有中間手、或中間手離快攻點 1.8 m 以上）就不瞄快攻點，不然球很快飛到沒有人的地方
+    const q = spots.find((s) => s.kind === 'quick'), team = vmTeamOf(vmMe()), come = VM.team[team].some((id) => { if (id === vmMe() || (VM.six && (!vm6Front(id) || (!vmSmallCount() && VM.role[id] !== 'MB')))) return false; const p = vmPos(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(x - q.x, z - q.z) < (vmSmallCount() || !VM.six ? 1.2 : 1.8); });
+    if (!come) return spots.filter((s) => s !== q);
+  }
   return J.length ? [...spots.filter((s) => s.kind !== 'quick'), ...J] : spots;
 }
 // 2026-12-15 使用者：「三號位高球沒辦法貼著網子面向標竿舉，一定會流出去」——以前最陡 75 度，想舉高就要大力，大力就飛過頭。
@@ -23078,6 +23082,25 @@ function vbSendSet(b, tx, tz, ty, T, n, who, cp, q = 0.9) {
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'set' });
   toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
 }
+/* 12-25 使用者「有人說他舉快攻給 AI 他都來不及」（實測 2～5 人的場快攻鍵舉的球電腦打到 0～3%、6 對 6 一半）：以前沒有人先跳起來，球照樣 0.3 秒就飛到網前中間的固定點
+   → 舉給哪個電腦隊友先選好：已經跳起來的照舊又低又快送到手上；還在地上的，球飛的時間照他要跑多遠算（剛好來得及助跑起跳） */
+function vmQuickMate(mx, mz) {   // 球場座標；真人隊友正在打快攻（跳起來、或就在旁邊 1.8 m 內）→ null，照以前的舉法
+  const team = vmTeamOf(vmMe()), sd = vmSide(team); let best = null;
+  for (const id of VM.team[team] || []) {
+    if (id === vmMe() || (VM.six && !vm6Front(id))) continue;
+    const a = VM.ai.get(id), q = vmPos(id); if (!q) continue;
+    if (!a) { const p = NET.peers?.get(id); if (p && p.pose !== 9 && ((p.y || 0) > 0.3 || Math.hypot(q.x - mx, q.z - mz) < 1.8)) return null; continue; }
+    if (a.blk || a.pose === 9 || a.down > 0) continue;
+    const air = a.y > 0.02 || a.vy > 0, d = Math.hypot(q.x - mx, q.z - mz), s = (air ? 10 : 0) + (VM.role[id] === 'MB' ? 3 : VM.role[id] === 'S' ? -3 : 0) - d; if (!best || s > best.s) best = { s, id, air, x: q.x, z: q.z };
+  }
+  return best && { id: best.id, air: best.air, ...vmQuickBall(mx, mz, best, sd, VB.ts) };
+}
+function vmQuickBall(mx, mz, q, sd, ts) {
+  const d = Math.hypot(q.x - mx, q.z - mz);
+  if (q.air) return { x: sd * clamp(Math.abs(q.x) - 0.1, 0.7, 2.5), z: q.z, y: 3.05, T: clamp(0.1 + d * 0.05, 0.15, 0.3) };   // 12-25：以前最遠只送到離網 1.4 m，攔中在 2～2.8 m 就起跳，球從他面前飛過去（兩成打不到）
+  const side = q.z - mz, x = sd * clamp(Math.abs(mx), 0.9, 1.4), z = clamp(mz + (Math.sign(side) || 1) * clamp(Math.abs(side), 0.9, 2), -3.8, 3.8), run = Math.hypot(q.x - (x + sd * 0.55), q.z - z);
+  return { x, z, y: 3.3, T: clamp((0.95 + run / 4.6) * ts, 0.75, 1.2) };   // 起跳到最高點約 0.45 秒＋助跑每秒 4.6 m＋一點餘裕（太趕他只能用墊的）；ts＝球速倍率（球飛得比時鐘慢，不乘會給太多時間、他衝過頭）
+}
 function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   if (vmRotSet() && (v === 'quick' || v === 'wheelQuick' || (n === 2 && !v))) v = 'high3';   // 輪轉模式沒有快攻
   const tutorialSet = { n, v: v || SET_DEF[n] || 'high', menu: !!menu, def: !v || v === SET_DEF[n] };
@@ -23094,7 +23117,8 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   const [mlx, mlz] = VM.on ? vmL(walk.x, walk.z) : [0, 0];
   const save = VM.ext && vbExtMine() ? vmExtShot(vmBallL(b), vmSide(VM.ext.team), VM.ext.out) : null;   // 救標誌桿外側的球：不管選哪個號位，都從同一側的標誌桿外側送回來
   let mbq = null;   // 快攻：看快攻手在哪裡攻擊起跳（不是攔網）就舉到哪，4 m 內（含平拉）；連線的真人快攻手也算
-  if (!save && v !== 'wheelQuick' && VM.six && n === 2 && v !== 'high3') for (const id of VM.team[vmTeamOf(vmMe())]) {
+  const qk = !save && VM.on && n === 2 && v !== 'high3' ? vmQuickMate(mlx, mlz) : null;
+  if (!qk && !save && v !== 'wheelQuick' && VM.six && n === 2 && v !== 'high3') for (const id of VM.team[vmTeamOf(vmMe())]) {
     if (id === vmMe() || VM.role[id] !== 'MB' || !vm6Front(id)) continue;
     const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), q = a ? { x: a.x, z: a.z } : vmPos(id);
     const air = a ? !a.blk && (a.y > 0.02 || a.vy > 0) : !!p2 && (p2.y || 0) > 0.3;
@@ -23103,6 +23127,7 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   if (mbq) { const sd = vmSide(mbq.team); [tx, tz] = vmW(sd * clamp(Math.abs(mbq.x) - 0.1, 0.7, 1.4), mbq.z); ty = 3.05; T = clamp(0.1 + Math.hypot(mbq.x - mlx, mbq.z - mlz) * 0.05, 0.15, 0.3); }   // 6 對 6 快攻：攔中已經跳起來了，又低又快直接送到他手上
   let who = '';
   if (save) { [tx, tz] = vmW(save.x + rkGauss() * (1 - q) * 0.5, save.z + VM.ext.out * Math.abs(rkGauss()) * (1 - q) * 0.6); ty = save.y; T = save.T; n = 1; v = 'high'; who = '救回來・'; }
+  else if (qk) { const e = qk.air ? 0 : (1 - q) * 0.5; [tx, tz] = vmW(qk.x + rkGauss() * e, qk.z + rkGauss() * e); ty = qk.y; T = qk.T; mbq = { id: qk.id }; }
   else if(v==='wheelQuick') {
     const team=VM.on ? vmTeamOf(vmMe()) : -1, full=VM.on && VM.team.every(ids=>ids.length===6);
     const ids=full ? VM.team[team].filter(id=>id!==vmMe() && vm6Front(id) && VM.role[id]!=='L') : [];
