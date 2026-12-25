@@ -802,6 +802,7 @@ export function createGameCore(S = {}) {
       return;
     }
     if (f.phase !== 'playing') return;
+    if (netRanked() && VM.srvDone) return;   /* 12-26 積分賽已經收到結算：對手先離開、我變成房主時，不要再請伺服器開賽（電腦代打中打完的人 VM.on 是關的，以前會一直請、冒出「連線中斷」）。積分賽每一場都重新開網頁，不會擋到下一場 */
     srvWaitSay(f.round);
     if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb'); if (!c) return;   /* 12-16 錯誤紀錄：球場代號每支手機載入時各自產生，選位是別人開的（代開、或我晚到接房主）就找不到 → 以前直接停在這裡，不上場也不請伺服器開賽＝比賽永遠不開 */
@@ -824,7 +825,7 @@ export function createGameCore(S = {}) {
     if (rules.isHost && !netRanked() && roomLaunched !== f.round && roomOpened !== f.round && !VM.on && srvRoom() && NET.srvDown !== f.round) { srvAskFirst(f.round); return; }
     if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
       roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.(), began = performance.now(); let none = 0, ask = null;
-      const over = () => VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round;
+      const over = () => VM.on || (netRanked() && VM.srvDone) || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round;
       setTimeout(async function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
         if (over()) return;
         if (netRanked()) { srvJudgeStalled('等待伺服器開賽'); setTimeout(waitForJudge, 1500); return; }
