@@ -1938,10 +1938,11 @@ export function createGameCore(S = {}) {
   }
   function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
   function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
-  const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000, SEE: 4.5, W: 0.5 };
+  const BONK = { on: new Map(), cast: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000, SEE: 4.5, W: 0.5 };
+  const bonkAv = (id) => BONK.cast.get(id) || emoAvOf(id);
   function bonkEnd(by) {
     const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
-    const a = emoAvOf(by), v = emoAvOf(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = null;
+    const a = emoAvOf(by), v = bonkAv(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = null;
     if (by === vmMe() && EMO.bonk) { EMO.bonk = 0; EMO.mine = null; }
   }
   function bonkStep(...a) { return S.bonkStep ? S.bonkStep(...a) : undefined; }
@@ -3511,7 +3512,7 @@ export function createGameCore(S = {}) {
       const av = makeAvatar('#30A46C', practiceLook(this.objects.filter(o => o.userData.cast).length, myChar()));   // 每個人長得不一樣（2026-11-30 使用者：全部都是自己有點恐怖）
       av.g.userData.cast = true;
       av.g.position.copy(p); this.face(av);
-      scene.add(av.g); this.objects.push(av.g); return av;
+      scene.add(av.g); this.objects.push(av.g); this.casts = (this.casts || []).filter((q) => q.g.parent); this.casts.push(av);   /* casts：揮拳認得練習的電腦（07-z-bonk.js） */ return av;
     },
     // 拋球的人（2026-11-30 使用者：餵球的人沒有拋球動作、球從莫名其妙的地方衝出來）：
     //   平常雙手捧著球 → 要餵球前 TOSS_MS 開始蹲低、再往上拋 → 時間到（this.next）球從手上離開
