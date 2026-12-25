@@ -643,9 +643,15 @@ Lv{n} 以下 | Up to Lv{0} | Lv{0}以下
 每組前兩名晉級 | Top 2 of each group advance | 各グループ上位2チームが進出
 {n} 隊分 {n} 組，組內每隊都打一場，每組前兩名進淘汰賽 | {0} teams in {1} groups. Everyone in a group plays each other; the top 2 go through | {0}チームを{1}グループに分けて総当たり。各上位2チームが決勝トーナメントへ
 每隊都跟其他隊打一場，照勝場排名 | Every team plays each other once. Ranked by wins | 全チームが1試合ずつ対戦し、勝利数で順位が決まります
-場次 | Matches | 試合
 已打完 | Finished matches | 終了した試合
-回到場次 | Back to matches | 試合一覧へ
+回到時間表 | Back to times | 時間表へ
+時間表 | Times | 時間表
+各組前兩名 | Top 2 of each group | 各グループ上位2
+{}贏的兩隊 | {0*} winners | {0*}の勝者
+{}輸的兩隊 | {0*} losers | {0*}の敗者
+{}第 {n}、{n} 場贏的隊 | {0*} #{1} & #{2} winners | {0*} 第{1}・{2}試合の勝者
+{}第 {n} 場贏家 | {0*} #{1} | {0*} 第{1}試合
+第 {n} 場 | Match {0} | 第{0}試合
 準備開打 | Starting soon | まもなく開始
 {} 起 | From {0*} | {0*} から
 {} 續賽 | Resumes {0*} | {0*} 再開
