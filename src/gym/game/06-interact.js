@@ -420,6 +420,7 @@ function newBallMesh(decor) { const m = new THREE.Mesh(decor ? BALL_GEO_DECOR : 
 // 雙手（跟著鏡頭）：前臂＋手掌＋五根手指，每幀用「手肘、手腕、手指方向、掌心方向」擺出姿勢
 if (!camera.parent) scene.add(camera);
 const hands = new THREE.Group(); hands.visible = false; camera.add(hands);
+hands.updateMatrixWorld = function (f) { if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); };   // 12-25 省計算：手藏著的時候（第三人稱大多數時間）不用跟著鏡頭重算，一張畫面鏡頭會更新六七次、每次 149 個零件；變成看得到時畫之前一定會算
 const skinM = new THREE.MeshStandardMaterial({ color: '#D9A57E', roughness: 0.6 }), sleeveM = new THREE.MeshStandardMaterial({ color: '#F2B705', roughness: 0.7 });
 const trimM = new THREE.MeshStandardMaterial({ color: '#1C1C21', roughness: 0.7 }), wristM = new THREE.MeshStandardMaterial({ color: '#F4F4F0', roughness: 0.85 });
 for (const m of [skinM, sleeveM, trimM, wristM]) m.envMapIntensity = 0.45;   // 手貼著鏡頭，環境光照滿會整片發白：調暗一點，膚色、球衣顏色才看得出來
