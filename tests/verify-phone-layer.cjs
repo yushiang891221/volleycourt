@@ -10,5 +10,11 @@ for (const [name, re] of [
   ['做完動作跳的黃字', /\.spk-pop\{[^}]*?z-index: ?(\d+)/], ['碰球第幾下', /\.vm-tn \{[^}]*?z-index: ?(\d+)/],
   ['局間休息的面板', /#brk\{[^}]*?z-index: ?(\d+)/], ['球跑出畫面的箭頭', /ballArrowEl\.style\.cssText = '[^']*?z-index: ?(\d+)/],
 ]) { const v = z(re, name); ok(v > stage, `${name}在球場上面（${v}，球場 ${stage}）`); }
+// 蓋滿畫面的閃光、衝擊線：跟球場同一層就看得到（掛在 body 最後面，同層畫在上面），但要比黃字低，字才不會被蓋住
+const word = z(/\.spk-pop\{[^}]*?z-index: ?(\d+)/, '黃字的層數');
+for (const [name, re] of [
+  ['重扣的周圍變暗', /dk\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['重扣的衝擊線', /el\.height = 360; el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+  ['扣球的邊緣白光', /VB\.flashEl = document\.createElement\('div'\); el\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['揮拳被打到的閃光', /BONK\.el = document\.createElement\('div'\); el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+]) { const v = z(re, name); ok(v >= stage && v < word, `${name}看得到、也不蓋住黃字（${v}，球場 ${stage}、黃字 ${word}）`); }
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); }
 console.log('PASS 手機比賽中該看到的字沒有被球場蓋住');

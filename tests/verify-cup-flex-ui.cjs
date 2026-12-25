@@ -75,7 +75,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     ok('辦比賽：三頁表單、預估時間、改天、送出去的內容');
 
     // 2. 單淘汰：分天打、暫停、主辦面板
-    await ev(`CALLS.length=SENT.length=0;const d=new Date(Date.now()+864e5);d.setHours(20,0,0,0);mk({done:4,c:{status:'playing',third:true,notice:'決賽改到明天晚上，大家記得回來',plan:{k0:d.toISOString()}}});await openC();return 1`);
+    await ev(`CALLS.length=SENT.length=0;const d=new Date(Date.now()+864e5);d.setHours(20,0,0,0);mk({done:4,c:{status:'playing',third:true,notice:'決賽改到明天晚上，大家記得回來',plan:{k0:d.toISOString()}}});await openC();q('[data-side="games"]').click();return 1`);
     assert.match(await ev(`return tx('.cg-list')`), /^準決賽 .*開打.*季軍戰.*決賽 \d+\/\d+ 20:00 起.*\d+\/\d+ 20:00 開打.*已打完/); assert.match(await ev(`return tx('.cup-notice')`), /決賽改到明天/); await shot('ko');
     await ev(`q('[data-game="1:0"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cx-run')`), /準決賽 第 1 場.*現在開打.*判 .* 獲勝/); await shot('game');
     await ev(`op('now');await tick();return 1`); assert.equal(await ev('return SENT.filter(x=>x.k==="cup-run").length'), 0, '按一次不做'); assert.match(await ev(`return tx('[data-op="now"]')`), /再按一次/);
@@ -89,7 +89,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     ok('單淘汰：分天、暫停、公告、現在開打、取消要按兩次');
 
     // 3. 循環賽、分組賽
-    await ev(`mk({teamsN:5,done:6,play:1,c:{status:'playing',format:'rr',me:{team:2,checked:true}}});await openC();return 1`); assert.equal(await ev(`return document.querySelectorAll('.cx-tb tbody tr').length`), 5); await shot('rr'); assert.match(await ev(`return tx('.cg-list')`), /^循環賽 第 4 輪.*比賽中.*已打完/);
+    await ev(`mk({teamsN:5,done:6,play:1,c:{status:'playing',format:'rr',me:{team:2,checked:true}}});await openC();return 1`); assert.equal(await ev(`return document.querySelectorAll('.cx-tb tbody tr').length`), 5); await shot('rr'); await ev(`q('[data-side="games"]').click();return 1`); assert.match(await ev(`return tx('.cg-list')`), /^循環賽 第 4 輪.*比賽中.*已打完/);
     await ev(`q('.cx-tb tr[data-team="1"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-ros')`), /海風.*這隊退賽/);
     await ev(`SENT.length=0;op('tout');await tick();op('tout');await tick();reply('out');return 1`); assert.deepEqual(await ev('return SENT[0]'), { k: 'cup-run', id: 1, op: 'out', t: 1 });
     await ev(`mk({done:12,play:2,inMin:-200,c:{status:'playing',format:'gko',third:true}});await openC();return 1`); assert.match(await ev(`return tx('.cup-br')`), /準決賽.*決賽.*季軍戰/); await shot('gko'); await ev(`q('[data-main="pre"]').click();return 1`); assert.equal(await ev(`return document.querySelectorAll('.cx-tb tr.up').length`), 4); await shot('gko-table');
@@ -119,6 +119,18 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     for (const k of ['base', 'plan', 'join']) { await ev(`q('[data-ft="${k}"]').click();return 1`); await shot('phone-form-' + k); const m = await ev(`const b=q('.cup-in');return [b.scrollHeight-b.clientHeight,b.scrollWidth-b.clientWidth]`); assert.ok(m[1] <= 1, `${k} 左右超出 ${m}`); if (m[0] > 2) console.log(`  手機 ${k} 要往下捲 ${m[0]}px`); }
     await ev(`mk({done:12,play:2,inMin:-200,c:{status:'playing',format:'gko',third:true}});await openC();return 1`); await shot('phone-gko'); await ev(`q('[data-side="run"]').click();return 1`); await shot('phone-run'); assert.ok((await ev(`const b=q('.cup-in');return b.scrollWidth-b.clientWidth`)) <= 1);
     ok('手機橫放');
+
+    // 8. 12-25 使用者「不想要會捲動到頁面」：一場的頁面每種情況都一個畫面，放不下的清單用翻頁
+    for (const phone of [true, false]) {
+      await page(phone);
+      for (const [nm, o, go] of [['報名', '{inMin:600,teamsN:16,c:{me:null}}'], ['名單', '{inMin:600,c:{me:null}}', '.ct'], ['賽程', '{done:4,play:1,c:{status:"playing",third:true}}'], ['場次', '{teamsN:16,done:4,play:1,c:{status:"playing"}}', '[data-side="games"]'], ['主辦', '{done:4,c:{status:"playing",format:"gko"}}', '[data-side="run"]'], ['積分表', '{teamsN:16,done:4,c:{status:"playing",format:"gko"}}'], ['打完', '{done:9,c:{status:"done"}}']]) {
+        const m = await ev(`mk(${o});await openC();${go ? `q('${go}').click();await tick();` : ''}const b=q('.cup-in'),B=b.getBoundingClientRect();return [b.scrollHeight-b.clientHeight,getComputedStyle(b).overflowY,[...b.querySelectorAll('button,input,select,.cup-svg')].filter(x=>{const r=x.getBoundingClientRect();return r.width&&(r.bottom>B.bottom+1||r.right>B.right+1);}).length]`);
+        assert.ok(m[0] <= 1 && m[1] === 'hidden' && m[2] === 0, `${phone ? '手機' : '電腦'} ${nm} 一個畫面放不下：${m}`);
+      }
+    }
+    await page(true); await ev(`mk({teamsN:16,done:4,c:{status:'playing',format:'gko'}});await openC();q('[data-side="games"]').click();await tick();return 1`);
+    const p1 = await ev(`return tx('.cg-list')`); await ev(`q('.cup-pg button:last-child').click();return 1`); assert.notEqual(await ev(`return tx('.cg-list')`), p1, '翻頁換下一批'); await ev(`CUPS[0].ver++;q('[data-side="games"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-pg')`), /2／/, '重畫停在原本那一頁');
+    ok('一場的頁面不用捲，場次可以翻頁');
     assert.deepEqual(errs, [], '網頁沒有錯誤'); code = 0; console.log('PASS 盃賽彈性安排畫面');
   } catch (e) { console.error(e); } finally { kill(ch); web.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 還在寫 */ } process.exit(code); }
 })();
