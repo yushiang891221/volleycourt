@@ -622,7 +622,7 @@ function vmOnNet(d, from) {
     toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
     return;
   }
-  if (d.e === 'brkR' || d.e === 'brkP' || d.e === 'toR') { if (VM.on && VM.host) vmBreakMsg(d, from); return; }   /* 12-21 局間休息：準備好了／換位置（12-22 盃賽暫停 toR） */
+  if (d.e === 'brkR' || d.e === 'brkP' || d.e === 'brkA' || d.e === 'toR') { if (VM.on && VM.host) vmBreakMsg(d, from); return; }   /* 12-21 局間休息：準備好了／換位置（12-22 盃賽暫停 toR；12-26 brkA 回答隊友的交換申請） */
   if (d.e === 'to') { if (!VM.host && VM.on && from === VM.hostId) toRecv(d); return; }   /* 12-22 盃賽暫停：每隊用了幾次 */
   if (d.e === 'brk') { if (!VM.host && VM.on && from === VM.hostId) brkRecv(d); return; }
   if (VM.on && VM.host && d.e === 'noBall') { if (from === d.id && VM.phase === 'serve') console.log('[發球沒球]', from, JSON.stringify({ sc: VM.sc, round: d.round, srv: vmServer(), info: d.info })); return; }   /* 12-10 查「輪到發球沒球」的原因 */
