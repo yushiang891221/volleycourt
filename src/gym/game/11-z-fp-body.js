@@ -220,7 +220,7 @@ function fpbAfter(av) {
 //     → 平台先擺到「之後會碰到球的那一點」（照 vbRecvStep 同一套判定往前算球路），球一到就彈走
 //   - 碰球那一下：自己的手被球推一下再彈回來（舉球往下沉、接球往下壓、攔網往後推、扣球頓一下），只動畫面
 const FPB_RP = new THREE.Vector3(), FPB_RV = new THREE.Vector3(), FPB_RA = new THREE.Vector3();
-function fpbRecvAt() {
+function fpbRecvAt() {   // 07-net.js realRecvAim 在用（連同 FPBODY.rt＝再幾秒碰到）
   const r = walk.recv; if (!r || r.dive) return null;
   const { cx, cz, R, top, low, hy } = vbRecvZone(r), now = performance.now();
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
@@ -238,13 +238,6 @@ function fpbRecvAt() {
     bt = t; best = (FPBODY.rp || (FPBODY.rp = new THREE.Vector3())).copy(P);
   }
   FPBODY.rt = bt; return best;
-}
-// 07-net.js realSync：自己的墊球目標（avatar-real.js bumpOnBall 把前臂平台轉到球貼在上面）
-function fpbBumpTarget(av, cur) {
-  if (av !== TP.av || !FPBODY.act) return cur;
-  const P = fpbRecvAt(); if (!P) return cur; if (!cur) return P;
-  // 球還遠：手臂迎向來球（第一人稱看得到前臂伸出去）；碰到前 0.15 秒收到碰球點等球（球到了才碰，不會貼著手臂滑）
-  const w = clamp(1 - (FPBODY.rt - 0.05) / 0.15, 0, 1); return (FPBODY.rb || (FPBODY.rb = new THREE.Vector3())).copy(cur).lerp(P, w * w * (3 - 2 * w));
 }
 // 舉球：照 vbSetStep 同一套判定（額頭前上方那一點最近的時候碰）往前算，手先擺在那裡等球（以前手一碰到球就黏著球往下走 30 cm 才舉出去，像抓球）
 function fpbSetAt() {
