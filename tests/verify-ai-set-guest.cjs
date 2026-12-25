@@ -20,21 +20,23 @@ function world(team, setter, T, host) {
 // 一顆從 (5,1) 傳到 (1.8,0)、最高 top 公尺的球：回傳手舉到一半以上時離碰球還有幾秒（真實秒數）、最後面向哪
 function pass(W, id, top) {
   const vy = Math.sqrt(19.6 * (top - 0.9)), Tf = vy / 9.8 + Math.sqrt(2 * (top - 2.3) / 9.8), b = { v: { x: -3.2 / Tf, y: vy, z: -1 / Tf }, m: { position: { x: 5, y: 0.9, z: 1 } } }; W.VM.ball = b;
-  const a = W.ais.get(id), DT = 1 / 60; let up = null, low = 0, sf = null, t = 0;
+  const a = W.ais.get(id), DT = 1 / 60; let up = null, low = 0, sf = null, t = 0, yaw = Math.atan2(5 - a.x, 1 - a.z);   // yaw＝畫面上的身體，照 vmRenderAi 慢慢轉
   for (; t < Tf / 0.7; t += DT) {
     const s = DT * 0.7, p = b.m.position; p.x += b.v.x * s; p.y += b.v.y * s - 4.9 * s * s; p.z += b.v.z * s; b.v.y -= 9.8 * s; W.tick(DT * 1000);
     const Bl = { x: p.x, y: p.y, z: p.z, vx: b.v.x, vy: b.v.y, vz: b.v.z }, Pa = W.VM.poss[0], role = W.X.vmAnticRole(a, Pa, Bl), w = role === 'set' ? W.X.vmAnticW(b, a.av.g.position, role) : 0;
-    if (w > 0.5) { if (up == null) up = t; } else if (up != null) low++; sf = W.X.ailSetFace(a, a.x, a.z, b, Pa, Bl, DT) || sf;
+    if (w > 0.5) { if (up == null) up = t; } else if (up != null) low++; sf = W.X.ailSetFace(a, a.x, a.z, b, Pa, Bl, DT);
+    const on = sf && sf.ry != null, ry = on ? sf.ry : Math.atan2(p.x - a.x, p.z - a.z), d = Math.atan2(Math.sin(ry - yaw), Math.cos(ry - yaw)); yaw += d * Math.min(1, DT * (on ? 7 : 8));
   }
-  return { up: up == null ? 0 : t - up, low, face: sf && sf.ry != null };
+  return { up: up == null ? 0 : t - up, low, off: (to) => { const d = Math.atan2(to.x - a.x, to.z - a.z) - yaw; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; } };
 }
 const S1 = { team: 0, n: 1, last: 'me' };
-for (const top of [3.2, 3.6, 4.2, 5]) {
-  const W = world(['me', 'mate'], 'mate', S1); W.add('mate', 1.9, 0.1); const r = pass(W, 'mate', top), H = world(['me', 'mate'], 'mate', S1, true); H.add('mate', 1.9, 0.1); const h = pass(H, 'mate', top);
-  console.log(`2 對 2 連線，真人傳 ${top} m 高：電腦手舉好等球 ${r.up.toFixed(2)} 秒（本機比賽 ${h.up.toFixed(2)}），${r.face ? '有' : '沒有'}轉向`);
-  assert(r.up >= 0.7, '連線時電腦舉球太晚舉手'); assert.equal(r.low, 0, '舉起來又放下'); assert(r.face, '連線時電腦舉球沒有轉向'); assert(Math.abs(r.up - h.up) < 0.05, '連線和本機不一樣');
+// 2 對 2：舉給剛接球的真人（往網前跑）；6 對 6：舉 4 號位
+for (const [n, team, set, to] of [[2, ['me', 'mate'], 'mate', { x: 1, z: 1 }], [6, ['me', 'S', 'mb', 'oh', 'op1', 'l'], 'S', { x: 1, z: 3.3 }]]) for (const top of [3.2, 3.6, 4.2, 5]) {
+  const go = (host) => { const W = world(team, set, S1, host); W.add(set, 1.9, -0.6); if (n === 6) W.add('mb', 1.7, 0.2); return pass(W, set, top); }, r = go(false), h = go(true), off = r.off(to);
+  console.log(`${n} 對 ${n} 連線，真人接球傳 ${top} m 高、電腦舉：手舉好到球到手 ${r.up.toFixed(2)} 秒（本機比賽 ${h.up.toFixed(2)}），球到手時身體跟要舉的方向差 ${off.toFixed(0)} 度（本機比賽 ${h.off(to).toFixed(0)}）`);
+  if (process.env.SHOW) continue; assert(r.up >= 0.7, '連線時電腦舉球太晚舉手'); assert.equal(r.low, 0, '舉起來又放下'); assert(off <= 45, `連線時電腦沒有面向要舉的方向，差 ${off.toFixed(0)} 度`); assert(Math.abs(r.up - h.up) < 0.05 && Math.abs(off - h.off(to)) < 5, '連線和本機不一樣');
 }
-{ // 6 對 6：裁判說 S 舉，就算別的電腦離球比較近也不能換人舉；真人要舉時電腦都不舉手
+{ // 6 對 6：裁判說 S 舉，就算別的電腦離球比較近也不能換人舉手；真人要舉時電腦都不舉手
   const T = ['me', 'S', 'mb', 'oh', 'op1', 'l'], W = world(T, 'S', S1); W.add('S', 2.4, 0.6); W.add('mb', 1.8, 0.1); assert(pass(W, 'S', 4).up >= 0.7, '6 對 6 舉球員沒先舉手'); assert.equal(pass(W, 'mb', 4).up, 0, '不是舉球員的電腦舉了手');
   const Q = world(T, 'me', { team: 0, n: 1, last: 'mb' }); Q.add('S', 1.9, 0.1); assert.equal(pass(Q, 'S', 4).up, 0, '真人要舉，電腦也舉了手'); }
 { // 跳起來舉：上一個動作是撲救（10）、發球（4）也要照舉手畫；自己碰過、輪到別人舉都不算
