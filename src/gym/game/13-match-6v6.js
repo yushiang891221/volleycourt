@@ -401,6 +401,7 @@ function vmRenderAi(dt) {
     if (VM.host) [x, z] = vmW(a.x, a.z);
     else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x, av.g.position.z);
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
+    const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);
@@ -410,14 +411,16 @@ function vmRenderAi(dt) {
     if (ailOn() && !(bb && Math.sign(vmL(bb.m.position.x, bb.m.position.z)[0]) === sd)) ry = ailFace(Math.atan2(ax - bx, az - bz), x, z, bb);   // 12-24 球在對面也看著球（07-z-ai-look.js）
     const netR = vm6NetReady(a, x, z); if (netR) ry = Math.atan2(ax - bx, az - bz);   // 準備攔網：面向對面，不回頭看自己隊的發球
     if (a.pose === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = Math.atan2(ax - bx, az - bz);   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
+    const sfOn = !!sf && sf.ry != null; if (sfOn) ry = sf.ry;
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
     if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
-    ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
-    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (a.antic === 20 || a.pose === 20 && a.swingT > 0 || a.faceW ? 14 : 8));   // faceW：擊掌快一點轉過去（跟自己一樣快），手才不用往後伸   // 12-25 舉手等球：快一點轉正，碰球時面向球
+    ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR || sfOn, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
+    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (sfOn && sf.hit ? 26 : sfOn || a.antic === 20 || a.pose === 20 && a.swingT > 0 || a.faceW ? 14 : 8));   // faceW：擊掌快一點轉過去（跟自己一樣快），手才不用往後伸   // 12-25 舉手等球：快一點轉正，碰球時面向球
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
     a._airT = a.y > 0 ? (a._airT || 0) + dt : 0;   // 離地幾秒（空中動作照這個）
-    const P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
+    let P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0; if (sfOn && (P2 === 2 || P2 === 23)) P2 = sf.back ? 23 : 2;   // 往身後舉＝背舉的手
+    const pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
     const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team));   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
     let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
