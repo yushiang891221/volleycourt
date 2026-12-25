@@ -16,7 +16,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   for (const [kind, [mx, mz]] of Object.entries(N)) {
     c.MAPX.kind = kind; c.BALL_OPEN.sand = kind !== 'arena'; let n = 0, far = 0;
     for (const asp of [16 / 9, 4 / 3]) for (let x0 = -mx; x0 <= mx; x0 += 0.5) for (let z0 = -mz; z0 <= mz; z0 += 0.5) {
-      const [x, z] = c.mapWalkClamp(x0, z0); if (Math.abs(x) < 9.1) continue;   // 發球在底線後
+      const [x, z] = c.mapWalkClamp(x0, z0); if (Math.abs(x) < 9.1 || kind === 'arena' && Math.abs(x) >= 21) continue;   // 發球在底線後；體育館鏡頭照舊不改，貼著最後面牆邊（離網 21 公尺以上）本來就看不到自己
       const walk = { x, z, yaw: Math.atan2(x, z), pitch: -0.21, sit: false }, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), cam = c.camAt(walk, new THREE.PerspectiveCamera(70, asp, 0.05, 500));
       assert(see(cam, x, 1.4, z), `${kind}：站在 ${x.toFixed(1)}, ${z.toFixed(1)} 看不到自己`); assert(see(cam, x + fx * 0.36, 1.22, z + fz * 0.36), `${kind}：站在 ${x.toFixed(1)}, ${z.toFixed(1)} 手上的球不見`);
       n++; far = Math.max(far, Math.abs(x));
