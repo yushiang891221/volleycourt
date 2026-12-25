@@ -159,7 +159,7 @@ function vmStop(silent) {
   VM.netPaused = false;
   if (!VM.on) return;
   if (VM.watchBall) { VM.watchBall.m.removeFromParent(); const i = balls.indexOf(VM.watchBall); if (i >= 0) balls.splice(i, 1); }
-  VM.wire = null;
+  vmMissClear(); VM.wire = null;
   VM.watchFrames = null; VM.watchBall = null; VM.watchOffset = null;
   vbTrailClear();
   if (VM.host && NET.on && !silent) NET.tx.publish('vm', { e: 'end' });
