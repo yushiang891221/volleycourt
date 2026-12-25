@@ -5,7 +5,7 @@ import { preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRea
 import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
-import { setShade } from './js/look-shade.js';
+import { setShade, setShadeDark } from './js/look-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
 import { uiIcon } from './js/ui-icons.js';   // 其他線條圖示（遊戲裡不准用 emoji）
