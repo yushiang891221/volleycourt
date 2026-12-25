@@ -12225,7 +12225,7 @@ async function netJoin(room) {
     if (new URLSearchParams(location.search).get('ranked') === '1' && (NET.joinTries = (NET.joinTries || 0) + 1) <= 6) setTimeout(() => { if (!NET.on) netJoin(room); }, 4000);
     return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
-  tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
+  tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : mgoneMsg(t, d, f) || netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
   tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); renderMpList(); });
   let others;
   try { others = (await tx.members()).filter((m) => m.id !== NET.me); } catch (e) { tx.close(); NET.on = false; NET.tx = null; netStatus('進不了房間，請稍後再試', 'warn'); return; }
@@ -12234,7 +12234,7 @@ async function netJoin(room) {
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || (VM.on ? VM.hostId === 'srv' : srvRoom()),   /* 12-24 我還在載入、沒收到比賽：台北可能正在打，不能把大家收回等待 */ send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
-  for (const m of others) netPeer(m.id, m);
+  for (const m of others) netPeer(m.id, m, true);   // 本來就在房裡的人不跳「進來了」
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
   if (tx.back?.flow && !others.length) ROOM.resume?.(tx.back);   // 12-25 房裡只有我一個真人：沒人能告訴我這場的設定，用伺服器留的
@@ -12250,9 +12250,10 @@ async function netJoin(room) {
     //   他的網頁以為「開場的人 15 秒都沒進來」就代開（fill，12-10 f809b9c）又開一次選位。這場打過（看過比賽中）就不再開選位、不再把人搬回站位；重新整理也記得（sessionStorage）
     const doneKey = 'vb.ranked.done';
     let played = (() => { try { return sessionStorage.getItem(doneKey) === room; } catch (_) { return false; } })();
+    mgoneStart(q.has('back') || played, plan);   // 12-25 進來之前就開打的：打完了要說、帶回大廳（07-z-match-gone.js）
     NET.tx.publish('room-match-sync', { fresh: 1 });   /* 12-11 fresh＝剛打開網頁連回來（不是同一頁卡住）：伺服器不用等「換回冷卻」 */   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
     NET.rankedTimer = setInterval(() => {
-      ROOM_UI?.render();
+      ROOM_UI?.render(); mgoneStep(); if (MGONE.done) return;
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）
       const court = state.items.find(i => i.type === 'vb');
       const flow = ROOM?.snapshot?.flow;
@@ -13313,7 +13314,7 @@ function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)
 function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
 // 12-25 使用者「我打他會跑出影分身」：隊友切走、由電腦代打時，他的網頁常常還開著、照樣送位置 → 以前會把他本人再加回場上（同一個人變兩個，站在原地）。代打中不收他的位置，換回來（unsub）才收
 const netSubbed = (id) => VM.on && VM.ai.has(id);
-function netPeer(id, d) {
+function netPeer(id, d, quiet) {
   let p2 = NET.peers.get(id);
   if (!p2) {
     const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
@@ -13323,7 +13324,7 @@ function netPeer(id, d) {
     p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
     NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
     NET.tjAt = -Infinity;   // 12-25 有人進來：下一筆就帶球衣，不用等 4 秒
-    if (NET.on) toast(`${p2.n} 進來了`);
+    if (NET.on && !quiet) toast(`${p2.n} 進來了`);
   } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
   if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
   return p2;
@@ -14504,7 +14505,7 @@ function netTick(dt, now) {
   const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
   const toss = walk.jserve && !walk.jserve.hit ? walk.jserve.ball : walk.serve && !walk.serve.hit ? walk.serve.ball : null;   // 正在拋球發球
   let bp = null; if (walk.hold || toss) { const v = new THREE.Vector3(); (toss || walk.hold).getWorldPosition(v); bp = v.toArray().map((q) => +q.toFixed(2)); }
-  const st = { tm: +(now / 1000).toFixed(3), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : walkUpY()).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : SET_CODE.has(myPoseCode()) && setLowK() > 0.05 ? +setLowK().toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
+  const st = { tm: +(now / 1000).toFixed(3), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : walkUpY()).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : walk.low > 0.03 && SET_CODE.has(myPoseCode()) ? +setLowK().toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
   // 2 對 2 的主機：比分、階段、AI 位置一起放在自己的狀態裡送（不另外送）；有事（得分、換發球、觸球數變了）馬上送
   if (VM.on && VM.host) { st.vm = vmStatePayload(); if (NET.vmPend) { Object.assign(st.vm, NET.vmPend); NET.vmPend = null; } }
   /* 12-16 省流量（使用者「更即時更順暢」）：有比賽畫格（match-frame）時，AI 位置畫格裡每 0.07～0.1 秒就有一份，狀態（st）又帶一份＝重複送
@@ -17575,6 +17576,37 @@ function lifeFace(av, dt, vx, vz, busy, team) {
   const w = lifeTurn(av, av.g.rotation.y, vx, vz, busy, team); let d = w - (av._chT || 0); d = Math.atan2(Math.sin(d), Math.cos(d));
   av._chT = (av._chT || 0) + d * Math.min(1, dt * 9); if (Math.abs(av._chT) < 1e-3 && !w) av._chT = 0; av._chT = Math.atan2(Math.sin(av._chT), Math.cos(av._chT));
   av.g.rotation.y += av._chT;
+}
+// ---- 12-25 使用者「剛好在打完比賽的那一刻回到比賽會不會當掉 而且剛剛我回到比賽甚麼都沒出現」「我現在卡在90%很久了」
+// 換頁回到比賽的那幾秒，比賽剛好打完：伺服器只回結算（或房間已經收掉、什麼都不回），剛打開的網頁沒有這場的開賽資料 → 載入畫面停在 90%，或進到空球場
+// → 收到結算、或連上 8 秒都沒有任何比賽資料：說打完了（有比分就寫），3 秒後回大廳
+//   只管「進來之前就已經開打」的積分賽、盃賽（網址有 back，或這一頁之前打過這場）；剛配到、還在等人的不管。觀眾有自己的畫面（07-z-cup-watch.js）
+const MGONE = { on: false, live: false, done: false, at: 0, asked: false, plan: null };
+function mgoneStart(was, plan) { MGONE.on = !!was; MGONE.live = MGONE.done = MGONE.asked = false; MGONE.at = Date.now(); MGONE.plan = plan; }
+function mgoneMsg(t, d, from) {   // 伺服器送來的比賽訊息；回 true＝已經處理掉
+  if (!MGONE.on || MGONE.done || MGONE.live || from !== 'srv') return false;
+  if (t === 'vm' && d?.e === 'result') { if (VM.on) return false; mgoneBye(d); return true; }
+  if (t === 'match-frame' || t === 'st' || (t === 'vm' && d)) MGONE.live = true;   // 還在打
+  return false;
+}
+function mgoneStep() {   // netJoin 的積分賽計時器每 0.25 秒叫一次
+  if (!MGONE.on || MGONE.done || MGONE.live) return;
+  if (VM.on) { MGONE.live = true; return; }
+  const ms = Date.now() - MGONE.at;
+  if (ms > 4000 && !MGONE.asked) { MGONE.asked = true; NET.tx?.publish('room-match-sync', { fresh: 1 }); }   // 再問一次，免得剛好漏掉
+  if (ms > 8000) { MGONE.at = Date.now() - 6000; Promise.resolve(NET.tx?.alive ? NET.tx.alive(1500) : true).then((ok) => { if (ok && MGONE.on && !MGONE.live && !MGONE.done && !VM.on) mgoneBye(null); }); }   // 連線不通的不算打完（會自己重連），2 秒後再看
+}
+function mgoneScore(d) {   // 自己隊的分數在前面；三戰兩勝寫局數
+  const two = (a) => Array.isArray(a) && a.length === 2 && a.every(Number.isInteger), s = two(d?.sets) && Math.max(...d.sets) > 1 ? d.sets : two(d?.sc) ? d.sc : null; if (!s) return '';
+  const k = Array.isArray(MGONE.plan?.picks) ? MGONE.plan.picks.indexOf(NET.me) : -1; return k >= MGONE.plan?.count ? `${s[1]}:${s[0]}` : `${s[0]}:${s[1]}`;
+}
+function mgoneBye(d) {
+  MGONE.done = true; clearInterval(NET.rankedTimer);
+  const sc = mgoneScore(d), msg = sc ? `這場已經打完了（${sc}），帶你回大廳` : '這場已經打完了，帶你回大廳', el = $('entry-fail');
+  netStatus(msg);
+  if (el && !$('game-loading')?.hidden) { el.textContent = msg; el.hidden = false; } else toast(msg, 4000);
+  try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 存不了就算了 */ }
+  setTimeout(() => { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 3000);
 }
 // ---------------------------------------------------------------- 每個動作自己的特效
 // 2026-12-14 使用者：「要做每個動作做了有點特效嗎？讓真正做那個動作才會比較有感」→ 以前扣、舉、接、攔碰到球都是一樣的白色小光點，跳起來、落地在體育館沒有任何特效。
