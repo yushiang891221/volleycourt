@@ -3,12 +3,12 @@
 import { getAccountService, authMode, cleanNickname } from './auth.js';
 import { asGuest, guestName, isGuestName, dropBack } from './guest.js';
 import { roomWaiting, takeRoom } from './guest-trial.js';
-import { realToR1 } from './real-look.js';
+import { realToR1, dyeOfCode, noDye } from './real-look.js';
 import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, readEquip, saveEquip, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey } from './jersey.js';
 import { decodeLook, encodeEquip, decodeEquip } from './avatar-toy.js';
 import { trialStep } from './trial-steps.js';
-import { saveShopOwned, paidOnly } from './shop-own.js';
+import { saveShopOwned, paidOnly, canWear, isShopItem, shopOwned } from './shop-own.js';
 
 const OWNER_KEY = 'vb.account.owner';
 let service = null, profile = null;
@@ -128,14 +128,14 @@ export async function accountGate({ login = false } = {}) {
         try { const g = await import('./session-guard.js'); if (g.hasClaim()) g.watch(); else await g.claim(); } catch {}
         return 'account';
       }
-      const local = { owner: owner || uid, appearance: readLook() };   // 12-24 名字取好就不能改：這台電腦存的名字不自動帶進帳號，只先填在取名畫面讓他確認
+      const local = { owner: owner || uid, appearance: paidLook(readLook()) };   // 12-24 名字取好就不能改：這台電腦存的名字不自動帶進帳號，只先填在取名畫面讓他確認
       const r = await service.migrate(local); profile = r.profile;
       store.set(OWNER_KEY, uid); if (!owner) trialStep('login');   // 體驗過的裝置第一次登入（沒體驗過的由 trial-steps.js 擋掉）
       if (!profile.nickname) await nicknameScreen();
       else cacheNickname(profile.nickname);
       if (owner && owner !== uid) store.del(SEX_LOOKS_KEY);   // 這台電腦存的男女外觀是別的帳號的：不要帶進來
       // 外觀：帳號有就用帳號的（覆蓋本機），沒有就讓 intro 開捏臉畫面
-      if (profile.appearance && !(realToR1(readLook()) === profile.appearance && readLook() !== profile.appearance)) saveLook(decodeLook(profile.appearance));   // 帳號只存得下 r1（還沒執行 029 SQL）時，這台電腦保留完整的 r2
+      if (profile.appearance && !(realToR1(readLook()) === profile.appearance && readLook() !== profile.appearance) && !onlyTried(normalizeLook(readLook()), profile.appearance)) saveLook(decodeLook(profile.appearance));   // 帳號只存得下 r1（還沒執行 029 SQL）時，這台電腦保留完整的 r2
       else if (owner && owner !== uid) store.del('vb.settings.look');
       watchNickname();
       await loadSexLooks(service, owner && owner !== uid ? owner : '');
@@ -162,7 +162,7 @@ addEventListener('vb-team-change', () => { try { sessionStorage.removeItem(SYNC_
 // 捏臉／調整外觀存檔後呼叫：同步到帳號（失敗丟錯，讓畫面提示）
 export async function syncAppearance() {
   if (!accountEnabled() || !service) return;
-  const code = normalizeLook(readLook());
+  const code = paidLook(normalizeLook(readLook()));
   profile = await service.save({ appearance: code }); rememberSync();
   await uploadSexLooks();
 }
@@ -179,17 +179,20 @@ export async function loadSexLooks(svc = service, foreign = '') {   // svc 可�
   try {
     const now = decodeLook(readLook()); if (!now.real) return;
     const saved = await svc.myLooks(), key = now.real.sex ? 'm' : 'f';   // 另一個性別
-    if (saved[key]) keepSexLook(saved[key]);   // 帳號裡有：用帳號的
+    if (saved[key] && !onlyTried(readSexLooks()[key === 'f' ? 1 : 0], saved[key])) keepSexLook(saved[key]);   // 帳號裡有：用帳號的
     if (saved.own) saveShopOwned(saved.own);   // 商店買過的（supabase/087 貼了才有）
     const up = takeExtras(saved, foreign);
     if (up || (!saved[key] && readSexLooks()[key === 'f' ? 1 : 0])) await uploadSexLooks(svc);   // 帳號還沒有：把這台電腦的傳上去
   } catch (e) { if (!e?.notReady) console.warn('[外觀] 讀取帳號裡的男女外觀失敗', e?.message); }
 }
+// 商店賣的染髮（js/shop-own.js）沒真的買過，就不存進帳號；onlyTried＝這台跟帳號只差在測試站假裝買的染髮，這台的留著
+function paidLook(code) { const n = dyeOfCode(code); return isShopItem('dye', n) && !shopOwned().includes('dye' + n) ? noDye(code) : code; }
+const onlyTried = (mine, saved) => mine !== saved && canWear('dye', dyeOfCode(mine)) && paidLook(mine) === saved;
 // 這台戴的配件代碼；商店的東西沒真的買過就不算（測試站假裝買的不能存進帳號）
 const wornCode = () => encodeEquip(paidOnly(readEquip()));
 export async function uploadSexLooks(svc = service) {
   try {
-    const [m, f] = readSexLooks(), was = readSynced(), eq = wornCode(), mine = readMineText();
+    const [m, f] = readSexLooks().map(paidLook), was = readSynced(), eq = wornCode(), mine = readMineText();
     // 從來沒戴過配件就不要存「什麼都沒戴」：不然先在手機登入，電腦上戴的會被脫掉
     if (await svc.setMyLooks(m, f, eq || was?.eq ? eq : null, mine ? JSON.parse(mine) : null)) markSynced(eq, mine);
     return true;
