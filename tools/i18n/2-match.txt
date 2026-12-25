@@ -311,6 +311,8 @@ Esc 放開滑鼠；右上角「設定」可查看與調整鍵位 | Esc frees the
 體力 | Stamina | スタミナ
 體力 {n}% | Stamina {0}% | スタミナ {0}%
 視角 | View | 視点
+手感 新 | Feel: New | 操作 新
+手感 舊 | Feel: Old | 操作 旧
 切換第一／第三人稱 | Switch first / third person | 一人称・三人称を切替
 噴漆 | Spray | スプレー
 炫技 | Emote | エモート

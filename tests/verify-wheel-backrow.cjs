@@ -20,7 +20,7 @@ console.log('PASS rear 5/6/1 target three-meter line on both sides and rotated c
 for(const count of [1,2,3,4,5,6])for(const targetZ of [-2.8,2.1]){
   const {c}=engine();c.walk.x=1.2;c.walk.z=.2;c.camera.position.set(1.2,1.62,.2);
   c.VM={on:true,host:false,six:count!==2,team:[['me',...Array.from({length:count-1},(_,i)=>'a'+i)],Array.from({length:count},(_,i)=>'b'+i)],role:{a0:'MB'},poss:[null,null],ai:new Map()};
-  c.vmSide=()=>1;c.VB=c.VB||{ts:.7};c.vmTeamOf=()=>0;c.vmL=(x,z)=>[x,z];c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.vmPos=()=>({x:1.1,z:targetZ});
+  c.vmSide=()=>1;c.VB=c.VB||{ts:.7};c.vmTeamOf=()=>0;c.vmL=(x,z)=>[x,z];c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.vmPos=()=>({x:1.1,z:targetZ});c.vmPosNow=id=>c.vmPos(id);
   c.MREC={local:{sets:{}}};let shot;c.vbSendSet=(b,tx,tz,ty,T)=>{shot={tx,tz,ty,T};};
   c.vbDoSet({m:{position:new Vector(1.2,1.92,.2)}},2,1,.3,'wheelQuick',true);
   if(count===6){assert.equal(shot.tx,1.1);assert.equal(shot.tz,targetZ);}

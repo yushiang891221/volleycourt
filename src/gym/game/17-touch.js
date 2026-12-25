@@ -64,7 +64,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // iPhone 要先問「允許動作感應」才收得到資料：問和記結果都在 js/settings.js 的 VBSettings.gyro（設定裡也能開）。只有自己按「開啟陀螺儀」才問，不再碰一下螢幕就跳出來
   const GP = VBSettings.gyro;
   // 平常也用陀螺儀轉視角的時機：設定有開、在遊戲裡、沒暫停、沒開選單／舉球轉盤／表情選單／重播／排行榜、扣球最後那一下不轉（跟手指拖曳一樣）
-  const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
+  const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && !(typeof pfCam === 'function' && pfCam() && !(walk.setAim && !walk.setAim.shot)) && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
     && !(walk.spike && walk.spike.t > 0.98) && !document.body.classList.contains('touch-more') && !document.querySelector('dialog[open]');
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
   gbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -73,6 +73,19 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const vbtn = document.createElement('button'); vbtn.type = 'button'; vbtn.className = 'tview'; vbtn.id = 'tview'; vbtn.hidden = true; vbtn.textContent = '視角'; vbtn.setAttribute('aria-label', '切換第一／第三人稱'); $('tmenu').after(vbtn);
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
+  // 手感試玩版（11-y-phone-feel.js）：只有測試站的手機；本機要加 ?feel=1
+  { let sv = null; try { sv = localStorage.getItem('vbFeel'); } catch (er) { /* ignore */ }
+    const g = pfGate(location.hostname, location.search, PHONE_DIRECT, sv);
+    if (g !== null) {
+      PF.test = true; PF.want = PF.on = g;
+      const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
+      // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
+      let fid = null, fT = -1e9; const go = () => { fT = performance.now(); if (pfTap()) toast('第三人稱', 1200); try { localStorage.setItem('vbFeel', PF.want ? '1' : '0'); } catch (er) { /* ignore */ } };
+      fb.addEventListener('pointerdown', (e) => { e.stopPropagation(); fid = e.pointerId; });
+      fb.addEventListener('pointerup', (e) => { if (e.pointerId !== fid) return; fid = null; const r = fb.getBoundingClientRect(); if (e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10) go(); });
+      fb.addEventListener('pointercancel', () => { fid = null; });
+      fb.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - fT > 600) go(); });
+    } }
   // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.innerHTML = uiIcon('can'); sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -280,8 +293,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       move(p, dx, dy, e) {
         if (p.man) {   // 拖曳＝轉視角瞄準（左右＝方向、往上拖＝高球）
           if (!walk.setAim || walk.setAim.shot) return;
-          const k = 0.005 * VBSettings.values.sensitivity;
-          walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.85, -1.2, 1.1); walk.lookT = performance.now();
+          const k = 0.005 * VBSettings.values.sensitivity, kx = typeof pfCam === 'function' && pfCam() ? k * 1.6 : k;
+          walk.yaw -= (e.clientX - p.mx) * kx; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.85, -1.2, 1.1); walk.lookT = performance.now();
           p.mx = e.clientX; p.my = e.clientY; return;
         }
         if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
@@ -485,7 +498,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const tick = () => {
     requestAnimationFrame(tick);
     const on = walk.on && !window.__rkOn;
-    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const em = $('temo'); if (em) { em.hidden = !on; if (!on) emoMenuClose(false); } const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
+    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; } const em = $('temo'); if (em) { em.hidden = !on; if (!on) emoMenuClose(false); } const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     for (const f of RESUME) f(); markStep(); okTick();
     { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !sa.back && !document.body.classList.contains('one-key') ? 'b' : '';   // 背舉區：按住舉、還沒換背舉才出現（12-16 使用者：只要背舉、正舉不用點）

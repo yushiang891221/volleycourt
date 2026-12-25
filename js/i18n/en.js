@@ -1180,6 +1180,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "體力":"Stamina",
 "體力 {n}%":"Stamina {0}%",
 "視角":"View",
+"手感 新":"Feel: New",
+"手感 舊":"Feel: Old",
 "切換第一／第三人稱":"Switch first / third person",
 "噴漆":"Spray",
 "炫技":"Emote",

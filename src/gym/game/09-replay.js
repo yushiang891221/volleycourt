@@ -1223,7 +1223,7 @@ addEventListener('contextmenu', () => { if (walk.on) { walk.keys.clear(); walk.c
 // 手機用手指拖。往右移就往右看、往上移就往上看。
 const LOOK_SENS = 0.0022;
 // 第一人稱的視野（垂直角度）：預設 80 度比較廣、看得到旁邊的隊友和來球；[ 變窄、] 變廣，記在這台電腦
-function walkFov() { if (okCam()) return okFov(); if (CW.on) return CW.fov;   /* 12-18 盃賽觀眾：照座位（07-z-cup-watch.js） */ return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false && !PHONE_DIRECT ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) - phoneBallX : 0) + (FPB_FOV && !(typeof tpActive === 'function' && tpActive()) ? FPB_FOV : 0) + fpNetWide(); }   /* 12-17 網前、攔網放寬 10 度（11-z-fp-body.js fpNetWide） */   /* 12-17 第一人稱看自己的身體（11-z-fp-body.js）：稍微廣角一點，手比較看得到 */   /* 12-16 手機：球快跑出畫面就自動放寬（phoneBallX，05-walk.js） */   /* 12-18 使用者「手機第一人稱畫面最外面有一點失真」：手機 12-17 起不做廣角收邊（PHONE_DIRECT），還照收邊用的 112 度畫＝邊緣被拉長 → 手機改用不收邊的 95 度（中間看起來跟以前一樣大） */   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
+function walkFov() { if (typeof pfCam === 'function' && pfCam()) return PF_C.fov; if (okCam()) return okFov(); if (CW.on) return CW.fov;   /* 12-18 盃賽觀眾：照座位（07-z-cup-watch.js） */ return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false && !PHONE_DIRECT ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) - phoneBallX : 0) + (FPB_FOV && !(typeof tpActive === 'function' && tpActive()) ? FPB_FOV : 0) + fpNetWide(); }   /* 12-17 網前、攔網放寬 10 度（11-z-fp-body.js fpNetWide） */   /* 12-17 第一人稱看自己的身體（11-z-fp-body.js）：稍微廣角一點，手比較看得到 */   /* 12-16 手機：球快跑出畫面就自動放寬（phoneBallX，05-walk.js） */   /* 12-18 使用者「手機第一人稱畫面最外面有一點失真」：手機 12-17 起不做廣角收邊（PHONE_DIRECT），還照收邊用的 112 度畫＝邊緣被拉長 → 手機改用不收邊的 95 度（中間看起來跟以前一樣大） */   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const locked = () => document.pointerLockElement === renderer.domElement;
 // Ctrl＋W 在瀏覽器是「關分頁」：全螢幕時把整個鍵盤交給遊戲（蹲下＝Ctrl、前進＝W 才不會關掉網頁）
@@ -1300,6 +1300,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const sens = (e.pointerType === 'touch' ? 0.006 : 0.0042) * VBSettings.values.sensitivity;
   if (okAiming()) { okAimAdd(dx, dy); return; }   /* 輪到自己扣、舉、發：拖右半邊＝移動落點圈 */
   if (e.pointerType === 'touch' && walk.hold && !walk.air && (VM.on || vbCourt())) { walk.yaw -= dx * sens; VB.aimDepth = clamp((VB.aimDepth ?? 6) - dy * 0.02, 2.5, 9.6); return; }   /* 12-16 手機拿著球：右半邊左右拖＝方向、上下拖＝發多遠（鏡頭不抬頭，落點圈才不會被手上的球擋住） */
+  if (typeof pfCam === 'function' && pfCam() && !walk.hold && !walk.setAim && !walk.air) { pfLook(dx * sens); return; }   /* 手感試玩版：拖＝畫面左右看；瞄準、空中照舊 */
   if (okCam() && !walk.hold) { OK1.off = clamp(OK1.off - dx * sens, -1.2, 1.2); OK1.offT = performance.now(); return; }   /* 遠鏡頭：拖右半邊＝左右看，放開慢慢轉回來 */
   walk.lookT = performance.now(); walk.yaw -= dx * sens; walk.pitch = clamp(walk.pitch - dy * sens * 0.85, -1.2, 1.1);
 });
@@ -1326,10 +1327,10 @@ function endLook(e) {
 }
 renderer.domElement.addEventListener('pointerup', endLook);
 function vbPointerRelease() { if (vbTossRelease('mouse')) return; const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); }   // 地上按、地上放＝站著打
-addEventListener('pointerup', (e) => { if (e.button === 0 || e.button === 2) vbPointerRelease(); });
+addEventListener('pointerup', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && TOUCH.aim) return;   /* 新手感：按著「扣」時別根手指放開不算放開扣球 */ if (e.button === 0 || e.button === 2) vbPointerRelease(); });
 // 左右鍵一起按時瀏覽器只送一次放開（另一鍵的放開收不到）：滑鼠一動就照「現在真的按著哪些鍵」對一次；Ctrl 也一樣
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (walk.chargeArm || walk.charge || walk.tossChg?.src === 'mouse') && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
-addEventListener('pointercancel', () => { vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
+addEventListener('pointercancel', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && (TOUCH.aim || TOUCH.setId != null)) return; vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
 addEventListener('blur', () => { walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; vbChgHud(); });
 renderer.domElement.addEventListener('pointercancel', (e) => { if (walk.look && walk.look.id === e.pointerId) walk.look = null; });
 

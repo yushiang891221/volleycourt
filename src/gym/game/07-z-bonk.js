@@ -17,7 +17,7 @@ const bonkAv = (id) => BONK.cast.get(id) || emoAvOf(id);
 function bonkPos(id) { const c = BONK.cast.get(id); return c ? c.g.parent ? new THREE.Vector3(c.g.position.x, 2.1, c.g.position.z) : null : emoPos(id); }
 // 畫面中間對到誰：對手、隔著網子的、太遠的也一起看，瞄準的是他們就回傳 null（揮空），不換成旁邊的隊友
 function bonkPick(live, mp) {
-  const me = vmMe(), mine = emoTeam(me), fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp = tpActive(), ok = tp && typeof okCam === 'function' && okCam(); let best = null, bs = 1e9;
+  const me = vmMe(), mine = emoTeam(me), yw = typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), tp = tpActive(), ok = tp && ((typeof okCam === 'function' && okCam()) || (typeof pfCam === 'function' && pfCam())); let best = null, bs = 1e9;
   for (const id of [...(VM.on ? VM.ai.keys() : BONK.cast.keys()), ...NET.peers.keys()]) {
     if (id === me || (VM.on && emoTeam(id) !== mine && emoTeam(id) < 0)) continue;   // 觀戰的人不擋
     const p = bonkPos(id); if (!p) continue;
@@ -37,6 +37,7 @@ function bonkDo() {
   if (walk.hold) { toast('手上有球，先發球或放下球', 1300); return; }
   if (BONK.on.has(me) || walk.dive || walk.down > 0 || walk.air || walk.sit) return;
   const mp = emoPos(me); if (!mp) return;
+  if (typeof pfCam === 'function' && pfCam()) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */
   bonkCast(); const best = bonkPick(live, mp), h = best ? bonkAim(best) : 'f'; if (live) BONK.last = performance.now(); bonkStart(me, best, h, live);
   if (NET.on) NET.tx.publish('emo', { e: 'bonk', id: me, t: BONK.cast.has(best) ? '' : best || '', h, v: live ? 1 : 0 });
 }
