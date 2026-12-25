@@ -42,6 +42,14 @@ for (const [k, [name, hurt]] of Object.entries(SOFT)) {
   const m = open(); SOFT.peer[1](m); const q = m.g.NET.peers.get('p2'), x = q.x; m.run(90, { p2: { x: x + 1.5 } });
   assert(Math.abs(q.x - x) > 1, 'p1 壞掉時 p2 的位置照樣更新 ' + (q.x - x)); m.h.stop();
 }
+{ // 位置還沒算出來就出錯：裁判用的位置要跟著他最後送來的走（站位犯規、同時碰球靠它），不能凍住；別人照常
+  const m = open(), p = m.g.NET.peers.get('p1'), q = m.g.NET.peers.get('p2'), x = p.x, z = p.z, qx = q.x;
+  Object.defineProperty(p, 'keyPose', { configurable: true, get: () => null, set: boom('算位置之前') });
+  assert.throws(() => m.g.hostStep(1 / 60), /故意弄錯/, '沒給 soft 照樣丟出來');
+  m.run(90, { p1: { x: x + 1.5, z: z + 1 }, p2: { x: qx + 1.5 } });
+  assert(Math.abs(p.x - x - 1.5) < 1e-6 && Math.abs(p.z - z - 1) < 1e-6, '位置跟著最後送來的 ' + [p.x - x, p.z - z]); assert(Math.abs(q.x - qx) > 1, '別人照常更新');
+  assert(m.h.timer && !m.failed() && m.warn.length === 1); m.h.stop();
+}
 const HARD = {
   '判定': (m) => { m.g.VM.next = { at: 0, fn: boom('判定') }; },
   '球': (m) => { fly(m); getter(m.g.VM.ball, 'v', boom('球')); },
