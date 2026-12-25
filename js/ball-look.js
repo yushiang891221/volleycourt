@@ -15,7 +15,7 @@ const LIGHT = {
   glow: 0.35,   // 發亮提示：球自己的顏色加亮多少
   rim: 0.45,    // 發亮提示：金色邊光
 };
-const NEW = { bright: 1.9, refl: 0.25, spot: 0.35, rim: 0.3, bump: 0.7 };   // 12-26 新受光（人的亮度也是 1.9）
+const NEW = { bright: 1.45, refl: 0.25, spot: 0.35, rim: 0.3, bump: 0.7 };   // 12-26 新受光（人是 1.9；球照 1.9 黃色會洗成奶油色）
 const f = (v) => v.toFixed(3);
 
 function ballShader(shader) {
@@ -42,7 +42,7 @@ function ballShader(shader) {
 	float ballYellow = max( min( ballColor.r, ballColor.g ) - ballColor.b, 0.0 );
 	ballColor.b = max( ballColor.b - ballYellow * ${f(LIGHT.yellow)}, - 0.2 );
 	outgoingLight = ballColor + totalSpecular;
-	if (uLk > 0.5) { outgoingLight = max( mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.12 ), vec3( - 0.2 ) ); outgoingLight *= mix( vec3( 0.20, 0.15, 0.18 ), vec3( 1.0 ), smoothstep( 0.17, 0.27, dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ); }
+	if (uLk > 0.5) { outgoingLight = max( mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.12 ), vec3( - 0.2 ) ); outgoingLight = mix( vec3( 0.03, 0.02, 0.028 ), outgoingLight, smoothstep( 0.17, 0.27, dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ); }
 	#ifdef BALL_HOT
 		outgoingLight += vec3( 1.0, 0.62, 0.12 ) * ( ${f(LIGHT.rim)} * pow( 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 2.0 ) );
 	#endif

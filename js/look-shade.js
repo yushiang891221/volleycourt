@@ -16,14 +16,15 @@ const OL = new Set(), OL_NEW = 0x3B2A30, OL_OLD = 0x2A1E1C;
 export function olMat(m) { m.color.setHex(G.uLk.value ? OL_NEW : OL_OLD); OL.add(m); m.addEventListener('dispose', () => OL.delete(m)); return m; }
 // 各種材質：t＝暗面的顏色、b＝明暗交界多一點的顏色、s＝光澤（強度、集中、頭髮 1）、r＝光邊
 const KIND = {
-  cloth: { t: [0.90, 0.95, 1.12], b: [0, 0, 0], s: [0, 20, 0], r: 0.55 },
-  skin: { t: [1.10, 0.93, 0.90], b: [0.16, 0.025, 0.01], s: [0.05, 14, 0], r: 0.5 },
+  cloth: { t: [0.93, 0.96, 1.08], b: [0, 0, 0], s: [0, 20, 0], r: 0.55 },
+  skin: { t: [1.05, 0.96, 0.94], b: [0.07, 0.012, 0.006], s: [0.05, 14, 0], r: 0.5 },
+  face: { t: [1.04, 0.97, 0.95], b: [0.04, 0.008, 0.004], s: [0, 14, 0], r: 0.4, f: 0.62 },   // 臉：明暗收小，嘴巴、鼻子旁邊才不會像鬍子
   hair: { t: [0.94, 0.95, 1.10], b: [0, 0, 0], s: [0.16, 46, 1], r: 0.4 },
   shoe: { t: [0.90, 0.95, 1.12], b: [0, 0, 0], s: [0.22, 34, 0], r: 0.45 },
 };
-export const kindOf = (o) => (o.userData?.hair ? 'hair' : o.userData?.kind === 'skin' || o.name === 'Human' || o.name === 'feet' ? 'skin' : o.name === 'shoes' ? 'shoe' : 'cloth');
-export function shadeUniforms(sh, kind) { const k = KIND[kind] || KIND.cloth; Object.assign(sh.uniforms, G); sh.uniforms.uLkT = { value: new THREE.Vector3(...k.t) }; sh.uniforms.uLkB = { value: new THREE.Vector3(...k.b) }; sh.uniforms.uLkS = { value: new THREE.Vector4(...k.s, k.r) }; }
-export const SHADE_HEAD = 'uniform float uLk; uniform vec3 uLkT, uLkB; uniform vec4 uLkS;\n';
+export const kindOf = (o) => (o.userData?.hair ? 'hair' : o.userData?.kind === 'skin' ? 'face' : o.name === 'Human' || o.name === 'feet' ? 'skin' : o.name === 'shoes' ? 'shoe' : 'cloth');
+export function shadeUniforms(sh, kind) { const k = KIND[kind] || KIND.cloth; Object.assign(sh.uniforms, G); sh.uniforms.uLkT = { value: new THREE.Vector3(...k.t) }; sh.uniforms.uLkB = { value: new THREE.Vector3(...k.b) }; sh.uniforms.uLkS = { value: new THREE.Vector4(...k.s, k.r) }; sh.uniforms.uLkF = { value: k.f || 0 }; }
+export const SHADE_HEAD = 'uniform float uLk, uLkF; uniform vec3 uLkT, uLkB; uniform vec4 uLkS;\n';
 export const SHADE_GLSL = `if (uLk > 0.5) {
   vec3 lkN = normal, lkV = normalize(vViewPosition), lkU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   #if NUM_DIR_LIGHTS > 0
@@ -32,13 +33,14 @@ export const SHADE_GLSL = `if (uLk > 0.5) {
     vec3 lkL = lkU, lkC = vec3(1.0);
   #endif
   float lkD = dot(lkN, lkL), lkA = smoothstep(-0.15, 0.45, lkD), lkF = 1.0 - saturate(dot(lkN, lkV));
+  outgoingLight = mix(outgoingLight, diffuseColor.rgb * RECIPROCAL_PI * lkC * 0.78 + reflectedLight.indirectDiffuse, uLkF);
   outgoingLight *= mix(uLkT, vec3(1.0), lkA);
   outgoingLight += diffuseColor.rgb * uLkB * lkC * (lkA * (1.0 - lkA));
   vec3 lkH = normalize(lkL + lkV);
   if (uLkS.x > 0.0) {
     vec3 lkT = lkU - lkN * dot(lkU, lkN); float lkTH = dot(normalize(lkT + vec3(1e-4)), lkH);
     float lkP = uLkS.z > 0.5 ? sqrt(max(0.0, 1.0 - lkTH * lkTH)) : saturate(dot(lkN, lkH));
-    outgoingLight += (diffuseColor.rgb * 0.6 + 0.1) * lkC * uLkS.x * pow(lkP, uLkS.y) * lkA;
+    outgoingLight += (diffuseColor.rgb * 1.3 + 0.04) * lkC * uLkS.x * pow(lkP, uLkS.y) * lkA;
   }
   outgoingLight += (diffuseColor.rgb * 0.75 + 0.05) * lkC * uLkS.w * pow(lkF, 3.0) * smoothstep(-0.1, 0.75, dot(lkN, lkU)) * 0.32;
 }
