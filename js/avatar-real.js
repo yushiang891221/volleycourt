@@ -81,6 +81,7 @@ export function realCull(cam, h = 0, lodOk = false, ball = null) {
     const e = r.matrixWorld.elements; RC_S.center.set(e[12], e[13] + 1, e[14]); RC_S.radius = 3;
     if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); continue; }
     const d = Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz);
+    for (const t of [r, r.parent]) if (t.treeBare) for (const o of t.treeBare()) if (o.visible) { o.visible = false; RC_HID.push(o); }   // 12-25 省計算：沒東西要畫的骨頭（一個人約 80 根）畫圖時不用走，畫完一起放回
     if (d > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
     if (LOD.mode && LOD.lib && lodOk) lodApply(r, d, !!ball && Math.hypot(e[12] - ball.x, e[14] - ball.z) < 2.5);
   }
