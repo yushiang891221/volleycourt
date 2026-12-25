@@ -299,6 +299,26 @@ export function createAi(G) {
     G.VM.poss[team] = { stage: 0, passer, setter, attacker: passer };
     return G.VM.poss[team];
   };
+  /* 12-25 使用者「很誇張地站在一米直接不攔網把我們扣在三米內的球接起來」：人在網前（3 m 內，越近越明顯）手舉著準備攔，重球來不及放下來墊
+     → 比平常多 0.25 秒才能接（誰扣的都算）。後排的反應照舊：電腦扣的重球多 0.16 秒是 12-06 就有的，真人扣的沒有加（加了新手連正對自己打的球都接不到） */
+  const vmNetLate = (o, vs) => 0.25 * G.clamp((3 - Math.abs(o.x)) / 1.2, 0, 1) * G.clamp((vs - 9) / 5, 0, 1);
+  const AI_HIT = new WeakMap();   // 這個電腦看過的上一次碰球（每碰一下就換一個新的 touch）
+  const vmSeeHit = function (a, b, live) {
+    const T = G.VM.touch; if (!live || !T || AI_HIT.get(a) === T) return; AI_HIT.set(a, T);
+    if (T.team === a.team || T.team < 0 || T.serve || T.blk || (b.lk !== 'spike' && b.lk !== 'hit')) return;
+    const late = vmNetLate(a, b.v.length()); if (late > 0) a.reactAt = Math.max(a.reactAt || 0, G.VM.t + aiLv(a).react) + late;
+  };
+  /* 12-25 使用者「電腦舉球的時候都不用像我們玩家要面向球」：電腦也有身體方向（跟畫面一樣慢慢轉），舉球時沒面向球、或還在跑，就舉不準 */
+  const AI_YAW = new WeakMap();
+  const vmAiTurn = function (a, sd, b, live, dt) {
+    let ry = Math.atan2(-sd, 0); if (live) { const B = G.vmBallL(b), dx = B.x - a.x, dz = B.z - a.z, d = Math.hypot(dx, dz); if (Math.sign(B.x) === sd && d > 0.3 && d < 10) ry = Math.atan2(dx, dz); else if (d <= 0.3) return; }
+    const y = AI_YAW.get(a) ?? ry, d = Math.atan2(Math.sin(ry - y), Math.cos(ry - y)); AI_YAW.set(a, y + d * Math.min(1, dt * 8));
+  };
+  const vmSetRush = function (a) {   // 0＝站好、面向球；1＝完全沒準備好
+    const B = G.vmBallL(G.VM.ball), y = AI_YAW.get(a), dx = B.x - a.x, dz = B.z - a.z, e = y == null || Math.hypot(dx, dz) < 0.12 ? 0 : Math.atan2(dx, dz) - y;
+    const off = Math.abs(Math.atan2(Math.sin(e), Math.cos(e))) * 180 / Math.PI;
+    return Math.min(1, G.clamp((off - 40) / 70, 0, 1) + 0.6 * G.clamp((Math.hypot(a.vx, a.vz) - 1.5) / 2.5, 0, 1));
+  };
   // 娛樂模式：隔著黑布或煙看球，反應慢一點（2026-12-25 使用者選的；以前電腦隔著布也知道球在哪）。一般模式這兩個都沒有，第一行就離開：不加時間、不抽亂數
   //   G.VM.funCloth＝黑布模式；G.VM.funSmoke＝{ x 煙牆離網幾公尺（帶正負）, t0, t1, key 哪一球 }。網頁由 07-z-fun-mode／07-z-fun-items2 設，伺服器裁判由 server/match/host.mjs 設
   const VEIL_T = 0.35, VEIL_K = new WeakMap();   // 慢多少秒（比賽時間；電腦對打量過：一球少來回一點、偶爾來不及攔，發球得分沒變多）；每個電腦看過的是哪一下 { k, until }
@@ -355,6 +375,7 @@ export function createAi(G) {
         if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null;
       }
     }
+    vmSeeHit(a, b, live); vmAiTurn(a, sd, b, live, dt);
     vmMind(a, sd, b, live);   // 沒輪到碰球：自己決定（12-24）
     if (blind && !downNow && a.y <= 0) { a.tx = bx; a.tz = bz; }   // 隔著布、煙：照原本要去的地方走，還不知道要改去哪
     // 動作狀態由引擎收尾，不能依賴網頁繪圖（伺服器不執行 vmRenderAi）。
@@ -584,31 +605,63 @@ export function createAi(G) {
   function vmBlkKey() { return G.VM.srvSeq * 100 + G.VM.touch.n + G.VM.touch.team * 10; }   // 每一波攻擊重新決定要不要跳
   // 6 對 6 後排攻擊：打的人助跑前在離網 5 m 外，以前打之前 0.3 秒才看到他，三個人攔來不及到 → 球舉給他了就看得到（離網 8.5 m 內）
   const vm6BackHit = (opp, id) => { const P = G.VM.poss[opp]; return !!(G.VM.six && !G.vmSmallCount() && P && P.stage === 2 && P.attacker === id && G.VM.touch.n === 2 && !G.vm6Front(id)); };
+  /* 12-25 使用者「玩家隨便去前面跳一下電腦就被騙走了」：以前真人在球 3.5 m 內跳起來就當他要打，而且認第一個看到的人。
+     改成看球：0.6 秒內球會到他打得到的地方（高 2.2 m 以上、離他 1.7 m 內）才算；好幾個人都像要打時，挑離球最近的 */
+  const HUM_AIR = new Map();   // 每個真人這次是什麼時候離地的 { t0, t }
+  const vmAirFor = function (id, air) { const t = G.VM.t, o = HUM_AIR.get(id); if (!air) { HUM_AIR.delete(id); return 0; } if (!o || t < o.t || t - o.t > 0.3) { HUM_AIR.set(id, { t0: t, t }); return 0; } o.t = t; return t - o.t0; };
+  const vmHitGap = function (B, pos, up) {   // up＝已經在空中幾秒：跳起來最多 0.95 秒就落地，太早跳、球到的時候已經落地的不算
+    const y = B.y + B.vy * 0.12; let d = y > 2.2 && y < 3.4 && (B.vy <= 0 || B.y + B.vy * B.vy / 19.6 < 3.7) ? Math.hypot(B.x + B.vx * 0.12 - pos.x, B.z + B.vz * 0.12 - pos.z) : 99;   // 正要飛走、舉高飛過頭的不算
+    for (const h of [3.2, 2.9, 2.6, 2.3]) { const q = G.vmPredL(B, h); if (q && q.t < 0.6 && q.t + up < 0.95) d = Math.min(d, Math.hypot(q.x - pos.x, q.z - pos.z)); }
+    return d;
+  };
   function vmThreat(team) {
     const opp = 1 - team, B = G.VM.ball && G.vmBallL(G.VM.ball); if (!B) return null;
     const sdO = G.vmSide(opp); if (Math.sign(B.x) !== sdO && !(Math.abs(B.x) < 1.5 && Math.sign(B.vx) === sdO)) return null;   // 球要在對面（或剛要過網過去）
     if (G.VM.phase !== 'rally' || G.VM.touch.team !== opp || G.VM.touch.serve) return null;   // 球要是對面的（他們碰過、正在組織）：只是有人站在網前不算要攻擊
+    let best = null, bd = 99; const see = (th, d) => { if (!best || d < bd) { best = th; bd = d; } };
     for (const id of G.VM.team[opp]) {
-      if (G.VM.ai.has(id)) { const q = G.VM.ai.get(id), P = G.VM.poss[opp]; if (P && P.attacker === id && P.stage === 2 && Math.abs(q.x) < (vm6BackHit(opp, id) ? 8.5 : 5)) return { x: q.x, z: q.z, air: q.y > 0.05, id }; continue; }
+      if (G.VM.ai.has(id)) { const q = G.VM.ai.get(id), P = G.VM.poss[opp]; if (P && P.attacker === id && P.stage === 2 && Math.abs(q.x) < (vm6BackHit(opp, id) ? 8.5 : 5)) see({ x: q.x, z: q.z, air: q.y > 0.05, id }, 1); continue; }   // 球舉給電腦：真人要離球 1 m 內（搶著打）才改盯真人
       const pos = G.vmPos(id); if (!pos) continue;
-      if (Math.abs(pos.x) > 4.5) { if (Math.abs(pos.x) < 8.5 && vm6BackHit(opp, id)) return { x: pos.x, z: pos.z, air: false, id }; continue; }
+      const peer = id === G.vmMe() ? null : G.NET?.peers?.get(id), air = id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) : !!peer && (peer.y || 0) > 0.15, up = vmAirFor(id, air);
+      if (Math.abs(pos.x) > 4.5) { if (Math.abs(pos.x) < 8.5 && vm6BackHit(opp, id)) see({ x: pos.x, z: pos.z, air: false, id }, 1); continue; }
       /* 2026-12-11 使用者：電腦沒有跟著球去攔網、在錯的地方亂跳好幾次——以前對面真人只要離球近（接球、舉球）、或跳起來（跳舉）就當他要攻擊，
          電腦跟著真人接球員、舉球員跑和跳；改成球舉出去了（對面碰第二下以後）才盯真人攻擊手，剛碰過球的人（不能連碰）不算；
          例外：對面第一下就傳到網前、真人在網前跳起來（第二下直接攻擊／吊） */
       if (id === G.VM.touch.last) continue;
       if (G.VM.touch.n < 2 && !(Math.abs(B.x) < 1.6 && B.y > 2.3)) continue;
       /* 2026-12-02 使用者：AI 都不攔網、站網前發呆——伺服器當裁判時真人都是「別人」，以前只看得到自己跳，別人一律當沒跳 → AI 永遠不起跳；改看連線玩家的跳躍 */
-      const peer = id === G.vmMe() ? null : G.NET?.peers?.get(id), air = id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) : !!peer && (peer.y || 0) > 0.15, ballNear = Math.hypot(B.x - pos.x, B.z - pos.z) < 3 && B.y > 1.8;
+      const ballNear = Math.hypot(B.x - pos.x, B.z - pos.z) < 3 && B.y > 1.8;
       /* 2026-12-10 使用者：電腦還是會不攔網、在奇怪的地方一直亂跳——伺服器上真人的起跳記錄（peer.jump）落地不會清掉（清的程式只在網頁播放），
          跳過一次就永遠當他在空中 → 他一靠近網、他們隊拿球，電腦就一直跳，也會盯錯人；改看他實際離地多高 */
-      const sp = air && G.vmPredL(B, 2.9), reach = !air || Math.hypot(B.x - pos.x, B.z - pos.z) < 3.5 || (sp && Math.hypot(sp.x - pos.x, sp.z - pos.z) < 2.5);   // 2026-12-09：真人跳起來但球離他很遠（不是要打）＝不算攻擊
-      if ((air && reach) || (ballNear && Math.abs(pos.x) < 4)) return { x: pos.x, z: pos.z, air, id };
+      const gap = vmHitGap(B, pos, up);   // 2026-12-09：真人跳起來但球離他很遠（不是要打）＝不算攻擊
+      const go = air && gap < 1.7, sp = gap < 9 ? null : G.vmPredL(B, 2.9) || B;   // 亂跳的只當他站在那裡（人先跟過去，不跳）；還早的時候挑離球落點最近的人
+      if (go || (ballNear && Math.abs(pos.x) < 4)) see({ x: pos.x, z: pos.z, air: go, id }, sp ? 5 + Math.hypot(sp.x - pos.x, sp.z - pos.z) : gap);
     }
-    return null;
+    return best;
   }
+  /* 12-25 使用者「還是可以被騙但是不會這麼誇張：攔中跳快攻還是可以騙到對面攔中，但是不會連要攔大砲的那個都一起被騙」
+     → 6 對 6：對面的攔中在舉球員旁邊、照快攻的時間跳起來（球快到舉球員手上或剛舉出去），我們的攔中有時會跟著跳，邊翼不會。使用者「強一點的比較不會被騙，會更傾向於看球去哪再攔」→ 新手約七成、球友五成、高手三成、校隊一成五、企聯不到一成；被騙了這一波就不能再跳 */
+  const vm6Mid = (id) => G.vm6Front(id) && (G.VM.tactics === 'rotation' ? G.vm6Idx(id) === 2 : G.VM.role[id] === 'MB');
+  const AI_FOOL = new WeakMap();   // 這個攔中對「這一次起跳」的決定 { k, go, until }
+  const vmQuickFake = function (a) {
+    const V = G.VM, T = V.touch, opp = 1 - a.team; if (!V.six || G.vmSmallCount() || V.phase !== 'rally' || T.team !== opp || T.serve || T.n < 1 || T.n > 2 || !V.ball || !vm6Mid(a.id)) return null;
+    const B = G.vmBallL(V.ball), id = V.team[opp].find((q) => q !== T.last && vm6Mid(q)); if (id == null) return null;
+    const me = id === G.vmMe(), q = V.ai.get(id), pos = G.vmPos(id); if (!pos || Math.abs(pos.x) > 2.6) return null;
+    if (!(q ? q.y > 0.05 && q.pose !== 9 : me ? G.walk.air && !G.walk.air.block : (G.NET?.peers?.get(id)?.y || 0) > 0.15)) return null;
+    const pr = T.n === 1 ? G.vmPredL(B, 2.2) : null, near = T.n === 1 ? !!pr && pr.t < 0.35 && Math.hypot(pr.x - pos.x, pr.z - pos.z) < 2.4 : B.y < 3.3 && Math.hypot(B.x - pos.x, B.z - pos.z) < 1.6;
+    if (!near) return null;
+    const k = V.srvSeq + '|' + id, f = AI_FOOL.get(a); if (!f || f.k !== k || V.t > f.until) AI_FOOL.set(a, { k, until: V.t + 1.2, go: G.gameRandom() < G.clamp(1.12 - 1.04 * aiLv(a).blockSkill, 0.05, 0.75) });
+    return AI_FOOL.get(a).go ? pos : null;
+  };
   function vmAiBlock(a, sd, b) {
     if (a.blk && a.y <= 0 && a.vy <= 0 && G.VM.t > a.blk.until) a.blk = null;
-    const th = vmThreat(a.team);
+    const th = vmThreat(a.team), fk = th && th.air ? null : a.blk && a.blk.jumped ? null : vmQuickFake(a);
+    if (fk && Math.abs(a.z - fk.z) < 1.2 && Math.abs(a.x) < 1.6 && a.y <= 0 && a.vy <= 0) {
+      if (!a.blk) a.blk = { until: G.VM.t + 3 }; a.tx = sd * 0.45; a.tz = G.clamp(fk.z, -4.2, 4.2); a.blk.jumpAt = a.blk.jumpAt || G.VM.t + aiLv(a).react * 0.6;
+      if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block', 0.1); a.pose = 9; a.swingT = 0.9; a.blk.jumped = a.blk.fool = true; a.blk.until = G.VM.t + 1.2; }
+      return true;
+    }
+    if (a.blk && a.blk.fool && G.VM.touch.team !== a.team && (!th || a.y > 0)) return true;   // 被騙跳了：這一波不能再跳，落地後才補過去
     if (!th) { if (a.blk && a.y <= 0) a.blk = null; return !!a.blk; }
     // 一隊只派一個人攔：離攻擊手左右比較近、而且這一球還沒碰的人
     let lane = 0;
@@ -626,7 +679,7 @@ export function createAi(G) {
        只有看懂了才不攔：2 對 2 舉得離網太遠（攻擊手要在 3 m 外打），網前的人退下來守吊球和後場 */
     if (a.blkRoll !== vmBlkKey()) { a.blkRoll = vmBlkKey(); a.blkErr = G.rkGauss() * (1 - L.blockSkill) * 0.7; }
     { const B0 = G.VM.ball && G.vmBallL(G.VM.ball), sp = B0 && G.VM.poss[1 - a.team]?.stage === 2 ? G.vmPredL(B0, 2.9) : null;
-      a.blkGo = !!(a.blk && a.blk.jumped) || G.VM.six || !sp || Math.abs(sp.x) < aiBrain(a).pullX; }
+      a.blkGo = !!(a.blk && a.blk.jumped) || G.VM.six || !sp || Math.abs(sp.x) < aiBrain(a).pullX || (th.air && Math.abs(a.x) < 1.4 && Math.abs(a.z - th.z) < 1.2 && Math.abs(th.x) < 3.6); }   // 12-25：對手都跳起來了、自己還站在他正對面的網前 → 來不及退，就跳起來攔（以前站著不動）；旁邊離太遠的照舊退下去防守
     if (!a.blkGo) return false;
     if (!a.blk) a.blk = { until: G.VM.t + 3 };
     a.tx = sd * 0.45; a.tz = G.clamp(th.z + lane + (a.blkErr || 0), -4.2, 4.2);
@@ -675,7 +728,7 @@ export function createAi(G) {
   function aiRescue(a, B, sd, P) {
     if (B.vy > 1 || B.y < 0.15 || !vmAiOwnSide(a)) return false;
     const n = G.VM.touch.team === a.team ? G.VM.touch.n + 1 : 1, third = n >= 3, L = aiLv(a);
-    const dh = Math.hypot(B.x - a.x, B.z - a.z), back = (B.x - a.x) * sd > 0.2 && B.vx * sd > 0.3;   // 球在身後、而且還在往後飛（電腦在追）：隊友傳過來的球是往網前飛，不算
+    const dh = Math.hypot(B.x - a.x, B.z - a.z), back = (B.x - a.x) * sd > 0.2 && B.vx * sd > 0.3 && !(n === 1 && Math.abs(a.x) < 3 && (a.y > 0.05 || Math.hypot(B.vx, B.vy, B.vz) > 9));   /* 12-25：在網前 3 m 內，對面扣過來從頭邊飛過去的重球、或自己還跳在空中，不能背舉或撈起來（以前 0.2 秒就把扣球背舉起來） */   // 球在身後、而且還在往後飛（電腦在追）：隊友傳過來的球是往網前飛，不算
     const mate = () => { const id = P && P.attacker && P.attacker !== a.id ? P.attacker : (G.VM.team[a.team] || []).find((q) => q !== a.id); return (id && G.vmPos(id)) || { z: 0 }; };
     if (back && dh < 1.0 && B.y > 1.55 && B.y < 2.5) {   // 背舉：球從頭上往身後掉
       if (third) vmAiTouch(a, -sd * (2.5 + G.gameRandom() * 4.5), (G.gameRandom() - 0.5) * 6, G.BALL_R, 1.5, L.setErr * 3 + 0.3, 'set', 23, true, false, true);
@@ -892,6 +945,7 @@ export function createAi(G) {
     if (aiSmall(a)) err = err * 1.7 + 0.25;   // 縮小了：碰球歪掉比較多
     if (kind === 'set') T = setArcT(T);
     if (kind === 'set' && pose !== 23) { const BL = G.vmBallL(G.VM.ball), fx = BL.x - a.x, fz = BL.z - a.z, gx = tlx - a.x, gz = tlz - a.z, fl = Math.hypot(fx, fz), gl = Math.hypot(gx, gz); if (BL.vx * G.vmSide(a.team) > 0.3 && fl > 0.3 && gl > 0.5 && (fx * gx + fz * gz) / (fl * gl) < -0.3) { pose = 23; err *= 1.3; } }   // 12-12：球在身後（電腦面向球）、要送往前面 → 背舉
+    if (kind === 'set') { const k = vmSetRush(a); err = err * (1 + 1.5 * k) + 0.2 * k; }   // 12-25 沒面向球、邊跑邊舉：舉不準（跟玩家一樣）
     if (!free && (kind === 'set' || (kind === 'bump' && ty > 1)) && tlx * G.vmSide(a.team) < 0.7) tlx = G.vmSide(a.team) * 0.7;   // 傳、舉都留在自己這邊（free＝接過頭撞網那種）
     let targetX = tlx + G.rkGauss() * err * 0.5, targetZ = tlz + G.rkGauss() * err;
     if (kind === 'set' && (backSet || G.vmSmallCount() === 3)) { targetX = G.vmSide(a.team) * G.clamp(targetX * G.vmSide(a.team), 4.2, 8.0); targetZ = G.clamp(targetZ, -3.3, 3.3); }   // 所有人數的後排舉球：誤差也不能把球帶進 3 公尺線
@@ -1366,7 +1420,11 @@ export function createAi(G) {
   function vmSmallPossession(team,B) {
     if(G.VM.poss[team])return G.VM.poss[team];
     const p=G.vmPredL(B,G.BALL_R)||G.vmPredL(B,0.9);if(!p)return null;
-    const sd=G.vmSide(team),k=CourtFormations.owner(G.vmSmallCount(),p.x*sd,p.z/sd),passer=G.VM.rot[team][k];
+    const sd=G.vmSide(team),k=CourtFormations.owner(G.vmSmallCount(),p.x*sd,p.z/sd);let passer=G.VM.rot[team][k];
+    /* 12-25：球落在兩區交界時，落點晃一下就換人接，真人已經跑過去了還改派給遠遠的電腦 → 這一球本來是真人的、他正往球跑而且跑得到，就一直算他的 */
+    const T=G.VM.touch,key=G.VM.srvSeq+'|'+T.team+'|'+T.n+'|'+T.last,S=G.VM._so||(G.VM._so=[null,null]),w=S[team];
+    if(w&&w.key===key&&w.id!==passer&&!G.VM.ai.has(w.id)&&vmHumGoing(w.id,G.vmPredL(B,0.9)||p,null))passer=w.id;
+    S[team]={key,id:passer};
     return G.VM.poss[team]={stage:0,passer,setter:vm6SetterFor(team,passer),attacker:null};
   }
   function vmBlockLane(a, th) {

@@ -139,6 +139,7 @@ function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET
 /* 記前兩下碰球的位置：判斷攔網攔回去（關燈模式地板亮禁止通行）。
    2026-12-09 使用者：「攔網攔到但沒有出現禁止通行」＝伺服器當裁判時，別人／電腦碰球只放聲音不走 vbImpact，位置沒記到 → 07-net 伺服器碰球事件也呼叫這個 */
 function vbFxTrack(b, kind, x, z, y) {
+  if (typeof ailSetHold === 'function') ailSetHold(b, kind, x, z);   /* 12-25 電腦舉球：球在手上停一下（07-z-ai-look.js） */
   b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
   if (typeof funTouchFx === 'function') funTouchFx(b, kind, b.fxPrev, b.fxCur, y);   /* 關燈模式：舉球路線點陣、防守護盾（07-z-fun-mode.js） */
   if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
@@ -194,6 +195,7 @@ function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停
   FP_HIT.stop = Math.max(FP_HIT.stop, dur + 0.02);   /* 第一人稱揮臂的手也一起定住 */
 }
 // renderScene 畫之前把球換到「顯示的位置」，畫完馬上換回真正位置（判定、連線永遠看真正位置）
+const hsBack = (h, now) => { const w = clamp((now - h.t0 - h.hold) / h.cu, 0, 1); return h.soft ? w * w * (3 - 2 * w) : w * w; };   // 停完以後追回真正位置的幾成；soft＝電腦舉球，頭尾都平順（07-z-ai-look.js）
 function hsSwap(on) {
   if (!on) { if (HSTOP.saved) { for (const [m, p] of HSTOP.saved) { m.position.copy(p); m.updateMatrixWorld(); } HSTOP.saved = null; } return; }
   const now = performance.now(); if (HSTOP.lastT) { const d = Math.min(100, now - HSTOP.lastT); HSTOP.ft = HSTOP.ft ? HSTOP.ft * 0.9 + d * 0.1 : d; } HSTOP.lastT = now;
@@ -201,7 +203,7 @@ function hsSwap(on) {
   const saved = [];
   HSTOP.list = HSTOP.list.filter((h) => {
     const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
-    const real = h.b.m.position.clone(), e = u <= h.hold ? 0 : Math.pow((u - h.hold) / h.cu, 2);
+    const real = h.b.m.position.clone(), e = hsBack(h, now);
     saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
   });
   HSTOP.saved = saved.length ? saved : null;
@@ -369,10 +371,10 @@ function vbTrailStep(dt) {
     const b = T.b, p = b.m.position, P = T.pts;
     if (T.live) {
       if (!b.m.parent || !balls.includes(b)) vbTrailEnd(T, 6);
-      else if (HSTOP.list.some((h) => h.b === b)) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
+      else if (HSTOP.list.some((h) => h.b === b && !(h.soft && now - h.t0 > h.hold))) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
       else {
         const last = P[P.length - 1];
-        const hp0 = vbTrailHead(b);
+        const hp0 = vbTrailHead(b), sf = HSTOP.list.find((h) => h.b === b && h.soft); if (sf) hp0.lerpVectors(sf.p, hp0.clone(), hsBack(sf, now));   /* 光圈跟著畫面上的球 */
         if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
         if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
@@ -418,7 +420,7 @@ function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
 }
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
   fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
@@ -515,7 +517,7 @@ async function vbWarmMatch(ids) {
   if (!REAL_ON || VM.on) return;
   vbWarmHeads();
   const todo = ids.map(([id, team, code]) => [id, team, code || aiLook(id)]).filter(([id, team, code]) => WARM.pool.get(id)?.key !== code + '|' + team); if (!todo.length) return;
-  if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; g.updateMatrixWorld = () => {}; scene.add(g); }   // 藏著的人不算位置（09-replay.js rpPoolPut 同樣做法）
+  if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
   const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
   for (const [id, team, code] of todo) WARM.pool.set(id, { key: code + '|' + team, av: null });
   for (const [id, team, code] of todo) {
