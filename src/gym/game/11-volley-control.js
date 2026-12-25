@@ -2091,8 +2091,7 @@ function vbSetLowStep() {
 }
 // 蹲著舉：上半身照舊（雙手在額頭前上方），腿換成蹲低的、背稍微前傾才不會往後坐倒；推出去時腿往上送，伸直四成
 function vbSetLegs(P, push) {
-  const k = walk.air || walk.dive || walk.down > 0 ? 0 : clamp((walk.low || 0) / 0.45, 0, 1) * (push ? 0.6 : 1), C = AVP.crouch;
-  return k < 0.02 ? P : avMix(P, { ...P, hip: C.hip, kn: C.kn, hab: C.hab, sp: P.sp + 0.25, gait: C.gait }, k);
+  return avSetLow(P, setLowK(), push);
 }
 function vbTightHop() {
   const s = walk.setQ && walk.setQ.manual ? walk.setQ : null, a = walk.setAim; if (!s && !a) { walk.setHop = false; return; }
