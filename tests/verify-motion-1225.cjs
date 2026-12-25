@@ -41,7 +41,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     vm.runInContext(cut(nt, 'const SET_CODE', 'function myPoseCode') + cut(vol, 'function vbSetLegs', '\n}\n') + '\n}\nthis.avSetPose = avSetPose;', c);
     const S = AV.setReady, q = c.vbSetLegs(S), u = c.vbSetLegs(S, true); assert(q.t === 1 && q.kn[0] === 1.95 && q.sh === S.sh, '腿蹲低、手還是舉球的手'); assert(u.t < 1, '推出去腿往上送'); c.walk.low = 0; assert.equal(c.vbSetLegs(S), S, '站著舉跟以前一樣');
     assert.equal(c.avSetPose(20, 0, 1).kn[0], 1.95, '別人看到的也蹲'); assert(c.avSetPose(2, 0.5, 1).t < 1, '推出去腿往上送'); assert.equal(c.avSetPose(20, 0, 0), S); assert.equal(c.avSetPose(20, 0, undefined), S, '舊版沒送就站著'); assert.equal(c.avSetPose(3, 0, 1), AV.crouch, '接球的角度不當成蹲');
-    assert(/SET_CODE\.has\(myPoseCode\(\)\) && setLowK\(\)/.test(nt) && /avSetPose\(p2\.pose, p2\.poseT \/ 0\.45, p2\.rt\)/.test(nt), '有送出去、別人那台有用'); for (const f of ['09-replay.js', '09-z-share.js']) assert(/avSetPose\(poseC, av\.poseT \/ 0\.45, bs\)/.test(read('src/gym/game/' + f)), f);
+    assert(/walk\.low > 0\.03 && SET_CODE\.has\(myPoseCode\(\)\) \? \+setLowK\(\)/.test(nt) && /avSetPose\(p2\.pose, p2\.poseT \/ 0\.45, p2\.rt\)/.test(nt), '有送出去、別人那台有用'); for (const f of ['09-replay.js', '09-z-share.js']) assert(/avSetPose\(poseC, av\.poseT \/ 0\.45, bs\)/.test(read('src/gym/game/' + f)), f);
     pass('蹲下來舉球：手機球低自動蹲、電腦按 Ctrl');
   }
 })().catch((e) => { console.error(e); process.exit(1); });
