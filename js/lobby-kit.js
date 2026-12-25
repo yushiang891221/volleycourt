@@ -95,6 +95,7 @@ const refresh = () => {
   const t = topPanel(), small = de.classList.contains('m-touch'), kind = (d) => (!d.matches(CENTER) || (small && d.matches('#room-dialog')) ? 'wide' : 'center'), z = t ? kind(t) : '';   // 比賽也是滿版，左邊滑走（12-24 使用者「大型盃賽是要滿的吧」）
   for (const d of stack) { d.classList.toggle('k-under', d !== t); d.dataset.zone = kind(d); }
   de.classList.toggle('kit-on', !!t); if (z) de.dataset.kz = z; else delete de.dataset.kz;
+  window.VBLobbyBg?.hold('page', !!t?.matches('#cup-panel'));   // 盃賽蓋滿整個畫面：後面的影片看不到，先停
   if (refresh.t !== t) { refresh.t = t; dispatchEvent(new CustomEvent('vb-kit', { detail: t })); }
 };
 if (on) {
