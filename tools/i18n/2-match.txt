@@ -82,6 +82,8 @@ AI 隊 | AI team | AIチーム
 畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理 | Not enough memory. Close other apps, then refresh | メモリ不足で読み込めませんでした。ほかのアプリを閉じて更新してください
 手機記憶體不足，畫面載入失敗：請關掉其他 App 後重新整理 | Not enough memory. Close other apps, then refresh | メモリ不足で読み込めませんでした。ほかのアプリを閉じて更新してください
 配對球員沒有完成進場，請回大廳重新配對 | Not everyone entered. Go back to the lobby and search again | 全員が入場できませんでした。ロビーに戻って、もう一度お探しください
+這場已經打完了，帶你回大廳 | This match is over. Taking you to the lobby | この試合は終了しました。ロビーに戻ります
+這場已經打完了（{}），帶你回大廳 | This match is over ({0}). Taking you to the lobby | この試合は終了しました（{0}）。ロビーに戻ります
 配對資料遺失，請回大廳重新配對 | Match data was lost. Go back to the lobby and search again | マッチ情報がありません。ロビーに戻って、もう一度お探しください
 回大廳 | Back to lobby | ロビーに戻る
 載入中 | Loading | 読み込み中

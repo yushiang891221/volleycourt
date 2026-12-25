@@ -1,14 +1,14 @@
 // 12-24 背景輪播影片：開始畫面和大廳共用同一層（進大廳時不會斷）。
-//   五段隨機排、連續兩次打開不會同一段；先出現靜止圖，影片能播了再淡入；只下載輪到的那一段（sw.js 會存在裝置，第二次不重抓）。
+//   三段隨機排（12-25 使用者「換掉五部」：換成新宣傳片切的三段；舊五部原檔在 volleygame\大廳影片\成品）、連續兩次打開不會同一段；先出現靜止圖，影片能播了再淡入；只下載輪到的那一段（sw.js 會存在裝置，第二次不重抓）。
 //   省電模式、省流量、減少動態、自動播放被擋 → 只輪靜止圖。切到背景分頁、手機打開面板時停住。
 //   換影片：assets/video/lobby/ 同檔名蓋過去、把下面的 VER 加 1（不加的話玩家會一直看到舊的）。
 (() => {
   'use strict';
   if (window.VBLobbyNew === false) return;   // 舊大廳（正式站現在、?ui=old）照原本的開始畫面，不載影片
-  const VER = 4, DIR = 'assets/video/lobby/', KEY = 'po.lobby.bg';
+  const VER = 5, DIR = 'assets/video/lobby/', KEY = 'po.lobby.bg';
   // 12-24 使用者看過五部影片後說「可以，放進大廳」。要退回原本大廳的三張底圖就改成 false
   const VIDEO = true;
-  const CLIPS = !VIDEO ? [['arena', 'arena'], ['beach', 'beach'], ['snow', 'snow']] : [['hall3', 'arena'], ['hall1', 'arena'], ['beach1', 'beach'], ['snow3', 'snow'], ['beachtop', 'beach']];
+  const CLIPS = !VIDEO ? [['arena', 'arena'], ['beach', 'beach'], ['snow', 'snow']] : [['pick1', 'arena'], ['pick2', 'arena'], ['pick3', 'arena']];
   const de = document.documentElement, phone = de.classList.contains('m-touch') || matchMedia('(pointer: coarse)').matches;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
   // 12-24 使用者「手機的影片有點糊」「電腦也是一樣要清楚的喔」：都用 1920×1080。能播 HEVC 用 -1080（約 6 MB），不能播的電腦用 -1080a（H.264，約 9 MB），手機用 -720（約 5 MB）；
