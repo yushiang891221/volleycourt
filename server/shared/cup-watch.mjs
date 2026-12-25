@@ -52,8 +52,13 @@ export function createCupWait({ send, setTimer = setTimeout, now = Date.now }) {
     for (const [o, v] of m) if (v.role === 'p' && v.team === me.team) send(o, { k: 'cup', e: 'chat', cup: { id }, list: [o === ws ? { ...line, me: 1 } : line] });
     return true;
   }
+  // 12-25 隊伍空間（cup-room.mjs）打的字：等候室裡的隊友也看得到
+  function relay(id, team, line, from) {
+    const a = recent(id, team); a.push(line); talk.set(id + ':' + team, a.slice(-TALK_KEEP));
+    for (const [o, v] of cups.get(id) || []) if (v.role === 'p' && v.team === team) send(o, { k: 'cup', e: 'chat', cup: { id }, list: [o === from ? { ...line, me: 1 } : line] });
+  }
   return {
-    set, setTeam, chat,
+    set, setTeam, chat, relay, teamOf: (ws, id) => cups.get(id)?.get(ws)?.team,
     bye: (ws) => drop(ws),
     watchers: (id) => [...(cups.get(id) || new Map())].filter(([, v]) => v.role === 'w').map(([ws]) => ws),
     size: (id) => cups.get(id)?.size || 0,
