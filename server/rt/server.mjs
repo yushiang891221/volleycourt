@@ -162,7 +162,7 @@ function roomJoin(ws, name, id, player, b = false) {
   if (duplicate) { duplicate.meta.replaced = true; set.delete(duplicate); duplicate.close(4001, 'replaced'); }
   ws.meta = { id, player, b, d: null, t: 0, n: 0, ...(watch ? { w: 1 } : {}) }; set.add(ws);
   { const h = hosts.get(name); if (set.goneT && !watch && (rk || h?.g.VM.team?.some(t => t.includes(id)))) { clearTimeout(set.goneT); set.goneT = null; if (h?.hold) { h.wake(); console.log('[房間]', name, '打球的人回來了，比賽繼續'); } } }   // 只認這場有座位的人；別人進來不會把沒人打的比賽一直留著
-  if (rk && !watch) (rk.came || (rk.came = new Set())).add(id);   // 12-16：進過這場（補送進場通知 rankedNudge 就不再送給他）
+  if (rk && !watch) { (rk.came || (rk.came = new Set())).add(id); rk.fresh?.add?.(id); }   // 12-16：進過這場（補送進場通知 rankedNudge 就不再送給他）
   if (rk && hosts.get(name)?.running) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中重新連線', id, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase })); }
   ws.send(JSON.stringify({ k: 'hello', members: others.map(o => o.meta).filter(a => a.d).map(a => ({ id: a.id, ...a.d })) }));
   if (rk?.fresh && !rk.started && !rk.cancelled && !watch) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d: { fresh: 1 }, f: HOST_ID }));   // 12-25 打到一半人走光、當作沒開打：回來的人網頁記得「這場打過了」不會再開，跟他說要重新開
@@ -281,7 +281,7 @@ function roomGone(name, set, rk) {
     if (hasPlayers(set)) { if (h?.hold) { h.stop(); hosts.delete(name); console.log('[房間]', name, '打球的人沒回來，收掉那場'); } return; }   // 這段時間進來的是別人：房間留著，只收比賽
     for (const o of [...set]) { try { o.close(4004, 'match closed'); } catch (_) { /* ignore */ } }
     rooms.delete(name); h?.stop(); hosts.delete(name);
-    if (rk?.cup && rk.started && !rk.result && !rk.cancelled) { rk.started = 0; rk.go = 0; rk.goFf = ''; rk.fresh = 1; console.log('[盃賽]', name, '打到一半人都走光，收掉那場，等主辦決定'); }   // 12-25 當作沒開打：主辦會收到通知，回來的人也能重新開打
+    if (rk?.cup && rk.started && !rk.result && !rk.cancelled) { rk.started = 0; rk.go = 0; rk.goFf = ''; rk.fresh = new Set(rk.quit || []); console.log('[盃賽]', name, '打到一半人都走光，收掉那場，等主辦決定'); }   // 12-25 當作沒開打：主辦會收到通知，回來的人也能重新開打
   };
   const keep = !h?.running ? 0 : rk ? (h.frameAcks ? 60000 : 0) : Math.max(0, (set.dropAt || 0) + GONE_MS - Date.now());
   clearTimeout(set.goneT); set.goneT = null;   // 斷、回、又斷：只認最後一次，不讓前一次的時間到提早收掉
@@ -421,7 +421,7 @@ function rankedNudge(t = Date.now()) {
     if (h?.forfeitBy || (run && h.g.VM.phase === 'over')) continue;
     const { ids, ...pub } = rk.plan, n = pub.count, mode = `${n}v${n}`;
     for (const [id, pl] of rk.byId) {
-      if (rk.came?.has(id)) continue;
+      if ((rk.fresh || rk.came)?.has(id)) continue;   // 12-25 fresh＝盃賽打到一半人走光、重新開之後又進來過的（和自己按離開的）：其他人回到大廳照樣帶進場；came 不清，拿獎盃要算上場過的人
       const lob = L.sockets().filter(ws => ws.meta.player === pl && ws.meta.name); if (!lob.length) continue;
       const nd = rk.nudge || (rk.nudge = new Map()), c = (nd.get(id) || 0) + 1; nd.set(id, c);
       if (c === 1 || c % 20 === 0) console.log('[積分]', code, '補送進場通知', id, run ? '開打中' : '還沒開打', c);
