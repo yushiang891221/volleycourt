@@ -103,7 +103,12 @@ const root = path.resolve(__dirname, '..');
   // 球員都走了：觀眾也請出去、房間收掉（比賽沒在跑＝馬上收）
   host.running = false; host.stop = () => { host.stopped = true; };
   pa.close(1000); assert(!w1.closed, '還有球員：觀眾留著');
-  pb.close(1000); assert.equal(w1.closed, 4004, '球員都走了：觀眾請出去'); assert(!env.rooms.has('CUP1')); assert(host.stopped);
+  pb.close(1000); assert(!w1.closed && env.rooms.has('CUP1'), '12-25 還沒開打、球員都走了：主辦在看，觀眾留著');
+  const goOf = (w) => w.out.map((s) => { try { return JSON.parse(s); } catch { return s; } }).find((m) => m?.t === 'cup-go')?.d;
+  const pb2 = mkWs(); S.roomJoin(pb2, 'CUP1', 'qb', U(2)); assert.equal(goOf(pb2), undefined, '從沒開打過：不用說要重新開');
+  rk.started = 5; pb2.close(1000); assert.equal(w1.closed, 4004, '開打後球員都走了：觀眾請出去'); assert(!env.rooms.has('CUP1')); assert(host.stopped);
+  assert.equal(rk.started, 0, '12-25 打到一半人走光、沒有結果：當作沒開打（盃賽會問主辦）'); assert.equal(rk.go, 0);
+  const pb3 = mkWs(); S.roomJoin(pb3, 'CUP1', 'qb', U(2)); assert.deepEqual(goOf(pb3), { fresh: 1 }, '回來的人：跟網頁說這場要重新開'); assert.deepEqual([...rk.fresh], ['qb'], '重新開之後進來過的記下來（其他人回大廳照樣帶進場）'); assert(rk.came.has('qa'), '上場過的不清，拿獎盃要算'); pb3.close(1000); assert(!env.rooms.has('CUP1'));
   assert.deepEqual(warned, [], '沒有被接住的錯誤');
   console.log('PASS cup-watch：等候室合併送出、只送同場；觀眾進得來、不佔位子、送的不轉、開賽資料只回自己；不是盃賽／打完不收；球員走光觀眾請出去');
   // 比賽頁（src/gym）：觀眾只收不送、被請出不重連、兩種場地各 3 個位子、看得到的介面
@@ -121,7 +126,7 @@ const root = path.resolve(__dirname, '..');
   }
   { // 12-20 盃賽比賽房等所有人最多 10 分鐘：比賽頁（等人、提早不請伺服器開、先站上場）＋伺服器擋提早開賽、給 at＋wait
     const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
-    assert.ok(g.includes('function cupWaitUntil(plan)') && g.includes('plan.cup ? Date.now() < cupWaitUntil(plan) : Date.now() - since < 30000') && g.includes("Date.now() < cupWaitUntil(plan) && !plan.picks.every"), '比賽頁盃賽等 10 分鐘');
+    assert.ok(g.includes('function cupWaitUntil(plan)') && g.includes('plan.cup ? cupHold(plan) : Date.now() - since < 30000') && g.includes("cupHold(plan) && !plan.picks.every"), '比賽頁盃賽等 10 分鐘');
     assert.ok(sv.includes('rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < (rk.cup.wait || CUP_WAIT)') && sv.includes('at: Date.now(), wait: m.wait || CUP_WAIT') && sv.includes('roomPresence:') && sv.includes('closeRoom:'), '伺服器擋提早開賽＋棄賽判斷');
   }
   { // 12-18 大廳隊伍卡少一個引號（data-team="${i} style=…）→ 點了名單沒有隊名、加入／加假人送出壞的隊伍：每個 data-team 都要是「"${…}"」
@@ -152,10 +157,31 @@ const root = path.resolve(__dirname, '..');
       F.cupEnter(ws5); F.rankedActiveFor(ws5); assert.deepEqual(sent, ['NEW', 'NEW']); rooms5.delete('NEW'); F.cupEnter(ws5); F.rankedActiveFor(ws5); assert.deepEqual(sent.slice(2), ['比賽已經結束']); assert.match(sv, /setInterval\(\(\) => cups\.tick\(\)\.catch\(/); }
     // 12-21 主辦「不等了，直接開打」：選手、觀眾都能送（伺服器查 cup_can_run）；有隊整隊沒來＝不放行開賽、等判棄賽；比賽頁收到就不再等
     const net7 = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-net.js'), 'utf8'), go = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-z-cup-go.js'), 'utf8');
-    assert.ok(sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") > 0 && sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") < sv.indexOf('if (me.w) {'), '觀眾也能按（在觀眾只收那行前面）');
+    assert.ok(sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws, m.d)") > 0 && sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws, m.d)") < sv.indexOf('if (me.w) {'), '觀眾也能按（在觀眾只收那行前面）');
     assert.match(sv, /cupRpc\('cup_can_run', \{ p_id: rk\.cup\.id, p_user: me\.player \}\)/); assert.match(sv, /!rk\.started && !\(rk\.go && !rk\.goFf\) && Date\.now\(\) - rk\.at < \(rk\.cup\.wait \|\| CUP_WAIT\)/);
-    assert.match(sv, /roomGo: code => !!rankedRooms\.get\(code\)\?\.go/); assert.match(cm, /deps\.roomGo\?\.\(m\.room\)/);
+    assert.match(sv, /roomGo: code => \{ const rk = rankedRooms\.get\(code\); return rk\?\.go \? \(rk\.goFf \? 'ff' : 'go'\) : ''; \}/); assert.match(cm, /deps\.roomGo\?\.\(m\.room\)/);
     assert.match(net7, /function cupWaitUntil\(plan\) \{ return plan\?\.cup && !NET\.cupGo \?/); assert.match(net7, /if \(t === 'cup-go'\) \{ if \(from === 'srv'\) cupGoMsg\(d\); return; \}/);
+    { // 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦決定」：時間到有一隊整隊沒來，比賽頁繼續等；主辦按了、或那隊有人進來才開
+      const cutN = (s) => { const i = net7.indexOf(s); return net7.slice(i, net7.indexOf('\n}', i) + 2); };
+      const mk = new Function('NET', cutN('function cupWaitUntil').split('\n')[0] + '\n' + cutN('function cupGone') + '\n' + net7.match(/const cupHold = .*/)[0] + '\nreturn { cupGone, cupHold };');
+      const NET = { me: 'a1', peers: new Map([['a2', 1]]), cupGo: 0 }, plan = (at, hosted) => ({ count: 2, picks: ['a1', 'a2', 'b1', null], cup: { at, wait: 600000, ...(hosted ? { hosted: 1 } : {}) } }), F = mk(NET), old = Date.now() - 700000;
+      assert.deepEqual(F.cupGone(plan(old, 1)), [1]); assert.equal(F.cupHold(plan(old, 1)), true, '時間到、對面整隊沒來：等主辦'); assert.equal(F.cupHold(plan(old, 0)), false, '沒有主辦的官方比賽照舊');
+      NET.peers.set('b1', 1); assert.equal(F.cupHold(plan(old, 1)), false, '有人進來就開'); assert.equal(F.cupHold(plan(Date.now(), 1)), true, '時間還沒到還在等'); NET.peers.delete('b1'); NET.cupGo = 1; assert.equal(F.cupHold(plan(old, 1)), false, '主辦按了就開'); }
+    { // 台北：主辦按「直接開打」整隊沒來也放行；「判沒來的隊棄賽」才判；時間到沒人按就擋開賽
+      const cutF = (n) => { const i = sv.indexOf('function ' + n + '('); return sv.slice(i, sv.indexOf('\n}', i) + 2); }, mkR = () => ({ cup: { id: 7, hosted: true }, byId: new Map(), started: 0, plan: { count: 1, picks: ['a1', 'b1'], cup: { teams: [0, 1], tn: ['紅隊', '藍隊'] } } });
+      const run = async (here, d) => { const rk = mkR(), out = [], all = [], ws = { readyState: 1, meta: { id: 'wchx', player: 'H', w: 1 }, send: (s) => out.push(JSON.parse(s).d) }, set = new Set([ws, ...here.map((id) => ({ readyState: 1, meta: { id } }))]); let ticks = 0;
+        const F2 = new Function('rankedRooms', 'rooms', 'hosts', 'allow', 'cupRpc', 'HOST_ID', 'letter', 'cast', 'cups', 'console', cutF('cupPresence') + cutF('cupGo') + cutF('cupStart') + 'return { cupGo, cupStart };')(new Map([['R', rk]]), new Map([['R', set]]), new Map(), () => true, async () => true, 'srv', (t) => 'AB'[t], (s, w, m) => all.push(m), { tick: async () => { ticks++; } }, { log() {}, warn() {} });
+        if (d === 'start') return { err: F2.cupStart('R'), rk, all }; F2.cupGo('R', set, ws, d); await new Promise((r) => setTimeout(r, 5)); return { rk, out, all, ticks }; };
+      let r = await run(['a1'], {}); assert.ok(r.rk.go && !r.rk.goFf && r.all.length === 1, '直接開打：放行');
+      r = await run(['a1'], { ff: 1 }); assert.equal(r.rk.goFf, 'B'); assert.equal(r.out[0].ffn, '藍隊'); assert.equal(r.ticks, 1, '馬上判'); assert.equal(r.all.length, 0);
+      r = await run(['a1', 'b1'], { ff: 1 }); assert.deepEqual(r.out, [{ no: 3 }]); assert.ok(!r.rk.go); r = await run([], { ff: 1 }); assert.deepEqual(r.out, [{ no: 3 }]);
+      r = await run([], 'start'); assert.equal(r.err, '房間裡還沒有球員'); r = await run(['b1'], 'start'); assert.equal(r.err, ''); assert.ok(r.rk.go);
+      assert.match(sv, /rk\?\.cup\?\.hosted && !rk\.started && !rk\.go && cupPresence\(name\)\?\.side\.some/); }
+    { // 12-25 網頁沒重新整理就連回來（切去別的 App、斷網）：舊的那場還開著 → 收到當下就停掉、鈕和等待的字重來；伺服器接著送的「主辦按過了」照樣算
+      const i = go.indexOf('function cupGoMsg'), mk = (on) => { const s = { stop: 0 }, NET = { cupGo: 1, cupWaitTxt: '舊的', srvStalled: true }, CUPGO = { done: true, ff: '舊', sent: 9 }, VM = { on };
+        const f = new Function('NET', 'CUPGO', 'VM', 'vmStop', 'toast', 'cupGoBtn', 'cupGoText', 'netStatus', go.slice(i, go.indexOf('\n}', i) + 2) + 'return cupGoMsg;')(NET, CUPGO, VM, (q) => { s.stop += q === true; VM.on = false; }, () => {}, () => {}, () => {}, () => {}); return { s, NET, CUPGO, VM, f }; };
+      let m = mk(true); m.f({ fresh: 1 }); assert.equal(m.s.stop, 1, '舊的那場停掉'); assert.deepEqual([m.VM.on, m.NET.cupFresh, m.NET.cupGo, m.NET.cupWaitTxt, m.NET.srvStalled, m.CUPGO.done, m.CUPGO.ff], [false, 1, 0, '', false, false, '']);
+      m.f({}); assert.equal(m.NET.cupGo, 1); assert.equal(m.CUPGO.done, true, '主辦已經按過：照開'); m = mk(false); m.f({ fresh: 1 }); assert.equal(m.s.stop, 0); assert.equal(m.NET.cupFresh, 1); }
     assert.match(go, /sessionStorage\.getItem\('vb\.cup\.run'\)/); assert.match(cup, /sessionStorage\.setItem\('vb\.cup\.run'/);
     assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(go), '不用 emoji');
     assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(cup), '大廳盃賽不用 emoji');

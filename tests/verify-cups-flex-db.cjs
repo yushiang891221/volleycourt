@@ -86,5 +86,18 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   v = await one(T, 'public.cup_drop_team($1, 0)', [tc.id]); assert.equal(v.squads.length, 0); assert.equal(await coins(P[6]), 1000, '整隊退出：退球隊報名費');
   for (const f of ['cup_extra(bigint, jsonb)', 'cup_server_list()', 'cup_finish(bigint, jsonb, uuid[], uuid[], uuid[])', 'cup_plan_ok(jsonb, timestamptz)']) assert.equal((await db.query("select has_function_privilege('authenticated', $1, 'execute') as x", ['public.' + f])).rows[0].x, false, f + ' 玩家不能叫');
   for (const f of ['cup_plan(bigint, jsonb)', 'cup_stop(bigint, text)', 'cup_put(bigint, text, integer)', 'cup_drop_team(bigint, integer)', 'cup_join(bigint, integer, text)']) assert.equal((await db.query("select has_function_privilege('anon', $1, 'execute') as x", ['public.' + f])).rows[0].x, false, f + ' 沒登入不能叫');
+  // 12-25 supabase/089：報到截止後還沒抽籤＝等主辦決定：還能報到、主辦能延長；抽籤後都不行
+  { for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/089_cup_wait_host.sql'), 'utf8'));
+    const me = await one(T, 'public.cup_me()'); assert.deepEqual([me.sched, me.late, me.tester], [true, true, true]);
+    const w = await host({ name: '等主辦', starts_at: inMin(60), min_humans: 3, fee: 50 }), A = await db.player('晚到的', { exp: 3000, coins: 1000 }), B = await db.player('沒報名', { exp: 3000 });
+    await join(A, w.id, 0); const chk = (u) => one(u, 'public.cup_checkin($1)', [w.id]), delay = (u, m) => one(u, 'public.cup_delay($1, $2)', [w.id, m]);
+    await assert.rejects(chk(A), /checkin not open/); await assert.rejects(delay(T, 10), /cup locked/, '報到還沒截止不能延長');
+    await db.query("update public.cups set starts_at = now() + interval '2 minutes', signup_until = now() - interval '3 minutes' where id = $1", [w.id]);
+    await assert.rejects(delay(A, 10), /not host/); await assert.rejects(delay(T, 1), /bad schedule/); await assert.rejects(chk(B), /not joined/);
+    assert.equal((await chk(A)).me.checked, true, '等主辦的時候還能報到');
+    const d = await delay(T, 10); assert.equal(min(d.starts_at, d.now), 15); assert.equal(min(d.signup_until, d.now), 10, '重新開放 10 分鐘'); assert.equal(await coins(A), 950, '報名費不變');
+    await join(B, w.id, 1).catch(() => {}); await one(T, 'public.cup_edit($1, $2::jsonb)', [w.id, JSON.stringify({ min_humans: 1 })]);
+    await srv('select public.cup_set_bracket($1, $2, $3::jsonb)', [w.id, 'drawn', JSON.stringify({ size: 2, out: [], rounds: [[{ a: 0, b: 1, st: 'wait' }]] })]);
+    await assert.rejects(chk(A), /cup closed/); await assert.rejects(delay(T, 10), /cup locked/); }
   console.log('PASS 盃賽彈性安排資料表：賽制、休息、改天、報名截止、邀請碼、等級上限、撞期、移人、請出去、整隊退出、比賽中改設定、取消退費、季軍獎盃、清單、重貼');
 })().catch((e) => { console.error(e); process.exit(1); });
