@@ -2598,7 +2598,7 @@ const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHON
    把人物排在最前面、同一種畫法的排在一起畫（電腦、手機都是）：被人擋住的地板、背景就不用算顏色（電腦內建顯示晶片每張再省約 1 毫秒）。不透明的東西誰先畫結果都一樣，
    三張地圖逐點比過 0 差別（場地維持原本的順序，地上的線、色塊疊法不變） */
 {
-  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => props.get(r.material).currentProgram?.id ?? 0;
+  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => { const m = r.material, f = renderer.info.render.frame; if (m._sortF !== f) { m._sortF = f; m._sortP = props.get(m).currentProgram?.id ?? 0; } return m._sortP; };   // 一張只查一次（排序會問上千次）
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 }
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
@@ -2748,6 +2748,12 @@ const buildingGroup = new THREE.Group();
 const zonesGroup = new THREE.Group();
 const itemsGroup = new THREE.Group();
 scene.add(buildingGroup, zonesGroup, itemsGroup);
+// 12-25 省計算：比賽地圖（體育館、沙灘…）把練球室的牆、天花板整組藏起來，畫每張畫面時還是約 700 個零件從頭重算位置 → 藏著時隔 30 張才算一次；
+//   看得到就照舊每張算，直接叫 buildingGroup.updateMatrixWorld() 也照樣算
+{
+  let draw = false; const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { draw = true; try { su.call(this, f); } finally { draw = false; } };
+  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !draw || n++ % 30 === 0) gu.call(this, f); }; }
+}
 let walls = [], cols = [];
 let roof = null;
 let ceilingGroup = null;     // 屋架與天花，只在室內看得到
@@ -3289,7 +3295,7 @@ function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale
 function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
   const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
   // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
   m.rotation.y = Math.PI / 2;
   m.position.set(0, top - depth / 2, 0);
   m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
@@ -12597,7 +12603,8 @@ window.renderRankedLoadingCharacters = () => {
 };
 addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoadingCharacters(); });
 // 新角色不要伸進排球網（只動畫面）：每面排球場的網子（場地中線、左右各 5.5 m、上緣 2.43 m）
-setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
+let NET_SEG = null, NET_SEG_F = -1;   // 同一張畫面每個人都問兩次、答案一樣：一張只算一次（12-25 省計算）
+setRealObstacles(() => { if (!NET_SEG || NET_SEG_F !== frameNo) { NET_SEG_F = frameNo; NET_SEG = state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []; } return NET_SEG; });
 // 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
 const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
 // 12-10 使用者「電腦也要用正確部位碰球」：電腦接球、攔網、舉球常在球離身體 0.9～1.1 m 時碰（判定照舊），手臂搆不到 →
@@ -29238,7 +29245,8 @@ const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
    拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），重播中打開設定時 30；12-25 使用者「精華 FPS 太低、好卡」：做成影片時也 60（以前 30，影片本身也只有 30 格） */
 function phoneCalm() { try { if (RP.on) return typeof VBSettings !== 'undefined' && !!VBSettings.isOpen; return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
-const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
+const DLGS = document.getElementsByTagName('dialog');   // 會自己跟著增減的名單：先看有沒有開著的，沒有就不用問瀏覽器找整頁（12-25 省計算，每張畫面都要問）
+const panelCovers = () => { let any = false; for (let i = 0; i < DLGS.length; i++) if (DLGS[i].open) { any = true; break; } if (!any) return false; try { return !!document.querySelector('dialog:modal'); } catch (e) { return true; } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
 //   卡得明顯（最慢一格 ≥ 250 ms 或 ≥ 5 格超過 100 ms）才送一筆到錯誤紀錄（遊戲異常／開局卡頓，同一頁只送一次；切到背景就不算）
 const START_PERF = { was: false, done: false, on: false, t0: 0, last: 0, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], pu: 0, pr: 0, obs: null, lt: [], rx: 0, gap: 0, off: null, offN: 0, jobs: [], pg: 0, tx: 0 };

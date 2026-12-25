@@ -866,7 +866,8 @@ window.renderRankedLoadingCharacters = () => {
 };
 addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoadingCharacters(); });
 // 新角色不要伸進排球網（只動畫面）：每面排球場的網子（場地中線、左右各 5.5 m、上緣 2.43 m）
-setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
+let NET_SEG = null, NET_SEG_F = -1;   // 同一張畫面每個人都問兩次、答案一樣：一張只算一次（12-25 省計算）
+setRealObstacles(() => { if (!NET_SEG || NET_SEG_F !== frameNo) { NET_SEG_F = frameNo; NET_SEG = state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []; } return NET_SEG; });
 // 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
 const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
 // 12-10 使用者「電腦也要用正確部位碰球」：電腦接球、攔網、舉球常在球離身體 0.9～1.1 m 時碰（判定照舊），手臂搆不到 →
