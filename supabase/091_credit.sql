@@ -1,15 +1,16 @@
 -- 091 信譽分數（使用者 12-25「今天報名沒來報到打比賽的人 要讓他們扣信譽分數 要滿滿累積正常的積分賽回到一定程度以上才可以正常報名盃賽
 --   用隊伍去報也是 只要想報這個人如果他的信譽分數不夠高也是沒辦法報名他」「正常要90以上才能打盃賽」）
---   每個人從 100 開始。報名盃賽、那場打完了卻沒報到 → 扣分；正常打完一場積分賽 → 加分；不到標準就報不了盃賽（自己報、隊長報都一樣）。
+--   每個人從 100 開始。報名盃賽、那場打完了卻沒報到 → 直接剩 60（使用者 12-26「扣到剩60好了」；已經低於 60 的不變）；正常打完一場積分賽 → 加 1；不到標準就報不了盃賽（自己報、隊長報都一樣）。
 --   不扣：報到截止前自己退出、被主辦請出去、盃賽取消、主辦提早開始（原本的報到時間還沒到）。測試帳號和假人不扣也不擋。
 --   中途離開、電腦代打到最後、棄權的那場不加分。同一場同一個人只會扣一次、加一次。
 --   分數只有資料庫能改，每次加減留一筆紀錄。台北不用換。
 -- 在 Supabase → SQL Editor 貼上整段執行一次（可重複執行，分數不會重算）。要先執行過 072、081、089。以後重貼 089 的話，這份也要再貼一次。
 begin;
 
--- ★ 規則都在這裡，要改數字只改這一行：最高（也是一開始）、報名盃賽要幾分、沒報到扣幾分、打完一場積分賽加幾分
-create or replace function public.credit_rules() returns table (top integer, need integer, noshow integer, ranked integer)
-language sql immutable set search_path = '' as $$ select 100, 90, 20, 1 $$;
+-- ★ 規則都在這裡，要改數字只改這一行：最高（也是一開始）、報名盃賽要幾分、沒報到直接剩幾分、打完一場積分賽加幾分
+drop function if exists public.credit_rules();
+create function public.credit_rules() returns table (top integer, need integer, noshow_left integer, ranked integer)
+language sql immutable set search_path = '' as $$ select 100, 90, 60, 1 $$;
 revoke all on function public.credit_rules() from public, anon, authenticated;
 
 -- ---------- 資料表（沒有列＝滿分，沒被扣過的人不佔空間） ----------
@@ -22,7 +23,7 @@ create table if not exists public.credit_log (
   user_id uuid not null references auth.users(id) on delete cascade,
   kind text not null check (kind in ('noshow', 'ranked')),
   ref text not null,                      -- noshow＝盃賽編號、ranked＝比賽代碼
-  delta integer not null,
+  delta integer not null,                 -- 變了多少（沒報到但本來就低於 60＝0）；之前幾分＝score - delta
   score integer not null,                 -- 加減之後剩幾分
   created_at timestamptz not null default now(),
   primary key (user_id, kind, ref)        -- 同一場只算一次
@@ -40,33 +41,32 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.credit_score(uuid) from public, anon, authenticated;
 
--- 加減一次：真的有變才回 true（已經算過、或滿分再加＝false）
-create or replace function public.credit_add(p_user uuid, p_kind text, p_ref text, p_delta integer) returns boolean
+-- 算一次：noshow＝降到剩 60（本來更低就不變，還是記一筆）、ranked＝加 1。這次有記到才回 true（同一場算過了、滿分再加＝false）
+create or replace function public.credit_add(p_user uuid, p_kind text, p_ref text) returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare cur integer; nxt integer; t integer;
+declare cur integer; nxt integer; t integer; k integer; g integer;
 begin
-  select top into t from public.credit_rules();
-  if p_delta > 0 and not exists (select 1 from public.player_credit where user_id = p_user and score < t) then return false; end if;
+  select top, noshow_left, ranked into t, k, g from public.credit_rules();
+  if p_kind = 'ranked' and not exists (select 1 from public.player_credit where user_id = p_user and score < t) then return false; end if;
   insert into public.player_credit(user_id, score) values (p_user, t) on conflict (user_id) do nothing;
   select score into cur from public.player_credit where user_id = p_user for update;
-  nxt := greatest(0, least(t, cur + p_delta));
-  if p_delta > 0 and nxt = cur then return false; end if;
+  nxt := case when p_kind = 'noshow' then least(cur, k) else least(t, cur + g) end;
+  if p_kind = 'ranked' and nxt = cur then return false; end if;
   insert into public.credit_log(user_id, kind, ref, delta, score) values (p_user, p_kind, p_ref, nxt - cur, nxt) on conflict do nothing;
   if not found then return false; end if;
   update public.player_credit set score = nxt, updated_at = now() where user_id = p_user;
   return true;
 end; $$;
-revoke all on function public.credit_add(uuid, text, text, integer) from public, anon, authenticated;
+revoke all on function public.credit_add(uuid, text, text) from public, anon, authenticated;
 
 -- ---------- 扣分：盃賽打完，報名了卻沒報到的人 ----------
 create or replace function public.credit_noshow(p_cup bigint) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare e record; n integer := 0; d integer;
+declare e record; n integer := 0;
 begin
   if not exists (select 1 from public.cups where id = p_cup and status = 'done') or exists (select 1 from public.credit_skip where cup_id = p_cup) then return 0; end if;
-  select noshow into d from public.credit_rules();
   for e in select x.user_id from public.cup_entries x where x.cup_id = p_cup and x.checked_at is null and not public.cup_is_tester(x.user_id) order by x.user_id loop
-    if public.credit_add(e.user_id, 'noshow', p_cup::text, -d) then n := n + 1; end if;
+    if public.credit_add(e.user_id, 'noshow', p_cup::text) then n := n + 1; end if;
   end loop;
   return n;
 end; $$;
@@ -91,16 +91,16 @@ create trigger credit_on_cup after update on public.cups for each row execute fu
 --   三筆都到了才加，所以三邊都掛；兩筆同時寫、互相看不到的話會漏加 → 用比賽代碼排隊，後到的一定看得到先到的
 create or replace function public.credit_ranked(p_match text, p_user uuid default null) returns void
 language plpgsql security definer set search_path = '' as $$
-declare rk text; x record; d integer; t integer;
+declare rk text; x record; t integer;
 begin
   select b.data->>'rk' into rk from public.match_boards b where b.match_id = p_match and not b.data ? 'cup';
   if rk is null then return; end if;
   perform pg_advisory_xact_lock(hashtextextended('credit-rk:' || rk, 0));
   if not exists (select 1 from public.ranked_matches where id = rk) then return; end if;
-  select ranked, top into d, t from public.credit_rules();
+  select top into t from public.credit_rules();
   for x in select r.user_id from public.match_records r join public.player_credit c on c.user_id = r.user_id and c.score < t
     where r.match_id = p_match and (p_user is null or r.user_id = p_user) and not coalesce((r.payload->>'partial')::boolean, false) order by r.user_id loop
-    perform public.credit_add(x.user_id, 'ranked', p_match, d);
+    perform public.credit_add(x.user_id, 'ranked', p_match);
   end loop;
 end; $$;
 revoke all on function public.credit_ranked(text, uuid) from public, anon, authenticated;
@@ -171,7 +171,7 @@ begin
   target := public.match_target(p_nick);
   return jsonb_build_object('score', public.credit_score(target), 'need', (select need from public.credit_rules()))
     || case when target = uid then jsonb_build_object('log', coalesce((select jsonb_agg(jsonb_build_object('d', x.delta, 'name', x.name, 'at', x.created_at) order by x.created_at desc) from (
-      select l.delta, c.name, l.created_at from public.credit_log l left join public.cups c on c.id::text = l.ref where l.user_id = uid and l.kind = 'noshow' order by l.created_at desc limit 3) x), '[]'::jsonb)) else '{}'::jsonb end;
+      select l.delta, c.name, l.created_at from public.credit_log l left join public.cups c on c.id::text = l.ref where l.user_id = uid and l.kind = 'noshow' and l.delta <> 0 order by l.created_at desc limit 3) x), '[]'::jsonb)) else '{}'::jsonb end;
 end; $$;
 revoke all on function public.credit_of(text) from public, anon;
 grant execute on function public.credit_of(text) to authenticated;
