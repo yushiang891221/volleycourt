@@ -953,6 +953,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理":"Not enough memory. Close other apps, then refresh",
 "手機記憶體不足，畫面載入失敗：請關掉其他 App 後重新整理":"Not enough memory. Close other apps, then refresh",
 "配對球員沒有完成進場，請回大廳重新配對":"Not everyone entered. Go back to the lobby and search again",
+"這場已經打完了，帶你回大廳":"This match is over. Taking you to the lobby",
+"這場已經打完了（{}），帶你回大廳":"This match is over ({0}). Taking you to the lobby",
 "配對資料遺失，請回大廳重新配對":"Match data was lost. Go back to the lobby and search again",
 "回大廳":"Back to lobby",
 "載入中":"Loading",

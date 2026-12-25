@@ -483,7 +483,7 @@ async function netJoin(room) {
     if (new URLSearchParams(location.search).get('ranked') === '1' && (NET.joinTries = (NET.joinTries || 0) + 1) <= 6) setTimeout(() => { if (!NET.on) netJoin(room); }, 4000);
     return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
-  tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
+  tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : mgoneMsg(t, d, f) || netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
   tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else netPeer(id, d); renderMpList(); });
   let others;
   try { others = (await tx.members()).filter((m) => m.id !== NET.me); } catch (e) { tx.close(); NET.on = false; NET.tx = null; netStatus('進不了房間，請稍後再試', 'warn'); return; }
@@ -492,7 +492,7 @@ async function netJoin(room) {
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || (VM.on ? VM.hostId === 'srv' : srvRoom()),   /* 12-24 我還在載入、沒收到比賽：台北可能正在打，不能把大家收回等待 */ send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
-  for (const m of others) netPeer(m.id, m);
+  for (const m of others) netPeer(m.id, m, true);   // 本來就在房裡的人不跳「進來了」
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
   if (tx.back?.flow && !others.length) ROOM.resume?.(tx.back);   // 12-25 房裡只有我一個真人：沒人能告訴我這場的設定，用伺服器留的
@@ -508,9 +508,10 @@ async function netJoin(room) {
     //   他的網頁以為「開場的人 15 秒都沒進來」就代開（fill，12-10 f809b9c）又開一次選位。這場打過（看過比賽中）就不再開選位、不再把人搬回站位；重新整理也記得（sessionStorage）
     const doneKey = 'vb.ranked.done';
     let played = (() => { try { return sessionStorage.getItem(doneKey) === room; } catch (_) { return false; } })();
+    mgoneStart(q.has('back') || played, plan);   // 12-25 進來之前就開打的：打完了要說、帶回大廳（07-z-match-gone.js）
     NET.tx.publish('room-match-sync', { fresh: 1 });   /* 12-11 fresh＝剛打開網頁連回來（不是同一頁卡住）：伺服器不用等「換回冷卻」 */   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
     NET.rankedTimer = setInterval(() => {
-      ROOM_UI?.render();
+      ROOM_UI?.render(); mgoneStep(); if (MGONE.done) return;
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）
       const court = state.items.find(i => i.type === 'vb');
       const flow = ROOM?.snapshot?.flow;
@@ -1545,7 +1546,7 @@ function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTag
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
 function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
-function netPeer(id, d) {
+function netPeer(id, d, quiet) {
   let p2 = NET.peers.get(id);
   if (!p2) {
     const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
@@ -1555,7 +1556,7 @@ function netPeer(id, d) {
     p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
     NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
     NET.tjAt = -Infinity;   // 12-25 有人進來：下一筆就帶球衣，不用等 4 秒
-    if (NET.on) toast(`${p2.n} 進來了`);
+    if (NET.on && !quiet) toast(`${p2.n} 進來了`);
   } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
   if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
   return p2;

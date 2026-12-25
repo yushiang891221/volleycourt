@@ -1147,7 +1147,7 @@ export function createGameCore(S = {}) {
   function peerTagsAll(...a) { return S.peerTagsAll ? S.peerTagsAll(...a) : undefined; }
   function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
   function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
-  function netPeer(id, d) {
+  function netPeer(id, d, quiet) {
     let p2 = NET.peers.get(id);
     if (!p2) {
       const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
@@ -1157,7 +1157,7 @@ export function createGameCore(S = {}) {
       p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
       NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
       NET.tjAt = -Infinity;   // 12-25 有人進來：下一筆就帶球衣，不用等 4 秒
-      if (NET.on) toast(`${p2.n} 進來了`);
+      if (NET.on && !quiet) toast(`${p2.n} 進來了`);
     } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
     if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
     return p2;
