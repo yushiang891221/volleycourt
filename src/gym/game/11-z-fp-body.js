@@ -54,13 +54,13 @@ const FPB_AC = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Ve
 const FPB_FWD = [0, 0.17];   // 鏡頭至少在眼睛前面幾公尺（往前看、往下看到底；12-17 第三輪；往前看不移：攔網手在頭頂前面一點，鏡頭往前會跑到手前面、看不到手）
 const FPB_CLEAR = [0.23, 0.18];   // 骨頭中心線離眼睛至少幾公尺（上臂、前臂；上臂約 6 cm 粗、前臂 4 cm → 表面離眼睛約 12～13 cm）
 const FPB_BLK_EL = 0.4;   // 攔網手舉好後在眼睛上方幾弧度（實測）
-function fpbArmClear(B, C) {
+function fpbArmClear(B, C, yaw = walk.yaw, dn = FPBODY.dn || 0) {   // 精華的第一人稱也用（09-replay.js hlPovAfter）
   const T = FPB_AC;
   for (const sd of ['l', 'r']) {
     const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd]; if (!up || !lo || !ha) continue;
     for (let it = 0; it < 3; it++) {
       let worst = 0, hit = false;
-      const ex = 0.09 * (FPBODY.dn || 0), segs = [[up, lo, FPB_CLEAR[0] + ex], [lo, ha, FPB_CLEAR[1] + ex]];   // 往下看時手臂再離遠一點（拉弓往下看手臂貼在臉旁邊）
+      const ex = 0.09 * dn, segs = [[up, lo, FPB_CLEAR[0] + ex], [lo, ha, FPB_CLEAR[1] + ex]];   // 往下看時手臂再離遠一點（拉弓往下看手臂貼在臉旁邊）
       for (const [x, y, D] of segs) {
         const A = T.a.setFromMatrixPosition(x.matrixWorld), V = T.b.setFromMatrixPosition(y.matrixWorld).sub(A), L2 = V.lengthSq(); if (L2 < 1e-6) continue;
         const t = clamp(T.c.copy(C).sub(A).dot(V) / L2, 0, 1), Q = T.q.copy(A).addScaledVector(V, t), d = Q.distanceTo(C);
@@ -69,7 +69,7 @@ function fpbArmClear(B, C) {
       if (!hit) break;
       const S = T.a.setFromMatrixPosition(up.matrixWorld), r = T.r.copy(T.p).sub(S), rl = r.length(); if (rl < 0.08) break;   // 最近的點就在肩膀上：轉了也沒用
       // 往這隻手自己那一側轉開（左手往左、右手往右，照肩膀在鏡頭哪一邊判斷）：直接往「離開鏡頭」的方向轉，手常被壓到胸口高度（攔網手放下來了）
-      const rx = Math.cos(walk.yaw), rz = -Math.sin(walk.yaw), sg = (S.x - C.x) * rx + (S.z - C.z) * rz >= 0 ? 1 : -1;
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw), sg = (S.x - C.x) * rx + (S.z - C.z) * rz >= 0 ? 1 : -1;
       const away = T.w.set(rx * sg, 0, rz * sg); away.addScaledVector(r, -away.dot(r) / (rl * rl));
       if (away.lengthSq() < 0.04) { away.copy(T.p).sub(C); away.addScaledVector(r, -away.dot(r) / (rl * rl)); }   // 手臂本來就朝旁邊伸：改往離開鏡頭的方向
       if (away.lengthSq() < 1e-8) break;
