@@ -55,7 +55,7 @@ const LIST = [
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
-  'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
+  'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
   'verify-manual-controls', 'verify-srv-host', 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',

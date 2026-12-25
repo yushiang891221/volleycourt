@@ -2975,8 +2975,10 @@ export function createGameCore(S = {}) {
     if (!VM.on || VM.phase !== 'rally' || (kind !== 'bump' && kind !== 'set') || p.y > 2.4) return null;
     const team = vmTeamOf(id); if (team < 0) return null;
     const [lx, lz] = vmL(p.x, p.z); let best = null;
+    // 12-25 連線時 VM.touch 停在開局的值，要看同步來的（vmTouchNow）：以前剛接完球的隊友站在旁邊，真人舉球會被當成搶球噴掉。同步的沒帶「哪兩個人同時碰」，last 是空的＝剛同時碰過，其中一個是最後那筆碰球的人
+    const T = vmTouchNow(), one = !VM.host && T.team === team && T.last == null ? VM.wire?.latest?.event?.actor : null;
     for (const m of VM.team[team]) {
-      if (m === id || (VM.touch.team === team && (VM.touch.last === m || (VM.touch.pair && VM.touch.pair.includes(m) && VM.touch.pair.includes(id))))) continue;   // 剛碰過球的人（例如自己接起來、球還在旁邊）是讓隊友來，不算搶；12-11 剛同時碰球的那一對，其中一個再碰也不算又搶一次
+      if (m === id || (T.team === team && (T.last === m || (T.pair && T.pair.includes(m) && T.pair.includes(id)) || (one && (one === m || one === id))))) continue;   // 剛碰過球的人（例如自己接起來、球還在旁邊）是讓隊友來，不算搶；12-11 剛同時碰球的那一對，其中一個再碰也不算又搶一次
       const ai = VM.ai.get(m); if (ai ? ai.y > 0.05 : m === vmMe() ? !!walk.air : false) continue;   // 跳起來的不算
       const q = vmPos(m); if (!q) continue;
       const d = Math.hypot(q.x - lx, q.z - lz); if (d < 0.75 && (!best || d < best.d)) best = { m, d };
@@ -3229,6 +3231,7 @@ export function createGameCore(S = {}) {
       a.netJump = { ...jp, age };
     }
   }
+  const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };
   const AI_TOSS_T = [0.95, 1.05], AI_TOSS_REL = 0.28;
   const vmRoundNow = () => (VM.wire && VM.wire.order ? VM.wire.order.round : VM.srvSeq);
   function tossDrop(P, p1, v, h) {
