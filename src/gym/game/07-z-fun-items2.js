@@ -2,10 +2,10 @@
 //   不做跟球有關的道具（會打亂節奏、不公平）。新道具：
 //   冰凍彈（丟到對面，地上結冰：真人走上去停不下來、滑來滑去；電腦踩到滑倒）、縮小光線（把對面一個人縮小 SHRINK_MS：碰球範圍、身高都變小）、
 //   煙霧彈（丟到網子上，沿著網子整個寬度一道煙牆擋住視線；球穿過去就衝破消失）、衝刺鞋（DASH_MS 內衝刺不耗體力）、
-//   彈簧鞋（下一次起跳特別高）、磁鐵（隊友接噴／攔網碰手飛遠時，準心對準球按 R：吸到手上原地打高，算自己碰一下）
+//   彈簧鞋（下一次起跳特別高）、磁鐵（隊友接噴／攔網碰手飛遠時按 R：吸到手上原地打高，算自己碰一下）
 //   香蕉改成真的滑倒：腳往前飛、整個人往後摔躺在地上、頭上轉星星、再坐起來（姿勢碼 24，網路、重播、電腦都用這個）
 //   畫風統一（2026-12-08 使用者：道具畫風需要統一）：全部道具改卡通上色（三階明暗）＋黑色描邊，特效用卡通煙霧球
-const ICE_R = 1.8, ICE_MS = 10000, SMOKE_MS = 15000, SHRINK_MS = 8000, SHRINK_K = 0.6, DASH_MS = 8000, MAG_R = 9, MAG_ANG = 0.45, SPRING_K = 1.3;
+const ICE_R = 1.8, ICE_MS = 10000, SMOKE_MS = 15000, SHRINK_MS = 8000, SHRINK_K = 0.6, DASH_MS = 8000, MAG_R = 9, SPRING_K = 1.3;
 IT_KINDS.push('ice', 'shrink', 'smoke', 'dash', 'spring', 'magnet'); IT_AI_KINDS.push('ice', 'shrink', 'smoke', 'pan', 'dash', 'spring');   /* 12-08 使用者：電腦要會用全部道具（磁鐵另外看 itAiGive） */
 // 道具圖示（12-08 使用者：道具格不要 emoji，換正式圖示）：跟 3D 道具同一套卡通畫風——深色粗描邊、平塗、白色反光
 const IT_SVG_ST = 'stroke="#241B2F" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"';
@@ -136,24 +136,21 @@ function itSmokeThrow(by, team, S) {   // 12-08 使用者：丟到「對面」�
   if (kind === 'spring') { IT.have.shift(); IT2.me.spring = true; itSend({ k: 'spring' }); return; }
   if (kind === 'shrink') { const tgt = itZapPick(itMyTeam()); if (!tgt) return; IT.have.shift(); IT.thrT = now; IT.thrK = 'shrink'; itSend({ k: 'zap', tgt }); return; }
   if (kind === 'smoke') { if (IT.pan > now) return; IT.have.shift(); IT.thrT = now; IT.thrK = 'smoke'; itSmokeThrow(vmMe(), itMyTeam(), itStart()); return; }
+  if (kind === 'magnet') { if (!itMagUse(itMagHand())) { itSfx('tick'); return; } IT.have.shift(); IT.thrT = now; IT.thrK = 'magnet'; return; }   // 12-25 使用者選「接壞時一按就吸」：不用先拿出來、不用瞄準；現在吸不到＝「喀」一聲，道具留著
   return prev.apply(this, arguments);   // 水球、香蕉、冰凍彈：拿出來瞄準；護盾、平底鍋直接用
 }; }
-// 第三人稱拿磁鐵：右手往前伸（拿著瞄準、吸的時候都是），左手扶在旁邊
+// 第三人稱拿磁鐵：右手往前伸（吸的時候），左手扶在旁邊
 IT_POSE.magAim = { sh: [[-1.35, 0.2], [-1.15, 0.35]], el: [0.15, 0.5], hip: [0.03, 0.03], kn: [0.1, 0.1], sp: 0, tw: 0, arm: 0 };
 { const prev = myAvPose; myAvPose = function () {
   const r = prev.apply(this, arguments); if (FUN.mode !== 'items' || !r || walk.air || walk.dive || walk.down > 0) return r;
-  if (IT.hold === 'magnet' && r[0] === IT_POSE.aim) return [IT_POSE.magAim, 0.3];
   if (IT.thrK === 'magnet' && performance.now() - (IT.thrT || 0) < (MAG_PULL + MAG_HOLD) * 1000) return [IT_POSE.magAim, 0.5];
   return r;
 }; }
-{ const prev = itThrow; itThrow = function () {   // 拿著磁鐵按左鍵（手機再按一次道具鈕）＝吸；吸不到＝「喀」一聲，繼續拿著
-  if (IT.hold !== 'magnet') return prev.apply(this, arguments);
-  const hp = IT.handP ? IT.handP.clone() : null; if (!itMagUse(hp)) { itSfx('tick'); return; }
-  const i = IT.have.indexOf('magnet'); if (i >= 0) IT.have.splice(i, 1); itStow(); IT.thrT = performance.now(); IT.thrK = 'magnet';
-}; }
-{ const prev = itAimTick; itAimTick = function () {   // 冰凍彈的落點圈＝結冰範圍；磁鐵不畫圈、開口朝準星
-  prev.apply(this, arguments); if (!itAimObj) return; const r = itAimObj.ring, ice = IT.hold === 'ice', mag = IT.hold === 'magnet'; r.visible = !mag;
-  if (mag) { const m = itAimObj.hand.magnet; if (m) { camera.getWorldDirection(IT2_V); m.quaternion.setFromUnitVectors(IT2_DOWN, IT2_V.addScaledVector(camera.up, 0.6).normalize()); if (itFP()) m.scale.multiplyScalar(0.5); } }   // 第一人稱離鏡頭很近：縮小、開口往前上翹一點才看得出馬蹄形
+function itMagHand() {   // 磁鐵出現在哪：第一人稱＝畫面右下（沒拿東西時手不一定在畫面裡，用固定的位置），第三人稱＝右手
+  if (itFP()) return camera.localToWorld(new THREE.Vector3(0.24, -0.2, -0.62)); const av = itAv(vmMe()); return av ? itHandR(av, new THREE.Vector3()) : null;
+}
+{ const prev = itAimTick; itAimTick = function () {   // 冰凍彈的落點圈＝結冰範圍
+  prev.apply(this, arguments); if (!itAimObj) return; const r = itAimObj.ring, ice = IT.hold === 'ice';
   if (ice) { r.geometry = IT_GEO.splash; r.userData.disc.visible = true; r.userData.disc.material.color.set('#BFF3FF'); r.scale.setScalar(ICE_R / SPLASH_R); }
   else { r.scale.setScalar(1); r.userData.disc.material.color.set('#9FE3FF'); }
 }; }
@@ -250,7 +247,7 @@ function itSmokeWall(f) {
     const l = new THREE.Mesh(IT2_PUFF, line); l.scale.setScalar(1.05); m.add(l);
     m.scale.setScalar(0.01); g.add(m); puffs.push({ m, r, y, d: Math.abs(lz - z0) / 9.4 * 0.5 + row * 0.04, ph: Math.random() * 6.28, v: new THREE.Vector3() });
   }
-  scene.add(g); IT2.smoke = { g, mats: [...mats, line], puffs, t0: performance.now(), broke: 0, lx: cx }; IT2.ballLx = null;
+  scene.add(g); IT2.smoke = { g, mats: [...mats, line], puffs, t0: performance.now(), broke: 0, lx: cx }; IT2.ballLx = null; VM.funSmoke = { x: cx, t0: VM.t, t1: VM.t + SMOKE_MS / 1000, key: `${VM.setNo || 1}:${VM.sc}`, s: 0 };
   itPoof(f.T, '#FFFFFF', 8, 0.35, 2, 0.6); itSfx('smoke', f.T);
 }
 function itSmokeGone(now) { const s = IT2.smoke; if (!s) return; scene.remove(s.g); s.mats.forEach((m) => m.dispose()); IT2.smoke = null; }
@@ -309,16 +306,16 @@ function itSmallMe(now, dt) {
   }
   return r;
 }; }
-// ---- 磁鐵（12-08 使用者第二版）：隊友接噴、或攔網碰手飛太遠 → 準心對準球按 R，球被吸到自己手上，原地打高（算自己碰一下）
+// ---- 磁鐵（12-08 使用者第二版）：隊友接噴、或攔網碰手飛太遠 → 按 R，球被吸到自己手上，原地打高（算自己碰一下）
 //   可以吸的時機：自己這隊碰過 1 下、不是自己碰的（自己剛碰過再碰＝連擊），或剛攔網碰手（攔網不算一下）；第三球吸了也打不回去，不吸
-//   球要在自己場地這邊（含場外）、離自己 MAG_R 內、跟準心方向差 MAG_ANG 內；不符合＝按了沒反應，道具留著
+//   球要在自己場地這邊（含場外）、離自己 MAG_R 內；不符合＝「喀」一聲，道具留著
+//   12-25 使用者選「接壞時一按就吸」：以前要先拿出來、準心對準球、再按一次，59 場真人只成功 2 次 → 按一次就吸，不用拿出來也不用瞄準；可以吸的那一刻道具格發亮
 //   連線：先送 fun-item mag（伺服器記下「這個人剛用磁鐵」），再送擊球請求，請求帶 mag＝球原本的位置，裁判照那個位置對球路、人離球放寬到 MAG_R
 function itMagOk() {
   if (!itOn() || VM.phase !== 'rally' || walk.hold || walk.dive || walk.down > 0) return null;
   const b = VM.ball, team = itMyTeam(), me = vmMe(), T = itTouch(); if (!b || !b.m || !b.v || b.rest > 0.3 || !T || T.serve || T.team !== team) return null;
   if (!((T.n === 1 && T.last !== me) || (T.blk && T.n === 0))) return null;
   const p = b.m.position, [blx] = vmL(p.x, p.z); if (blx * vmSide(team) < 0.3 || p.y < 0.25 || p.y > 7 || Math.hypot(p.x - walk.x, p.z - walk.z) > MAG_R) return null;
-  camera.getWorldPosition(IT2_V); camera.getWorldDirection(IT2_V2); const d = IT2_V.subVectors(p, IT2_V).normalize(); if (d.dot(IT2_V2) < Math.cos(MAG_ANG)) return null;
   return b;
 }
 function itMagUse(hp) {
@@ -539,6 +536,7 @@ function it2Tick() {
 }
 { const prev = itHud; itHud = function (now) {   // 道具欄旁邊：自己身上正在生效的（衝刺鞋、彈簧鞋、磁力手套、被縮小）
   prev.apply(this, arguments); const el = IT.el; if (!el || el.hidden) return;
+  if (IT.have[0] === 'magnet' && !IT2.roll) { const sl = el.querySelector('.fi-slot'); if (sl) sl.classList.toggle('on', !!itMagOk()); }   // 磁鐵現在按得到（跟拿著道具時一樣的亮框）
   let x = el.querySelector('.fi-x'); if (!x) { x = document.createElement('span'); x.className = 'fi-x'; x.style.cssText = 'display:flex;gap:6px'; el.append(x); IT2.hs = null; }
   const m = IT2.me, sig = [m.dash > now, m.spring, m.mag > now, m.small > now].join(); if (sig === IT2.hs) return; IT2.hs = sig;
   x.innerHTML = (m.dash > now ? `<span class="fi-act">${IT_ICON.dash}</span>` : '') + (m.spring ? `<span class="fi-act">${IT_ICON.spring}</span>` : '') + (m.mag > now ? `<span class="fi-act">${IT_ICON.magnet}</span>` : '') + (m.small > now ? `<span class="fi-act">${IT_ICON.shrink}</span>` : '');

@@ -51,6 +51,11 @@ export class MatchHost {
     const [x, z] = g.vmL(d.t[0], d.t[2]), dur = Math.max(0.3, Math.min(3, +d.dur || 1));
     L.push({ x, z, r: 1.8, t0: VM.t + dur, t1: VM.t + dur + 10, key }); VM.funIce = L;
   }
+  // 煙霧彈（12-25 使用者：電腦隔著布或煙看球，反應慢一點）：落地後沿著對面網前 0.9 m 一道煙，15 秒或球穿過去就散（engine/ai.js vmVeilStep）
+  smokeAt(d) {
+    const g = this.g, VM = g.VM, [x] = g.vmL(d.t[0], d.t[2]), dur = Math.max(0.3, Math.min(3, +d.dur || 1));
+    VM.funSmoke = { x: (x < 0 ? -1 : 1) * 0.9, t0: VM.t + dur, t1: VM.t + dur + 15, key: `${VM.setNo || 1}:${VM.sc}`, s: 0 };
+  }
   // 電腦用磁鐵（2026-12-08，跟網頁 07-z-fun-items2 itMagAi 同一套）：球在自己場地、9 m 內 → 吸到胸前原地打高到網前，算這個電腦碰一下
   aiMagnet(a) {
     const g = this.g, VM = g.VM, bl = VM.ball; if (!bl || !bl.m || !bl.v || VM.phase !== 'rally' || a.down > 0 || !g.vbLaunch || !g.vmOnTouch) return;
@@ -79,6 +84,7 @@ export class MatchHost {
     this.away = new Map(); this.tells = new Set();   // 12-24 away：網頁說「我切走了」的人（id → hid 頁面藏起來／blur 點到別的視窗）；tells：網頁會說自己切走的人（沒說＝真的沒回應）
     this.itStat = this.fun === 'items' ? { at: Date.now(), six: !!d.six, k: {}, pend: [], last: null, done: false } : null;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
+    g.VM.funCloth = this.fun === 'cloth'; g.VM.funSmoke = null;   // 黑布模式：電腦隔著布反應慢一點（engine/ai.js vmVeil）
     this.pointLog = g.VM.pointLog = []; g.VM.pSnap = null;   // 12-22 詳細對戰紀錄：每一分一筆（src/gym/game/12-match-2v2.js vmPLogPoint），只留在伺服器，server.mjs 結算時讀；棄權結束也留到當下
     // 2026-12-06：AI 帳號的能力卡（伺服器配對時給的；每項限制在 ±0.45，網頁送來的也不能超過）
     const bots = d.rules && d.rules.bots && typeof d.rules.bots === 'object' ? d.rules.bots : {};
@@ -228,6 +234,7 @@ export class MatchHost {
       if (aiBy && d.k === 'mag' && d.off) { this.aiMagnet(aiBy); return; }
       // 冰凍彈：誰丟的都算（電腦的要房主送），照丟的目標點、飛行時間自己算什麼時候在哪裡結冰（engine/ai.js aiOnIce 讓電腦在上面滑）
       if (this.fun === 'items' && d && d.k === 'throw' && d.it === 'ice' && Array.isArray(d.t) && d.t.length === 3 && d.t.every(Number.isFinite) && (d.by === from || aiBy)) { this.iceAt(d); return; }
+      if (this.fun === 'items' && d && d.k === 'throw' && d.it === 'smoke' && Array.isArray(d.t) && d.t.length === 3 && d.t.every(Number.isFinite) && (aiBy || (d.by === from && VM.team?.some((t) => t?.includes(from))))) { this.smokeAt(d); return; }
       // 磁鐵（2026-12-08）：玩家用磁鐵把球吸到手上 → 記下時間，接著那個擊球請求（帶 mag）裁判放寬檢查（game-core vmWireClaim）
       if (this.fun === 'items' && d && d.k === 'mag' && d.off && [...(this.g.VM.team?.[0] || []), ...(this.g.VM.team?.[1] || [])].includes(from)) { (this.g.VM.magAt || (this.g.VM.magAt = new Map())).set(from, performance.now()); return; }
       // 電腦用衝刺鞋／彈簧鞋／平底鍋（2026-12-08 使用者：電腦要會用全部道具）：房主那台決定、伺服器照著設在電腦身上（engine/ai.js a.dashT／a.springN、game-core vmBlockTest a.panT）

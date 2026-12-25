@@ -89,7 +89,7 @@ function it3Tick(now) {
 }; }
 { const prev = scene.onAfterRender; scene.onAfterRender = function (...a) { if (prev) prev.apply(this, a); if (IT3.camOff) { camera.position.sub(IT3.camOff); camera.updateMatrixWorld(true); IT3.camOff = null; } }; }
 // ===== 手機丟道具（2026-12-08 使用者第 3 項）：按住道具鍵＝拿出來、自動對準最近的對手；按著拖＝微調（往上拖丟遠、左右拖換邊）；放開就丟 =====
-//   只點一下＝直接丟向最近的對手。只有水球、香蕉、冰凍彈要瞄準；其他道具照舊（點一下用、磁鐵點一下拿出再點一下吸）。電腦版不變
+//   只點一下＝直接丟向最近的對手。只有水球、香蕉、冰凍彈要瞄準；其他道具照舊（點一下用）。電腦版不變
 const IT3_THROWN = ['water', 'banana', 'ice'], IT3_DRAG_K = 0.03;   // 拖 1 px＝0.03 m
 function it3NearFoe() {
   const team = itMyTeam(); if (team < 0) return null; let best = null, bd = 1e9;
