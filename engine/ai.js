@@ -591,7 +591,7 @@ export function createAi(G) {
   const HUM_AIR = new Map();   // 每個真人這次是什麼時候離地的 { t0, t }
   const vmAirFor = function (id, air) { const t = G.VM.t, o = HUM_AIR.get(id); if (!air) { HUM_AIR.delete(id); return 0; } if (!o || t < o.t || t - o.t > 0.3) { HUM_AIR.set(id, { t0: t, t }); return 0; } o.t = t; return t - o.t0; };
   const vmHitGap = function (B, pos, up) {   // up＝已經在空中幾秒：跳起來最多 0.95 秒就落地，太早跳、球到的時候已經落地的不算
-    const y = B.y + B.vy * 0.12; let d = y > 2.2 && y < 3.4 ? Math.hypot(B.x + B.vx * 0.12 - pos.x, B.z + B.vz * 0.12 - pos.z) : 99;   // 正要飛走、飛得比手高的不算
+    const y = B.y + B.vy * 0.12; let d = y > 2.2 && y < 3.4 && (B.vy <= 0 || B.y + B.vy * B.vy / 19.6 < 3.7) ? Math.hypot(B.x + B.vx * 0.12 - pos.x, B.z + B.vz * 0.12 - pos.z) : 99;   // 正要飛走、舉高飛過頭的不算
     for (const h of [3.2, 2.9, 2.6, 2.3]) { const q = G.vmPredL(B, h); if (q && q.t < 0.6 && q.t + up < 0.95) d = Math.min(d, Math.hypot(q.x - pos.x, q.z - pos.z)); }
     return d;
   };
@@ -620,9 +620,29 @@ export function createAi(G) {
     }
     return best;
   }
+  /* 12-25 使用者「還是可以被騙但是不會這麼誇張：攔中跳快攻還是可以騙到對面攔中，但是不會連要攔大砲的那個都一起被騙」
+     → 6 對 6：對面的攔中在舉球員旁邊、照快攻的時間跳起來（球快到舉球員手上或剛舉出去），我們的攔中有時會跟著跳，邊翼不會。使用者「強一點的比較不會被騙，會更傾向於看球去哪再攔」→ 新手約七成、球友五成、高手三成、校隊一成五、企聯不到一成；被騙了這一波就不能再跳 */
+  const vm6Mid = (id) => G.vm6Front(id) && (G.VM.tactics === 'rotation' ? G.vm6Idx(id) === 2 : G.VM.role[id] === 'MB');
+  const AI_FOOL = new WeakMap();   // 這個攔中對「這一次起跳」的決定 { k, go, until }
+  const vmQuickFake = function (a) {
+    const V = G.VM, T = V.touch, opp = 1 - a.team; if (!V.six || G.vmSmallCount() || V.phase !== 'rally' || T.team !== opp || T.serve || T.n < 1 || T.n > 2 || !V.ball || !vm6Mid(a.id)) return null;
+    const B = G.vmBallL(V.ball), id = V.team[opp].find((q) => q !== T.last && vm6Mid(q)); if (id == null) return null;
+    const me = id === G.vmMe(), q = V.ai.get(id), pos = G.vmPos(id); if (!pos || Math.abs(pos.x) > 2.6) return null;
+    if (!(q ? q.y > 0.05 && q.pose !== 9 : me ? G.walk.air && !G.walk.air.block : (G.NET?.peers?.get(id)?.y || 0) > 0.15)) return null;
+    const pr = T.n === 1 ? G.vmPredL(B, 2.2) : null, near = T.n === 1 ? !!pr && pr.t < 0.35 && Math.hypot(pr.x - pos.x, pr.z - pos.z) < 2.4 : B.y < 3.3 && Math.hypot(B.x - pos.x, B.z - pos.z) < 1.6;
+    if (!near) return null;
+    const k = V.srvSeq + '|' + id, f = AI_FOOL.get(a); if (!f || f.k !== k || V.t > f.until) AI_FOOL.set(a, { k, until: V.t + 1.2, go: G.gameRandom() < G.clamp(1.12 - 1.04 * aiLv(a).blockSkill, 0.05, 0.75) });
+    return AI_FOOL.get(a).go ? pos : null;
+  };
   function vmAiBlock(a, sd, b) {
     if (a.blk && a.y <= 0 && a.vy <= 0 && G.VM.t > a.blk.until) a.blk = null;
-    const th = vmThreat(a.team);
+    const th = vmThreat(a.team), fk = th && th.air ? null : a.blk && a.blk.jumped ? null : vmQuickFake(a);
+    if (fk && Math.abs(a.z - fk.z) < 1.2 && Math.abs(a.x) < 1.6 && a.y <= 0 && a.vy <= 0) {
+      if (!a.blk) a.blk = { until: G.VM.t + 3 }; a.tx = sd * 0.45; a.tz = G.clamp(fk.z, -4.2, 4.2); a.blk.jumpAt = a.blk.jumpAt || G.VM.t + aiLv(a).react * 0.6;
+      if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block', 0.1); a.pose = 9; a.swingT = 0.9; a.blk.jumped = a.blk.fool = true; a.blk.until = G.VM.t + 1.2; }
+      return true;
+    }
+    if (a.blk && a.blk.fool && G.VM.touch.team !== a.team && (!th || a.y > 0)) return true;   // 被騙跳了：這一波不能再跳，落地後才補過去
     if (!th) { if (a.blk && a.y <= 0) a.blk = null; return !!a.blk; }
     // 一隊只派一個人攔：離攻擊手左右比較近、而且這一球還沒碰的人
     let lane = 0;
