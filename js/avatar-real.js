@@ -19,6 +19,7 @@ import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from '
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
+import { farMerge, mergedMat } from './far-merge.js';
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -59,7 +60,7 @@ const OL_ALL = new Set(), OL_P = new THREE.Vector3(); let olN = 0;
 // 12-17 使用者「手機更不燙、像電腦一樣順暢」：人物的零件都關了自動略過（動作會把身體帶離原本的範圍，three.js 算的範圍不準），
 //   所以畫面外（鏡頭後面、兩側）的人每張照樣整個算骨架、畫一遍 → 畫之前整個人（腳下往上 1 m 為中心、半徑 3 m，撲救、跳扣都包得住）不在畫面裡就這一張不畫，畫完馬上放回。
 //   只在沒有即時陰影時用（手機、平板）：電腦畫面外的人影子還會照進畫面
-const RC_ALL = new Map(), RC_HID = [], RC_S = new THREE.Sphere(), RC_F = new THREE.Frustum(), RC_M = new THREE.Matrix4(); let rcN = 0;
+const RC_ALL = new Map(), RC_HID = [], RC_S = new THREE.Sphere(), RC_F = new THREE.Frustum(), RC_M = new THREE.Matrix4(), RC_ARG = []; let rcN = 0;
 // 12-17 使用者「不影響遊玩、玩家沒感覺的拿掉或降低」：每個人臉上的眼白、眼珠、眼睛反光、睫毛線各自一次畫圖指令（12 人 × 5 個）→
 //   遠到這些小東西（約 2 公分）在手機畫面上不到 1 個像素時，這一張先不畫（本來就看不到），畫完馬上放回；臉皮、眉毛、頭髮照畫
 const FACE_TINY = new Set(['white', 'iris', 'hl', 'line']), RC_FACE = new WeakMap();
@@ -69,7 +70,7 @@ function faceBits(r) {
   RC_FACE.set(r, { n: rcN, list }); return list;
 }
 export function realCull(cam, h = 0, lodOk = false, ball = null) {
-  RC_HID.length = 0; if (!cam) return;
+  RC_HID.length = 0; if (!cam) return; RC_ARG[0] = cam; RC_ARG[1] = h; RC_ARG[2] = lodOk; RC_ARG[3] = ball;
   const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
   if (++rcN % 600 === 0) for (const [r, at] of RC_ALL) { let t = r; while (t.parent) t = t.parent; if (!t.isScene && (at < 0 || rcN - at > 3000)) RC_ALL.delete(r); }
@@ -87,7 +88,7 @@ export function realCull(cam, h = 0, lodOk = false, ball = null) {
   }
   if (LOD.mode && lodOk) lodStep();
 }
-export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; }
+export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; for (let i = 0; i < MG.swap.length; i += 3) { MG.swap[i].geometry = MG.swap[i + 1]; MG.swap[i].material = MG.swap[i + 2]; } MG.swap.length = 0; }
 // 12-17 使用者「做三段」（簡化 關／遠處／全部）：手機上人物的身體、球衣、褲子、鞋、頭髮點數太多（一個人約 3 萬點、12 個人），顯示卡吃不消 →
 //   用 meshoptimizer 把三角形合併成比較少的一份（只換三角形清單，點的順序、骨架、貼圖、布料都共用原本的，動作完全一樣）。
 //   遠處（11 m 以外）用「少」那份（約剩 3 成），選「全部」時近處的人和自己也用「微」那份（約剩 6 成5）；
@@ -142,11 +143,15 @@ function lodStep() {
   while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
+const LOD_R = new WeakMap(), MG = { on: true, swap: [], n: 0 }; MG.again = (on) => { MG.on = on; realUncull(); realCull(...RC_ARG); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
+function lodReady(geo, lv) { const g = lodGeo(geo, lv); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
 function lodApply(r, d, nearBall) {
   const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
   const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
   const lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; LOD.lv.set(r, lv); if (!lv) return;
-  for (const m of lodParts(r)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
+  const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
+  for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
+  if (M) { for (const m of M.list) if (m !== H) { m.visible = false; RC_HID.push(m); } MG.swap.push(H, H.geometry, H.material); H.geometry = M.geo; H.material = M.mat; MG.n++; }
 }
 
 export function olCull(cam, h) {
@@ -922,7 +927,7 @@ function clipToon(lo, hi, color) {
     sh.uniforms.uLo = { value: lo }; sh.uniforms.uHi = { value: hi };
     sh.vertexShader = 'attribute float gy;\nvarying float vGy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGy = gy;');
     sh.fragmentShader = 'varying float vGy;\nuniform float uLo, uHi;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vGy < uLo || vGy > uHi) discard;');
-  }; m.customProgramCacheKey = () => 'gear'; return m;   // 上下邊界本來就是參數，護膝、襪子共用一個著色程式
+  }; m.userData.clip = { lo, hi }; m.customProgramCacheKey = () => 'gear'; return m;   // 上下邊界本來就是參數，護膝、襪子共用一個著色程式
 }
 
 // ---------- VRoid 頭 ----------
@@ -1173,6 +1178,8 @@ export function warmMats() {
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const o of [{}, { alphaTest: 0.5 }, { transparent: true, depthWrite: false, forceSinglePass: true }, { map: null }]) g.add(new THREE.Mesh(geo, toon({ map, side, ...o })));
   g.add(...hairWarm(map, toon));   // 會甩的頭髮（12-13）
   for (const m of [...g.children]) { m.castShadow = !m.material.transparent && m.material.side !== THREE.BackSide; m.frustumCulled = false; }
+  { const b = new THREE.Bone(), q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k, v = 0) => q.setAttribute(n, new THREE.BufferAttribute(new Float32Array(4 * k).fill(v), k)); F('skinIndex', 4); F('skinWeight', 4, 0.25); F('aP', 1); F('aC', 2, 1);   // 遠處併成一筆的畫法也先準備好，第一次用到才不會停一下
+    const h = new THREE.Group(), m = new THREE.SkinnedMesh(q, mergedMat(TOON_RAMP)); m.add(b); m.bind(new THREE.Skeleton([b])); m.receiveShadow = true; m.frustumCulled = false; m.material.dispose = () => {};   /* 樣本用完會被丟掉：畫法要留著，不然第一次用到又要重新準備 */ h.add(m); patchLit(h, { value: 0 }); g.add(h); }
   patchLit(g); return g;
 }
 async function attachHead(R, L) {
@@ -1609,7 +1616,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; shareSkeletons(root); let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
+  const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); LOD_R.set(root, R); halfShoulderLink(R.B);
   fastTree(root); for (const b of skel.bones) { lazyRotation(b); if (LATE_BONE.test(b.name)) b._treeLate = true; }   // 12-24 省計算：位置只重算有變的骨頭；角度（rotation）有人讀才換算。加零件、換零件會自己跟上（js/fast-tree.js）
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   const top = L.top;
