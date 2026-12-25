@@ -1949,8 +1949,19 @@ function vbManualSetBall() {
   return best;
 }
 // 隊友傳來（或自己剛拋）的球會掉到雙手高度的哪裡：按住 Q／E 時什麼來球都算；自己剛舉出去的球不算
+// 12-25 玩家建議「扣球練習 npc 拋球給舉球員時我會跟著球的方向移動影響我的練習」、使用者「人和視角都修」：
+//   練習裡以前沒看這球是不是要你舉，教練傳給舉球員的球也把人帶過去（攻擊練習站著不動被帶走約 3.4 m）→ 練習項目只有舉球那兩種才帶（DRILL_FEED 是 bump 的）；
+//   新手教學只有舉球課，和接球課自己按住「舉」上手接的時候；自己玩、陪練對碰照舊
+function vbSetFeed(held) {
+  const T = typeof TUT_COACH === 'object' ? TUT_COACH : null; if (VM.on || !T || !(T.drill || T.id)) return true;
+  if (T.drill) return DRILL_FEED[T.drill.mode] === 'bump';
+  return T.id === 'set' || (T.id === 'recv' && T.index > 0 && held);
+}
+// 攻擊練習：教練傳給舉球員的那一球（舉球員舉出來以後就不是了）→ 鏡頭不跟
+function vbCoachPass(b) { return !VM.on && typeof TUT_COACH === 'object' && TUT_COACH.drill?.mode === 'atk' && b === TUT_COACH.ball && b.lk === 'bump' && !b.mine; }
 function vbManualSetLanding() {
   const held = !!(walk.setAim || walk.setQ);
+  if (typeof vbSetFeed === 'function' && !vbSetFeed(held)) return null;
   if (VM.on && (VM.phase !== 'rally' || !(held || (vmSecond() && vbIsSetter())))) return null;   // 比賽：按住 Q／E，或輪到我舉第二球才幫
   if (!vbManualSetOn() || !walk.on || walk.hold || walk.air || walk.sit || walk.dive || walk.down > 0 || walk.recv) return null;
   const ct = vbCourt(); if (!ct) return null;
@@ -2510,7 +2521,7 @@ function vbCamAssist(dt) {
   if (!p && VB.target && (!walk.recv || walk.recv.hold)) p = VB.target.b.m.position;
   if (!p && !walk.hold && !skill.mode && !walk.sit) {
     let best = null; const cand = VM.on && VM.ball && balls.includes(VM.ball) ? [VM.ball] : balls;
-    for (const b of cand) { if (b.rest > 0.2 || b.v.lengthSq() < 0.25) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 18 && (!best || d < best.d)) best = { b, d }; }
+    for (const b of cand) { if (b.rest > 0.2 || b.v.lengthSq() < 0.25 || (typeof vbCoachPass === 'function' && vbCoachPass(b))) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 18 && (!best || d < best.d)) best = { b, d }; }
     if (best) {
       const q = best.b.m.position, ddx = q.x - walk.x, ddz = q.z - walk.z, kk = Math.min(1, dt * 2.5);
       let dy = Math.atan2(-ddx, -ddz) - walk.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
