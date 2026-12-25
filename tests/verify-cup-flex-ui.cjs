@@ -149,6 +149,45 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       }
     }
     ok('時間表一輪一排、看得懂誰從哪來');
+    // 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：報到不夠、比賽房等不到人，主辦有鈕可以按；別人看到「等主辦決定」
+    const ASK = `const c=mk({teamsN:4,inMin:4,c:{mode:'solo',third:true,...X}});c.squads=[];for(const t of c.teams){t.names=t.names.slice(0,t.t%3?1:4);if(t.t===2)t.names[0].checked=false;}`;
+    for (const phone of [0, 1]) {
+      await page(phone); await ev(`ME={tester:false,sched:true,late:true};const X={};${ASK}await openC();await tick(200);return 1`); await shot((phone ? 'phone-' : '') + 'ask');
+      assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-panel .cup-bar [data-op]')].map(x=>x.dataset.op).filter(x=>/draw|delay/.test(x))`), ['draw1', 'draw0', 'delay']); assert.match(await ev(`return tx('.cup-state')`), /B 隊、C 隊報到不到 3 人・由你決定/);
+      await ev(`op('draw1');await tick();return 1`); assert.equal(await ev(`return SENT.filter(m=>m.k==='cup-run').length`), 0, '要按兩次'); await ev(`op('draw1');await tick();reply('draw');await tick(150);return 1`); assert.deepEqual(await ev(`const m=SENT.filter(m=>m.k==='cup-run').pop();return [m.op,m.t]`), ['draw', 1]);
+      await ev(`op('delay');await tick(150);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['delay', 1, 10]);
+      await ev(`CUPS[0].me={team:0,checked:true};CUPS[0].ver++;VBCup.open(1);await tick(150);op('wait');await tick(200);return 1`); await shot((phone ? 'phone-' : '') + 'ask-wait');
+      assert.match(await ev(`return tx('.wr-clock')`), /報到人數不夠 等待中 等主辦決定/); assert.equal(await ev(`return document.querySelectorAll('#cup-panel .wr-ask [data-op]').length`), 3);
+      assert.ok(await ev(`const b=q('.cup-in');return b.scrollHeight<=b.clientHeight+1`), '等候室不用捲');
+      await page(phone); await ev(`ME={tester:false,sched:true,late:true};const X={host:null,me:{team:2,checked:false}};${ASK}await openC();await tick(200);return 1`);
+      assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-panel .cup-bar [data-op]')].map(x=>x.dataset.op).filter(x=>/draw|delay|checkin/.test(x))`), ['checkin'], '選手還能報到，不能替主辦決定'); assert.match(await ev(`return tx('.cup-state')`), /你還沒報到/);
+      await page(phone); await ev(`const c=mk({teamsN:4,inMin:-15,done:0,play:2,c:{status:'playing',third:true}});c.bracket.rounds[0][0].ask=2;await VBCup.load(true);dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'ask',cup:{id:1},r:0,i:0}}));await tick(500);return 1`); await shot((phone ? 'phone-' : '') + 'ask-room');
+      assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-panel .cup-side .cx-btns [data-op]')].map(x=>x.textContent)`), ['直接開打', '再等一次', '判 北投飛鷹 獲勝', '判 晨曦 獲勝']); assert.equal(await ev(`return tx('#cup-panel .cx-gone')`), '晨曦還沒有人進場', '寫出是哪一隊沒來'); assert.match(await ev(`return document.getElementById('tab-cup').getAttribute('aria-label')`), /等你決定/);
+      await ev(`op('watch');await tick(200);dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'ask',cup:{id:1},r:0,i:0}}));await tick(200);return 1`); assert.equal(await ev(`return q('.wr-ask').textContent`), '有一場等你決定', '看過又進觀眾席：留一顆鈕'); await ev(`op('ask-go');await tick(300);return 1`); assert.equal(await ev(`return tx('#cup-panel .cx-gone')`), '晨曦還沒有人進場');
+      await ev(`op('watch');await tick(200);dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'ask',cup:{id:1},r:0,i:0,n:9}}));await tick(500);return 1`); assert.equal(await ev(`return tx('#cup-panel .cx-gone')`), '晨曦還沒有人進場', '在觀眾席收到新的一次：直接打開那一場'); await ev(`op('start');await tick();op('start');await tick();return 1`); assert.deepEqual(await ev(`const m=SENT.filter(m=>m.k==='cup-run').pop();return [m.op,m.r,m.i]`), ['start', 0, 0]);
+    }
+    ok('時間到有人沒到：主辦決定的按鈕（報到不夠、等候室、比賽房）');
+    // 10. 12-25 使用者「這個是怎樣 被壓縮成這樣」（D 隊名單第二排名字被切掉一半）：每一頁、每一種視窗高度，沒有任何字或按鈕被切到；整隊 8 個人一頁看完
+    const CUT = `const B=q('.cup-in'),bad=[];for(const e of B.querySelectorAll('li,button,input,select,textarea,h3,h4,h5,p,tr,svg,.cup-state,.ct :is(b,small),.cg-t,.rh b')){const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;
+      for(let a=e.parentElement;a&&a!==B.parentElement;a=a.parentElement){const o=getComputedStyle(a).overflowY;if(o==='auto'||o==='scroll')break;if(o==='visible')continue;const A=a.getBoundingClientRect();if(r.bottom>A.bottom+1.5||r.top<A.top-1.5){bad.push((e.innerText||e.name||e.className||e.tagName).toString().slice(0,14).replace(/\\n/g,' ')+' '+Math.round(r.bottom-A.bottom));break;}}}
+      return {bad:[...new Set(bad)].slice(0,6),roll:[...B.querySelectorAll('[data-pg].tall')].map(x=>x.dataset.pg),li:[...document.querySelectorAll('.cup-ros .rm li')].filter(x=>!x.hidden).length,full:!!q('.cup-body.full'),h:Math.round(B.clientHeight)}`;
+    const NAMES = ['系統管理員', '對面都低端殘障', '湯77', '黃世昌最狗啦啦', '小雨打球喔', '後排中間的人', '替補一號選手', '替補二號選手'];
+    const sizes = [[1920, 940], [1440, 810], [1366, 620], [1280, 560], [1100, 480], [844, 390, 1], [667, 360, 1]], fails = [];
+    for (const [W, H, ph] of sizes) {
+      await page(ph); await size(W, H, ph);
+      const look = async (nm, js, one) => { await ev(js + ';await tick(120);return 1'); const m = await ev(CUT); await shot(`cut-${W}x${H}-${nm}`); if (process.env.MEASURE) console.log(`  ${W}x${H} ${nm} ${JSON.stringify(m)}`); if (m.bad.length) fails.push(`${W}x${H} ${nm} 被切到：${m.bad.join('、')}`); if (one && m.li !== 8) fails.push(`${W}x${H} ${nm} 一頁只看到 ${m.li} 人`); if (m.roll.length && H >= 560) fails.push(`${W}x${H} ${nm} 要捲：${m.roll}`); };
+      for (const [k, who, c] of [[1, '主辦', "host:'lead'"], [4, '主辦', "host:'lead'"], [8, '主辦', "host:'lead'"], [4, '選手', 'host:null'], [8, '選手', 'host:null'], [8, '路人', 'host:null,me:null']])
+        await look(`${k}人${who}`, `ME={tester:${who === '主辦'},sched:true};mk({inMin:600,teamsN:4,c:{mode:'solo',max_teams:4,${c}}});CUPS[0].squads=[];CUPS[0].teams=[0,1,2,3].map(t=>({t,names:${JSON.stringify(NAMES)}.slice(0,${k}).map((name,i)=>({name:t?name+t:name,checked:i%2===0,me:!t&&!i&&!!CUPS[0].me}))}));await openC();q('[data-ros]')?.click();await tick();q('.ct[data-team="0"]').click()`, 1);
+      await look('打到一半的隊', `ME={tester:true,sched:true};mk({done:4,play:1,c:{status:'playing'}});await openC();q('.cg-list,.ct');q('[data-side="teams"]').click();await tick();q('.ct').click()`);
+      await look('四隊', `q('[data-ros]')?.click()`); await look('時間表', `mk({teamsN:16,done:5,play:2,c:{status:'playing'}});await openC();q('[data-side="games"]').click()`); await look('一場', `q('[data-game]').click()`); await look('主辦面板', `q('[data-side="games"]').click();await tick();q('[data-side="run"]').click()`);
+      await look('規則', `mk({inMin:600,c:{about:'${'比賽當天請提早十五分鐘進來，遲到就由電腦代打。'.repeat(4)}'}});await openC();q('[data-side="rules"]').click()`); await look('積分表', `mk({teamsN:16,done:6,c:{status:'playing',format:'gko'}});await openC()`); await look('循環賽', `mk({teamsN:6,done:6,c:{status:'playing',format:'rr'}});await openC()`);
+      await look('等候室', `mk({done:4,inMin:-45,c:{status:'playing',notice:'決賽改到明天晚上'}});for(const x of CUPS[0].teams)x.names=${JSON.stringify(NAMES)}.map((name,i)=>({name:name+x.t,checked:true,me:!x.t&&!i}));await openC();op('wait')`); await ev(`op('leave-wait');return 1`);
+      await look('觀眾席', `mk({teamsN:16,play:8,done:0,c:{status:'playing',me:null}});await openC();op('watch')`); await ev(`op('leave-wait');return 1`);
+      await look('等主辦', `ME={tester:false,sched:true,late:true};{const X={};${ASK}}await openC()`); await look('等主辦等候室', `op('wait')`); await ev(`op('leave-wait');return 1`);
+      await look('等主辦比賽房', `const c=mk({teamsN:4,inMin:-15,done:0,play:2,c:{status:'playing',third:true}});c.bracket.rounds[0][0].ask=2;await openC();q('[data-side="games"]').click();await tick();q('[data-game]').click()`);
+      await look('清單', `mk({inMin:600});for(let i=2;i<9;i++)CUPS.push({...CUPS[0],id:i,name:'第'+i+'盃'});q('.cup-back').click();VBCup.open()`);
+    }
+    assert.deepEqual(fails, [], '有字或按鈕被切到'); ok('七種視窗大小：沒有切到的名字，整隊 8 人一頁看完');
     assert.deepEqual(errs, [], '網頁沒有錯誤'); code = 0; console.log('PASS 盃賽彈性安排畫面');
   } catch (e) { console.error(e); } finally { kill(ch); web.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 還在寫 */ } process.exit(code); }
 })();

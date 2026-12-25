@@ -20,7 +20,7 @@ const vcMyTeam = () => { const T = vcTeams(); return !T ? -1 : T[0].includes(NET
 function vcCan() { return !LOBBY_MODE && !GUEST && !CUP_WATCH && typeof RTCPeerConnection === 'function' && vcLink() && vcMyTeam() >= 0; }
 function vcMates() {
   const t = vcMyTeam(); if (t < 0 || !VC.info) return [];
-  return vcTeams()[t].filter((id) => id !== NET.me && NET.peers.has(id) && (!VC.info.mates || VC.info.mates.has(id)));
+  return vcTeams()[t].filter((id) => id !== NET.me && (NET.peers.has(id) || (netSubbed(id) && !/^ai/.test(id))) &&   /* 代打中的隊友人還在，照樣能講話 */ (!VC.info.mates || VC.info.mates.has(id)));
 }
 const vcName = (id) => (VM.names && VM.names[id]) || (NET.peers.get(id) || {}).n || '隊友';
 function vcSend(id, s) { if (NET.on && NET.tx) NET.tx.publish('vc', { to: id, s }); }

@@ -28,12 +28,13 @@ const pass = (s) => console.log('PASS ' + s);
     G = rally(); G.x.bonkDo(); G.tick(70); G.x.bonkDo(); assert.equal(G.on(), 0, '3 秒內不能連打'); G.clock += 3000; G.x.bonkDo(); assert.equal(G.on(), 1); pass('揮拳：太遠、背後、3 秒內連打都不行'); }
   // 4. 正要碰球的人、發球的人：不能打也不能被打
   { const near = (G, id) => { const p = G.g.emoPos(id); G.b.m.position.set(p.x, 4, p.z); G.b.v.set(0, 0, 0); };
-    let G = rally(); near(G, G.m.id); G.x.bonkDo(); assert(!G.who(), '球快到他那邊'); G = rally(); near(G, G.me); G.x.bonkDo(); assert.equal(G.on(), 0, '球快到自己這邊');
-    G = rally(); G.m.swingT = 0.5; G.x.bonkDo(); assert(!G.who(), '他正在打球'); G = rally(); G.m.appr = true; G.x.bonkDo(); assert(!G.who(), '他正在助跑');
-    G = rally(); const t = G.V.team[0].includes(G.me) ? 0 : 1; G.V.phase = 'serve'; G.V.srvTeam = t; G.V.rot[t] = [G.m.id, ...G.V.rot[t].filter((id) => id !== G.m.id)]; assert.equal(G.g.emoServer(), G.m.id); assert(G.g.emoHot(G.m.id), '發球的人'); assert(!G.g.emoHot(G.me)); pass('發球的人、正要碰球的人：不能打也不能被打'); }
+    let G = rally(); { const p = G.g.emoPos(G.m.id); G.b.m.position.set(2 * p.x - G.w.x, 4, 2 * p.z - G.w.z); G.b.v.set(0, 0, 0); }   /* 球在他後面 1 公尺：離他近、離自己遠 */ const soft = (why) => { G.x.bonkDo(); assert.equal(G.who(), G.m.id, why + '：對到了就要中'); let hit = false, head = 0; for (let i = 0; i < 40; i++) { G.tick(); const K = G.x.BONK.on.get(G.me); if (K && K.hit) hit = true; const v = G.m.av._bonkd; if (v) { head = Math.max(head, v.h); assert(!v.b && !v.a && !v.s, why + '：手和身體照樣打球'); } } assert(hit && head > 0.5, why + '：真的打到、頭有甩'); };
+    G.x.emoAvOf = (id) => G.V.ai.get(id)?.av || null; soft('球快到他那邊'); G = rally(); near(G, G.me); G.x.bonkDo(); assert.equal(G.on(), 0, '球快到自己這邊');
+    G = rally(); G.x.emoAvOf = (id) => G.V.ai.get(id)?.av || null; G.m.swingT = 0.5; soft('他正在打球'); G = rally(); G.x.emoAvOf = (id) => G.V.ai.get(id)?.av || null; G.m.appr = true; soft('他正在助跑');
+    G = rally(); const t = G.V.team[0].includes(G.me) ? 0 : 1; G.V.phase = 'serve'; G.V.srvTeam = t; G.V.rot[t] = [G.m.id, ...G.V.rot[t].filter((id) => id !== G.m.id)]; assert.equal(G.g.emoServer(), G.m.id); assert(G.g.emoHot(G.m.id), '發球的人'); assert(!G.g.emoHot(G.me)); pass('發球的人、正要碰球的人：自己不能打；被打只有頭甩一下，不影響打球'); }
   // 5. 打到一半：一打球、球來了就放掉；自己在走就不帶
   { for (const k of ['recv', 'swing', 'setQ', 'jumpPrep', 'air', 'dive']) { const G = rally(); G.x.bonkDo(); G.tick(6); assert.equal(G.on(), 1); G.w[k] = { t: 0 }; G.tick(); assert.equal(G.on(), 0, k + ' 要馬上放掉'); G.w[k] = null; }
-    let G = rally(); G.x.bonkDo(); G.tick(6); const p = G.g.emoPos(G.m.id); G.b.m.position.set(p.x, 3, p.z); G.b.v.set(0, -3, 0); G.tick(); assert.equal(G.on(), 0, '球飛過來要放掉');
+    let G = rally(); G.x.bonkDo(); G.tick(6); const p = G.g.emoPos(G.m.id); G.b.m.position.set(2 * p.x - G.w.x, 3, 2 * p.z - G.w.z); G.b.v.set(0, -3, 0); G.tick(); assert.equal(G.on(), 1, '球飛到他那邊：照樣打完'); assert(G.x.BONK.on.get(G.me).soft); { const q = G.g.emoPos(G.me); G.b.m.position.set(q.x, 3, q.z); G.tick(); assert.equal(G.on(), 0, '球飛到自己這邊要放掉'); }
     G = rally(4.15); G.x.bonkDo(); G.w.vel = [3, 0]; const x0 = G.w.x, z0 = G.w.z; G.tick(10); assert(G.w.x === x0 && G.w.z === z0, '自己在走：不能被帶著走'); pass('揮拳：接、扣、舉、跳、撲、球來了都馬上放掉；自己走就不帶'); }
   // 6. 死球時開始的照舊：球一拋出去就停
   { const G = rally(); G.V.phase = 'dead'; G.x.bonkDo(); assert.equal(G.on(), 1); assert(!G.x.BONK.on.get(G.me).live); G.V.phase = 'rally'; G.tick(); assert.equal(G.on(), 0, '死球做到一半、球拋出去照舊強制停'); pass('死球時開始的揮拳：球拋出去照舊停'); }

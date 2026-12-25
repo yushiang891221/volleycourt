@@ -138,7 +138,7 @@ function engine() {
   for (const name of ['toWorldOf', 'toLocalOf', 'courtAt', 'vbCourt', 'solveShot', 'vbPredict', 'vbFloatStep', 'vbPredictFx', 'vbMine', 'vbLaunch',
     'vbTiltToCam', 'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbApproachFix', 'vbAirSet', 'vbHandX', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
     'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbRecvArmDeg', 'vbReceiveEnd', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
-    'vbSet', 'vbSetStep', 'vbSetTight', 'vbTightCap', 'vbSpot', 'vbSendSet', 'vmQuickMate', 'vmQuickBall', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
+    'vbSet', 'vbSetLowStep', 'vbSetStep', 'vbSetTight', 'vbTightCap', 'vbSpot', 'vbSendSet', 'vmQuickMate', 'vmQuickBall', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
     'staGame', 'staFree', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'emoServeGo', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */
     vm.runInContext(source(name), c);

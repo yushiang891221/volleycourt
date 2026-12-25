@@ -1246,10 +1246,12 @@ function updateJumpServe(dt) {
     const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand(true)) < 0.7 && !srvGndHigh(b, vbHand(true)); b.material = near ? ballHot : ballMat;
     if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
-      b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 }; b.userData.ball = ob; balls.push(ob);
+      const drop = VM.on && !VM.host && NET.on;   /* 12-25 連線：裁判那邊沒有這顆球，放進 balls 下一筆資料就被清掉（球在半空中不見）→ 只畫它掉到地上 */
+      b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 };
+      if (drop) vmTossMissed(b, s.from, s.v0, tf); else { b.userData.ball = ob; balls.push(ob); }
       walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
       if (VM.on && VM.host && VM.phase === 'serve') { const team = vmTeamOf(vmMe()); VM.phase = 'rally'; VM.ball = ob; VM.touch = { team, n: 3, last: vmMe(), serve: true }; vmPoint(1 - team, '發球失誤（拋了沒打到）', undefined, vmMe()); }
-      else if (VM.on && !VM.host && NET.on) NET.tx.publish('vm', { e: 'srvMiss', id: NET.me });
+      else if (drop) NET.tx.publish('vm', { e: 'srvMiss', id: NET.me });
     }
   } else if (t > s.hitT + 0.5 && !walk.air) { walk.jserve = null; hands.visible = false; pose = 'hold'; }
 }

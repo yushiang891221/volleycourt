@@ -83,6 +83,10 @@ html.lb2 dialog:is([data-kit], [data-kit-s]) :is(button.orange, .sm-claim, .th-b
 #login-week .lw7-claim { align-self: flex-end !important; width: auto !important; margin: 12px 0 0 !important; height: 50px !important; font-size: 20px !important; } #login-week .lw7-reset { align-self: flex-end !important; margin: 8px 0 0 !important; background: none !important; border: 0 !important; color: var(--mu) !important; font-size: 13px !important; box-shadow: none !important; }
 
 /* ── 左邊清單＋右邊內容（郵件、公告、關於） ── */
+/* 12-25 使用者「現在公告被壓縮得很扁」：這三個是看字的，電腦版改成窄一點、置中、上下用滿（蓋過下面那排；下面那排先淡掉，不會露半截）。手機照舊 */
+html.lb2:not(.m-touch) dialog:is(#lobby-news, #system-mail, #about-game)[data-kit] { left: 0 !important; right: 0 !important; bottom: 24px !important; width: min(1120px, calc(100% - 108px)) !important; margin: 0 auto !important; }
+html.lb2:not(.m-touch):has(dialog:is(#lobby-news, #system-mail, #about-game)[data-kit][open]) :is(.l2-bar, .l2-chat) { opacity: 0 !important; pointer-events: none !important; }
+html.lb2:not(.m-touch) #lobby-news .news-row { height: 112px !important; }
 #system-mail > .sm-top, #system-mail > .sm-tabs, #about-game > .ag-top, #lobby-news > h2, #lobby-news > form.buttons { display: none !important; }
 #system-mail .sm-layout, #about-game .ag-layout, #lobby-news .news-inbox { flex: 1 !important; min-height: 0 !important; max-height: none !important; height: auto !important; margin: 0 !important; padding: 20px 30px 24px !important; display: grid !important; grid-template: minmax(0, 1fr) / 330px minmax(0, 1fr) !important; gap: 26px !important; background: none !important; border: 0 !important; overflow: hidden !important; }
 #system-mail .sm-list, #about-game .ag-list, #lobby-news .news-list { display: flex !important; flex-direction: column !important; gap: 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; width: auto !important; margin: 0 !important; padding: 0 !important; overflow: hidden auto !important; background: none !important; border: 0 !important; }
