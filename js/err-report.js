@@ -6,9 +6,9 @@
 (() => {
   if (window.errReport) return;
   // 12-16 使用者：版本號用 1.0.0 寫法，開始畫面＋設定頁看得到。要換版本只改這一行（小修正加最後一位、新功能加中間、大改版加第一位）
-  const APP_VER = '1.2.2';
+  const APP_VER = '2.8.0';
   window.PLAYONE_VER = APP_VER;
-  let VER = '@@BUILD_VER@@';   // tools/build-cloudflare-pages.cjs 換成建置時間＋提交編號
+  let VER = '1225-1052-v2.8.0-a798d113';   // tools/build-cloudflare-pages.cjs 換成建置時間＋提交編號
   if (VER.startsWith('@@')) VER = 'dev';
   VER = APP_VER + '-' + VER;   // 錯誤紀錄看得出是哪一版
   const host = location.hostname;
