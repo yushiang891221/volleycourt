@@ -148,7 +148,7 @@ const root = path.resolve(__dirname, '..');
     const cm = fs.readFileSync(path.join(root, 'server/shared/cup.mjs'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
     assert.match(cm, /if \(!again && \(r < PRE \|\| .*\)\) deps\.onAir\?\.\(/); assert.match(sv, /onAir: x => \{ const skip = new Set\(x\.players\)/);
     assert.match(sv, /m\.k === 'cup-chat'/); assert.match(sv, /cupWait\.chat\(ws, Number\(m\.id\), maskText\(text\)\)/); assert.match(sv, /cups\.teamOf\(id, p\.player\)\.then\(t => \{ if \(t != null\) cupWait\.setTeam\(ws, id, t\)/);
-    assert.match(cup, /if \(m\.e === 'onair'\) \{ onAir\(m\); return; \}/); assert.match(cup, /\.oa-go'\)\.onclick = \(\) => \{ el\.remove\(\); watchRoom\(id, room\); \}/);
+    assert.match(cup, /if \(m\.e === 'onair'\) \{ onAir\(m\); return; \}/); assert.match(cup, /\.oa-go'\)\.onclick = \(\) => \{ el\.remove\(\); if \(many\) pickSeat\(id\); else watchRoom\(id, room\); \}/);
     assert.match(cup, /k: 'cup-chat', id: wait\.id, text/); assert.match(cup, /if \(m\.e === 'chat'\)/);
     // 12-24 主辦重打、改判關掉的房間（cancelled）：按「回到比賽」、重新整理大廳都不能帶回舊房間；定時處理出錯不能讓伺服器結束
     { const cut = (n) => { const i = sv.indexOf('function ' + n + '('); assert.ok(i > 0); return sv.slice(i, sv.indexOf('\n}\n', i) + 2); }, sent = [], mkRk = (o) => ({ cup: { id: 5 }, byId: new Map([['a', 'P1']]), plan: { picks: ['a'], count: 6, host: 'a', ids: [] }, at: 0, ...o });
