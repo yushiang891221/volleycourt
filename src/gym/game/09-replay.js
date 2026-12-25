@@ -208,7 +208,7 @@ function rpActor(p, soon = false) {
   const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null, soon); av.rpSig = sig; return av;
 }
 function rpPoolPut(id, av) {
-  if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; scene.add(RP_POOL.g); }
+  if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; RP_POOL.g.updateMatrixWorld = () => {};   /* 12-25：只關 matrixWorldAutoUpdate 沒用（three.js 從場景往下算時會強制算），藏著的 12 個人每張都白算一次 */ scene.add(RP_POOL.g); }
   if (!VM.on || RP_POOL.map.size >= 12 || RP_POOL.map.has(id)) return false;
   RP_POOL.g.add(av.g); RP_POOL.map.set(id, { av, sig: av.rpSig }); return true;
 }
@@ -241,6 +241,7 @@ function closeReplay() {
   if (RP.recorder && RP.recorder.state !== 'inactive') RP.recorder.stop();
   for (const tr of RP.trails.values()) { for (const mm of [tr.glow, tr.core]) if (mm) { mm.geometry.dispose(); mm.material.dispose(); } if (tr.halo) { tr.halo.parent && tr.halo.parent.remove(tr.halo); tr.halo.material.dispose(); } }
   if (RP.hl && !RP.hl.rec) for (const [id, av] of RP.actors) if (av.rpSig) rpPoolPut(rpPid(id), av);
+  if (RP.lite) { RP.lite = false; applyQuality(false); }
   RP.on = false; scene.remove(RP.g); rpDispose(RP.g); RP.g = null; if (RP.hud) { RP.hud.removeFromParent(); rpDispose(RP.hud); RP.hud = null; RP.hudS = null; }
   ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
   rpLive(true); rpCover(false);
@@ -250,7 +251,7 @@ function closeReplay() {
 }
 function rpSetPlay(on) { RP.playing = on; $('rp-play').innerHTML = uiIcon(on ? 'pause' : 'play'); $('rp-play').setAttribute('aria-label', on ? '暫停' : '播放'); }
 function rpView(v) { RP.view = v; RP.followJump = true; for (const b of document.querySelectorAll('[data-rpv]')) setPressed(b, b.dataset.rpv === v); }
-function rpFrameAt(t) { const F = RP.F || REC.frames; let lo = 0, hi = F.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].t <= t) lo = m; else hi = m - 1; } return [F[lo], F[Math.min(F.length - 1, lo + 1)]]; }
+function rpFrameAt(t) { const F = RP.F || REC.frames; let lo = 0, hi = F.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].t <= t) lo = m; else hi = m - 1; } return [F[lo], F[Math.min(F.length - 1, lo + 1)], lo]; }
 // 重播的聲音（2026-11-18 使用者回報精華沒有聲音）：播到擊球那一刻放擊球聲、球落地放落地聲；往回拉進度條不補放
 const RP_SND = { spike: 'spike', serve: 'spike', hit: 'spike', block: 'block', tip: 'set', dig: 'bump' };   // dig＝防守精華（12-22）
 function rpSounds(A) {
@@ -335,28 +336,47 @@ function rpTrail(A, id, m, cutTo) {
   vbTrailBuild(R, tr.glow, TRAIL.haloR, 0.85, 0, to * 1000, true);
   vbTrailBuild(R, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, to * 1000, true);
 }
+// 人的位置也走平滑曲線（12-25 使用者「精華 FPS 太低、看起來好卡」：一秒只記 30 次，以前兩次之間走直線，速度每 1/30 秒突然變一次，慢動作時一頓一頓）
+//   i＝第幾格、k＝到下一格的比例；回傳 [x, z, 高度, 面向, 每秒幾公尺]。瞬間換位置（一格超過 1.2 公尺）、那個人前後格不在：照直線
+const _rpP = [0, 0, 0, 0, 0];
+function rpManAt(F, i, k, p0, q) {
+  const id = p0[0], row = (f) => f && f.p.find((r) => r[0] === id), t1 = F[i].t, h = Math.max(1e-3, (F[i + 1] || F[i]).t - t1), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  const jump = (a, b) => Math.hypot(b[1] - a[1], b[2] - a[2]) > 1.2, d = [q[1] - p0[1], q[2] - p0[2], q[3] - p0[3], turn(p0[4], q[4])], far = jump(p0, q);
+  let a = !far && i > 0 && t1 - F[i - 1].t < 0.12 ? row(F[i - 1]) : null, b = !far && F[i + 2] && F[i + 2].t - F[i + 1].t < 0.12 ? row(F[i + 2]) : null;
+  if (a && jump(a, p0)) a = null; if (b && jump(q, b)) b = null;
+  const ha = a ? t1 - F[i - 1].t : 0, hb = b ? F[i + 2].t - F[i + 1].t : 0, k2 = k * k, k3 = k2 * k, h01 = 3 * k2 - 2 * k3, h10 = k3 - 2 * k2 + k, h11 = k3 - k2;
+  for (let j = 0; j < 4; j++) {
+    const e0 = a ? (j < 3 ? p0[j + 1] - a[j + 1] : turn(a[4], p0[4])) : 0, e1 = b ? (j < 3 ? b[j + 1] - q[j + 1] : turn(q[4], b[4])) : 0;
+    const m0 = a ? (e0 + d[j]) / (ha + h) * h : d[j], m1 = b ? (e1 + d[j]) / (hb + h) * h : d[j];
+    _rpP[j] = p0[j + 1] + (far ? d[j] * k : d[j] * h01 + m0 * h10 + m1 * h11);
+  }
+  _rpP[2] = Math.max(Math.min(p0[3], q[3]), _rpP[2]);   // 落地那一格不能陷進地板
+  _rpP[4] = Math.hypot(d[0], d[1]) / Math.max(h, 1 / 60);
+  return _rpP;
+}
+// 每格跟上幾成（以 60 張為準換算）：畫面張數不同，鏡頭、動作跟的快慢都一樣
+function rpK(k) { return 1 - Math.pow(1 - k, (RP.dt || 1 / 60) * 60); }
 function updateReplay(dt) {
-  const A = RP.A;
+  const A = RP.A; RP.dt = dt;
   if (RP.hl) hlPace();
   if (!RP.on) return;
   rpHideLive();
   if (RP.playing) { RP.t += dt * RP.speed; if (RP.t >= A.dur) { RP.t = A.dur; rpSetPlay(false); if (RP.hl) { hlLeave(); return; } if (RP.recorder && RP.recorder.state === 'recording') RP.recorder.stop(); } }
   $('rp-time').value = RP.t; $('rp-clock').textContent = `${RP.t.toFixed(1)} / ${A.dur.toFixed(1)} 秒`;
   RP.own = true; try { rpSounds(A); } finally { RP.own = false; }   /* 做影片時只錄片段自己的聲音（11-volley-control.js sfx） */
-  const [f0, f1] = rpFrameAt(RP.t), k = f1.t > f0.t ? clamp((RP.t - f0.t) / (f1.t - f0.t), 0, 1) : 0;
+  const [f0, f1, fi] = rpFrameAt(RP.t), RF = RP.F || REC.frames, k = f1.t > f0.t ? clamp((RP.t - f0.t) / (f1.t - f0.t), 0, 1) : 0;
   // 人
   const seen = new Set();
   for (const p0 of f0.p) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
     let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1, p0[11] || null); RP.g.add(av.g); RP.actors.set(id, av); }
     seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovCam） */
-    const X = x + (q[1] - x) * k, Z = z + (q[2] - z) * k; let dy = q[4] - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const sp = Math.hypot(q[1] - x, q[2] - z) * 30;
-    av.g.position.set(X, 0, Z); av.g.rotation.y = yaw + dy * k + Math.PI; av.body.position.y = y + (q[3] - y) * k;
+    const M = rpManAt(RF, fi, k, p0, q), X = M[0], Z = M[1], sp = M[4];
+    av.g.position.set(X, 0, Z); av.g.rotation.y = M[3] + Math.PI; av.body.position.y = M[2];
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
     if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt * RP.speed;
     av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : poseC === 24 ? { a: 1, d: 0, fish: 'slip' } : null;
-    avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : avPoseOf(poseC, av.poseT / 0.45), 0.4, sp, av.body.position.y > 0.08);
+    avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : avPoseOf(poseC, av.poseT / 0.45), rpK(0.4), sp, av.body.position.y > 0.08);
     if (poseC >= 25 && poseC <= 28) { let tb = null, td = 0.9; for (const r of f0.b) { const d = r[4] === 1 ? Math.hypot(r[1] - X, r[3] - Z) : 9; if (d < td) { td = d; tb = RP.ballsM.get(r[0]); } } avTossHand(av, tb, av.poseT, poseC < 27 ? AI_TOSS_REL : JS_REL, poseC === 25 || poseC === 28); } else av._toB = null;   // 拋球：手掌托著球
   }
   for (const [id, av] of RP.actors) if (!seen.has(id)) av.g.visible = false;
@@ -389,7 +409,7 @@ function updateReplay(dt) {
       const back = new THREE.Vector3(c.x - tgt.x, 0, c.z - tgt.z); if (back.lengthSq() < 1) back.set(0, 0, 1); back.normalize().multiplyScalar(6);
       const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
       const want = new THREE.Vector3(THREE.MathUtils.clamp(tgt.x + back.x, Math.min(...xs) + 0.8, Math.max(...xs) - 0.8), Math.min(Math.max(2.2, tgt.y + 1.5), Math.max(2.5, state.building.H - 0.8)), THREE.MathUtils.clamp(tgt.z + back.z, Math.min(...zs) + 0.8, Math.max(...zs) - 0.8));
-      if (RP.followJump) { camera.position.copy(want); RP.followJump = false; } else camera.position.lerp(want, 0.12);
+      if (RP.followJump) { camera.position.copy(want); RP.followJump = false; } else camera.position.lerp(want, rpK(0.12));
       camera.lookAt(tgt);
     }
     camera.fov = 60;
@@ -415,8 +435,9 @@ function updateReplay(dt) {
 }
 // 錄影片用的畫面＋聲音（2026-11-18 使用者要求下載的精華也要有擊球、落地聲）：遊戲音效的總線另外接一條到錄影，
 //   跟喇叭音量無關（關靜音也錄得到）；music＝另外配背景音樂（只進影片、喇叭聽不到；只有下載的個人精華用）。done() 錄完拔掉
+const RP_BPS = () => (PHONE_VIEW ? 8e6 : 12e6);   // 60 張：電腦 12、手機 8（一球約 8 秒＝電腦 12 MB 以內）
 function rpStream(cv, music) {
-  const stream = cv.captureStream(30), parts = [];
+  const stream = cv.captureStream(60), parts = [];   /* 12-25 使用者「精華 FPS 太低、好卡」：以前影片一秒只收 30 張 → 60 */
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const ac = SFX.ctx, dest = ac.createMediaStreamDestination(); sfxWake(ac);
@@ -436,7 +457,7 @@ function rpDownload() {
   const cv = renderer.domElement;
   if (!cv.captureStream || typeof MediaRecorder === 'undefined') { toast('這個瀏覽器不支援錄影片，請用電腦版 Chrome 或 Edge'); return; }
   const S = rpStream(cv);
-  RP.chunks = []; RP.recorder = new MediaRecorder(S.stream, { mimeType: S.type, videoBitsPerSecond: 6e6 });
+  RP.chunks = []; RP.recorder = new MediaRecorder(S.stream, { mimeType: S.type, videoBitsPerSecond: RP_BPS() });
   RP.recorder.ondataavailable = (e) => { if (e.data.size) RP.chunks.push(e.data); };
   RP.recorder.onstop = () => {
     S.done(); const blob = new Blob(RP.chunks, { type: 'video/webm' }), a = document.createElement('a');
@@ -475,7 +496,7 @@ function hlSound(k, q, pos) {
 }
 function hlReset() {
   if (typeof shareReset === 'function') shareReset();
-  HL.snd = []; rpPoolClear(); HL.buf = []; HL.old = []; HL.oldP = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
+  HL.snd = []; rpPoolClear(); HL.buf = []; HL.old = []; HL.oldP = []; clearTimeout(HL.pendT); hlButton(false); hlPickClose(true); HL.matchNo = (HL.matchNo || 0) + 1;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
   if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now();   // 晚一點說：不然被「比賽開始」的提示蓋掉
   HL.mine = keep; if (!keep.length) { HL.ids.clear(); HL.nid = 0; }
@@ -600,7 +621,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     const s0 = Math.max(0, st0, en - HL_MAX), clip = frames.filter((f) => f.t >= s0 && f.t <= en).map((f) => ({ t: f.t - s0, b: f.b, p: f.p, it: f.it }));   /* it＝道具模式的道具（07-z-fun-items） */
     hlAddToss(clip);
     const mine = !!id && id === vmMe();
-    return { snd: snd.filter((e) => e.t - t0 >= s0 && e.t - t0 <= en).map((e) => ({ ...e, t: e.t - t0 - s0 })), frames: clip, by: mine ? 'me' : id, hit: hitR != null ? hitR - s0 : null, title, kind: kd, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0, mine };   // m＝第幾場（不同場的電腦會用一樣的代號）
+    return { snd: snd.filter((e) => e.t - t0 >= s0 && e.t - t0 <= en).map((e) => ({ ...e, t: e.t - t0 - s0 })), sc: VM.sc ? (vmTeamOf(vmMe()) === 1 ? [VM.sc[1], VM.sc[0]] : [...VM.sc]) : null, kmh: ['spike', 'hit', 'serve'].includes(kd) && team >= 0 && i >= 0 && T[i].spd > 0 ? Math.round(T[i].spd * 3.6) : 0, frames: clip, by: mine ? 'me' : id, hit: hitR != null ? hitR - s0 : null, title, kind: kd, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0, mine };   // m＝第幾場（不同場的電腦會用一樣的代號）
   };
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
   const sc = mk(st, d, by, hit ? hit.t : null, by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind);
@@ -665,13 +686,14 @@ function hlAddToss(clip) {
   }
 }
 // 播一段或好幾段（下載時把自己的得分接成一支）；rec＝同時錄成影片
-function hlOpen(clips, rec) {
+// watch＝賽後先看這一球（順便錄好存著：看完要下載就不用再播一次）
+function hlOpen(clips, rec, watch) {
   if (RP.on || !clips.length) return false;
-  try { return hlOpen0(clips, rec); } catch (e) { console.error('[得分精華] 開重播失敗', e); hlAbort(); return false; }
+  try { return hlOpen0(clips, rec, watch); } catch (e) { console.error('[得分精華] 開重播失敗', e); hlAbort(); return false; }
 }
 // 重播出錯：直接收掉回到現場，不能讓比賽卡在重播畫面
-function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } const hadHl = !!RP.hl; RP.on = false; RP.hl = null; RP.F = null; rpCover(false); if (hadHl) walk.paused = walkPauseWant(); if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
-function hlOpen0(clips, rec) {
+function hlAbort() { if (RP.hl && RP.hl.rec) RP.hl.cancel = true; try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } const hadHl = !!RP.hl; RP.on = false; RP.hl = null; RP.F = null; rpCover(false); if (hadHl) walk.paused = walkPauseWant(); if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
+function hlOpen0(clips, rec, watch) {
   const F = [], segs = [], snd = []; let t = 0;
   for (const c of clips) {
     const rid = (id) => (!c.m || id === 'me' ? id : `${c.m}:${id}`);   // 留到下一場的片段：電腦代號加上場次，重播才不會拿這場同代號電腦的樣子
@@ -685,24 +707,25 @@ function hlOpen0(clips, rec) {
   for (const T of A.tracks.values()) for (const g of segs) { const q = g.t0 > 0 && T.find((x) => x.t >= g.t0 - 1e-6); if (q) q.cut = true; }   // 段和段中間不是真的飛過去：光帶從新的一段重新開始
   rpLand(A);
   rpCamKeep(); RP.on = true; RP.A = A; RP.F = F; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = 'hl'; RP.followJump = true; RP.hlPh = '';
-  RP.hl = { segs, snd, rec, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
+  RP.hl = { segs, snd, rec, watch: !!watch, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
   RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.camP = null; RP.marks = [];
   ballsGroup.visible = false; hands.visible = false; rpCover(true); rpHideLive(); walk.paused = true;
   if (rec) {   // 影片裡沒有網頁上的字：用畫面角落的資訊框寫這球是誰得分
-    hlHudMake();
-    const S = rpStream(renderer.domElement, true);   // 個人精華：配背景音樂
-    RP.chunks = []; RP.recorder = new MediaRecorder(S.stream, { mimeType: S.type, videoBitsPerSecond: 6e6 });
-    RP.recorder.ondataavailable = (e) => { if (e.data.size) RP.chunks.push(e.data); };
-    const hl = RP.hl;
-    RP.recorder.onstop = () => {
-      S.done(); const after = HL.after; HL.after = null;
-      if (hl.cancel) { toast('已取消，精華還在，可以再按一次下載'); if (after) after(); else hlButton(true); return; }
-      const blob = new Blob(RP.chunks, { type: 'video/webm' }), a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = `我的得分精華-${new Date().toLocaleDateString('zh-TW').replace(/\//g, '')}.webm`; document.body.appendChild(a); a.click(); a.remove();
-      for (const c of clips) c.saved = true;   // 下載過了：下一場開始時才丟掉（這場還可以再下載一次）
-      setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('得分精華存好了（WebM，可以用瀏覽器或 VLC 播）', 4000); if (after) after(); else hlButton(true);
-    };
-    RP.recorder.start(200);
+    hlHudMake(); RP.recorder = null;
+    if (!gameFast && gameLite) { RP.lite = true; applyGameLite(); }   // 比賽中卡到自動降過畫質的裝置：做影片也用那個畫質（打完回到房間會調回最高，邊播邊錄更卡）
+    const hl = RP.hl, done = () => { const after = HL.after; HL.after = null; if (after) after(); else hlButton(true); };
+    if (hlCanRec()) {
+      const S = rpStream(renderer.domElement, true), chunks = RP.chunks = [];   // 個人精華：配背景音樂
+      RP.recorder = new MediaRecorder(S.stream, { mimeType: S.type, videoBitsPerSecond: RP_BPS() });
+      RP.recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      RP.recorder.onstop = () => {
+        S.done(); const blob = new Blob(chunks, { type: 'video/webm' });
+        if (!hl.cancel && clips.length === 1) hlKeep(clips[0], blob);
+        if (hl.cancel) { if (!hl.watch) toast('已取消，精華還在，可以再按一次下載'); } else if (!hl.watch) { hlSave(blob); for (const c of clips) c.saved = true; }   // 下載過了：下一場開始時才丟掉（這場還可以再下載一次）
+        done();
+      };
+      RP.recorder.start(200);
+    } else hl.done = done;   // 不能錄影片的瀏覽器：只看
   }
   hlTagShow();
   return true;
@@ -732,6 +755,7 @@ function hlEnd() {
   if (!RP.hl) return;
   const H = RP.hl;
   closeReplay();
+  if (H.done) setTimeout(H.done);
   RP.hl = null; RP.F = null; walk.paused = walkPauseWant();   /* 12-17 以前還原播之前的值（H.paused），中間開關過設定就會卡在暫停 */
   if (HL.hi5) { HL.hi5 = false; if (VM.on && !walk.paused && myWheel().includes('hi5')) emoDo('hi5'); }
   if (HL.tag) HL.tag.hidden = true;
@@ -853,7 +877,7 @@ function hlTagShow() {
   if (!HL.tag.dataset.tap) { HL.tag.dataset.tap = '1'; HL.tag.addEventListener('pointerdown', (e) => { if (!RP.hl || !RP.hl.rec || !e.target.closest('.hl-x')) return; e.preventDefault(); e.stopPropagation(); hlSkip(true); }); }
   HL.tag.classList.toggle('rec', !!H.rec);
   /* 12-23 使用者「我覺得不用這個bar整個拿掉」：比賽中播精華不放橫條（樣式表把沒有 rec 的藏起來）；只有做下載影片時留著，看第幾球、按 ✕ 取消 */
-  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b> 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : '';
+  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b> 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>${H.watch ? 'Esc 返回' : 'Esc 取消'}</small><i class="hl-x">✕</i>` : '';
   HL.tag.hidden = false;
 }
 // ---- 鏡頭（第三人稱、照球場方向擺）：擊球前在得分者身後斜上方；擊球前後（慢動作）切到網子側邊、跟他同高近看；擊球後拉回後方跟球到落地
@@ -931,7 +955,7 @@ function hlPovCam(s, av) {
   const yaw = av.g.rotation.y, face = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), neckB = av.real && av.real.B && av.real.B.neck_01;
   const eye = neckB ? neckB.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.11, 0)).addScaledVector(face, 0.1) : av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
   const ahead = eye.clone().addScaledVector(neckB ? face : P.fwd, 7).setY(0.6), tgt = m ? hlPovLook(eye, m.position, ahead) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
-  if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, 0.3);
+  if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, rpK(0.3));
   camera.position.copy(eye); camera.lookAt(RP.hlLook); camera.fov = 78; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
 }
 function hlCamera() {
@@ -948,7 +972,7 @@ function hlCamera() {
   if (RP.t < s.hit + 0.04) { tgt = chest; if (m && m.position.distanceTo(chest) < 4) tgt = chest.clone().lerp(m.position, 0.35); }
   else { const Lp = s.plan.L; tgt = m ? (Lp ? m.position.clone().lerp(Lp, 0.5) : m.position.clone()) : Lp || chest; }   // 擊球後看球和落地點中間（直接追球太晃、常常甩到天花板）
   if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt.clone(); RP.followJump = false; }
-  else RP.hlLook.lerp(tgt, RP.t < s.hit ? 0.15 : 0.2);
+  else RP.hlLook.lerp(tgt, rpK(RP.t < s.hit ? 0.15 : 0.2));
   camera.position.copy(s.plan.cam); camera.lookAt(RP.hlLook); camera.fov = clamp(70 - s.plan.dist * 4.5, 36, 60);
   RP.hlLast = s.plan.cam;
 }
@@ -993,7 +1017,7 @@ function hlLandCam(s) {
     s.landLook = null;
   }
   const m = hlNearBall(L), tgt = m ? m.position.clone().lerp(L, 0.45) : L;
-  if (!s.landLook) s.landLook = tgt.clone(); else s.landLook.lerp(tgt, 0.25);
+  if (!s.landLook) s.landLook = tgt.clone(); else s.landLook.lerp(tgt, rpK(0.25));
   camera.position.copy(s.landCam); camera.lookAt(s.landLook); camera.fov = 50;
   return true;
 }
@@ -1056,7 +1080,7 @@ function hlCamera0() {
   const want = toWorld(cands[Math.min(RP.hlPick || 0, cands.length - 1)]); fit(want);
   RP.hlPh = ph;
   if (cut || !RP.hlLook) { camera.position.copy(want); RP.hlLook = focus.clone(); RP.followJump = false; }
-  else { camera.position.lerp(want, ph === 'follow' ? 0.06 : 0.1); RP.hlLook.lerp(focus, 0.18); }
+  else { camera.position.lerp(want, rpK(ph === 'follow' ? 0.06 : 0.1)); RP.hlLook.lerp(focus, rpK(0.18)); }
   camera.lookAt(RP.hlLook); camera.fov = ph === 'side' ? 48 : 58;
 }
 function hlButton(show) {
@@ -1065,27 +1089,19 @@ function hlButton(show) {
   if (!HL.btn) {
     HL.btn = document.createElement('div'); HL.btn.style.cssText = 'position:fixed;right:18px;bottom:96px;z-index:60;display:flex;gap:6px';
     HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:4px;border:2px solid #101723;background:#FFB81C;color:#101723;font:900 16px Noto Sans TC,sans-serif;box-shadow:0 0 0 2px #FFF4DF,4px 4px 0 2px rgba(16,23,35,.55);cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:4px;border:2px solid #101723;background:#0B1B3A;color:#FFF4DF;cursor:pointer">✕</button>';
-    HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlDownload(); });
+    HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlPickOpen(); });
     document.body.appendChild(HL.btn);
   }
-  HL.btn.querySelector('[data-hl="dl"]').textContent = `下載我的得分精華（${HL.mine.length} 球）`;
+  HL.btn.querySelector('[data-hl="dl"]').textContent = `我的得分精華（${HL.mine.length} 球）`;
   HL.btn.hidden = false;
 }
-// after：做完（或取消）之後要做的事（結算面板：把面板叫回來）；回傳 true＝開始做了
-function hlDownload(after) {
-  if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') { toast('這個瀏覽器不支援錄影片，請用電腦版 Chrome 或 Edge'); return false; }
-  if (RP.on || (VM.on && VM.phase !== 'over')) { toast('比賽中不能做精華，打完再按'); return false; }   // 打完了（結算中）就可以做
-  HL.after = typeof after === 'function' ? after : null;
-  if (hlOpen(HL.mine, true)) { hlButton(false); return true; }
-  HL.after = null; return false;
-}
-// 結算面板（開房的評分面板、練習的比分框）上的下載按鈕：按了先把面板收起來，看著影片做完，再把面板叫回來；面板關掉後改用右下角的按鈕
+// 結算面板（開房的評分面板、練習的比分框）上的精華按鈕：按了先把面板收起來，挑要看、要下載哪幾球（09-z-hl-pick.js），關掉再把面板叫回來；面板關掉後改用右下角的按鈕
 function hlPanelBtn(box, panel) {
   if (!box || !panel || !HL.mine.length || box.querySelector('[data-hldl]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.dataset.hldl = '1';
   b.style.cssText = 'background:#FFB81C;color:#101723;border:2px solid #101723;font-weight:900;margin-right:auto';
-  b.textContent = `下載我的得分精華（${HL.mine.length} 球）`;
-  b.addEventListener('click', () => { if (hlDownload(() => { panel.hidden = false; })) panel.hidden = true; });
+  b.textContent = `我的得分精華（${HL.mine.length} 球）`;
+  b.addEventListener('click', () => { if (hlPickOpen(() => { panel.hidden = false; })) panel.hidden = true; });
   box.prepend(b);
   hlButton(false);
 }

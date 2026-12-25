@@ -76,6 +76,7 @@ const LIST = [
   'verify-entry-not-ours',   // 12-24 手機瀏覽器自動填入的錯不能當成進場失敗
   'verify-stall-note',   // 12-25 比賽中停住 2 秒以上、整房暫停都要記一筆
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
+  'verify-phone-layer',   // 12-25 手機的黃字、局間面板、球的箭頭不能被球場蓋住
   'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球、重播 60 張；載東西頓一下不會降畫質
   // 12-24 電腦手機省計算（使用者「FPS 穩定 50～55、畫面不變差」）：名牌、骨架共用、人物位置只重算有動的（人物加零件也要對）、最後一段合成一趟、沙地坑影先算好
   'verify-label-layer', 'verify-share-skeleton', 'verify-fast-tree', 'verify-post-final', 'verify-sand-shade',

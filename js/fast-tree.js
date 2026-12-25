@@ -2,32 +2,34 @@
 //   擺姿勢的過程一張畫面會叫好幾次「整個人的位置重算」，three.js 每次都從頭全部再乘一遍（量過：12 個人一張約 9 千次，九成跟上一次一模一樣）。
 //   這裡把一個人物的零件排成一條清單、記住上次的值：自己沒動、上一節也沒動的就跳過；上一節只有平移的只重算位置。
 //   算式跟 three.js 完全相同 → 結果逐位元一樣（tests/verify-fast-tree.cjs 拿內建的比）。
+//   12-25 再省：擺姿勢擺到一半只需要主要骨頭的位置，手指、頭髮、衣服、帽子要畫的時候再算一次就好（treeLite／liteTop）；沒算到的記在 D，下一次整個算時一定補上。
 //   別的程式中途直接改過某根骨頭（自己算過矩陣、改完又改回來）也看得出來：連同上次的結果一起比，不一樣就重算。
 import { Object3D, SkinnedMesh } from 'three';
 const UM = Object3D.prototype.updateMatrix, UW = Object3D.prototype.updateMatrixWorld, SW = SkinnedMesh.prototype.updateMatrixWorld, S = 26;
 
 function build(top) {
-  const N = [], P = [], K = [], kind = [];
-  const add = (o, p) => {
+  const N = [], P = [], K = [], kind = [], M = [], late = [];
+  const add = (o, p, main) => {
     const i = N.length, k = i === 0 ? (o.isSkinnedMesh ? 1 : 0) : o.updateMatrixWorld === UW ? 0 : o.updateMatrixWorld === SW ? 1 : 2;   // 2＝自己有另一套算法的（別的清單、鏡頭…）：照它自己的
-    N.push(o); P.push(p); kind.push(k); K.push(k === 2 ? -1 : o.children.length);
-    if (k !== 2) for (const c of o.children) add(c, i);
+    main = main && k !== 2 && !o._treeLate && (i === 0 || !((o.isMesh || o.isSprite) && !o.children.length));   // main＝擺姿勢途中就要算的（上一節不是，底下就都不是）
+    N.push(o); P.push(p); kind.push(k); K.push(k === 2 ? -1 : o.children.length); if (main) M.push(i); late.push(!main);
+    if (k !== 2) for (const c of o.children) add(c, i, main);
   };
-  add(top, -1);
-  return { N, P, K, kind, C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
+  add(top, -1, true);
+  return { N, P, K, kind, M, late, D: new Uint8Array(N.length), all: new Uint8Array(N.length), C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
 }
 // 跟內建一樣的矩陣相乘，只算位置那一欄（旋轉、縮放沒變時）
 function moveOnly(w, p, m) {
   const x = m[12], y = m[13], z = m[14];
   w[12] = p[0] * x + p[4] * y + p[8] * z + p[12]; w[13] = p[1] * x + p[5] * y + p[9] * z + p[13]; w[14] = p[2] * x + p[6] * y + p[10] * z + p[14];
 }
-function run(T) {   // 回傳 false＝有人加了或拿掉零件，清單要重做
-  const { N, P, K, kind, C, lv } = T;
-  for (let i = 0, n = N.length; i < n; i++) {
-    const o = N[i], pi = P[i], up = i ? N[pi] : o.parent; if (i && o.parent !== up) return false;
+function run(T, lite) {   // lite＝只算主要的（M）；回傳 false＝有人加了或拿掉零件，清單要重做
+  const { N, P, K, kind, M, late, D, all, C, lv } = T;
+  for (let j = 0, n = lite ? M.length : N.length; j < n; j++) {
+    const i = lite ? M[j] : j, o = N[i], pi = P[i], up = i ? N[pi] : o.parent; if (i && o.parent !== up) return false;
     if (kind[i] === 2) { if (o.updateMatrixWorld === UW || o.updateMatrixWorld === SW) return false; o.updateMatrixWorld(true); continue; }
     if (o.children.length !== K[i] || (i && o.updateMatrixWorld !== (kind[i] ? SW : UW))) return false;
-    const c = i * S, w = o.matrixWorld.elements; let go = i ? lv[pi] : 2, fresh = false, move = false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
+    const c = i * S, w = o.matrixWorld.elements; let go = i ? (late[i] ? all : lv)[pi] : 2, fresh = false, move = false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
     if (o.matrixAutoUpdate === false) go = 2;
     else if (o.updateMatrix !== UM) { o.updateMatrix(); go = 2; fresh = true; }
     else {
@@ -45,7 +47,7 @@ function run(T) {   // 回傳 false＝有人加了或拿掉零件，清單要重
       if (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15]) { C[c + 10] = w[0]; C[c + 11] = w[1]; C[c + 12] = w[2]; C[c + 13] = w[4]; C[c + 14] = w[5]; C[c + 15] = w[6]; l = 2; }
       if (w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18]) { C[c + 16] = w[12]; C[c + 17] = w[13]; C[c + 18] = w[14]; if (!l) l = 1; }
     }
-    lv[i] = l;
+    lv[i] = l; if (lite) { if (l > D[i]) D[i] = l; } else { all[i] = l > D[i] ? l : D[i]; D[i] = 0; }   // 只算主要的時候動過多少先記在 D，整個算的時候底下沒算到的零件照它補算
     if (kind[i] === 1) {   // 有骨架的網格：跟內建一樣，另外要一份反矩陣
       const b = o.bindMatrixInverse.elements, d = c + 19;
       if (l || o.bindMode !== 'attached' || b[0] !== C[d] || b[1] !== C[d + 1] || b[2] !== C[d + 2] || b[5] !== C[d + 3] || b[12] !== C[d + 4] || b[13] !== C[d + 5] || b[14] !== C[d + 6]) {
@@ -59,9 +61,13 @@ function run(T) {   // 回傳 false＝有人加了或拿掉零件，清單要重
 // 這個零件（跟底下全部）之後的 updateMatrixWorld 改用上面的算法
 export function fastTree(top) {
   let T = null;
-  top.updateMatrixWorld = function () { for (let k = 0; k < 4; k++) { if (!T) T = build(top); if (run(T)) return; T = null; } UW.call(top, true); };
+  const go = (lite) => { for (let k = 0; k < 4; k++) { if (!T) T = build(top); if (run(T, lite)) return; T = null; } UW.call(top, true); };
+  top.updateMatrixWorld = function () { go(top === LITE); };
+  top.treeLite = function () { go(true); };   // 只算主要的骨頭（不含手指、最末端的衣服頭髮網格、自己有清單的真人骨架）
   return top;
 }
+let LITE = null;
+export function liteTop(top) { LITE = top; }   // 擺這個人的姿勢期間，它的 updateMatrixWorld 都只算主要的；擺完設回 null，畫之前 three.js 會整個算一次
 // 骨頭每次轉動，three.js 都會馬上換算一份角度（rotation，要算反三角函數），一張畫面上千次，平常沒有人看。
 //   改成有人來讀的時候才換算：讀到的一定是最新的、直接改角度也照樣有用 → 之後人物動作不管用 quaternion 還是 rotation 寫都對
 export function lazyRotation(o) {

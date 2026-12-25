@@ -73,8 +73,8 @@ startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 /* 12-21 為了手機不燙，死球到別人發球出去前每秒只畫 30 張 → 12-23 使用者「這樣連拋球都降偵了 而且死球也是遊戲的一環 這樣流暢度好差」：
-   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），只有正在錄成影片（影片本身每秒 30 格）、重播中打開設定時 30 */
-function phoneCalm() { try { if (RP.on) return (!!RP.recorder && RP.recorder.state === 'recording') || (typeof VBSettings !== 'undefined' && !!VBSettings.isOpen); return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
+   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），重播中打開設定時 30；12-25 使用者「精華 FPS 太低、好卡」：做成影片時也 60（以前 30，影片本身也只有 30 格） */
+function phoneCalm() { try { if (RP.on) return typeof VBSettings !== 'undefined' && !!VBSettings.isOpen; return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
@@ -134,7 +134,7 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/

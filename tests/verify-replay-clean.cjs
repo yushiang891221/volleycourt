@@ -48,6 +48,30 @@ function source(name) {
   { const real = fly([0, 3, 0], [6, -9, 0], 2.2, false, [0.9, [0, 9, 0]]), g = make(), F = rec(real, 0.01), T = g.rpLand(g.recAnalyze(F, [])).tracks.get(1); for (let t = 1.05; t < F.at(-1).t; t += 0.02) assert(Math.abs(at(g, T, t).y - real[Math.round((t + 0.01) * 1000)][1]) < 0.12, '落地後又被打起來：照錄到的'); }
   console.log(`  落地：五種球 × 九種錯開 × 單機／連線，高度最多差 ${(worst * 100).toFixed(1)} 公分`);
 
+  // ---- 5 順不順（12-25 使用者「精華 FPS 太低、看起來好卡」）：人每秒只記 30 次，播放時（含 0.4 倍慢動作）速度不能一格一格突然變
+  { const ctx = { Math }; vm.createContext(ctx); vm.runInContext('const _rpP = [0,0,0,0,0];' + source('rpManAt') + '\nthis.rpManAt = rpManAt;', ctx);
+    const real = (t) => [4 * Math.sin(t * 1.6), 2 * Math.cos(t * 2.1), Math.max(0, 0.9 - 4.9 * (t - 1.5) ** 2), Math.PI + 1.2 * Math.sin(t * 2)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const F = []; let t = 0, n = 0; while (t < 3) { const r = real(t); F.push({ t, p: [['a', r[0], r[1], r[2], wrap(r[3])]] }); t += n++ % 5 === 4 ? 0.05 : 1 / 30; }   // 偶爾掉一格，跟真的錄影一樣
+    const line = (G, i, k, p0, q) => [p0[1] + (q[1] - p0[1]) * k, p0[2] + (q[2] - p0[2]) * k];
+    const run = (fn) => { let kick = 0, off = 0, v0 = null, prev = null, i = 0; const dt = 0.4 / 60; for (let s = 0.1; s < 2.8; s += dt) { while (F[i + 1].t <= s) i++; const k = (s - F[i].t) / (F[i + 1].t - F[i].t), m = [...fn(F, i, k, F[i].p[0], F[i + 1].p[0])], w = real(s); off = Math.max(off, Math.hypot(m[0] - w[0], m[1] - w[1]));
+      if (m.length > 3) { assert(Math.abs(wrap(m[3] - w[3])) < 0.05, '面向要對'); assert(m[2] >= 0 && Math.abs(m[2] - w[2]) < 0.06, `跳的高度要對（${m[2].toFixed(2)}／${w[2].toFixed(2)}）`); }
+      if (prev) { const v = [(m[0] - prev[0]) / dt, (m[1] - prev[1]) / dt]; if (v0) kick = Math.max(kick, Math.hypot(v[0] - v0[0], v[1] - v0[1])); v0 = v; } prev = m; } return { kick, off }; };
+    const now = run(ctx.rpManAt), old = run(line); assert(now.kick < old.kick / 2.5 && now.off < 0.01, JSON.stringify({ now, old })); console.log(`  人跑動：速度突然變最多 ${now.kick.toFixed(2)} m/s（以前走直線 ${old.kick.toFixed(2)}）`);
+    // 瞬間換位置：不能滑出一條弧線（也不能把前後幾格帶歪）；前後格沒有這個人：照樣畫得出來
+    const J = [0, 1, 2, 3, 4].map((q) => ({ t: q / 30, p: [['a', q < 2 ? 0 : 8, 0, 0, 0]] })); for (const i of [0, 1, 2, 3]) for (const k of [0.2, 0.5, 0.9]) { const m = ctx.rpManAt(J, i, k, J[i].p[0], J[i + 1].p[0]); assert(m[0] >= -1e-9 && m[0] <= 8 + 1e-9 && (i === 1 || m[0] === (i < 1 ? 0 : 8)), `換位置 ${i} ${m[0]}`); }
+    ctx.rpManAt([J[0], { t: 1 / 30, p: [] }], 0, 0.5, J[0].p[0], J[0].p[0]).forEach((q) => assert(Number.isFinite(q))); }
+  assert.match(source('rpStream'), /captureStream\(60\)/, '精華影片一秒 60 張');
+
+  // ---- 6 挑哪一球：看一球只播那一球、看過的直接存檔、勾幾球就只做那幾球；新比賽開始清單要收掉
+  { const btn = () => ({ hidden: false, textContent: '', disabled: false }), foot = btn(), all = btn(), log = [], HL = { mine: [1, 2, 3].map((q) => ({ id: q, m: 1, frames: [{ t: 0 }, { t: 5 }], hit: 3, by: 'me' })), after: null };
+    const ctx = { HL, RP: { on: false }, VM: { on: true, phase: 'over' }, HLP: { el: { hidden: true, querySelector: (q) => (/foot/.test(q) ? foot : all) }, sel: new Set(), after: null, open: false }, Math, Set, performance, hlCanRec: () => true, toast: (m) => log.push(m), hlPickCss() {}, hlButton: (v) => log.push('btn' + v), unlockMouse() {}, hlPickDraw() { ctx.hlPickFoot(); }, hlOpen: (c, r, w) => { log.push([c.map((q) => q.id).join(), r, w].join('|')); return true; } };
+    vm.createContext(ctx); vm.runInContext('const HL_KEEP = 4; const hlSec = (c) => 5;' + ['hlBusy', 'hlKeep', 'hlPickFoot', 'hlPickOpen', 'hlPickPlay', 'hlPickClose'].map(source).join('\n') + '\nObject.assign(this, { hlPickOpen, hlPickPlay, hlPickClose, hlPickFoot, hlKeep });', ctx);
+    let back = 0; assert(ctx.hlPickOpen(() => back++)); assert(ctx.HLP.open && foot.disabled, '一開始沒勾、不能按下載');
+    ctx.hlPickPlay([HL.mine[1]], true); assert.equal(log.at(-1), '2|true|true'); assert(!ctx.HLP.open && ctx.HLP.el.hidden); ctx.hlKeep(HL.mine[1], 'B'); HL.after(); assert(ctx.HLP.open && !ctx.HLP.el.hidden && back === 0, '看完回到清單');
+    ctx.HLP.sel.add(HL.mine[1]); ctx.hlPickFoot(); assert.equal(foot.textContent, '下載這一球'); ctx.HLP.sel.add(HL.mine[2]); ctx.hlPickFoot(); assert.equal(foot.textContent, '下載 2 球（約 10 秒）');
+    ctx.hlPickClose(); assert(back === 1 && !ctx.HLP.open, '關掉把結算叫回來'); ctx.hlPickOpen(() => back++); ctx.hlPickPlay([HL.mine[0]], true); ctx.VM.phase = 'serve'; HL.after(); assert(back === 1 && ctx.HLP.el.hidden && !ctx.HLP.back, '看到一半新比賽開始：不能蓋住比賽'); assert(!ctx.hlPickOpen(), '比賽中不能開');
+    for (let i = 0; i < 9; i++) { const c = { blobAt: 0 }; HL.mine.push(c); c.blob = null; ctx.hlKeep(c, 'x'); } assert.equal(HL.mine.filter((c) => c.blob).length, 4, '錄好的影片不能一直堆'); }
+
   // ---- 4 光尾：記下每一下是什麼打法、多準；回放照它畫。角落陰影在回放時不算
   { const m = {}, b = { m }, now = performance.now(), ctx = { TRAIL: { list: [{ b, live: false }, { b, live: true, t0: now - 200, q: 0.7, kind: 'spike' }] }, performance, Math }; vm.createContext(ctx); vm.runInContext(source('recTrail') + '\nthis.recTrail = recTrail;', ctx);
     const r = ctx.recTrail(b); assert(Math.abs(r[0] - 0.2) < 0.05 && r[1] === 0.7 && r[2] === 1, JSON.stringify(r)); ctx.TRAIL.list[1].live = false; assert.equal(ctx.recTrail(b).length, 0); assert.match(source('recFrame'), /\.\.\.recTrail\(b\)/); }
