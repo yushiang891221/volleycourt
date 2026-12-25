@@ -363,6 +363,12 @@ Esc 放開滑鼠；右上角「設定」可查看與調整鍵位 | Esc frees the
 第 {n} 局・休息 | Set {0} · Break | 第{0}セット・休憩
 這局第 {n} 次 | No. {0} this set | このセット{0}回目
 準備好了 {}/{}・都準備好就提早開始 | Ready {0}/{1} · Starts early if everyone is ready | 準備OK {0}/{1}・全員OKで早く始まります
+申請交換 | Ask to swap | 交代を頼む
+等他回答 | Waiting for reply | 返事待ち
+他不換 | Declined | 断られました
+{}想跟你換，你打{} | {0} wants to swap. You'd play {1*} | {0}が交代希望。あなたは{1*}に
+換 | Swap | 交代する
+不換 | No | しない
 結束暫停 | End timeout | タイムアウト終了
 替補 | Sub | 控え
 再按一次：你下場、{} 上場 | Press again: you out, {0} in | もう一度押すと {0} と交代
