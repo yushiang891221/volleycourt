@@ -14435,7 +14435,7 @@ function ailLow(a, B, dt) {
 function ailPose(a, B, dt) { return { ...avMix(AVP.idle, AVP.ready, ailLow(a, B, dt)), rest: true }; }
 // 球在對面時臉朝哪：朝球（發球前看發球的人），最多往旁邊轉 50 度
 function ailFace(net, x, z, b) {
-  let px, pz; if (b) { px = b.m.position.x; pz = b.m.position.z; } else { const srv = VM.host ? vmServer() : VM.srvId, q = srv && vmPos(srv); if (!q) return net; [px, pz] = vmW(q.x, q.z); }
+  let px, pz; if (b) { px = b.m.position.x; pz = b.m.position.z; } else { const srv = VM.host ? vmServer() : VM.srvId, q = srv && vmPosNow(srv); if (!q) return net; [px, pz] = vmW(q.x, q.z); }
   const to = Math.atan2(px - x, pz - z), d = Math.atan2(Math.sin(to - net), Math.cos(to - net));
   return Math.abs(d) > 2.2 ? net : net + clamp(d, -AIL.side, AIL.side);   // 在正後面（自己隊發球）：看對面就好，不扭著脖子
 }
@@ -14450,7 +14450,7 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
     const v = b.v, p = b.m.position, low = vmAnticLow(b), y0 = low ? 1.1 : 2.3, d = v.y * v.y + 19.6 * (p.y - y0), tb = d < 0 ? 0 : (v.y + Math.sqrt(d)) / 9.8, px = p.x + v.x * tb, pz = p.z + v.z * tb;
     if (tb / (VB.ts || 1) < 1.05 && Math.hypot(px - x, pz - z) < 1.7) {
       const sd = vmSide(a.team), [lx, lz] = vmL(x, z); let gz = (lz * sd > 2 ? -3.3 : 3.3) * sd;
-      if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPos(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
+      if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPosNow(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
       let ex = sd - lx, ez = gz - lz; if (Math.hypot(ex, ez) < 0.7) { ex = -sd; ez = 0; }   // 目標就在旁邊：面向網子
       const [ox, oz] = vmW(0, 0), [wx, wz] = vmW(ex, ez), e = Math.hypot(ex, ez);
       s = a._sf = { dx: (wx - ox) / e, dz: (wz - oz) / e, at: now, px, pz, low, hit: 0, back: false, w: s ? s.w : 0 };
@@ -14464,7 +14464,8 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
   const on = s.hit ? now - s.hit < (s.low ? 400 : AIS.up) : now - s.at < 250;
   s.w = clamp(s.w + (on ? dt / 0.3 : -dt / 0.35), 0, 1); if (!on && s.w <= 0) { a._sf = null; return null; }
   let mx = s.low ? 0 : s.px - s.dx * 0.25 - x, mz = s.low ? 0 : s.pz - s.dz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
-  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: x + mx * k, z: z + mz * k, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
+  let nx = x + mx * k, nz = z + mz * k; { const sd = vmSide(a.team), [q0] = vmL(x, z), [q, lz] = vmL(nx, nz), lim = Math.min(q0 * sd, 0.45); if (q * sd < lim) [nx, nz] = vmW(lim * sd, lz); }   // 12-26 球貼網或快過網：人留在網子前 0.45 m，不跟著球靠到網子上
+  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: nx, z: nz, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
 }
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
@@ -14493,7 +14494,7 @@ function ailSetHold(b, kind, x, z) {
   HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
   if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
   const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
-  for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
+  for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPosNow(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
   if (who && VM.ai.has(who) && VM.ai.get(who).av) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: AIS.hold, cu: AIS.cu, soft: true }), VM.ai.get(who).av._sh = HSTOP.list[HSTOP.list.length - 1];
 }
 // 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
@@ -26461,6 +26462,8 @@ function vmAnticW(b, at, role) {
 //   12-25 使用者「沒有先舉起來等球啊」「打 22 我接球他舉球，球快到手上了才做」：以前這裡只看 VM.touch → 連線時永遠當成要接球，
 //   電腦舉球提早舉手、面向要舉的方向都沒作用，只剩伺服器碰球前 0.15 秒送來的舉手
 const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };   // 沒有 tc＝發球還在飛
+// 連線時電腦的 a.x、a.z 停在開場那一點（vmPos 也是），要看畫面上的人站哪。12-26：兩個電腦互舉時朝錯邊、蹲錯人
+const vmPosNow = function (id) { const a = VM.host ? null : VM.ai.get(id); if (!a || !a.av) return vmPos(id); const p = a.av.g.position, [x, z] = vmL(p.x, p.z); return { x, z }; };
 // 球的最高點到不了舉球高度（再加 0.1 m）＝傳得太低
 //   12-25 記住這一球最高到哪：以前只看現在的高度，正常的球掉到 2.65 m 以下也被當成低球 → 碰球前 0.1 秒手突然往下變墊球、再彈回來舉
 function vmAnticLow(b) {
@@ -26477,7 +26480,7 @@ function vmAnticRole(a, Pa, Bl) {
   if (VM.host || !Bl || Math.sign(Bl.vx) !== vmSide(a.team) && vmTouchNow().team !== a.team) return null;
   const T = vmTouchNow(), role = T.team !== a.team || T.blk ? 'bump' : T.n === 1 ? 'set' : null; if (!role) return null;
   const b = VM.ball, p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0), d = v.y * v.y + 2 * g * (p.y - ANTIC.y[role]); if (d < 0 || g <= 0) return null;
-  const tb = (v.y + Math.sqrt(d)) / g, px = p.x + v.x * tb, pz = p.z + v.z * tb; let best = null, bd = Infinity;
+  const tb = (v.y + Math.sqrt(d)) / g, px = p.x + v.x * tb, pz = p.z + v.z * tb; let best = null, bd = Infinity; if (role === 'set' && vmL(px, pz)[0] * vmSide(a.team) < -0.1) return null;   // 12-26 球會先飛過網：不是要舉的球
   const key = T.team + '|' + T.n + '|' + T.last;
   if (role === 'set') { const S = VM.remoteSetters, id = VM.team[a.team].length === 2 ? VM.team[a.team].find((q) => q !== T.last) : S && S.key === key ? S[a.team] : null; if (id && id !== T.last) return id === a.id ? 'set' : null; }   // 2 對 2＝沒接球的那個；其他人數＝裁判說這一球輪到誰舉（真人舉＝電腦不舉手）
   const was = VM._an && VM._an.k === key ? VM._an.id : null;
@@ -26492,7 +26495,7 @@ function vmGuestExpect(a, Bl) {
   if (T.team !== a.team || T.blk) { const p = vmPredL(Bl, 0.95); return Math.sign(Bl.vx) === sd && !!p && p.x * sd > 0.3 && vmAnticRole(a, null, Bl) === 'bump'; }   // 12-26 落在自己這邊才蹲：對面自己傳球時球也會往網子飛，網前的人以前會白蹲一下
   if (!VM.six || T.n !== 2 || T.last === a.id) return false;
   const p = vmPredL(Bl, 2.9) || Bl; let who = null, bd = Infinity;   // 攻擊手＝離球掉到打點最近的人
-  for (const id of VM.team[a.team]) { const q = id && id !== T.last && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; who = id; } }
+  for (const id of VM.team[a.team]) { const q = id && id !== T.last && vmPosNow(id); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; who = id; } }
   return who !== a.id;
 }
 //   攔網前雙手舉在肩前：2 對 2、小人數，對面舉出去了（或球就在網子上面）、人在網前。6 對 6 前排另外有 vm6NetReady
@@ -26643,9 +26646,9 @@ function vmRenderAi(dt) {
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
-    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x, av.g.position.z);
+    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0), av.g.position.z - (a._sfz || 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
-    const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
+    const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);

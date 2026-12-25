@@ -14,9 +14,9 @@ const exe = (() => {
 if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
 const WS = require(require.resolve('ws', { paths: [path.join(root, 'server')] }));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
-const links = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<link[^>]+rel="stylesheet"[^>]*>/g) || []).filter((x) => !/intro/.test(x)).join('');
+const links = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<link[^>]+rel="stylesheet"[^>]*>/g) || []).filter((x) => !/intro/.test(x)).join(''), imap = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script type="importmap">.*?<\/script>/s)[0];
 // 假的大廳＋假資料庫：CUPS 由下面的情境放進去，CALLS 記按了什麼
-const PAGE = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">${links}</head><body><nav class="lobby-tabs"><button id="tab-team">球隊</button></nav><script>
+const PAGE = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">${links}${imap}</head><body><nav class="lobby-tabs"><button id="tab-team">球隊</button></nav><script>
 window.CALLS=[];window.SENT=[];window.CUPS=[];window.ME={tester:true,sched:true};window.VBPartyBridge={send(m){SENT.push(m);return true;}};
 window.__vbCupApi=async(op,id,arg)=>{if(!['list','get','me'].includes(op))CALLS.push([op,id,arg]);const c=CUPS.find(x=>x.id===id),now=new Date().toISOString();
 if(op==='me')return ME;if(op==='list')return CUPS.map(({teams,bracket,...x})=>({...x,now}));if(op==='get')return structuredClone({...c,now});
@@ -57,6 +57,20 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
             if(o.hold)c.bracket.hold=o.hold;}
           CUPS.length=0;CUPS.push(c);return c;};window.openC=async()=>{VBCup.open(CUPS[0].id);await tick(150);};window.reply=(op,err)=>dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'run',op,cup:{id:CUPS[0].id},...(err?{err}:{ok:1})}}));return 1`); };
     await page();
+
+    // 0. 信譽分數（supabase/091）：不夠的人報名鈕變灰、隊長選人變灰寫分數；沒貼 091 照舊；個人檔案看得到分數和被扣的那一場
+    { const solo = (me, x = '') => ev(`ME=${JSON.stringify({ tester: false, sched: true, late: true, ...me })};CALLS=[];mk({inMin:600,teamsN:4,c:{mode:'solo',max_teams:4,min_lv:1,host:null,me:null${x}}});CUPS[0].squads=[];CUPS[0].teams=[{t:0,names:[{name:'別人'}]}];await openC();q('.ct[data-team="0"]').click();await tick(120);const b=q('.cup-ros .go');return [b.innerText,b.disabled,!!q('.cup-ros .jn')]`);
+      const fresh = async (me, x) => { await page(); return solo(me, x); };
+      assert.deepEqual(await fresh({}), ['加入這隊（100 金幣）', false, false], '沒貼 091：照舊能報名'); assert.deepEqual(await fresh({ need: 90, credit: 90 }), ['加入這隊（100 金幣）', false, false]);
+      assert.deepEqual(await fresh({ need: 90, credit: 89 }, ',locked:true'), ['信譽 89，要 90 才能報名', true, false]); await shot('credit-low'); assert.deepEqual(await fresh({ need: 90, credit: null }), ['加入這隊（100 金幣）', false, false], '測試帳號不擋');
+      const pk = (need, crs) => ev(`const old=__vbCupApi;window.__vbCupApi=async(o,i,a)=>o==='tpick'?{team:'我的球隊',slot:0,need:${need},members:${JSON.stringify(crs)}.map((cr,k)=>({u:'u'+k,name:'隊員'+k,lv:9,role:k?'member':'owner',cr,pick:k===3?1:null}))}:old(o,i,a);mk({inMin:600,c:{min_lv:1,me:null,cap:{name:'我的球隊',slot:0}}});await openC();op('tpick');await tick(150);return [...document.querySelectorAll('.pk')].map(x=>[x.innerText.replace(/\\s+/g,' ').trim(),x.disabled])`);
+      await page(); const r = await pk(90, [100, 90, 89, 60, null]); await shot('credit-pick'); assert.deepEqual(r.map((x) => x[1]), [false, false, true, false, false], '89 分選不了；已經在名單裡的可以留著'); assert.match(r[2][0], /隊員2 信譽 89/);
+      await page(); assert.deepEqual((await pk('undefined', [undefined, undefined])).map((x) => x[1]), [false, false], '沒貼 091 都能選');
+      const prof = async (credit, self) => { await page(); return ev(`window.VBSettings={values:{nickname:${self ? "'小雨'" : "'別人'"}}};window.__vbProfileFake={online:0,data:{nickname:'小雨',appearance:'',exp:900,title:null,achievements:[],wins:3,losses:2${credit ? ',credit:' + JSON.stringify(credit) : ''}}};const M=await import('/js/public-profile.js');M.openPublicProfile('小雨');for(let i=0;i<60&&!document.querySelector('#profile-panel .pf-stats');i++)await tick(100);return (document.querySelector('#profile-panel .pf-info')||document.querySelector('#profile-panel')||document.body).innerText.replace(/\\s+/g,' ')`); };
+      let t = await prof({ score: 80, need: 90, log: [{ d: -20, name: '聖誕節歡樂盃' }] }, true); assert.match(t, /信譽分數 80/); assert.match(t, /信譽 -20 ?聖誕節歡樂盃 ?沒報到/);
+      if (SHOT) { await sl(600); fs.writeFileSync(path.join(SHOT, 'credit-profile.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+      t = await prof({ score: 80, need: 90 }, false); assert.match(t, /信譽分數 80/); assert.doesNotMatch(t, /沒報到/); assert.doesNotMatch(await prof(null, true), /信譽/, '沒貼 091 不顯示');
+      await page(); for (let i = errs.length; i--;) if (/WebGL/i.test(errs[i])) errs.splice(i, 1); ok('信譽分數：不夠不能報名、選人變灰、個人檔案'); }
 
     // 1. 辦比賽表單
     await ev(`CUPS=[];VBCup.open();await tick();q('[data-go="host"]').click();await tick(150);return 1`);

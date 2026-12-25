@@ -201,7 +201,8 @@ export function createAccountService(client) {
       const { data, error: er0 } = await client.rpc(R[0], R[1]), error = er0 || (data?.err ? { message: data.err } : null);   // data.err：邀請碼猜錯（資料庫要記次數，不能用丟錯誤的方式回，會連次數一起退掉）
       if (error) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';
-        const say = error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('host level too low') ? '10 等以上才能辦比賽' : m.includes('co-host level too low') ? `${who} 還沒 10 等`
+        const cr = m.match(/^credit too low: (\d+)\/(\d+)/);   // 12-26 信譽分數（supabase/091）
+        const say = error.code === 'PGRST202' ? '比賽功能還沒開通' : cr ? `信譽 ${cr[1]}，要 ${cr[2]} 才能報名` : m.startsWith('member credit too low') ? `「${who}」的信譽分數不夠` : m.includes('host level too low') ? '10 等以上才能辦比賽' : m.includes('co-host level too low') ? `${who} 還沒 10 等`
           : m.includes('co-host not found') ? `找不到「${who}」` : m.includes('need two co-hosts') ? '要再找兩位一起主辦' : m.includes('already hosting') ? '你已經在辦一場比賽了'
           : m.includes('bad about') ? '比賽說明最多 200 字' : m.includes('bad words') ? '名稱或說明有不能用的字' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 30 天內'
           : m.includes('wrong code') ? '邀請碼不對' : m.includes('too many tries') ? '邀請碼錯太多次，10 分鐘後再試' : m.includes('bad code') ? '邀請碼 4～12 個英文或數字' : m.includes('member clash') ? '有隊員那個時間已經報了別的比賽' : m.includes('cup clash') ? '你那個時間已經報了別的比賽' : m.includes('member level too high') ? '有隊員超過這場的最高等級'

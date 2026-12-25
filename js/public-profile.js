@@ -77,10 +77,11 @@ export async function openPublicProfile(nickname, want = 'home') {
       service = await getAccountService();
       if (!service || !(await service.signedIn())) { status.textContent = '要登入才能看個人檔案'; return; }
       /* 12-07 遊玩時數（supabase/037）：另外查，還沒執行 037 就不顯示這一行 */
-      let likes, cups;   /* 12-16 積分賽點讚的總數（supabase/048）：還沒執行 048 就不顯示；12-17 盃賽獎盃（058）同樣 */
-      [data, online, likes, cups] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null), service.rpc('public_likes', { p_nickname: nickname }).catch(() => null), service.rpc('cup_trophies_of', { p_nickname: nickname }).catch(() => null)]);
+      let likes, cups, credit;   /* 12-16 積分賽點讚的總數（supabase/048）：還沒執行 048 就不顯示；12-17 盃賽獎盃（058）同樣 */
+      [data, online, likes, cups, credit] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null), service.rpc('public_likes', { p_nickname: nickname }).catch(() => null), service.rpc('cup_trophies_of', { p_nickname: nickname }).catch(() => null), service.rpc('credit_of', { p_nick: nickname }).catch(() => null)]);   /* 12-26 信譽分數（supabase/091）：還沒執行就不顯示 */
       if (data && typeof data === 'object' && Number.isFinite(likes)) data = { ...data, likes };
       if (data && typeof data === 'object' && Array.isArray(cups) && cups.length) data = { ...data, cups };
+      if (data && typeof data === 'object' && Number.isFinite(credit?.score)) data = { ...data, credit };
     }
     if (!dialog.open) return;
     if (!data) { status.textContent = '找不到這個暱稱'; return; }
@@ -130,10 +131,15 @@ function homePage(data, online, self, P, character, avatars) {
   const big = el('div', 'pf-big');   // 12-19 勝／敗／勝率三個大數字，其他縮成一排小標籤
   for (const [k, v, c] of [['勝', wins, 'w'], ['敗', losses, 'l'], ['勝率', games ? Math.round(wins / games * 100) + '%' : '—', 'r']]) { const b = el('div', 'pf-big-' + c); b.append(el('b', '', String(v)), el('small', '', k)); big.append(b); }
   const stats = el('dl', 'pf-stats');
-  for (const [k, v] of [['成就', `${unlocked} / ${Object.keys(P.ACHIEVEMENTS).length}`], ['球隊', data.team_name || '未加入'], ...(Number.isFinite(data.likes) ? [['讚', data.likes]] : []), ...(online == null ? [] : [['遊玩時數', `${formatOnline(online)} 小時`]])]) {
+  for (const [k, v] of [['成就', `${unlocked} / ${Object.keys(P.ACHIEVEMENTS).length}`], ['球隊', data.team_name || '未加入'], ...(Number.isFinite(data.likes) ? [['讚', data.likes]] : []), ...(data.credit ? [['信譽分數', data.credit.score]] : []), ...(online == null ? [] : [['遊玩時數', `${formatOnline(online)} 小時`]])]) {
     const box = el('div'); box.append(el('dt', '', k), el('dd', '', String(v))); stats.append(box);
   }
   info.append(id, exp, big, stats);
+  if (self && data.credit?.log?.length) {   // 12-26 自己看得到哪一場沒報到被扣
+    const box = el('section', 'pf-cups');
+    for (const x of data.credit.log) { const r = el('p', 'pf-cup'); r.append(el('span', '', `信譽 ${x.d}`), el('b', '', String(x.name || '盃賽')), el('small', '', '沒報到')); box.append(r); }
+    info.append(box);
+  }
   if (Array.isArray(data.cups) && data.cups.length) {   // 12-17 盃賽獎盃：盃名＋冠軍／亞軍
     const cupBox = el('section', 'pf-cups'); cupBox.append(el('h3', '', '獎盃'));
     for (const c of data.cups.slice(0, 6)) { const r = el('p', c.place === 1 ? 'pf-cup gold' : 'pf-cup'); r.append(el('span', '', c.place === 1 ? '冠軍' : c.place === 3 ? '季軍' : '亞軍'), el('b', '', String(c.name || '盃賽'))); cupBox.append(r); }
