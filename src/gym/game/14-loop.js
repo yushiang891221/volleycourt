@@ -301,7 +301,7 @@ function drawFrame(force) {
   const perfA = START_PERF.on ? performance.now() : 0; if (perfA) START_PERF.pu = perfA - now;   /* 開局卡頓紀錄：這一格更新花多久 */
   const fpsOn = !!FPS.el && !FPS.el.hidden, fA = fpsOn ? performance.now() : 0;   /* 12-17 使用者「還是一樣卡、一樣燙」：顯示 FPS 時多量這一格更新／畫圖／名牌各花幾 ms、下幾次畫圖指令，手機上直接看是哪一塊慢 */
   if (fpsOn) { FPS.dn++; FPS.u += fA - now; renderer.info.autoReset = false; renderer.info.reset(); } else if (!renderer.info.autoReset) renderer.info.autoReset = true;
-  const paint = !GLC.isContextLost() && (!PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers());   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
+  const paint = !GLC.isContextLost() && !hlCovered() && (!PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers());   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
   if (paint) {
     PHONE_PACE.paint = now;
     /* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」：手機一開始就陰影隔一張才重算 → 人在動時影子每一張都跳一下（實測移動 5 cm，沒重算那張差 391 個像素、亮暗整個反過來）
@@ -317,7 +317,7 @@ function drawFrame(force) {
   chatBubbleStep();
   /* 12-17「盡量減少運算」：名牌的 labelRenderer 會把整個場景（約 3000 個零件）的位置再算一遍，剛畫完 3D 時已經算過了 → 這格有畫就不重算，只補剛移過的聊天泡泡 */
   if (paint) { const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; try { for (const b of chatBubbles.values()) b.label.updateMatrixWorld(); labelRenderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = au; } }
-  else labelRenderer.render(scene, camera);
+  else if (!hlCovered()) labelRenderer.render(scene, camera);
   lensLabels();
   if (fpsOn) FPS.l += performance.now() - fB;
   if (walk.on) vbDomFx();
