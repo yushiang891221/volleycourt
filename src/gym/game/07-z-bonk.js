@@ -67,7 +67,7 @@ function bonkFeel(K, p, f, me) {
 function bonkAxes() { const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(); return { r, f: new THREE.Vector3(r.z, 0, -r.x) }; }
 // 被打的那一側畫面邊緣閃一下（中間不擋）
 function bonkEdge(part, d) {
-  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none'; document.body.appendChild(el); }
+  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none'; document.body.appendChild(el); }
   const x = part === 'b' ? 50 : part === 'l' ? 0 : part === 'r' ? 100 : d.dot(bonkAxes().r) > 0 ? 0 : 100, y = part === 'b' ? 100 : part === 'f' ? 40 : 65;
   el.style.background = `radial-gradient(ellipse ${part === 'b' ? '75% 45%' : '38% 80%'} at ${x}% ${y}%,rgba(255,96,64,.85),rgba(255,96,64,0) 100%)`; fxFade(el, 0.6, 300, 30);
 }

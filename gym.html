@@ -14616,7 +14616,7 @@ function bonkFeel(K, p, f, me) {
 function bonkAxes() { const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(); return { r, f: new THREE.Vector3(r.z, 0, -r.x) }; }
 // 被打的那一側畫面邊緣閃一下（中間不擋）
 function bonkEdge(part, d) {
-  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none'; document.body.appendChild(el); }
+  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none'; document.body.appendChild(el); }
   const x = part === 'b' ? 50 : part === 'l' ? 0 : part === 'r' ? 100 : d.dot(bonkAxes().r) > 0 ? 0 : 100, y = part === 'b' ? 100 : part === 'f' ? 40 : 65;
   el.style.background = `radial-gradient(ellipse ${part === 'b' ? '75% 45%' : '38% 80%'} at ${x}% ${y}%,rgba(255,96,64,.85),rgba(255,96,64,0) 100%)`; fxFade(el, 0.6, 300, 30);
 }
@@ -17724,11 +17724,13 @@ function smashCam(on) {
   camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 // 重扣：周圍暗一瞬間＋一圈往中間衝的線（中間看球的地方不擋），0.25 秒就沒了
+//   12-25 這兩層和白光（vbScreenFlash）、揮拳的閃光（bonkEdge）都用 50：手機的球場畫面在第 50 層，以前 38～40 在手機上整個被蓋住、從來沒看到過（跳的黃字是 51，不會被蓋到）
+//   同一層照先後疊：壓暗、衝擊線要在白光下面，所以插在白光前面
 function smashLines(o, hot, S) {
   let el = SMASH.el, dk = SMASH.dark;
   if (!el) {
-    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.appendChild(dk);
-    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;display:none'; document.body.appendChild(el);
+    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.insertBefore(dk, VB.flashEl || null);
+    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50;display:none'; document.body.insertBefore(el, VB.flashEl || null);
   }
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
   for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
@@ -21197,7 +21199,7 @@ function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
 }
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
   fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
