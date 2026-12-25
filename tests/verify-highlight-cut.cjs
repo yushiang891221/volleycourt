@@ -109,6 +109,11 @@ import('file:///' + path.join(__dirname, '../js/vendor/three-0.160.0/build/three
     if (name !== '正上方的高球') assert(d.angleTo(ball.clone().sub(eye)) < 0.68, `${name}在畫面裡`);
   }
   const pick = (kind, sc, cam, real = true) => new Function('hlPovSc', source('hlPickView') + '; return hlPickView;')(() => sc)({ kind, plan: { sc: cam } }, { real: real && { B: {} } });
+  // 12-26 使用者「第一人稱發球的時候就看到破圖了」：實拍後只留攔網、接球；撲著接起來的也算撲救。鏡頭要在這一格手腳擺好之後才放（以前早一步，會拍到自己的脖子和背）
+  const okOf = (kind, pose) => new Function('rpFrameAt', gym.match(/const HL_POV = \{[^}]*\};/)[0] + source('hlPovOk') + '; return hlPovOk;')(() => [{ p: [['a', 0, 0, 0, 0, pose]] }])({ kind, by: 'a', hit: 1 });
+  for (const k of ['serve', 'spike', 'hit', 'tip', 'dive', 'set']) assert.equal(okOf(k, 0), false, k + ' 一律第三人稱');
+  assert.equal(okOf('block', 9), true); assert.equal(okOf('dig', 19), true); assert.equal(okOf('dig', 11), false, '撲著接起來的用第三人稱');
+  assert(/if \(av === TP\.av\) fpbAfter\(av\);[^\n]*\s+else if \(RP\.on\) hlPovAfter\(av\);/.test(gym), '精華第一人稱：手腳擺好才放鏡頭');
   assert.equal(pick('spike', 3, 2), 'pov'); assert.equal(pick('spike', 2, 3), 'cam'); assert.equal(pick('spike', 9, 1, false), 'cam', '沒有骨頭的公仔一律第三人稱');
   console.log('PASS 得分精華剪輯：ACE／攔網／攻擊／救起強扣都剪得出來；好操作最多三段、照時間、得分放最後、總長 6.8 秒內；長來回前面的也留得住');
 }).catch((e) => { console.error(e); process.exit(1); });
