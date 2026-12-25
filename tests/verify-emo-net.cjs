@@ -26,13 +26,13 @@ function fn(src, name) { const i = src.indexOf(`function ${name}(`); assert(i >=
   const { NAMES, game, net } = await require('./emo-core.cjs')();
   const g0 = game(false).g; for (const n of NAMES) assert(g0[n], n + ' 找不到');
   // 揮拳：隔著網子找不到人
-  { const G = game(false); G.put(0.6, 0, -0.6, 0); G.x.bonkDo(); assert.equal(G.x.BONK.on.size, 0, '隔著網子不能揮拳'); assert(G.said.includes('旁邊沒有隊友'));
-    G.put(0.6, 0, 1.6, 0); G.x.bonkDo(); assert.equal(G.x.BONK.on.size, 1, '同一邊照舊'); pass('揮拳：隔著網子的人不算'); }
+  { const G = game(false); G.put(0.6, 0, -0.6, 0); G.x.bonkDo(); assert.equal(G.x.BONK.on.get(G.g.vmMe()).t, null, '隔著網子只能揮空');
+    G.x.BONK.on.clear(); G.put(0.6, 0, 1.6, 0); G.x.bonkDo(); assert.equal(G.x.BONK.on.get(G.g.vmMe()).t, 'p', '同一邊照舊'); pass('揮拳：隔著網子的人不算'); }
   // 揮拳：同一邊、貼著網子，不管他面向哪、從哪裡過去，都不能踩到網子另一邊，也不能疊在他身上
   { let n = 0, min = 9, close = 9;
     for (const px of [0.4, 0.6, 1]) for (let f = 0; f < 8; f++) for (let k = 0; k < 8; k++) for (const s of [1, -1]) {
       const A = k * Math.PI / 4, F = f * Math.PI / 4, x = px + Math.cos(A) * 1.6; if (x < 0.4) continue;
-      const G = game.keep || (game.keep = game(false)); G.x.BONK.on.clear(); G.put(s * x, Math.sin(A) * 1.6, s * px, 0, s * Math.cos(F), Math.sin(F)); G.x.bonkDo(); assert.equal(G.x.BONK.on.size, 1); n++;
+      const G = game.keep || (game.keep = game(false)); G.x.BONK.on.clear(); G.put(s * x, Math.sin(A) * 1.6, s * px, 0, s * Math.cos(F), Math.sin(F)); G.x.bonkDo(); assert.equal(G.x.BONK.on.get(G.g.vmMe()).t, 'p'); n++;
       for (let i = 0; i < 40; i++) { G.clock += 1000 / 60; G.g.EMO.dt = 1 / 60; G.x.bonkStep(); min = Math.min(min, G.at()[0] * s); }
       const [lx, lz] = G.at(); close = Math.min(close, Math.hypot(lx - s * px, lz));
     }

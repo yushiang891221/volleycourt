@@ -37,7 +37,7 @@ function tbLate(e, k, multi) {
   if (multi) tbAdd('lMulti');
 }
 globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; return Object.keys(s).length ? s : null; };
-const GYRO = { ok: 0, on: false, t: 0, perm: 'ok', noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
+const GYRO = { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
 function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
   const down = clamp(0.3 + dy / 120, 0, 1);
   return { dyaw: clamp(-dx * 0.006, -0.61, 0.61), pitch: -(0.05 + 0.55 * down), down };
@@ -61,23 +61,14 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 陀螺儀：只在按住「扣」時把手機的轉動加到視角上（平常不動，避免拿著手機晃來晃去畫面亂轉）
   //   rotationRate（每秒幾度）依螢幕方向換成「左右轉」和「上下傾」：橫拿（90／270 度）時手機的長邊是左右
   const gyroLive = () => performance.now() - GYRO.ok < 1000;
-  // iPhone 要先問「允許動作感應」才收得到資料。要在「點一下」那一刻問才算數：拖搖桿放開不算，iPhone 會直接拒絕（不跳視窗）
-  //   所以：沒問成功就下次再問；遊戲裡另外放一顆「開啟陀螺儀」小鈕保證點得到（2026-11-17 iPhone 實測沒跳出詢問）
-  const DMe = window.DeviceMotionEvent;
-  GYRO.perm = DMe && typeof DMe.requestPermission === 'function' ? 'ask' : 'ok';   // ask＝還沒問成功、busy＝問題中、ok＝允許、no＝拒絕
-  const gyroAsk = () => {
-    if (GYRO.perm !== 'ask' || VBSettings.values.gyroLook === false) return;
-    GYRO.perm = 'busy'; let pr;
-    try { pr = DMe.requestPermission(); } catch (er) { GYRO.perm = 'ask'; return; }
-    Promise.resolve(pr).then((s) => { GYRO.perm = s === 'granted' ? 'ok' : 'no'; }, () => { GYRO.perm = 'ask'; });   // 失敗（不算使用者操作）＝下次再問
-  };
+  // iPhone 要先問「允許動作感應」才收得到資料：問和記結果都在 js/settings.js 的 VBSettings.gyro（設定裡也能開）。只有自己按「開啟陀螺儀」才問，不再碰一下螢幕就跳出來
+  const GP = VBSettings.gyro;
   // 平常也用陀螺儀轉視角的時機：設定有開、在遊戲裡、沒暫停、沒開選單／舉球轉盤／表情選單／重播／排行榜、扣球最後那一下不轉（跟手指拖曳一樣）
   const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
     && !(walk.spike && walk.spike.t > 0.98) && !document.body.classList.contains('touch-more') && !document.querySelector('dialog[open]');
-  document.addEventListener('touchend', gyroAsk, true); document.addEventListener('click', gyroAsk, true);
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
   gbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-  gbtn.addEventListener('click', () => { if (GYRO.perm === 'no') GYRO.noHide = true; gyroAsk(); });
+  gbtn.addEventListener('click', () => { if (GP.state === 'no') GYRO.noHide = true; GP.ask(); });
   // 手機切換第一／第三人稱（2026-12-02 使用者：手機沒有第一人稱視角）：跟電腦按 P 一樣，房主規定視角時不能換
   const vbtn = document.createElement('button'); vbtn.type = 'button'; vbtn.className = 'tview'; vbtn.id = 'tview'; vbtn.hidden = true; vbtn.textContent = '視角'; vbtn.setAttribute('aria-label', '切換第一／第三人稱'); $('tmenu').after(vbtn);
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -134,8 +125,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
-    const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
-    if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '開啟陀螺儀'; if (gbtn.textContent !== uiT(t)) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
+    const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GP.state === 'ask' || (GP.state === 'no' && !GYRO.noHide)) && !gyroLive();
+    if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GP.state === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '開啟陀螺儀'; if (gbtn.textContent !== uiT(t)) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   };
   addEventListener('pointerdown', () => { GYRO.tap = performance.now(); }, true);
   addEventListener('devicemotion', (e) => {
@@ -348,7 +339,6 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { q.jw = false; /* 12-23 跳起來舉、還沒離地就中斷：不再抬手（以前會一直舉著） */ TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
-      gyroAsk();   // iPhone：第一次放開按鈕時問「允許動作感應」
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('lostpointercapture', (e) => { if (p && e.pointerId === p.id) tbAdd('lost'); });   // 手指追蹤被收走：不算放開（見上面 FOLLOW／SYNC）
