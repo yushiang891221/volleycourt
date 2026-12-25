@@ -42,8 +42,10 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.match(paddy, /m\.position\.y = PADDY_WY; m\.renderOrder = 5;/, '水面在人後面畫（蓋住腳）'); assert.match(paddy.slice(paddy.indexOf('function paddyWater'), paddy.indexOf('function paddyLand')), /depthWrite: false/, '水面不擋地上的圈圈、噴漆'); assert.match(paddy, /polygonOffsetFactor > -8/, '圈圈、噴漆畫在水面上'); assert.match(paddy, /paddyFall\(x, z, clamp\(/, '跳起來落地濺水花'); assert.match(read('src/gym/game/07-net.js'), /BALL_OPEN\.wet\) paddyLie\(av, true\)/, '趴下的人不會沉到水裡');
   assert.match(scene, /mapBare = \(k\) => k === 'beach' \|\| k === 'paddy'/, '水田光腳'); assert.match(scene, /realSetBare\(av, mapBare\(kind\)\)/, '自訂房間換場地也換光腳');
   assert.match(paddy, /NF = MAP_LITE \? 0 : 14/, '手機水面不算每個人的水波'); assert.match(paddy, /N = MAP_LITE \? 12 : 28/, '手機水花少');
-  const words = paddy.match(/const words = (\[\[.*?\]\]),/)[1]; assert(!/水田|二林|盃/.test(words), '旗子只寫我們自己的字：' + words);
-  for (const f of ['sky2', 'sky2-s', 'far', 'far-s', 'mirror', 'mirror-s', 'rice2', 'splash', 'crowd']) { const n = fs.statSync(path.join(root, 'assets/img/paddy', f + '.webp')).size; assert(n > 3000 && n < 1.2e6, f + ' ' + n); } assert(fs.existsSync(path.join(root, 'assets/img/loading/paddy.webp')), '載入畫面的圖');
+  assert.match(fs.readFileSync(path.join(root, 'src/gym/game/02-render-setup.js'), 'utf8'), /if \(RP\.on \|\| typeof MAPX !== 'undefined' && MAPX\.kind === 'paddy'\) gtao\.enabled = false;/, '水田不算角落陰影（12-25：球場中間黑板、整面黑草、人被蓋黑）'); assert(!/toneMapped: false/.test(paddy), '背景圖要跟著整張畫面調色，電腦手機才一樣');
+  for (const f of ['match-history', 'match-loading', 'room-flow-ui', 'room-options']) { const t = fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'); assert(/稻田/.test(t) && !/['">]水田['"<]/.test(t), f + '：畫面上叫「稻田」（使用者 12-25）'); }
+  const words = paddy.match(/const words = (\[\[.*?\]\]),/)[1]; assert(!/水田|稻田|二林|盃/.test(words), '旗子只寫我們自己的字：' + words);
+  for (const f of ['sky3', 'sky3-s', 'far2', 'far2-s', 'mirror', 'mirror-s', 'rice3', 'splash', 'crowd']) { const n = fs.statSync(path.join(root, 'assets/img/paddy', f + '.webp')).size; assert(n > 3000 && n < 1.2e6, f + ' ' + n); } assert(fs.existsSync(path.join(root, 'assets/img/loading/paddy.webp')), '載入畫面的圖');
   console.log('PASS 腳在水面下、圈圈看得到、光腳、手機減量、圖檔齊全');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

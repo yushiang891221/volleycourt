@@ -397,7 +397,7 @@ AI 強度 | AI level | AI
 室內 | Indoor | 体育館
 沙灘 | Beach | ビーチ
 雪地 | Snow | 雪原
-水田 | Rice paddy | 田んぼ
+稻田 | Rice paddy | 田んぼ
 比賽視角 | Camera | 視点
 自由 | Free | 自由
 第一人稱 | 1st person | 一人称

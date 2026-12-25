@@ -54,7 +54,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.ml *{animation:none!important}}
 `;
 
-const MAP_NAME = { arena: '體育館', beach: '沙灘', snow: '雪地', paddy: '水田', gym: '' }, FUN_NAME = { none: '一般模式', dark: '關燈', cloth: '黑布', items: '道具' };
+const MAP_NAME = { arena: '體育館', beach: '沙灘', snow: '雪地', paddy: '稻田', gym: '' }, FUN_NAME = { none: '一般模式', dark: '關燈', cloth: '黑布', items: '道具' };
 // 這場在哪裡打：進場前就算得出來。積分賽用房號抽，算法要跟 src/gym/game/03-z-map-scene.js 的 mapRoomPick／mapPicked 一模一樣（tests/verify-loading-gl.cjs 會比對）
 const MAP_POOL = ['', 'beach', 'snow'];
 export function loadingMap(q) {

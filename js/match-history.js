@@ -7,7 +7,7 @@ import { decodeBoard } from './match-board.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const FUN = { dark: '關燈', cloth: '黑布', items: '道具' };
-const MAP = { beach: '沙灘', snow: '雪地', paddy: '水田' };   // 沒寫或其他＝室內
+const MAP = { beach: '沙灘', snow: '雪地', paddy: '稻田' };   // 沒寫或其他＝室內
 const fmtDay = (t) => { try { return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)); } catch { return ''; } };
 const TEAM = ['橘隊', '白隊'];
 
