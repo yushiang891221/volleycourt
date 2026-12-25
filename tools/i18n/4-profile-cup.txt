@@ -466,6 +466,8 @@ Lv{n} 以上 | Lv{0}+ | Lv{0}以上
 你是替補 | You are a sub | あなたは控え
 盃賽直播 | Cup live | 大会ライブ
 關掉 | Close | 閉じる
+{n} 場同時開打 | {0} matches on now | {0}試合が同時進行中
+選一場看 | Pick a match | 試合を選ぶ
 觀賽 | Watch | 観戦
 沒有隊伍 | No teams | チームなし
 空位 | Open | 空き
@@ -594,6 +596,7 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 再按一次：缺人電腦補，開打 | Press again: fill with AI and start | もう一度押すとAIで補って開始
 不夠的隊棄權 | Short teams forfeit | 足りないチームは棄権
 再按一次：不夠的隊棄權，開打 | Press again: short teams forfeit, start | もう一度押すと足りないチームは棄権で開始
+再按一次：報到延長 10 分鐘 | Press again: extend check-in by 10 min | もう一度押すと受付を10分延長
 報到延長 10 分鐘 | 10 more minutes to check in | チェックインを10分延長
 抽好籤了 | Draw done | 抽選しました
 {}還沒有人進場 | No one from {0} is here | {0} がまだ来ていません

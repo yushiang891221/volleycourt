@@ -130,8 +130,11 @@ function rpLand(A) {
       const L = { t0: tl, t1: 0, back: false, arcs: [] }; let e = k, u = v * RP_REST;
       for (let t = tl; L.arcs.length < 40;) { if (u < still) { L.arcs.push({ t, v: 0 }); break; } L.arcs.push({ t, v: u }); t += (2 * u) / g; u *= RP_REST; }
       const hit = T.st.find((s) => s.h > tl + 0.03);
+      L.vx = (b.x - T[n].x) / D; L.vz = (b.z - T[n].z) / D;
+      for (let n = k; n < T.length && T[n].t < tl + 0.8; n++) { const q = T[n], s = (q.t - tl) * 0.85; if (q.cut && q.t > tl && q.t - T[n - 1].t < 0.3 && q.y < rpArc(L, q.t, g) + 0.3 && Math.hypot(q.x - x - L.vx * s, q.z - z - L.vz * s) < 1.2) q.cut = false; }   // 停在落點等裁判、再一格往前跳：是同一顆球，不是換位置
       while (e + 1 < T.length) { const n = T[e + 1]; if (n.cut || n.held || (hit && n.t >= hit.h) || n.y > rpArc(L, n.t, g) + 0.5) { L.back = !n.cut && !n.held; break; } e++; }
       L.t1 = T[e].t; T.lands.push(L); T.g = g; if (!L.back) for (let n = k; n <= e; n++) if (T[n].t >= tl) T[n].y = rpArc(L, T[n].t, g);
+      rpRoll(T, L, k, e, x, z);
       for (const q of L.arcs) if (q.t > tl && q.t < L.t1 && q.v > 0.8) { const j = rpTrackIdx(T, q.t), p = rpCurve(T, j, (q.t - T[j].t) / (T[j + 1].t - T[j].t), new THREE.Vector3()); B.push({ t: q.t, x: p.x, z: p.z, id, vy: q.v }); }
       i = Math.max(i, e - 1);
     }
@@ -139,6 +142,16 @@ function rpLand(A) {
   const near = (b) => (A.tracks.get(b.id).lands || []).some((L) => b.t > L.t0 - 0.1 && b.t < L.t1 + 0.05) || B.some((q) => q.id === b.id && Math.abs(q.t - b.t) < 0.1);
   A.bounces = A.bounces.filter((b) => !near(b)).concat(B).sort((p, q) => p.t - q.t);
   return A;
+}
+// 落地後的左右前後（12-26 使用者「球落地之後不規則亂彈」）：連線時球先到地板、等裁判說落地了才往前跳，錄下來是一段停、一段跳。
+//   照 engine/ball.js 走：每彈一次剩 88%、貼地滾每秒慢下來 1.2 倍；錄到的跟得上就用算的，之後撞到網子、牆、被踢到（差很遠、不再跟上）才照錄到的
+function rpRoll(T, L, k, e, x, z) {
+  const go = (t) => { let s = 0, u = 1; for (let i = 0; i < L.arcs.length; i++) { const q = L.arcs[i], h = Math.min(t, L.arcs[i + 1] ? L.arcs[i + 1].t : Infinity) - q.t; if (h <= 0) break; u *= 0.88; s += q.v ? u * h : (u * (1 - Math.exp(-1.2 * VB.ts * h))) / (1.2 * VB.ts); } return s; };
+  const sp = Math.hypot(L.vx, L.vz), off = (n) => { const s = go(T[n].t); return [T[n].x - x - L.vx * s, T[n].z - z - L.vz * s, s]; };
+  let m = -1; for (let n = e; n >= k; n--) { if (T[n].t <= L.t0) break; const q = off(n); if (Math.hypot(q[0], q[1]) < 0.25 + 0.045 * sp * q[2]) { m = n; break; } }
+  if (m < 0) return;
+  const E = off(m), d = T[m].t - L.t0;
+  for (let n = k; n <= m; n++) { if (T[n].t <= L.t0) continue; const s = go(T[n].t), w = (T[n].t - L.t0) / d; T[n].x = x + L.vx * s + E[0] * w; T[n].z = z + L.vz * s + E[1] * w; }
 }
 function rpArc(L, t, g) { let q = L.arcs[0]; for (const n of L.arcs) { if (n.t > t) break; q = n; } const s = t - q.t; return BALL_R + (q.v ? Math.max(0, q.v * s - (g / 2) * s * s) : 0); }
 // 回放中把現場的東西藏好：每一格都做，播到一半才進房間的人、換上來的電腦、新噴的漆也不會跑進畫面和影片（12-25 使用者「有陌生人進來 但他剛沒打 他也會被錄進回放」）
@@ -359,7 +372,7 @@ function rpManAt(F, i, k, p0, q) {
 // 每格跟上幾成（以 60 張為準換算）：畫面張數不同，鏡頭、動作跟的快慢都一樣
 function rpK(k) { return 1 - Math.pow(1 - k, (RP.dt || 1 / 60) * 60); }
 function updateReplay(dt) {
-  const A = RP.A; RP.dt = dt;
+  const A = RP.A; RP.dt = dt; RP.povAv = null;
   if (RP.hl) hlPace();
   if (!RP.on) return;
   rpHideLive();
@@ -372,7 +385,7 @@ function updateReplay(dt) {
   for (const p0 of f0.p) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
     let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1, p0[11] || null); RP.g.add(av.g); RP.actors.set(id, av); }
-    seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovCam） */
+    seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovAfter） */
     const M = rpManAt(RF, fi, k, p0, q), X = M[0], Z = M[1], sp = M[4];
     av.g.position.set(X, 0, Z); av.g.rotation.y = M[3] + Math.PI; av.body.position.y = M[2];
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
@@ -746,7 +759,7 @@ function hlPace() {
   if (s && RP.t < s.t0) RP.t = s.t0;   // 兩段中間那一格：直接跳到下一段開頭（不然人會從上一段的位置滑過來）
   if (s && H.seg !== s) { H.seg = s; H.pov = 0; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
   // 12-16 第一人稱（12-23 起只有下載的精華）：主鏡頭播到這一球最後（球落地）→ 倒回擊球前 0.7 秒，從得分者眼睛看出去，播到擊球後 0.55 秒再接下一球（或收掉）
-  if (s && !s.pick && s.plan && s.hit != null && !s.povDone && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
+  if (s && !s.pick && s.plan && s.hit != null && !s.povDone && hlPovOk(s) && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
   if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { HL.why = 'end'; hlLeave(); return; } RP.t = back; }
   if (s && s.early) { RP.speed = s.hit != null && RP.t > s.hit - 0.1 && RP.t < s.hit + 0.25 ? 0.5 : 1; return; }   // 前面的操作：慢動作短一點
   RP.speed = s && s.hit != null && RP.t > s.hit - 0.15 && RP.t < s.hit + 0.3 ? 0.4 : 1;
@@ -881,8 +894,11 @@ function hlPlan(s) {
 //   第一人稱：照 hlPovCam 的看法，算擊球前 0.6 秒～後 0.35 秒看得到球的比例（最多 6 分），中間被別人擋住扣分；
 //     攔網從眼睛看出去最過癮（加分），扣球拉弓時自己的手臂和肩膀就在臉前面、擋掉畫面中間一大塊（12-24 實拍；眼睛往前移 10～18 cm 反而跑進手臂裡）→ 扣很多分，場邊真的拍不好才用，撲救（眼睛貼著地板、一片天花板）、發球（球一直往遠處飛）扣分
 //   第三人稱：最好的那個機位幾分（hlPlan，拍得到正面、沒被擋、不隔網）。兩邊比高低
-const HL_POV = { spike: -3.5, hit: -3.5, tip: -3.5, block: 1.5, touch: -3, dig: 0, dive: -4, serve: -2.5 };   // touch＝攔到但球往身後飛、繼續打：轉頭看球時整個畫面都是自己的手臂
+//   12-26 每種動作都實拍看過：只有攔網、接球用第一人稱。發球、扣球、吊球（揮手時視角甩一大圈、球不在畫面裡）、撲救（貼著地板看不到球）、舉球（自己的手擋住球）一律第三人稱；沒寫在下面的就是第三人稱
+const HL_POV = { block: 1.5, touch: -3, dig: 0 };   // touch＝攔到但球往身後飛、繼續打：轉頭看球時整個畫面都是自己的手臂
+function hlPovOk(s) { return s.kind in HL_POV && ![-0.25, -0.1, 0, 0.1, 0.25].some((d) => { const [f] = rpFrameAt(s.hit + d), r = f && f.p.find((q) => q[0] === s.by); return r && r[5] >= 10 && r[5] <= 12; }); }   // 撲著接起來的也算撲救
 function hlPovSc(s) {
+  if (!hlPovOk(s)) return -99;
   let n = 0, ok = 0, cover = 0;
   for (let t = Math.max(s.t0, s.hit - 0.6); t <= Math.min(s.t1, s.hit + 0.35); t += 0.08) {
     const [f] = rpFrameAt(t), row = f.p.find((r) => r[0] === s.by); if (!row) continue;
@@ -901,20 +917,47 @@ function hlPickView(s, av) { s.povSc = av.real && av.real.B ? hlPovSc(s) : -99; 
 function hlNearBall(p) { let m = null, md = Infinity; for (const q of RP.ballsM.values()) if (q.visible) { const d = p ? q.position.distanceTo(p) : 0; if (d < md) { md = d; m = q; } } return m; }
 // 第一人稱看哪裡：球的方向和前方場地的方向各一半。12-23 以前直接拿兩個點的中間，球在手邊（近）時幾乎只看前方場地，頭上的球不在畫面裡 → 改用方向算
 function hlPovLook(eye, ball, ahead) { const a = ball.clone().sub(eye).normalize(), b = ahead.clone().sub(eye).normalize(); const d = a.multiplyScalar(0.55).addScaledVector(b, 0.45).normalize(), h = Math.hypot(d.x, d.z) || 1e-3; d.y = Math.min(d.y, h * 0.45); return eye.clone().addScaledVector(d.normalize(), 6); }   // 最多抬頭 24 度：不然球在正上方時整個畫面都是天花板
+/* 12-26 使用者「第一人稱發球的時候就看到破圖了」（精華；手機、觀眾席）。本機把同一段真的打、再播一次：比賽中乾淨，精華裡整片是自己的脖子切口、領口、背 →
+     以前這裡只把頭縮掉，而且用的是上一格的脖子位置（人物的手腳在這之後才擺），揮臂、起跳時身體就跑到鏡頭前面。
+   → 這裡只選人；等這一格的手腳擺好（07-net.js realSync），hlPovAfter 再把鏡頭放到眼睛，照比賽中的第一人稱處理：貼著鏡頭的袖子不畫、切口補色、手臂太近往外轉開（11-z-fp-body.js） */
 function hlPovCam(s, av) {
-  const P = s.plan, nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head);   /* 12-18 使用者「精華回放看第一人稱那一段沒有看到手」：以前整個人藏起來（手也不見）→ 跟比賽第一人稱一樣只把脖子連頭縮到看不見，手、身體照畫 */
-  if (nk) nk.scale.setScalar(0.001); else av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
-  /* 12-22 使用者「第一人稱那段都會穿模 基本上都在看人的身體裡面 要把視角拉到正常的第一人稱視角」：以前眼睛＝腳下往上 1.62 m、往擊球那一刻的方向 0.15 m，
-     人一彎腰（接球、撲救）、往前傾（扣球）或轉身，身體就跑到鏡頭前面 → 改成跟著脖子骨頭（頭縮掉之前的位置）：脖子往上 11 cm、往身體現在面向的方向 10 cm＝眼睛 */
-  const yaw = av.g.rotation.y, face = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), neckB = av.real && av.real.B && av.real.B.neck_01;
-  const eye = neckB ? neckB.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.11, 0)).addScaledVector(face, 0.1) : av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
-  const ahead = eye.clone().addScaledVector(neckB ? face : P.fwd, 7).setY(0.6), tgt = m ? hlPovLook(eye, m.position, ahead) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
-  if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, rpK(0.3));
-  camera.position.copy(eye); camera.lookAt(RP.hlLook); camera.fov = 78; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
+  if (!(av.real && av.real.B && av.real.B.head)) av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
+  else { RP.povAv = av; fpcSwap(av, true); }
+  const yaw = av.g.rotation.y, eye = av.g.position.clone().setY(1.62 + av.body.position.y);
+  camera.position.copy(eye); camera.lookAt(eye.x + Math.sin(yaw), eye.y, eye.z + Math.cos(yaw)); camera.fov = HL_PV.fov; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
+  if (RP.followJump || RP.povWas !== av) { HL_PV.fresh = true; RP.followJump = false; } RP.povWas = av; RP.hlLook = null;
 }
+const HL_PV = { fov: 88, fresh: true, o: new THREE.Vector3(), e: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, pit: 0, bk: 0, net: 0.3 };   // net：鏡頭離網子至少幾公尺（攔網探過去時鏡頭不會穿過網子上緣）
+function hlPovAfter(av) {   // 每個人每格都會來：不是第一人稱那個人就只確認材質換回來了
+  if (av !== RP.povAv) { if (av.real && av.real.fpcOn) fpcSwap(av, false); return; }
+  const s = hlSeg(), B = av.real && av.real.B; if (!s || !B || !B.head) return;
+  const P = HL_PV, dt = RP.dt || 1 / 60, by = av.g.rotation.y, fx = Math.sin(by), fz = Math.cos(by), G = av.g.position, gy = av.body.position.y;
+  // 眼睛：跟比賽中同一個位置（頭的關節往頭頂 7.5 cm、往臉 8.5 cm）
+  const E = P.e.setFromMatrixPosition(B.head.matrixWorld); E.addScaledVector(P.v.setFromMatrixColumn(B.head.matrixWorld, 1).normalize(), 0.075).addScaledVector(P.v.setFromMatrixColumn(B.head.matrixWorld, 2).normalize(), 0.085);
+  // 看哪裡：球和前方場地各一半（hlPovLook）。左右最多離身體正面 50 度、往下最多 40 度：球到背後、腳邊時不會轉過去看自己的身體；左右、上下各自慢慢轉（以前拉的是空中一個點，會從自己身上掃過去）
+  const m = hlNearBall(E), D = P.v.set(E.x + fx * 7, 0.6, E.z + fz * 7), L = m ? hlPovLook(E, m.position, D) : D.clone(); L.sub(E);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hz = Math.hypot(L.x, L.z), wy = by + clamp(hz > 0.3 ? wrap(Math.atan2(L.x, L.z) - by) : 0, -0.87, 0.87), wp = clamp(Math.atan2(L.y, hz), -0.7, 0.45), k = P.fresh ? 1 : rpK(0.16);
+  P.yaw += wrap(wy - P.yaw) * k; P.pit += (wp - P.pit) * k;
+  // 鏡頭：跟著眼睛（小起伏磨平），但一定在眼睛前面或一樣前，往下看時更前面；上下左右最多差幾公分 → 鏡頭不會落在脖子、胸口裡
+  const dn = clamp((-P.pit - 0.15) / 0.85, 0, 1), F = 0.17 * dn, o = P.o, tx = E.x - G.x, ty = E.y - gy, tz = E.z - G.z, q = P.fresh ? 1 : rpK(0.21);
+  o.x += (tx - o.x) * q; o.y += (ty - o.y) * q; o.z += (tz - o.z) * q;
+  { const ah = (tx - o.x) * fx + (tz - o.z) * fz, sd = (tx - o.x) * fz - (tz - o.z) * fx, cs = clamp(sd, -0.12, 0.12); if (ah > -F) { o.x += (ah + F) * fx; o.z += (ah + F) * fz; } if (cs !== sd) { o.x += (sd - cs) * fz; o.z -= (sd - cs) * fx; } if (ty - o.y > 0.05) o.y = ty - 0.05; }
+  const blk = av.poseC === 9 && gy > 0.05, nb = blk || !m ? 0 : 0.2 * clamp((0.9 - m.position.distanceTo(E)) / 0.5, 0, 1); P.bk += ((blk ? FPB_BLK_BACK * (1 - dn) : nb) - P.bk) * (P.fresh ? 1 : rpK(nb > P.bk ? 0.35 : 0.16)); P.fresh = false;   // 攔網：退一點，兩隻手才進得了畫面（比賽中也是）；接球：球到臉前面時往後讓，不然鏡頭會鑽進球裡
+  const C = P.v.set(G.x + o.x - fx * P.bk, gy + o.y, G.z + o.z - fz * P.bk), ct = s.court || VM.c;
+  if (ct && C.y < 2.8) { const [bx] = toLocalOf(ct, G.x, G.z), [lx, lz] = toLocalOf(ct, C.x, C.z), sg = Math.sign(bx) || 1; if (lx * sg < P.net && Math.abs(lz) < 5) { const [wx, wz] = toWorldOf(ct, sg * P.net, lz); C.x = wx; C.z = wz; } }
+  camera.position.copy(C); camera.rotation.set(P.pit, P.yaw + Math.PI, 0, 'YXZ'); camera.updateMatrixWorld(true);
+  (B.neck_01 || B.head).scale.setScalar(0.001); av.g.updateMatrixWorld(true);
+  fpbArmClear(B, camera.position, by - Math.PI, dn);
+  FPC.c.value.copy(camera.position); FPC.r.value = 0; FPC.ra.value = 0; FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;
+}
+function hlSegPlan(s) { if (s.plan === undefined) { try { s.plan = s.by && s.hit != null ? hlPlan(s) : null; } catch (e) { console.error('[得分精華] 挑機位出錯', e); s.plan = null; } } return s.plan; }
 function hlCamera() {
   const s = hlSeg(); if (!s) return;
-  if (s.plan === undefined) { try { s.plan = s.by && s.hit != null ? hlPlan(s) : null; } catch (e) { console.error('[得分精華] 挑機位出錯', e); s.plan = null; } }
+  if (!RP.hl.prep) {   // 第一格（轉場的彩帶蓋著）就把每一段的視角挑好，第一人稱那個人的材質先換上、當場交給背景編譯（下一格 hlPovAfter 就換回來，等 hlWipe 編譯已經太晚）。第一次準備和第一次畫共要 0.2～0.35 秒，都落在彩帶蓋著時；播到一半切第一人稱最久一格 20 毫秒（12-26 觀眾席量的）
+    RP.hl.prep = true;
+    for (const q of RP.hl.segs) { const a = q.by && RP.actors.get(q.by); if (!q.pick || q.view || !a || !a.real || !a.real.B || !hlSegPlan(q)) continue; q.view = hlPickView(q, a); if (q.view === 'pov') { fpcSwap(a, true); realPrep(a.real.root.parent).catch(() => {}); } }
+  }
+  hlSegPlan(s);
   const av = s.by ? RP.actors.get(s.by) : null;
   if (!s.plan || !av) { hlCamera0(); return; }
   if (RP.hl.pov) { hlPovCam(s, av); return; }

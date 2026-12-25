@@ -20,6 +20,7 @@ import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from '.
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
+import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;

@@ -16,7 +16,7 @@ function source(name) {
     const ctx = { THREE, Math, Map, Set, Array, Number, Object, console, performance, clamp, VB: { ts: TS }, BALL_R: R, BALL_OPEN: { sand: false }, state: { items: [] }, CAT: {}, rkCourts: () => [], ...more };
     vm.createContext(ctx);
     vm.runInContext('const _rpA = new THREE.Vector3(), _rpB = new THREE.Vector3(), _rpM1 = new THREE.Vector3(), _rpM2 = new THREE.Vector3(), RP_REST = ' + gym.match(/const RP_REST = ([\d.]+)/)[1] + ';\n'
-      + ['recAnalyze', 'rpLand', 'rpArc', 'rpTan', 'rpCurve', 'rpTrackIdx'].map(source).join('\n') + '\nObject.assign(globalThis, { recAnalyze, rpLand, rpCurve, rpTrackIdx });', ctx);
+      + ['recAnalyze', 'rpLand', 'rpRoll', 'rpArc', 'rpTan', 'rpCurve', 'rpTrackIdx'].map(source).join('\n') + '\nObject.assign(globalThis, { recAnalyze, rpLand, rpCurve, rpTrackIdx });', ctx);
     return ctx;
   };
   // ---- 3 落地：真的物理飛一球 → 照錄影每 1/30 秒記一格（起點錯開）→ 回放的球路跟真的比
