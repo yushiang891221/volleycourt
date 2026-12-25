@@ -119,9 +119,10 @@ const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
 //   現在：每個檢查自己一個行程群組，超時整組砍（連 Chrome）、標失敗並寫出名字；檢查結束後也清掉它留下的 Chrome；
-//   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
-const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
-// 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
+//   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml「跑檢查」那步的 timeout-minutes 要比這個大）。
+//   12-26 以前只在換下一支時才看整輪時間，快到 16 分鐘才開始的那支還能再跑 4～6 分鐘，會被 GitHub 先砍掉、看不到名字 → 每支的上限不超過整輪剩下的時間。
+const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
+// 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限；CI_TOTAL_MS 改整輪上限
 // 12-23 GitHub 分幾台同時跑：CI_SHARD=1/6 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
 //   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 照 cac8ff4 那輪實測；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
@@ -160,8 +161,8 @@ for (const name of RUN) {
   if (Date.now() - t0 > TOTAL_MS) { bad++; rows.push([name, '沒跑（整輪超時）', 0]); console.log(`::error title=${name}::整輪超過 ${dur(TOTAL_MS)}，這個沒跑`); continue; }
   const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);
   if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
-  const limit = SLOW[name] || DEF_MS, r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0 && !/\[比賽\] 小錯略過/.test(r.out);   // 12-26 伺服器裁判略過的小錯（server/match/host.mjs softFail）也算沒過，不能被保護蓋掉
-  rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完` : '失敗', sec]);
+  const left = Math.max(1000, Math.ceil((TOTAL_MS - (Date.now() - t0)) / 1000) * 1000), own = SLOW[name] || DEF_MS, limit = Math.min(own, left), late = left < own ? `（整輪 ${dur(TOTAL_MS)}到了，這支只分到這麼久）` : '', r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0 && !/\[比賽\] 小錯略過/.test(r.out);   // 12-26 伺服器裁判略過的小錯（server/match/host.mjs softFail）也算沒過，不能被保護蓋掉
+  rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完${late}` : '失敗', sec]);
   if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); for (const l of r.out.split('\n').filter((x) => x.startsWith('NOTE ')).slice(0, 2)) console.log(`::notice title=${name}::${l.slice(5, 400).trim()}`); continue; }
   bad++;
   const out = r.out.split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
@@ -169,7 +170,7 @@ for (const name of RUN) {
   // 錯誤標示多帶幾行（Node 的「哪一句判斷」在錯誤第二行以後；GitHub 不登入只看得到這個標示）
   const ei = Math.max(0, out.findIndex((l) => /FAIL|Error|錯誤/.test(l)));
   let eTxt = out.slice(ei, ei + 20).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 1800) || out.at(-1) || '';
-  if (r.timedOut) eTxt = `超過 ${dur(limit)}沒跑完，已整組砍掉（連它開的瀏覽器）。最後輸出：\n` + out.slice(-6).join('\n').slice(0, 700);
+  if (r.timedOut) eTxt = `超過 ${dur(limit)}沒跑完${late}，已整組砍掉（連它開的瀏覽器）。最後輸出：\n` + out.slice(-6).join('\n').slice(0, 700);
   console.log(`::error title=${name}::${eTxt.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);
