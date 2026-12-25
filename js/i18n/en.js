@@ -2594,6 +2594,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "選手等候室":"Waiting room",
 "等候室":"Waiting room",
 "觀眾席":"Stands",
+"自動導播":"Auto camera",
 "直播中":"LIVE",
 "{} {} 對 {}・進觀眾席":"{0*} {1} vs {2} · Watch",
 "進入比賽":"Enter match",
