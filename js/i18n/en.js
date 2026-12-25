@@ -2612,6 +2612,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "你是替補":"You are a sub",
 "盃賽直播":"Cup live",
 "關掉":"Close",
+"{n} 場同時開打":"{0} matches on now",
+"選一場看":"Pick a match",
 "觀賽":"Watch",
 "沒有隊伍":"No teams",
 "空位":"Open",

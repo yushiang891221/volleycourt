@@ -465,6 +465,8 @@ Lv{n} 以上 | Lv{0}+ | Lv{0}以上
 你是替補 | You are a sub | あなたは控え
 盃賽直播 | Cup live | 大会ライブ
 關掉 | Close | 閉じる
+{n} 場同時開打 | {0} matches on now | {0}試合が同時進行中
+選一場看 | Pick a match | 試合を選ぶ
 觀賽 | Watch | 観戦
 沒有隊伍 | No teams | チームなし
 空位 | Open | 空き

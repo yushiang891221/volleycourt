@@ -755,7 +755,7 @@ function waitSend(on) { window.__cupWait = !!(on && wait);   /* 12-23 在等候�
 function enterWait(role) {
   if (!cur) return;
   if (wait && wait.id !== cur.id) waitSend(false);
-  if (!wait || wait.id !== cur.id) talk = [];
+  if (!wait || wait.id !== cur.id) { talk = []; lives.clear(); }
   wait = { id: cur.id, role }; waitInfo = { ready: [], watch: 0 }; going = false; waitPoll = waitEnter = 0; view = 'wait'; msg = '';
   waitSend(true); drawDlg();
   clearInterval(waitTick); waitTick = setInterval(waitClock, 1000);
@@ -812,26 +812,46 @@ function waitHtml(c) {
       + `<ol data-pg="wr${tm}">${names.map((x, k) => { const on = ready.has(x.name) || x.fake; return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${rr[k] === 'sub' ? '<small class="sub">替補</small>' : ''}${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
   };
   // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
-  const liveList = !P && br ? allMatches(br).filter((x) => x.m.st === 'play' && x.m.room) : [];
+  const liveList = P ? [] : liveGames(c), on = c.status === 'playing' || liveList.length > 0;   // on：台北說開打了、這頁還沒讀到新的賽程表也算
   const hd = FX.held(br, n) && !liveList.length && !(P && myPlaying(c)), ask = asking(c, n);
-  const label = hd ? '賽程暫停' : ask ? '報到人數不夠' : more ? (P ? '距離你的下一場' : '距離下一場') : c.status === 'playing' ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
-  const sub = hd ? (FX.holdText(br, n).replace(/^賽程暫停・?/, '') || '等主辦繼續') : ask ? '等主辦決定' : c.status === 'playing' ? (P ? (myPlaying(c) ? (myBench(c) ? '你是替補：按下面的鍵進觀眾席看隊友打' : '你這場開打了，馬上帶你進場') : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
+  const label = hd ? '賽程暫停' : ask ? '報到人數不夠' : more ? (P ? '距離你的下一場' : '距離下一場') : on ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
+  const sub = hd ? (FX.holdText(br, n).replace(/^賽程暫停・?/, '') || '等主辦繼續') : ask ? '等主辦決定' : on ? (P ? (myPlaying(c) ? (myBench(c) ? '你是替補：按下面的鍵進觀眾席看隊友打' : '你這場開打了，馬上帶你進場') : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
   const mx = br && pair ? (P && c.me ? nextOf(br, c.me.team) : allMatches(br).find((x) => x.m.a === pair[0] && x.m.b === pair[1])) : null;
   const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${mx ? `<small>${matchLabel(br, mx.r, mx.i)}</small>` : ''}</div>${col(pair[1])}</div>`
     : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '等上一輪'} 對 ${m.b >= 0 ? TN(c, m.b) : '等上一輪'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
   const need = todo(c) === 'ask' && c.status === 'playing' ? askGame.get(c.id) : '';   // 比賽房等不到人、等我決定：回去看過又進等候室，這裡留一顆鈕
   return `<div class="wr${P ? ' p' : ' w'}">
     <div class="wr-top"><div class="wr-l"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
-    <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${hd || ask ? 0 : tgt}"><small>${label}</small><b>${hd ? '暫停中' : ask ? '等待中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
+    <div class="wr-clock${left <= 0 && !on ? ' go' : ''}" data-at="${hd || ask ? 0 : tgt}"><small>${label}</small><b>${hd ? '暫停中' : ask ? '等待中' : more ? clockText(left) : on ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
     <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : P && canBoard(c) ? '<button type="button" class="b2" data-op="board">戰術板</button>' : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>
     ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
     ${ask && (msg || askButtons(c).length) ? `<div class="wr-ask">${msg ? `<p class="cup-msg${msg === good ? ' ok' : ''}" role="status">${esc(msg)}</p>` : ''}${askButtons(c).map(([op, txt, k]) => `<button type="button" class="b${k}" data-op="${op}"${busy ? ' disabled' : ''}>${txt}</button>`).join('')}</div>` : ''}
     ${need ? '<div class="wr-ask"><button type="button" class="b1" data-op="ask-go">有一場等你決定</button></div>' : ''}
-    <div class="wr-body">${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : vs}
+    <div class="wr-body">${liveList.length ? `<div class="wr-live">${liveList.map((x) => `<button type="button" class="b1" data-go-watch="${esc(x.room)}">${br ? matchLabel(br, x.r, x.i) : esc(x.round)}　${TN(c, x.a)} 對 ${TN(c, x.b)}・進觀眾席</button>`).join('')}</div>` : vs}
     ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}</div></div>`;
 }
 // 觀眾進場：比賽頁網址帶 watch=1（js 端 07-net.js 照觀眾進房、坐觀眾席）
 function goWatch(room) { if (wait) watchRoom(wait.id, room); }
+// 12-26 使用者「要」（同時打兩場時讓觀眾自己選看哪一場）：以前第一個房號一到就帶進去，另一場看不到
+//   → 收到開打等幾秒湊齊：只有一場照舊帶進去，兩場以上留在觀眾席列出來讓他點
+const lives = new Map(); let liveTimer = 0;   // 台北說開打的：'r:i' → { room, r, i, a, b, round, at }（賽程表還沒讀到也列得出來）
+function liveGames(c) {
+  const br = c.bracket?.rounds ? c.bracket : null, out = new Map();
+  if (br) for (const { m, r, i } of allMatches(br)) if (m.st === 'play' && m.room) out.set(`${r}:${i}`, { room: m.room, r, i, a: m.a, b: m.b });
+  if (wait?.id === c.id) for (const [k, x] of lives) if (!(br && allMatches(br).some((y) => y.r === x.r && y.i === x.i && y.m.st === 'done')) && (!out.has(k) || Date.now() - x.at < 20e3)) out.set(k, x);   // 剛收到的比賽程表新（重打會換房間）
+  return [...out.values()];
+}
+function gotLive(m) {
+  const room = String(m.room || ''), [a, b] = Array.isArray(m.teams) ? m.teams : []; if (!/^[A-Za-z0-9]{3,64}$/.test(room)) return;
+  lives.set(`${m.r}:${m.i}`, { room, r: m.r, i: m.i, a, b, round: String(m.round || '').slice(0, 24), at: Date.now() });
+  if (!liveTimer) liveTimer = setTimeout(liveGo, 3000 + Math.random() * 1500);   // 加亂數：大家不要同一秒一起讀
+}
+async function liveGo() {
+  const seat = () => wait?.role === 'w' && view === 'wait' && dlg?.open && cur?.id === wait.id; liveTimer = 0; if (!seat()) return;
+  if (liveGames(cur).length > 1) await loadCur();   // 兩場以上才讀一次賽程表：前一場可能剛打完
+  if (!seat()) return;
+  const g = liveGames(cur); if (g.length === 1) goWatch(g[0].room); else drawDlg();
+}
 function watchRoom(id, room) {
   if (going || !(id > 0) || !/^[A-Za-z0-9]{3,64}$/.test(room || '')) return;
   going = true;
@@ -865,17 +885,25 @@ function mountChat(box, f) {
 function onAir(m) {
   const id = m.cup?.id | 0, room = String(m.room || ''); if (!id || !/^[A-Za-z0-9]{3,64}$/.test(room)) return;
   if (wait && wait.id === id && wait.role === 'w') return;   // 觀眾席的人會自己被帶進場
-  document.getElementById('cup-onair')?.remove();
+  const old = document.getElementById('cup-onair'), rooms = new Set(m.e !== 'bench' && old?.dataset.air === String(id) ? old.dataset.rooms.split(' ') : []).add(room), many = m.e !== 'bench' && rooms.size > 1;   // 12-26 同一場盃賽兩場一起開打：合成一條，按了到觀眾席自己選
+  old?.remove();
   if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS + FIT_CSS; document.head.append(st); }
   const el = document.createElement('div'); el.id = 'cup-onair'; el.setAttribute('role', 'status');
   const tn = Array.isArray(m.tn) ? m.tn : [], nm = (t, k) => (typeof tn[k] === 'string' && tn[k].trim() ? esc(tn[k].trim().slice(0, 12)) : `${L(t)} 隊`);   // 12-22 球隊賽寫隊名
   const team = (t, k) => (Number.isInteger(t) && t >= 0 && t < 16 ? `<i style="--tc:${tc(t)}"></i>${nm(t, k)}` : '?');
-  el.innerHTML = `<span class="oa-tag"><i></i>${m.e === 'bench' ? '你是替補' : '盃賽直播'}</span><span class="oa-txt"><b>${esc(String(m.cup?.name || '盃賽').slice(0, 20))}</b><small>${esc(String(m.round || '').slice(0, 16))}</small>${team(m.a, 0)}<em>對</em>${team(m.b, 1)}</span>`
-    + '<button type="button" class="oa-go">觀賽</button><button type="button" class="oa-x" aria-label="關掉">✕</button>';
-  el.querySelector('.oa-go').onclick = () => { el.remove(); watchRoom(id, room); };
+  el.innerHTML = `<span class="oa-tag"><i></i>${m.e === 'bench' ? '你是替補' : '盃賽直播'}</span><span class="oa-txt"><b>${esc(String(m.cup?.name || '盃賽').slice(0, 20))}</b>${many ? `${rooms.size} 場同時開打` : `<small>${esc(String(m.round || '').slice(0, 16))}</small>${team(m.a, 0)}<em>對</em>${team(m.b, 1)}`}</span>`
+    + `<button type="button" class="oa-go">${many ? '選一場看' : '觀賽'}</button>` + '<button type="button" class="oa-x" aria-label="關掉">✕</button>';
+  if (m.e !== 'bench') { el.dataset.air = id; el.dataset.rooms = [...rooms].join(' '); }
+  el.querySelector('.oa-go').onclick = () => { el.remove(); if (many) pickSeat(id); else watchRoom(id, room); };
   el.querySelector('.oa-x').onclick = () => el.remove();
   document.documentElement.append(el);   // 掛在 html：大廳 body 有 zoom
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 30e3);
+}
+// 橫幅「選一場看」：打開這場盃賽的觀眾席，列出正在打的每一場
+async function pickSeat(id) {
+  if (!cups.some((x) => x.id === id)) await load(true);
+  await openCup(id); if (cur?.id !== id) return;
+  enterWait('w'); setTimeout(() => { if (view === 'wait' && cur?.id === id && !liveGames(cur).length) loadCur(); }, 4000);   // 剛開打那幾秒賽程表可能還沒存好：再讀一次
 }
 // 12-24 休息或改天之後，自己隊下一場快開打：開打前 30、5 分鐘橫幅提醒
 function soonBar(m) {
@@ -1299,7 +1327,7 @@ addEventListener('vb-cup', (e) => {
   if (!CUP_OPEN) return;
   const m = e.detail || {}, id = m.cup?.id;
   if (m.e === 'wait') { if (wait && wait.id === id) { waitInfo = { ready: Array.isArray(m.ready) ? m.ready : [], watch: m.watch | 0 }; if (view === 'wait') drawDlg(); } return; }   // 12-18 等候室：誰就位、幾位觀眾
-  if (m.e === 'live') { if (wait && wait.id === id && wait.role === 'w' && view === 'wait' && dlg?.open) goWatch(m.room); return; }   // 12-18 開打：觀眾席的人帶進場
+  if (m.e === 'live') { if (wait && wait.id === id && wait.role === 'w' && view === 'wait' && dlg?.open) gotLive(m); return; }   // 12-18 開打：觀眾席的人帶進場（兩場以上自己選）
   if (m.e === 'chat') {   // 12-21 等候室隊內聊天（同一則不重複）
     if (!wait || wait.id !== id || !Array.isArray(m.list)) return;
     for (const x of m.list.slice(-20)) { const line = { name: String(x?.name || '球友').slice(0, 20), text: String(x?.text || '').slice(0, 80), at: +x?.at || 0, me: x?.me ? 1 : 0 }; if (line.text && !talk.some((y) => y.at === line.at && y.name === line.name && y.text === line.text)) talk.push(line); }
