@@ -56,8 +56,9 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     };
     // 畫面上的每顆按鈕、每個字都在框裡、沒有整頁捲動；隊友名字太長才能用省略號
     const cut = () => ev(`const D=document.getElementById('cup-room'),R=D.getBoundingClientRect(),bad=[],k=q('.k-b');if(k.scrollHeight>k.clientHeight+1)bad.push('要捲');if(R.bottom>innerHeight+1||R.right>innerWidth+1)bad.push('整個框超出');
-      for(const e of D.querySelectorAll('button,li,small,span,p,input,b,em')){const r=e.getBoundingClientRect(),n=(e.className||e.tagName)+' '+(e.textContent||'').trim().slice(0,12);if(!r.width||e.closest('ol'))continue;if(r.left<R.left-12||r.right>R.right+12||r.bottom>R.bottom+1)bad.push('超出 '+n);if(e.dataset.raw===undefined&&e.clientWidth&&e.scrollWidth>e.clientWidth+1)bad.push('切到 '+n);}
+      for(const e of D.querySelectorAll('button,li,small,span,p,input,b,em')){const r=e.getBoundingClientRect(),n=(e.className||e.tagName)+' '+(e.textContent||'').trim().slice(0,12);if(!r.width||e.closest('ol'))continue;if(r.left<R.left-12||r.right>R.right+12||r.bottom>R.bottom+1)bad.push('超出 '+n);if(e.dataset.raw===undefined&&!e.matches('.cr-p')&&e.clientWidth&&e.scrollWidth>e.clientWidth+1)bad.push('切到 '+n);}
       const c=q('.cr-court').getBoundingClientRect(),o=q('.cr-chat ol').getBoundingClientRect(),d=q('.cr-side').getBoundingClientRect();if(Math.abs(c.width-c.height)>2)bad.push('球場不是正方形');if(o.height<30)bad.push('聊天太矮 '+o.height);if(c.right>d.left+1)bad.push('球場蓋到右邊');
+      const T=[...D.querySelectorAll('.cr-p')].map((e)=>e.getBoundingClientRect());if(T.some((a,i)=>T.some((b,j)=>j>i&&Math.hypot(a.x-b.x,a.y-b.y)<a.width)))bad.push('球員疊在一起');for(const e of D.querySelectorAll('.cr-p,.cr-p span')){const r=e.getBoundingClientRect();if(r.left<c.left-1||r.right>c.right+1||r.top<c.top-1||r.bottom>c.bottom+1)bad.push('跑出球場 '+e.textContent);}
       for(const b of D.querySelectorAll('.cr-tools button'))if(b.getBoundingClientRect().height<26)bad.push('工具太小');return bad`);
 
     // 1. 操作（電腦）
@@ -76,7 +77,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     ok('清空要按兩次、球員回原位');
     assert.deepEqual(await ev(`const v=VBCupRoom.voice,o=[v.listening,v.micOn];q('[data-do=mic]').click();o.push(v.listening,v.micOn);q('[data-do=ear]').click();o.push(v.listening,v.micOn);return o`), [false, false, true, true, false, false], '一開始都關；開麥克風會一起開聽；關聽會一起關麥克風');
     await ev(`q('[data-do=ear]').click();return 1`); assert.match(await ev(`return q('.cr-net-why').textContent`), /不能直接連/); assert.equal(await ev(`return document.querySelectorAll('#cup-room .cr-team em.talk').length`), 1);
-    assert.deepEqual(await ev(`const f=q('form');f.t.value='  大家加油 ';f.requestSubmit();f.t.value=f.t.value||'   ';const n=S.chat.length;f.requestSubmit();return [S.chat.at(-1).t,S.chat.length-n,q('.cr-chat li:last-child').innerText.includes('大家加油')]`), ['大家加油', 0, true], '空白的不送');
+    assert.deepEqual(await ev(`const f=q('form');f.t.value='  大家加油 ';f.requestSubmit();f.t.value=f.t.value||'   ';const n=S.chat.length;f.requestSubmit();return [S.chat.at(-1).t,S.chat.length-n,[...document.querySelectorAll('#cup-room .cr-chat li.me')].at(-1).innerText.includes('大家加油')&&q('.cr-chat li:last-child').className==='cr-net-why']`), ['大家加油', 0, true], '空白的不送');
     ok('語音開關、連不到的原因、隊伍聊天');
     assert.deepEqual(await ev(`__log.length=0;q('.k-x').click();await tick(80);const a=[...__log];VBCupRoom._fire('hint');const p=document.querySelector('.cr-pill');return [a,!p.querySelector('i').hidden,!!p.querySelector('em svg')]`), [[], true, true], '語音開著關畫面：不斷線；有人在用亮紅點');
     assert.deepEqual(await ev(`document.querySelector('.cr-pill').click();await tick(200);const r=document.querySelector('.cr-pill i').hidden;VBCupRoom.voice.on(false);__log.length=0;q('.k-x').click();await tick(80);const a=[...__log];await VBCupBoard.mine(null);return [r,a,!!document.querySelector('.cr-pill')]`), [true, ['close'], false], '沒有盃賽就沒有按鈕');

@@ -28,8 +28,8 @@ function build() {
       <button type="button" class="cr-t" data-do="undo" aria-label="退一步">${IC.undo}</button><button type="button" class="cr-t" data-do="clear" aria-label="清空">${IC.bin}<b>再按一次</b></button></div>
     <div class="cr-court"><i class="cr-net"></i><i class="cr-3m"></i><canvas></canvas>${HOME.map((_, k) => `<button type="button" class="cr-p" data-k="${k}"><b>${k + 1}</b><span></span></button>`).join('')}</div>
     <div class="cr-side"><div class="cr-v"><button type="button" data-do="ear">${IC.ear}<span></span></button><button type="button" data-do="mic">${IC.mic}<span></span></button></div>
-      <ul class="cr-team"></ul><p class="cr-net-why" role="status" hidden></p>
-      <div class="cr-chat"><ol aria-label="隊伍聊天"></ol><form><input name="t" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="跟隊友說…" aria-label="跟隊友說"><button type="submit" aria-label="送出">${svg('send')}</button></form></div></div></div>`;
+      <ul class="cr-team"></ul>
+      <div class="cr-chat"><ol aria-label="隊伍聊天" aria-live="polite"><li class="cr-net-why" hidden></li></ol><form><input name="t" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="跟隊友說…" aria-label="跟隊友說"><button type="submit" aria-label="送出">${svg('send')}</button></form></div></div></div>`;
   const q = (s) => b.querySelector(s);
   ui = { b, why: q('.cr-why'), box: q('.cr'), court: q('.cr-court'), cv: q('canvas'), toks: [...b.querySelectorAll('.cr-p')], team: q('.cr-team'), ear: q('[data-do=ear]'), mic: q('[data-do=mic]'), undo: q('[data-do=undo]'), clear: q('[data-do=clear]'), nw: q('.cr-net-why'), ol: q('.cr-chat ol'), f: q('form') };
   b.addEventListener('click', click); ui.f.addEventListener('submit', (e) => { e.preventDefault(); const i = ui.f.t, t = i.value.trim(); if (t && net()?.say(t) !== false) i.value = ''; });
@@ -89,7 +89,7 @@ const nameOf = (m) => mask(net().state.team?.find((x) => x.m === m)?.n || '');
 function tokens() {
   const s = net()?.state; if (!s) return;
   ui.court.classList.toggle('bench', !!s.bench);   // 抽籤後是替補：不能選位置，還是可以拖、可以畫
-  ui.toks.forEach((b, k) => { const [x, y] = tok(k), who = s.pos?.[k], mine = !!who && who === s.me, n = b.querySelector('span'); b.style.left = x / 10 + '%'; b.style.top = y / 10 + '%';
+  ui.toks.forEach((b, k) => { const [x, y] = tok(k), who = s.pos?.[k], mine = !!who && who === s.me, n = b.querySelector('span'); b.style.setProperty('left', x / 10 + '%', 'important'); b.style.setProperty('top', y / 10 + '%', 'important');
     b.classList.toggle('me', mine); b.classList.toggle('on', !!who); b.classList.toggle('drag', drag?.k === k && drag.go); if (who) { n.dataset.raw = ''; n.textContent = nameOf(who); } else { delete n.dataset.raw; n.textContent = ROLE[k]; }
     b.setAttribute('aria-pressed', String(mine)); b.setAttribute('aria-disabled', String(!!s.bench)); });
 }
@@ -106,12 +106,12 @@ function team() {
 function voice() {
   const v = net()?.voice; if (!v) return; const L = !!v.listening, M = !!v.micOn, set = (b, on, t) => { b.setAttribute('aria-pressed', String(on)); const x = b.querySelector('span'); if (x.textContent !== t) x.textContent = t; };
   set(ui.ear, L, L ? '語音開' : '語音關'); set(ui.mic, M, M ? '麥克風開' : '麥克風關');
-  const bad = L && (v.peers || []).some((p) => p.st === '連不到'), w = bad ? (v.relay ? '連不到的隊友網路斷了' : '有隊友的網路不能直接連語音') : ''; ui.nw.hidden = !w; if (ui.nw.textContent !== w) ui.nw.textContent = w;
+  const bad = L && (v.peers || []).some((p) => p.st === '連不到'), w = bad ? (v.relay ? '連不到的隊友網路斷了' : '有隊友的網路不能直接連語音') : ''; if (ui.nw.textContent !== w) { ui.nw.textContent = w; ui.nw.hidden = !w; if (w) ui.ol.scrollTop = ui.ol.scrollHeight; }   // 連不到的原因放在聊天最下面，不另外占一行（小螢幕聊天會只剩半行）
   team();
 }
 function chat() {
   const s = net()?.state; if (!s) return; const o = ui.ol, low = o.scrollHeight - o.scrollTop - o.clientHeight < 30;
-  o.replaceChildren(...(s.chat || []).map((c) => { const li = el('li', c.m === s.me ? 'me' : ''), b = el('b', '', mask(c.n)), t = el('span', '', mask(c.t)); b.dataset.raw = t.dataset.raw = ''; li.append(b, t); return li; }));
+  o.replaceChildren(...(s.chat || []).map((c) => { const li = el('li', c.m === s.me ? 'me' : ''), b = el('b', '', mask(c.n)), t = el('span', '', mask(c.t)); b.dataset.raw = t.dataset.raw = ''; li.append(b, t); return li; }), ui.nw);
   if (low || s.chat?.at(-1)?.m === s.me) o.scrollTop = o.scrollHeight;
 }
 function status() {
