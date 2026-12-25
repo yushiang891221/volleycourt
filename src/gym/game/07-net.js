@@ -1395,6 +1395,7 @@ function avReachTo(av, kind, B, w) {
 // 1. 球靠近時手先伸過去（擊球前：自己、別人在等球時就看得到手迎向球）
 function avTouch(av, kind, noBody = false) {
   if (!TCH_CFG[kind] || !av.arms || !av.hands) return;
+  if (kind === 'set' && av._sh) { const w = ailHoldBall(av, av._reachB || (av._reachB = new THREE.Vector3())); if (w != null) { av._reachW = w; if (av._bodyKeep && !noBody) av._bodyT = av._bodyKeep; return; } }   /* 12-25 電腦舉球：球還在手上，手跟著畫面上的球（07-z-ai-look.js） */
   const Rv = BALL_R * BALL_VIS, reach = avShoulders(av);
   let best = null, bd = Infinity;
   for (const m of LIVE_BALLS) {

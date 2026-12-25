@@ -203,8 +203,8 @@ function hsSwap(on) {
   const saved = [];
   HSTOP.list = HSTOP.list.filter((h) => {
     const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
-    const real = h.b.m.position.clone(), e = hsBack(h, now);
-    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
+    if (h.soft) ailHoldT(h); const real = h.b.m.position.clone(), e = hsBack(h, now);
+    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); if (h.soft) h.b.m.position.y -= ailHoldDip(h, now); h.b.m.updateMatrixWorld(); return true;
   });
   HSTOP.saved = saved.length ? saved : null;
 }

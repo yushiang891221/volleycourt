@@ -13106,6 +13106,7 @@ function avReachTo(av, kind, B, w) {
 // 1. 球靠近時手先伸過去（擊球前：自己、別人在等球時就看得到手迎向球）
 function avTouch(av, kind, noBody = false) {
   if (!TCH_CFG[kind] || !av.arms || !av.hands) return;
+  if (kind === 'set' && av._sh) { const w = ailHoldBall(av, av._reachB || (av._reachB = new THREE.Vector3())); if (w != null) { av._reachW = w; if (av._bodyKeep && !noBody) av._bodyT = av._bodyKeep; return; } }   /* 12-25 電腦舉球：球還在手上，手跟著畫面上的球（07-z-ai-look.js） */
   const Rv = BALL_R * BALL_VIS, reach = avShoulders(av);
   let best = null, bd = Infinity;
   for (const m of LIVE_BALLS) {
@@ -14506,7 +14507,7 @@ function ailFace(net, x, z, b) {
 }
 /* 12-25 使用者「電腦要舉球的時候還是沒有面向要舉的方向」：以前身體一直對著球（＝傳球的人），球卻往旁邊出去
    → 球再 0.65 秒到手上就轉向要舉的那一邊（6 對 6、小人數＝4 號位，自己就站在 4 號位邊上才轉另一邊；2 對 2＝隊友要打的地方），
-     舉出去那一下照球真正飛的方向；球還停在手上的 0.07 秒內轉完；往身後飛＝背舉，身體不轉。人也挪到球在額頭前 25 公分（最多挪 0.45 m）。
+     舉出去那一下照球真正飛的方向；球還停在手上時轉完；往身後飛＝背舉，身體不轉。人也挪到球在額頭前 25 公分（最多挪 0.45 m）。
    只動畫面、每台自己算，判定和連線資料不變。回傳 null＝沒在舉球；{ ry 面向, x, z 人畫在哪, back 背舉 } */
 function ailSetFace(a, x, z, b, Pa, Bl, dt) {
   const now = performance.now(); let s = a._sf;
@@ -14526,22 +14527,38 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
     s.hit = now; const h = Math.hypot(b.v.x, b.v.z);
     if (h > 0.5) { const c = (b.v.x * s.dx + b.v.z * s.dz) / h; if (c < -0.17) s.back = true; else { s.dx = b.v.x / h; s.dz = b.v.z / h; } }
   }
-  const on = s.hit ? now - s.hit < 400 : now - s.at < 250;
+  const on = s.hit ? now - s.hit < (s.low ? 400 : AIS.up) : now - s.at < 250;
   s.w = clamp(s.w + (on ? dt / 0.3 : -dt / 0.35), 0, 1); if (!on && s.w <= 0) { a._sf = null; return null; }
   let mx = s.low ? 0 : s.px - s.dx * 0.25 - x, mz = s.low ? 0 : s.pz - s.dz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
-  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: x + mx * k, z: z + mz * k, back: s.back, hit: !!s.hit };
+  return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: x + mx * k, z: z + mz * k, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
 }
 function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己決定在做什麼（engine/ai.js） */
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
-// 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停 0.07 秒，再用 0.14 秒順順地接回真正的球路
+// 12-25 使用者「電腦舉球手接觸到球的時間都很短」：以前碰到的那一格球就飛走了 → 球在手上停一下，再順順地接回真正的球路
+//   使用者同一天再說「手舉起來舉到離開手的時間真的太短了 不像真的舉球」：0.07 秒 → 0.16 秒（手先往下緩衝 5 公分再推），手提早 0.75 秒舉好，推完手留在上面到 0.65 秒。
+//   快攻球（往上不到 0.4 秒）照舊只停 0.07 秒，不然攻擊手打的時候球還沒追上
 //   只停畫面（跟擊中停頓 HSTOP 同一套，11-volley-control.js hsSwap）；判定、球路、連線都不變。只管電腦舉的，真人舉的照舊
+const AIS = { hold: 160, cu: 280, lead: 0.75, full: 0.35, up: 650, dip: 0.05 };
+function ailHoldT(h) { if (h.k != null) return; h.k = clamp(((h.b.v ? h.b.v.y : 9) - 3.9) / 0.9, 0, 1); h.hold = 70 + (AIS.hold - 70) * h.k; h.cu = 140 + (AIS.cu - 140) * h.k; }   // 照球往上的速度分快攻和高球（畫第一張時才算，加入者那時球速才是新的）
+const ailHoldDip = (h, now) => { const u = (now - h.t0) / h.hold; return u > 0 && u < 1 ? AIS.dip * h.k * Math.sin(Math.PI * u) : 0; };
+// 畫面上的球在哪：手要跟著它，不是跟著已經飛走的真正的球（07-net.js avTouch）。回傳手貼球的比重；null＝沒在停
+function ailHoldBall(av, out) {
+  const h = av._sh; if (!h) return null; const now = performance.now(), u = now - h.t0 - h.hold; if (!HSTOP.list.includes(h) || u > 180) { av._sh = null; return null; }
+  ailHoldT(h); out.lerpVectors(h.p, h.b.m.position, hsBack(h, now)); out.y -= ailHoldDip(h, now); return 1 - clamp((u - 70) / 80, 0, 1);
+}
+// 舉球的手照時間走：進手裡先緩衝 → 推出去 → 手留在上面。u＝碰到球後幾毫秒
+function ailSetPose(u, back) {
+  const A = back ? AVP.setBackReady : AVP.setReady, B = back ? AVP.setBack : AVP.setPush, h = AIS.hold;
+  if (u < h * 0.55) return { ...A, kn: [A.kn[0] + 0.12, A.kn[1] + 0.12] };
+  return avMix(A, B, (u - h * 0.55) / (h * 0.7));
+}
 function ailSetHold(b, kind, x, z) {
   if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
   HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
   if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
   const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;
   for (const id of [...VM.team[0], ...VM.team[1]]) { const q = id && vmPos(id); if (!q) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; who = id; } }
-  if (who && VM.ai.has(who)) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: 70, cu: 140, soft: true });
+  if (who && VM.ai.has(who) && VM.ai.get(who).av) HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: AIS.hold, cu: AIS.cu, soft: true }), VM.ai.get(who).av._sh = HSTOP.list[HSTOP.list.length - 1];
 }
 // 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
 //   以前切到別的分頁，連線還活著、網頁照樣回報收到畫格，伺服器不知道人不在，角色就站著不動。
@@ -21034,8 +21051,8 @@ function hsSwap(on) {
   const saved = [];
   HSTOP.list = HSTOP.list.filter((h) => {
     const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
-    const real = h.b.m.position.clone(), e = hsBack(h, now);
-    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
+    if (h.soft) ailHoldT(h); const real = h.b.m.position.clone(), e = hsBack(h, now);
+    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); if (h.soft) h.b.m.position.y -= ailHoldDip(h, now); h.b.m.updateMatrixWorld(); return true;
   });
   HSTOP.saved = saved.length ? saved : null;
 }
@@ -26207,8 +26224,9 @@ function vmAnticW(b, at, role) {
   const d = v.y * v.y + 2 * g * (p.y - y0); if (d < 0) return 0;
   const tb = (v.y + Math.sqrt(d)) / g; if (tb < 0) return 0;   // 往下掉經過碰球高度的那個時間（球的秒數）
   const real = tb / (VB.ts || 1), dh = Math.hypot(p.x + v.x * tb - at.x, p.z + v.z * tb - at.z);
-  if (real > ANTIC.lead || dh > ANTIC.near) return 0;
-  const k = clamp((ANTIC.lead - real) / (ANTIC.lead - ANTIC.full), 0, 1); return k * k * (3 - 2 * k);
+  const st = role === 'set' && AIL.on, ld = st ? AIS.lead : ANTIC.lead, fu = st ? AIS.full : ANTIC.full;   // 12-25 電腦舉球：手早一點舉好等球
+  if (real > ld || dh > ANTIC.near) return 0;
+  const k = clamp((ld - real) / (ld - fu), 0, 1); return k * k * (3 - 2 * k);
 }
 // 球的最高點到不了舉球高度（再加 0.1 m）＝傳得太低
 function vmAnticLow(b) { const p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0); return p.y + (v.y > 0 ? v.y * v.y / (2 * g) : 0) < ANTIC.y.set + 0.1; }
@@ -26380,6 +26398,7 @@ function vmRenderAi(dt) {
       const up = role === 'set' && !vmAnticLow(VM.ball);   // 舉球＝雙手舉到額頭上方；接球、太低的球（低手墊舉）＝前臂平台
       if (w > 0) { pz = avMix(pz, up ? AVP.setReady : AVP.bump, w); if (w > 0.5) a.antic = up ? 20 : 21; }
     }
+    if (sfOn && sf.u >= 0 && (!P2 || P2 === 2 || P2 === 23 || P2 === 20)) pz = ailSetPose(sf.u, sf.back);   // 12-25 舉球：緩衝 → 推 → 手留在上面
     if (P2 === 9 && a.bs) { const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = av.g.rotation.y; pz = avBlockPose((ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r)); }   // 攔網雙手往左右移（換算成人物的右手邊）
     if (P2 === 4 && a.y <= 0.05 && a.swingT > 0.3) pz = avMix(AVP.serveToss, AVP.spikeHit, 0.6);
     av._srvBall = null; av._toB = null;
