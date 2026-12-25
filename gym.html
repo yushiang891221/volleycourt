@@ -12676,19 +12676,45 @@ function realRecvAim(av) {
   return rcvStay(A, now);
 }
 // 重播：球什麼時候、在哪裡轉彎都錄好了，直接拿來用（不用猜）；球在畫面上走的是錄到的那幾個點，所以碰球點取轉彎的那一點
-function rcvRpHit(av) {
+function rcvRpHit(av, lo = 0, hi = 1.7) {   // lo～hi＝碰球點的高度範圍（接球 1.7 公尺以下、舉球 1.2 以上）
   const g = av.g.position; let best = null, bd = 1.5;
   for (const h of RP.A.hits) {
     if (h.t < RP.t - 0.03) continue; if (h.t > RP.t + RCV_LEAD * Math.max(0.05, RP.speed)) break;
     if (h.rc === undefined) { h.rc = null; let c = 0.9; for (const T of RP.A.tracks.values()) for (let i = Math.max(1, rpTrackIdx(T, h.t - 0.08)); i < T.length - 1 && T[i].t < h.t + 0.08; i++) {
       const a = T[i - 1], b = T[i], d = T[i + 1], ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, bx = d.x - b.x, by = d.y - b.y, bz = d.z - b.z, q = (ax * bx + ay * by + az * bz) / ((Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz)) || 1);
       if (q < c && !b.held && Math.hypot(b.x - h.x, b.z - h.z) < 2) { c = q; h.rc = b; } } }
-    const b = h.rc; if (!b || b.y > 1.7) continue;
+    const b = h.rc; if (!b || b.y > hi || b.y < lo) continue;
     const d = Math.hypot(b.x - g.x, b.z - g.z); if (d < bd) { bd = d; best = b; }
   }
   return best;
 }
 function rcvStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.t = 0; A.on = true; } return A; }   // 球到了、已經彈走（畫面還沒認出是誰碰的）：這一格就是碰到球
+// 12-26 舉球（跟接球同一套）：以前球一進到手臂範圍手就伸上去抓、黏著球往下滑，人還浮起來 11 公分、腿打直；球走了 0.1 秒手才推
+//   → 先算出會在哪裡、再幾秒碰到球（av._snd），人提早踏過去、膝蓋沉下去，手在額頭上方等；碰到後腿和手一起往出球的方向推（js/avatar-real.js setReach）
+//   on 等球中（t 再幾秒、p 碰球點）；push 碰到後幾秒（-1＝沒有）、out 球往哪飛。電腦舉球球會在手上停一下（av._sh，07-z-ai-look.js）：停的時候算等球，離手才開始推
+function realSetAim(av) {
+  const A = av._snd || (av._snd = { p: new THREE.Vector3(), out: new THREE.Vector3(0, 1, 0), t: 9, on: false, at: -1e9, hit: -1e9, push: -1, lk: null, m: null, fp: false }), now = performance.now(); A.on = false; A.push = -1; A.fp = av === TP.av && FPBODY.act;
+  if (!av.arms || !av.real || av._db || (av._fa || 0) > 0.05) return A;
+  const h = av._sh; if (h && av._reachB && now - h.t0 < (h.hold || 70)) { A.p.copy(av._reachB); A.t = 0; A.on = true; A.at = now; A.hit = -1e9; A.hs = h; A.m = h.b.m; return A; }
+  if (A.hs) { A.hit = now; A.lk = A.m && A.m.userData.lock; A.hs = null; }
+  else for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || now - L.t0 > 150 || (L.kind !== 'set' && av._tk !== 'set')) continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = L.t0; A.m = m; }
+  if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 4 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.08) { if (v && v.lengthSq() > 4 && v.y > 0) A.out.copy(v).normalize(); else A.out.set(0, 1, 0); } return A; }
+  if (av._tk === 'set') A.tk = now; else if (av._tk || now - (A.tk || -1e9) > 130) return A;
+  if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.2, 4); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, (q.t - RP.t) / Math.max(0.05, RP.speed)); if (A.t < RCV_LEAD) { A.on = true; A.at = now; } } return sndStay(A, now); }
+  const g = av.g.position, ry = av.g.rotation.y, own = av === TP.av && walk.on, st = av.real.step, sx = st ? st.v.x : 0, sz = st ? st.v.z : 0, k = VB.ts || 1, G2 = 4.9 * k * k; let ai = false; for (const a of VM.ai.values()) if (a.av === av) { ai = true; break; }
+  const H = own ? (TP.saved ? TP.saved.p.y : camera.position.y) /* 第三人稱時鏡頭在背後，眼睛的位置存在 TP.saved */ - (walk.blApp ? walk.blApp.y : 0) + 0.3 : g.y + av.body.position.y + (ai ? 2.24 : 1.9) - (av._lowK || 0) * 0.42; let bc = 0.8;   // 手碰球的高度：自己＝遊戲判定那一點（11-volley-control.js vbManualSetHand）
+  for (const it of own ? balls : LIVE_BALLS) {
+    const m = own ? it.m : it, U = m.userData, hv = own ? RB_P.copy(it.v).multiplyScalar(k) : U.hv; if (!m.parent || U.held || !hv || hv.lengthSq() < 1 || hv.y > 2 || (own ? it.rest > 0.3 : !ballShown(m))) continue;
+    m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
+    for (let t = 0; t <= RCV_LEAD; t += 0.015) {
+      const y = B.y + hv.y * t - G2 * t * t; if (y < H - 0.4) break; if (y > H + 0.4) continue;
+      const x = B.x + hv.x * t, z = B.z + hv.z * t, c = Math.hypot(x - g.x - sx * t - Math.sin(ry) * 0.3, z - g.z - sz * t - Math.cos(ry) * 0.3) + Math.abs(y - H) * 0.9;
+      if (c < bc) { bc = c; A.p.set(x, y, z); A.t = t; A.on = true; A.at = now; A.m = m; }
+    }
+  }
+  return sndStay(A, now);
+}
+function sndStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; A.out.set(0, 1, 0); } return A; }   // 球到了、已經彈走
 // 平台要貼的那顆球：碰到之前先擺到碰球點等球（球一到就彈走，不會黏在手臂上滑）；碰到後停住，不追著飛走的球
 function realRecvBall(av, cur) {
   const A = av._rcv, now = performance.now(); if (!A) return cur;
@@ -12761,7 +12787,7 @@ function realSync() {
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
-    if (av.real) { realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
+    if (av.real) { realSetAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
     if (av === TP.av) fpbBefore(av);   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
@@ -13232,7 +13258,7 @@ function avTouch(av, kind, noBody = false) {
 // A2（2026-11-19）身體去找球（只改畫面，判定不變）：lean＝上身最多傾幾弧度、dip＝最多蹲低幾公尺
 const BODY_REACH = { lean: 0.32, dip: 0.32, up: 0.8 };   // up＝球比手高時整個人最多往上多跳幾公尺（舉高球＝跳舉、扣球跳更高迎球）
 function avBodyReach(av, dt) {   // 12-26 接球不在這裡傾：以前球還遠就先衝出去 25 公分又縮回來，改由 js/avatar-real.js recvReach 照碰球點踏步過去
-  const T = av.real && av._tk === 'bump' ? null : av._bodyT, S = av._br || (av._br = { x: 0, z: 0, dip: 0 }); av._bodyT = null;
+  const T = av.real && (av._tk === 'bump' || (av._tk === 'set' && av.body.position.y < 0.05)) ? null : av._bodyT, S = av._br || (av._br = { x: 0, z: 0, dip: 0 }); av._bodyT = null;
   const k = 1 - Math.exp(-dt * (T ? 14 : 5));
   S.x += ((T ? T.x : 0) - S.x) * k; S.z += ((T ? T.z : 0) - S.z) * k; S.dip += ((T ? T.dip : 0) - S.dip) * k; S.up = (S.up || 0) + ((T ? T.up : 0) - (S.up || 0)) * k;
   if (Math.abs(S.x) + Math.abs(S.z) + S.up < 1e-3) return false;

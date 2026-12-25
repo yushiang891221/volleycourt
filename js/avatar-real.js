@@ -2118,7 +2118,7 @@ function driveReal0(av, dt) {
   // 12-10 使用者「四個動作都要用正確部位接觸」「電腦也修好」：電腦舉球、接球、攔網常在球離肩膀 0.8～1.1 m 時碰（手臂約 0.55 m），手離球 9～130 cm
   //   → 球在手臂外時身體往球那邊挪（水平最多 0.5 m、往上最多 0.15 m／空中 0.3 m，像跨一步、墊腳），手才碰得到球；碰完慢慢回來。只動畫面，判定、球路不變
   //   舉球對準真正的球（setB），其他動作對準 07-net.js realStepBall 預測的碰球點（av._stepB）；扣球由 spikeOnBall 自己補
-  { const sh = V(0, 0, 0), tgt = setB && w > 0.02 ? setB : tk === 'block' || (tk === 'bump' && av._rcv && RCV_ON.v && !av._db) ? null : av._stepB,   /* 攔網不跨（12-11 使用者：像刻意去找球） */ tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
+  { const sh = V(0, 0, 0), tgt = tk === 'set' && SND_ON.v && jy < 0.05 ? null /* 站著舉球改用 setReach 踏步 */ : setB && w > 0.02 ? setB : tk === 'block' || (tk === 'bump' && av._rcv && RCV_ON.v && !av._db) ? null : av._stepB,   /* 攔網不跨（12-11 使用者：像刻意去找球） */ tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
     if (tgt && tw > 0.01) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
       if (setB && av._one && av._one.w > 0) mid.lerp(wpos(B['upperarm_' + av._one.sd]), av._one.w);   // 單手舉球：從那隻手的肩膀算，身體不用往網子跨那麼多
@@ -2276,7 +2276,7 @@ function driveReal0(av, dt) {
   bonkOnHand(av, R, ds);   // 12-23 揮隊友一拳（07-z-bonk.js；12-16 原本是巴頭）
   offArmTuck(av, R, dt, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
-  recvCenter(av, R); recvReach(av, R, dt, ds); bumpOnBall(av, R, dt);
+  recvCenter(av, R); recvReach(av, R, dt, ds); setReach(av, R, dt, ds, jy); bumpOnBall(av, R, dt);
   bonkedHead(av, R);   // 被打到：頭甩過去、身體歪一下
   if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);
@@ -2532,6 +2532,53 @@ function recvReach(av, R, dt, ds) {
   ['l', 'r'].forEach((x, i) => { const T = ft[i][0], q = ft[i][1], st = x === S.ft; T.addScaledVector(H, st ? 1.15 - 0.15 * mv : mv); if (st) { T.y += foot; q.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, a1 * 0.8)); }
     ikLeg(B, x, T, ft[i][2].addScaledVector(H, st ? 1 : 0.5).addScaledVector(F.clone().applyAxisAngle(UP, e), 0.3)); setWorldQ(B['foot_' + x], q); });
   R.root.updateMatrixWorld(true);
+}
+// 12-26 舉球：人去就球、腿和手一起推。av._snd＝07-net.js realSetAim
+//   等球：近的那隻腳踏過去，球在額頭前上方，膝蓋沉下去；兩手在碰球點下方等，不去追球
+//   碰到：0.12 秒內手往球飛的方向送、腿伸直，然後把手交還給姿勢（手留在上面）、腳收回來。只動畫面
+const SND = { lead: 0.38, side: 0.4, fore: 0.42, rear: 0.34, down: 0.15, up: 0.1, front: 0.2, back: 0.08, reach: 0.74, ext: 0.24, push: 0.12, back2: 0.42 };
+export const SND_ON = { v: true };
+function setReach(av, R, dt, ds, jy) {
+  const A = av._snd, B = R.B, S = R.snd || (R.snd = { on: false, t0: SND.lead, x: V(0, 0, 0), x0: V(0, 0, 0), px: V(0, 0, 0), w: 0, ft: 'l', W: { l: null, r: null } });
+  if (!SND_ON.v || !A || !B.hand_l || !R.T.handRest || av._db || (!A.on && A.push < 0 && S.w < 0.01 && S.x.lengthSq() < 1e-5)) { S.on = false; S.w = 0; S.x.set(0, 0, 0); S.W.l = S.W.r = null; return; }
+  const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), UP = V(0, 1, 0), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), air = jy > 0.05, lim = A.fp ? 0.3 : 1, P = A.p;
+  const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), mid = SL.add(SR).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l)), back = !!av._setBk;
+  let foot = 0, wT = 0, push = 0, hop = 0;
+  if (A.on) {
+    const d = P.clone().sub(mid), x = cl(d.dot(L), -SND.side * lim, SND.side * lim), z = cl(d.dot(F) - (back ? SND.back : SND.front) * ds, -SND.rear * lim, SND.fore * lim), h = Math.hypot(x, z);
+    const y = cl(d.y - 0.13 - SND.reach * arm, -SND.down * ds * (1 - Math.min(1, av._lowK || 0)) * (A.fp ? 0.4 : 1), SND.up * ds);
+    if (!S.on) { S.on = true; S.t0 = cl(A.t, 0.06, SND.lead); S.x0.copy(S.x); S.ft = Math.abs(x) > 0.08 ? (x > 0 ? 'l' : 'r') : (wpos(B.foot_l).sub(wpos(B.foot_r)).dot(F) * (z >= 0 ? 1 : -1) >= 0 ? 'l' : 'r'); }
+    const u = cl(1 - A.t / S.t0, 0, 1), k = ease01(u) * Math.min(1, S.t0 / 0.12 + 0.2); S.x.copy(S.x0).lerp(V(x, y, z), k); S.px.copy(S.x);
+    foot = Math.sin(Math.PI * Math.min(1, u / 0.85)) * Math.min(1, h / 0.15) * 0.07 * ds; wT = ease01(u * 1.6);
+    S.hop = A.fp || air ? 0 : cl(d.y - 0.13 - 0.88 * arm - SND.up * ds, 0, 0.2 * ds) * Math.sin(Math.PI / 2 * cl(1 - A.t / 0.2, 0, 1)); S.hopP = S.hop; hop = S.hop;   // 墊腳尖、手伸直還差一截（矮個子舉高球）：小跳一下，碰球時在最高點
+  } else if (A.push >= 0) {
+    const q = A.push, b = 1 - ease01((q - 0.14) / SND.back2); S.on = false; push = ease01(q / SND.push);
+    S.x.set(S.px.x * b, (S.px.y + (SND.up * ds * (A.fp ? 0.4 : 1) - S.px.y) * ease01(q / 0.15)) * (1 - ease01((q - 0.2) / 0.3)), S.px.z * b);
+    foot = Math.sin(Math.PI * cl((q - 0.14) / SND.back2, 0, 1)) * Math.min(1, Math.hypot(S.px.x, S.px.z) / 0.15) * 0.04 * ds; wT = 1 - ease01((q - 0.15) / 0.22); hop = (S.hopP || 0) * Math.max(0, 1 - (q / 0.2) ** 2);
+  } else { S.on = false; S.x.multiplyScalar(Math.max(0, 1 - dt * 8)); }
+  S.w += cl(wT - S.w, -dt * 9, dt * 9);
+  // 身體和腳
+  const v = R.step && R.step.v ? Math.hypot(R.step.v.x, R.step.v.z) : 0, mv = cl((v - 0.8) / 0.8, 0, 1), H = L.clone().multiplyScalar(S.x.x).addScaledVector(F, S.x.z);
+  if (!air && (S.x.lengthSq() > 1e-6 || hop > 0)) {
+    const M = H.clone(); M.y = S.x.y + hop - 0.05 * H.length() * (1 - mv);
+    const ft = ['l', 'r'].map((x) => [wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), wpos(B['calf_' + x])]);
+    R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(new THREE.Vector3()).add(M))); R.root.updateMatrixWorld(true);
+    ['l', 'r'].forEach((x, i) => { const T = ft[i][0], st = x === S.ft; T.addScaledVector(H, st ? 1.1 - 0.1 * mv : mv); const tip = Math.max(0, Math.min(SND.up * ds, M.y)); T.y += Math.max(st ? foot : 0, hop) + tip; if (tip > 0.005) ft[i][1].premultiply(new THREE.Quaternion().setFromAxisAngle(L, Math.asin(Math.min(0.7, tip / (0.15 * ds)))));   // 墊腳尖：腳跟抬起來、腳尖留在地上
+     
+      ikLeg(B, x, T, ft[i][2].addScaledVector(H, st ? 1 : 0.5).addScaledVector(F, 0.35)); setWorldQ(B['foot_' + x], ft[i][1]); });
+    R.root.updateMatrixWorld(true);
+  }
+  // 手
+  const w = S.w * (1 - (av._one ? av._one.w : 0)); if (w < 0.01) { S.W.l = S.W.r = null; return; }
+  const hd = wpos(B.head), brow = Math.min(hd.y + 0.14 * ds, P.y - 0.13);
+  for (const sd of ['r', 'l']) { const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], s0 = wpos(up);
+    const T = P.clone().addScaledVector(L, sx * 0.165).add(V(0, -0.13 + 0.04 * (A.on ? Math.min(1, A.t / 0.2) : 0), 0)); T.y = Math.max(T.y, brow); T.addScaledVector(A.out, SND.ext * ds * push);
+    const c = wpos(ha), p = S.W[sd] || c, st = T.clone().sub(p), m = 8 * Math.max(dt, 0.008); if (st.length() > m) st.setLength(m); T.copy(p).add(st); S.W[sd] = T.clone();   // 手最快每秒 8 公尺，不會一格跳過去
+    const q0 = [up.quaternion.clone(), lo.quaternion.clone()]; ikArm(B, sd, T, s0.clone().addScaledVector(L, sx * 0.5).addScaledVector(F, 0.2).addScaledVector(UP, 0.05));
+    up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), w); up.updateMatrixWorld(true);
+    const X = (a, b, c1) => L.clone().multiplyScalar(a).addScaledVector(UP, b).addScaledVector(F, c1);   // 等球：掌心朝中間上面的球、手腕往後折；推出去：手指往上、掌心朝前
+    turnHand(R, sd, X(sx * 0.35, 0.85, -0.3).lerp(X(sx * 0.3, 0.9, back ? -0.25 : 0.2), push).normalize(), X(-sx * 0.65, 0.5, 0.35).lerp(X(sx * 0.2, 0.3, back ? 0.3 : 0.85), push).normalize(), w);
+    B['hand_' + sd].updateMatrixWorld(true); }
 }
 function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度
