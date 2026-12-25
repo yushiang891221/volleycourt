@@ -453,6 +453,7 @@ Lv{n} 以上 | Lv{0}+ | Lv{0}以上
 選手等候室 | Waiting room | 控え室
 等候室 | Waiting room | 控え室
 觀眾席 | Stands | 観客席
+自動導播 | Auto camera | 自動カメラ
 直播中 | LIVE | 試合中
 {} {} 對 {}・進觀眾席 | {0*} {1} vs {2} · Watch | {0*} {1} 対 {2}・観戦
 進入比賽 | Enter match | 試合に入る
