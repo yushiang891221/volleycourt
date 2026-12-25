@@ -54,6 +54,7 @@ const coinsChanged = () => import('./progress.js').then((P) => P.loadProgress({ 
 function todo(c) {
   if (c && c.status === 'draft' && c.host === 'ask') return 'host';
   if (c && (c.host === 'lead' || c.host === 'co') && asking(c)) return 'ask';   // 12-25 等我（主辦）決定
+  if (c && c.status === 'playing' && Date.now() - (askRoom.get(c.id) || 0) < 150e3) return 'ask';   // 比賽房等不到人、等我決定（台北 15～60 秒送一次，沒再送就是處理好了）
   if (!c || c.status !== 'open') return '';
   const n = now(), me = c.me;
   if (!me) return n < t(c, 'signup_until') ? 'join' : '';
@@ -64,8 +65,10 @@ function todo(c) {
 //   12-24 可以分好幾天打 → 該打的時間過了 5 小時都沒動靜才算（跟台北同一條）；清單沒帶賽程表，分天打的多等一天
 const stale = (c) => (c.status === 'drawn' || c.status === 'playing') && now() - lastActivity(c, c.bracket) > STALE + (c.bracket || !c.format ? 0 : 24 * 3600e3);
 // 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：報到截止了還沒抽籤（台北 20 秒內會抽）＝有隊人數不夠，等主辦按
+const askRoom = new Map(), askGame = new Map(), askPop = new Set(); let askDot = 0;   // askRoom＝比賽房在等我決定的盃賽 → 最近一次通知的時間；askPop＝已經跳出來給我看過的（同一次不再跳）
 const asked = new Set(); let askDrawn = false;   // asked＝台北說在等我決定的（不用等 20 秒）
-const asking = (c, n = now()) => c.status === 'open' && !!c.hosts?.length && n >= closeAt(c) + (asked.has(`${c.id}:${closeAt(c)}`) ? 0 : 20e3);
+const asking = (c, n = now()) => c.status === 'open' && !!c.hosts?.length && n >= closeAt(c) + (asked.has(`${c.id}:${closeAt(c)}`) ? 0 : 20e3)
+  && (!c.teams || asked.has(`${c.id}:${closeAt(c)}`) || shortTeams(c).length > 0 || [...teamsOf(c).values()].filter((l) => l.length).length < 2);   // 人都夠（主辦按了現在開始）＝只是還沒輪到抽籤
 const canCheck = (c, n) => n < closeAt(c) || (late && !!c.hosts?.length);
 function statusText(c) {
   const n = now();
@@ -804,12 +807,14 @@ function waitHtml(c) {
   const mx = br && pair ? (P && c.me ? nextOf(br, c.me.team) : allMatches(br).find((x) => x.m.a === pair[0] && x.m.b === pair[1])) : null;
   const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${mx ? `<small>${matchLabel(br, mx.r, mx.i)}</small>` : ''}</div>${col(pair[1])}</div>`
     : `<div class="wr-games">${(br ? nextGames(br) : []).map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? TN(c, m.a) : '等上一輪'} 對 ${m.b >= 0 ? TN(c, m.b) : '等上一輪'}<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
+  const need = todo(c) === 'ask' && c.status === 'playing' ? askGame.get(c.id) : '';   // 比賽房等不到人、等我決定：回去看過又進等候室，這裡留一顆鈕
   return `<div class="wr${P ? ' p' : ' w'}">
     <div class="wr-top"><div class="wr-l"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
     <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}" data-at="${tgt}"><small>${label}</small><b>${hd ? '暫停中' : ask ? '等待中' : more ? clockText(left) : c.status === 'playing' ? (P && !myPlaying(c) ? '等待中' : liveList.length || myPlaying(c) ? '直播中' : '準備中') : clockText(left)}</b><span>${sub}</span></div>
     <div class="wr-foot">${P && myPlaying(c) ? `<button type="button" class="b1" data-op="enter">${myBench(c) ? '看隊友比賽' : '進入比賽'}</button>` : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>
     ${c.notice ? `<p class="cup-notice">${esc(c.notice)}</p>` : ''}
     ${ask && (msg || askButtons(c).length) ? `<div class="wr-ask">${msg ? `<p class="cup-msg${msg === good ? ' ok' : ''}" role="status">${esc(msg)}</p>` : ''}${askButtons(c).map(([op, txt, k]) => `<button type="button" class="b${k}" data-op="${op}"${busy ? ' disabled' : ''}>${txt}</button>`).join('')}</div>` : ''}
+    ${need ? '<div class="wr-ask"><button type="button" class="b1" data-op="ask-go">有一場等你決定</button></div>' : ''}
     <div class="wr-body">${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${TN(c, m.a)} 對 ${TN(c, m.b)}・進觀眾席</button>`).join('')}</div>` : vs}
     ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}</div></div>`;
 }
@@ -1201,6 +1206,7 @@ async function act(op, team) {
   if (op === 'enter') { benchWant = c.id; window.VBPartyBridge?.send?.({ k: 'cup-enter' }); msg = myBench(c) ? '帶你進觀眾席…' : '帶你回到比賽…'; drawDlg(); return; }
   if (op === 'wait' || op === 'watch') { enterWait(op === 'wait' ? 'p' : 'w'); return; }
   if (op === 'leave-wait') { leaveWait(); return; }
+  if (op === 'ask-go') { leaveWait(false); view = 'cup'; side = 'games'; game = askGame.get(c.id) || ''; drawDlg(); loadCur(); return; }
   busy = true; msg = ''; drawDlg();
   try { const v = await api(op, c.id, team); if (v && v.id) { take(v); cur = v; if (op === 'leave') roster = null; if (op === 'team') { pick = null; msg = '球隊報名好了：被勾的人記得自己報到'; } if (op === 'tleave') msg = '球隊退出報名了'; if (op !== 'checkin' && op !== 'go') coinsChanged(); if (op === 'go') msg = '報到截止了，1 分鐘後開打'; } }
   catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
@@ -1251,6 +1257,7 @@ export async function openCup(id) {
 }
 
 function draw() {
+  for (const c of cups) if (c.host === 'lead' || c.host === 'co') runner(c);   // 12-25 沒點開過比賽頁就被帶進場的主辦，比賽房裡也要有鈕
   drawTab(); drawDlg();
   // 下一個時間點（報到開放、報到截止、開賽）過 5 秒再讀一次：紅點、按鈕跟著變
   clearTimeout(edgeTimer);
@@ -1285,14 +1292,20 @@ addEventListener('vb-cup', (e) => {
     talk = talk.sort((a, b) => a.at - b.at).slice(-30); chatLines(); return;
   }
   if (m.e === 'onair') { onAir(m); return; }
+  if (m.e === 'run' && !m.err && ['start', 'redo', 'win', 'out'].includes(m.op) && askRoom.delete(id)) drawTab();   // 剛處理好：紅點先收，還有別場在等台北會再送
   if (m.e === 'run') { const w = runWait; if (w && w.id === id && w.op === m.op) { runWait = null; clearTimeout(w.t); if (m.err) w.no(new Error(String(m.err).slice(0, 60))); else w.ok(); } return; }   // 12-24 主辦工具的結果
   if (m.e === 'soon') { soonBar(m); return; }
   // 12-22 替補（071 每隊 6～8 人）：自己隊開打 → 在等候室、或剛按了「看隊友比賽」就直接進觀眾席；不然跳橫幅（按觀賽進去）
   if (m.e === 'bench') { const room = String(m.room || ''); if ((wait && wait.id === id) || benchWant === id) { benchWant = 0; watchRoom(id, room); } else onAir(m); return; }
   if (m.e === 'ask') {   // 12-25 有隊沒到，等我（主辦）決定：在等候室就更新按鈕，不然打開那一場（r、i＝比賽房等不到人的那場）
     const c0 = cups.find((x) => x.id === id); if (c0 && !Number.isInteger(m.r)) asked.add(`${id}:${closeAt(c0)}`);
-    if (view === 'wait' && wait?.id === id && dlg?.open) { drawDlg(); loadCur(); return; }
-    load(true).then(async () => { await openCup(id); if (Number.isInteger(m.r)) { side = 'games'; game = `${m.r}:${m.i}`; drawDlg(); } }); return;
+    const room = Number.isInteger(m.r), k = [id, m.r, m.i, m.n].join(':');
+    if (room) { askRoom.set(id, Date.now()); askGame.set(id, `${m.r}:${m.i}`); clearTimeout(askDot); askDot = setTimeout(drawTab, 151e3); }
+    if (askPop.has(k)) { drawTab(); if (room && dlg?.open && cur?.id === id) { if (view === 'cup') loadCur(); else if (view === 'wait') drawDlg(); } return; }   // 台北還在等就一直送：跳出來過的只亮紅點
+    askPop.add(k);
+    if (!room && view === 'wait' && wait?.id === id && dlg?.open) { drawTab(); drawDlg(); loadCur(); return; }
+    if (room && wait) leaveWait(false);   // 在選手等候室、觀眾席：離開，打開要決定的那一場（輪到自己照樣會帶進場）
+    load(true).then(async () => { await openCup(id); if (room) { side = 'games'; game = `${m.r}:${m.i}`; drawDlg(); } }); return;
   }
   if (m.e === 'checkin') { load(true).then(() => { if (id != null && !(dlg?.open && view === 'cup' && cur?.id === id)) openCup(id); }); return; }
   if (!dlg?.open) return;   // 「有更新」（抽籤、一場打完）：視窗沒開就不讀，開的時候再讀
