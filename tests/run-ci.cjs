@@ -19,6 +19,7 @@ const LIST = [
   'verify-guest-trial', 'verify-title-music', 'verify-ui-sound', 'verify-match-sound',
   'verify-guest-wait',   // 12-24 訪客大廳按快速 2 對 2 的等待畫面：倒數、返回、沒人就跟電腦打、來人進同一間
   'verify-cup-flex-ui',   // 12-24 盃賽彈性安排的畫面：辦比賽三頁、賽程、主辦工具、等候室、手機橫放（約 15 秒）
+  'verify-cup-room-two',   // 12-26 盃賽戰術板兩個隊友一起用：真的伺服器＋兩個瀏覽器視窗，畫線、語音、清空、斷線重連（約 20 秒）
   'verify-cup-room-ui',   // 12-25 盃賽戰術板：畫線、拖球員、選位置、語音、聊天、各種大小（約 15 秒）
   'verify-guide-after-match',   // 12-24 大廳功能介紹：新帳號打完第一場回大廳才出現（不開瀏覽器）
   'verify-guest-lobby',   // 12-24 訪客看到的大廳：每顆按鈕都標了功能代號、該鎖的有鎖、不連大廳
