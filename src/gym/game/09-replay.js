@@ -238,12 +238,13 @@ function rpDispose(root) {
 function fxDrop(g) { if (g.parent) g.parent.remove(g); rpDispose(g); }
 function closeReplay() {
   if (!RP.on) return;
+  ballsGroup.visible = true;   /* 12-25 先把現場的球放回來：下面收東西萬一出錯，球也不會一直看不見 */
   if (RP.recorder && RP.recorder.state !== 'inactive') RP.recorder.stop();
   for (const tr of RP.trails.values()) { for (const mm of [tr.glow, tr.core]) if (mm) { mm.geometry.dispose(); mm.material.dispose(); } if (tr.halo) { tr.halo.parent && tr.halo.parent.remove(tr.halo); tr.halo.material.dispose(); } }
   if (RP.hl && !RP.hl.rec) for (const [id, av] of RP.actors) if (av.rpSig) rpPoolPut(rpPid(id), av);
   if (RP.lite) { RP.lite = false; applyQuality(false); }
   RP.on = false; scene.remove(RP.g); rpDispose(RP.g); RP.g = null; if (RP.hud) { RP.hud.removeFromParent(); rpDispose(RP.hud); RP.hud = null; RP.hudS = null; }
-  ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
+  for (const p2 of NET.peers.values()) { p2.av.g.visible = true; if (p2.ball && p2.hasBall && p2.ballT && !(p2.tossing && VM.on && VM.phase === 'rally')) p2.ball.visible = true; }   /* 12-25 別人手上的球也馬上放回來（以前要等他下一筆狀態，站著不動最多 1 秒才出現） */ hands.visible = !!walk.hold;
   rpLive(true); rpCover(false);
   if (RP.cam0) { camera.position.copy(RP.cam0.p); camera.quaternion.copy(RP.cam0.q); RP.cam0 = null; }
   walk.paused = walkPauseWant(); $('rp').hidden = true; camera.fov = walkFov();   /* 12-17 不直接放開：設定可能還開著（05-walk.js walkPauseWant） */ camera.updateProjectionMatrix();

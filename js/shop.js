@@ -11,7 +11,8 @@ import { dyeOk, dyeYaw, dyeDemo, REAL_DEFAULTS } from './real-look.js';
 import * as T from './look-draft.js';
 import { svg } from './lobby-art.js';
 
-const VIEW = { band: ['head', 'top'], glasses: ['head', 'near'], shoe: ['leg', 'shoe'], dye: ['hair', 'hair'] };   // 格子 → 左邊看哪裡、小圖拍哪裡
+const VIEW = { band: ['head', 'top'], deco: ['head', 'deco'], glasses: ['head', 'near'], shoe: ['leg', 'shoe'], dye: ['hair', 'hair'] };   // 格子 → 左邊看哪裡、小圖拍哪裡
+const TABS = [['頭上', ['band', 'deco']], ['眼鏡', ['glasses']], ['球鞋', ['shoe']], ['染髮', ['dye']]], tabOf = (id) => Math.max(0, TABS.findIndex(([, s]) => s.includes(SHOP[id]?.slot)));   // 12-25 商品變多：分頁，一頁一種
 const drawable = (id) => !!SHOP[id] && (SHOP[id].slot === 'dye' || !!EQUIP[SHOP[id].slot].items[SHOP[id].n]);   // 這一版畫得出來的才賣
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, go) => { const b = mk('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
@@ -42,14 +43,14 @@ function dyeTry(D, n) {   // 顏色跟小圖一樣；跟自己的髮色太像就
 }
 
 let d = null, cssP = null;
-const loadCss = () => cssP ||= new Promise((res) => { const l = mk('link'); l.rel = 'stylesheet'; l.href = 'css/shop.css?v=1225b'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
+const loadCss = () => cssP ||= new Promise((res) => { const l = mk('link'); l.rel = 'stylesheet'; l.href = 'css/shop.css?v=1225c'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
 
 export async function openShop() {
   if (d?.open) return;
   await loadCss(); await Promise.race([diskLoad(), new Promise((r) => setTimeout(r, 400))]);
   if (!d) {
     d = mk('dialog'); d.id = 'shop-panel'; d.setAttribute('aria-label', '商店');
-    d.append(mk('span', 'sp-coins'), Object.assign(mk('div', 'sp'), { innerHTML: '<div class="sp-dots"></div><div class="sp-st" aria-label="你的角色"></div><section class="sp-r"><div class="sp-g"></div><div class="sp-b"></div></section>' }));
+    d.append(mk('span', 'sp-coins'), Object.assign(mk('div', 'sp'), { innerHTML: '<div class="sp-dots"></div><div class="sp-st" aria-label="你的角色"></div><section class="sp-r"><div class="sp-t" role="tablist"></div><div class="sp-g"></div><div class="sp-b"></div></section>' }));
     document.body.append(d); await new Promise((r) => setTimeout(r, 0));   // 標題列是大廳外框加的（js/lobby-kit.js），等它加好
   }
   run(d);
@@ -57,7 +58,7 @@ export async function openShop() {
 
 function run(d) {
   const $q = (s) => d.querySelector(s), stage = makeStage($q('.sp-st'));
-  let S = null, sel = '', sure = false, busy = false, msg = '', bad = false, stop = null;
+  let S = null, sel = '', tab = 0, sure = false, busy = false, msg = '', bad = false, stop = null;
   const worn = (id) => SHOP[id].slot !== 'dye' && (readEquip()[SHOP[id].slot] | 0) === SHOP[id].n, alive = () => d.open && !stage.dead;
   const say = (t, b = false) => { msg = t; bad = b; };
   const tryOn = () => { const D = T.readDraft(), x = SHOP[sel]; if (x.slot === 'dye') dyeTry(D, x.n); else T.setEq(D, x.slot, x.n); stage.look(VIEW[x.slot][0], x.slot === 'dye' ? dyeYaw(D.L.sex, D.L.hair, x.n) : null); return stage.wear(D); };
@@ -66,7 +67,7 @@ function run(d) {
       const r = await shopState();
       S = { coins: r.coins, next: r.next, items: r.items.filter((x) => drawable(x.id)) };
     } catch (e) { S ||= { coins: null, items: [] }; say(e.message || '商店打不開，請稍後再試', true); }
-    if (!alive()) return; if (!S.items.some((x) => x.id === sel)) { sel = (S.items.find((x) => !ownsShop(x.id)) || S.items[0])?.id || ''; if (sel) tryOn(); }
+    if (!alive()) return; if (!S.items.some((x) => x.id === sel)) { sel = (S.items.find((x) => !ownsShop(x.id)) || S.items[0])?.id || ''; if (sel) { tab = tabOf(sel); tryOn(); } }
     draw();
   }
   async function buy(it) {
@@ -81,14 +82,16 @@ function run(d) {
   function draw() {
     stop?.(); stop = null; const g = $q('.sp-g'), L = T.readDraft().L, coins = $q('.sp-coins');
     coins.replaceChildren(...(S.coins == null ? [] : [coin(S.coins, 'b')]));
-    const shots = new Map(); g.toggleAttribute('data-many', S.items.length > 4);
-    g.replaceChildren(...S.items.map((it) => {
+    const live = TABS.map((t, i) => i).filter((i) => S.items.some((x) => tabOf(x.id) === i)), list = S.items.filter((x) => tabOf(x.id) === tab);
+    $q('.sp-t').replaceChildren(...live.map((i) => { const b = btn('sp-tb' + (i === tab ? ' on' : ''), TABS[i][0], () => { if (busy || i === tab) return; tab = i; const l = S.items.filter((x) => tabOf(x.id) === i); sel = (l.find((x) => !ownsShop(x.id)) || l[0]).id; sure = false; say(''); tryOn(); g.scrollTop = 0; draw(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === tab)); return b; }));
+    const shots = new Map(), top = g.scrollTop; g.toggleAttribute('data-many', list.length > 4); g.toggleAttribute('data-roll', list.length > 8);
+    g.replaceChildren(...list.map((it) => {
       const x = SHOP[it.id], own = ownsShop(it.id), c = btn('sp-c' + (it.id === sel ? ' on' : ''), null, () => { if (busy || sel === it.id) return; sel = it.id; sure = false; say(''); tryOn(); draw(); }), im = mk('img');
       const s = x.slot === 'dye' ? dyeShot(L, x.n) : spec(VIEW[x.slot][1], L, x.slot === 'shoe' ? { sock: L.sock, sockColor: L.sockColor } : { hair: L.hair, hairColor: L.hairColor }, { [x.slot]: x.n }), u = shotUrl(s);
       im.alt = ''; if (u) im.src = u; else { im.hidden = true; c.dataset.shot = it.id; shots.set(it.id, s); }
       c.dataset.id = it.id; c.setAttribute('aria-pressed', String(it.id === sel)); c.append(im, mk('b', '', x.name), own ? mk('em', '', worn(it.id) ? '穿著' : '有了') : coin(it.price, 'em', 'sp-coin')); return c;
     }));
-    stop = lazyShots(g, (el) => shots.get(el.dataset.shot));
+    g.scrollTop = top; stop = lazyShots(g, (el) => shots.get(el.dataset.shot));
     const bar = $q('.sp-b'), it = S.items.find((x) => x.id === sel), p = mk('p', bad ? 'bad' : '', msg || (S.next ? `${+S.next.slice(5, 7)}/${+S.next.slice(8)} 換一批` : '')); p.setAttribute('role', 'status'); bar.replaceChildren(p);
     if (!it) { if (!msg) p.textContent = '目前沒有商品'; return; }
     const x = SHOP[it.id], never = x.slot === 'dye' && dyeNever(L, x.n); if (!msg && x.slot === 'dye' && !dyeOk(L.sex, L.hair, x.n)) p.textContent = never ? '女生髮型才能染' : '換這款髮型才看得到';

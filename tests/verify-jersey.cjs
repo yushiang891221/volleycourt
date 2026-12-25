@@ -1,4 +1,4 @@
-// 個人球衣客製 J1：代碼格式、文字過濾、現成配色、18 款花紋與各種版位都畫得出來（用假畫布，不需要瀏覽器）
+// 個人球衣客製 J1：代碼格式、文字過濾、現成配色、22 款花紋與各種版位都畫得出來（用假畫布，不需要瀏覽器）
 const assert = require('node:assert');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -7,10 +7,10 @@ const { pathToFileURL } = require('node:url');
   const ok = (msg) => console.log('PASS ' + msg);
 
   // 數量跟企劃一樣
-  assert.equal(J.STYLES.length, 18); assert.equal(J.PALETTE.length, 28); assert.equal(J.PRESETS.length, 6); assert.equal(J.FONTS.length, 8);
+  assert.equal(J.STYLES.length, 22); assert.equal(J.PALETTE.length, 28); assert.equal(J.PRESETS.length, 6); assert.equal(J.FONTS.length, 8);
   for (const c of J.PALETTE) assert.match(c, /^#[0-9A-F]{6}$/);
   for (const p of J.PRESETS) for (const k of ['body', 'accent', 'trim', 'ink', 'shorts']) assert(p[k] >= 0 && p[k] < J.PALETTE.length, p.name + k);
-  ok('18 款樣式、28 色、6 組配色、8 種字體');
+  ok('22 款樣式、28 色、6 組配色、8 種字體');
 
   // 代碼來回一樣；每個欄位每個值都試
   const all = [];
@@ -90,5 +90,5 @@ const { pathToFileURL } = require('node:url');
   const a = fakeCtx(512, 300), b = fakeCtx(512, 300);
   J.drawJerseyTorso(a, 512, 300, { style: 16 }, 3); J.drawJerseyTorso(b, 512, 300, { style: 16 }, 3);
   assert.equal(a.log.calls, b.log.calls);
-  ok('18 款 × 4 種版位都畫得出來、背面名字跟號碼都在、花紋每次一樣');
+  ok('22 款 × 4 種版位都畫得出來、背面名字跟號碼都在、花紋每次一樣');
 })().catch((e) => { console.error(e); process.exit(1); });

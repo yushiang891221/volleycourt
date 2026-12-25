@@ -3182,6 +3182,7 @@ export function createGameCore(S = {}) {
       for (const a of VM.ai.values()) vmAiStep(a, dt);
     }
     vmRenderAi(dt);
+    vmMissStep(dt);
     vbWallFx();
   }
   function vmAiSnapshot(a, row, now) {
@@ -3207,6 +3208,21 @@ export function createGameCore(S = {}) {
     }
   }
   const AI_TOSS_T = [0.95, 1.05], AI_TOSS_REL = 0.28;
+  const vmRoundNow = () => (VM.wire && VM.wire.order ? VM.wire.order.round : VM.srvSeq);
+  function tossDrop(P, p1, v, h) {
+    const g = 9.8, hl = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * g * (p1.y - BALL_R)))) / g, r = h - hl;
+    P.copy(p1).addScaledVector(v, r > 0 ? hl + 0.4 * (1 - Math.exp(-r / 0.4)) : h);
+    if (r <= 0) { P.y -= 4.9 * h * h; return false; }
+    P.y = BALL_R; if (typeof BALL_OPEN !== 'undefined' && BALL_OPEN.sand) return true;   // 沙灘、稻田、雪地：不彈
+    for (let k = 0, u = (g * hl - v.y) * 0.5, t = r; k < 4; k++, u *= 0.5) { const d = 2 * u / g; if (t < d) { P.y += u * t - 4.9 * t * t; break; } t -= d; }
+    return true;
+  }
+  function vmMissClear() { const M = VM.missB; if (M) { ballsGroup.remove(M.m); VM.missB = null; } }
+  function vmMissStep(dt) {
+    const M = VM.missB; if (!M) return;
+    if (!VM.on || M.rd !== vmRoundNow() || VM.ball && balls.includes(VM.ball)) { vmMissClear(); return; }
+    M.h += dt; tossDrop(M.m.position, M.p1, M.v, M.h);
+  }
   function peerTossSync(...a) { return S.peerTossSync ? S.peerTossSync(...a) : undefined; }
   function peerTossDraw(...a) { return S.peerTossDraw ? S.peerTossDraw(...a) : undefined; }
   function tossHandoff(...a) { return S.tossHandoff ? S.tossHandoff(...a) : undefined; }
