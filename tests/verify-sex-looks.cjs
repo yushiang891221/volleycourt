@@ -69,8 +69,8 @@ const run = (s) => vm.runInContext(s, ctx);
     run("var B0 = EQUIP.band.items.slice(), S0 = EQUIP.shoe.items.slice(); for (let i = B0.length; i < 7; i++) EQUIP.band.items[i] = 'x'; for (let i = S0.length; i < 13; i++) EQUIP.shoe.items[i] = 'x'; saveTestShop(['shoe12'], 400); saveEquip({ glasses: 1, band: 6, shoe: 12 })");
     assert.equal(run("canWear('shoe', 12)"), true); await login(c); assert.equal(c.equip, 'e010006', '買過的存、假裝買的不存'); const n = c.n; assert.equal(run('extrasDirty()'), false, '不會一直重存'); await login(c); assert.equal(c.n, n); assert.equal(eqNow(), 'e0100060000c', '這台還戴著');
     run('EQUIP.band.items = B0; EQUIP.shoe.items = S0'); }
-  { // 造型間第一次打開會自動先塞格子（js/look-draft.js firstMine，saveMine 第二個參數 false）：那份不能蓋掉別台存好的
-    const ld = read('js/look-draft.js'); run("var MINE_KEY2 = 'vb.look.mine';" + ld.match(/^export function saveMine.*$/m)[0].replace('export ', '').replace('MINE_KEY', 'MINE_KEY2') + '\n' + ld.match(/^const owner = .*$/m)[0].replace('const owner', 'var owner'));
+  { // 三格造型 12-25 拿掉了，存過的不能不見。舊版造型間第一次打開會自動先塞格子（auto: 1）：那份不能蓋掉帳號裡存好的
+    run("var saveMine = (list, tell) => localStorage.setItem('vb.look.mine', JSON.stringify({ owner: localStorage.getItem('vb.account.owner') || '', list, ...(tell ? {} : { auto: 1 }) }))");   // 舊版寫進去的格式
     const auto = [{ l: M, e: '', k: { t: 'orange' } }, null, null], fill = (tell) => { ctx.list = auto; run(`saveMine(list, ${tell})`); assert.ok(listNow()); };
     const c = cloud(); on(device('甲')); await login(c); fill(false); const phone = off(); c.mine = JSON.parse(JSON.stringify(three));   // 手機打開過造型間；之後電腦存了 3 格
     on(phone); assert.equal(run('extrasDirty()'), false); run("saveEquip({ glasses: 1 })"); await run('uploadSexLooks(svc)'); assert.deepEqual(c.mine, three, '手機換配件，不可以順便把自動塞的存上去'); await login(c); assert.deepEqual(c.mine, three, '自動塞的蓋掉電腦存的'); assert.equal(JSON.stringify(listNow()), JSON.stringify(three));
