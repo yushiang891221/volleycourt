@@ -11,7 +11,7 @@ import { dyeOk, dyeYaw, dyeDemo, REAL_DEFAULTS } from './real-look.js';
 import * as T from './look-draft.js';
 import { svg } from './lobby-art.js';
 
-const VIEW = { band: ['head', 'top'], deco: ['head', 'top'], glasses: ['head', 'near'], shoe: ['leg', 'shoe'], dye: ['hair', 'hair'] };   // 格子 → 左邊看哪裡、小圖拍哪裡
+const VIEW = { band: ['head', 'top'], deco: ['head', 'deco'], glasses: ['head', 'near'], shoe: ['leg', 'shoe'], dye: ['hair', 'hair'] };   // 格子 → 左邊看哪裡、小圖拍哪裡
 const TABS = [['頭上', ['band', 'deco']], ['眼鏡', ['glasses']], ['球鞋', ['shoe']], ['染髮', ['dye']]], tabOf = (id) => Math.max(0, TABS.findIndex(([, s]) => s.includes(SHOP[id]?.slot)));   // 12-25 商品變多：分頁，一頁一種
 const drawable = (id) => !!SHOP[id] && (SHOP[id].slot === 'dye' || !!EQUIP[SHOP[id].slot].items[SHOP[id].n]);   // 這一版畫得出來的才賣
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
