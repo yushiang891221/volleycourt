@@ -30,7 +30,7 @@ function mapPicked() {
   if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
   return mapIndoor();
 }
-setRealBarefoot(mapBare(mapWanted())); setRealWinter(mapWanted() === 'snow');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
+setRealBarefoot(mapBare(mapWanted())); setRealWinter(mapWanted() === 'snow'); setRealDirt(mapWanted());   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
@@ -59,7 +59,7 @@ function mapSwitch(kind) {
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
   MAPX.kind = kind; MAPX.ballSand = 0;
   for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
-  setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
+  setRealDirt(kind); setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
   setRealWinter(kind === 'snow'); for (const av of REAL_AVS) realSetWinter(av, kind === 'snow');   // 雪地冬裝：長袖＋緊身褲
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
   if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
@@ -1207,12 +1207,14 @@ function mapDiveTrack(key, av, on, now) {
 }
 // 身上沾的沙（12-14 使用者：同一球內越打越多）：撲到沙上一次沾一大片，跑跳慢慢沾一點；下一球發球前 1.5 秒內拍掉。key＝'me' 或人物
 const BODY_SAND = new Map();
+// 每種場地：最少沾多少（泥站著就有、拍不掉）、撲一次加多少、跑跳每秒加多少、最多。12-25 使用者「稻田的身體跟雪地的身體沒有染上身體效果欸」（以前只有沙灘有）
+const BODY_DIRT = { beach: [0, 0.2, 0.012, 0.62], snow: [0, 0.22, 0.014, 0.62], paddy: [0.15, 0.28, 0.02, 0.75] };
 function mapBodySand(key, av, now) {
-  if (MAP_LITE || MAPX.kind !== 'beach') return 0;
-  let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: 0, done: false, t: now }));
+  const D = BODY_DIRT[MAPX.kind]; if (MAP_LITE || !D) return 0;
+  let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: D[0], done: false, t: now }));
   const dt = Math.min(0.1, (now - q.t) / 1000), dv = SAND.dives.get(key === 'me' && av ? av : key); q.t = now;
-  if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(0.62, q.v + 0.2); q.at = now; } q.done = !!(dv && dv.done);
-  if (VM.on && VM.phase === 'rally') q.v = Math.min(0.62, q.v + dt * 0.012); else if (VM.on && VM.phase === 'serve' && !q.done) q.v = Math.max(0, q.v - dt * 0.7);
+  if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(D[3], q.v + D[1]); q.at = now; } q.done = !!(dv && dv.done);
+  if (VM.on && VM.phase === 'rally') q.v = Math.min(D[3], q.v + dt * D[2]); else if (VM.on && VM.phase === 'serve' && !q.done) q.v = Math.max(D[0], q.v - dt * 0.7);
   if (av && av.real && av.real.sandy) av.real.sandy.value = q.v; return q.v;
 }
 function mapSandTick(now) {
