@@ -484,7 +484,7 @@ async function netJoin(room) {
     return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
   tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
-  tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else netPeer(id, d); renderMpList(); });
+  tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else if (!netSubbed(id)) netPeer(id, d); renderMpList(); });
   let others;
   try { others = (await tx.members()).filter((m) => m.id !== NET.me); } catch (e) { tx.close(); NET.on = false; NET.tx = null; netStatus('進不了房間，請稍後再試', 'warn'); return; }
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
@@ -1543,6 +1543,8 @@ function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTag
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
 function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
+// 12-25 使用者「我打他會跑出影分身」：隊友切走、由電腦代打時，他的網頁常常還開著、照樣送位置 → 以前會把他本人再加回場上（同一個人變兩個，站在原地）。代打中不收他的位置，換回來（unsub）才收
+const netSubbed = (id) => VM.on && VM.ai.has(id);
 function netPeer(id, d) {
   let p2 = NET.peers.get(id);
   if (!p2) {
@@ -1845,6 +1847,7 @@ function langziReceive(d, from) {
   b.kickSource = d.source; b.m.position.set(...d.p); langziLaunch(b, d.v); b.kickId = d.kid;
 }
 function emoKeyReceive(d) {
+  if (netSubbed(d.id)) return;
   if (![d.x, d.z, d.yaw].every(Number.isFinite) || ![-1, 1].includes(d.dir) || emoKeyBlocked(d.id)) return;
   const peer = NET.peers.get(d.id) || netPeer(d.id, {});
   if (!peer.last) { peer.last = { t: performance.now(), x: d.x, z: d.z, yaw: d.yaw, y: 0, vx: 0, vz: 0 }; peer.buf = [peer.last]; }
@@ -2596,6 +2599,7 @@ function netOnMessage(t, d, from) {
       return;
     }
     if (from === 'srv') return;   /* 伺服器不是球員：其他時候送來的狀態不要當成一個人（以前會多一個看不到的「伺服器裁判」，斷糧也被它灌高） */
+    if (netSubbed(from)) return;
     const p2 = NET.peers.get(from) || netPeer(from, { n: d.n, c: d.c });
     // 位置與朝向依個別真人時間軸播放，動作保留最新狀態。
     if (!netPeerSnapshot(p2, d, performance.now())) return;
