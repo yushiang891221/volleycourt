@@ -1713,6 +1713,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "上一球 {n} km/h {} 秒":"Last {0} km/h  {1} s",
 "拍照":"Photo",
 "下載照片":"Download photo",
+"這個瀏覽器不能用語音":"Voice chat is not available in this browser",
 "攻擊":"Attack",
 "穩定":"Steady",
 "得分貢獻":"Scoring",
