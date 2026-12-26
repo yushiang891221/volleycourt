@@ -21,7 +21,7 @@ const mir = new Function('const AVP_MIR = new WeakMap(); ' + net.match(/^functio
 const P = { sh: [[1, 2, 3], [4, 5, 6]], el: [[1, 0, 0], [2, 0, 0]], hip: [[1, 1, 1], [2, 2, 2]], kn: [1, 2], hab: [3, 4] };
 const strip = (o) => JSON.parse(JSON.stringify(o)), A = strip(mir(P)), B = strip(mir(mir(P)));
 assert.notDeepEqual(A.sh, P.sh); for (const k of Object.keys(P)) assert.deepEqual(B[k], P[k], k + ' 對調兩次要還原');
-assert.ok(/av\.left = !!\(look\.real && look\.real\.hand\)/.test(net) && /if \(av\.left && P\.hd\) P = avMirror\(P\)/.test(net), '照角色自己的慣用手對調');
+assert.ok(/av\.left = !!\(look\.real && look\.real\.hand\)/.test(net) && /if \(av\.left && \(P\.hd \|\| P\.ges\)\) P = avMirror\(P\)/.test(net), '照角色自己的慣用手對調');
 const hx = (left, srv) => new Function('myLeft', vb.match(/^function vbHandX\(.*$/m)[0] + ' return vbHandX;')(() => left)(srv);
 assert.equal(hx(true), hx(false), '扣球：左右手判定同一點（公平）'); assert.equal(hx(true, true), -hx(false, true), '發球：左撇子在左邊打');
 assert.ok(!/vbHandX?\(\)/.test(it) && /vbHand\(true\)/.test(it), '發球用發球的打點');

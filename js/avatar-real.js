@@ -2304,7 +2304,7 @@ function driveReal0(av, dt) {
   if (av._hop > 0) { root.position.y += av._hop * ds / gs; root.updateMatrixWorld(true); }   // 12-24 防守墊步離地幾公分，只動畫面
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
-  hi5OnHand(av, R, ds);
+  hi5OnHand(av, R, ds); gesOnHand(av, R, ds);
   bonkOnHand(av, R, ds);   // 12-23 揮隊友一拳（07-z-bonk.js；12-16 原本是巴頭）
   offArmTuck(av, R, dt, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
@@ -2444,6 +2444,36 @@ function hi5OnHand(av, R, ds) {
     const Rr = R.T.handRest[sd], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
     setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), H.w));
     const fq = R.T.hands.hi5[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], H.w)); ha.updateMatrixWorld(true);   // 手指打直
+  }
+}
+// 12-26 使用者「拍手 比讚的動作都不對」：av._ges＝07-net.js gesStep。方向都照胸口現在朝哪邊；手放在從背後也看得到的地方（不要整隻被身體擋住）。只動畫面
+//   比讚：慣用手握拳、大拇指朝上，往前上方推出去、停住；拍手：兩手在胸口前，張到比身體寬再合起來，掌心真的碰到
+export const GES = { beat: 0.26, first: 0.2 };   // 拍手：第一下在第幾秒、每幾秒一下
+export const clapGap = (t) => { const c = Math.abs(Math.sin(Math.PI * (t - GES.first) / GES.beat)); return t < GES.first - GES.beat / 2 ? 1 : Math.max(0, (c - 0.28) / 0.72); };   // 0＝合起來（停約 0.05 秒，看得到碰在一起）、1＝張開
+function gesOnHand(av, R, ds) {
+  const G = av._ges, B = R.B; if (!G || !(G.w > 0.01) || !B.hand_l || !R.T.handRest) return;
+  const w = G.w * G.w * (3 - 2 * G.w), HD = R.T.hands;
+  const arm = (x, W, pole, f, n) => {
+    const up = B['upperarm_' + x], lo = B['lowerarm_' + x], ha = B['hand_' + x], hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
+    ikArm(B, x, W, pole); up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), w); up.updateMatrixWorld(true);
+    f = f.clone().normalize(); n = n.clone().addScaledVector(f, -n.dot(f)).normalize();
+    const Rr = R.T.handRest[x], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+    setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), w)); };
+  const fing = (x, name, only) => FINGER_BONES(x).forEach((m, j) => { if (!only || only.test(m)) B[m].quaternion.slerp(HD[name][x][j], w); });
+  if (G.k === 'thumb') {
+    const x = av.left ? 'l' : 'r', { cu, ci, cf } = chestAxes(B, x), S = wpos(B['upperarm_' + x]), t = G.t, s = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    const go = s((t - 0.08) / 0.16) + 0.12 * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.2) / 0.2)));   // 先收在肩膀旁，再推出去、超過一點點回來
+    const W = S.clone().addScaledVector(ci, (0.16 + 0.03 * go) * ds).addScaledVector(cf, (0.14 + 0.2 * go) * ds).addScaledVector(cu, (0.0 + 0.12 * go) * ds);
+    arm(x, W, S.clone().addScaledVector(ci, 0.3).addScaledVector(cu, -0.5), cf.clone().addScaledVector(cu, 0.12).addScaledVector(ci, -0.1), ci.clone().negate());
+    fing(x, 'fist', /^(index|middle|ring|pinky)/); fing(x, 'hi5', /^thumb/); B['hand_' + x].updateMatrixWorld(true);
+    { const b = B['thumb_01_' + x], q = b.quaternion.clone(); aimBone(B, 'thumb_01_' + x, 'thumb_02_' + x, cu.clone().addScaledVector(cf, -0.08)); b.quaternion.slerpQuaternions(q, b.quaternion.clone(), w); b.updateMatrixWorld(true); }
+    return;
+  }
+  const { cu, ci: L, cf } = chestAxes(B, 'l'), C = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), g = clapGap(G.t), f = cu.clone().multiplyScalar(0.85).addScaledVector(cf, 0.55).normalize();
+  const P = C.clone().addScaledVector(cf, 0.3 * ds).addScaledVector(cu, (av._fpv ? 0.13 : 0.05) * ds);   // 兩手碰在一起的地方（第一人稱高一點才看得到）
+  for (const [x, o] of [['l', 1], ['r', -1]]) {
+    const S = wpos(B['upperarm_' + x]), n = L.clone().multiplyScalar(-o).addScaledVector(cf, 0.35 * g).normalize();
+    arm(x, P.clone().addScaledVector(L, o * (0.026 + 0.254 * g) * ds).addScaledVector(cf, -0.05 * g * ds).addScaledVector(f, -0.085 * ds), S.addScaledVector(L, o * 0.45).addScaledVector(cu, -0.4), f.clone().addScaledVector(L, -o * 0.12 * (1 - g)), n);   /* 手掌根部比手指厚：合起來時手指往中間斜約 7 度才貼得住 */ fing(x, 'hi5'); B['hand_' + x].updateMatrixWorld(true);
   }
 }
 // 12-23 使用者「把巴頭改成揮他一拳，被打到的動畫做得生動一點」（07-z-bonk.js）。都只動畫面

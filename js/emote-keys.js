@@ -77,6 +77,9 @@ const AVP = {
   hi5Up: { sh: [[-2.95, 0.3], [-2.95, 0.3]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.1, 0.1], sp: -0.06, tw: 0, arm: 0, gait: 1, palm: 1 },   // 雙手舉高等隊友
   hi5Two: { sh: [[-2.9, 0.2], [-2.9, 0.2]], el: [0.75, 0.75], hip: [0.08, 0.08], kn: [0.18, 0.18], sp: 0.0, tw: 0, arm: 0, gait: 1, palm: 1 },   // 雙手舉到面前上方、靠過去
   hi5Hit: { sh: [[-2.62, 0.12], [-2.62, 0.12]], el: [0.15, 0.15], hip: [0.14, 0.14], kn: [0.26, 0.26], sp: 0.16, tw: 0, arm: 0, gait: 1, palm: 1 },   // 雙手往前推、身體往前靠：掌心拍在一起
+  // 12-26 使用者「拍手 比讚的動作都不對」「他們做的都是擊掌的動作」：以前借用 hi5Up（雙手舉高）。手確實的位置、手指在 js/avatar-real.js gesOnHand
+  thumb: { sh: [[-1.55, 0.5], [0.02, 0.12]], el: [0.9, 0.25], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: -0.04, tw: 0, arm: 0, gait: 1 },
+  clap: { sh: [[-0.95, 0.25], [-0.95, 0.25]], el: [1.5, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: 0.03, tw: 0, arm: 0, gait: 1 },
   taunt: { sh: [[-1.25, 0.55], [-1.25, 0.55]], el: [1.3, 1.3], hip: [0.1, 0.1], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: -0.22, tw: 0, arm: 0, gait: 0.5 },
   // 球拍：準備（拍頭在前上方）、上手（拉拍→擊球→收拍）、側身抽球
   rkReady: { sh: [[-1.2, 0.6], [-0.8, 0.25]], el: [1.5, 0.9], hip: [0.55, 0.55], kn: [0.95, 0.95], sp: 0.35, tw: 0, arm: 0 },
@@ -226,6 +229,7 @@ function emoPose(k, t) {
   if (k === 'slap') return AVP.hi5Hit;
   if (k === 'gather') return AVP.hi5Two;
   if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
+  if (k === 'thumb' || k === 'clap') return { ...AVP[k], ges: k, gt: t };
   return AVP.hi5Up;
 }
 export { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose };
