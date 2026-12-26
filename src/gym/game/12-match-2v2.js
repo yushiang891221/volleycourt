@@ -588,7 +588,7 @@ function vbBodyPush(dt = 0, vx = 0, vz = 0) {
     const nx = dx / d, nz = dz / d; if (d < 0.6) { walk.x = o.x + nx * 0.6; walk.z = o.z + nz * 0.6; }
     const vc = -((vx - ovx) * nx + (vz - ovz) * nz);   // 互相靠近的速度
     if (d > 0.68 && d - vc * dt * 2 > 0.6) continue;   // 撞到＝貼在一起（0.68 內），或兩格內就會撞上（AI 那邊可能先算到、先彈開了）
-    if (dt <= 0 || vc < 1.6 || walk.air || walk.dive || walk.sit || o.y > 0.15 || t - (walk.knockT || 0) < 600) continue;
+    if (dt <= 0 || vc < 1.6 || walk.air || walk.dive || walk.sit || o.y > 0.15 || t - (walk.knockT || 0) < 600 || roomSpectator()) continue;   // 12-27 沒上場的人碰到場上的人只停住、不彈開（以前一直往發球的人身上走，每 0.6 秒彈一次）
     const k = Math.min(3, 0.55 * vc + 0.4); walk.knock = { vx: nx * k, vz: nz * k, t: 0.3 }; walk.knockT = t; walk.target = null;
     sfx('body', Math.min(1.3, vc / 4), new THREE.Vector3((walk.x + o.x) / 2, 1, (walk.z + o.z) / 2));
     try { navigator.vibrate?.(35); } catch (e) { /* 不支援就算了 */ }

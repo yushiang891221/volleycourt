@@ -66,8 +66,8 @@ if(require.main===module)(async()=>{
  });
  await check('spectator boundary and real interaction handler preserve seating/monitor interaction, block ball actions',()=>{
   const walk={on:true,x:0,z:0,keys:new Set()},calls=[];
-  const c={VM:{on:true,team:[['a'],['b']],c:{}},walk,vmMe:()=> 'spectator',vmTeamOf:()=>-1,vmL:(x,z)=>[x,z],vmW:(x,z)=>[x,z]};
-  vm.runInNewContext(block('function roomSpectator()','function isRoomHost()'),c);c.roomKeepSpectatorOut();assert.equal(walk.z,5.7);walk.x=30;walk.z=0;c.roomKeepSpectatorOut();assert.equal(walk.x,30);
+  const c={VM:{on:true,team:[['a'],['b']],c:{}},walk,vmMe:()=> 'spectator',NET:{on:true},CW:{on:false},RP:{on:false},performance:{now:()=>1e5},clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),collide:(x,z)=>[x,z],camera:{position:{x:0,z:0}},vmTeamOf:()=>-1,vmL:(x,z)=>[x,z],vmW:(x,z)=>[x,z]};
+  vm.runInNewContext(block('function roomSpectator()','function isRoomHost()'),c);c.roomKeepSpectatorOut();assert.equal(Math.abs(walk.z),5.7);walk.x=30;walk.z=0;c.roomKeepSpectatorOut();assert.equal(walk.x,30);
   Object.assign(c,{VBSettings:{isOpen:false,key:e=>e.key},ROOM_UI:null,RP:{on:false},window:{},addEventListener:(k,fn)=>c[k]=fn,performance:{now:()=>0},$:()=>({hidden:true}),doInteract:()=>calls.push('interact'),vmFreeBall:()=>calls.push('ball'),vbReceive:()=>calls.push('receive')});
   vm.runInNewContext(block("addEventListener('keydown', (e) => {\n  if (!walk.on","addEventListener('blur', () => walk.keys.clear());"),c);
   const press=key=>c.keydown({key,preventDefault(){},target:{tagName:'CANVAS'}});

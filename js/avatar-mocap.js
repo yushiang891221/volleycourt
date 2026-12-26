@@ -272,11 +272,25 @@ function armBlend(B, n, q0, q1, t, out) {
   out.copy(AB.s.setFromUnitVectors(d0, d).multiply(q0)).premultiply(AB.q.setFromAxisAngle(d, tw * t));
   return true;
 }
+// 12-27 撲救：身體配合碰球那一刻（使用者「感覺球都不是在手上」）。碰球時肩膀中間離球 DIVE_MEET.r 公尺＝球剛好在前臂靠手腕那段；
+//   從 DIVE_MEET.lead 秒前開始慢慢補（最多 DIVE_MEET.max 公尺），碰完再慢慢追回遊戲位置。S＝肩膀中間離髖多遠用上一格擺好的樣子
+export const DIVE_MEET = { r: 0.56, lead: 0.3, max: 0.6, speed: 5, hold: 0.08, back: 0.42, drag: 0.5 };   // drag：碰到球那 hold 秒身體頓一下（只剩一半速度），球先往上離開，不會擦過臉
+function diveMeet(av, R, dt, want, dir, ds, adv) {
+  const M = R.dvM || (R.dvM = { s: new THREE.Vector3(), c: new THREE.Vector3(), rel: new THREE.Vector3(), has: false }), tau = av._dbT, K = DIVE_MEET, goal = new THREE.Vector3(), v = av._dvv || [0, 0];
+  if (tau > 0 && M.has && av._db) {
+    const S = want.clone().add(M.rel), P = av._db, r = K.r * ds, dy = S.y - P.y, h = Math.sqrt(Math.max(0.04, r * r - dy * dy));
+    goal.set(P.x - dir.x * h - S.x - v[0] * tau - dir.x * adv, 0, P.z - dir.z * h - S.z - v[1] * tau - dir.z * adv); const mxL = (av._dvm || K.max) * ds; if (goal.length() > mxL) goal.setLength(mxL);
+    const u = Math.max(0, 1 - tau / K.lead); goal.multiplyScalar(smooth(u)); M.c.copy(goal);
+  } else if (tau != null && tau <= 0) { M.dg ||= new THREE.Vector3(-v[0], 0, -v[1]).multiplyScalar(K.drag); goal.copy(M.c).addScaledVector(M.dg, Math.min(-tau, K.hold)).multiplyScalar(1 - smooth(Math.max(0, Math.min(1, (-tau - K.hold) / K.back)))); }
+  else goal.copy(M.s).multiplyScalar(Math.exp(-6 * dt));
+  const d = goal.sub(M.s), L = d.length(), mx = K.speed * (av._dvm > K.max ? 1.3 : 1) * dt; if (L > mx) d.setLength(mx);
+  M.s.add(d); want.add(M.s); return M;
+}
 export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, rl = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, rl = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1; const tf0 = av._ft || 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
@@ -330,6 +344,7 @@ export function actStep(av, R, dt, low, bump) {
     let cT = 0, hT = 0;
     if (av._db && av._dbL && (av._dbw || 0) > 0.01) { if (C.lk < 0) { C.lk = tf; [C.cl, C.hl] = tgt(0, av._db.x, av._db.y, av._db.z); } }
     if (C.lk >= 0) { const f = Math.max(0, Math.min(1, (tf - C.lk - 0.03) / 0.25)), e = 1 - f * f * (3 - 2 * f); cT = C.cl * e; hT = C.hl * e; }   /* 碰到之後接著往前飛、落地滑行時放完 */
+    else if (av._dbT > 0 && av._dbw > 0.01) [cT, hT] = tgt(av._dbT, av._db.x, av._db.y, av._db.z);   /* 回放：幾秒後、在哪裡碰到都知道，不用猜 */
     else if (av._dbB && av._dbv && (av._dbw || 0) > 0.3) {
       const B0 = av._dbB, v = av._dbv; let best = null, prev = Infinity;
       for (let u = 0; u <= 0.45 - tf + 1e-6; u += 0.01) {   /* 撲救結束（0.45 秒）就碰不到了 */
@@ -342,6 +357,7 @@ export function actStep(av, R, dt, low, bump) {
       if (best) [cT, hT] = tgt(...best);
     }
     //   每秒最多改 1.5 m（預測忽然出現、消失時身體不會被拉著往後退再往前衝）
+    if (av._dbT != null && !av._fpv) cT = 0;   /* 前後改由 diveMeet 補 */
     const k = 1 - Math.exp(-dt * (C.lk >= 0 ? 20 : 10)), mx = (C.lk >= 0 ? 3 : 1.5) * Math.max(dt, 0.001); C.c += Math.max(-mx, Math.min(mx, (cT - C.c) * k)); C.h += Math.max(-mx, Math.min(mx, (hT - C.h) * k));
     const wc = Math.max(0, Math.min(1, (tf - 0.12) / 0.12)), wh = Math.max(0, Math.min(1, (tf - 0.21) / 0.07)) * (1 - Math.max(0, Math.min(1, (tf - 0.42) / 0.06)));
     dd += C.c * wc / ds; hy += C.h * wh;
@@ -371,6 +387,7 @@ export function actStep(av, R, dt, low, bump) {
     }
     M.p = hk + M.E; want.addScaledVector(fw0, M.E);
   }
+  let DM = null; if (!V) { if (tf0 < (R.dvLt ?? 9) - 0.2) R.dvM = null; R.dvLt = tf0; if (!av._fpv && aim) { const dr = (sd ? new THREE.Vector3(aim[1] * sg, 0, aim[0]) : new THREE.Vector3(0, 0, 1)).applyQuaternion(gY2).setY(0).normalize(), tu = av._dbT > 0 ? av._dbT : 0; DM = diveMeet(av, R, dt, want, dr, ds, Sf ? (keyAt(Sf.d, tf + tu) - keyAt(Sf.d, tf)) * dsc * ds : 0); } }
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
   // 弓箭步（12-09 使用者：撲之前重心壓低、一腳跨出去、胸口貼近大腿）：跨步落地後整個人往下壓 lo 公尺，兩隻腳用 IK 留在原本踩的地方（前膝彎深、後腳往後伸）
   if (lo > 0.005) {
@@ -432,6 +449,7 @@ export function actStep(av, R, dt, low, bump) {
     const n2 = gp.y + 0.022 - low(false); if (n2 > 0) { root.position.y += n2 / (g.scale.y || 1); root.updateMatrixWorld(true); } }   /* 12-10 使用者「魚躍站起來之後腳陷進地板」：淡出時身體在動捕和蹲姿之間、位置往原本的髖拉回 → 腳插進地板 6～11 cm；低於地板就墊回來 */
   // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝沒有球時平台的方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）；人放好位置、貼地之後才對準球（手臂碰到地板 diveBump 自己往上抬，不會把人撐高）
   if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf, new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), sd);   /* 最後一個＝沒有球時當作球從正前方飛來 */   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
+  if (DM && B.upperarm_l) { DM.rel.copy(B.upperarm_l.getWorldPosition(V2)).add(B.upperarm_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5).sub(want); DM.has = true; }
   // 頭（12-09 使用者：頭一直看前面、盯著球）：整個撲救都朝撲的方向看（稍微往下），球在前面就盯著球；不要像動捕一樣臉轉到側邊
   if (hf > 0.01) { headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
   // 撐地的手（12-09 使用者「魚躍後段好像有一點穿地板，不確定是撐地還是爬起來」）：量到撐起來時（0.72～0.98 秒）指尖插進地板約 12 cm
