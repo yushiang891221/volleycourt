@@ -44,7 +44,7 @@ function staSprint(want, dt) {
 }
 /* 12-19 使用者「練習模式體力全部無限」：練習網址（自由練習、挑戰、練習對電腦）每格補滿、體力條收起來；
    只有教學課程進行中照舊扣（「移動與視角」有一步要把體力跑光）；staGame 不動（手機省電判斷有用到） */
-function staFree() { return vmIsPractice() && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
+function staFree() { return (vmIsPractice() || !!VS_AI) && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
 const staKind = (v) => v < 0.3 ? 'low' : v <= 0.5 ? 'mid' : '';   // 自己的條和隊友腳下的圈用同一組分界：一半以下黃、三成以下紅（三成以下力道開始變弱，見 staEff）
 function staTick(dt) {
   const on = staGame() && !RP.on && !staFree(), el = $('sta');
@@ -1360,13 +1360,16 @@ function vbRecvHands(dt) {
   walk.recvTilt = (walk.recvTilt || 0) + clamp(d, -m, m);
 }
 // 撲救：往最近一顆來球會掉到地上的地方撲（5 m 內），接的範圍變大、可以撈到很低的球，但回球品質打八折
-function vbDive() {
+//   dir（12-26 手機「撲」鍵）：搖桿推的方向。跟球的落點差 35 度以內＝就是要撲那顆，直接往落點；差更多＝照搖桿撲（落點在那一側就撲到最近的地方）。沒給＝照舊
+function vbDive(dir = null) {
   if (walk.emote?.keyframes) return false;
   if (walk.air || walk.sit || walk.dive || walk.down > 0 || walk.serve || walk.spike) return false;
   let tx = null, tz = null, bd = 9;
   for (const b of balls) { if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400)) continue; const pr = vbPredict(b.m.position, b.v, 0.3, b); if (!pr) continue; const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d < 5 && d < bd) { bd = d; tx = pr.x; tz = pr.z; } }
+  let far = 2;   // 沒有球可以撲：撲出去多遠
+  if (dir && tx != null) { const al = (tx - walk.x) * dir[0] + (tz - walk.z) * dir[1]; if (al < bd * 0.82) { tx = tz = null; far = Math.max(far, al); } }
   if (!staUse(staCost('dive', vmMe()))) return false;
-  const [fx, fz] = vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : 2) / 0.4, 3.5, 7.5);
+  const [fx, fz] = dir || vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : far) / 0.4, 3.5, 7.5);
   walk.dive = { t: 0, vx: (dx / d) * sp, vz: (dz / d) * sp }; walk.bodyYaw = walk.yaw;   // 身體方向從這一刻鎖住（diveDir 是相對這個方向算的）
   walk.diveDir = Math.atan2(dx * -Math.cos(walk.yaw) + dz * Math.sin(walk.yaw), dx * -Math.sin(walk.yaw) + dz * -Math.cos(walk.yaw));   // 撲的方向（身體座標）：決定往前魚躍還是側倒
   // 魚躍只用在球在正前方（40 度內）、或球在 3 m 外而且不在身後（轉身撲過去）；球在左右兩側、或在身後 → 側倒滾翻（往球那一側）
@@ -2924,7 +2927,7 @@ function vmRateMatch() {
   return { rate: out, mvp: winner < 0 ? null : best(winner), bestLoser: winner < 0 ? null : best(1 - winner) };
 }
 function vmSendResult() {   // 房主：比賽結束，把結果送給大家（也給自己）
-  if ((NET.me !== 'srv' && !TRIAL && (!ROOM || !ROOM.isHost)) || vmIsPractice() || !MREC.id) return;   /* B5：伺服器當房主時由伺服器送 */
+  if ((NET.me !== 'srv' && !TRIAL && !VS_AI && (!ROOM || !ROOM.isHost)) || vmIsPractice() || !MREC.id) return;   /* B5：伺服器當房主時由伺服器送 */
   const RT = vmRateMatch();
   if (!Object.keys(RT.rate).length) return;
   const d = { e: 'result', roles: mrecLongestRoles(), rate: RT.rate, mvp: RT.mvp, bestLoser: RT.bestLoser, id: MREC.id, six: !!VM.six, bo: VM.bestOf || 1, sets: VM.sets ? [...VM.sets] : null, setLog: Array.isArray(VM.setLog) ? VM.setLog.map((x) => [...x]) : null, sc: [...VM.sc], team: VM.team, perf: MREC.pf, cb: [...MREC.cb], lv: VM_OPT.lv, human: VM.ai.size === 0, pts: VM.to, sec: Math.round((Date.now() - MREC.t0) / 1000) };
@@ -2950,6 +2953,7 @@ async function vmGotResult(d) {
   const ff = d.forfeit && typeof d.forfeit === 'object' && d.forfeit.id !== me ? d.forfeit : null, ffWho = ff ? String(ff.name || vmName(ff.id) || '').slice(0, 24) : '';
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
   if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
+  if (VS_AI) { if (MR) MR.setTrialEnd({ home: trialHome, again: vsAiAgain }); else trialHome(); return; }   // 12-26 練習的「跟電腦打」：不算戰績、經驗、金幣、任務（使用者選的）
   if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
   // 12-24 使用者選「照算」：代打到打完＝中途離開，贏了不加分、也不給經驗。伺服器不會送戰績來，不要等 20 秒再寫「記錄失敗」
   if (d.subEnd) { MR?.setMatchRewardError(won && !/[?&]cup=\d+/.test(location.search) ? '電腦代打到打完，這場不加分也不給經驗' : '電腦代打到打完，這場不給經驗'); return; }

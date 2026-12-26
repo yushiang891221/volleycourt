@@ -1175,7 +1175,7 @@ function renderUseBar(c) {
   if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
   bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : racket ? `<span>${esc(rkLabel(rc))}</span>` : '')
     + (racket ? `<button type="button" class="rk-go" data-rkopen="1">開打${SPORT[rc.k]}</button>` : '')
-    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">6 對 6</button>` : '');
+    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vsai>跟電腦打</button>` : '');
   bar.hidden = false;
 }
 function setCourtUse(c, k) {

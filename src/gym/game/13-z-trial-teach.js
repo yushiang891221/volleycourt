@@ -8,7 +8,7 @@
 //   攔網（12-23 使用者「攔網沒有暫停讓人知道要按的時機欸」）：放最後教。對面舉球時自動帶到網前對準攻擊手，他一跳起來就停，按了跳起來把球攔回對面落地
 //   發球（總機加的）：輪到你發球時亮發球鍵，按一下就過網，不算在「都學過」裡；還在教的期間每次都亮（12-23：第二次沒亮，發不過去就丟一分、攔網晚半分鐘才教到）
 var TEACH = null;
-const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', end: 'jump' };
+const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', end: 'spike' };
 function teachClock() {
   const P = performance, real = P.now.bind(P); let off = 0, at = null;
   P.now = () => (at != null ? at : real() - off);
@@ -33,7 +33,7 @@ function teachUi(k, hold = false) {
   const card = T.el.querySelector('.tc-card'); card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = '<kbd class="long">滑鼠左鍵</kbd>';
   const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', recv: key('v') + '接球', set: key('sf') + '舉球', spike: mouse + '扣球', block: '對面跳起來，按' + key('b') + '攔網', serve: mouse + '發球', end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球' };
-  const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', set: '按亮的鍵　舉球', spike: '按亮的鍵　扣球', block: '對面跳起來，按亮的鍵　攔網', serve: '按亮的鍵　發球', end: '換你自己打　先按跳，再按扣球' };
+  const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', set: '按亮的鍵　舉球', spike: '按亮的鍵　扣球', block: '對面跳起來，按亮的鍵　攔網', serve: '按亮的鍵　發球', end: '換你自己打　按住扣球起跳，放開打出去' };
   card.innerHTML = `<b>${(ph ? tp : pc)[k]}</b>`;
 }
 function teachRing(show) {
@@ -206,7 +206,7 @@ function teachHit() {
   T.plan = null; teachDone(k);
 }
 // ---- 按鍵：只有「輪到教的那一下」和暫停時才攔（00-imports-setup.js 最早掛上，比遊戲自己的按鍵先收到）；移動、選單、其他時候照舊
-const TEACH_KEY = { v: 'recv', sf: 'set', oh: 'set', ' ': 'jump', b: 'block' }, TEACH_ACT = { bump: 'recv', set: 'set', spike: 'spike', jump: 'jump', block: 'block' };
+const TEACH_KEY = { v: 'recv', sf: 'set', oh: 'set', ' ': 'jump', b: 'block' }, TEACH_ACT = { bump: 'recv', set: 'set', spike: 'spike', block: 'block' };
 function teachInput(e) {
   const T = TEACH; if (!T || !(T.on || T.prompt === 'serve') || !walk.on || VBSettings.isOpen) return;
   const tg = e.target && e.target.closest ? e.target : null; let act = '';

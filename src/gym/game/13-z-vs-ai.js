@@ -1,0 +1,19 @@
+// ---------------------------------------------------------------- 練習的「跟電腦打」（12-26 玩家建議、使用者選「加，不算戰績」）
+// 大廳 練習 → 跟電腦打 → 選強度 → gym.html?site=…&practice=1&vsai=2v2&lv=1，進場直接開打
+// 全部在自己這台跑：不開房間、不用台北裁判，不記戰績、經驗、金幣、任務；體力照練習不扣（12-19「練習模式體力全部無限」）
+const VS_AI_TO = 15;   // 跟積分賽一樣一局 15 分
+function vsAiStart() {
+  const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
+  const six = VS_AI.size === '6v6', lz = six ? -3 : 2.1;
+  window.__mrFriends = [];   // 結算不去讀好友名單
+  Object.assign(VM_OPT, { mode: six ? '6' : '2', to: VS_AI_TO, to6: VS_AI_TO, lv: VS_AI.lv, sets: 1, sets2: 1 }); VM_BOTS = {};
+  VM_NOVICE = VS_AI.lv === 1;   // 選新手：跟自訂房間的新手一樣，隊友強一級、對面再弱一點
+  [walk.x, walk.z] = toWorldOf(c, sg * 6, sg * lz); walk.vel = [0, 0]; walk.keys.clear();
+  const [nx, nz] = toWorldOf(c, 0, sg * lz); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  mrecReset(`vsai-${Date.now().toString(36)}`);
+  if (six) vm6Start(c, sg); else vmStart(c, sg, null);
+}
+function vsAiAgain() {   // 同一頁直接再打一場，不用重新載入
+  const d = $('mr-panel'); if (d) d.hidden = true;
+  vsAiStart(); if (!coarse()) lockMouse();
+}

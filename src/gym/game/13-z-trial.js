@@ -22,7 +22,7 @@ function trialStart() {
   VBSettings.session?.({ nameTags: false });   // 12-23 使用者「訪客模式一進去就預設不要有名牌不然會擋到視野」：只有這一場，不存；想看可以到設定打開
   if (!trialDone()) teachStart();   // 邊打邊教（13-z-trial-teach.js）。12-24：這台裝置打完過一場就不再教。還沒打完過的每次進來都教（12-23 使用者「暫停等訪客按按鍵的機制又沒了」：以前學會一次就記住，沒打完再進來就完全不停）
 }
-if (TRIAL) {
+if (TRIAL || VS_AI) {
   document.documentElement.classList.add('trial');   // 藏掉用不到的按鈕（房間玩家、結束比賽）：style.css
   // 計分板的「離開」、選單的「結束比賽」：一般會留在球場上自由練習，體驗場改成直接離開（沒打完不算用掉）
   document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); trialHome(); } }, true);
