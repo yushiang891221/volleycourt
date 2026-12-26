@@ -61,4 +61,14 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     { const rf = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), m = rf('js/avatar-mocap.js'), n = rf('src/gym/game/07-net.js'), w = rf('src/gym/game/11-volley-control.js');
       assert(/qk = av\._quick && av\._tk === 'bump' \? 3 : 1/.test(m) && /dt \* 8 \* qk/.test(m) && /kp = Math\.min\(1, dt \* 6 \* qk\)/.test(m) && /\(procH - st\.ph0\) \* kp/.test(m), '邊跑邊接球：蹲下的過渡要快'); assert(/w = av\._quick && P\.touch === 'bump' \? /.test(n) && /av\._quick = !fb;/.test(w), '自己第三人稱按接球：馬上蹲下'); pass('按下接球馬上看得到蹲下'); }
   }
+  { // 12-26 扣球拱背看得出來：助跑跳離地 0.17 秒就拉滿、撐到碰球前 0.06 秒；碰球那格的姿勢不變；第一人稱不加深；原地跳不拱背（12-14 使用者），碰球前腿不能突然勾一下
+    const nt = read('src/gym/game/07-net.js'), c = vm.createContext({ Math, WeakMap, clamp: (v, a, b) => Math.max(a, Math.min(b, v)) });
+    vm.runInContext(cut(nt, 'const AVP = {', '// 左右對調的姿勢') + cut(nt, 'function spkPose(', '// 平台要貼的那顆球') + '\nObject.assign(this, { AVP, avAirPose, avBow, spkPose });', c);
+    const at = (base, t, fp) => { const P = c.spkPose({ _spk: { push: t < 0 ? -t : -1, on: t >= 0 && t < 0.3, t }, _fpv: fp }, base, true); return P.bow && !fp ? c.avBow(P) : P; }, bend = (P) => -P.sp - (P.hip[0] + P.hip[1]) / 2;
+    for (const hit of [0.3, 0.37, 0.45]) { let n = 0; for (let t = 0; t < hit; t += 1 / 60) if (bend(at(c.avAirPose(t), hit - t)) > 1.0) n++; assert(n / 60 >= 0.1, `離地 ${hit} 秒打到，拱背只有 ${(n / 60).toFixed(2)} 秒`); }
+    assert(bend(at(c.avAirPose(0.2), 9)) > 1.2 && at(c.avAirPose(0.2), 9).kn[0] > 1.55, '離地 0.2 秒已經拉滿'); assert(bend(at(c.avAirPose(0.2), 9, true)) < 0.95, '第一人稱不加深');
+    for (const fp of [false, true]) { const h = at(c.avAirPose(0.4), 0, fp), z = c.AVP.spikeHit; assert(Math.abs(h.sp - z.sp) < 1e-9 && Math.abs(h.kn[0] - z.kn[0]) < 1e-9 && Math.abs(h.sh[0][0] - z.sh[0][0]) < 1e-9, '碰球那格照舊'); }
+    for (let t = 0.3; t > 0.06; t -= 1 / 60) { const P = at(c.AVP.jpCock, t); assert(P.kn[0] < 0.4 && P.hip[0] > -0.1 && P.sp > -0.15, `原地跳腿要直 ${t.toFixed(2)}`); }
+    assert(/if \(P\.bow && !av\._fpv\) P = avBow\(P\)/.test(nt) && /av\._fpv = !!fb/.test(vol)); pass('扣球拱背：助跑跳撐得住、原地跳是直的、第一人稱和碰球照舊');
+  }
 })().catch((e) => { console.error(e); process.exit(1); });
