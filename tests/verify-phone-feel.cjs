@@ -161,7 +161,7 @@ function same(a, b, name) {
     for (const h of ['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', 'a1b2c3d4.volleycourt-static.pages.dev', 'x.private-test.volleycourt-static.pages.dev', 'private-test.volleycourt-static.pages.dev.evil.com', 'private-testXvolleycourt-static.pages.dev', '', '192.168.1.5']) for (const s of ['', '?feel=1', '?feel=0']) assert.equal(G(h, s, true, '1'), null, h + s);
     for (const h of [T0, 'localhost', '127.0.0.1']) assert.equal(G(h, '?feel=1', false, '1'), null, '平板、電腦沒有');
     for (const h of ['localhost', '127.0.0.1']) { assert.equal(G(h, '', true, '1'), null); assert.equal(G(h, '?feel=2'), null); assert.equal(G(h, '?feel=10'), null); assert.equal(G(h, '?a=1&feel=1'), true); assert.equal(G(h, '?feel=0', true, '1'), false); }
-    assert.match(files['17-touch.js'], /pfGate\(location\.hostname, location\.search, PHONE_DIRECT, fv === false \? '0' : '1'\)/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /const FEEL_LIVE = false;/, '正式站要等使用者說可以');
+    assert.match(files['17-touch.js'], /pfGate\(location\.hostname, location\.search, PHONE_DIRECT, fv === false \? '0' : '1'\)/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /const FEEL_LIVE = true;/, '12-26 使用者說可以上正式站');
     assert.match(files['11-y-one-key.js'], /var OK_OPEN = false;/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /OK_OPEN = false/);
     pass('只有測試站網址＋手機才有；正式站、帶編號的網址、平板、電腦、本機沒加 ?feel= 都沒有；四顆鍵玩法還是關著');
   }

@@ -13,8 +13,8 @@
   const defaultKeys = () => Object.fromEntries(bindings.map(([a,,k]) => [a,k]));
   const OK_OPEN = false;   // 12-14 手機簡單操作只在測試站（跟 11-y-one-key.js 的 OK_OPEN 一起改）
   /* 12-26 使用者「可以給它們試用然後 再跳出去 看他們要不要 就是整個新版的第三人稱玩法」：手機第一場自動用新版，打完回大廳問一次（js/feel-ask.js）。
-     feel：null＝還沒選、true＝新版、false＝舊版。先只有測試站，使用者說可以再把 FEEL_LIVE 改 true（比賽裡的 pfGate 也看這個） */
-  const FEEL_LIVE = false;
+     feel：null＝還沒選、true＝新版、false＝舊版。12-26 使用者「其他應該可以先上正式站」：正式站也開（比賽裡的 pfGate 也看這個） */
+  const FEEL_LIVE = true;
   const feelGate = () => matchMedia('(pointer: coarse)').matches && globalThis.screen && Math.min(screen.width,screen.height)<700 && (FEEL_LIVE || location.hostname==='private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]feel=[01](&|$)/.test(location.search)));
   const defaults = () => ({ feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true, trailInk:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
