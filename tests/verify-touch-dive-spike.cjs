@@ -3,7 +3,7 @@
 //   1. 地上點一下「扣」：改前改後打出去的球一模一樣（總機：很多人這樣打，球速和時機不能變）
 //   2. 空中再點一下＝吊球、再按住＝蓄力扣；手指抖一下連點（隔不到 0.1 秒）不算；已經碰到球就不能取消
 //   3. 撲的方向：搖桿四個方向都對；跟球的落點差不多就撲到球、差很多照搖桿；沒給方向（電腦）跟以前一樣；速度、體力不變
-//   4. 對面要打過來「撲」換到「接」旁邊、自己這邊組織換回來；手指按著不換；自己擺過位置的不換
+//   4. 「撲」固定在「接」旁邊（使用者 12-26「接球和撲救放一起」）：五顆不互相蓋到、中間有留空；以前自己動過按鍵的人照他原本的排法
 const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const { engine, source, constSource, Vector } = require('./tutorial-engine.cjs');
 const touch = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -50,9 +50,15 @@ assert(off(dive(0.7).a, deg([-Math.sin(0.7), -Math.cos(0.7)])) < 0.01 && dive(0.
 for (const b of [[0.3, 0.2], [2, 0], [4.6, 0]]) for (const d of [null, [1, 0], [0, 1], [-1, 0]]) { const s = dive(0, d, b).s; assert(s >= 3.5 - 1e-9 && s <= 7.5 + 1e-9, '速度上下限'); }
 console.log('PASS 撲的方向：搖桿四方向、輕推、往球修、沒推往球或往前，速度上下限不變');
 
-{ const c = vm.createContext({ TOUCH: {}, VM: { on: true }, TUT_COACH: {} }); vm.runInContext(cut(touch, 'const touchNear = ', 'const TAP_GAP').replace(/const (touchNear|padSwap)/g, 'var $1'), c);
-  const pad = (press) => { const s = new Set(); return { classList: { contains: (k) => s.has(k), toggle: (k, v) => (v ? s.add(k) : s.delete(k)) }, querySelector: (q) => (press.k && q.includes('.tb-' + press.k + '.on') ? {} : null) }; };
-  for (const [k, w] of [['recv', true], ['recvN', true], ['second', false], ['third', false], ['serve', false]]) assert.equal(c.touchNear({ k }), w, k);
-  c.TOUCH.own = true; assert.equal(c.touchNear({ k: 'recv' }), false, '自己擺過位置：不換'); c.TOUCH.own = false; c.VM.on = false; assert.equal(!!c.touchNear(null), false); c.TUT_COACH.id = 'recv'; assert(c.touchNear(null)); c.TUT_COACH.drill = { mode: 'srecv' }; assert(c.touchNear(null)); c.TUT_COACH.drill = { mode: 'atk' }; assert(!c.touchNear(null));
-  const pr = {}, p = pad(pr); c.padSwap(p, true); assert(p.classList.contains('dv')); pr.k = 'dive'; c.padSwap(p, false); assert(p.classList.contains('dv'), '按著「撲」不換'); pr.k = 'set'; c.padSwap(p, false); assert(p.classList.contains('dv'), '按著「舉」不換'); pr.k = ''; c.padSwap(p, false); assert(!p.classList.contains('dv'), '放開才換'); }
-console.log('PASS 換位置：對面打過來換、自己組織換回來、按著不換、自己擺過的不換');
+{ const css = fs.readFileSync(path.join(__dirname, '../src/gym/style.css'), 'utf8'), P = { bump: [0, 0, 1.6] };
+  for (const k of ['spike', 'set', 'dive', 'block']) { const m = css.match(new RegExp(`pad-row:not\\(\\.one-key\\) \\.vpad[^{]*tb-${k} \\{ --dx: calc\\(var\\(--pad-u\\) \\* ([-.\\d]+)\\); --dy: calc\\(var\\(--pad-u\\) \\* ([-.\\d]+)\\); --s: calc\\(var\\(--pad-u\\) \\* ([.\\d]+)\\)`)); assert(m, '找不到新排法：' + k); P[k] = m.slice(1).map(Number); }
+  const gap = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]) - (P[a][2] + P[b][2]) / 2, K = Object.keys(P);
+  for (const a of K) for (const b of K) if (a < b) assert(gap(a, b) * 54 >= 6, `${a}／${b} 太近：最小的手機只剩 ${(gap(a, b) * 54).toFixed(1)}`);
+  const g = gap('bump', 'dive'); assert(g >= 0.18 && g <= 0.5, '「撲」要在「接」旁邊、中間留空 ' + g.toFixed(2));
+  assert(!/touchNear|padSwap|vbTouchIcon/.test(touch) && !/\.vpad\.dv/.test(css), '按鍵不會自己換位置');
+  const st = {}, c = vm.createContext({ JSON, Object, Array, KEY: 'k', TOUCH_DEF: {}, localStorage: { getItem: (k) => st[k] ?? null, setItem: (k, v) => { st[k] = v; } } });
+  vm.runInContext(cut(touch, "load = () => { let L", '    // 12-14 使用者').replace('load =', 'var load =').trim().replace(/,$/, ';') + cut(touch, '    const oldPos = ', '    const apply = ').replace(/const (oldPos|mine|save)/g, 'var $1').replace('rowPos =', 'rowPos ='), c);
+  const row = (L) => { if (L) st.k = JSON.stringify(L); else delete st.k; return c.rowPos(); };
+  assert(row(null), '沒動過：新排法'); assert(row({ _v: 2 }), '存過但沒動：新排法'); assert(!row({ _v: 2, set: [-90, -90, 1] }), '以前移過位置：照他原本的'); assert(!row({ _v: 2, set: [null, null, 1.3] }), '以前調過大小：照他原本的'); assert(!row({ bump: [-100, 0, 1] }), '更早以前擺的：照他原本的');
+  row({ _v: 2, set: [-90, -90, 1] }); c.save({ _v: 2, set: [-95, -90, 1] }); assert(!c.rowPos(), '舊排法的人再調：還是舊排法'); row(null); c.save({ set: [-95, -90, 1] }); assert(c.rowPos() && JSON.parse(st.k)._v === 3, '新排法的人自己調：留在新排法'); }
+console.log('PASS 排列：「撲」固定在「接」旁邊、互不蓋到、不自己換位置；自己動過的人照他原本的');
