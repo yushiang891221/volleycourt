@@ -818,6 +818,12 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
       slap(0.7 * g * A(), 0.8 * g, 0.007); ball(0.95 * g, 1.3); ring(108 * J(), 0.045, 0.55 * g); ring(410 * J(), 0.024, 0.14 * g);
       break;
     }
+    case 'five': {   // 擊掌：手掌拍手掌的「啪」（12-26 使用者「拍手的聲音為什麼是扣球的聲音」，以前借用攔網聲＝扣球錄音＋重低音）。沒有球的共鳴、沒有低頻；q＝幾個人，人越多越多下、前後差一點點
+      const n = clamp(Math.round(q), 2, 6), v = 3.2 * Math.pow(2 / n, 0.35); send.gain.value *= 1.8;
+      for (let i = 0; i < n; i++) { const at = t + (i ? 0.006 * i + fxRandom() * 0.012 : 0), g = (i ? 0.5 : 1) * v * A(), c = 1150 * (0.9 + fxRandom() * 0.25);
+        burst(0.0025, 3400, 0.5, 0.8 * g, 'bandpass', at); burst(0.042, c, 1.3, 1.5 * g, 'bandpass', at); burst(0.02, c * 1.9, 1.0, 0.9 * g, 'bandpass', at); ring(300 * J(), 0.009, 0.16 * g, 'sine', at); }
+      break;
+    }
     case 'net': { net(0.55 * Math.max(0.4, p)); ball(0.2 * p, 0.5); break; }
     case 'tape': { ring(232 * J(), 0.02, 0.38); ring(1050 * J(), 0.02, 0.2); burst(0.008, 700, 0.8, 0.35); net(0.32); ring(96 * J(), 0.16, 0.3, 'triangle'); break; }   // 擦到白帶：悶的「噗」＋鋼索嗡得比較久
     case 'land': { burst(0.016, 300, 0.8, 0.32 * A(), 'lowpass'); ring(78 * J(), 0.03, 0.3); if (fxRandom() < 0.35) sfxPlay(ac, 'squeak', 0.6, vol * 0.7, pan); break; }
