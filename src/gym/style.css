@@ -1232,19 +1232,6 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 /* 12-07 使用者：最上面欄位名稱也要在表上（有底色才看得清楚） */
 #tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
-/* 12-08 手機按鍵的動作圖示（17-touch.js 畫的火柴人） */
-body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; pointer-events: none; }
-/* 12-20 使用者看過圖示、插畫、寫實版、中文字、字型比較後選「用 bungee」：按鍵改英文字 BUMP／SET／SPIKE／BLOCK／JUMP（字放在 .tic 裡，17-touch.js 寫入）
-   Bungee 字很寬：五個字母的 SPIKE、BLOCK 字小一點才放得下 */
-body.touch-ui .vpad button.ticon .tic { display: flex; align-items: center; justify-content: center; font-family: Bungee, Anton, "Arial Black", sans-serif; font-weight: 400; font-style: normal; line-height: 1; letter-spacing: 0;
-  color: #fff; -webkit-text-stroke: 1.5px #101723; paint-order: stroke fill; text-shadow: 0 3px 0 #101723; font-size: calc(var(--s, 64px) * .25); white-space: nowrap; }
-body.touch-ui .vpad button.tb-set.ticon .tic { font-size: calc(var(--s, 64px) * .3); }
-body.touch-ui .vpad button.tb-spike.ticon .tic, body.touch-ui .vpad button.tb-block.ticon .tic { font-size: calc(var(--s, 64px) * .22); }
-body.touch-ui .vpad button.tb-spike.ticon .tic { color: #101723; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(255,255,255,.55); }
-body.btn-zh.touch-ui .vpad button.ticon .tic { font-family: "Mochiy Pop One", "Noto Sans TC", sans-serif; font-size: calc(var(--s, 64px) * .27); -webkit-text-stroke: 1.5px #101723; }   /* 中文：兩個字（12-20 使用者「中文是要兩個字的」） */
-body.btn-zh.touch-ui .vpad button.tb-spike.ticon .tic { -webkit-text-stroke: 0; }
-/* 12-08 使用者：跳的白色人放米白底看不清楚，手機改深色底 */
-body.touch-ui .vpad button.tb-dive { background: var(--po-navy) !important; border-color: rgba(255,255,255,.55) !important; }
 /* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
 body.touch-ui .vpad button.tb-pass { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
@@ -1362,24 +1349,44 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
    1. 照右手大拇指的弧線排：「接」照舊在右下最大顆（大拇指放著的地方），攔／舉／扣照左、中、上排在它外圍、離它一樣遠（2 倍 pad-u）；
       「跳」用得少，貼著最下面放在「攔」左邊（使用者「跳在那個位置太在畫面中間了」）。大小照 12-17 使用者調好的（接 1.6、其他 1.25 倍 pad-u），
       pad-u 用畫面高度算 → 小手機整組小、大手機整組大。自己拖過位置的人（沒有 .bump-big）照他原本的
-   2. 外觀：深色外框＋一圈亮邊＋上半部亮面＋底部陰影，圖示加深色投影；按下＝縮一下＋手指那裡一圈波紋，放開＝彈回來
+   2. 按下＝縮一下＋手指那裡一圈波紋，放開＝彈回來（外觀 12-26 換成新風格，見下面）
    3. 真的碰到球：那顆鍵閃金光（17-touch.js touchHitFx） */
 @media (orientation: landscape) {
   body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: 0px; --dy: calc(var(--pad-u) * -2); }
   body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); }
   body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2); --dy: 0px; }
   body.touch-ui.bump-big .vpad button.tb-dive { --dx: calc(var(--pad-u) * -1); --dy: calc(var(--pad-u) * -2.7); }   /* 12-21 使用者「跳的位置移到紅色的圈那裏」（截圖圈在「舉」正上方、「扣」左上） */
+  /* 12-26 對面要打過來：「撲」換到「接」左上（「舉」的位置和大小），「舉」退到上面；輪到自己這邊就換回來（17-touch.js touchNear） */
+  body.touch-ui.bump-big .vpad.dv button.tb-dive { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); --s: calc(var(--pad-u) * 1.25); }
+  body.touch-ui.bump-big .vpad.dv button.tb-set { --dx: calc(var(--pad-u) * -1); --dy: calc(var(--pad-u) * -2.7); --s: calc(var(--pad-u) * .82); }
 }
-body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
-  box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }
-body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; inset: 4px; }   /* 12-20 使用者「用第一人稱接觸到球的實際動作試試看」→選「實拍＋背景調暗」：遊戲裡實拍碰到球那一格（舉球、攔網第一人稱；扣球肩後；接球前臂特寫；跳離地），背景模糊染成按鍵顏色、人和球加白邊（assets/img/touch/fp-*.webp）；外圈留 4px 按鍵顏色 */
-body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .92; }   /* 不透明一點字才看得清（原本 .72）；12-21 使用者「發球的時候按鈕都會跑掉」：這條蓋過了 tgone 的 opacity:0，發球時該藏的鍵縮小疊在一起露出來 → 排除 tgone */
-body.touch-ui .vpad button.tb.ticon.tmain:not(.on):not(.hot) { box-shadow: inset 0 0 0 2px rgba(255,243,176,.9), inset 0 -10px 16px rgba(16,23,35,.3), 0 0 0 3px rgba(242,183,5,.65), 0 0 20px rgba(242,183,5,.6); }
-body.touch-ui .vpad button.tb.ticon.hot { box-shadow: inset 0 0 0 2px #FFF3B0, 0 0 0 4px rgba(242,183,5,.7), 0 0 24px rgba(242,183,5,.8); }
-body.touch-ui .vpad button.tb.ticon.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.6); }
+/* 12-26 使用者「手機按鍵感覺沒有符合新風格」：平塗色圓鈕＋米白框＋外面一圈深色（淺色沙灘、雪地也看得清楚）＋線條圖示＋下緣斜切小字條，跟記分板、房主設定同一套。位置、大小不動
+   --a 底色、--b 圖示色；按下去兩個對調（整顆反白），手指放著也看得出來 */
+body.touch-ui .vpad button.tb.ticon { --a: #101723; --b: #FFF4DF; --c: var(--a); --i: var(--b); background: var(--c) !important; border: 2.5px solid #FFF4DF !important; box-shadow: 0 0 0 3px rgba(12,20,42,.78); }
+body.touch-ui .vpad button.tb-bump.ticon { --a: #D8583A; } body.touch-ui .vpad button.tb-set.ticon { --a: #1E9489; } body.touch-ui .vpad button.tb-block.ticon { --a: #1D3FB0; } body.touch-ui .vpad button.tb-spike.ticon { --a: #FFB81C; --b: #101723; }
+body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+body.touch-ui .vpad button.ticon .tic svg { position: absolute; left: 16%; top: 8%; width: 68%; height: 68%; overflow: visible; }
+body.touch-ui .vpad button.ticon .tt { position: absolute; left: 50%; bottom: -5%; transform: translateX(-50%) skewX(-10deg); padding: .1em .55em .16em; background: #101723; color: #FFF4DF; font: 400 max(10px, calc(var(--s, 64px) * .145))/1.2 Bungee, Anton, "Arial Black", sans-serif; letter-spacing: 0; text-decoration: none; text-shadow: none; white-space: nowrap; pointer-events: none; }
+body.btn-zh.touch-ui .vpad button.ticon .tt { font: 900 max(12px, calc(var(--s, 64px) * .175))/1.25 "Noto Sans TC", sans-serif; }
+body.touch-ui .vpad button.tb-dive.ticon .tt { background: #FFF4DF; color: #101723; box-shadow: 0 0 0 1.5px #101723; }   /* 底色跟字條一樣深 → 字條反過來 */
+body.one-key .vpad button.ticon .tt { display: none; }
+body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .94; }   /* 12-21 使用者「發球的時候按鈕都會跑掉」：要排除 tgone，不然發球時該藏的鍵露出來 */
+body.touch-ui .vpad button.tb.ticon.tdim:not(.on) { opacity: .5; filter: none; }
+body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on) { box-shadow: 0 0 0 4px #FFB81C, 0 0 0 7px rgba(12,20,42,.78); }
+body.touch-ui .vpad button.tb-spike.ticon:is(.tmain, .hot):not(.on) { box-shadow: 0 0 0 4px #FFF4DF, 0 0 0 7px rgba(12,20,42,.78); }
+body.touch-ui .vpad button.tb.ticon.on { --c: var(--b); --i: var(--a); filter: none; border-color: var(--a) !important; box-shadow: 0 0 0 5px #FFF4DF, 0 0 0 8px rgba(12,20,42,.78); }
+/* 右上「選單」「視角」、開啟陀螺儀、左上「炫技」、搖桿、調整列：同一套（大小、位置不動） */
+body.touch-ui :is(.tmenu, .tview:not(.temo), .tgyro) { border: 0; border-radius: 0; background: rgba(12,20,42,.8); color: #FFF4DF; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); font-family: "Noto Sans TC", sans-serif; font-weight: 900; box-shadow: none; }
+body.touch-ui .tgyro.tgyro { background: #FFB81C; color: #101723; padding: 0 18px; }
+body.touch-ui .tview:not(.temo) { padding: 0 16px; }
+body.touch-ui :is(.tmenu, .tview:not(.temo), .tgyro):active { background: #FFF4DF; color: #101723; }
+body.touch-ui .tview.temo { background: rgba(12,20,42,.8); border: 2px solid #FFF4DF; color: #FFF4DF; font-weight: 900; } body.touch-ui .tview.temo:active { background: #FFF4DF; color: #101723; }
+body.touch-ui .joy { border: 2.5px solid rgba(255,244,223,.9); background: rgba(12,20,42,.34); box-shadow: 0 0 0 3px rgba(12,20,42,.5); } body.touch-ui .joy i { background: #FFF4DF; opacity: 1; box-shadow: 0 0 0 3px rgba(12,20,42,.78); } body.touch-ui .joy.run i { background: #FFB81C; }
+body.touch-ui .joy.live::after { border-color: rgba(255,244,223,.75); } body.touch-ui .joy.live.run::after { border-color: #FFB81C; }
+body.touch-ui .tlay-bar { border-radius: 0; background: rgba(12,20,42,.92); color: #FFF4DF; font-family: "Noto Sans TC", sans-serif; font-weight: 700; } body.touch-ui .tlay-bar button { border: 0; border-radius: 0; background: rgba(255,244,223,.14); color: #FFF4DF; box-shadow: none; } body.touch-ui .tlay-bar button[data-l="done"] { background: #FFB81C; color: #101723; }
 /* 手指按的位置一圈波紋（.trip，17-touch.js 按下時加） */
-body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%; background: rgba(255,255,255,.55); pointer-events: none; animation: tbRip .42s ease-out forwards; }
-@keyframes tbRip { from { transform: scale(.4); opacity: .9; } to { transform: scale(5); opacity: 0; } }
+body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%; background: var(--i, #fff); opacity: .4; pointer-events: none; animation: tbRip .42s ease-out forwards; }
+@keyframes tbRip { from { transform: scale(.4); opacity: .4; } to { transform: scale(5); opacity: 0; } }
 /* 放開：從縮小彈回來，稍微超過一點再回原大小 */
 body.touch-ui .vpad button.tb.rel:not(.on) { animation: tbRel .24s cubic-bezier(.3,1.6,.5,1); }
 @keyframes tbRel { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); } to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)); } }

@@ -1344,19 +1344,6 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 /* 12-07 使用者：最上面欄位名稱也要在表上（有底色才看得清楚） */
 #tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
-/* 12-08 手機按鍵的動作圖示（17-touch.js 畫的火柴人） */
-body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; pointer-events: none; }
-/* 12-20 使用者看過圖示、插畫、寫實版、中文字、字型比較後選「用 bungee」：按鍵改英文字 BUMP／SET／SPIKE／BLOCK／JUMP（字放在 .tic 裡，17-touch.js 寫入）
-   Bungee 字很寬：五個字母的 SPIKE、BLOCK 字小一點才放得下 */
-body.touch-ui .vpad button.ticon .tic { display: flex; align-items: center; justify-content: center; font-family: Bungee, Anton, "Arial Black", sans-serif; font-weight: 400; font-style: normal; line-height: 1; letter-spacing: 0;
-  color: #fff; -webkit-text-stroke: 1.5px #101723; paint-order: stroke fill; text-shadow: 0 3px 0 #101723; font-size: calc(var(--s, 64px) * .25); white-space: nowrap; }
-body.touch-ui .vpad button.tb-set.ticon .tic { font-size: calc(var(--s, 64px) * .3); }
-body.touch-ui .vpad button.tb-spike.ticon .tic, body.touch-ui .vpad button.tb-block.ticon .tic { font-size: calc(var(--s, 64px) * .22); }
-body.touch-ui .vpad button.tb-spike.ticon .tic { color: #101723; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(255,255,255,.55); }
-body.btn-zh.touch-ui .vpad button.ticon .tic { font-family: "Mochiy Pop One", "Noto Sans TC", sans-serif; font-size: calc(var(--s, 64px) * .27); -webkit-text-stroke: 1.5px #101723; }   /* 中文：兩個字（12-20 使用者「中文是要兩個字的」） */
-body.btn-zh.touch-ui .vpad button.tb-spike.ticon .tic { -webkit-text-stroke: 0; }
-/* 12-08 使用者：跳的白色人放米白底看不清楚，手機改深色底 */
-body.touch-ui .vpad button.tb-dive { background: var(--po-navy) !important; border-color: rgba(255,255,255,.55) !important; }
 /* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
 body.touch-ui .vpad button.tb-pass { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
@@ -1474,24 +1461,44 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
    1. 照右手大拇指的弧線排：「接」照舊在右下最大顆（大拇指放著的地方），攔／舉／扣照左、中、上排在它外圍、離它一樣遠（2 倍 pad-u）；
       「跳」用得少，貼著最下面放在「攔」左邊（使用者「跳在那個位置太在畫面中間了」）。大小照 12-17 使用者調好的（接 1.6、其他 1.25 倍 pad-u），
       pad-u 用畫面高度算 → 小手機整組小、大手機整組大。自己拖過位置的人（沒有 .bump-big）照他原本的
-   2. 外觀：深色外框＋一圈亮邊＋上半部亮面＋底部陰影，圖示加深色投影；按下＝縮一下＋手指那裡一圈波紋，放開＝彈回來
+   2. 按下＝縮一下＋手指那裡一圈波紋，放開＝彈回來（外觀 12-26 換成新風格，見下面）
    3. 真的碰到球：那顆鍵閃金光（17-touch.js touchHitFx） */
 @media (orientation: landscape) {
   body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: 0px; --dy: calc(var(--pad-u) * -2); }
   body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); }
   body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2); --dy: 0px; }
   body.touch-ui.bump-big .vpad button.tb-dive { --dx: calc(var(--pad-u) * -1); --dy: calc(var(--pad-u) * -2.7); }   /* 12-21 使用者「跳的位置移到紅色的圈那裏」（截圖圈在「舉」正上方、「扣」左上） */
+  /* 12-26 對面要打過來：「撲」換到「接」左上（「舉」的位置和大小），「舉」退到上面；輪到自己這邊就換回來（17-touch.js touchNear） */
+  body.touch-ui.bump-big .vpad.dv button.tb-dive { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); --s: calc(var(--pad-u) * 1.25); }
+  body.touch-ui.bump-big .vpad.dv button.tb-set { --dx: calc(var(--pad-u) * -1); --dy: calc(var(--pad-u) * -2.7); --s: calc(var(--pad-u) * .82); }
 }
-body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
-  box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }
-body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; inset: 4px; }   /* 12-20 使用者「用第一人稱接觸到球的實際動作試試看」→選「實拍＋背景調暗」：遊戲裡實拍碰到球那一格（舉球、攔網第一人稱；扣球肩後；接球前臂特寫；跳離地），背景模糊染成按鍵顏色、人和球加白邊（assets/img/touch/fp-*.webp）；外圈留 4px 按鍵顏色 */
-body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .92; }   /* 不透明一點字才看得清（原本 .72）；12-21 使用者「發球的時候按鈕都會跑掉」：這條蓋過了 tgone 的 opacity:0，發球時該藏的鍵縮小疊在一起露出來 → 排除 tgone */
-body.touch-ui .vpad button.tb.ticon.tmain:not(.on):not(.hot) { box-shadow: inset 0 0 0 2px rgba(255,243,176,.9), inset 0 -10px 16px rgba(16,23,35,.3), 0 0 0 3px rgba(242,183,5,.65), 0 0 20px rgba(242,183,5,.6); }
-body.touch-ui .vpad button.tb.ticon.hot { box-shadow: inset 0 0 0 2px #FFF3B0, 0 0 0 4px rgba(242,183,5,.7), 0 0 24px rgba(242,183,5,.8); }
-body.touch-ui .vpad button.tb.ticon.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.6); }
+/* 12-26 使用者「手機按鍵感覺沒有符合新風格」：平塗色圓鈕＋米白框＋外面一圈深色（淺色沙灘、雪地也看得清楚）＋線條圖示＋下緣斜切小字條，跟記分板、房主設定同一套。位置、大小不動
+   --a 底色、--b 圖示色；按下去兩個對調（整顆反白），手指放著也看得出來 */
+body.touch-ui .vpad button.tb.ticon { --a: #101723; --b: #FFF4DF; --c: var(--a); --i: var(--b); background: var(--c) !important; border: 2.5px solid #FFF4DF !important; box-shadow: 0 0 0 3px rgba(12,20,42,.78); }
+body.touch-ui .vpad button.tb-bump.ticon { --a: #D8583A; } body.touch-ui .vpad button.tb-set.ticon { --a: #1E9489; } body.touch-ui .vpad button.tb-block.ticon { --a: #1D3FB0; } body.touch-ui .vpad button.tb-spike.ticon { --a: #FFB81C; --b: #101723; }
+body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+body.touch-ui .vpad button.ticon .tic svg { position: absolute; left: 16%; top: 8%; width: 68%; height: 68%; overflow: visible; }
+body.touch-ui .vpad button.ticon .tt { position: absolute; left: 50%; bottom: -5%; transform: translateX(-50%) skewX(-10deg); padding: .1em .55em .16em; background: #101723; color: #FFF4DF; font: 400 max(10px, calc(var(--s, 64px) * .145))/1.2 Bungee, Anton, "Arial Black", sans-serif; letter-spacing: 0; text-decoration: none; text-shadow: none; white-space: nowrap; pointer-events: none; }
+body.btn-zh.touch-ui .vpad button.ticon .tt { font: 900 max(12px, calc(var(--s, 64px) * .175))/1.25 "Noto Sans TC", sans-serif; }
+body.touch-ui .vpad button.tb-dive.ticon .tt { background: #FFF4DF; color: #101723; box-shadow: 0 0 0 1.5px #101723; }   /* 底色跟字條一樣深 → 字條反過來 */
+body.one-key .vpad button.ticon .tt { display: none; }
+body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .94; }   /* 12-21 使用者「發球的時候按鈕都會跑掉」：要排除 tgone，不然發球時該藏的鍵露出來 */
+body.touch-ui .vpad button.tb.ticon.tdim:not(.on) { opacity: .5; filter: none; }
+body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on) { box-shadow: 0 0 0 4px #FFB81C, 0 0 0 7px rgba(12,20,42,.78); }
+body.touch-ui .vpad button.tb-spike.ticon:is(.tmain, .hot):not(.on) { box-shadow: 0 0 0 4px #FFF4DF, 0 0 0 7px rgba(12,20,42,.78); }
+body.touch-ui .vpad button.tb.ticon.on { --c: var(--b); --i: var(--a); filter: none; border-color: var(--a) !important; box-shadow: 0 0 0 5px #FFF4DF, 0 0 0 8px rgba(12,20,42,.78); }
+/* 右上「選單」「視角」、開啟陀螺儀、左上「炫技」、搖桿、調整列：同一套（大小、位置不動） */
+body.touch-ui :is(.tmenu, .tview:not(.temo), .tgyro) { border: 0; border-radius: 0; background: rgba(12,20,42,.8); color: #FFF4DF; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); font-family: "Noto Sans TC", sans-serif; font-weight: 900; box-shadow: none; }
+body.touch-ui .tgyro.tgyro { background: #FFB81C; color: #101723; padding: 0 18px; }
+body.touch-ui .tview:not(.temo) { padding: 0 16px; }
+body.touch-ui :is(.tmenu, .tview:not(.temo), .tgyro):active { background: #FFF4DF; color: #101723; }
+body.touch-ui .tview.temo { background: rgba(12,20,42,.8); border: 2px solid #FFF4DF; color: #FFF4DF; font-weight: 900; } body.touch-ui .tview.temo:active { background: #FFF4DF; color: #101723; }
+body.touch-ui .joy { border: 2.5px solid rgba(255,244,223,.9); background: rgba(12,20,42,.34); box-shadow: 0 0 0 3px rgba(12,20,42,.5); } body.touch-ui .joy i { background: #FFF4DF; opacity: 1; box-shadow: 0 0 0 3px rgba(12,20,42,.78); } body.touch-ui .joy.run i { background: #FFB81C; }
+body.touch-ui .joy.live::after { border-color: rgba(255,244,223,.75); } body.touch-ui .joy.live.run::after { border-color: #FFB81C; }
+body.touch-ui .tlay-bar { border-radius: 0; background: rgba(12,20,42,.92); color: #FFF4DF; font-family: "Noto Sans TC", sans-serif; font-weight: 700; } body.touch-ui .tlay-bar button { border: 0; border-radius: 0; background: rgba(255,244,223,.14); color: #FFF4DF; box-shadow: none; } body.touch-ui .tlay-bar button[data-l="done"] { background: #FFB81C; color: #101723; }
 /* 手指按的位置一圈波紋（.trip，17-touch.js 按下時加） */
-body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%; background: rgba(255,255,255,.55); pointer-events: none; animation: tbRip .42s ease-out forwards; }
-@keyframes tbRip { from { transform: scale(.4); opacity: .9; } to { transform: scale(5); opacity: 0; } }
+body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%; background: var(--i, #fff); opacity: .4; pointer-events: none; animation: tbRip .42s ease-out forwards; }
+@keyframes tbRip { from { transform: scale(.4); opacity: .4; } to { transform: scale(5); opacity: 0; } }
 /* 放開：從縮小彈回來，稍微超過一點再回原大小 */
 body.touch-ui .vpad button.tb.rel:not(.on) { animation: tbRel .24s cubic-bezier(.3,1.6,.5,1); }
 @keyframes tbRel { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); } to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)); } }
@@ -30542,7 +30549,7 @@ function start(hot) {
 
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
-if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
+if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get TOUCH() { return TOUCH; }, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, RSH, realMerge: setRealLod.merge, get batch() { return BATCH; }, get rp() { return RP; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
 if (window.__gym) Object.assign(window.__gym, { hallShade, HALL_SH, BODY_SH, lookNew: hallShade });   /* 12-26 偵錯：人、球、腳下影子的新舊畫法對照 */
 if (window.__gym) Object.assign(window.__gym, { composer, smaa, lensPass, LENS, gtao, funDimPass, buildingGroup, get phoneView() { return PHONE_VIEW; } });   /* 12-24 偵錯：量顯示晶片每一段花多少 */
@@ -30720,6 +30727,26 @@ async function prepareCreatorShot() {
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
 //   平常（沒按扣）也能轉手機看四周：左右轉＝轉頭、上下傾＝抬頭低頭，跟右半邊手指拖曳一起用；設定「遊戲」頁可關（gyroLook）
 const TOUCH = { on: false, aim: null, mark: null, press: null };
+// 12-26 使用者「手機按鍵感覺沒有符合新風格」：平塗色圓鈕＋線條圖示＋斜切小字條（跟記分板、房主設定同一套）。圖示顏色跟著按鍵（--i＝線、--c＝底，按下去兩個對調）
+const TOUCH_IC = (() => {
+  const ball = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 4})"><circle r="4" fill="var(--i)" stroke="none"/><path d="M-3.7-1.2Q-.2-.2.6 3.9M1.4-3.7Q.4-.6 3.9.7" stroke="var(--c)" stroke-width="1"/></g>`;
+  const palm = (x) => `<path d="M${x} 5.2v5M${x + 2.5} 3v7M${x + 5} 3.8v6.4" stroke-width="2.1"/><path d="M${x} 9.6h5v3.4h-5z" fill="var(--i)" stroke-width="2.1"/>`;   // 攔網的手掌：三根手指＋掌心
+  return {
+    bump: ball(12, 6.3, 4.6) + '<path d="M2.8 13.2l8.4 7M21.2 13.2l-8.4 7" stroke-width="3.6"/>',
+    set: ball(12, 6.3, 4.6) + '<path d="M4.4 21.5v-5.3l2.8-4.4M19.6 21.5v-5.3l-2.8-4.4M5.2 16.4l4.6-1.6M18.8 16.4l-4.6-1.6" stroke-width="2.6"/>',
+    spike: ball(7.6, 16.4, 4.9) + '<path d="M21 3.2l-7.6 7.6M14.6 2.8L9.2 8.2M21.2 9.6l-5.4 5.4" stroke-width="2.6"/>',
+    block: palm(4.4) + palm(14.6) + '<path d="M2.4 17.4h19.2M2.4 21.6h19.2M7 17.4v4.2M12 17.4v4.2M17 17.4v4.2" stroke-width="1.8"/>',
+    dive: '<circle cx="16.4" cy="8.6" r="2.7" fill="var(--i)" stroke="none"/><path d="M13.2 11.6l-6.4 2.9-4.4-2.3M13.2 11.6l3.4 3.6 4.8.6" stroke-width="3"/><path d="M3 20.6h18" stroke-width="2"/>',
+    serve: ball(12, 6.3, 4.6) + '<path d="M7.4 17l4.6-3.8 4.6 3.8M7.4 21.8L12 18l4.6 3.8" stroke-width="2.6"/>',
+  };
+})();
+const touchIcon = (k) => (TOUCH_IC[k] ? `<svg viewBox="0 0 24 24" fill="none" stroke="var(--i)" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOUCH_IC[k]}</svg>` : '');
+// 12-26 使用者「想一下撲救鍵改去哪個位置 這樣會比較跟接球可以靈活切換」：對面要打過來時「撲」換到「接」的左上（平常「舉」的位置），「舉」先退到上面；輪到自己這邊組織就換回來。
+//   自己擺過位置的人（TOUCH.own）、簡單操作、調整按鍵時不換；練習：接球那一課、接發球陪練也換。手指正按著「舉」「撲」時先不換（padSwap）
+const touchNear = (ph) => !TOUCH.own && (ph ? ph.k === 'recv' || ph.k === 'recvN' : !VM.on && (TUT_COACH.drill ? /^(srecv|defense)$/.test(TUT_COACH.drill.mode) : TUT_COACH.id === 'recv'));
+const padSwap = (pad, near) => { if (pad.classList.contains('dv') === near || pad.querySelector('.tb-set.on, .tb-dive.on')) return; pad.classList.toggle('dv', near); };
+const TAP_GAP = 100;   // 點兩下「扣」：第一下放開到第二下按下不到 0.1 秒＝手指抖一下，不算
+window.vbTouchIcon = touchIcon;   // 新手教學每一步開始的大字也用同一張圖（js/tutorial.js）
 // 12-20 玩家回報「一直斷觸、按了也不會反應」，錯誤紀錄看不到 → 打完跟「比賽順暢度」一起送按鍵次數（只送不是 0 的）：
 //   spike/set/bump/block/dive＝各按幾次（12-26 以前的版本是 jump）、joy＝搖桿按下、cancel/jcancel＝按鍵／搖桿被系統中斷、lost＝手指追蹤被搶走、stale＝上一次放開沒收到、
 //   jlost＝搖桿的手指追蹤被搶走、gone＝系統沒說放開、改由「螢幕上還有哪些手指」發現已經放開、join／jjoin＝重播或倒地時先按住的按鍵／搖桿後來有接上、
@@ -30962,7 +30989,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         p.pf = typeof pfCam === 'function' && pfCam();   /* 手感試玩版：轉手機、手指拖都直接瞄，兩個加在一起 */
         TOUCH.aim = p.gyro || p.pf ? { view: true } : touchAimOf(0, 0);
         const ground = !walk.air && !walk.jserve; p.gnd = ground && !walk.jumpPrep;
-        if (walk.swing?.tap && !walk.swing.done) walk.swing = null;   // 12-26 剛剛在地上點一下起跳、還沒碰到球：空中再按＝重新來（點＝吊球、按住＝蓄力）
+        if (walk.swing?.tap && !walk.swing.done && (p.ts ?? performance.now()) - walk.swing.tap > TAP_GAP) walk.swing = null;   // 12-26 剛剛在地上點一下起跳、還沒碰到球：空中再按＝重新來（點＝吊球、按住＝蓄力）；沒再按就跟以前一樣自己揮
         vbPrimaryDown(false);   // 空中＝開始蓄力；地上＝準備（起跳那一刻開始蓄力）
         if (ground && walk.chargeArmGround) vbJump('attack');
       },
@@ -30974,15 +31001,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         TOUCH.aim = touchAimOf(dx, dy);
       },
       up(p, dx, dy, dur) {
+        const tapped = () => { if (p.gnd && (p.held ?? dur) < 160 && walk.swing && !walk.jserve) walk.swing.tap = p.tu ?? performance.now(); };   // 地上點一下：起跳、球到手邊就打（跟以前一樣）；記下時間，空中再按就換成那一下
         const aim = TOUCH.aim; TOUCH.aim = null; GYRO.on = false;
         if (p.hold) { if (!vbTossRelease('touch') && walk.hold && !vbAtServeLine()) vbPrimaryDown(false); return; }
-        if (walk.charge && walk.air && !walk.jserve && !p.gnd && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
-          walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); return;
+        if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
+          walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); tapped(); return;
         }
         if (aim && !aim.view && !walk.jserve) {   /* 轉手機瞄準＝直接用現在的視角（跟電腦一樣），不用另外給偏移 */ const ta = { dyaw: aim.dyaw, pitch: aim.pitch }; walk.touchAim = ta; setTimeout(() => { if (walk.touchAim === ta) walk.touchAim = null; }, 1200); }   // 揮臂後 0.6 秒內碰到球才用得到
         const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false;   // 跟電腦放開左鍵一樣
         if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false);
-        if (p.gnd && (p.held ?? dur) < 160 && walk.swing && !walk.jserve) walk.swing.tap = true;   // 地上點一下：起跳，球到手邊就輕輕打；空中再按就換成那一下
+        tapped();
       },
     },
     dive: { down() {
@@ -31037,7 +31065,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const RESUME = [joyResume], PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src: e.src, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || (p.pf && walk.air) || SETM.m || b.dataset.act === 'bump' || okOn()) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
+    if (okOn()) return null;
+    if (b.dataset.act === 'bump') {   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球。12-26 只放行「接→撲」：手指真的進到「撲」的圈裡才算 */
+      const t = pad.querySelector('.tb-dive'), q = t.getBoundingClientRect(); if (t.hidden || t.classList.contains('tgone') || !q.width || walk.dive || walk.down > 0) return null;
+      return Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) < q.width / 2 ? t : null;
+    }
+    if (p.hold || p.man || (p.pf && walk.air) || SETM.m) return null;
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && t.dataset.act !== 'dive' && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
@@ -31054,7 +31087,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
       if (!ok()) { tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && (RP.on || walk.paused)) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
-      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); b.classList.remove('rel'); buzz();
       if ((walk.dive || walk.down > 0) && (A === ACT.bump || (A === ACT.set && !touchCallTime()))) p.wait = true; else A.down && A.down(p);   // 12-23 倒地時先按住「接」「舉」：站起來手指還在就接上（resume）
@@ -31075,7 +31108,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (e.isTrusted && e.type === 'pointercancel') tbAdd('cancel');
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { q.jw = false; /* 12-23 跳起來舉、還沒離地就中斷：不再抬手（以前會一直舉著） */ TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
-      q.held = q.ts && e.timeStamp ? e.timeStamp - q.ts : performance.now() - q.t;   // 手指真正按了多久（手機卡住時，程式處理到的時間會比較長）
+      q.tu = e.timeStamp || performance.now(); q.held = q.tu - q.ts;   // 手指真正按了多久（手機卡住時，程式處理到的時間會比較長）
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
@@ -31123,15 +31156,17 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     }
     if (best) PRESS.get(best.b)(e);
   }, true);
-  // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
+  // 按鍵裡面：圖示（.tic）＋下緣的小字條（.tt）。字用英文或中文在設定→控制選，預設英文（12-20 使用者）；自己發球時右下那顆換成「發球」
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|dive)$/.test(b.dataset.act)) continue;
-    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true">' + touchIcon(b.dataset.act) + '</i><i class="okdot" aria-hidden="true"></i><u class="tt" aria-hidden="true"></u><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、b（字）：只有簡單操作時顯示 */
   }
-  // 12-20 使用者：按鍵字英文（Bungee）／中文（Mochiy Pop）在設定→控制選，預設英文
-  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', dive: 'DIVE' }, zh: { spike: '扣球', set: '舉球', bump: '接球', block: '攔網', dive: '撲救' } };
+  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', dive: 'DIVE', serve: 'SERVE' }, zh: { spike: '扣球', set: '舉球', bump: '接球', block: '攔網', dive: '撲救', serve: '發球' } };
   const padText = () => { const zh = VBSettings.values.btnLang === 'zh'; document.body.classList.toggle('btn-zh', zh);
-    for (const b of pad.querySelectorAll('button.ticon[data-act]')) { const ic = b.querySelector('.tic'), t = b.dataset.act === 'spike' && pad.classList.contains('srv') ? (zh ? '發球' : 'SERVE') : TXT[zh ? 'zh' : 'en'][b.dataset.act];   /* 12-21 自己發球時右下那顆寫「發球」，不是扣球 */ if (ic && ic.firstChild?.nodeValue !== t) { ic.firstChild?.nodeType === 3 ? ic.firstChild.nodeValue = t : ic.prepend(t); } } };
+    for (const b of pad.querySelectorAll('button.ticon[data-act]')) {
+      const k = b.dataset.act === 'spike' && pad.classList.contains('srv') ? 'serve' : b.dataset.act, t = TXT[zh ? 'zh' : 'en'][k], tt = b.querySelector('.tt'), ic = b.querySelector('.tic');
+      if (tt.textContent !== uiT(t)) tt.textContent = t; if ((ic.dataset.k || b.dataset.act) !== k) { ic.dataset.k = k; ic.innerHTML = touchIcon(k); }
+    } };
   padText(); addEventListener('vb-settings-change', padText);
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
@@ -31142,7 +31177,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     // 12-14 使用者「手機接球改成最大的那個按鈕」：預設位置換了（接最大、左攔、中扣、上舉）。以前自己拖過位置的人（存檔沒有 _v）照他原本的，不然沒拖過的鍵會跑到他擺的鍵上面；按「重設」＝換成新的
     const oldPos = () => { const L = load(); return !L._v && Object.values(L).some((v) => Array.isArray(v) && v[0] != null); };
     const save = (L) => { if (!oldPos()) L._v = 2; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
-    const apply = () => { const L = load(); document.body.classList.toggle('bump-big', !oldPos()); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
+    const apply = () => { const L = load(); TOUCH.own = Object.values(L).some((v) => Array.isArray(v) && v[0] != null); document.body.classList.toggle('bump-big', !oldPos()); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
     apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
     const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳移位置・點一顆調大小</span><label class="tlay-size"><b data-l="name">全部</b><input type="range" min="70" max="160" step="5" value="100" aria-label="按鍵大小"><output>100%</output></label><button type="button" data-l="all">全部</button><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
@@ -31233,7 +31268,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (!hot && walk.hold) hot = 'spike';
     else if (!hot && VB.target && !walk.recv && !walk.hold && !walk.air) hot = 'bump';
     const id = hot + (walk.hold && !VM.on ? '|p' : '');
-    const ph = touchPhase(), id2 = id + '|' + (ph ? ph.k : '');
+    const ph = touchPhase(); padSwap(pad, !okOn() && !document.body.classList.contains('tb-edit') && (TOUCH.near ?? touchNear(ph)));   /* TOUCH.near：檢查用，直接指定換不換 */
+    const id2 = id + '|' + (ph ? ph.k : '');
     if (id2 !== last) {
       last = id2;
       for (const [a, b] of Object.entries(btn)) {

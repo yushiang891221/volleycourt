@@ -5,6 +5,7 @@
 //   3. 倒地、暫停（重播）時先按住：恢復後接上；推著跑也不能又撲一次；只點一下就放的不接
 //   4. 跳起來舉、還沒離地就被中斷：不能一直舉著手
 //   6. 12-26「跳」換成「撲救」：按下去就撲、方向照搖桿（輕推也算）、沒推往球的落點、沒有球往前；點一下扣＝起跳、空中再點＝吊球；以前調過「跳」位置的照用
+//   7. 對面打過來時「撲」換到「接」旁邊：按住「接」滑進「撲」就撲、左右拖不誤撲、手指按著不換位置
 //   5. 切到別的 App 再回來、整個觸控被系統取消、三根手指照不同順序放：全部要停，而且下一下馬上按得到
 // 用法：node tests/verify-touch-hold.cjs   （ROOT=資料夾 可以查別的版本；GPU=1 用顯示卡）
 const { spawn, execFileSync } = require('node:child_process');
@@ -120,6 +121,28 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(j1 && tap && nd && await ev('__c1 && __gym.walk.swing?.tip === true'), '點一下扣＝起跳；空中按撲沒反應；空中再點扣＝吊球', { j1, tap, nd }); await calm();
     const old = await ev(`(() => { const k = 'vb.touchLayout2', was = localStorage.getItem(k); localStorage.setItem(k, JSON.stringify({ _v: 2, jump: [-222, -111, 1.3] })); vbTouchLayoutApply(); const s = document.querySelector('#vpad .tb-dive').style, r = [s.getPropertyValue('--dx'), s.getPropertyValue('--dy'), s.getPropertyValue('--k')]; was == null ? localStorage.removeItem(k) : localStorage.setItem(k, was); vbTouchLayoutApply(); return r; })()`);
     ok(old.join() === '-222px,-111px,1.3', '以前調過「跳」的位置和大小：撲救照用', old);
+    // ---- 7. 對面打過來時「撲」在「接」旁邊；按住「接」滑進「撲」就撲
+    const pos = (k) => ev(`(() => { const r = document.querySelector('#vpad .tb-${k}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; })()`), dv = (v) => until(`document.getElementById('vpad').classList.contains('dv') === ${v}`, 1500);
+    await ev(`__gym.TOUCH.near = false; void 0`); await dv(false); await sl(400); const s0 = await pos('set'), d0 = await pos('dive');
+    await ev(`__gym.TOUCH.near = true; void 0`); ok(await dv(true), '對面要打過來：換位置'); await sl(400); const s1 = await pos('set'), d1 = await pos('dive'), b1 = await pos('bump'), same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1.5);
+    ok(same(d1, s0) && same(s1, d0), '「撲」到平常「舉」的位置和大小，「舉」退到上面', { s0, d0, s1, d1 });
+    await calm(); await down(2, b1[0], b1[1]); await until(RECV, 1500); await move(2, -60); await move(2, 110); ok(await ev(`${RECV} && !__dv && Math.abs(__gym.walk.recvAim) > 0.1`), '按住「接」左右拖：轉手臂，不會撲'); await up(2);
+    await calm(); await down(2, b1[0], b1[1]); await until(RECV, 1500); const vx = d1[0] - b1[0], vy = d1[1] - b1[1], far = Math.hypot(vx, vy), k1 = (far - d1[2] - 5) / far;
+    await move(2, vx * k1, vy * k1); ok(await ev(`${RECV} && !__dv`), '往「撲」斜過去、還沒進圈：不撲'); await down(1, ...J); await move(1, 0, 14); await move(2, vx * (1 - k1), vy * (1 - k1)); const sd = await until('__dv', 1500); d = await ev('__dv');
+    ok(sd && ang([d.vx, d.vz], way(d, ...d.joy)) < 2, '按住「接」滑進「撲」：不用放開就撲，方向＝搖桿', d);
+    await ev(`__gym.TOUCH.near = false; void 0`); await sl(300); ok(await ev(`document.getElementById('vpad').classList.contains('dv')`), '手指還按著「撲」：不換位置'); await up(2); await up(1); ok(await dv(false), '放開才換回來');
+    await calm(); await down(2, ...B.set); const hs = await until(SET, 1500); await ev(`__gym.TOUCH.near = true; void 0`); await sl(300); ok(!await ev(`document.getElementById('vpad').classList.contains('dv')`), '手指還按著「舉」：不換位置', { hs }); await up(2); ok(await dv(true) && !await ev(SET), '放開才換，沒有卡鍵');
+    await ev(`__gym.TOUCH.near = null; void 0`); await calm();
+    // ---- 8. 小手機、瀏海手機：換位置前後，按鍵都不互相蓋到、不超出畫面
+    const LAY = `(() => { const C = [...document.querySelectorAll('#vpad button[data-act]')].filter((b) => !b.hidden && b.offsetWidth).map((b) => { const r = b.getBoundingClientRect(); return { k: b.dataset.act, x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, box: [r.left, r.top, r.right, r.bottom] }; }), bad = []; let gap = 99;
+      for (const a of C) { if (a.box[0] < 0 || a.box[1] < 0 || a.box[2] > innerWidth || a.box[3] > innerHeight) bad.push(a.k + ' 超出 ' + a.box.map(Math.round)); for (const b of C) if (a.k < b.k) { const g = Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r; gap = Math.min(gap, g); if (g < -1) bad.push(a.k + '／' + b.k + ' 蓋到 ' + g.toFixed(1)); }
+        for (const e of document.querySelectorAll('.tgyro, .tbar button, #touch-top button, .tmenu, .tview')) { const q = e.getBoundingClientRect(); if (!q.width || getComputedStyle(e).visibility === 'hidden') continue; const dx = Math.max(q.left - a.x, 0, a.x - q.right), dy = Math.max(q.top - a.y, 0, a.y - q.bottom); if (Math.hypot(dx, dy) < a.r - 1) bad.push(a.k + ' 蓋到 ' + (e.textContent.trim() || e.className)); } }
+      return { n: C.length, gap: +gap.toFixed(1), bad }; })()`;
+    for (const [nm, w, h, l] of [['小手機', 568, 320, 0], ['一般手機', 667, 375, 0], ['瀏海手機', 852, 393, 59], ['長手機', 915, 412, 0]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setSafeAreaInsetsOverride', { insets: { left: l, right: l, bottom: l ? 21 : 0 } });
+      for (const n of [false, true]) { await ev(`__gym.TOUCH.near = ${n}; void 0`); await dv(n); await sl(450); const q = await ev(LAY); ok(q.n >= 5 && !q.bad.length, `${nm} ${w}×${h}${n ? '、對面打來' : ''}：按鍵不互相蓋到、不超出畫面`, q); }
+    }
+    await ev(`__gym.TOUCH.near = null; void 0`);
     ok(!await ev(`document.querySelectorAll('#vpad button.on').length`), '最後沒有按鍵還亮著'); ok(!errs.length, '沒有網頁錯誤', errs.slice(0, 3));
   } catch (e) { fails++; console.log('FAIL ' + (e.stack || e)); } finally { try { ws && ws.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(400); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 4, retryDelay: 300 }); } catch (_) { /* 還鎖著 */ } }
   console.log(fails ? 'FAIL ' + fails : 'PASS verify-touch-hold'); process.exit(fails ? 1 : 0);
