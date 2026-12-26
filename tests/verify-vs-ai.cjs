@@ -120,6 +120,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log('  自由練習那排：' + bar.join('、')); assert(!bar.includes('2 對 2') && !bar.includes('6 對 6'), '以前按了沒反應的兩顆要拿掉');
     await ev(`document.querySelector('#wk-use [data-vsai]').click()`); await until('用上次選的強度開打', `location.search === '?site=bs-shenjing&practice=1&vsai=2v2&lv=4'`);
     ok('自由練習場上按「跟電腦打」真的會開打；亂填網址進不去');
+    // ---- 4. 球館裡的練習選單也有「跟電腦打」（12-26 使用者「練習模式少了一個」）
+    errs = []; await go('gym.html?site=bs-shenjing&practice=1&tutorial=free&debug' + PWA); errs = []; await until('球館練習選單', `document.querySelector('[data-free="self"]')?.offsetParent && document.getElementById('game-loading').hidden`, 150000); if (!MOBILE) await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 640, deviceScaleFactor: 1, mobile: false });
+    await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); VBTutorial.open(); void 0`); await sl(600); await shot('6-球館練習選單');
+    const five = await ev(`[...document.querySelectorAll('.pt-card')].map((c) => { const r = c.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(c.querySelector('b')); const q = g.getBoundingClientRect(); return { t: c.querySelector('b').textContent, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, fit: q.right <= r.right - 6 && q.height < 60 && q.bottom <= c.querySelector('small').getBoundingClientRect().top + 2 }; })`);
+    assert.deepEqual(five.map((x) => x.t), ['新手教學', '自由練習', '挑戰模式', '排球小教室', '跟電腦打']); assert(five.every((x) => x.in && x.fit), '五張都放得下 ' + JSON.stringify(five));
+    await ev(`document.querySelector('.pt-card[data-action="vsai"]').click()`); await sl(400); await shot('7-球館選強度'); assert.deepEqual(await ev(`[...document.querySelectorAll('.pt-lesson[data-lv]')].map((b) => b.querySelector('span').textContent)`), ['新手', '球友', '高手', '校隊', '企聯']);
+    await ev(`document.querySelector('.pt-lesson[data-lv="3"]').click()`); await until('點強度開打', `location.search === '?site=bs-shenjing&practice=1&vsai=2v2&lv=3'`);
+    ok('球館的練習選單也有「跟電腦打」，五張卡都放得下');
     console.log('PASS 跟電腦打');
   } finally { try { ws?.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(500); for (const p of profs) try { fs.rmSync(p, { recursive: true, force: true }); } catch (_) { /* 之後系統會清 */ } }
 })().then(() => process.exit(0), (e) => { console.error('FAIL', e.message || e); process.exit(1); });

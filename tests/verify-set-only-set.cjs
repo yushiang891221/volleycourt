@@ -6,9 +6,11 @@ const src = fs.readFileSync(process.env.NET_SRC || path.join(__dirname, '../src/
 const fn = (n) => { const i = src.indexOf(`function ${n}(`); if (i < 0) return ''; const line = src.slice(i, src.indexOf('\n', i)); return line.trimEnd().match(/\}(\s*\/\/.*)?$/) ? line : src.slice(i, src.indexOf('\n}', i) + 2); };
 assert(fn('realSetAim') && /realSetAim\(av\);/.test(src), '找不到舉球那段');
 class V3 { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } copy(o) { return this.set(o.x, o.y, o.z); } clone() { return new V3(this.x, this.y, this.z); }
+  addScaledVector(o, k) { return this.set(this.x + o.x * k, this.y + o.y * k, this.z + o.z * k); } lerp(o, k) { return this.set(this.x + (o.x - this.x) * k, this.y + (o.y - this.y) * k, this.z + (o.z - this.z) * k); } length() { return Math.sqrt(this.lengthSq()); }
   lengthSq() { return this.x ** 2 + this.y ** 2 + this.z ** 2; } multiplyScalar(k) { return this.set(this.x * k, this.y * k, this.z * k); } normalize() { return this.multiplyScalar(1 / (Math.sqrt(this.lengthSq()) || 1)); } setFromMatrixPosition(m) { return this.copy(m); } }
 const code = `const RCV_LEAD = 0.45, RCV_P = new THREE.Vector3(), RB_P = new THREE.Vector3(); const rcvClock = () => RP.on ? RP.t * 1000 : performance.now();
-${['rcvFix', 'rcvRpHit', 'sndStay', 'realSetAim', 'realHitAim'].map(fn).join('\n')}
+${(src.match(/^const (?:AIM_WIN|aimSame|aimNear)\b.*$/gm) || []).join('\n')} const lastT = 0, frameT = 0;
+${['aimClock', 'aimScan', 'aimSoft', 'rcvFix', 'rcvRpHit', 'sndStay', 'realSetAim', 'realHitAim'].map(fn).join('\n')}
 return { realSetAim, realHitAim: typeof realHitAim === 'function' ? realHitAim : () => {} };`;
 function run({ tk, kind, jump = 0, rp = false, after = null, srv = false }) {
   let now = 1e5; const env = { THREE: { Vector3: V3 }, performance: { now: () => now }, RP: { on: rp, t: 100, speed: 1, A: rp ? { hits: [], tracks: new Map() } : null }, TP: {}, FPBODY: {}, VB: { ts: 1 }, VM: { ai: new Map() }, walk: { on: true }, camera: { position: new V3(0, 1.6, 0) }, balls: [], LIVE_BALLS: new Set(), ballShown: () => true, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), rpTrackIdx: () => 0 };

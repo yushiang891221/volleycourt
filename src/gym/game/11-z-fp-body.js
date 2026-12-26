@@ -231,6 +231,13 @@ function fpbAfter(av) {
 //     → 平台先擺到「之後會碰到球的那一點」（照 vbRecvStep 同一套判定往前算球路），球一到就彈走
 //   - 碰球那一下：自己的手被球推一下再彈回來（舉球往下沉、接球往下壓、攔網往後推、扣球頓一下），只動畫面
 const FPB_RP = new THREE.Vector3(), FPB_RV = new THREE.Vector3(), FPB_RA = new THREE.Vector3();
+// 上面是一格 1/120 秒往前找，找到的那一格會跟著現在的時間前後跳（每格 3～6 公分，手就跟著抖，12-26 使用者「做動作前都會抖」）→ 在那一格前後再細找，P 改成真正最近的那一點，回傳差幾秒
+const FPB_RF = new THREE.Vector3();
+function fpbFine(P, V, A, h, costOf) {
+  const at = (s) => FPB_RF.copy(P).addScaledVector(V, s).addScaledVector(A, s * s / 2 - h * s), c = (s) => costOf(at(s)) ?? Infinity; let lo = -h, hi = h;
+  for (let i = 0; i < 9; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3, x = c(a), y = c(b); if (x === Infinity && y < x) lo = a; else if (x <= y) hi = b; else lo = a; }
+  const s = (lo + hi) / 2; if (c(s) === Infinity) return 0; P.copy(at(s)); return s;
+}
 function fpbRecvAt() {   // 07-net.js realRecvAim 在用（連同 FPBODY.rt＝再幾秒碰到）
   const r = walk.recv; if (!r || r.dive) return null;
   const { cx, cz, R, top, low, hy } = vbRecvZone(r), now = performance.now();
@@ -245,7 +252,7 @@ function fpbRecvAt() {   // 07-net.js realRecvAim 在用（連同 FPBODY.rt＝�
       if (prev != null && (c == null || c > prev + 1e-4 || P.y < 0.3)) { P.addScaledVector(V, -h); break; }   // 跟判定一樣：離平台的距離開始變大（或球太低）那一格就是碰到
       prev = c;
     }
-    if (prev == null || t >= 0.8 || t >= bt) continue;
+    if (prev == null || t >= 0.8) continue; t += fpbFine(P, V, A, h, costOf); if (t >= bt) continue;
     bt = t; best = (FPBODY.rp || (FPBODY.rp = new THREE.Vector3())).copy(P);
   }
   FPBODY.rt = bt; return best;
@@ -265,7 +272,7 @@ function fpbSetAt() {
       if (prev != null && (c == null || c > prev + 1e-4 || P.y < cy - 0.4)) { P.addScaledVector(V, -h); break; }
       prev = c;
     }
-    if (prev == null || t >= 0.8 || t >= bt) continue;
+    if (prev == null || t >= 0.8) continue; t += fpbFine(P, V, A, h, costOf); if (t >= bt) continue;
     bt = t; best = (FPBODY.sp || (FPBODY.sp = new THREE.Vector3())).copy(P);
   }
   return best;

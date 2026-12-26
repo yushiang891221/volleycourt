@@ -18,7 +18,7 @@ import { hairDye } from './hair-dye.js';
 import { makeToyAvatar, kitOf, KITS, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
-import { neckIn, drawKitShorts, shortsCloth, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
+import { neckIn, foldSoft, drawKitShorts, shortsCloth, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
 import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
@@ -861,7 +861,7 @@ function jerseyMats(R) {
       diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);
 ${CLOTH_COLOR}`);
   };
-  const m = toon({ map: R.jer.t, side: THREE.DoubleSide }); m.onBeforeCompile = sh => patch(sh, true); m.customProgramCacheKey = () => 'realJersey';
+  const m = toon({ map: R.jer.t, side: THREE.DoubleSide }); m.onBeforeCompile = (sh, r) => { foldSoft(r); patch(sh, true); }; m.customProgramCacheKey = () => 'realJersey';
   const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
   ol.onBeforeCompile = sh => { patch(sh, false); sh.uniforms.uOlK = SHADE.uOlK; sh.vertexShader = 'uniform float uOlK;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0022 * uOlK;'); };
   ol.customProgramCacheKey = () => 'realJerseyOl';
@@ -932,7 +932,7 @@ function gearPrep(T) {
   }
 }
 function clipToon(lo, hi, color, kind = 3, k = 1) {
-  const m = toon({ color }), U = gearUniforms(kind, k); m.onBeforeCompile = sh => {
+  const m = toon({ color }), U = gearUniforms(kind, k); m.onBeforeCompile = (sh, r) => { foldSoft(r);
     Object.assign(sh.uniforms, U); sh.uniforms.uLo = { value: lo }; sh.uniforms.uHi = { value: hi };
     sh.vertexShader = 'attribute float gy;\nattribute vec2 gd;\nvarying float vGy;\nvarying vec2 vGd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGy = gy; vGd = gd;');
     sh.fragmentShader = 'varying float vGy;\nuniform float uLo, uHi;\n' + GEAR_HEAD + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vGy < uLo || vGy > uHi) discard;').replace('#include <map_fragment>', '#include <map_fragment>' + GEAR_COLOR).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + GEAR_NORMAL);
@@ -2353,7 +2353,7 @@ function spikeOnBall(av, R, dt, ds, gs, jy) {
   //   12-26 使用者「人物動作不好看 不自然」：以前打到球之後手還一直指著飛走的球、人被拖著往前 30～43 公分，停在最高處 0.2 秒才揮下來
   //   → 再幾秒打到球先算好（av._spk，07-net.js realHitAim）：人提早一點點靠過去、手在碰球點剛好打直；打到後手順著出球方向甩過去就往下揮，人不再追球
   const A = av._spk, sp = av._spd ?? 1, hit1 = !!A && !srv && A.push >= 0 && A.push < 0.6, pre = !!A && !srv && A.on && !hit1;
-  let k = 0; if (bb && srv) k = 1; else if (hit1) k = A.push < SPK.go ? 1 : 0; else if (pre) k = Math.max(0, Math.min(1, (0.1 - A.t) / 0.06)); else if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
+  let k = 0; if (bb && srv) k = av._srvK ?? 1; else if (hit1) k = A.push < SPK.go ? 1 : 0; else if (pre) k = Math.max(0, Math.min(1, (0.1 - A.t) / 0.06)); else if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
   R.skW = (R.skW || 0) + (k - (R.skW || 0)) * Math.min(1, dt * (hit1 ? sp * 18 : k > (R.skW || 0) ? 30 : 8));
   const sh = new THREE.Vector3();   // 手臂伸直還差的部分：人在空中往球那邊補（往上最多 0.45 m、水平最多 0.35 m）
   const aim = pre ? A.p : bb, near = pre ? Math.max(0, Math.min(1, 1 - A.t / 0.28)) : Math.min(1, R.skW * 1.5);

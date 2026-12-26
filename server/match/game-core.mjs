@@ -335,7 +335,7 @@ export function createGameCore(S = {}) {
   const BALL_R = 0.105;
   const BALL_TEX = loadBallTextures(undefined, (t) => { sendTextures([t]); });
   const ballMat = makeBallMaterial(BALL_TEX);
-  const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.54 : 1.125;
+  const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW && !(typeof pfGate === 'function' && pfGate(location.hostname, location.search, true, null) != null) ? 1.54 : 1.125;
   const BALL_FAR = 1;
   function ballFarK(d) { return 1 + (BALL_FAR - 1) * clamp((d - 2.5) / 6.5, 0, 1); }
   function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * (BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1) - Math.max(0, BALL_R - y) /* 沙灘：畫得比較大的球也照比例埋進沙裡 */); }
@@ -868,6 +868,19 @@ export function createGameCore(S = {}) {
   }
   function makeAvatar(...a) { return S.makeAvatar ? S.makeAvatar(...a) : ({ g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null }); }
   const RB_P = new THREE.Vector3();
+  const AIM_WIN = 80;
+  function aimClock() { return !VM.on || VM.host || RP.on || !frameT || lastT - frameT > 100 ? lastT : frameT; }
+  function aimVel(U, p) {
+    const T = aimClock(), H = U.ha || (U.ha = []), k = VB.ts || 1, G = 9.8 * k * k, L = H[H.length - 1];
+    if (L && T - L.t < 0.5) return;
+    if (L && T - L.t > 250) { H.length = 0; U.av = null; }
+    if (H.length) {
+      const d = (T - L.t) / 1000, vx = (p.x - L.x) / d, vy = (p.y - L.y) / d - G * d / 2, vz = (p.z - L.z) / d, v = U.av;
+      if (v && H.length > 1 && Math.hypot(vx - v.x, vy - (v.y - G * d), vz - v.z) > 2.5 + 0.2 * v.length()) { H.splice(0, H.length - 1); U.turn = (U.turn || 0) + 1; }   // 被打到、落地、碰網：只看轉向之後的
+    }
+    H.push({ t: T, x: p.x, y: p.y, z: p.z }); while (H.length > 2 && T - H[1].t >= AIM_WIN) H.shift();
+    if (H.length < 2) return; const a = H[0], D = (T - a.t) / 1000; (U.av || (U.av = new THREE.Vector3())).set((p.x - a.x) / D, (p.y - a.y) / D - G * D / 2, (p.z - a.z) / D);
+  }
   function realBumpSlide(av, p) {
     const B = av.real && av.real.B, out = new THREE.Vector3(); if (!B || !B.lowerarm_l) return out;
     const E = B.lowerarm_l.getWorldPosition(new THREE.Vector3()).add(B.lowerarm_r.getWorldPosition(RB_P)).multiplyScalar(0.5), H = B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(RB_P)).multiplyScalar(0.5);
@@ -1036,8 +1049,8 @@ export function createGameCore(S = {}) {
     const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now;
     for (const m of LIVE_BALLS) {
       const U = m.userData;
-      if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
-      const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0;
+      if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = U.av = null; U.ha = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
+      const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0; aimVel(U, p);
       if (U.tev) {   // A1：遊戲剛擊球——擊球點＝上一格畫面上的球，找離它最近、正在做那個動作的人
         const E = U.tev; U.tev = null;
         if (now - E.t < 150 && U.hp && !window.__tchEvOff) {
@@ -1052,7 +1065,7 @@ export function createGameCore(S = {}) {
       }
       if (U.hp && dtm > 0.004 && dtm < 0.25) {
         const v = TCH.Bb.copy(p).sub(U.hp).divideScalar(dtm);
-        if (v.lengthSq() > 45 * 45) { U.hv = null; U.hp.copy(p); U.ht = now; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
+        if (v.lengthSq() > 45 * 45) { U.hv = U.av = null; U.ha = null; U.hp.copy(p); U.ht = now; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
         if (U.hv && U.hv.lengthSq() > 4 && v.lengthSq() > 4 && U.hv.angleTo(v) > 0.45 && U.hp.y > 0.4 && p.y > 0.4 && !(U.lock && now - U.lock.t0 < 120)) {
           const Rv = BALL_R * BALL_VIS, sp = v.length(); let who = null, wd = Infinity;
           for (const av of LIVE_AVS) {
@@ -2612,6 +2625,10 @@ export function createGameCore(S = {}) {
   function vmResultHlBtn(...a) { return S.vmResultHlBtn ? S.vmResultHlBtn(...a) : undefined; }
   function rkAiState(...a) { return S.rkAiState ? S.rkAiState(...a) : undefined; }
   function rkPeerAi(...a) { return S.rkPeerAi ? S.rkPeerAi(...a) : undefined; }
+  function pfGate(host, search, phone, saved) {
+    const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
+    return phone && ((typeof VBSettings !== 'undefined' && VBSettings.feelLive) || host === 'private-test.volleycourt-static.pages.dev' || (lo && q)) ? (q ? q[1] === '1' : saved !== '0') : null;
+  }
   function vbAudioEvent(...a) { return S.vbAudioEvent ? S.vbAudioEvent(...a) : undefined; }
   const VM = { on: false, host: false, c: null, sg: 1, to: 7, sc: [0, 0], phase: 'idle', srvTeam: 0, srvIdx: [0, 0], team: [[], []], ai: new Map(), ball: null, touch: { team: -1, n: 0, last: null }, poss: [null, null], t: 0, next: null, sendT: 0, srvSeq: 0, names: {} };
   const VM_LEVELS = {
@@ -4715,7 +4732,7 @@ export function createGameCore(S = {}) {
   };
   let AI_ENGINE = null;
   function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi(AI_GAME)); }
-  let frameNo = 0, frameT = 0;
+  let frameNo = 0, lastT = performance.now(), frameT = 0;
   function vmSmallCount() { const n = VM.six && VM.team?.[0]?.length; return n === 1 || n === 3 || n === 4 || n === 5 ? n : 0; }
   function vmPositionSetters(team) {
     const rot = VM.rot[team], n = vmSmallCount();

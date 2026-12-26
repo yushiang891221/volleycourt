@@ -125,7 +125,14 @@ function shortsShade() {
   g.putImageData(d, 0, 0); return (SHADE = c);
 }
 // ---------- 材質 ----------
-const ON = { value: 1 }; onShade((on) => { ON.value = on ? 1 : 0; });   // 皺摺：跟著新受光一起開關（手機太慢降到第 2 階、關燈模式就不讀這張圖）
+// 沒有顯示卡（用處理器畫圖）的電腦：布料細紋一直關著，遊戲才跑得動（12-26 自動檢查也是這樣跑，加了細紋以後卡鍵檢查從 100 秒變超過 240 秒）。?cloth=1 照樣畫
+let SOFT = null;
+export function foldSoft(r) {
+  if (SOFT != null || !r) return;
+  try { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); SOFT = !/[?&]cloth=1/.test(location.search) && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL))); } catch (_) { SOFT = false; }
+  if (SOFT) ON.value = 0;
+}
+const ON = { value: 1 }; onShade((on) => { ON.value = on && !SOFT ? 1 : 0; });   // 皺摺：跟著新受光一起開關（手機太慢降到第 2 階、關燈模式就不讀這張圖）
 // 每個人的皺摺不一樣（12-26）：同一張圖左右翻、上下左右挪一點、深淺差一點；seed 照這個人的號碼和長相，不會每次變
 export function foldVary(U, seed) { let h = 7; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const f = (n) => ((h >>> n) & 15) / 15; U.uFoldV.value.set(h & 1 ? 1 : -1, (f(3) - 0.5) * 0.03, (f(8) - 0.5) * 0.05, 0.85 + 0.25 * f(13)); }
 export function clothUniforms(T) {

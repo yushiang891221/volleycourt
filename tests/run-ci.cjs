@@ -63,6 +63,7 @@ const LIST = [
   'verify-ai-set-hold',   // 12-25 電腦舉球：手先舉好、球在手上停一下、推完手留著
   'verify-ai-set-face',   // 12-25 電腦舉球面向要舉的方向
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
+  'verify-aim-smooth',   // 12-26 做動作前不能抖：猜的碰球點每格不跳（60／144／240 張）
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-phone-feel' /* 12-26 手機手感試玩版：關掉時走路、方向、速度跟以前一模一樣；只有測試站的手機才有 */, 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',

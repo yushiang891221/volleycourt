@@ -221,7 +221,7 @@
       }
       { const act=touch()&&phase==='running'&&section?cueOf()[0]:''; for(const b of panel.ownerDocument.querySelectorAll('.vpad button[data-act]'))b.classList.toggle('tut-glow',!!act&&b.dataset.act===act); }
       panel.classList.toggle('vb-tut-mini',touch()&&['running','success'].includes(phase));
-      menu.hidden = !['menu','lessons','setup','result','free'].includes(phase);
+      menu.hidden = !['menu','lessons','setup','result','free','vsai'].includes(phase);
       panel.hidden = !['running', 'success', 'complete'].includes(phase);
       if (hud && phase !== 'drill') { hud.hidden = true; hudKey = ''; }
       // 12-19 練習面板改版（使用者「網頁感太重」）：背景球館不暗掉、剪影大圖卡、斜切色塊，跟大廳同一套
@@ -272,15 +272,22 @@
           + `<div class="pt-foot"><button type="button" class="pt-go" data-action="full">${fullLabel}</button>${doneCount || Object.keys(saved.at).length ? '<button type="button" class="pt-link" data-action="reset">重設進度</button>' : ''}</div>`);
         return;
       }
+      if (phase === 'vsai') {
+        paint('vsai', back('open', '練習模式') + ptHead('VS AI', '跟電腦打')
+          + '<div class="pt-lessons">' + ['新手', '球友', '高手', '校隊', '企聯'].map((t, i) => `<button type="button" class="pt-lesson" data-lv="${i + 1}"><b>${i + 1}</b><span>${t}</span></button>`).join('') + '</div>'
+          + '<p class="pt-hint">2 對 2，不算戰績</p>');
+        return;
+      }
       if (phase === 'menu') {
         const doneCount = sections.filter(s => saved.done[s.id]).length;
-        const card = (act, tone, img, t, sub, badge = '') => `<button type="button" class="pt-card pt-${tone}" data-action="${act}" style="${pic(img)}"><span class="pt-pic"></span>${badge}<b>${t}</b><small>${sub}</small></button>`;
+        const card = (act, tone, img, t, sub, badge = '') => `<button type="button" class="pt-card pt-${tone}" data-action="${act}" style="${pic(img)}"><span class="pt-pic"></span>${badge}<span class="pt-tx"><b>${t}</b><small>${sub}</small></span></button>`;
         paint('menu', back('exit', '回大廳') + ptHead('PRACTICE', '練習模式')
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
           + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
           + (root.VBGuest?.blocked('challenge') ? card('setup', 'blue', 'drill', '挑戰模式', root.VBGuest.LOCK_TEXT, `<em class="pt-badge">${root.VBGuest.LOCK_ICON}</em>`) : card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜'))   // 12-24 訪客鎖住：成績要寫排行榜
           + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
+          + card('vsai', 'clay', 'block', '跟電腦打', '2 對 2，選強度')   // 12-26 使用者「練習模式少了一個」：大廳有、這裡沒有
           + '</div>');
         return;
       }
@@ -488,8 +495,9 @@
         .pt-clay { --bg: linear-gradient(160deg, #E36C48, #B4402A); }
         .pt-teal { --bg: linear-gradient(160deg, #27A89A, #12695F); }
         .pt-blue { --bg: linear-gradient(160deg, #2D55D0, #152C80); }
-        .pt-card b { position: absolute; z-index: 1; left: 34px; bottom: 48px; font: 900 38px/1 'Noto Sans TC', sans-serif; letter-spacing: .04em; text-shadow: 3px 3px 0 #101723; }
-        .pt-card small { position: absolute; z-index: 1; left: 36px; right: 30px; bottom: 20px; font-weight: 700; font-size: 14px; opacity: .92; }
+        .pt-tx { position: absolute; z-index: 1; left: 34px; right: 22px; bottom: 18px; display: grid; gap: 10px; }   /* 12-26 五張比較窄：小字變兩行時把標題往上推，不會疊在一起 */
+        .pt-card b { font: 900 min(38px, 2.35vw)/1 'Noto Sans TC', sans-serif; letter-spacing: .02em; text-shadow: 3px 3px 0 #101723; }
+        .pt-card small { font-weight: 700; font-size: 14px; opacity: .92; }
         .pt-badge { position: absolute; z-index: 1; left: 32px; top: 18px; padding: 5px 14px; background: #FFB81C; color: #101723; font: 400 20px/1 Anton, sans-serif; font-style: normal; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
         .pt-card:hover, .pt-card:focus-visible { transform: translateY(-6px); filter: brightness(1.08); outline: none; }
         .pt-card:hover::before, .pt-card:focus-visible::before, .pt-drill:hover::before, .pt-drill[aria-pressed=true]::before { opacity: 1; }
@@ -610,8 +618,8 @@
           .pt-head h2 { font-size: clamp(58px, 5.4vw, 92px); text-shadow: 5px 5px 0 #D8583A, 9px 9px 0 #101723; }
           .pt-cards { gap: 24px; justify-content: center; }
           .pt-card { flex-basis: clamp(300px, 24vw, 440px); height: min(56vh, 600px); }
-          .pt-card b { left: 40px; bottom: 58px; font-size: clamp(38px, 3vw, 54px); }
-          .pt-card small { left: 42px; bottom: 24px; font-size: 16px; }
+          .pt-tx { left: 40px; bottom: 22px; } .pt-card b { font-size: clamp(26px, 2.3vw, 54px); }
+          .pt-card small { font-size: 16px; }
           .pt-badge { font-size: 24px; }
           .pt-lessons { grid-template-columns: repeat(3, clamp(270px, 21vw, 380px)); gap: 18px; }
           .pt-lesson { height: clamp(112px, 14vh, 150px); padding: 0 24px 0 34px; }
@@ -644,8 +652,8 @@
           .pt-head h2 { margin-top: 3px; font-size: 30px; text-shadow: 3px 3px 0 #D8583A, 5px 5px 0 #101723; }
           .pt-cards { gap: 10px; width: 100%; }
           .pt-card { flex: 1 1 0; height: min(54vh, 220px); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-          .pt-card b { left: 22px; bottom: 32px; font-size: 24px; }
-          .pt-card small { left: 23px; right: 16px; bottom: 11px; font-size: 11px; }
+          .pt-tx { left: 20px; right: 12px; bottom: 10px; gap: 6px; } .pt-card b { font-size: min(24px, 2.4vw); }
+          .pt-card small { font-size: 11px; }
           .pt-badge { left: 20px; top: 10px; padding: 3px 10px; font-size: 14px; }
           .pt-prog { margin-top: 8px; } .pt-prog i { width: 22px; height: 6px; } .pt-prog span { font-size: 15px; }
           .pt-lessons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 620px); }
@@ -730,6 +738,8 @@
         freeRun = true; phase = 'drill'; hudKey = ''; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
+      const vsai = () => { stop(); coach.release?.(); phase = 'vsai'; render(); };
+      const playAi = lv => import('./guest.js').then(m => { root.__leavingOk = true; root.location.href = m.vsAiUrl(lv); });   // 跟大廳同一個網址
       const classroom = () => {   // 點了才下載；上完回到這個選單
         const go = () => root.VBClassroom?.open(open);
         if (root.VBClassroom) { go(); return; }
@@ -737,11 +747,12 @@
         const s = document.createElement('script'); s.src = 'js/classroom.js'; s.onload = () => { classroom.busy = false; go(); }; s.onerror = () => { classroom.busy = false; s.remove(); }; document.head.append(s);
       };
       quick = { free: freeMenu, drill: setup, class: classroom };
-      const actions = { open, classroom, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
+      const actions = { open, classroom, vsai, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');
         if (b?.dataset.start) startOne(b.dataset.start);
+        else if (b?.dataset.lv) playAi(Number(b.dataset.lv));
         else if (b?.dataset.drill) { drill = b.dataset.drill; render(); }
         else if (b?.dataset.period) { period = b.dataset.period; render(); }
         else if (b?.dataset.free) { freeK = b.dataset.free; render(); }

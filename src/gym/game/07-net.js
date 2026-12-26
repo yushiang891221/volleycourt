@@ -887,7 +887,7 @@ function realStepBall(av) {
   for (const m of LIVE_BALLS) {
     const U = m.userData; if (!m.parent || !ballShown(m) || U.held) continue;
     if (U.lock && U.lock.av === av && now - U.lock.t0 < 150) { best = (av._stb || (av._stb = new THREE.Vector3())).copy(U.lock.C); av._stepW = 1; break; }
-    const hv = U.hv; if (!hv || hv.lengthSq() < 1) continue; m.updateWorldMatrix(true, false); ST_F.setFromMatrixPosition(m.matrixWorld);
+    const hv = ballAimV(U); if (!hv || hv.lengthSq() < 1) continue; m.updateWorldMatrix(true, false); ST_F.setFromMatrixPosition(m.matrixWorld);
     let dc = ST_F.distanceTo(RB_S), tc = -1;
     for (let t = 0.02; t <= 0.3; t += 0.02) { ST_P.set(ST_F.x + hv.x * t, ST_F.y + hv.y * t - 4.9 * t * t, ST_F.z + hv.z * t); const d = ST_P.distanceTo(RB_S); if (d < dc) { dc = d; tc = t; } }
     if (tc < 0 || dc > 1.8) continue;   // 正在飛走、或不會靠近
@@ -912,7 +912,7 @@ function realOneSet(av, dt) {
       const U = m.userData; if (!m.parent || U.held || (own ? it.rest > 0.3 : !ballShown(m))) continue; let hit = false, sure = true, tcLock = false;
       if (U.lock && U.lock.av === av && now - U.lock.t0 < 150) { ST_P.copy(U.lock.C); hit = tcLock = true; }   // 電腦有時碰到球那一格才擺姿勢
       else {
-        const hv = own ? ST_V.copy(it.v).multiplyScalar(VB.ts) : U.hv; if (!hv || hv.lengthSq() < 1 || Math.hypot(hv.x, hv.z) > ONE_FAST) continue;
+        const hv = own ? ST_V.copy(it.v).multiplyScalar(VB.ts) : ballAimV(U); if (!hv || hv.lengthSq() < 1 || Math.hypot(hv.x, hv.z) > ONE_FAST) continue;
         m.updateWorldMatrix(true, false); ST_F.setFromMatrixPosition(m.matrixWorld); let dc = ST_F.distanceTo(RB_S), tc = -1;
         for (let t = 0.03; t <= 0.9; t += 0.03) { const x = ST_F.x + hv.x * t, y = ST_F.y + hv.y * t - g * t * t, z = ST_F.z + hv.z * t, d = Math.hypot(x - RB_S.x, y - RB_S.y, z - RB_S.z); if (d < dc) { dc = d; tc = t; ST_P.set(x, y, z); } }
         hit = tc > 0 && tc < 0.85 && dc < 1.2; sure = tc < 0.3;
@@ -947,6 +947,40 @@ const RCV_LEAD = 0.45, RCV_P = new THREE.Vector3();
 // 接球、舉球用的時鐘（毫秒）：重播照錄影裡的時間走。以前用真的時間，重播一轉慢動作「再幾秒碰球」就從 0.15 跳成 0.37，人倒退一格（12-26 第一人稱量到）
 const rcvClock = () => RP.on ? RP.t * 1000 : performance.now();
 function rcvFix(A, now) { for (const k of ['at', 'hit', 'tk']) if (A[k] > now) A[k] = -1e9; }   // 重播往回跳、進出重播：時鐘變小，舊的時間作廢
+// 12-26 使用者「人做動作前都會抖 舉球 扣球 接球」：接、舉、扣、攔都先猜「球再幾秒、在哪裡碰到」，以前拿一格的位移除以一格的時間當球速，每格的時間會差一兩毫秒 →
+//   球速每格差一成、猜的點每格跳 4～10 公分（144 張的螢幕更多），人就跟著抖。現在三件事：
+//   1. 球速用最近 80 毫秒的路線算（aimVel → U.av），時間用球真正走的那個時鐘；球一轉向就重新算
+//   2. 找碰球點不再一格一格 15 毫秒跳（aimScan 找到後再細分）  3. 猜的點和時間平滑過（aimSoft），越接近碰球跟得越緊
+const AIM_WIN = 80, ballAimV = (U) => U.av || U.hv;
+function aimClock() { return !VM.on || VM.host || RP.on || !frameT || lastT - frameT > 100 ? lastT : frameT; }   // 球畫在哪裡是照這個時鐘；不能用 performance.now()，每格會差一兩毫秒
+function aimVel(U, p) {
+  const T = aimClock(), H = U.ha || (U.ha = []), k = VB.ts || 1, G = 9.8 * k * k, L = H[H.length - 1];
+  if (L && T - L.t < 0.5) return;
+  if (L && T - L.t > 250) { H.length = 0; U.av = null; }
+  if (H.length) {
+    const d = (T - L.t) / 1000, vx = (p.x - L.x) / d, vy = (p.y - L.y) / d - G * d / 2, vz = (p.z - L.z) / d, v = U.av;
+    if (v && H.length > 1 && Math.hypot(vx - v.x, vy - (v.y - G * d), vz - v.z) > 2.5 + 0.2 * v.length()) { H.splice(0, H.length - 1); U.turn = (U.turn || 0) + 1; }   // 被打到、落地、碰網：只看轉向之後的
+  }
+  H.push({ t: T, x: p.x, y: p.y, z: p.z }); while (H.length > 2 && T - H[1].t >= AIM_WIN) H.shift();
+  if (H.length < 2) return; const a = H[0], D = (T - a.t) / 1000; (U.av || (U.av = new THREE.Vector3())).set((p.x - a.x) / D, (p.y - a.y) / D - G * D / 2, (p.z - a.z) / D);
+}
+// cost(t)＝那時候離碰球位置多遠（超出高度範圍回 Infinity）；end(t)＝之後不用再找；stop＝小於這個就算碰到（電腦的規則）
+function aimScan(lead, lim, cost, end, stop = 0, dt = 0.015) {
+  let bt = -1, bc = lim, hit = false; for (let t = 0; t <= lead; t += dt) { if (end && end(t)) break; const c = cost(t); if (c < bc) { bc = c; bt = t; } if (stop && c < stop) { hit = true; bt = t; break; } }
+  if (bt < 0) return null;
+  if (hit) { let lo = Math.max(0, bt - dt), hi = bt; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; if (cost(m) < stop) hi = m; else lo = m; } bt = hi; }
+  else { let lo = Math.max(0, bt - dt), hi = Math.min(lead, bt + dt); for (let i = 0; i < 7; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (cost(a) <= cost(b)) hi = b; else lo = a; } const m = (lo + hi) / 2, c = cost(m); if (c <= bc) { bt = m; bc = c; } }
+  return { t: bt, c: bc };
+}
+// 同一顆球、沒有轉向＝這一格的點和時間從上一格平滑過去，不會一格跳開。aimNear＝找的時候偏向上一格猜的地方：球在人前面、後面都差不多近時，以前會前後跳 1 公尺
+const aimSame = (A, m) => { const S = A.sf; return !!S && S.m === m && S.turn === (m.userData.turn || 0) && Math.abs(aimClock() - S.at) < 100; };
+const aimNear = (A, m) => { if (!aimSame(A, m)) return () => 0; const S = A.sf, T = S.t - (aimClock() - S.at) / 1000; return (t) => 0.9 * Math.min(0.4, Math.abs(t - T)); };
+function aimSoft(A, m) {
+  const now = aimClock(), S = A.sf || (A.sf = { p: new THREE.Vector3(), t: 0, at: -1e9, m: null, turn: 0 });
+  if (aimSame(A, m)) { const d = Math.max(0, now - S.at) / 1000, k = 1 - Math.exp(-d / (0.012 + 0.2 * Math.min(A.t, 0.4))), t = S.t - d; A.p.copy(S.p.lerp(A.p, k)); A.t = S.t = Math.max(0, t + (A.t - t) * k); }
+  else { S.p.copy(A.p); S.t = A.t; }
+  S.at = now; S.m = m; S.turn = m.userData.turn || 0;
+}
 function realRecvAim(av) {
   const A = av._rcv || (av._rcv = { p: new THREE.Vector3(), t: 9, on: false, at: -1e9, hit: -1e9, lk: null, fp: false }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; av._spd = sp; rcvFix(A, now); A.on = false; A.fp = av === TP.av && FPBODY.act;
   if (!av.arms || !av.real || av._tk !== 'bump' && !(av.real.bumpW > 0.05) || (av._fa || 0) > 0.05 || av._db) return A;
@@ -957,15 +991,14 @@ function realRecvAim(av) {
   if (av === TP.av && walk.on && !RP.on) { const P = fpbRecvAt(), t = P ? FPBODY.rt / (VB.ts || 1) : 9; if (P && t < RCV_LEAD) { A.p.copy(P); A.t = t; A.on = true; A.at = now; } return rcvStay(A, now); }
   if (RP.on && RP.A && RP.A.tracks) { const h = rcvRpHit(av); if (h) { A.p.set(h.x, h.y, h.z); A.t = Math.max(0, h.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; } } return rcvStay(A, now); }
   const g = av.g.position, ry = av.g.rotation.y, st = av.real.step, sx = st ? st.v.x : 0, sz = st ? st.v.z : 0, k = VB.ts || 1, G2 = 4.9 * k * k; let bc = 0.95, ai = false; for (const a of VM.ai.values()) if (a.av === av) { ai = true; break; }
-  for (const m of LIVE_BALLS) {
-    const U = m.userData, hv = U.hv; if (!m.parent || !ballShown(m) || U.held || !hv || hv.lengthSq() < 1 || hv.y > 1) continue;   // 往上飛的球＝已經碰過了
-    m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
-    for (let t = 0; t <= RCV_LEAD; t += 0.015) {
-      const y = B.y + hv.y * t - G2 * t * t; if (y < 0.25) break; if (y > 1.6) continue;
-      const x = B.x + hv.x * t, z = B.z + hv.z * t, dx = x - g.x - sx * t, dz = z - g.z - sz * t, c = (ai ? Math.abs(Math.hypot(dx, dz) - 0.8) : Math.hypot(dx - Math.sin(ry) * 0.8, dz - Math.cos(ry) * 0.8)) + Math.abs(y - 1) * 0.6;   // 電腦碰球的規則：離身體 0.8 公尺、1 公尺高，差 12 公分內就碰（engine/ai.js vmAiRole）
-      if (c < bc) { bc = c; A.p.set(x, y, z); A.t = t; A.on = true; A.at = now; } if (ai && c < 0.12) break;
-    }
+  let bm = null; for (const m of LIVE_BALLS) {
+    const U = m.userData, hv = ballAimV(U); if (!m.parent || !ballShown(m) || U.held || !hv || hv.lengthSq() < 1 || hv.y > 1) continue;   // 往上飛的球＝已經碰過了
+    m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld), Y = (t) => B.y + hv.y * t - G2 * t * t, nr = aimNear(A, m);
+    const q = aimScan(RCV_LEAD, bc, (t) => { const y = Y(t); if (y < 0.25 || y > 1.6) return Infinity; const dx = B.x + hv.x * t - g.x - sx * t, dz = B.z + hv.z * t - g.z - sz * t;
+      return (ai ? Math.abs(Math.hypot(dx, dz) - 0.8) : Math.hypot(dx - Math.sin(ry) * 0.8, dz - Math.cos(ry) * 0.8)) + Math.abs(y - 1) * 0.6 + nr(t); }, (t) => Y(t) < 0.25, ai ? 0.12 : 0, clamp(0.05 / hv.length(), 0.003, 0.015));   // 電腦碰球的規則：離身體 0.8 公尺、1 公尺高，差 12 公分內就碰（engine/ai.js vmAiRole）
+    if (q) { bc = q.c; bm = m; A.p.set(B.x + hv.x * q.t, Y(q.t), B.z + hv.z * q.t); A.t = q.t; A.on = true; A.at = now; }
   }
+  if (bm) aimSoft(A, bm);
   return rcvStay(A, now);
 }
 // 重播：球什麼時候、在哪裡轉彎都錄好了，直接拿來用（不用猜）；球在畫面上走的是錄到的那幾個點，所以碰球點取轉彎的那一點
@@ -997,16 +1030,14 @@ function realSetAim(av) {
   if (av._tk === 'set') A.tk = now; else if (av._tk || now - (A.tk || -1e9) > 130) return A;
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.2, 4); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; } } return sndStay(A, now); }
   const g = av.g.position, ry = av.g.rotation.y, own = av === TP.av && walk.on, st = av.real.step, sx = st ? st.v.x : 0, sz = st ? st.v.z : 0, k = VB.ts || 1, G2 = 4.9 * k * k; let ai = false; for (const a of VM.ai.values()) if (a.av === av) { ai = true; break; }
-  const H = own ? (TP.saved ? TP.saved.p.y : camera.position.y) /* 第三人稱時鏡頭在背後，眼睛的位置存在 TP.saved */ - (walk.blApp ? walk.blApp.y : 0) + 0.3 : g.y + av.body.position.y + (ai ? 2.24 : 1.9) - (av._lowK || 0) * 0.42; let bc = 0.8;   // 手碰球的高度：自己＝遊戲判定那一點（11-volley-control.js vbManualSetHand）
+  const H = own ? (TP.saved ? TP.saved.p.y : camera.position.y) /* 第三人稱時鏡頭在背後，眼睛的位置存在 TP.saved */ - (walk.blApp ? walk.blApp.y : 0) + 0.3 : g.y + av.body.position.y + (ai ? 2.24 : 1.9) - (av._lowK || 0) * 0.42; let bc = 0.8, bm = null;   // 手碰球的高度：自己＝遊戲判定那一點（11-volley-control.js vbManualSetHand）
   for (const it of own ? balls : LIVE_BALLS) {
-    const m = own ? it.m : it, U = m.userData, hv = own ? RB_P.copy(it.v).multiplyScalar(k) : U.hv; if (!m.parent || U.held || !hv || hv.lengthSq() < 1 || hv.y > 2 || (own ? it.rest > 0.3 : !ballShown(m))) continue;
-    m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
-    for (let t = 0; t <= RCV_LEAD; t += 0.015) {
-      const y = B.y + hv.y * t - G2 * t * t; if (y < H - 0.4) break; if (y > H + 0.4) continue;
-      const x = B.x + hv.x * t, z = B.z + hv.z * t, c = Math.hypot(x - g.x - sx * t - Math.sin(ry) * 0.3, z - g.z - sz * t - Math.cos(ry) * 0.3) + Math.abs(y - H) * 0.9;
-      if (c < bc) { bc = c; A.p.set(x, y, z); A.t = t; A.on = true; A.at = now; A.m = m; }
-    }
+    const m = own ? it.m : it, U = m.userData, hv = own ? RB_P.copy(it.v).multiplyScalar(k) : ballAimV(U); if (!m.parent || U.held || !hv || hv.lengthSq() < 1 || hv.y > 2 || (own ? it.rest > 0.3 : !ballShown(m))) continue;
+    m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld), Y = (t) => B.y + hv.y * t - G2 * t * t, nr = aimNear(A, m);
+    const q = aimScan(RCV_LEAD, bc, (t) => { const y = Y(t); return y < H - 0.4 || y > H + 0.4 ? Infinity : Math.hypot(B.x + hv.x * t - g.x - sx * t - Math.sin(ry) * 0.3, B.z + hv.z * t - g.z - sz * t - Math.cos(ry) * 0.3) + Math.abs(y - H) * 0.9 + nr(t); }, (t) => Y(t) < H - 0.4);
+    if (q) { bc = q.c; bm = m; A.p.set(B.x + hv.x * q.t, Y(q.t), B.z + hv.z * q.t); A.t = q.t; A.on = true; A.at = now; A.m = m; }
   }
+  if (bm) aimSoft(A, bm);
   return sndStay(A, now);
 }
 function sndStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; A.out.set(0, 1, 0); } return A; }   // 球到了、已經彈走
@@ -1020,12 +1051,13 @@ function realHitAim(av) {
   const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y; if (av._tk !== 'spike' || y0 < 0.05 || (own && !(walk.swing && !walk.swing.done && !walk.swing.dump))) return A;
   const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; } return A; };
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.9, 4.5); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; A.out.set(Math.sin(av.g.rotation.y), -0.35, Math.cos(av.g.rotation.y)).normalize(); } } return stay(); }
-  const g = av.g.position, ry = av.g.rotation.y, k = VB.ts || 1, G2 = 4.9 * k * k, hx = g.x + Math.sin(ry) * 0.35, hy = own ? (TP.saved ? TP.saved.p.y : camera.position.y) - (walk.blApp ? walk.blApp.y : 0) + 0.75 /* 11-volley-control.js vbHand */ : g.y + y0 + 2.3, hz = g.z + Math.cos(ry) * 0.35; let bc = 0.75;
+  const g = av.g.position, ry = av.g.rotation.y, k = VB.ts || 1, G2 = 4.9 * k * k, hx = g.x + Math.sin(ry) * 0.35, hy = own ? (TP.saved ? TP.saved.p.y : camera.position.y) - (walk.blApp ? walk.blApp.y : 0) + 0.75 /* 11-volley-control.js vbHand */ : g.y + y0 + 2.3, hz = g.z + Math.cos(ry) * 0.35; let bc = 0.75, bm = null;
   for (const it of own ? balls : LIVE_BALLS) {   // 自己的用遊戲裡的真球速：低頭時球在畫面外，畫面上的球速（hv）沒有值，手就不會提早伸出去
-    const m = own ? it.m : it, U = m.userData, hv = own ? RB_P.copy(it.v).multiplyScalar(k) : U.hv; if (!m.parent || U.held || !hv || hv.lengthSq() < 0.2 || (own ? it.rest > 0.3 : !ballShown(m))) continue;
+    const m = own ? it.m : it, U = m.userData, hv = own ? RB_P.copy(it.v).multiplyScalar(k) : ballAimV(U); if (!m.parent || U.held || !hv || hv.lengthSq() < 0.2 || (own ? it.rest > 0.3 : !ballShown(m))) continue;
     m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
-    for (let t = 0; t <= 0.3; t += 0.015) { const x = B.x + hv.x * t, y = B.y + hv.y * t - G2 * t * t, z = B.z + hv.z * t, c = Math.hypot(x - hx, y - hy, z - hz); if (c < bc) { bc = c; A.p.set(x, y, z); A.t = t; A.on = true; A.at = now; A.m = m; A.out.set(Math.sin(ry), -0.35, Math.cos(ry)).normalize(); } }
+    const q = aimScan(0.3, bc, (t) => Math.hypot(B.x + hv.x * t - hx, B.y + hv.y * t - G2 * t * t - hy, B.z + hv.z * t - hz)); if (q) { const t = q.t; bc = q.c; bm = m; A.p.set(B.x + hv.x * t, B.y + hv.y * t - G2 * t * t, B.z + hv.z * t); A.t = t; A.on = true; A.at = now; A.m = m; A.out.set(Math.sin(ry), -0.35, Math.cos(ry)).normalize(); }
   }
+  if (bm) aimSoft(A, bm);
   return stay();
 }
 // 12-26 攔網（跟接、舉、扣同一套）：av._blk ＝ st 0 沒有／1 在空中／2 剛落地、t 再幾秒碰到球、p 碰球點、push 碰到後幾秒。只動畫面
@@ -1059,7 +1091,7 @@ function realBlkAim(av) {
   if (now - A.hit < 500) { A.push = (now - A.hit) / 1000; return A; }
   const g = av.g.position, fx = Math.sin(av.g.rotation.y), fz = Math.cos(av.g.rotation.y), ct = courtAt(g.x, g.z, true), cf = clamp(ct ? Math.abs(ct.lx) - 0.12 : 0.43, 0.2, 0.75), k = RP.on ? RP.speed : VB.ts || 1; let bt = 0.3;
   for (const m of LIVE_BALLS) {
-    const U = m.userData, hv = U.hv; if (!m.parent || !ballShown(m) || U.held || !hv) continue; m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld), vf = hv.x * fx + hv.z * fz; if (vf > -1.5 * k) continue;
+    const U = m.userData, hv = ballAimV(U); if (!m.parent || !ballShown(m) || U.held || !hv) continue; m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld), vf = hv.x * fx + hv.z * fz; if (vf > -1.5 * k) continue;
     const t = ((B.x - g.x) * fx + (B.z - g.z) * fz - cf) / -vf; if (t < -0.02 || t >= bt) continue; const x = B.x + hv.x * t, y = B.y + hv.y * t - 4.9 * k * k * t * t, z = B.z + hv.z * t;
     if (y < 2 || y > 4 || Math.abs((x - g.x) * fz - (z - g.z) * fx) > 0.85) continue; bt = t; A.p.set(x, y, z); A.t = Math.max(0, t) * (RP.on ? sp : 1); A.on = true; A.at = now;
   }
@@ -1274,6 +1306,7 @@ AVP.jpTop = { sh: [[-1.05, 0.3], [-1.05, 0.3]], el: [1.35, 1.35], hip: [0.14, 0.
 AVP.jpCock = { ...AVP.airUp, bow: 0, hip: [0.04, 0.04], kn: [0.28, 0.28], hab: [0.06, 0.06], sp: -0.1 };
 AVP.jpLead = { ...AVP.spikeElbow, hip: [0.04, 0.04], kn: [0.28, 0.28], hab: [0.06, 0.06], sp: -0.06 };
 AVP.gndUp = { ...AVP.airUp, bow: 0, hip: [-0.18, 0.12], kn: [1.3, 0.95], hab: [0, 0], sp: -0.3 };   // 站在地上拉弓（教練、沒跳就揮）：腿不往後勾，跟以前一樣
+AVP.srvDraw = { ...avMix(AVP.idle, AVP.gndUp, 0.85), hip: [-0.12, 0.2], kn: [0.3, 0.3], head: [-0.5, 0], bow: 0, touch: undefined, hd: 1 };   // 站著發球拋完球：手往後拉、眼睛看球、前後腳站穩
 // 會碰到球的姿勢：球靠近時手臂自動伸過去（avTouch）。spike＝右手、set＝雙手、bump＝雙手前臂、block＝雙手
 for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', gndUp: 'spike', airHang: 'spike', airLead: 'spike', jpCock: 'spike', jpLead: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
 // 有分慣用手的動作（2026-12-14 使用者：可以選左撇子，身體轉向也要不一樣）：表裡都是右撇子的樣子，左撇子在 avDrive 整個左右對調
@@ -1304,6 +1337,10 @@ function avTossPose(t, rel, two) {
   if (t < rel * 0.45) return avMix(AVP.hold, A, s(t / (rel * 0.45)));
   if (t < rel + 0.14) return avMix(A, B, s((t - rel * 0.45) / (rel * 0.5)));   // 離手後手還留在上面 0.14 秒（送球的餘勢）
   return avMix(B, C, s((t - rel - 0.14) / 0.3));
+}
+// 電腦發球：拋完球揮臂手就往後拉開、手肘抬高，拋球那隻手指著球，等球掉下來（12-26 使用者「手不知道從哪裡伸出來打 拋球手的動作也沒做」：以前拋完兩手放下來站著，要打了才突然舉手）。T＝幾秒打到
+function avServeArm(t, rel, T, two) {
+  const P = avTossPose(t, rel, two), t0 = rel + 0.06, u = clamp((t - t0) / Math.max(0.1, Math.min(0.32, T - 0.2 - t0)), 0, 1); return u > 0 ? avMix(P, AVP.srvDraw, u * u * (3 - 2 * u)) : P;
 }
 // 拋球時托球的手：球離手前手掌貼在球下面，離手後 0.12 秒放開（js/avatar-real.js tossOnBall）。b＝球的 mesh
 function avTossHand(av, b, t, rel, two) { av._toB = b && t < rel + 0.12 ? { p: b.position, two, w: t < rel ? clamp(t / 0.08, 0, 1) : 1 - (t - rel) / 0.12 } : null; }
@@ -1644,8 +1681,8 @@ function touchPass() {
   const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now;
   for (const m of LIVE_BALLS) {
     const U = m.userData;
-    if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
-    const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0;
+    if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = U.av = null; U.ha = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
+    const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0; aimVel(U, p);
     if (U.tev) {   // A1：遊戲剛擊球——擊球點＝上一格畫面上的球，找離它最近、正在做那個動作的人
       const E = U.tev; U.tev = null;
       if (now - E.t < 150 && U.hp && !window.__tchEvOff) {
@@ -1660,7 +1697,7 @@ function touchPass() {
     }
     if (U.hp && dtm > 0.004 && dtm < 0.25) {
       const v = TCH.Bb.copy(p).sub(U.hp).divideScalar(dtm);
-      if (v.lengthSq() > 45 * 45) { U.hv = null; U.hp.copy(p); U.ht = now; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
+      if (v.lengthSq() > 45 * 45) { U.hv = U.av = null; U.ha = null; U.hp.copy(p); U.ht = now; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
       if (U.hv && U.hv.lengthSq() > 4 && v.lengthSq() > 4 && U.hv.angleTo(v) > 0.45 && U.hp.y > 0.4 && p.y > 0.4 && !(U.lock && now - U.lock.t0 < 120)) {
         const Rv = BALL_R * BALL_VIS, sp = v.length(); let who = null, wd = Infinity;
         for (const av of LIVE_AVS) {
