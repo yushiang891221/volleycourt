@@ -280,7 +280,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       down(p) {
         // 12-08 使用者：球會從頭上過（站著舉碰不到、跳起來碰得到）：按「舉」自動跳起來舉，離地後才開始舉
         if (!touchCallTime() && !walk.air && !walk.hold && touchHighBall()) {
-          vbJump('attack'); p.jw = true; const t0 = performance.now();
+          vbJump('attack'); if (walk.jumpPrep) walk.jumpPrep.set = true;   /* 為了舉球跳的：手感試玩版的扣球鏡頭不拉 */
+          p.jw = true; const t0 = performance.now();
           const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
           requestAnimationFrame(wait); return;
         }
