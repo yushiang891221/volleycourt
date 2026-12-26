@@ -13,3 +13,4 @@
 跟電腦打 | Play vs CPU | CPUと対戦
 找到了，進場中 | Found! Entering | 見つかりました。入場中
 跟電腦打，進場中 | Playing vs CPU. Entering | CPUと対戦。入場中
+打不開？在瀏覽器登入玩 | Won't open? Sign in here in the browser | 開けない場合はブラウザでログイン
