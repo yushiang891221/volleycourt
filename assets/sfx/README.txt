@@ -16,3 +16,6 @@
   emote-shanshen  閃身步    emote-langzi  浪子踢球    emote-yaotou  搖頭晃腦
   emote-gouxiong  狗熊哆嗦毛！隆咚框、隆咚框、隆咚隆咚隆咚框、隆咚框
 做法：D:\開排球場\volleygame\炫技喊聲試聽（使用者選：閃身步 2、浪子踢球 1、搖頭晃腦 4、狗熊第四版 4）
+
+擊掌（2026-12-26）：真人錄音，CC0（放棄版權，可商用、不用掛名），用 freesound.org 公開的試聽檔剪的
+  vb-five      Clap 02，steeltowngaming，https://freesound.org/people/steeltowngaming/sounds/537734/

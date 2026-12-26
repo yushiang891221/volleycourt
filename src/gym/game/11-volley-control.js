@@ -686,7 +686,7 @@ async function sfxSynth(kind, seed) {
   return buf;
 }
 // 真實音效（sfx/ 裡，室內球場錄的）：扣球、發球、球彈地、球打進網子、球鞋吱吱聲；舉球（短的「啵」）和墊球（悶的）是從發球那一聲切短、調音色做的
-const SFX_FILES = { spike: ['vb-spike'], serve: ['vb-serve'], floor: ['vb-floor-1', 'vb-floor-2'], net: ['vb-net'], set: ['vb-set'], bump: ['vb-bump'], squeak: [1, 2, 3, 4, 5, 6].map((i) => 'vb-squeak-' + i) };
+const SFX_FILES = { spike: ['vb-spike'], serve: ['vb-serve'], floor: ['vb-floor-1', 'vb-floor-2'], net: ['vb-net'], set: ['vb-set'], bump: ['vb-bump'], five: ['vb-five'], squeak: [1, 2, 3, 4, 5, 6].map((i) => 'vb-squeak-' + i) };
 // 炫技喊招式名稱（12-24 換成自己用電腦語音做的，以前剪自別人的影片、沒有授權；來源寫在 assets/sfx/README.txt）：自己和別人用都聽得到，越遠越小聲；動作結束就淡出
 const EMO_VOICE = { shanshen: 1, langzi: 1, gouxiong: 1, yaotou: 1 };
 function emoVoice(key, x, z, dur) {
@@ -818,10 +818,9 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
       slap(0.7 * g * A(), 0.8 * g, 0.007); ball(0.95 * g, 1.3); ring(108 * J(), 0.045, 0.55 * g); ring(410 * J(), 0.024, 0.14 * g);
       break;
     }
-    case 'five': {   // 擊掌：手掌拍手掌的「啪」（12-26 使用者「拍手的聲音為什麼是扣球的聲音」，以前借用攔網聲＝扣球錄音＋重低音）。沒有球的共鳴、沒有低頻；q＝幾個人，人越多越多下、前後差一點點
-      const n = clamp(Math.round(q), 2, 6), v = 3.2 * Math.pow(2 / n, 0.35); send.gain.value *= 1.8;
-      for (let i = 0; i < n; i++) { const at = t + (i ? 0.006 * i + fxRandom() * 0.012 : 0), g = (i ? 0.5 : 1) * v * A(), c = 1150 * (0.9 + fxRandom() * 0.25);
-        burst(0.0025, 3400, 0.5, 0.8 * g, 'bandpass', at); burst(0.042, c, 1.3, 1.5 * g, 'bandpass', at); burst(0.02, c * 1.9, 1.0, 0.9 * g, 'bandpass', at); ring(300 * J(), 0.009, 0.16 * g, 'sine', at); }
+    case 'five': {   // 擊掌：真人擊掌的錄音（12-26 使用者「不像真的掌聲」「你去找找真的掌聲來做吧」，六段裡選 4 號）。q＝幾個人，人越多越多下、前後和音高差一點點
+      const n = clamp(Math.round(q), 2, 6), v = 5.7 * Math.pow(2 / n, 0.35); send.gain.value *= 1.3;
+      for (let i = 0; i < n - 1; i++) R('five', (i ? 0.6 : 1) * v * A(), i ? 0.92 + fxRandom() * 0.16 : 1, t + (i ? 0.012 * i + fxRandom() * 0.014 : 0));
       break;
     }
     case 'net': { net(0.55 * Math.max(0.4, p)); ball(0.2 * p, 0.5); break; }
