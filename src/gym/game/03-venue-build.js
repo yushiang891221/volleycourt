@@ -285,83 +285,18 @@ function netSet(g, kind, x, z, r) {
   } else if (kind === 'vb') {
     const nh = NETS[state.net].h;
     for (const zz of [5.5, -5.5]) { cyl(o, 0.045, 0.045, nh + 0.25, chrome, 0, 0, zz); cyl(o, 0.13, 0.13, 1.9, padMat, 0, 0.05, zz, null, 20); }
-    net(o, 10.6, nh, 1.0, '#FFFFFF', NET_WORD);
+    vbNet(o, 10.6, nh, 1.0);
   }
   return o;
 }
-// 地板插管式網柱：鋼柱直接插進地板的預埋套管（地上只看到一片小蓋板），外面整支包著藍色帆布防護套，
-// 中間一條橘色魔鬼氈固定帶；套子比柱子寬、斷面是圓角長方形，上方露出灰色鋁柱和網子的掛鉤
-let SLEEVE_GEO = null;
-function sleevePost(g, x, z, nh, side) {
-  const o = new THREE.Group(); o.position.set(x, 0, z); if (side < 0) o.rotation.y = Math.PI; g.add(o);
-  const alu = { metalness: 0.75, roughness: 0.38 };
-  cyl(o, 0.05, 0.05, nh + 0.32, '#A9AEB4', 0, 0, 0, alu, 20);                       // 鋁柱
-  cyl(o, 0.058, 0.058, 0.03, '#7C8187', 0, nh + 0.32, 0, alu, 20);                    // 頂蓋
-  cyl(o, 0.11, 0.11, 0.006, '#8E9399', 0, 0, 0, alu, 24);                            // 地板蓋板
-  for (const y of [nh - 0.04, nh - 0.96]) box(o, 0.05, 0.05, 0.09, '#5E646B', 0, y, -0.07); // 掛網的勾座
-  if (!SLEEVE_GEO) {
-    const w = 0.30, d = 0.2, r = 0.075, sh = new THREE.Shape();
-    sh.moveTo(-w / 2 + r, -d / 2); sh.lineTo(w / 2 - r, -d / 2); sh.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + r);
-    sh.lineTo(w / 2, d / 2 - r); sh.quadraticCurveTo(w / 2, d / 2, w / 2 - r, d / 2); sh.lineTo(-w / 2 + r, d / 2);
-    sh.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r); sh.lineTo(-w / 2, -d / 2 + r); sh.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
-    const ex = (h) => { const q = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 10 }); q.rotateX(-Math.PI / 2); return q; };
-    SLEEVE_GEO = { pad: ex(1.98), strap: ex(0.05) };
-  }
-  const padM = new THREE.MeshPhysicalMaterial({ color: '#1F6FC9', roughness: 0.62, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color('#7DB6FF') });
-  const pad = new THREE.Mesh(SLEEVE_GEO.pad, padM); pad.position.set(0, 0.02, 0.02); pad.castShadow = true; pad.receiveShadow = true; o.add(pad);
-  const strap = new THREE.Mesh(SLEEVE_GEO.strap, new THREE.MeshStandardMaterial({ color: '#E8892B', roughness: 0.75 }));
-  strap.scale.set(1.04, 1, 1.06); strap.position.set(0, 1.55, 0.02); o.add(strap);
-  box(o, 0.008, 1.9, 0.012, '#164F93', 0, 0.06, 0.137);                              // 背面拉鍊接縫
-  box(o, 0.03, 0.34, 0.004, '#FFFFFF', 0.06, 1.12, -0.118, { roughness: 0.6 });       // 正面白色標籤
-  return o;
-}
-// 排球網印字（2026-11-19 使用者：像 FOSSIL 那樣用白色網線排出 PLAY ONE，但要像 VOLLEY 那樣看得到字又不擋視線）
-//   整張網一張貼圖（不重複）：網目 6.25 cm 跟一般網子一樣；字裡面的網線換成白色、稍粗，網目還是空的，看得穿
-// 排球網上的字：12-21 使用者「網子全部把PLAYONE都拿掉好了」→ 空字串＝每張地圖都不印字，白帶、網目照舊
-const NET_WORD = '';
-const NET_TEXT_TEX = new Map();
-function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；2026-12-14 使用者：「網子感覺顏色被觀眾的背景板吃掉了」）
-  const key = `${span}|${depth}|${text}|${band}|${pale}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
-  const CELL = 0.0625, PX = 12, cols = Math.round(span / CELL), rows = Math.round(depth / CELL), W = cols * PX, H = rows * PX, PPM = W / span;   // PPM＝每公尺幾像素
-  // 2026-11-19 使用者給的樣子：細的無襯線字、字距拉開、整排排滿兩條側邊白帶中間；字高撐滿上下白帶之間，只留一點點空隙
-  const TOP = 0.07, BOT = 0.07, SIDE = 0.05, GAP = 0.035;   // 上白帶、下白帶、側邊白帶寬（公尺）、字跟白帶的空隙；12-22 使用者「網子上寫PLAYONE的上下大小不一樣」→ 下白帶 5 → 7 cm 跟上白帶一樣寬，兩條字一樣大
-  const mk = document.createElement('canvas'); mk.width = W; mk.height = H; const m = mk.getContext('2d');   // 字的遮罩
-  const FONT = (px) => `900 ${px}px "Helvetica Neue", Helvetica, "Arial Black", Arial, "Noto Sans TC", sans-serif`;
-  const capH = (depth - TOP - BOT - GAP * 2) * PPM, base = (depth - BOT - GAP) * PPM;
-  m.font = FONT(100); const asc = m.measureText('E').actualBoundingBoxAscent || 72, size = 100 * capH / asc; m.font = FONT(size); m.textBaseline = 'alphabetic';
-  const chars = [...text], ws = chars.map((ch) => (ch === ' ' ? 0 : m.measureText(ch).width)), sum = ws.reduce((n, w) => n + w, 0);
-  const gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.7;   // 空白＝字距的 1.7 倍
-  const total = Math.min(span * 0.86, band * 2 - 0.7) * PPM, gap = Math.max(size * 0.12, (total - sum) / Math.max(1, gaps));
-  let x = (W - (sum + gap * gaps)) / 2;
-  m.fillStyle = '#fff';
-  chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-  grid(c, pale ? 'rgba(226,232,240,0.42)' : 'rgba(24,24,24,0.55)', pale ? 1.2 : 1.1);   /* 12-21 使用者「網格線太黑太粗了 都看不清楚對面」：0.85／1.8 → 0.55／1.1（淺色 0.62／2 → 0.42／1.2） */
-  // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
-  const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-  grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
-  c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
-  c.drawImage(lit, 0, 0);
-  // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
-  c.fillStyle = '#F7F7F2'; c.fillRect(0, H - BOT * PPM, W, BOT * PPM);
-  for (const z of [-band, band]) c.fillRect(W / 2 + z * PPM - SIDE * PPM / 2, 0, SIDE * PPM, H);
-  const t = new THREE.CanvasTexture(cv); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace;
-  NET_TEXT_TEX.set(key, t); return t;
-}
-function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
-  const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
-  // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
-  m.rotation.y = Math.PI / 2;
-  m.position.set(0, top - depth / 2, 0);
-  m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
-  g.add(m);
+function net(g, span, top, depth, tape = '#FFFFFF') {   // 羽球、匹克球的普通網；排球網在 03-venue-net-look.js
+  const t = netTexture().clone(); t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
+  m.rotation.y = Math.PI / 2; m.position.set(0, top - depth / 2, 0); m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() }; g.add(m);
   const tp = box(g, 0.02, 0.07, span, tape, 0, top - 0.07, 0); if (tp) tp.userData.netTape = true;
-  if (text != null && span > 10) netTags(m, tp, depth);
 }
 // 白帶上的小字（12-21 使用者圈了標竿內側的上、下白帶：「在標竿內側白色的地方四個角兩面的地方寫PLAYONE這樣就好 黑色的」）：
-//   上白帶、下白帶靠兩根標竿內側共四個角，網子兩面各一片（背面那片轉半圈，兩面都正著讀，不會變鏡像字）；網上大字已拿掉（NET_WORD）
+//   上白帶、下白帶靠兩根標竿內側共四個角，網子兩面各一片（背面那片轉半圈，兩面都正著讀，不會變鏡像字）
 const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;   // 標竿在 ±4.5 m（邊線正上方）
 let NET_TAG_MAT = null;
 function netTagMat() {
@@ -378,37 +313,10 @@ function netTagMat() {
   NET_TAG_MAT.userData.aspect = W / H; return NET_TAG_MAT;
 }
 // 一組字片：座標跟網面一樣（x 沿網子、y 高、z 朝網子正面）；z<0 的是背面那片
-function netTagMesh(h, y, z) {
+function netTagGeo(h, y, z) {
   const M = netTagMat(), w = h * M.userData.aspect, xc = NET_TAG_POLE - 0.1 - w / 2, P = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const q = new THREE.PlaneGeometry(w, h); if (sz < 0) q.rotateY(Math.PI); q.translate(sx * xc, y, sz * z); P.push(q); }
-  const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
-}
-function netTags(m, tp, depth) {
-  /* 12-22 使用者「網子這個play one不夠大」：字 96 → 112 px、字片 下 0.036 → 0.048／上 0.05 → 0.068 m（白帶 5／7 cm 幾乎填滿），字約大 1.5 倍 */
-  /* 12-22 使用者「上下大小不一樣」：下白帶加寬到 7 cm，上下字片都 0.068 m、字放在下白帶正中間 */
-  const lo = netTagMesh(0.068, -depth / 2 + 0.035, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
-  if (tp) { const hi = netTagMesh(0.068, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
-}
-// 網子晃動：打到的地方往球的方向鼓起、像彈簧一樣來回幾下慢慢停（白帶打到時上緣也會抖）
-const NETFX = [];
-function netFxHit(c, lz, dir, amp, tape) {
-  const g = itemsGroup.children.find((q) => q.userData.itemId === c.id); if (!g) return;
-  const m = g.children.find((q) => q.userData.netMesh), tp = g.children.find((q) => q.userData.netTape); if (!m) return;
-  const old = NETFX.find((f) => f.m === m); if (old) { old.t = 0; old.amp = Math.max(old.amp * 0.5, amp); old.lz = lz; old.dir = dir; old.tape = tape; return; }
-  NETFX.push({ m, tp, tpY: tp ? tp.position.x : 0, lz, dir, amp, tape, t: 0 });
-}
-function netFxStep(dt) {
-  for (let i = NETFX.length - 1; i >= 0; i--) {
-    const f = NETFX[i]; f.t += dt;
-    const D = f.m.userData.netMesh, pos = f.m.geometry.attributes.position, base = D.base, k = Math.exp(-f.t * 4.5) * Math.cos(f.t * 26), done = f.t > 1.4;
-    // PlaneGeometry 的 x＝沿網子（span）、y＝高；旋轉後局部 z＝鼓出去的方向
-    const bulge = (x, y) => (done ? 0 : f.dir * f.amp * 0.22 * k * Math.exp(-((x - -f.lz) ** 2) / 2.2) * (f.tape ? 0.5 + (y / D.depth) : 1 - Math.abs(y) / (D.depth / 2) * 0.6));
-    for (let j = 0; j < pos.count; j++) pos.setZ(j, bulge(base[j * 3], base[j * 3 + 1]));
-    pos.needsUpdate = true;
-    if (D.tag) { const tp = D.tag.geometry.attributes.position, tb = D.tag.userData.base; for (let j = 0; j < tp.count; j++) tp.setZ(j, tb[j * 3 + 2] + bulge(tb[j * 3], tb[j * 3 + 1])); tp.needsUpdate = true; }   // 下白帶的字跟著網面鼓
-    if (f.tp) f.tp.position.x = done ? f.tpY : f.tpY + f.dir * f.amp * 0.05 * k;
-    if (done) NETFX.splice(i, 1);
-  }
+  return mergeGeometries(P, false);
 }
 
 // ---------------------------------------------------------------- item builders
@@ -442,10 +350,9 @@ function buildItem(it, courtIndex) {
     else if (def.court === 'vb') {
       const nh = NETS[state.net].h;
       // 網柱：鋼管外包深藍防護套，底座配重
-      for (const z of [5.5, -5.5]) if (it.post === 'sleeve') sleevePost(g, 0, z, nh, z > 0 ? 1 : -1);
-      else if (!kit('net_post', g, 0, 0, z, { rotY: z > 0 ? 0 : Math.PI, tint: { navy_pad: scheme().pad } })) { cyl(g, 0.045, 0.045, nh + 0.25, chrome, 0, 0, z); cyl(g, 0.13, 0.13, 1.9, padMat, 0, 0.05, z, null, 20); cyl(g, 0.3, 0.3, 0.05, darkSteel, 0, 0, z, null, 24); }
-      net(g, 10.6, nh, 1.0, '#FFFFFF', NET_WORD);
-      for (const z of [4.5, -4.5]) antenna(g, nh, z);   // 標竿（03-venue-antenna.js）
+      if (it.post === 'sleeve') g.add(postSet(nh, 'hall'));   // 地板插管式＋藍色護墊（03-venue-post.js）
+      else for (const z of [5.5, -5.5]) if (!kit('net_post', g, 0, 0, z, { rotY: z > 0 ? 0 : Math.PI, tint: { navy_pad: scheme().pad } })) { cyl(g, 0.045, 0.045, nh + 0.25, chrome, 0, 0, z); cyl(g, 0.13, 0.13, 1.9, padMat, 0, 0.05, z, null, 20); cyl(g, 0.3, 0.3, 0.05, darkSteel, 0, 0, z, null, 24); }
+      vbNet(g, 10.6, nh, 1.0);   // 網子、白帶、標誌桿（03-venue-net-look.js）
     } else if (def.court === 'bd' || def.court === 'pb') {
       netSet(g, def.court, 0, 0, false);
     } else if (def.court === 'bk') {

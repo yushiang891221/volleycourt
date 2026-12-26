@@ -13,6 +13,7 @@ const LIST = [
   'verify-sand-fade',   // 12-26 沙灘腳印慢慢變平只算踩過的那一段，結果跟整條都算一樣
   'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）
   'verify-hall-shade',   // 12-26 人和球的新受光只有體育館用，關著跟以前一樣，娛樂模式關燈自動收掉
+  'verify-net-sway',   // 12-26 網子被打到照物理晃、線上比賽碰網也會晃和出聲（伺服器算球，網頁自己認出碰網）
   'verify-arena-look',   // 12-26 體育館新樣子：關燈模式換回會發光的地板、倒影圖只拍一次、跳起來不留倒影
   'verify-far-merge',   // 12-25 遠處的人身體、短褲、鞋、護具併成一筆畫：跟原本幾件的三角形、顏色、貼圖一樣
   'verify-far-pose-mid',   // 12-25 遠處的人隔格算、中間補一格：手腳每格都在動，擺回來跟算好的一樣
@@ -111,6 +112,7 @@ const LIST = [
   'verify-i18n',   // 12-23 日文、英文介面：對照表格式、中文玩家不受影響、名字聊天不翻；沒翻的只列數量不擋
   'verify-look-sets', 'verify-look-room', 'verify-hair-dye', 'verify-look-net',   // 12-24 八套造型：整套換好、原本的樣子換得回來、沒解鎖的拿不到、拿掉的樣式換成最像的
   'verify-face-mark',   // 12-23 臉上小特徵：外觀代碼來回、舊代碼不變、每一種都有圖
+  'verify-touch-dive-spike',   // 12-26 手機「跳」換「撲救」：點一下扣跟以前一模一樣、點兩下吊球、撲的方向、換位置
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
   'verify-team-crest',   // 12-24 自己設計的隊徽：每種零件畫得出來、資料庫收得下、隊名可選

@@ -68,7 +68,7 @@
       if(!cue)return; clearTimeout(cueTimer);
       cue.className='vb-tut-cue on'+(ok?' ok':'');
       text=T(text);
-      cue.innerHTML=(ic&&ic!=='dive'?'<i style="background-image:url(assets/img/touch/fp-'+ic+'.webp)"></i>':'')+'<b>'+escape(text).split('|').join('<br>')+'</b>';
+      cue.innerHTML='<b>'+escape(text).split('|').join('<br>')+'</b>';
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
@@ -681,7 +681,6 @@
       cue=document.createElement('div');cue.className='vb-tut-cue';cue.setAttribute('aria-live','polite');document.body.append(cue);
       style.textContent+='.vb-tut-cue{position:fixed;left:50%;top:40%;z-index:152;transform:translate(-50%,-50%) scale(.9);display:flex;align-items:center;gap:3vh;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}'
         +'.vb-tut-cue.on{opacity:1;transform:translate(-50%,-50%) scale(1)}'
-        +'.vb-tut-cue i{flex:none;width:20vh;height:20vh;border-radius:50%;background:#172431 center/contain no-repeat;border:.6vh solid #fff;box-shadow:0 1vh 3vh #0008}'
         +'.vb-tut-cue b{font:900 8vh/1.15 sans-serif;color:#fff;text-shadow:0 0 1.2vh #000,0 .5vh 0 #000,.4vh .4vh 0 #000,-.4vh .4vh 0 #000}'
         +'.vb-tut-cue.ok b{color:#ffd44b;font-size:11vh}'
         +'body.touch-ui .vb-tut-panel.vb-tut-mini{width:auto;max-height:none;padding:4px 6px}'

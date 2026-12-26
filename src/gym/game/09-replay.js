@@ -36,7 +36,7 @@ function recFrame(t, idOf) {
   // 第 5 欄：1＝在手上（拿著、拋球中），這段不算擊球
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
   //   位置記畫面上看到的（12-25 使用者「精華球都一爭一爭」：以前記的是還沒加上『慢慢收掉的差距』的球路，每收到一筆就跳一下）
-  for (const b of balls) { const p = vmWireShown(b, b.m.position.clone()); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
+  for (const b of balls) { const p = netPocket(b, vmWireShown(b, b.m.position.clone())); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
   for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1, 0, s0.spin && s0.t > JS_REL ? TOSS_SPIN : 0]);
   if (VM.on && VM.ai) for (const a of VM.ai.values()) if (a._toss && a._toss.visible) bl.push([recId(a._toss), +a._toss.position.x.toFixed(3), +a._toss.position.y.toFixed(3), +a._toss.position.z.toFixed(3), 1, 0, a._tossSp ? TOSS_SPIN : 0]);   /* 12-10 電腦拋球發球的球（13-match-6v6.js vmTossBall）也錄進重播 */
@@ -275,7 +275,7 @@ function rpSounds(A) {
   // 得分精華：照比賽當時真的發出的聲音放（HL.snd）。以前從球的軌跡猜哪裡有人碰球，球被連線校正、卡一下就會多一個彎，多猜出好幾下（2026-11-30 使用者：精華影片擊球聲會重複好幾次）
   /* 關燈模式：重播的球落地也亮波紋（照錄到的球路算出的落點；2026-12-11 使用者：回放球落點的波紋位置錯或沒顯示＝重播以前不放波紋） */
   if (typeof funRipple === 'function') for (const b of A.bounces) if (b.t > t0 && b.t <= t1 && (b.vy || 0) > 2.5) funRipple(new THREE.Vector3(b.x, 0, b.z), clamp(((b.vy || 0) - 2.5) / 9, 0, 1));
-  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); return; }
+  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) { sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); if (e.p && (e.k === 'net' || e.k === 'tape')) netFxReplay(new THREE.Vector3(...e.p), e.q, e.k === 'tape'); } return; }   /* 12-26 碰網：網子也照錄到的那一下晃 */
   const seg = RP.hl ? hlSeg() : null, segHit = seg && seg.hit != null ? seg.hit : null, posAt = (x, y, z) => new THREE.Vector3(x, y, z);
   let segDone = false;
   for (const h of A.hits) if (h.t > t0 && h.t <= t1) {
@@ -562,9 +562,9 @@ function hlOnPoint(win, why, by, kind) {
   const t0 = performance.now(), ptT = HL.buf.length ? HL.buf[HL.buf.length - 1].t : t0 / 1000;
   /* 12-26 使用者「精華都還沒播完就被切掉」：以前只錄到落地後 0.6 秒，片子一播完彩帶馬上蓋上來 → 錄到落地後 HL_LAND_AFTER 秒，彩帶蓋上來之前至少再看得到 1 秒。
      落地只找最後一次碰球之後的（貼地救起來的球低低彈起，以前會被當成落地，提早剪） */
-  const tch = HL.touch && HL.touch.length ? HL.touch[HL.touch.length - 1].t : 0;
+  const tch = HL.touch && HL.touch.length ? HL.touch[HL.touch.length - 1].t : 0, from = tch <= ptT && tch > ptT - 8 ? tch : ptT - 1.2;   // 很慢的手機：得分訊息比落地晚 1.6 秒才到，只往回找 1.2 秒會找不到、白等 3 秒
   const go = () => {
-    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(Math.max(ptT - 1.2, Math.min(tch, ptT)));
+    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(from);
     HL.el = el; HL.land = land;
     if (el < HL_WAIT_MAX + (land == null ? 0 : HL_LAND_AFTER) && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
     try { if (!hlCut(by, kind)) hlFree(); } catch (e) { console.error('[得分精華] 剪片段失敗', e); hlAbort(); }
@@ -621,7 +621,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (fr.length < 30) return false;
   const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, lt = HL.land ?? hlLandT(end - HL_WAIT_MAX - 1.2);
   /* 12-23：錄到真的落地時間就用它。連線時畫面晚到，錄影只多錄到落地後 HL_LAND_AFTER 秒，照舊倒推 0.9 秒會早 0.3 秒 → 攔下去馬上落地的球，攔網那一下被漏掉、剪成前一下 */
-  const land = lt != null ? lt - t0 : d - HL_POST;
+  const land = lt != null ? lt - t0 : d - HL_POST, de = lt != null ? Math.min(d, land + HL_LAND_AFTER + 0.15) : d;   // de：比賽中播到這裡（得分訊息晚到時，球早就躺在地上，不用播那麼久）
   const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
   const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
   // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
@@ -652,7 +652,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
      得分那一下一定播、放最後（播到球落地）；前面照時間順序接最多 HL_TOP - 1 段好操作，沒有夠好的就只播得分那一段。
      全部加起來最多 HL_PLAY 秒（剪得比較晚就再少一點），放不下的不播；視角在 hlPickView 選，一段一個、不再倒帶重播 */
   const A = hit ? hit.t : Math.max(0, land - 0.8), room = Math.min(HL_PLAY, 8.3 - HL.el), slow = 0.7;
-  const len = (a) => d - a + slow, evLen = HL_EV_A + HL_EV_B + 0.35;
+  const len = (a) => de - a + slow, evLen = HL_EV_A + HL_EV_B + 0.35;
   const cand = kind === 'serve' ? [] : hlTop(HL.oldP.filter((e) => e.t - 0.9 < t0).map((e) => ({ ...e, r: e.t - t0 })).concat(plays.filter((e) => e.t - 0.9 >= t0)).filter((e) => e.r < A - 0.3), 9);
   let a0 = Math.max(0, A - 1), evs = [], used = len(a0);
   for (const e of cand) {
@@ -660,7 +660,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     if (e.r + HL_EV_B > a0) { const b = Math.max(0, Math.min(a0, e.r - HL_EV_A)); if (used + a0 - b <= room && !evs.some((q) => q.r + HL_EV_B > b)) { used += a0 - b; a0 = b; } continue; }   // 離得分那一下很近：同一段往前多播一點，不切開
     if (used + evLen <= room) { evs.push(e); used += evLen; }
   }
-  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD, d + slow - (8.3 - HL.el)));   /* 12-26 放不下就少播前面，得分那一段一定播完 */
+  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD, de + slow - (8.3 - HL.el)));   /* 12-26 放不下就少播前面，得分那一段一定播完 */
   /* 12-07 使用者：ACE 重播看不到拋球（蓄力高拋從出手到擊球超過 1.5 秒）→ 發球得分從球離手前 0.3 秒開始播，下一球照多出來的時間延後 */
   if (kind === 'serve' && hit) { const rel = hlTossStart(frames, A); if (rel != null && rel - 0.3 < a0) { const b = Math.max(0, rel - 0.3); if (VM.host && VM.next) VM.next.at += a0 - b; a0 = b; } }
   const all = HL.old.concat(HL.buf);
@@ -669,7 +669,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     return { snd: HL.snd.filter((e) => e.t - t0 >= a && e.t - t0 <= b).map((e) => ({ ...e, t: e.t - t0 - a })), frames: F, by: id && id === vmMe() ? 'me' : id, hit: h != null ? h - a : null, title, kind: kd, court: sc.court, m: sc.m, early, pick: true };
   };
   const clips = evs.sort((a, b) => a.r - b.r).map((e) => seg(e.r - HL_EV_A, e.r + HL_EV_B, e.id, e.r, `${e.id === vmMe() ? '你' : vmName(e.id)} ${e.title}`, e.kind, true)).filter((c) => c.frames.length > 20);
-  clips.push(seg(a0, d, by, hit ? hit.t : null, sc.title, kind, false));
+  clips.push(seg(a0, de, by, hit ? hit.t : null, sc.title, kind, false));
   hlWipe(() => { if (!hlOpen(clips, false)) hlFree(); });
   return true;
 }

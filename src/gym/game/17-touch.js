@@ -12,6 +12,8 @@
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
 //   平常（沒按扣）也能轉手機看四周：左右轉＝轉頭、上下傾＝抬頭低頭，跟右半邊手指拖曳一起用；設定「遊戲」頁可關（gyroLook）
 const TOUCH = { on: false, aim: null, mark: null, press: null };
+// 12-26 使用者：圖示、剪影、插畫都不要，「還是用原本文字的方式」＋「符合我們大廳風格」＋「一樣要用圓形」→ 按鍵只有大字，顏色照大廳（style.css .ticon）；「接球和撲救放一起」→ 撲固定在接的上方（試按頁選「一圈等距」），每顆都不會自己換位置
+const TAP_GAP = 100;   // 點兩下「扣」：第一下放開到第二下按下不到 0.1 秒＝手指抖一下，不算
 // 12-20 玩家回報「一直斷觸、按了也不會反應」，錯誤紀錄看不到 → 打完跟「比賽順暢度」一起送按鍵次數（只送不是 0 的）：
 //   spike/set/bump/block/dive＝各按幾次（12-26 以前的版本是 jump）、joy＝搖桿按下、cancel/jcancel＝按鍵／搖桿被系統中斷、lost＝手指追蹤被搶走、stale＝上一次放開沒收到、
 //   jlost＝搖桿的手指追蹤被搶走、gone＝系統沒說放開、改由「螢幕上還有哪些手指」發現已經放開、join／jjoin＝重播或倒地時先按住的按鍵／搖桿後來有接上、
@@ -76,13 +78,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   // 手感試玩版（11-y-phone-feel.js）：只有測試站的手機；本機要加 ?feel=1
-  { let sv = null; try { sv = localStorage.getItem('vbFeel'); } catch (er) { /* ignore */ }
-    const g = pfGate(location.hostname, location.search, PHONE_DIRECT, sv);
+  { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_DIRECT, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
-      PF.test = true; PF.want = PF.on = g;
+      PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
+      addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
       // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
-      let fid = null, fT = -1e9; const go = () => { fT = performance.now(); if (pfTap()) toast('第三人稱', 1200); try { localStorage.setItem('vbFeel', PF.want ? '1' : '0'); } catch (er) { /* ignore */ } };
+      let fid = null, fT = -1e9; const go = () => { fT = performance.now(); if (pfTap()) toast('第三人稱', 1200); };
       fb.addEventListener('pointerdown', (e) => { e.stopPropagation(); fid = e.pointerId; });
       fb.addEventListener('pointerup', (e) => { if (e.pointerId !== fid) return; fid = null; const r = fb.getBoundingClientRect(); if (e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10) go(); });
       fb.addEventListener('pointercancel', () => { fid = null; });
@@ -254,7 +256,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         p.pf = typeof pfCam === 'function' && pfCam();   /* 手感試玩版：轉手機、手指拖都直接瞄，兩個加在一起 */
         TOUCH.aim = p.gyro || p.pf ? { view: true } : touchAimOf(0, 0);
         const ground = !walk.air && !walk.jserve; p.gnd = ground && !walk.jumpPrep;
-        if (walk.swing?.tap && !walk.swing.done) walk.swing = null;   // 12-26 剛剛在地上點一下起跳、還沒碰到球：空中再按＝重新來（點＝吊球、按住＝蓄力）
+        if (walk.swing?.tap && !walk.swing.done && (p.ts ?? performance.now()) - walk.swing.tap > TAP_GAP) walk.swing = null;   // 12-26 剛剛在地上點一下起跳、還沒碰到球：空中再按＝重新來（點＝吊球、按住＝蓄力）；沒再按就跟以前一樣自己揮
         vbPrimaryDown(false);   // 空中＝開始蓄力；地上＝準備（起跳那一刻開始蓄力）
         if (ground && walk.chargeArmGround) vbJump('attack');
       },
@@ -266,15 +268,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         TOUCH.aim = touchAimOf(dx, dy);
       },
       up(p, dx, dy, dur) {
+        const tapped = () => { if (p.gnd && (p.held ?? dur) < 160 && walk.swing && !walk.jserve) walk.swing.tap = p.tu ?? performance.now(); };   // 地上點一下：起跳、球到手邊就打（跟以前一樣）；記下時間，空中再按就換成那一下
         const aim = TOUCH.aim; TOUCH.aim = null; GYRO.on = false;
         if (p.hold) { if (!vbTossRelease('touch') && walk.hold && !vbAtServeLine()) vbPrimaryDown(false); return; }
-        if (walk.charge && walk.air && !walk.jserve && !p.gnd && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
-          walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); return;
+        if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
+          walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); tapped(); return;
         }
         if (aim && !aim.view && !walk.jserve) {   /* 轉手機瞄準＝直接用現在的視角（跟電腦一樣），不用另外給偏移 */ const ta = { dyaw: aim.dyaw, pitch: aim.pitch }; walk.touchAim = ta; setTimeout(() => { if (walk.touchAim === ta) walk.touchAim = null; }, 1200); }   // 揮臂後 0.6 秒內碰到球才用得到
         const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false;   // 跟電腦放開左鍵一樣
         if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false);
-        if (p.gnd && (p.held ?? dur) < 160 && walk.swing && !walk.jserve) walk.swing.tap = true;   // 地上點一下：起跳，球到手邊就輕輕打；空中再按就換成那一下
+        tapped();
       },
     },
     dive: { down() {
@@ -329,7 +332,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const RESUME = [joyResume], PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src: e.src, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || (p.pf && walk.air) || SETM.m || b.dataset.act === 'bump' || okOn()) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
+    if (okOn()) return null;
+    if (b.dataset.act === 'bump') {   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球。12-26 只放行「接→撲」：手指真的進到「撲」裡面（半徑的八成）才算，兩顆靠得近，按著「接」晃一下不能撲出去 */
+      const t = pad.querySelector('.tb-dive'), q = t.getBoundingClientRect(); if (t.hidden || t.classList.contains('tgone') || !q.width || walk.dive || walk.down > 0) return null;
+      return Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) < q.width * 0.4 ? t : null;
+    }
+    if (p.hold || p.man || (p.pf && walk.air) || SETM.m) return null;
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && t.dataset.act !== 'dive' && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
@@ -346,7 +354,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
       if (!ok()) { tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && (RP.on || walk.paused)) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
-      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); b.classList.remove('rel'); buzz();
       if ((walk.dive || walk.down > 0) && (A === ACT.bump || (A === ACT.set && !touchCallTime()))) p.wait = true; else A.down && A.down(p);   // 12-23 倒地時先按住「接」「舉」：站起來手指還在就接上（resume）
@@ -367,7 +375,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (e.isTrusted && e.type === 'pointercancel') tbAdd('cancel');
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { q.jw = false; /* 12-23 跳起來舉、還沒離地就中斷：不再抬手（以前會一直舉著） */ TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
-      q.held = q.ts && e.timeStamp ? e.timeStamp - q.ts : performance.now() - q.t;   // 手指真正按了多久（手機卡住時，程式處理到的時間會比較長）
+      q.tu = e.timeStamp || performance.now(); q.held = q.tu - q.ts;   // 手指真正按了多久（手機卡住時，程式處理到的時間會比較長）
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
@@ -415,15 +423,17 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     }
     if (best) PRESS.get(best.b)(e);
   }, true);
-  // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
+  // 按鍵裡面：大字（.tt）；.tic 只拿來放手指的波紋。字用英文或中文在設定→控制選，預設英文（12-20 使用者）；自己發球時右下那顆換成「發球」
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|dive)$/.test(b.dataset.act)) continue;
-    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><u class="tt" aria-hidden="true"></u><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、b（字）：只有簡單操作時顯示 */
   }
-  // 12-20 使用者：按鍵字英文（Bungee）／中文（Mochiy Pop）在設定→控制選，預設英文
-  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', dive: 'DIVE' }, zh: { spike: '扣球', set: '舉球', bump: '接球', block: '攔網', dive: '撲救' } };
+  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', dive: 'DIVE', serve: 'SERVE' }, zh: { spike: '扣球', set: '舉球', bump: '接球', block: '攔網', dive: '撲救', serve: '發球' } };
   const padText = () => { const zh = VBSettings.values.btnLang === 'zh'; document.body.classList.toggle('btn-zh', zh);
-    for (const b of pad.querySelectorAll('button.ticon[data-act]')) { const ic = b.querySelector('.tic'), t = b.dataset.act === 'spike' && pad.classList.contains('srv') ? (zh ? '發球' : 'SERVE') : TXT[zh ? 'zh' : 'en'][b.dataset.act];   /* 12-21 自己發球時右下那顆寫「發球」，不是扣球 */ if (ic && ic.firstChild?.nodeValue !== t) { ic.firstChild?.nodeType === 3 ? ic.firstChild.nodeValue = t : ic.prepend(t); } } };
+    for (const b of pad.querySelectorAll('button.ticon[data-act]')) {
+      const k = b.dataset.act === 'spike' && pad.classList.contains('srv') ? 'serve' : b.dataset.act, t = TXT[zh ? 'zh' : 'en'][k], tt = b.querySelector('.tt');
+      if (tt.textContent !== uiT(t)) tt.textContent = t;
+    } };
   padText(); addEventListener('vb-settings-change', padText);
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
@@ -433,8 +443,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const KEY = 'vb.touchLayout2', load = () => { let L = {}; try { L = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { L = {}; } if (L.jump) { L.dive = L.dive || L.jump; delete L.jump; }   /* 12-26「跳」換成「撲救」：自己調過的位置和大小照用 */ return Object.assign(JSON.parse(JSON.stringify(TOUCH_DEF)), L); };
     // 12-14 使用者「手機接球改成最大的那個按鈕」：預設位置換了（接最大、左攔、中扣、上舉）。以前自己拖過位置的人（存檔沒有 _v）照他原本的，不然沒拖過的鍵會跑到他擺的鍵上面；按「重設」＝換成新的
     const oldPos = () => { const L = load(); return !L._v && Object.values(L).some((v) => Array.isArray(v) && v[0] != null); };
-    const save = (L) => { if (!oldPos()) L._v = 2; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
-    const apply = () => { const L = load(); document.body.classList.toggle('bump-big', !oldPos()); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
+    // 12-26 新排法（撲在接旁邊，body.pad-row）：自己動過位置或大小、還是舊排法的人先不換，不然沒動過的鍵會疊到他擺的鍵；按「重設」＝換成新的
+    const mine = (L) => Object.values(L).some((v) => Array.isArray(v) && (v[0] != null || (v[2] && v[2] !== 1))), rowPos = () => { const L = load(); return L._v >= 3 || !mine(L); };
+    const save = (L) => { if (!oldPos()) L._v = rowPos() ? 3 : 2; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
+    const apply = () => { const L = load(); document.body.classList.toggle('bump-big', !oldPos()); document.body.classList.toggle('pad-row', rowPos()); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
     apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
     const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳移位置・點一顆調大小</span><label class="tlay-size"><b data-l="name">全部</b><input type="range" min="70" max="160" step="5" value="100" aria-label="按鍵大小"><output>100%</output></label><button type="button" data-l="all">全部</button><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
@@ -525,7 +537,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (!hot && walk.hold) hot = 'spike';
     else if (!hot && VB.target && !walk.recv && !walk.hold && !walk.air) hot = 'bump';
     const id = hot + (walk.hold && !VM.on ? '|p' : '');
-    const ph = touchPhase(), id2 = id + '|' + (ph ? ph.k : '');
+    const ph = touchPhase();
+    const id2 = id + '|' + (ph ? ph.k : '');
     if (id2 !== last) {
       last = id2;
       for (const [a, b] of Object.entries(btn)) {

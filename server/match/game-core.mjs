@@ -28,7 +28,6 @@ export function createGameCore(S = {}) {
   const LOGIN_TIP = S.LOGIN_TIP || (() => null);
   const guestLogin = S.guestLogin || (() => null);
   const TRIAL_URL = S.TRIAL_URL || (() => null);
-  const mergeGeometries = S.mergeGeometries || (() => null);
   const trialStep = S.trialStep || (() => null);
   const markTrialDone = S.markTrialDone || (() => null);
   const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
@@ -147,7 +146,6 @@ export function createGameCore(S = {}) {
   const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };
   var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
   const perf = { n: 0, sum: 0 };
-  let cols = [];
   let colliders = [];
   const matCache = new Map();
   function mat(color, extra) {
@@ -177,7 +175,6 @@ export function createGameCore(S = {}) {
     g.add(o);
     return o;
   }
-  const PX = 40;
   const PLAY = { vb: [18, 9], bd: [13.4, 6.1], pb: [13.41, 6.1], bk: [15, 11] };
   function extraLayout(kind, fw, fd) {
     const [pw, pd] = PLAY[kind];
@@ -205,75 +202,12 @@ export function createGameCore(S = {}) {
     netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
     return netTex;
   }
-  const NET_TEXT_TEX = new Map();
-  function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；2026-12-14 使用者：「網子感覺顏色被觀眾的背景板吃掉了」）
-    const key = `${span}|${depth}|${text}|${band}|${pale}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
-    const CELL = 0.0625, PX = 12, cols = Math.round(span / CELL), rows = Math.round(depth / CELL), W = cols * PX, H = rows * PX, PPM = W / span;   // PPM＝每公尺幾像素
-    // 2026-11-19 使用者給的樣子：細的無襯線字、字距拉開、整排排滿兩條側邊白帶中間；字高撐滿上下白帶之間，只留一點點空隙
-    const TOP = 0.07, BOT = 0.07, SIDE = 0.05, GAP = 0.035;   // 上白帶、下白帶、側邊白帶寬（公尺）、字跟白帶的空隙；12-22 使用者「網子上寫PLAYONE的上下大小不一樣」→ 下白帶 5 → 7 cm 跟上白帶一樣寬，兩條字一樣大
-    const mk = document.createElement('canvas'); mk.width = W; mk.height = H; const m = mk.getContext('2d');   // 字的遮罩
-    const FONT = (px) => `900 ${px}px "Helvetica Neue", Helvetica, "Arial Black", Arial, "Noto Sans TC", sans-serif`;
-    const capH = (depth - TOP - BOT - GAP * 2) * PPM, base = (depth - BOT - GAP) * PPM;
-    m.font = FONT(100); const asc = m.measureText('E').actualBoundingBoxAscent || 72, size = 100 * capH / asc; m.font = FONT(size); m.textBaseline = 'alphabetic';
-    const chars = [...text], ws = chars.map((ch) => (ch === ' ' ? 0 : m.measureText(ch).width)), sum = ws.reduce((n, w) => n + w, 0);
-    const gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.7;   // 空白＝字距的 1.7 倍
-    const total = Math.min(span * 0.86, band * 2 - 0.7) * PPM, gap = Math.max(size * 0.12, (total - sum) / Math.max(1, gaps));
-    let x = (W - (sum + gap * gaps)) / 2;
-    m.fillStyle = '#fff';
-    chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-    grid(c, pale ? 'rgba(226,232,240,0.42)' : 'rgba(24,24,24,0.55)', pale ? 1.2 : 1.1);   /* 12-21 使用者「網格線太黑太粗了 都看不清楚對面」：0.85／1.8 → 0.55／1.1（淺色 0.62／2 → 0.42／1.2） */
-    // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
-    const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-    grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
-    c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
-    c.drawImage(lit, 0, 0);
-    // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
-    c.fillStyle = '#F7F7F2'; c.fillRect(0, H - BOT * PPM, W, BOT * PPM);
-    for (const z of [-band, band]) c.fillRect(W / 2 + z * PPM - SIDE * PPM / 2, 0, SIDE * PPM, H);
-    const t = new THREE.CanvasTexture(cv); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace;
-    NET_TEXT_TEX.set(key, t); return t;
-  }
-  function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
-    const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
-    // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
-    m.rotation.y = Math.PI / 2;
-    m.position.set(0, top - depth / 2, 0);
-    m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
-    g.add(m);
+  function net(g, span, top, depth, tape = '#FFFFFF') {   // 羽球、匹克球的普通網；排球網在 03-venue-net-look.js
+    const t = netTexture().clone(); t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
+    m.rotation.y = Math.PI / 2; m.position.set(0, top - depth / 2, 0); m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() }; g.add(m);
     const tp = box(g, 0.02, 0.07, span, tape, 0, top - 0.07, 0); if (tp) tp.userData.netTape = true;
-    if (text != null && span > 10) netTags(m, tp, depth);
   }
-  const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;
-  let NET_TAG_MAT = null;
-  function netTagMat() {
-    if (NET_TAG_MAT) return NET_TAG_MAT;
-    const PX = 112, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
-    const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.1, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
-    const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 16 + H * SK), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    /* 12-21 使用者「粗的斜體那種」：最粗的字＋同色描邊再加粗，整排往右斜 */
-    c.font = FONT; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = '#151515'; c.lineWidth = PX * 0.07; c.lineJoin = 'round';
-    c.setTransform(1, 0, -SK, 1, H * SK, 0);
-    let x = 8; chars.forEach((ch, i) => { if (ch !== ' ') { c.fillText(ch, x, H / 2 + PX * 0.04); c.strokeText(ch, x, H / 2 + PX * 0.04); } x += ws[i] + gap + (ch === ' ' ? gap * 0.9 : 0); });
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    NET_TAG_MAT = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    NET_TAG_MAT.userData.aspect = W / H; return NET_TAG_MAT;
-  }
-  function netTagMesh(h, y, z) {
-    const M = netTagMat(), w = h * M.userData.aspect, xc = NET_TAG_POLE - 0.1 - w / 2, P = [];
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const q = new THREE.PlaneGeometry(w, h); if (sz < 0) q.rotateY(Math.PI); q.translate(sx * xc, y, sz * z); P.push(q); }
-    const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
-  }
-  function netTags(m, tp, depth) {
-    /* 12-22 使用者「網子這個play one不夠大」：字 96 → 112 px、字片 下 0.036 → 0.048／上 0.05 → 0.068 m（白帶 5／7 cm 幾乎填滿），字約大 1.5 倍 */
-    /* 12-22 使用者「上下大小不一樣」：下白帶加寬到 7 cm，上下字片都 0.068 m、字放在下白帶正中間 */
-    const lo = netTagMesh(0.068, -depth / 2 + 0.035, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
-    if (tp) { const hi = netTagMesh(0.068, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
-  }
-  function netFxHit(...a) { return S.netFxHit ? S.netFxHit(...a) : undefined; }
-  function netFxStep(...a) { return S.netFxStep ? S.netFxStep(...a) : undefined; }
   function outlinePoly() {
     const { L, W, poly } = state.building;
     return poly || [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]];
@@ -283,6 +217,8 @@ export function createGameCore(S = {}) {
     return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   }
   function inside(poly) { if (state.building.poly) return poly.every(([x, z]) => pip(x, z, state.building.poly) || nearestEdge(x, z, state.building.poly).d < 0.05); const { L, W } = state.building; return poly.every(([x, z]) => Math.abs(x) <= L / 2 + 0.03 && Math.abs(z) <= W / 2 + 0.03); }
+  function netFxHit(...a) { return S.netFxHit ? S.netFxHit(...a) : undefined; }
+  function netFxStep(...a) { return S.netFxStep ? S.netFxStep(...a) : undefined; }
   const ARENA_X = 22, ARENA_Z = 17, ARENA_R = 5;
   const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);
   function arenaClamp(x, z, pad = 0.45) {
@@ -2429,7 +2365,7 @@ export function createGameCore(S = {}) {
     const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
     tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
     vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
-    toast({ stuff: '攔網成功！', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
+    if (kind !== 'soft') toast({ stuff: '攔網成功！', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
     b.spike = null; vbMine(b); b.blkT = performance.now();
     /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速）；使用者「不要驚嘆號」 */
     if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
@@ -3101,7 +3037,7 @@ export function createGameCore(S = {}) {
       vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
       vmOnTouch(b, a.id, 'block');
       if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
-      const mine = a.team !== 0; vmSay(word, kind === 'soft' || kind === 'pan' ? '' : (mine ? kind !== 'stuff' : kind === 'stuff') ? 'gold' : 'warn', 1400);
+      /* 12-26 使用者「我就已經有判斷的黃字了又再多跳一個這個感覺很雜」：碰球那裡的黃字（vbBlockFx）就夠，畫面上方不再多跳一行 */
       recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
       return;
     }

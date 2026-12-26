@@ -12,7 +12,11 @@
   ];
   const defaultKeys = () => Object.fromEntries(bindings.map(([a,,k]) => [a,k]));
   const OK_OPEN = false;   // 12-14 手機簡單操作只在測試站（跟 11-y-one-key.js 的 OK_OPEN 一起改）
-  const defaults = () => ({ assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true, trailInk:true,
+  /* 12-26 使用者「可以給它們試用然後 再跳出去 看他們要不要 就是整個新版的第三人稱玩法」：手機第一場自動用新版，打完回大廳問一次（js/feel-ask.js）。
+     feel：null＝還沒選、true＝新版、false＝舊版。先只有測試站，使用者說可以再把 FEEL_LIVE 改 true（比賽裡的 pfGate 也看這個） */
+  const FEEL_LIVE = false;
+  const feelGate = () => (FEEL_LIVE || location.hostname==='private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]feel=[01](&|$)/.test(location.search))) && matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height)<700;
+  const defaults = () => ({ feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true, trailInk:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
     sensitivity:1, gyroSens:1, swap:[false,false,false], volume:100, sfx:100, crowd:100, music:100, mute:false, nickname:'', btnLang:'zh', mapSize:100, boardSize:100, talkMode:'key', controlVersion:5, setFast:11, setSlow:5.5, setCharge:.9, keys:defaultKeys() });
   const read = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
@@ -42,7 +46,7 @@
     /* 12-24 使用者「接球輔助就統一一個不要讓玩家選」「都五公尺」「電腦預設關」：距離固定 5 公尺（05-walk.js）；手機一律開、設定裡沒有這一項；電腦只留開關 assistPc，預設關。
        舊存檔：電腦以前選過 3／5／7／10 的＝開、0＝關；手機以前的 assist 不再讀 */
     if (typeof raw.assistPc==='number') v.assistPc=raw.assistPc>0; else if (typeof raw.assistPc==='boolean') v.assistPc=raw.assistPc;
-    for (const k of ['cameraAssist','landing','cues','third','rings','mute','showFps','nameTags','keyPanel','bloom','gyroLook','lens','setLook','oneKey','trailInk']) if (typeof raw[k]==='boolean') v[k]=raw[k];
+    for (const k of ['cameraAssist','landing','cues','third','rings','mute','showFps','nameTags','keyPanel','bloom','gyroLook','lens','setLook','oneKey','trailInk','feel']) if (typeof raw[k]==='boolean') v[k]=raw[k];
     for (const [k,min,max] of [['sensitivity',.1,5],['gyroSens',.3,3],['volume',0,100],['sfx',0,100],['crowd',0,100],['music',0,100],['mapSize',60,150],['boardSize',60,150]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     for (const [k,min,max] of [['setFast',8,14],['setSlow',4,7],['setCharge',.4,1.6]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     if (['high','low'].includes(raw.quality)) v.quality=raw.quality;
@@ -114,6 +118,7 @@
       b.title=binding?binding[1]:'';
     }
     for(const b of dialog.querySelectorAll('[data-swap]')) { const i=+b.dataset.swap; b.textContent=values.swap[i]?'已左右對調':'原本左右順序'; b.setAttribute('aria-pressed',String(values.swap[i])); }
+    { const b=dialog.querySelector('[data-pref="feel"]'); if(b) b.closest('.settings-row').hidden=values.feel===null; }   // 還在試用：等回大廳再問
     { const b=dialog.querySelector('[data-gyro]'); if(b) { const no=gyro.state==='no'; b.textContent=gyro.state==='ok'?'已開啟':no?'被拒絕':'開啟'; b.disabled=gyro.state==='ok'; dialog.querySelector('[data-gyro-no]').hidden=!no; } }
     dialog.querySelector('[data-fullscreen]').textContent=document.fullscreenElement?'切回視窗':'進入全螢幕';
   }
@@ -141,7 +146,7 @@
     /* 12-23 日文、英文介面：先只有大廳這頁載 js/i18n.js，比賽頁翻好之前不出現 */
     const I=window.VBI18n, langRow=I?'<label class="settings-row"><span>語言</span><select data-lang data-raw>'+Object.entries(I.LANGS).map(([k,n])=>`<option value="${k}"${k===I.lang?' selected':''}>${n}</option>`).join('')+'</select></label>':'';
     const pages=[
-      ['遊戲',langRow+(matchMedia('(pointer: coarse)').matches?'':check('assistPc','接球輔助'))+check('cameraAssist','視角輔助')+check('setLook','背舉視角轉移')+check('landing','落點圈')+check('cues','按鍵提示')+check('third','比賽／陪練預設第三人稱')+check('lens','第一人稱廣角鏡頭')+check('rings','顯示隊友耐力圈')+check('nameTags','顯示球員名牌')+check('keyPanel','練習按鍵面板')+(matchMedia('(pointer: coarse)').matches?check('gyroLook','轉動手機轉視角')+(gyro.need?'<div class="settings-row"><span>陀螺儀</span><button type="button" data-gyro>開啟</button></div><p data-gyro-no hidden>之前按了「不允許」。把遊戲整個關掉重開，再按「開啟」。</p>':'')+slider('gyroSens','陀螺儀靈敏度',.3,3,.1):'')],
+      ['遊戲',langRow+(matchMedia('(pointer: coarse)').matches?'':check('assistPc','接球輔助'))+check('cameraAssist','視角輔助')+check('setLook','背舉視角轉移')+check('landing','落點圈')+check('cues','按鍵提示')+check('third','比賽／陪練預設第三人稱')+(feelGate()?check('feel','新版第三人稱'):'')+check('lens','第一人稱廣角鏡頭')+check('rings','顯示隊友耐力圈')+check('nameTags','顯示球員名牌')+check('keyPanel','練習按鍵面板')+(matchMedia('(pointer: coarse)').matches?check('gyroLook','轉動手機轉視角')+(gyro.need?'<div class="settings-row"><span>陀螺儀</span><button type="button" data-gyro>開啟</button></div><p data-gyro-no hidden>之前按了「不允許」。把遊戲整個關掉重開，再按「開啟」。</p>':'')+slider('gyroSens','陀螺儀靈敏度',.3,3,.1):'')],
       ['畫面','<div class="settings-row"><span>顯示模式</span><button data-fullscreen>進入全螢幕</button></div><label class="settings-row"><span>畫質</span><select data-pref="quality"><option value="high">高</option><option value="low">省電</option></select></label>'+slider('mapSize','小地圖大小',60,150,10)+slider('boardSize','記分板大小',60,150,10)+check('trailInk','新版球軌跡')+check('showFps','顯示 FPS（畫面右上角）')+'<p>視野固定 85°；蹲下時平滑擴大到 100°。</p>'],
       ['控制',(matchMedia('(pointer: coarse)').matches?'<div class="settings-row"><span>手機按鍵位置與大小</span><button type="button" data-touch-layout>調整按鍵</button></div><label class="settings-row"><span>按鍵文字</span><select data-pref="btnLang"><option value="zh">中文</option><option value="en">英文</option></select></label>'+(OK_OPEN?check('oneKey','簡單操作（四顆鍵）'):'')+'<div class="settings-row"><span>按鍵位置回到預設</span><button type="button" data-touch-reset>重設</button></div><p>按「調整按鍵位置」後拖曳每顆鍵到順手的位置，按「完成」存起來（只存在這支手機）。要在球館裡才能調。</p>':'')+keyboard+'<div class="hotkey-editor"><strong>熱鍵設置</strong><p>點已配置的鍵後，直接按新鍵；或點鍵盤上的按鍵，選擇動作後套用。重複鍵位會互換。</p><span data-hotkey-target>尚未選擇按鍵</span> <select data-hotkey-action>'+bindings.filter(([a])=>a!=='e').map(([a,label])=>'<option value="'+a+'">'+label+'</option>').join('')+'</select> <button type="button" data-hotkey-apply>套用到選取鍵</button></div>'+slider('sensitivity','滑鼠靈敏度',.1,5,.05)+'<details><summary>進階改鍵</summary><p>點按鍵，再按新鍵；重複時互換。Esc 取消。</p><div class="settings-bindings">'+bindings.map(([a,t])=>`<div class="settings-row"><span>${t}</span><button data-bind="${a}"></button></div>`).join('')+'<div class="settings-row"><span>聊天（房間中，固定按鍵）</span><span>Enter</span></div></div></details><button data-reset-keys>全部還原預設按鍵</button>'],
       ['音效',slider('volume','主音量',0,100,1)+slider('sfx','擊球等音效',0,100,1)+slider('crowd','觀眾與球館環境',0,100,1)+slider('music','音樂（大廳、比賽 DJ、練習）',0,100,1)+check('mute','靜音')+'<label class="settings-row"><span>比賽語音講話方式</span><select data-pref="talkMode"><option value="key">按鍵（按住講話）</option><option value="auto">自動感應（有聲音就送）</option></select></label>'],
@@ -193,6 +198,6 @@
   }
   function open(){if(!dialog)build();previousFocus=document.activeElement;capture='';dispatchEvent(new Event('vb-settings-open'));render();dialog.showModal();}
   function close(){capture='';dialog.close();dispatchEvent(new Event('vb-settings-close'));previousFocus?.focus();}
-  window.VBSettings={get values(){return values;},gyro,audioMic,bindings,defaults,update,session,bind,key,keyName,open,close,nicknameError,get isOpen(){return !!dialog?.open;}};
+  window.VBSettings={get values(){return values;},feelLive:FEEL_LIVE,feelAsk:()=>feelGate() && values.feel===null && read('vb.feelTried')==='1',gyro,audioMic,bindings,defaults,update,session,bind,key,keyName,open,close,nicknameError,get isOpen(){return !!dialog?.open;}};
   // Personal preferences are intentionally tab-local until reload; room rules never use storage events.
 })();

@@ -281,3 +281,9 @@ T 換頁 | T: next page | Tで次へ
 女生髮型才能染 | Female hairstyles only | 女性の髪型のみ
 換這款髮型才看得到 | Needs this hairstyle to show | この髪型で見えます
 選顏色 | Pick a color | 色を選ぶ
+## 手機新版第三人稱：試用後問一次（12-26）
+第三人稱要用哪一種？ | Which third-person view? | どちらの三人称にする？
+新版 | New | 新しい方
+舊版 | Classic | 今まで通り
+之後可以在設定裡換 | You can change this in Settings | あとで設定から変更できます
+新版第三人稱 | New third-person view | 新しい三人称視点
