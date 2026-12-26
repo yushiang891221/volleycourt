@@ -11,7 +11,8 @@ const SIDE = 0.55;                         // 兩側腰身拉平幾成（全拉�
 //   12-26 使用者「衣服褲子大小我不想要貼著身體的感覺」→ 只留一點點
 export const WAIST = { y: 0.155, up: 0.15, dn: 0.15, side: 0.013, front: 0.004, back: 0.006 };
 // 寬鬆（12-26）：布從胸口、肩胛垂下來，越往下離身體越遠，下擺再往外張開一點，繞一圈有幾道大的起伏（不是細皺摺）。fb 前後、side 兩側（手臂在旁邊，少一點）、flare 下擺張開、fold 起伏（公尺）
-export const LOOSE = { fb: 0.027, side: 0.017, flare: 0.009, fold: 0.015 };
+//   12-26 晚使用者「衣長不夠 然後下擺又特別寬 還會往外俏」→ 中間寬、下擺收回來（flare 負的），直直垂下
+export const LOOSE = { fb: 0.022, side: 0.016, flare: -0.007, fold: 0.006 };
 export const lobes = (q) => 0.5 + 0.5 * (0.5 * Math.sin(3 * q + 0.6) + 0.42 * Math.sin(5 * q + 2.1) + 0.2 * Math.sin(8 * q + 0.4)) / 0.9;
 const st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
