@@ -91,15 +91,6 @@ html #about-game .ag-track { background: #F6F1E8; }
   html #about-game .ag-slide img { flex: 1 1 auto; min-height: 0; height: auto; max-height: none; aspect-ratio: auto; object-fit: contain; }
   html #about-game .ag-story-nav { flex: none; }
 }
-/* 12-16 首頁：Threads 帳號卡（點了新分頁開 Threads） */
-html #about-game .ag-social { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
-html #about-game .ag-sns { display: flex; align-items: center; gap: 14px; min-width: min(100%, 320px); padding: 14px 18px; border: 2px solid var(--po-ink); border-radius: 12px; background: var(--po-cream, #F6F1E8); color: var(--po-ink, #101723); box-shadow: 4px 4px 0 var(--po-ink); text-decoration: none; transition: transform .15s; }
-html #about-game .ag-sns:hover, html #about-game .ag-sns:focus-visible { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--po-ink); }
-html #about-game .ag-sns-ic { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--po-ink, #101723); color: #fff; font: 900 26px/1 sans-serif; }
-html #about-game .ag-sns-txt { display: flex; flex-direction: column; }
-html #about-game .ag-sns-txt small { font-size: 12px; font-weight: 700; opacity: .65; }
-html #about-game .ag-sns-txt b { font-size: 21px; font-weight: 900; }
-html #about-game .ag-sns > i { margin-left: auto; font-style: normal; font-size: 22px; font-weight: 900; }
 /* 12-16 電腦視窗很矮時：視窗本身定高、內容區撐滿剩下高度（原本用「螢幕高度 − 100px」估標題列，估錯就把下面按鈕切掉）；手機滿版（m-touch）不走這條 */
 @media (max-height: 520px) {
   html:not(.m-touch) #about-game[open] { display: flex; flex-direction: column; height: calc(100dvh / var(--agz, 1) - 24px); }
@@ -109,17 +100,9 @@ html #about-game .ag-sns > i { margin-left: auto; font-style: normal; font-size:
 /* 12-16 創作想法還沒看過：那排右邊亮紅點 */
 html #about-game .ag-row { position: relative; }
 html #about-game .ag-row .ag-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
-/* 12-16 點脆送「問號」噴漆：卡片下面一行小提示 */
-html #about-game .ag-gift { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 16px; font-weight: 800; color: var(--po-cream, #F6F1E8); }
-html #about-game .ag-gift-img { flex: none; width: 44px; height: 44px; }
-html #about-game .ag-gift.got .ag-gift-txt { color: var(--po-yellow, #FFC93C); }
 
 /* 更新紀錄（js/changelog.js）：一天一塊，日期黃色斜底、底下白話條列 */
 html #about-game .ag-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 html #about-game .ag-log > li > b { display: inline-block; padding: 2px 12px; color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); font: 400 18px/1.3 Anton, 'Noto Sans TC', sans-serif; letter-spacing: .04em; transform: skewX(-8deg); }
 html #about-game .ag-log ul { margin: 8px 0 0; padding-left: 18px; color: var(--pl-text, #FFF4DF); line-height: 1.65; font-size: 14px; }
 html #about-game .ag-log ul li::marker { color: var(--po-clay, #D8583A); }
-/* 12-22 LINE 社群連結（js/about-game.js lineHtml）：LINE 綠圓底＋白色對話框 */
-html #about-game .ag-line-row { margin-top: 18px; }
-html #about-game .ag-line .ag-sns-ic { background: #06C755; }
-html #about-game .ag-line .ag-sns-ic svg { width: 26px; height: 26px; fill: #fff; }

@@ -271,7 +271,7 @@ $('news-open').addEventListener('click', () => $('lobby-news').showModal());
 $('system-settings').addEventListener('click',()=>VBSettings.open());
 $('feedback-open').addEventListener('click',()=>import('./feedback.js').then(m=>m.openFeedback()).catch(()=>notify('建議信箱暫時無法開啟，請稍後再試')));
 $('mail-open').addEventListener('click',()=>import('./system-mail.js').then(m=>m.openSystemMail()).catch(()=>notify('系統郵件暫時無法開啟，請稍後再試')));
-$('about-open').addEventListener('click',()=>import('./about-game.js?v=1222').then(m=>m.openAboutGame()).catch(()=>notify('暫時無法開啟，請稍後再試')));
+$('about-open').addEventListener('click',()=>import('./about-game.js?v=1226').then(m=>m.openAboutGame()).catch(()=>notify('暫時無法開啟，請稍後再試')));
 const initMailBadge=()=>guest()||import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initMailBadge();else addEventListener('vb-lobby-enter',initMailBadge,{once:true});
 /* 12-17 邀請好友送噴漆（js/invite.js）：點 ?ref= 連結進來先記下；進大廳時記邀請人、玩完新手教學就回報 */

@@ -1,4 +1,4 @@
-// 12-24 使用者核准的新大廳（「照這版做，先上測試站」）：背景輪播影片（js/lobby-bg.js）、左邊四條海報、右邊三張貼紙、右上五顆＋選單、下面隊伍、右下聊天。
+// 12-24 使用者核准的新大廳（「照這版做，先上測試站」）：背景輪播影片（js/lobby-bg.js）、左邊四條海報、右邊三張貼紙、右上一排功能（12-26 使用者「全部拆出來不要選單了」）、下面隊伍、右下聊天。
 //   舊的 3D 大廳還在（js/lobby-ranked.js、js/lobby-hud.js、js/lobby-mobile.js），網址 ?ui=old 切回去（js/lobby-pick.js）。
 //   跟其他程式的約定不變：window.PlayOneLobby（js/lobby-party.js、js/lobby.js 用）、原本的 *-open 按鈕（藏起來、由這裡代按）、
 //   #messages／#chat／#players 直接搬進新的框。樣式 css/lobby-new.css；十五個功能介面的共用樣子 css/lobby-kit.css＋js/lobby-kit.js。
@@ -13,6 +13,7 @@ import './login-week.js';
 import './lobby-news.js?v=1225';
 import { svg, jersey, STICKERS } from './lobby-art.js';
 import { shut, shutAll } from './lobby-kit.js';
+import { THREADS_URL, goFollow } from './follow-gift.js';
 import { SHOP, shopOpen } from './shop-own.js';
 import { TEST_SITE } from './ball-look.js';
 
@@ -244,7 +245,7 @@ function drawMe() {
 }
 me.dataset.g = 'profile'; me.onclick = flip(me, '#profile-panel', () => $('profile-open').click());
 
-// ── 右上：任務第一顆，其他有紅點的往前排；＋選單 ─────────────────────
+// ── 右上一排：任務第一顆，其他有紅點的往前排；後面固定是個人檔案、關於遊戲、匿名建議、LINE、Threads、全螢幕 ──
 const seenStory = () => read('po.seen.story', '') === '1';
 // 商店：資料庫開好了（supabase/087）、這一版也畫得出商品才出現；測試站先給看，買是假裝的
 const shopOn = () => (TEST_SITE || shopOpen()) && Object.values(SHOP).some(x => EQUIP[x.slot].items[x.n]);
@@ -257,28 +258,28 @@ const T = [
   ['set', '設定', 'system-settings', () => false],
 ].map(([k, name, id, dot], i) => {
   const b = btn('l2-ic'); b.dataset.l2 = k; b.dataset.g = { task: 'missions', shop: 'shop', mail: 'mail', fr: 'friends', news: 'news', set: 'settings' }[k]; b.innerHTML = svg(k); b.append(mk('span', '', name), mk('i', 'l2-dot')); b.lastChild.hidden = true;
-  const f = flip(b, { task: '#login-week', shop: '#shop-panel', mail: '#system-mail', fr: '#friends-panel', news: '#lobby-news', set: '.vb-settings' }[k], () => (k === 'shop' ? import('./shop.js').then(m => m.openShop()).catch(() => toast('商店打不開，請稍後再試')) : $(id)?.click())); b.onclick = () => { closeMenu(); f(); }; return { b, id, i, dot };
+  const f = flip(b, { task: '#login-week', shop: '#shop-panel', mail: '#system-mail', fr: '#friends-panel', news: '#lobby-news', set: '.vb-settings' }[k], () => (k === 'shop' ? import('./shop.js').then(m => m.openShop()).catch(() => toast('商店打不開，請稍後再試')) : $(id)?.click())); b.onclick = f; return { b, id, i, dot };
 });
-const more = btn('l2-ic'); more.innerHTML = svg('more'); more.append(mk('span', '', '選單'), mk('i', 'l2-dot')); more.lastChild.hidden = true; more.setAttribute('aria-expanded', 'false');
-top.append(...T.map(t => t.b), more);
-const menu = mk('div', 'l2-menu'); menu.hidden = true; root.append(menu);
-const MENU = [['fr', '個人檔案', () => $('profile-open').click()], ['info', '關於遊戲', () => $('about-open').click()], ['pen', '匿名建議', () => $('feedback-open').click()],
-  ['full', '全螢幕', () => (document.fullscreenElement ? document.exitFullscreen() : de.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(none)]];
-const mb = MENU.map(([k, name, go]) => { const b = btn('l2-mi'); b.innerHTML = svg(k); b.append(mk('span', '', name)); b.onclick = () => { closeMenu(); go(); }; menu.append(b); return b; });
-mb[0].dataset.g = 'profile'; mb[2].dataset.g = 'feedback';
-if (!de.requestFullscreen) mb[3].remove();
-const aboutDot = mk('i', 'l2-dot'); mb[1].append(aboutDot);
-const net = mk('div', 'l2-net'); menu.append(net); { const p = $('server-pick'); if (p) net.append(p); }
-function closeMenu() { if (menu.hidden) return; menu.hidden = true; more.setAttribute('aria-expanded', 'false'); }
-more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); };
+// 12-26 使用者「全部拆出來不要選單了」「把LINE跟THREADS也都放在上面那一排 選相同風格的ICON」：原本收在選單裡的也排出來；手機、英日文用短字才放得下（長按、報讀還是全名）
+const LINE_GROUP = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA';   // 舊大廳 js/lobby-hud.js、js/lobby-mobile.js 也有一份，要一起改
+const brief = phone || (window.VBI18n?.lang || 'zh') !== 'zh', icon = (e, k, name, short) => { e.dataset.l2 = k; e.innerHTML = svg(k); e.append(mk('span', '', brief ? short || name : name)); if (short) { e.title = name; e.setAttribute('aria-label', name); } return e; };
+const link = (k, name, url, title) => { const a = icon(mk('a', 'l2-ic'), k, name); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = title; return a; };
+const panel = (k, name, short, sel, id) => { const b = icon(btn('l2-ic'), k, name, short); b.onclick = flip(b, sel, () => $(id).click()); return b; };
+const mine = panel('me', '個人檔案', '檔案', '#profile-panel', 'profile-open'), about = panel('info', '關於遊戲', '關於', '#about-game', 'about-open'), pen = panel('pen', '匿名建議', '建議', '#feedback-panel', 'feedback-open'), X = [mine, about, pen];
+mine.dataset.g = 'profile'; pen.dataset.g = 'feedback';   // 訪客鎖住的
+const aboutDot = mk('i', 'l2-dot'); about.append(aboutDot);   // 還沒看過創作想法
+X.push(link('line', 'LINE', LINE_GROUP, 'LINE 社群'));
+{ const a = link('threads', 'Threads', THREADS_URL, '追蹤送「問號」噴漆，到系統郵件領'); a.addEventListener('click', () => goFollow()); X.push(a); }   // 點了再回到遊戲，郵件裡的噴漆才能領（js/follow-gift.js）
+if (de.requestFullscreen) { const b = icon(btn('l2-ic'), 'full', '全螢幕'); b.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : de.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(none); X.push(b); }   // iPhone 不能全螢幕，沒有這顆
+top.append(...T.map(t => t.b), ...X);
+{ const p = $('server-pick'); if (p) live.append(p); }   // 換伺服器：兩台以上才出現（js/servers.js）
 document.addEventListener('pointerdown', e => {
-  if (!e.target.closest('.l2-menu') && !more.contains(e.target)) closeMenu();
   if (mate && !e.target.closest('.l2-mate')) closeMate(e.target.closest('.l2-m'));
 }, true);
 let shownOrder = '';
 function dots() {   // 只更新紅點，不換位置（看著的時候不要跳）
   for (const t of T) { const el = $(t.id); const lk = locked(t.b.dataset.g); t.b.hidden = t.b.dataset.l2 === 'shop' ? !shopOn() : !lk && t.id === 'login-week-open' && (!el || el.hidden); t.b.querySelector('.l2-dot').hidden = lk || !t.dot(el); }
-  aboutDot.hidden = seenStory(); more.lastChild.hidden = aboutDot.hidden;
+  aboutDot.hidden = seenStory();
 }
 function sortTop() {   // 回到大廳（進來、關掉介面、切回分頁）才重排
   dots(); const on = t => (t.i === 0 ? -1 : t.b.querySelector('.l2-dot').hidden ? 1 : 0), list = [...T].sort((a, b) => on(a) - on(b) || a.i - b.i), key = list.map(t => t.i).join('');
@@ -422,7 +423,7 @@ form.addEventListener('submit', e => {
   input.value = ''; P.teamApi('say', t).then(() => pullTeam(true)).catch(x => toast(x?.message || '球隊聊天送出失敗'));
 }, true);
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeMenu(); closeMate(); if (document.activeElement === input) input.blur(); setBig(false); return; }
+  if (e.key === 'Escape') { closeMate(); if (document.activeElement === input) input.blur(); setBig(false); return; }
   if (e.key === 'Enter' && !e.isComposing && !root.closest('[inert]') && !document.querySelector('dialog:modal') && !e.target.closest?.('input, textarea, select, button, [contenteditable]')) { e.preventDefault(); if (ch === 'lfg') setCh('lobby'); input.focus(); }
 });
 addEventListener('vb-party-message', e => { if (e.detail.k !== 'party') return; const now = !!e.detail.id && (e.detail.members || []).length > 1; if (now !== setCh.was) { setCh.was = now; queueMicrotask(() => setCh(now ? 'party' : ch === 'party' ? 'lobby' : ch)); } });

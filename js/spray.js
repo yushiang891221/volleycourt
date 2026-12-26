@@ -94,7 +94,7 @@ const DRAW = {
     leaf(-0.42, 196, 48, 0.12, 0.5); leaf(0.4, 204, 48, 0.1, 2.1); leaf(-0.15, 222, 52, 0.05, 1.3); leaf(0.16, 214, 50, 0, 3.4);
     g.beginPath(); g.ellipse(128, 242, 22, 5, 0, 0, Math.PI * 2); g.fillStyle = '#E9EFD9'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#8FA57A'; g.stroke();   // 切口
   },
-  qmark(g) {   // 12-16 使用者「我要送一個問號的噴漆」「隊友沒打好可以去噴問號」：點脆（關於遊戲首頁）就送，supabase/049_follow_spray.sql
+  qmark(g) {   // 12-16 使用者「我要送一個問號的噴漆」「隊友沒打好可以去噴問號」：點 Threads（大廳上面那一排、系統郵件）就送，supabase/049_follow_spray.sql
     const q = (x, y, px, rot, fill) => { g.save(); g.translate(x, y); g.rotate(rot); g.font = `900 ${px}px "Arial Black", "Segoe UI Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const m = g.measureText('?'), x0 = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, y0 = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;   // 照字實際的框置中（使用者：問號沒置中）
       g.lineWidth = px * 0.14; g.strokeStyle = C.navy; g.strokeText('?', x0, y0); g.fillStyle = fill; g.fillText('?', x0, y0); g.restore(); };
@@ -125,7 +125,7 @@ const DRAW = {
 //   其他畫好的（ball、boom、gg、wink、crown、fire）先收起來，DRAW 裡留著，之後要開放再加回這裡
 export const SPRAYS = {
   ace: { name: 'ACE', from: '七天任務第 2 天' }, block: { name: '禁止通行', from: '七天任務第 4 天' }, veg: { name: '對面好菜', from: '七天任務第 6 天' },
-  qmark: { name: '問號', from: '關於遊戲首頁點脆' },
+  qmark: { name: '問號', from: '追蹤 Threads，到系統郵件領' },
   mybad: { name: '我的我的', from: '邀請好友完成新手教學' },   // 12-17 系統郵件「邀請好友送噴漆」（js/invite.js）
 };
 export const SPRAY_IDS = Object.keys(SPRAYS);
