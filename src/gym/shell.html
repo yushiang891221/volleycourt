@@ -418,7 +418,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
       <div class="joy" id="joy" hidden><b class="joy-run" id="joy-run">左半邊按住＝移動</b><i></i></div>
       <div class="vpad" id="vpad" hidden>
         <button type="button" class="tb tb-spike" data-act="spike">扣<small>發</small></button>
-        <button type="button" class="tb tb-jump" data-act="jump">跳</button>
+        <button type="button" class="tb tb-dive" data-act="dive">撲</button>
         <button type="button" class="tb tb-set" data-act="set">舉</button>
         <button type="button" class="tb tb-bump" data-act="bump">接</button>
         <button type="button" class="tb tb-block" data-act="block">攔</button>
@@ -489,7 +489,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
       const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
         ? { solo: true, code: code || '—', ...roomLoading(code || '—', roomInit || window.__mlRoom), tips: loadingTips('room') }
-        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
+        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.has('vsai') ? { title: '跟電腦打', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
