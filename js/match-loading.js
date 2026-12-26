@@ -58,7 +58,7 @@ const MAP_NAME = { arena: '體育館', beach: '沙灘', snow: '雪地', paddy: '
 // 這場在哪裡打：進場前就算得出來。積分賽用房號抽，算法要跟 src/gym/game/03-z-map-scene.js 的 mapRoomPick／mapPicked 一模一樣（tests/verify-loading-gl.cjs 會比對）
 const MAP_POOL = ['', 'beach', 'snow'];
 export function loadingMap(q) {
-  const k = q.get('map'), indoor = q.has('practice') ? 'gym' : 'arena';
+  const k = q.get('map'), indoor = q.has('practice') && !q.has('vsai') ? 'gym' : 'arena';
   if (Object.hasOwn(MAP_NAME, k)) return k;
   if (q.get('ranked') !== '1' || !q.get('room') || /^\d+$/.test(q.get('cup') || '')) return indoor;
   let h = 2166136261; for (const ch of String(q.get('room'))) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length] || indoor;

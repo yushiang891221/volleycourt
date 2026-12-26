@@ -7,7 +7,7 @@ const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'score
 const MAP_SUN = new THREE.Vector3(-0.62, 0.3, -0.62).normalize();   // 下午偏晚的太陽（12-11 使用者：照熱帶海灘照片，但加一點點夕陽、不能太黃）：仰角約 19 度（12-11 使用者：夕陽不夠多 → 再低一點、再暖一點）
 // 沙灘沒有牆、沒有屋頂：球不撞牆、不撞天花板（06-interact.js updateBalls；伺服器裁判由開賽規則 map 帶過去）
 const BALL_OPEN = { on: false, sand: false, wet: false };   // on＝沒有牆、沒有屋頂（沙灘、大型體育館）；sand＝地上是沙，落地陷進去不彈（只有沙灘）；wet＝水田（12-24）：一樣不彈，但只陷一點點（水面比地面高，陷太深球會整顆不見）
-const CART_ON = new URLSearchParams(location.search).has('practice');   // 球車只有練習模式才出現（2026-12-14 使用者）；比賽、等人的房間、大廳都沒有
+const CART_ON = new URLSearchParams(location.search).has('practice') && !VS_AI;   // 球車只有練習模式才出現（2026-12-14 使用者）；比賽、等人的房間、大廳都沒有
 const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type));   // 藏起來的擺設：不擋人、也點不到
 // 手機省電版（12-11 使用者：手機不要求太細節，例如踩沙噴沙）：遠景面數更少、岩石不算細碎凹凸、不噴踩沙、球不沾沙、噴沙量少一半以上
 const MAP_LITE = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
