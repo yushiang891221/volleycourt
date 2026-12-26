@@ -8,9 +8,7 @@ html:not(:lang(zh)) body #room-dialog .ro-row > b { letter-spacing: 0; }
 html:lang(ja) .cc { font-family: 'Noto Sans TC', sans-serif; }
 html:not(:lang(zh)) .cc-opt span { white-space: normal; line-height: 1.25; }
 /* 手機圓鍵：外文比兩個中文字長，照圓的大小縮 */
-html:lang(ja) body.btn-zh.touch-ui .vpad button.ticon .tic { font-size: calc(var(--s, 64px) * .2); letter-spacing: -.04em; }
-html:lang(ja) body.btn-zh.touch-ui .vpad button.tb-set.ticon .tic { font-size: calc(var(--s, 64px) * .27); }
-html:lang(en) body.btn-zh.touch-ui .vpad button.ticon .tic { font-size: calc(var(--s, 64px) * .25); letter-spacing: -.02em; }
+html:not(:lang(zh)) body.btn-zh.touch-ui .vpad button.ticon .tt { font-size: max(9px, calc(var(--s, 64px) * .15)); letter-spacing: -.03em; }
 html:lang(en) .tview.temo { font-size: 10.5px; letter-spacing: -.03em; }
 html:lang(en) .vb-tut-cue:not(.ok) b { font-size: 6.4vh; } html:lang(ja) .vb-tut-cue:not(.ok) b { font-size: 6.8vh; }
 html:lang(ja).m-touch .pt-card b, html:lang(ja) body.touch-ui .pt-card b { font-size: 21px; letter-spacing: 0; }
