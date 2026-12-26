@@ -69,7 +69,9 @@ const FULL = `(() => { const q = (s) => document.querySelector(s); document.docu
   r1.append(el('l2-name', '排球場上的小太陽'), st('coin', '99,999')); r2.append(el('l2-tier', { en: 'Diamond', ja: 'ダイヤ' }[L] || '鑽石'), pts, st('shield', '3'), st('like', '128')); rows.append(r1, r2); q('.l2-me').replaceChildren(el('l2-lv', '88'), rows);
   const n = q('#lobby-net'); n.dataset.state = 'online'; n.querySelector('span').textContent = { en: '128 online', ja: '128人オンライン' }[L] || '128 人在線'; const b = n.querySelector('b'); b.hidden = false; b.textContent = '136 ms';
   const who = q('.l2-who').getBoundingClientRect(), t = [...document.querySelectorAll('.l2-top .l2-ic')].map((b) => { const r = b.getBoundingClientRect(), s = b.querySelector('span').getBoundingClientRect(); return { k: b.dataset.l2, text: b.textContent, x: r.x, r: r.right, w: r.width, h: r.height, y: r.y, sx: s.x, sr: s.right }; });
-  return { who: who.right, net: n.getBoundingClientRect().width, t, vw: innerWidth }; })()`;
+  // 玩家的字型是網路載的 Noto Sans TC；GitHub 那台沒有，會換成寬很多的字，英日文量出來不是玩家看到的樣子
+  const g = document.createElement('canvas').getContext('2d'), wide = (f) => { g.font = '900 100px ' + f; return g.measureText('Missions').width; }, font = wide('"Noto Sans TC", monospace') !== wide('monospace');
+  return { font, who: who.right, net: n.getBoundingClientRect().width, t, vw: innerWidth }; })()`;
 let base = '';
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}/`;
@@ -90,7 +92,7 @@ let base = '';
         assert.deepEqual(m.t.map((x) => x.k).sort(), [...ALL].sort(), at + ' 要剛好這十二顆'); assert.equal(await b.ev(`document.querySelectorAll('.l2-menu, .l2-mi').length`), 0, '選單要拿掉');
         const gap = Math.round(m.t[0].x - m.who), over = m.t.filter((x, i) => i && x.sx < m.t[i - 1].sr + 1).map((x) => x.text), w = Math.min(...m.t.map((x) => x.w)), y = new Set(m.t.map((x) => Math.round(x.y))).size;
         console.log(`  ${at}：離玩家資料 ${gap}（人數那塊寬 ${m.net.toFixed(0)}），最窄一顆 ${w.toFixed(0)}×${m.t[0].h.toFixed(0)}，右邊界 ${m.t.at(-1).r.toFixed(0)}／${m.vw}${over.length ? '，字疊到：' + over : ''}`);
-        if (m.net < 40) bad.push(`${at} 沒看到幾人在線`); if (gap < 6) bad.push(`${at} 疊到玩家資料 ${gap}`); if (over.length) bad.push(`${at} 字疊到 ${over}`); if (m.t.at(-1).r > m.vw - (notch || 0)) bad.push(`${at} 超出右邊`); if (y > 1) bad.push(`${at} 不在同一排`); if (w < 24) bad.push(`${at} 太窄 ${w}`);
+        if (m.net < 40) bad.push(`${at} 沒看到幾人在線`); const real = m.font || lang === 'zh'; if (!real) console.log(`  ${at}：這台沒有遊戲的字型，寬度不算`); if (real && gap < 6) bad.push(`${at} 疊到玩家資料 ${gap}`); if (real && over.length) bad.push(`${at} 字疊到 ${over}`); if (m.t.at(-1).r > m.vw - (notch || 0)) bad.push(`${at} 超出右邊`); if (y > 1) bad.push(`${at} 不在同一排`); if (w < 24) bad.push(`${at} 太窄 ${w}`);
       }
     }
     assert.deepEqual(bad, []); log('電腦、手機、中英日文都放得下');
