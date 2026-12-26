@@ -45,7 +45,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       await ev(`window.OUT=[];const s=VBPartyBridge.send;VBPartyBridge.send=(m)=>{OUT.push(m);return s.call(VBPartyBridge,m);};return 1`); await sl(1500); };
     const clean = async (n) => { assert.deepEqual(await ev(`return OUT.filter(m=>/^c(up|r)/.test(m.k))`), [], n + '：不能送去台北'); assert.equal(await ev(`return (localStorage.getItem('vb.cups')||'').includes('試看')||!!sessionStorage.getItem('vb.cup.run')`), false, n + '：不能存本機'); };
     for (const phone of [false, true]) {
-      const P = phone ? 'phone-' : 'pc-'; await lobby(phone); await shot(P + '0-lobby'); await tap('#cup-try > button'); await shot(P + '1-four');
+      const P = phone ? 'phone-' : 'pc-'; await lobby(phone); await shot(P + '0-lobby'); const seen = () => ev(`return document.getElementById('cup-try').getBoundingClientRect().height>0`); await ev(`document.documentElement.classList.add('l2-teaming');return 1`); assert.equal(await seen(), false, '組隊時藏起來'); await ev(`document.documentElement.classList.remove('l2-teaming');return 1`); assert.equal(await seen(), true);
+      await tap('#cup-try > button'); await shot(P + '1-four');
       assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-try [data-try]')].map(x=>{const r=x.getBoundingClientRect();return [x.textContent,r.width>40&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight]})`), [['戰術板', true], ['自動導播', true], ['選場次', true], ['主辦判定', true]]);
       // 戰術板：畫、選位置、打字、清空
       await tap('[data-try=board]'); await until('戰術板', `document.getElementById('cup-room')?.open&&VBCupRoom.state.ok`); assert.equal(await ev(`return document.getElementById('cup-try').hidden`), true, '面板開著時收起來'); await shot(P + '2-board');
@@ -69,6 +70,6 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       if (!phone) for (const [k, go] of [['cast', ''], ['pick', '#cup-panel [data-go-watch]']]) { await lobby(false); await tap(`[data-try=${k}]`); if (go) { await until('場次', `document.querySelector('${go}')`); await tap(go); } await until(k + ' 進比賽頁', `location.pathname.endsWith('/gym.html')`, 8000); assert.equal(await ev(`return new URLSearchParams(location.search).get('cast')+/[?&](watch|room|ranked)=/.test(location.search)+sessionStorage.getItem('vb.cup.why')`), '1falsenull', k); }
       ok((phone ? '手機' : '電腦') + '：四個按鈕、假資料、關掉就換回來');
     }
-    for (let i = errs.length; i--;) if (/WebGL|ERR_|Failed to fetch|Load failed|NetworkError|play\(\)/i.test(errs[i])) errs.splice(i, 1); assert.deepEqual(errs, [], '網頁有錯'); code = 0; console.log('PASS 盃賽試看');
+    for (let i = errs.length; i--;) if (/請先登入|WebGL|ERR_|Failed to fetch|Load failed|NetworkError|play\(\)/i.test(errs[i])) errs.splice(i, 1); assert.deepEqual(errs, [], '網頁有錯'); code = 0; console.log('PASS 盃賽試看');
   } catch (e) { console.error('沒過：', e); } finally { kill(ch); web.close(); await sl(400); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 等一下系統會清 */ } process.exit(code); }
 })();

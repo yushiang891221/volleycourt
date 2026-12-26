@@ -86,7 +86,7 @@ async function start(what) {
 const CSS = `#cup-try { position: fixed; z-index: 60; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; background: #101723; font-family: 'Noto Sans TC', sans-serif; }
 #cup-try button { all: unset !important; box-sizing: border-box !important; min-height: 44px !important; padding: 0 16px !important; background: #1E9489 !important; color: #FFF4DF !important; font: 900 16px/44px 'Noto Sans TC', sans-serif !important; white-space: nowrap !important; cursor: pointer !important; }
 #cup-try button:hover { filter: brightness(1.12) !important; } #cup-try button:focus-visible { box-shadow: inset 0 0 0 3px #FFF4DF !important; } #cup-try > button { background: #FFB81C !important; color: #101723 !important; }
-#cup-try div { display: flex; gap: 8px; } #cup-try[hidden], #cup-try div[hidden] { display: none; }`;
+#cup-try div { display: flex; gap: 8px; } html.l2-teaming #cup-try, #cup-try[hidden], #cup-try div[hidden] { display: none; }`;
 let bar = null;
 function show(v) { bar.querySelector('div').hidden = !v; bar.firstChild.setAttribute('aria-expanded', String(v)); }
 function build() {
