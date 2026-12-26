@@ -1624,7 +1624,9 @@ export function createGameCore(S = {}) {
     }
   }
   function vmNoBallWatch(w, d, now) {
+    w.curR = d.round;
     if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
+    vmMyServe(w, d.round, now); vmWhistleLost(w, now);
     if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
     if (w.noBallAt == null) { w.noBallAt = now; return; }
     if (now - w.noBallAt < 1500) return;
@@ -1635,6 +1637,16 @@ export function createGameCore(S = {}) {
     const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
     vmPrepServe(VM.srvSide ?? VM.sg);
     if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }
+  }
+  function vmMyServe(w, r, now) { if (w.seenR !== r) { w.seenR = r; w.seenAt = now; w.srvNo = null; } }
+  function vmWhistleLost(w, now) {
+    if (!walk.hold || VM.phase !== 'serve' || Number.isFinite(VM.whT) || now - w.seenAt < (VM.sc[0] + VM.sc[1] ? 2500 : 10500) + 700) return;
+    vmWhistle(); globalThis.errReport?.note('game', '發球沒聽到哨音（已自動補上）', { s: Math.round((now - w.seenAt) / 100) / 10, no: vmSrvNoText(w) });
+  }
+  function vmSrvNoText(w) { return Object.entries(w.srvNo || {}).map(([k, n]) => k + n).join(' '); }
+  function vmSrvLate(why) {
+    const w = VM.wire; if (!w || VM.host || w.seenR == null || w.seenR < (w.curR ?? 0) || !/發球超過 8 秒/.test(why || '')) return;
+    globalThis.errReport?.note('game', '自己發球被判超過 8 秒', { no: vmSrvNoText(w), ball: walk.hold ? 1 : 0, wh: Number.isFinite(VM.whT) ? 1 : 0, pz: walk.paused ? 1 : 0, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, emo: walk.emote?.k || '', hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, sc: VM.sc.join(':') });
   }
   function vmSrvLost(d) {
     if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
@@ -3374,10 +3386,12 @@ export function createGameCore(S = {}) {
       for (const row of d.ai) { const a = VM.ai.get(row[0]); if (a) vmAiSnapshot(a, row, nowS); }
       if (d.pt && Array.isArray(d.pt.fl) && d.pt.fl.length === 3 && d.pt.fl.slice(0, 2).every(Number.isFinite)) vmMark(d.pt.fl[0], d.pt.fl[1], !!d.pt.fl[2]);   // 落點旗子（房主／伺服器判的）
       if (d.pt && d.pt.sb && typeof d.pt.sb === 'object') VM.sb = d.pt.sb;   // TAB 戰績板：房主／伺服器每分送一次
+      if (d.pt) vmSrvLate(d.pt.why);
       if (d.pt) { vmSay(vmPointMsg(d.pt.win, d.pt.why), VM.team[d.pt.win].includes(vmMe()) ? 'gold' : 'warn', 3000); vbAudioEvent('point', d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); if (typeof hlOnPoint === 'function') hlOnPoint(d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); }
       else if (d.msg) { vmSay(d.msg, /你們得分/.test(d.msg) ? 'gold' : 'warn', 3000); sfx('whistle', 1); }
       if (d.ph === 'over') vmOver();
     } else if (d.e === 'serve' && d.id === NET.me) {
+      if (VM.wire) vmMyServe(VM.wire, d.seq, performance.now());   // 這一球什麼時候輪到我（哨音掉了要自己補，07-net.js vmWhistleLost）
       /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
       if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
       VM.srvGot = d.seq; VM.srvSide = d.s;   /* 沒球自己拿（vmNoBallWatch）用：有沒有收到過這一球的通知 */

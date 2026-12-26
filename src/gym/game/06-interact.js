@@ -1162,8 +1162,8 @@ function vbServeInside() {
   if (!VM.on) return false;   // 練習時哪裡都可以發；開始比賽才照規則
   const z = vbServeSide(); if (!z) return false;
   const [lx, lz] = toLocalOf(z.c, walk.x, walk.z); if (Math.abs(lx) > 14) return false;
-  if (lx * z.sg < 9.0) { toast('要退到底線後面才能發球', 1600); return true; }
-  if (Math.abs(lz) > 4.5) { toast('要站在兩條邊線（標誌桿）延長線之間發球', 1800); return true; }
+  if (lx * z.sg < 9.0) { vmSrvNo('inside'); toast('要退到底線後面才能發球', 1600); return true; }
+  if (Math.abs(lz) > 4.5) { vmSrvNo('side'); toast('要站在兩條邊線（標誌桿）延長線之間發球', 1800); return true; }
   return false;
 }
 function startServe(type = 'std') {
@@ -1278,7 +1278,7 @@ function jumpServeHit(type, chg = null) {
 const TOSS = { full: 1.1, spin: 0.5, tap: 0.2 / 1.1 }, TOSS_V = new THREE.Vector3();
 function vbTossVal() { const c = walk.tossChg; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / TOSS.full) : 0; }
 function vbTossStart(src) {
-  if (!emoServeGo()) return false;
+  if (!emoServeGo()) { vmSrvNo('emote'); return false; }
   if (walk.tossChg || walk.serve || walk.jserve || walk.air || walk.sit || !walk.hold) return false;
   if (!vmServeOK()) return false;
   if (vbServeInside()) return false;
