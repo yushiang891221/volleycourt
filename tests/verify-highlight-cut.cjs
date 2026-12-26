@@ -99,6 +99,23 @@ run(rally(12), 'X', 'spike', null, dive(0)); assert.equal(run.clips.length, 1, '
   for (let i = 0; i <= 90; i++) { const t = i / 30, y = t < 1 ? 0.3 + 4.9 * (1 - t) ** 2 * 2 : 0.3 + 6 * (t - 1) - 4.9 * (t - 1) ** 2; ctx.HL.buf.push({ t: 100 + t, b: [[1, 0, +y.toFixed(3), 0, 0], [2, 3, 0.105, 3, 0]] }); }
   const land = ctx.f(100); assert(land != null && Math.abs(land - 101) < 0.05, `比賽那顆球 1.0 秒落地（${land && (land - 100).toFixed(2)}）`);
   ctx.HL.buf = ctx.HL.buf.map((f) => ({ ...f, b: [f.b[1]] })); assert.equal(ctx.f(100), null, '只有地上躺著的球＝還沒落地'); }
+// 12-26 使用者「精華都還沒播完就被切掉」：真的跑 hlOnPoint（假時鐘）→ 剪出來的最後一段，球落地後至少還有 1.1 秒；畫面晚到、低低救起來的球都一樣；放不下就少播前面
+{ const go = (landAt, dig, name) => { let T = 0, clips = null; const Q = [], base = 100000, team = { A: 0, B: 0, X: 1 }, ctx = { console, Math, Set, Map, performance: { now: () => base + T }, setTimeout: (f, ms) => Q.push({ at: T + ms, f }), clearTimeout() {}, walk: { on: true }, lifeOnPoint() {}, hlSkipDraw() {}, hlHold() {}, hlFree() {}, hlAbort() { throw new Error('剪壞'); },
+      HL: { buf: [], old: [], oldP: [], snd: [], touch: [], mine: [], el: 0 }, RP: { on: false }, VM: { on: true, c: null }, vmTeamOf: (id) => team[id] ?? -1, vmMe: () => 'Z', vmName: (id) => id, recAnalyze: () => ({ hits: [] }), hlAddToss() {}, hlWipe: (f) => f(), hlOpen: (c) => { clips = c; return true; } };
+    vm.createContext(ctx); vm.runInContext(consts + '\n' + ['hlOnPoint', 'hlCut', 'hlTossStart', 'hlPlays', 'hlTop', 'hlRally', 'hlLandT'].map(source).join('\n') + '\nthis.go = hlOnPoint;', ctx);
+    const hit = landAt - 0.6, y = (t) => (dig && t < hit ? 0.25 + 4 * Math.abs(t + 1) : t < landAt ? 0.105 + 5 * (landAt - t) : 0.105 + Math.max(0, 1.5 * (t - landAt) - 4.9 * (t - landAt) ** 2));
+    for (const [t, id, k] of [[hit - 2, 'B', 'set'], ...(dig ? [[-1, 'B', 'bump']] : []), [hit, 'A', 'spike']]) { ctx.HL.touch.push({ t: 100 + t, id, k, team: team[id], spd: 20 }); ctx.HL.snd.push({ t: 100 + t, k }); }
+    let n = 0; const feed = () => { for (; -9.5 + n / 30 <= T / 1000; n++) ctx.HL.buf.push({ t: 100 - 9.5 + n / 30, b: [[1, 0, y(-9.5 + n / 30), 0, 0]], p: [] }); };
+    feed(); ctx.go(0, '', 'A', 'spike'); for (; T < 6000 && !clips; T += 16) { feed(); for (let i = 0; i < Q.length;) if (Q[i].at <= T) Q.splice(i, 1)[0].f(); else i++; }
+    assert(clips, name + '：有播'); const z = clips[clips.length - 1], end = ctx.HL.buf.at(-1).t - 100, land = landAt, sum = clips.reduce((q, c) => q + c.frames.at(-1).t + (c.early ? 0.35 : 0.7), 0);
+    assert(Math.abs(end - z.frames.at(-1).t + z.hit - hit) < 0.05, `${name}：對準得分那一下`);
+    assert(end - land >= 1.1, `${name}：落地後還有 ${(end - land).toFixed(2)} 秒`); assert(T / 1000 <= Math.max(0.9, landAt + 1.15) + 0.2, `${name}：落地後就剪，不多等（${T}）`); assert(T / 1000 + 0.8 + sum < 10.5, `${name}：伺服器擺發球位置前播完（${(T / 1000 + 0.8 + sum).toFixed(2)}）`); };
+  go(-0.35, false, '一般'); go(0.1, false, '畫面晚到'); go(1.2, false, '飛很久才落地'); go(2.2, false, '高高飛出去'); go(0.1, true, '前面貼地救過'); }
+// 12-26 跳過：走路、跳這些鍵不算；彩帶還蓋著時按到不算（以前收不掉卻已經跟伺服器說跳過，下一球提早來、精華被切掉）
+{ const o = { sent: 0, left: 0 }, f = (tr, at) => new Function('RP', 'HL', 'performance', 'hlSkipMine', 'hlLeave', 'hlEnd', source('hlSkip') + '; return hlSkip(false);')({ hl: { at: 0 } }, { tr }, { now: () => at }, () => o.sent++, () => o.left++, () => {});
+  f({ enter: true, go: false }, 900); f({ enter: true, go: true }, 1000); f(null, 200); assert.deepEqual(o, { sent: 0, left: 0 }, '還沒開始播就按到：不算跳過'); f(null, 2000); assert.deepEqual(o, { sent: 1, left: 1 }, '播的時候按：跳過');
+  const line = gym.match(/if \(RP\.hl && !e\.repeat\) \{ ([^\n]+?return; )\}   \/\* 12-16/)[1], press = (key, k = key.toLowerCase()) => { let n = 0; new Function('RP', 'HL', 'performance', 'hlSkip', 'e', 'k', line)({ hl: { at: 0 } }, {}, { now: () => 5000 }, () => n++, { key, preventDefault() {} }, k); return n; };
+  for (const k of ['w', 'a', 's', 'd', ' ', 'Shift', 'Control', 'v', 'ArrowUp']) assert.equal(press(k), 0, `按 ${k} 不算跳過`); for (const k of ['t', 'Enter', 'Escape']) assert.equal(press(k), 1, `按 ${k} 跳過`); }
 // 12-23 每段選視角：第一人稱抬頭有上限（不會整片天花板）、球一定在畫面裡；看落地的鏡頭要等打完才切；下載的精華照舊倒帶
 assert(/RP\.t < Math\.max\(bo\.t - 0\.55, s\.hit != null \? s\.hit \+ 0\.15 : 0\)/.test(gym), '重扣很快落地時不能在擊球前切走');
 assert(/if \(s && !s\.pick && s\.plan && s\.hit != null && !s\.povDone/.test(gym), '比賽中一段一個視角、下載的照舊倒帶第一人稱');
