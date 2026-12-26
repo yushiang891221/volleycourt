@@ -323,6 +323,7 @@ function drawFrame(force) {
   lensLabels();
   if (fpsOn) FPS.l += performance.now() - fB;
   if (walk.on) vbDomFx();
+  edgeStep(now);   /* 四周變暗、球在畫面外的光（07-z-edge-cue.js） */
   if (tp) tpEnd();
 }
 

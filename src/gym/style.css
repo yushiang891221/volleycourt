@@ -252,6 +252,14 @@ details.more[open] > summary { margin-bottom: 10px; }
 #canvas-host { position: absolute; inset: 0; }
 #canvas-host[hidden] { display: none; }
 #canvas-host canvas { display: block; touch-action: none; }
+/* 12-26 四周的兩個提示（07-z-edge-cue.js）：緊張＝畫布上面、名牌下面；找球的光＝按鍵那層（.walk-ui 9）下面 */
+#edge-tense { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } #edge-tense[hidden], #edge-ball[hidden] { display: none; }
+#edge-tense i { position: absolute; opacity: 0; will-change: transform, opacity; --g: rgba(6,10,22,.8), rgba(6,10,22,.5) 28%, rgba(6,10,22,.2) 60%, rgba(6,10,22,0); }
+#edge-tense i:nth-child(1) { left: 0; top: 0; bottom: 0; width: 30%; transform-origin: 0 50%; background: linear-gradient(to right, var(--g)); }
+#edge-tense i:nth-child(2) { right: 0; top: 0; bottom: 0; width: 30%; transform-origin: 100% 50%; background: linear-gradient(to left, var(--g)); }
+#edge-tense i:nth-child(3) { left: 0; right: 0; top: 0; height: 30%; transform-origin: 50% 0; background: linear-gradient(to bottom, var(--g)); }
+#edge-tense i:nth-child(4) { left: 0; right: 0; bottom: 0; height: 30%; transform-origin: 50% 100%; background: linear-gradient(to top, var(--g)); }
+#edge-ball { position: absolute; left: -120px; top: -36px; width: 240px; height: 72px; z-index: 8; pointer-events: none; will-change: transform, opacity; }
 .label-layer { position: absolute; inset: 0; pointer-events: none; }
 .stage-top { position: absolute; top: 12px; right: max(12px, env(safe-area-inset-right, 0px)); left: 420px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; pointer-events: none; z-index: 7; }
 .stage-top > * { pointer-events: auto; }

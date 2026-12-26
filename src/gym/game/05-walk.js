@@ -206,7 +206,7 @@ function phoneWideWant() {
   return 0;
 }
 // 12-16 使用者「手機視角要保證一直看得到球，照球在畫面的位置和自己的位置改鏡頭」：
-//   第一人稱時，算場上的球離畫面中間幾度：快出畫面（留 8 度邊）就把視角放寬到剛好包住，最多放到 150 度；球回到中間再慢慢收回。球在身後（放寬也看不到）照舊用邊緣箭頭
+//   第一人稱時，算場上的球離畫面中間幾度：快出畫面（留 8 度邊）就把視角放寬到剛好包住，最多放到 150 度；球回到中間再慢慢收回。球在身後（放寬也看不到）看畫面邊緣的弧形光（07-z-edge-cue.js）
 var phoneBallX = 0; const PB_V = new THREE.Vector3();
 function phoneBallWant() {
   if (!walk.on || RP.on || (typeof tpActive === 'function' && tpActive())) return 0;
@@ -225,27 +225,6 @@ function phoneViewStep(dt) {
   phoneWide += (want - phoneWide) * (1 - Math.exp(-(want > phoneWide ? 12 : 2.5) * dt));
   LENS.base = 95 - PHONE_NARROW * (1 - phoneWide);   // 廣角鏡頭：中間看起來的角度跟著縮
   { const w = phoneBallWant(); phoneBallX += (w - phoneBallX) * (1 - Math.exp(-(w > phoneBallX ? 10 : 1.5) * dt)); }   // 放寬要快、收回慢慢來（不會一直忽大忽小）
-  ballArrowStep();
-}
-// 手機：球跑出畫面時，畫面邊緣出現指向球的小箭頭
-let ballArrowEl = null; const BA_V = new THREE.Vector3();
-function ballArrowStep() {
-  let best = null;
-  if (walk.on && !RP.on) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
-  let show = false, x = 0, y = 0;
-  if (best) {
-    BA_V.copy(best.b.m.position); if (typeof pfCam === 'function' && pfCam() && VIEW_SNAP.f >= 0) BA_V.applyMatrix4(VIEW_SNAP.inv).applyMatrix4(VIEW_SNAP.pm); else BA_V.project(camera); const behind = BA_V.z > 1; lensNdc(BA_V);
-    x = behind ? -BA_V.x : BA_V.x; y = behind ? -BA_V.y : BA_V.y;
-    show = behind || Math.abs(x) > 0.98 || Math.abs(y) > 0.96;
-  }
-  if (!show) { if (ballArrowEl) ballArrowEl.hidden = true; return; }
-  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = `<span>${uiIcon('ball')}</span><i></i>`; ballArrowEl.style.cssText = 'position:fixed;z-index:51;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;line-height:1;color:#FFF4DF;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
-  const R = renderer.domElement.getBoundingClientRect(), m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.8, 1e-6);
-  const ex = x / m, ey = y / m, ang = Math.atan2(-y, x);
-  ballArrowEl.hidden = false;
-  ballArrowEl.style.left = (R.left + (ex * 0.5 + 0.5) * R.width) + 'px'; ballArrowEl.style.top = (R.top + (-ey * 0.5 + 0.5) * R.height) + 'px';
-  ballArrowEl.lastChild.style.background = `conic-gradient(from ${90 + ang * 180 / Math.PI - 18}deg, #FFB81C 0 36deg, transparent 0)`;
-  ballArrowEl.lastChild.style.mask = ballArrowEl.lastChild.style.webkitMask = 'radial-gradient(circle, transparent 13px, #000 14px 19px, transparent 20px)';
 }
 // 12-24 第一人稱扣完球落地，畫面會瞬間往上彈：扣球在空中時鏡頭自動低最多 12 度（walk.air.camOff，打到球後一直留著），落地那一格整個拿掉
 //   → 瞄的方向（walk.pitch）照舊馬上回去、判定不變，只有畫面用 0.35 秒慢慢回來；空中揮空後突然換角度也一樣接順

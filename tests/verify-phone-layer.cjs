@@ -8,7 +8,7 @@ const z = (re, name) => { const m = gym.match(re); if (!m) { ok(false, `找不�
 const stage = z(/html\.phone-walk #app \.stage \{[^}]*z-index: ?(\d+)/, '手機球場畫面的層數');
 for (const [name, re] of [
   ['做完動作跳的黃字', /\.spk-pop\{[^}]*?z-index: ?(\d+)/], ['碰球第幾下', /\.vm-tn \{[^}]*?z-index: ?(\d+)/],
-  ['局間休息的面板', /#brk\{[^}]*?z-index: ?(\d+)/], ['球跑出畫面的箭頭', /ballArrowEl\.style\.cssText = '[^']*?z-index: ?(\d+)/],
+  ['局間休息的面板', /#brk\{[^}]*?z-index: ?(\d+)/],
 ]) { const v = z(re, name); ok(v > stage, `${name}在球場上面（${v}，球場 ${stage}）`); }
 // 整片的效果跟球場同一層就好（掛在 body 最後面，同層時後面的畫在上面），這樣不會蓋住 51 層的字
 for (const [name, re] of [
@@ -22,5 +22,11 @@ for (const [name, re] of [
   ['重扣的周圍變暗', /dk\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['重扣的衝擊線', /el\.height = 360; el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
   ['扣球的邊緣白光', /VB\.flashEl = document\.createElement\('div'\); el\.style\.cssText = '[^']*?z-index: ?(\d+)/], ['揮拳被打到的閃光', /BONK\.el = document\.createElement\('div'\); el\.style\.cssText = '[^']*?z-index: ?(\d+)/],
 ]) { const v = z(re, name); ok(v >= stage && v < word, `${name}看得到、也不蓋住黃字（${v}，球場 ${stage}、黃字 ${word}）`); }
+// 12-26 四周的兩個提示：都放在球場那一塊「裡面」（跟著球場在第 50 層），變暗的在名牌、按鍵下面，找球的光在變暗上面、按鍵下面，兩個都不接手指
+const ui = z(/\n\.walk-ui \{[^}]*z-index: ?(\d+)/, '按鍵和比分那一層'), eb = z(/#edge-ball \{[^}]*z-index: ?(\d+)/, '找球的光');
+ok(eb > 0 && eb < ui, `找球的光在按鍵下面（${eb}，按鍵 ${ui}）`);
+ok(/\$\('stage'\)\.insertBefore\(el, host\.nextSibling\)/.test(gym) && /host\.insertBefore\(el, labelRenderer\.domElement\)/.test(gym), '兩個提示都在球場裡面，變暗的在名牌下面');
+ok(/#edge-ball \{[^}]*pointer-events: none/.test(gym) && /#edge-tense \{[^}]*pointer-events: none/.test(gym), '兩個提示都不接手指');
+ok(!/ballArrow/.test(gym), '舊的小箭頭拿掉了（不會兩個一起出現）');
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); }
 console.log('PASS 手機比賽中該看到的字沒有被球場蓋住');

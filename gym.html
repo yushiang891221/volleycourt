@@ -364,6 +364,14 @@ details.more[open] > summary { margin-bottom: 10px; }
 #canvas-host { position: absolute; inset: 0; }
 #canvas-host[hidden] { display: none; }
 #canvas-host canvas { display: block; touch-action: none; }
+/* 12-26 四周的兩個提示（07-z-edge-cue.js）：緊張＝畫布上面、名牌下面；找球的光＝按鍵那層（.walk-ui 9）下面 */
+#edge-tense { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } #edge-tense[hidden], #edge-ball[hidden] { display: none; }
+#edge-tense i { position: absolute; opacity: 0; will-change: transform, opacity; --g: rgba(6,10,22,.8), rgba(6,10,22,.5) 28%, rgba(6,10,22,.2) 60%, rgba(6,10,22,0); }
+#edge-tense i:nth-child(1) { left: 0; top: 0; bottom: 0; width: 30%; transform-origin: 0 50%; background: linear-gradient(to right, var(--g)); }
+#edge-tense i:nth-child(2) { right: 0; top: 0; bottom: 0; width: 30%; transform-origin: 100% 50%; background: linear-gradient(to left, var(--g)); }
+#edge-tense i:nth-child(3) { left: 0; right: 0; top: 0; height: 30%; transform-origin: 50% 0; background: linear-gradient(to bottom, var(--g)); }
+#edge-tense i:nth-child(4) { left: 0; right: 0; bottom: 0; height: 30%; transform-origin: 50% 100%; background: linear-gradient(to top, var(--g)); }
+#edge-ball { position: absolute; left: -120px; top: -36px; width: 240px; height: 72px; z-index: 8; pointer-events: none; will-change: transform, opacity; }
 .label-layer { position: absolute; inset: 0; pointer-events: none; }
 .stage-top { position: absolute; top: 12px; right: max(12px, env(safe-area-inset-right, 0px)); left: 420px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; pointer-events: none; z-index: 7; }
 .stage-top > * { pointer-events: auto; }
@@ -10206,7 +10214,7 @@ function phoneWideWant() {
   return 0;
 }
 // 12-16 使用者「手機視角要保證一直看得到球，照球在畫面的位置和自己的位置改鏡頭」：
-//   第一人稱時，算場上的球離畫面中間幾度：快出畫面（留 8 度邊）就把視角放寬到剛好包住，最多放到 150 度；球回到中間再慢慢收回。球在身後（放寬也看不到）照舊用邊緣箭頭
+//   第一人稱時，算場上的球離畫面中間幾度：快出畫面（留 8 度邊）就把視角放寬到剛好包住，最多放到 150 度；球回到中間再慢慢收回。球在身後（放寬也看不到）看畫面邊緣的弧形光（07-z-edge-cue.js）
 var phoneBallX = 0; const PB_V = new THREE.Vector3();
 function phoneBallWant() {
   if (!walk.on || RP.on || (typeof tpActive === 'function' && tpActive())) return 0;
@@ -10225,27 +10233,6 @@ function phoneViewStep(dt) {
   phoneWide += (want - phoneWide) * (1 - Math.exp(-(want > phoneWide ? 12 : 2.5) * dt));
   LENS.base = 95 - PHONE_NARROW * (1 - phoneWide);   // 廣角鏡頭：中間看起來的角度跟著縮
   { const w = phoneBallWant(); phoneBallX += (w - phoneBallX) * (1 - Math.exp(-(w > phoneBallX ? 10 : 1.5) * dt)); }   // 放寬要快、收回慢慢來（不會一直忽大忽小）
-  ballArrowStep();
-}
-// 手機：球跑出畫面時，畫面邊緣出現指向球的小箭頭
-let ballArrowEl = null; const BA_V = new THREE.Vector3();
-function ballArrowStep() {
-  let best = null;
-  if (walk.on && !RP.on) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
-  let show = false, x = 0, y = 0;
-  if (best) {
-    BA_V.copy(best.b.m.position); if (typeof pfCam === 'function' && pfCam() && VIEW_SNAP.f >= 0) BA_V.applyMatrix4(VIEW_SNAP.inv).applyMatrix4(VIEW_SNAP.pm); else BA_V.project(camera); const behind = BA_V.z > 1; lensNdc(BA_V);
-    x = behind ? -BA_V.x : BA_V.x; y = behind ? -BA_V.y : BA_V.y;
-    show = behind || Math.abs(x) > 0.98 || Math.abs(y) > 0.96;
-  }
-  if (!show) { if (ballArrowEl) ballArrowEl.hidden = true; return; }
-  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = `<span>${uiIcon('ball')}</span><i></i>`; ballArrowEl.style.cssText = 'position:fixed;z-index:51;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;line-height:1;color:#FFF4DF;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
-  const R = renderer.domElement.getBoundingClientRect(), m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.8, 1e-6);
-  const ex = x / m, ey = y / m, ang = Math.atan2(-y, x);
-  ballArrowEl.hidden = false;
-  ballArrowEl.style.left = (R.left + (ex * 0.5 + 0.5) * R.width) + 'px'; ballArrowEl.style.top = (R.top + (-ey * 0.5 + 0.5) * R.height) + 'px';
-  ballArrowEl.lastChild.style.background = `conic-gradient(from ${90 + ang * 180 / Math.PI - 18}deg, #FFB81C 0 36deg, transparent 0)`;
-  ballArrowEl.lastChild.style.mask = ballArrowEl.lastChild.style.webkitMask = 'radial-gradient(circle, transparent 13px, #000 14px 19px, transparent 20px)';
 }
 // 12-24 第一人稱扣完球落地，畫面會瞬間往上彈：扣球在空中時鏡頭自動低最多 12 度（walk.air.camOff，打到球後一直留著），落地那一格整個拿掉
 //   → 瞄的方向（walk.pitch）照舊馬上回去、判定不變，只有畫面用 0.35 秒慢慢回來；空中揮空後突然換角度也一樣接順
@@ -15658,6 +15645,87 @@ function castDemoStep(now) {   // 打完停 10 秒，再打一場
   if (!CAST.overAt) CAST.overAt = now; else if (now - CAST.overAt > 10000) castDemoGo(VM.c);
 }
 if (CAST_DEMO && /[?&]debug\b/.test(location.search)) window.VBCast = { cam: (n) => { CAST.pin = n; }, state: () => ({ shot: CAST.shot, cam: CAST.cam, ph: VM.phase, sc: VM.sc, rp: RP.on, fov: +camera.fov.toFixed(1), idle: CAST.idle, map: MAPX.kind, pt: CAST.pt && CAST.pt.rp }), view: (k) => cwView(k) };   // 本機檢查用
+// ---- 畫面四周的兩個提示（2026-12-26 使用者：「一顆球打到越後面 應該是要越緊張的 然後視角越來越狹隘 但是不會妨礙遊玩」
+//   「畫面上可能球不在裏面 所以有提示球在哪裡…類似玩槍戰時被打到 會有子彈射過來的那種提示」）
+//   1 緊張：這一球過網越多次，四周越暗、慢慢脈動（前 3 次沒有，第 8 次到頂）。只有邊邊變暗，鏡頭角度不變；疊在畫布上面、名牌和按鍵下面，球靠近哪一邊那一邊就讓開
+//   2 找球：球整顆在畫面外才出現的弧形光，指向球；越快到自己這邊越亮越粗。疊在「緊張」上面、按鍵下面，不接手指
+//   兩個都只改透明度和位置（不用模糊、濾鏡），用畫好這一格的鏡頭算（VIEW_SNAP），推近、前傾、震動都對得上
+const EDGE = { n: 0, sd: 0, lv: 0, t: 0, ph: 0, y: [1, 1, 1, 1], tn: null, el: null, op: 0, k: 0, side: 1 };
+const EDGE_C = { from: 3, full: 8, wide: 0.3, out: 0.5, g: 9.8 };
+const edgeLevel = (n) => clamp((n - EDGE_C.from) / (EDGE_C.full - EDGE_C.from), 0, 1);
+// 數過網幾次：看畫面上的球在網子哪一邊（房主、加入的人、伺服器當裁判都一樣，不用等別人送）。擦網來回晃 25 公分內不算
+function edgeCount(E, rally, lx) {
+  if (!rally) { E.n = 0; E.sd = 0; return; }
+  if (lx == null || Math.abs(lx) < 0.25) return;
+  const s = Math.sign(lx); if (E.sd && s !== E.sd) E.n++; E.sd = s;
+}
+// 球在鏡頭裡的位置 → 往畫面哪個方向找（右、上為正，長度 1）。球在正後面時上下不算數，只說該往左轉還是往右轉；正背後左右搖擺時照原本那一邊
+function edgeDir(x, y, z, side) {
+  const L = Math.hypot(x, y, z) || 1, back = clamp(z / L, 0, 1); let dx = x, dy = y * (1 - Math.sqrt(back));
+  if (back > 0.5) { if (Math.abs(x) > 0.35) side = Math.sign(x); dx = side * Math.max(Math.abs(x), 0.6); } else if (Math.abs(x) > 0.01) side = Math.sign(x);
+  const d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d, side };
+}
+// 這個方向碰到畫面邊緣（圓角的框）的哪裡、弧要轉幾度才貼著邊
+function edgeAt(dx, dy, a, up, dn) {
+  const b = dy > 0 ? up : dn, X = Math.abs(dx) / a, Y = Math.abs(dy) / b, r = 1 / Math.pow(X ** 2.6 + Y ** 2.6, 1 / 2.6);   // 角落收圓一點，才不會躲到左上角小地圖後面
+  return { x: dx * r, y: -dy * r, rot: Math.atan2(Math.sign(dx) * X ** 1.6 / a, Math.sign(dy) * Y ** 1.6 / b) };
+}
+// 多快到我這邊：0＝不是往我這裡，1＝馬上到。rx、rz＝球到我的水平距離，h＝球比胸口高多少
+function edgeHurry(rx, rz, h, vx, vy, vz) {
+  const g = EDGE_C.g, tf = h > 0 || vy > 0 ? (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * h))) / g : 0.15, v2 = vx * vx + vz * vz, t = v2 > 0.3 ? clamp((rx * vx + rz * vz) / v2, 0, tf) : tf;
+  return clamp((5 - Math.hypot(rx - vx * t, rz - vz * t)) / 3, 0, 1) * clamp((1.9 - t) / 1.5, 0, 1);
+}
+function edgeBall(match) {
+  if (VM.on && VM.phase === 'dead' || VM.phase === 'over') return null;   // 落地之後不用找
+  if (match && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball)) return VM.ball;
+  let best = null, bd = 22; for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < bd) { bd = d; best = b; } } return best;
+}
+const EDGE_V = new THREE.Vector3(), EDGE_N = new THREE.Vector3();
+function edgeOff() { if (EDGE.tn) EDGE.tn.hidden = true; if (EDGE.el) EDGE.el.hidden = true; EDGE.lv = EDGE.op = EDGE.k = 0; }
+function edgeStep(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - EDGE.t) / 1000)); EDGE.t = now;
+  const play = walk.on && !RP.on && !CLS.on && !window.__rkOn && !LOBBY_MODE && !roomSpectator();
+  const rally = VM.on && !!VM.c && VM.phase === 'rally', mb = rally && VM.ball ? VM.ball.m.position : null;
+  edgeCount(EDGE, rally, mb ? vmL(mb.x, mb.z)[0] : null);
+  if (!play) { edgeOff(); return; }   // 重播、大廳、小教室、觀眾席：馬上收掉
+  const lesson = !!window.VBTutorial?.active || !!TUT_COACH.id, want = rally && !lesson ? edgeLevel(EDGE.n) : 0;
+  EDGE.lv = want > EDGE.lv ? Math.min(want, EDGE.lv + dt * 0.35) : Math.max(want, EDGE.lv - dt / EDGE_C.out);
+  const b = edgeBall(rally), W = host.clientWidth, H = host.clientHeight; let on = null, hide = null;
+  if (b && W && H) {
+    const S = VIEW_SNAP.f === frameNo, p = vbDrawnAt(b.m), v = EDGE_V.copy(p).applyMatrix4(S ? VIEW_SNAP.inv : camera.matrixWorldInverse), d = Math.max(0.3, v.length());
+    if (v.z < -0.05) {
+      const q = lensNdc(EDGE_N.copy(v).applyMatrix4(S ? VIEW_SNAP.pm : camera.projectionMatrix)), r = BALL_R / d / Math.tan((S ? VIEW_SNAP.fov : camera.fov) * Math.PI / 360) * (1 + LENS.k);
+      if (Math.abs(q.x) < 1 + r * H / W && Math.abs(q.y) < 1 + r) on = q; else hide = v;   // 整顆都出去才算看不到
+    } else hide = v;
+    if (hide && d > 22) hide = null;
+  }
+  edgeTense(dt, on);
+  edgeLight(dt, b, hide, W, H);
+}
+function edgeTense(dt, on) {
+  let el = EDGE.tn; if (EDGE.lv <= 0) { if (el) el.hidden = true; return; }
+  if (!el) { el = EDGE.tn = document.createElement('div'); el.id = 'edge-tense'; el.innerHTML = '<i></i><i></i><i></i><i></i>'; host.insertBefore(el, labelRenderer.domElement); }
+  el.hidden = false; const lv = EDGE.lv; EDGE.ph += dt * (0.75 + 0.35 * lv) * Math.PI * 2;
+  const beat = reduceMotion ? 0 : Math.sin(EDGE.ph) * lv, D = on ? [on.x + 1, 1 - on.x, 1 - on.y, on.y + 1] : [2, 2, 2, 2];   // 左、右、上、下各離球多遠（整個畫面＝2）
+  for (let i = 0; i < 4; i++) {
+    const y = clamp((D[i] / 2 / EDGE_C.wide - 0.6) / 0.55, 0, 1); EDGE.y[i] += (y - EDGE.y[i]) * (1 - Math.exp(-(y < EDGE.y[i] ? 16 : 3) * dt));
+    const s = el.children[i].style, z = (0.62 + 0.32 * lv + 0.06 * beat).toFixed(3); s.opacity = (lv * (0.88 + 0.12 * beat) * EDGE.y[i]).toFixed(3); s.transform = i < 2 ? `scaleX(${z})` : `scaleY(${z})`;
+  }
+}
+function edgeLight(dt, b, v, W, H) {
+  EDGE.op = v ? Math.min(1, EDGE.op + dt * 9) : Math.max(0, EDGE.op - dt * 12); let el = EDGE.el;
+  if (!v) { if (el) { if (EDGE.op <= 0) el.hidden = true; else el.style.opacity = (EDGE.op * (0.78 + 0.22 * EDGE.k)).toFixed(3); } return; }
+  if (!el) {
+    el = EDGE.el = document.createElement('div'); el.id = 'edge-ball';
+    el.innerHTML = '<svg viewBox="0 0 240 72" width="240" height="72" aria-hidden="true"><defs><radialGradient id="eb-g" cx=".5" cy=".2" r=".62"><stop offset="0" stop-color="#FFB81C" stop-opacity=".75"/><stop offset="1" stop-color="#FFB81C" stop-opacity="0"/></radialGradient></defs><path d="M4 60Q120-28 236 60Q120 36 4 60Z" fill="url(#eb-g)"/><path d="M10 56Q120-16 230 56Q120 12 10 56Z" fill="#FFB81C" stroke="#101723" stroke-opacity=".6" stroke-width="3" stroke-linejoin="round"/><path class="hot" d="M44 39Q120 2 196 39Q120 16 44 39Z" fill="#FFF4DF"/></svg>';
+    $('stage').insertBefore(el, host.nextSibling); EDGE.hot = el.querySelector('.hot');
+  }
+  const p = b.m.position, u = b.v, k = u ? edgeHurry(walk.x - p.x, walk.z - p.z, p.y - 1.1, u.x, u.y, u.z) : 0; EDGE.k += (k - EDGE.k) * (1 - Math.exp(-10 * dt));
+  const q = edgeDir(v.x, v.y, v.z, EDGE.side); EDGE.side = q.side;
+  const tch = document.documentElement.classList.contains('phone-walk'), a = edgeAt(q.x, q.y, W / 2 - (tch ? 34 : 44), H / 2 - (tch ? 78 : 74), H / 2 - (tch ? 24 : 104)), s = clamp(H * 0.5, 170, 400) / 240;
+  el.hidden = false; el.style.opacity = (EDGE.op * (0.78 + 0.22 * EDGE.k)).toFixed(3); EDGE.hot.style.opacity = (0.15 + 0.85 * EDGE.k).toFixed(2);
+  el.style.transform = `translate(${(W / 2 + a.x).toFixed(1)}px,${(H / 2 + a.y).toFixed(1)}px) rotate(${a.rot.toFixed(3)}rad) scale(${s.toFixed(3)},${(s * (0.75 + 0.75 * EDGE.k)).toFixed(3)})`;
+}
 // ---------------------------------------------------------------- 腳底貼地的暗影
 // 2026-12-14 使用者：「為什麼感覺有點像不是真的站在球場上」→ 比賽中為了順暢會關掉角落陰影（GTAO），腳和地板交接的地方沒有變暗，人像貼上去的。
 //   每個人兩隻腳底各一塊柔邊暗影（照骨頭走，腳抬越高越淡、越糊）＋身體下面一塊很淡的大暗影；全部的人共用一個 InstancedMesh，每格只多畫 1 次。
@@ -30528,6 +30596,7 @@ function drawFrame(force) {
   lensLabels();
   if (fpsOn) FPS.l += performance.now() - fB;
   if (walk.on) vbDomFx();
+  edgeStep(now);   /* 四周變暗、球在畫面外的光（07-z-edge-cue.js） */
   if (tp) tpEnd();
 }
 
@@ -30591,6 +30660,7 @@ if (window.__gym) Object.assign(window.__gym, { composer, smaa, lensPass, LENS, 
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get VB() { return VB; }, get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { mapSwitch, funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
+if (window.__gym) window.__gym.EDGE = EDGE;   /* 偵錯：四周變暗、找球的光（07-z-edge-cue.js） */
 if (window.__gym) Object.assign(window.__gym, { BONK, bonkStart, TRAIL, vbTrailStep, vbTrailClear });   /* 偵錯：揮拳（07-z-bonk.js），讓別人打自己 */
 if (window.__gym) Object.assign(window.__gym, { AMB, vbAudioEvent, ambScoreState, ambWant, ambPlay, ambMusic, sfx, get SFX() { return SFX; } });   /* 偵錯：氣氛音效（11-z-ambience.js） */
 if (window.__gym) Object.assign(window.__gym, { get MAPX() { return MAPX; }, get SAND() { return SAND; }, get HF() { return HF; }, mapRoomPick, mapSandHit, mapSandDive, mapSandStep });   /* 偵錯：比賽地圖（03-z-map-scene.js） */
