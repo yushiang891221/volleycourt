@@ -30964,7 +30964,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   // 手感試玩版（11-y-phone-feel.js）：只有測試站的手機；本機要加 ?feel=1
-  { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_DIRECT, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
+  { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_VIEW, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
       PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
       addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */

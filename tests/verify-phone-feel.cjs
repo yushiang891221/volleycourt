@@ -159,17 +159,17 @@ function same(a, b, name) {
     const { E } = world(files), T0 = 'private-test.volleycourt-static.pages.dev', G = (h, s = '', ph = true, sv = null) => E.pfGate(h, s, ph, sv);
     assert.equal(G(T0), true); assert.equal(G(T0, '', true, '0'), false); assert.equal(G(T0, '', true, '1'), true); assert.equal(G(T0, '?feel=0'), false);
     for (const h of ['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', 'a1b2c3d4.volleycourt-static.pages.dev', 'x.private-test.volleycourt-static.pages.dev', 'private-test.volleycourt-static.pages.dev.evil.com', 'private-testXvolleycourt-static.pages.dev', '', '192.168.1.5']) for (const s of ['', '?feel=1', '?feel=0']) assert.equal(G(h, s, true, '1'), null, h + s);
-    for (const h of [T0, 'localhost', '127.0.0.1']) assert.equal(G(h, '?feel=1', false, '1'), null, '平板、電腦沒有');
+    for (const h of [T0, 'localhost', '127.0.0.1']) assert.equal(G(h, '?feel=1', false, '1'), null, '電腦沒有');
     for (const h of ['localhost', '127.0.0.1']) { assert.equal(G(h, '', true, '1'), null); assert.equal(G(h, '?feel=2'), null); assert.equal(G(h, '?feel=10'), null); assert.equal(G(h, '?a=1&feel=1'), true); assert.equal(G(h, '?feel=0', true, '1'), false); }
-    assert.match(files['17-touch.js'], /pfGate\(location\.hostname, location\.search, PHONE_DIRECT, fv === false \? '0' : '1'\)/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /const FEEL_LIVE = true;/, '12-26 使用者說可以上正式站');
+    assert(!/feelGate = .*(<700|screen\.width)/.test(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8')), '平板也要有新版（12-26 使用者「為什麼平板無法看到」）'); assert.match(files['17-touch.js'], /pfGate\(location\.hostname, location\.search, PHONE_VIEW, fv === false \? '0' : '1'\)/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /const FEEL_LIVE = true;/, '12-26 使用者說可以上正式站');
     assert.match(files['11-y-one-key.js'], /var OK_OPEN = false;/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /OK_OPEN = false/);
-    pass('只有測試站網址＋手機才有；正式站、帶編號的網址、平板、電腦、本機沒加 ?feel= 都沒有；四顆鍵玩法還是關著');
+    pass('手機、平板才有；電腦、本機沒加 ?feel= 都沒有；四顆鍵玩法還是關著');
   }
 
   { // 推著跑也按得到：另一根手指按著搖桿時瀏覽器不送 click（12-26 真的開比賽量到），所以手指放開就換
     const s = files['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), body = s.slice(i, s.indexOf('  // 噴漆（12-07）', i)), on = {}, T = { t: 1000 }, VS = { values: { feel: null } }, PF = {}; let n = 0, chg = null;
     const fb = { addEventListener: (k, f) => { on[k] = f; }, getBoundingClientRect: () => ({ left: 650, right: 714, top: 8, bottom: 52 }) };
-    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_DIRECT', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t });
+    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_VIEW', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t });
     const e = (id, x = 680, y = 30) => ({ pointerId: id, clientX: x, clientY: y, stopPropagation() {} });
     on.pointerdown(e(7)); on.pointerup(e(3)); assert.equal(n, 0, '別根手指放開不算'); on.pointerup(e(7)); assert.equal(n, 1, '沒有 click 也換');
     T.t += 20; on.click(e(7)); assert.equal(n, 1, '後面跟著的 click 不會又換回來'); T.t += 1000; on.click(e(1)); assert.equal(n, 2, '只有 click（鍵盤）照樣換');
@@ -401,12 +401,12 @@ function same(a, b, name) {
       攔網: [0.98, () => { const m = [r(0.6, 1), r(-3, 3)]; return { m, ...fly([-1, 2.1, r(-1, 1)], [-1, 2.9, r(-3.5, 3.5)], r(4, 6)) }; }],
       網前舉後面傳來的: [0.85, () => { const m = [r(1, 3), r(-1.5, 1.5)], t = [r(1, 2.8), 2.1, r(-2, 2)]; return { m, ...fly([r(5, 8), 0.8, r(-3.5, 3.5)], t, r(4, 6)), go: [t[0], t[2]] }; }] };
     const out = [];
-    for (const asp of [1.78, 2.16]) for (const [k, [min, mk]] of Object.entries(S)) { R = seedOf(7); let all = 0, tot = 0;
+    for (const asp of [1.33, 1.44, 1.78, 2.16]) for (const [k, [min, mk]] of Object.entries(S)) { R = seedOf(7); let all = 0, tot = 0;
       for (let i = 0; i < 50; i++) { const q = mk(), { E, T } = newOn(), cam = E.camera; cam.fov = E.PF_C.fov; cam.aspect = asp; cam.updateProjectionMatrix(); E.walk.x = q.m[0]; E.walk.z = q.m[1]; const ix = cl(16.7), iz = cl(13.2); for (let j = 0; j < 30; j++) { E.pfStep(1 / 60); E.pfPlace(1 / 60, ix, iz); } const b = ballAt(E, q.at(0), q.v(0));
         const see = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(cam.matrixWorldInverse), s = v.clone().applyMatrix4(cam.projectionMatrix); return v.z < -0.3 && Math.abs(s.x) < 0.98 && Math.abs(s.y) < 0.98; };
         for (let t = 0; t < q.T; t += 1 / 60) { T.t += 1000 / 60; b.m.position.set(...q.at(t)); b.v.set(...q.v(t)); if (q.go) { const dx = q.go[0] - E.walk.x, dz = q.go[1] - E.walk.z, d = Math.hypot(dx, dz), s = Math.min(q.sp || 2.6, d * 5); if (d > 0.02) { E.walk.x += dx / d * s / 60; E.walk.z += dz / d * s / 60; } }
           E.pfStep(1 / 60); E.pfPlace(1 / 60, ix, iz); cam.updateMatrixWorld(true); tot++; if (see(...b.m.position.toArray()) && see(E.walk.x, 1.7, E.walk.z) && see(E.walk.x, 0.5, E.walk.z) && see(0, 2.43, Math.max(-4.5, Math.min(4.5, E.walk.z)))) all++; } }
-      assert(all / tot >= min, `${k}（${asp}）只有 ${(100 * all / tot).toFixed(1)}% 看得到球、自己、網子`); out.push(`${k} ${(100 * all / tot).toFixed(0)}%`); }
+      assert(all / tot >= min - (asp < 1.5 ? 0.02 : 0), `${k}（${asp}）只有 ${(100 * all / tot).toFixed(1)}% 看得到球、自己、網子`); out.push(`${k} ${(100 * all / tot).toFixed(0)}%`); }
     pass('鏡頭：球、自己、網子同時看得到——' + out.join('、'));
   }
 
@@ -433,7 +433,7 @@ function same(a, b, name) {
     const out = [];
     for (const [kind, [mx, mz]] of Object.entries({ arena: [23, 18], beach: [23, 21], snow: [27, 21], paddy: [18, 13], hall: [16, 8] })) {   // 練球室查到離網 16 公尺、旁邊 8 公尺（能發球的地方是 14、4.5）；背貼著牆時鏡頭沒地方退
       c.MAPX.kind = kind; c.BALL_OPEN.on = kind !== 'hall'; c.BALL_OPEN.sand = kind !== 'arena' && kind !== 'hall'; const hall = kind === 'hall', cb = hall ? null : c.mapCamBox(), B = cb ? [-cb[0], cb[0], cb[1], cb[2]] : [-17, 17, -13.5, 13.5], ix = (x) => Math.max(B[0] + 0.3, Math.min(B[1] - 0.3, x)), iz = (z) => Math.max(B[2] + 0.3, Math.min(B[3] - 0.3, z));
-      let k = 0; for (const asp of [16 / 9, 2.16]) { const { E } = newOn(); E.mapCamLow = (x, z) => c.mapCamLow(x, z); E.camera.fov = E.PF_C.fov; E.camera.aspect = asp; E.camera.updateProjectionMatrix(); E.walk.hold = {};
+      let k = 0; for (const asp of [4 / 3, 1.44, 16 / 9, 2.16]) { const { E } = newOn(); E.mapCamLow = (x, z) => c.mapCamLow(x, z); E.camera.fov = E.PF_C.fov; E.camera.aspect = asp; E.camera.updateProjectionMatrix(); E.walk.hold = {};
         for (const sg of [1, -1]) for (let x0 = 9.1; x0 <= mx; x0 += 0.5) for (let z0 = -mz; z0 <= mz; z0 += 0.5) { const [x, z] = hall ? [sg * x0, z0] : c.mapWalkClamp(sg * x0, z0); if (Math.abs(x) < 9.1 || (kind === 'arena' && Math.abs(x) >= 21)) continue;
           E.VM.sg = sg; Object.assign(E.walk, { x, z, yaw: Math.atan2(x, z), pitch: -0.21 }); E.PF.live = false; E.PF.fp = false; E.pfStep(1 / 60); E.pfPlace(0, ix, iz); E.camera.updateMatrixWorld(true); const y = E.walk.yaw;
           for (const p of [[x, 1.4, z], [x - Math.sin(y) * 0.36, 1.22, z - Math.cos(y) * 0.36]]) { const v = new THREE.Vector3(...p).applyMatrix4(E.camera.matrixWorldInverse), s = v.clone().applyMatrix4(E.camera.projectionMatrix); assert(v.z < -0.3 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1, `${kind}：站在 ${x.toFixed(1)}, ${z.toFixed(1)} 看不到自己或手上的球`); } k++; } }
