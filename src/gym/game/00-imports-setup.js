@@ -13,7 +13,7 @@ import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪�
 import { myTitle, myWheel, wheelPages, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { markTrialDone, trialDone, keepRoom } from './js/guest-trial.js';   // 12-23 沒登入先體驗一場 2 對 2
-import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL } from './js/guest.js';   // 12-24 訪客模式
+import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL, vsAi, vsAiUrl } from './js/guest.js';   // 12-24 訪客模式
 import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
 import { ballSubstep, ballSubsteps, sandSink, sandDepth, wetBounce, wetImpact } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding, netGate, netCross } from './engine/rules.js';   // B2：排球規則（伺服器共用）
@@ -31,6 +31,7 @@ const DEV_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new UR
 const GUEST_PAGE = DEV_LOCAL || await siteAccount.accessToken().catch(() => null) ? '' : guestPage(), GUEST = !!GUEST_PAGE, TRIAL = GUEST_PAGE === 'trial';
 if (GUEST) { asGuest(); VBSettings.session?.({ nickname: guestName() }); }
 const gameAccount = GUEST ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
+const VS_AI = vsAi();   // 12-26 練習的「跟電腦打」：{ size: '2v2', lv: 1～5 }，不是就 null（13-z-vs-ai.js）
 if (TRIAL) trialStep('open');
 if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
 try { if (!DEV_LOCAL && !GUEST) await gameAccount.accessToken(); if (!GUEST && new URLSearchParams(location.search).has('trial')) throw new Error('有登入的人不進訪客的場'); } catch {

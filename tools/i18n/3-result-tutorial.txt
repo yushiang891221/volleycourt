@@ -235,7 +235,8 @@ Esc 返回 | Esc to go back | Escで戻る
 按住「扣」|助跑起跳 | Hold Spike|to run and jump | 「スパイク」長押し|助走ジャンプ
 空中按住「扣」|放開＝扣球 | Hold Spike in the air|Let go to hit | 空中で「スパイク」長押し|離して打つ
 蓄力到金色|放開「扣」 | Charge to gold|Let go of Spike | 金色までためて|「スパイク」を離す
-空中輕點「扣」|吊球 | Tap Spike in the air|to tip | 空中で「スパイク」を軽く|フェイント
+點「扣」起跳|空中再點＝吊球 | Tap Spike to jump|tap again to tip | 「スパイク」でジャンプ|空中でもう一度＝フェイント
+搖桿推向球|按「撲」 | Push toward the ball|tap Dive | ボールの方へ倒して|「フライング」
 右半邊上下拖＝遠近|落點圈移進藍圈 | Drag up/down for distance|Move the target into the blue circle | 右側を上下＝距離|落下点を青い円へ
 點一下「扣」原地拋|發亮再按「扣」 | Tap Spike to toss|Tap again when it glows | 「スパイク」でトス|光ったらもう一度
 按住過一半＝高拋|自動跳發 | Hold past half: high toss|Auto jump serve | 半分より長く＝高いトス|自動でジャンプサーブ
@@ -289,7 +290,9 @@ Esc 返回 | Esc to go back | Escで戻る
 搖桿推出圈外助跑到網前，按住「扣」就會起跳。 | Push the stick past the ring to run to the net, then hold Spike to jump. | スティックを円の外まで倒してネット前へ。「スパイク」長押しでジャンプ。
 球到身前上方時，空中按住「扣」、放開扣球。 | When the ball is above and in front of you, hold Spike in the air, then let go. | ボールが前の上に来たら、空中で「スパイク」を長押しし、離して打つ。
 蓄力條到金色時放開「扣」。 | Let go of Spike when the bar is gold. | ゲージが金色のとき「スパイク」を離す。
-起跳後空中輕點「扣」吊球。 | Jump, then tap Spike to tip. | 跳んで、空中で「スパイク」を軽く押すとフェイント。
+點一下「扣」起跳，空中再點一下「扣」吊球。 | Tap Spike to jump, then tap it again in the air to tip. | 「スパイク」でジャンプし、空中でもう一度押すとフェイント。
+接一顆快落地的球：搖桿往球那邊推一點，按「撲」撲過去。 | Save a low ball: push the stick toward it and tap Dive. | 落ちそうなボールを救う：スティックをボールの方へ倒し、「フライング」。
+球快掉到地上時才按「撲」，太早撲會撲空。 | Tap Dive just before the ball lands. Too early and you miss. | ボールが落ちる直前に「フライング」。早すぎると空振りします。
 拿著球，把落點圈移進藍圈：轉頭＝方向，滾輪＝遠近（先近、再遠）。 | Holding the ball, move the target into the blue circle: look to aim, scroll for distance (near, then far). | ボールを持って落下点を青い円へ：向き＝視点、距離＝ホイール（近い所、次に遠い所）。
 拿著球，右半邊左右拖＝方向、上下拖＝遠近，把落點圈移進藍圈（先近、再遠）。 | Holding the ball, drag the right side: sideways to aim, up/down for distance. Move the target into the blue circle (near, then far). | ボールを持って右側をドラッグ：左右＝向き、上下＝距離。落下点を青い円へ（近い所、次に遠い所）。
 點一下左鍵＝原地拋，球發亮再按左鍵站著打。 | Click once to toss. Click again when the ball glows to hit standing. | 左クリックでトス。光ったらもう一度押して、立ったまま打つ。
@@ -362,7 +365,7 @@ Esc 返回 | Esc to go back | Escで戻る
 按亮的鍵 舉球 | Press the lit button to set | 光るボタンでトス
 按亮的鍵 扣球 | Press the lit button to spike | 光るボタンでスパイク
 按亮的鍵 發球 | Press the lit button to serve | 光るボタンでサーブ
-換你自己打 先按跳，再按扣球 | Your turn: Jump, then Spike | 自分で：ジャンプ、次にスパイク
+換你自己打 按住扣球起跳，放開打出去 | Your turn: hold Spike to jump, let go to hit | 自分で：「スパイク」長押しでジャンプ、離して打つ
 找不到球場，請重新整理 | No court found. Please refresh | コートが見つかりません。更新してください
 ## 練習選單、挑戰模式
 自由練習 | Free practice | 自由練習

@@ -384,7 +384,7 @@ export function setMatchReward(r, prog, perLevel = 500) {
 // 12-24 訪客（沒登入）打完：可以再打一場、回大廳；經驗金幣那一格換成一句登入提醒，不強迫（12-23 是打完一場就要登入）
 export function setTrialEnd({ home, again, login, tip }) {
   const d = document.getElementById('mr-panel'), r = d?.querySelector('[data-reward]'), b = d?.querySelector('[data-close]'); if (!b) { home(); return; }
-  if (r) { r.innerHTML = `<small>${esc(tip)}</small><button type="button" class="mr-login">登入</button>`; r.querySelector('button').onclick = login; }
+  if (r && login) { r.innerHTML = `<small>${esc(tip)}</small><button type="button" class="mr-login">登入</button>`; r.querySelector('button').onclick = login; } else if (r) r.innerHTML = '<small>練習，不算戰績</small>';   // 12-26 練習的「跟電腦打」
   const go = document.createElement('button'); go.type = 'button'; go.className = 'mr-go'; go.textContent = '再打一場'; go.onclick = again; b.before(go);
   b.textContent = '回大廳'; b.className = 'mr-leave'; b.onclick = home;
 }

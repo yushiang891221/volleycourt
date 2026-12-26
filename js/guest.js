@@ -13,7 +13,7 @@ import { authMode, getAccountService } from './auth.js';
 
 // 訪客可以用的功能。不在這裡的一律鎖住：之後新增功能忘了登記，也是鎖著，不會開錯
 export const GUEST_OPEN = {
-  quick: '快速 2 對 2', drill: '自由練習', tutorial: '新手教學', class: '排球小教室', settings: '設定', news: '公告', about: '關於遊戲',
+  quick: '快速 2 對 2', drill: '自由練習', tutorial: '新手教學', class: '排球小教室', vsai: '跟電腦打', settings: '設定', news: '公告', about: '關於遊戲',
 };
 export const GUEST_LOCKED = {
   ranked: '積分賽', board: '排行榜', record: '戰績', profile: '個人檔案', challenge: '挑戰模式',
@@ -59,9 +59,20 @@ export const guestReady = (async () => {
 const MORE = LOCAL ? ['site', 'debug', 'touchsim', 'pwa', 'real', 'lobby', 'cf'] : ['site', 'openExternalBrowser'];
 const TUT = { 1: 'tutorial', free: 'drill', class: 'class' };   // 挑戰模式（drill）要登入
 const ROOM = /^G[0-9A-F]{20}$/;   // 訪客房號（server/rt/guest-rooms.mjs 開的）；真正的守門在台北：要有座位的票，走另一條網址
+// 12-26 練習的「跟電腦打」：practice=1&vsai=2v2&lv=1～5（有登入、沒登入都用這個，在自己這台打、不算戰績）。上次選的強度記在這台
+export const VS_AI_SIZES = ['2v2'];   // 6v6 比賽頁已經接好，先不開：11 個電腦都在手機上算，12-26 模擬手機量到每格時間是 2 對 2 的兩倍（28→54 ms）
+export function vsAi(search = location.search) {
+  const q = new URLSearchParams(search), size = q.get('vsai'), lv = q.get('lv');
+  return q.get('practice') === '1' && VS_AI_SIZES.includes(size) && /^[1-5]$/.test(lv) ? { size, lv: +lv } : null;
+}
+export function vsAiUrl(lv, size = '2v2') {
+  try { if (lv) localStorage.setItem('vb.vsai', String(lv)); else lv = localStorage.getItem('vb.vsai'); } catch { /* 不能存：用新手 */ }
+  return `gym.html?site=bs-shenjing&practice=1&vsai=${size}&lv=${/^[1-5]$/.test(lv) ? lv : 1}`;
+}
 export function guestPage(search = location.search) {
   const q = new URLSearchParams(search), only = (...keys) => [...q.keys()].every((k) => keys.includes(k) || MORE.includes(k)) && new Set(q.keys()).size === [...q.keys()].length;
   if (q.get('trial') === '1' && only('trial', 'gr') && (!q.has('gr') || ROOM.test(q.get('gr')))) return 'trial';
+  if (vsAi(search) && only('practice', 'vsai', 'lv')) return 'practice';
   if (q.get('practice') === '1' && only('practice', 'tutorial') && (!q.has('tutorial') || Object.hasOwn(TUT, q.get('tutorial')))) return 'practice';
   if (q.get('lobby') === '1' && [...q.keys()].every((k) => k === 'site' || k === 'lobby')) return 'lobby';
   return '';

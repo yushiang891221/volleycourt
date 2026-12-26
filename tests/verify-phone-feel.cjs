@@ -34,6 +34,7 @@ const HOOKS = [
   ['11-z-spike-aim.js', files['11-z-spike-aim.js'].match(/  const gd = [^\n]*\n/)[0], ''], ['11-z-spike-aim.js', 'if ((!walk.air && !gd) || (walk.air && walk.air.block) ||', 'if (!walk.air || walk.air.block ||'], ['11-z-spike-aim.js', 'if (!gd && !balls.some(', 'if (!balls.some('],
   ['17-touch.js', `, kx = ${GUARD} ? k * 1.6 : k`, ''], ['17-touch.js', '(e.clientX - p.mx) * kx', '(e.clientX - p.mx) * k'],
   ['17-touch.js', " const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; }", ''],
+  ['17-touch.js', `const a = ${GUARD} ? PF.yaw : okCam()`, 'const a = okCam()'],   // 12-26 撲救鍵的方向＝搖桿，照畫面（跟走路同一個）
   ['07-z-bonk.js', `yw = ${GUARD} ? PF.yaw : walk.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), tp`, 'fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp'],
   ['07-z-bonk.js', `  if (${GUARD}) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */\n`, ''],
   ['07-z-spray.js', `${GUARD} ? pfDir(PF_C.spray) : camera`, 'camera'], ['07-z-fun-items3.js', `${GUARD} ? pfDir(0) : camera`, 'camera'],

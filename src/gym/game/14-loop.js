@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- loop
 ROOM_UI = createRoomFlowUI({getRoom:()=>ROOM,me:vmMe,name:id=>id===vmMe()?(NET.name || VBSettings.values.nickname || '你'):NET.peers.get(id)?.n || '球友',release:()=>{unlockMouse();walk.keys.clear();},ready:roomReady,start:roomStart});
-if (new URLSearchParams(location.search).has('practice')) {
+if (new URLSearchParams(location.search).has('practice') && !VS_AI) {
   ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,mainCourt:roomMainCourt,sideOf:roomSideOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
@@ -262,7 +262,7 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
 // 12-23 訪客試玩最後一步（js/trial-steps.js）：登入後第一次自己上場打真的比賽。自訂房間、只跟電腦打也算；練習（含新手教學）、體驗場、旁觀不算
 let realTold = false;
 function realStep() {
-  if (realTold || !VM.on || TRIAL || vmIsPractice() || vmTeamOf(vmMe()) < 0) return;
+  if (realTold || !VM.on || TRIAL || VS_AI || vmIsPractice() || vmTeamOf(vmMe()) < 0) return;
   realTold = true; trialStep('real');   // 一頁叫一次就好；沒體驗過的人由 trial-steps.js 擋掉
 }
 function drawFrame(force) {
@@ -270,7 +270,8 @@ function drawFrame(force) {
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
-  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
+  if (RP.on) updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt);   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
+  else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
   ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;

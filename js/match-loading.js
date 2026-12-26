@@ -58,7 +58,7 @@ const MAP_NAME = { arena: '體育館', beach: '沙灘', snow: '雪地', paddy: '
 // 這場在哪裡打：進場前就算得出來。積分賽用房號抽，算法要跟 src/gym/game/03-z-map-scene.js 的 mapRoomPick／mapPicked 一模一樣（tests/verify-loading-gl.cjs 會比對）
 const MAP_POOL = ['', 'beach', 'snow'];
 export function loadingMap(q) {
-  const k = q.get('map'), indoor = q.has('practice') ? 'gym' : 'arena';
+  const k = q.get('map'), indoor = q.has('practice') && !q.has('vsai') ? 'gym' : 'arena';
   if (Object.hasOwn(MAP_NAME, k)) return k;
   if (q.get('ranked') !== '1' || !q.get('room') || /^\d+$/.test(q.get('cup') || '')) return indoor;
   let h = 2166136261; for (const ch of String(q.get('room'))) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length] || indoor;
@@ -76,7 +76,7 @@ function squeezeName(s) { const p = s.parentElement; s.style.transform = ''; con
 export function loadingTips(mode = 'practice', S = window.VBSettings, touch = matchMedia('(pointer: coarse)').matches) {
   let talkOn = false; try { talkOn = localStorage.getItem('vb.voice') === '1'; } catch (e) { /* 讀不到＝預設關 */ }   // 語音沒開時，講話鍵第一下是打開
   const V = S?.values || {}, K = (a) => (V.keys?.[a] ? S.keyName(V.keys[a]) : '');
-  if (touch) return ['按住舉球鍵，點右邊淡色區換背舉', '空中按住扣球鍵，停在金色放開', '發球時上下拖，調落點遠近', '搖桿推出圈外就會衝刺', '衝刺中按接球鍵就會撲救', '按住攔網鍵起跳，左右拖移動雙手',
+  if (touch) return ['按住舉球鍵，點右邊淡色區換背舉', '空中按住扣球鍵，停在金色放開', '發球時上下拖，調落點遠近', '搖桿推出圈外就會衝刺', '推著搖桿按撲救鍵，就往那邊撲', '點一下扣球鍵起跳，空中再點就是吊球', '按住攔網鍵起跳，左右拖移動雙手',
     '設定裡可以調按鍵位置和大小', ...(V.gyroLook === false ? [] : ['開啟陀螺儀後，轉手機就能轉視角'])];
   const T = [[['sf'], (q) => `按住 ${q} 集氣，放開把球推出去`], [['oh'], (e) => `按住 ${e} 是背舉，往身後推`], [[], () => '空中按住左鍵，停在金色放開'], [[], () => '發球按久一點拋得高，適合跳發'], [[], () => '拿著球轉滾輪，調發球遠近'],
     [['crouch'], (k) => `按住 ${k} 蹲下，接重扣比較穩`], [['shift', 'v'], (a, b) => `按住 ${a} 衝刺，再按 ${b} 撲救`], [['b'], (k) => `到網前按 ${k} 起跳攔網`], [['t'], (k) => `按住 ${k} 選擊掌或嘲諷，放開送出`]];

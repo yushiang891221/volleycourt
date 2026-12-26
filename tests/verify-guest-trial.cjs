@@ -131,7 +131,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const key = async (code, type) => send('Input.dispatchKeyEvent', { type: type === 'down' ? 'rawKeyDown' : 'keyUp', code, key: code.replace(/^Key/, '').toLowerCase(), windowsVirtualKeyCode: code.replace(/^Key/, '').charCodeAt(0) });
     const tap = async (sel) => { const [x, y] = await center(sel); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sl(60); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     const click = async () => { const [x, y] = await ev(`[innerWidth * .6, innerHeight * .55]`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
-    const press = async (k) => { if (MOBILE) return tap(`#vpad button[data-act="${{ recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', jump: 'jump' }[k]}"]`); if (k === 'spike' || k === 'serve') return click(); const c = KEY[{ recv: 'v', set: 'sf', block: 'b', jump: ' ' }[k]]; await key(c, 'down'); await sl(60); await key(c, 'up'); };
+    const press = async (k) => { if (MOBILE) return tap(`#vpad button[data-act="${{ recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', jump: 'dive' /* 12-26 手機沒有「跳」，換成撲救 */ }[k]}"]`); if (k === 'spike' || k === 'serve') return click(); const c = KEY[{ recv: 'v', set: 'sf', block: 'b', jump: ' ' }[k]]; await key(c, 'down'); await sl(60); await key(c, 'up'); };
     const teachLog = [], T0 = Date.now(), holds = {}; let lastP = null, dirs = '', S;
     let ran = false;
     if (TEACH) for (; Date.now() - T0 < 240000; await sl(40)) {

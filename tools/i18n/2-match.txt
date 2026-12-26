@@ -105,7 +105,8 @@ Play One｜球館 | Play One | Play One
 空中按住扣球鍵，停在金色放開 | In the air, hold Spike and let go on gold | 空中で「スパイク」を長押しし、金色で離す
 發球時上下拖，調落點遠近 | When serving, drag up or down to set the distance | サーブは上下にドラッグして距離を調整
 搖桿推出圈外就會衝刺 | Push the stick past the ring to sprint | スティックを円の外まで倒すとダッシュ
-衝刺中按接球鍵就會撲救 | Press Pass while sprinting to dive | ダッシュ中に「レシーブ」でフライング
+推著搖桿按撲救鍵，就往那邊撲 | Push the stick and tap Dive to dive that way | スティックを倒して「フライング」でその方向へ
+點一下扣球鍵起跳，空中再點就是吊球 | Tap Spike to jump, tap again in the air to tip | 「スパイク」でジャンプ、空中でもう一度押すとフェイント
 按住攔網鍵起跳，左右拖移動雙手 | Hold Block to jump, drag sideways to move your hands | 「ブロック」長押しでジャンプ、左右ドラッグで手を動かす
 設定裡可以調按鍵位置和大小 | You can move and resize the buttons in Settings | ボタンの位置と大きさは設定で変えられます
 開啟陀螺儀後，轉手機就能轉視角 | With gyro on, turn your phone to look around | ジャイロをオンにすると、スマホの傾きで見回せます

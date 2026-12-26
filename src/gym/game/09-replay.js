@@ -555,20 +555,23 @@ function hlOnPoint(win, why, by, kind) {
   HL.sk = new Set(); hlSkipDraw();   /* 12-16：這一球誰按了跳過 */
   if (by === undefined) { if (!/落地得分/.test(why || '')) return; by = null; }
   else if (!by) return;
-  clearTimeout(HL.pendT); hlHold();
+  clearTimeout(HL.pendT); HL.land = null; hlHold();
   /* 12-22 使用者「精華回放球還是沒放到落地」：以前一律收到得分後 0.9 秒就剪。連線比賽畫面上的球比伺服器晚（網路＋平滑緩衝），
      有時候得分訊息到了、畫面上的球還在空中，0.9 秒後剪 → 錄到的最後一格球還沒落地。
      現在：至少等 0.9 秒，而且要等錄到的球真的碰到地板（高度 ≤ 球半徑＋6 cm）後再錄 HL_LAND_AFTER 秒；最多等 HL_WAIT_MAX 秒（伺服器等精華約 9 秒，夠） */
   const t0 = performance.now(), ptT = HL.buf.length ? HL.buf[HL.buf.length - 1].t : t0 / 1000;
+  /* 12-26 使用者「精華都還沒播完就被切掉」：以前只錄到落地後 0.6 秒，片子一播完彩帶馬上蓋上來 → 錄到落地後 HL_LAND_AFTER 秒，彩帶蓋上來之前至少再看得到 1 秒。
+     落地只找最後一次碰球之後的（貼地救起來的球低低彈起，以前會被當成落地，提早剪） */
+  const tch = HL.touch && HL.touch.length ? HL.touch[HL.touch.length - 1].t : 0;
   const go = () => {
-    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(ptT - 1.2);
-    HL.el = el;
-    if (el < HL_WAIT_MAX && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
+    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(Math.max(ptT - 1.2, Math.min(tch, ptT)));
+    HL.el = el; HL.land = land;
+    if (el < HL_WAIT_MAX + (land == null ? 0 : HL_LAND_AFTER) && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
     try { if (!hlCut(by, kind)) hlFree(); } catch (e) { console.error('[得分精華] 剪片段失敗', e); hlAbort(); }
   };
   HL.pendT = setTimeout(go, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
 }
-const HL_WAIT_MAX = 2.4, HL_LAND_AFTER = 0.6;
+const HL_WAIT_MAX = 3, HL_LAND_AFTER = 1.15;   // 最多等幾秒看球落地、落地後再錄幾秒（多出的 0.15 秒＝算落地時間、彩帶甩進來的誤差）
 // 這一球裡「夠好」的操作（得分那一下另外算）；普通的接球、舉球不算：
 //   接強扣（嚴格）：對方扣過來 HL_DIG_KMH 以上、接起來後同一隊舉球（舉／上手）再攻擊（扣／攻／吊）＝接到位還組織得起來
 //   撲救：碰球那一刻是撲救／魚躍姿勢（錄影裡姿勢 10～12），而且下一下還是同一隊碰到（救起來了）
@@ -616,9 +619,9 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (!HL.buf.length || RP.on || HL.tr || !VM.on) return false;
   const end = HL.buf[HL.buf.length - 1].t, fr = HL.buf.filter((f) => f.t >= end - 9.5);
   if (fr.length < 30) return false;
-  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, lt = hlLandT(end - HL_WAIT_MAX - 1.2);
+  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, lt = HL.land ?? hlLandT(end - HL_WAIT_MAX - 1.2);
   /* 12-23：錄到真的落地時間就用它。連線時畫面晚到，錄影只多錄到落地後 HL_LAND_AFTER 秒，照舊倒推 0.9 秒會早 0.3 秒 → 攔下去馬上落地的球，攔網那一下被漏掉、剪成前一下 */
-  const land = Math.max(d - HL_POST, lt != null ? lt - t0 : 0);
+  const land = lt != null ? lt - t0 : d - HL_POST;
   const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
   const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
   // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
@@ -657,7 +660,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     if (e.r + HL_EV_B > a0) { const b = Math.max(0, Math.min(a0, e.r - HL_EV_A)); if (used + a0 - b <= room && !evs.some((q) => q.r + HL_EV_B > b)) { used += a0 - b; a0 = b; } continue; }   // 離得分那一下很近：同一段往前多播一點，不切開
     if (used + evLen <= room) { evs.push(e); used += evLen; }
   }
-  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD));
+  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD, d + slow - (8.3 - HL.el)));   /* 12-26 放不下就少播前面，得分那一段一定播完 */
   /* 12-07 使用者：ACE 重播看不到拋球（蓄力高拋從出手到擊球超過 1.5 秒）→ 發球得分從球離手前 0.3 秒開始播，下一球照多出來的時間延後 */
   if (kind === 'serve' && hit) { const rel = hlTossStart(frames, A); if (rel != null && rel - 0.3 < a0) { const b = Math.max(0, rel - 0.3); if (VM.host && VM.next) VM.next.at += a0 - b; a0 = b; } }
   const all = HL.old.concat(HL.buf);
@@ -784,7 +787,7 @@ function hlEnd() {
 const HL_HOLD = 3.2;   // 長等待只給第一球；精華不再延長後續發球。
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.hlWait && hlHumans() > 1) { HL.pt = null; return; }   /* 12-16：多人要全部按跳過才提早（vmHlSkip） */ if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
-function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlSkipMine(); hlLeave(); return true; }
+function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (HL.tr || performance.now() - RP.hl.at < 300) return true; hlSkipMine(); hlLeave(); return true; }   /* 12-26 彩帶還蓋著（還沒開始播）按到的不算：以前收不掉、卻已經告訴伺服器「我跳過了」→ 提早擺發球位置，精華播到一半被切掉 */
 // 12-16 使用者：精華播久一點，所有真人都按跳過才直接發下一球；右下角 (已跳過/真人) 。主機（伺服器或開房的人）在 12-match-2v2.js vmHlSkip 算
 function hlHumans() { return VM.on ? VM.team.flat().filter((id) => id && !VM.ai.has(id)).length : 0; }
 function hlSkipMine() {
@@ -1175,7 +1178,7 @@ function renderUseBar(c) {
   if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
   bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : racket ? `<span>${esc(rkLabel(rc))}</span>` : '')
     + (racket ? `<button type="button" class="rk-go" data-rkopen="1">開打${SPORT[rc.k]}</button>` : '')
-    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">6 對 6</button>` : '');
+    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vsai>跟電腦打</button>` : '');
   bar.hidden = false;
 }
 function setCourtUse(c, k) {
@@ -1192,7 +1195,8 @@ addEventListener('keydown', (e) => {
   const k = VBSettings.key(e);
   if (e.ctrlKey && /^Key[A-Z]$/.test(e.code) && !/^Key[RWTN]$/.test(e.code)) e.preventDefault();   /* 蹲下（Ctrl）時按字母鍵不要觸發瀏覽器快捷鍵（Ctrl＋D 加書籤會搶走畫面，放開按鍵收不到＝一直走） */
   if (walk.crouch && walk.crouchCtrl && !e.ctrlKey && k !== 'crouch') walk.crouch = false;
-  if (RP.hl && !e.repeat) { e.preventDefault(); if (k === 't' && RP.hl && !RP.hl.rec && performance.now() - RP.hl.at >= 300) HL.hi5 = true; hlSkip(e.key === 'Escape'); return; }   /* 12-16：按 T 跳過重播，回到現場直接舉手擊掌（hlEnd） */   // 得分精華：任意鍵跳過（做影片時只有 Esc 能取消）
+  /* 12-26 使用者「精華都還沒播完就被切掉」：以前按任何鍵都算跳過，播精華時照常按著走路、跳就把它收掉了 → 只有 T、Enter、Esc（和滑鼠點一下）才跳過，其他鍵不理 */
+  if (RP.hl && !e.repeat) { e.preventDefault(); if (!RP.hl.rec && k !== 't' && e.key !== 'Enter' && e.key !== 'Escape') return; if (k === 't' && !RP.hl.rec && !HL.tr && performance.now() - RP.hl.at >= 300) HL.hi5 = true; hlSkip(e.key === 'Escape'); return; }   /* 12-16：按 T 跳過重播，回到現場直接舉手擊掌（hlEnd） */   // 做影片時只有 Esc 能取消
   if (e.code === 'KeyG' && !e.repeat && !walk.paused && !$('wk-cart').hidden) { e.preventDefault(); togglePracticeCart(); return; }
   if (k === 'crouch') { e.preventDefault(); if (!walk.paused) { walk.crouch = true; walk.crouchCtrl = e.key === 'Control'; } return; }   // 蹲下（按住）：接重扣比較穩
   if ((k === 'ready' || k === 'start') && !e.repeat && !walk.paused) { e.preventDefault(); if (k === 'ready') roomReady(); else roomStart(); return; }
@@ -1288,8 +1292,9 @@ document.addEventListener('fullscreenchange', () => updateLockHint());
 // 排球（比賽、陪練、站在排球場上）而且滑鼠已鎖定（轉頭模式）：左鍵＝攻擊（拿著球＝發球）、右鍵＝吊球
 const vbClickOK = () => !roomSpectator() && (VM.on || !!VB.npc || !!vbCourt());
 renderer.domElement.addEventListener('contextmenu', (e) => { if (walk.on) e.preventDefault(); });
+addEventListener('pointerup', (e) => { const p = HL.tap; if (!p || p.id !== e.pointerId) return; HL.tap = null; if (RP.hl && performance.now() - p.t < 300 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14) hlSkip(false); }, true);
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (RP.hl && e.button === 0) { e.preventDefault(); hlSkip(false); return; }   // 得分精華：點一下跳過
+  if (RP.hl && e.button === 0) { e.preventDefault(); if (e.pointerType === 'touch') HL.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; else hlSkip(false); return; }   // 得分精華：點一下跳過（手機：手指按著拖是在轉視角，不算；短短點一下才算，看下面放開）
   if (EMO.menu) { e.preventDefault(); emoMenuClose(e.button !== 2); return; }   // 互動選單：左鍵確定、右鍵取消
   if (SETM.m) { e.preventDefault(); setMenuClose(true); return; }   // 舉球轉盤：點一下＝選亮著的（沒亮＝預設）
   if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); vbPrimaryDown(e.button === 2); return; }

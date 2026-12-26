@@ -43,7 +43,9 @@
 點一下，選 2 對 2 或 6 對 6 就開始配對。 | Tap it, then pick 2v2 or 6v6 to start matching. | 押して2対2か6対6を選ぶと、マッチングが始まります。
 自己開房間，或加入別人的房間。 | Create a room or join someone else's. | ルームを作るか、ほかの人のルームに入ります。
 報名、報到和看賽程都在這裡。 | Sign up, check in and see the bracket here. | 申し込み・受付・組み合わせはこちら。
-新手教學、自由練習、挑戰模式、排球小教室。 | Tutorial, free practice, challenges and volleyball class. | チュートリアル、自由練習、チャレンジ、バレー教室。
+新手教學、自由練習、跟電腦打、排球小教室。 | Tutorial, free practice, AI matches and volleyball class. | チュートリアル、自由練習、AI対戦、バレー教室。
+2 對 2，選強度 | 2v2, pick a level | 2対2・強さを選ぶ
+練習，不算戰績 | Practice only, no record | 練習のため戦績なし
 點這裡邀請好友一起打。 | Tap here to invite friends. | ここから友だちを誘えます。
 換球衣、護膝、帽子和配件，也能調整外觀。 | Change jerseys, knee pads, hats and accessories, or edit your look. | ユニフォーム、膝当て、帽子、アクセサリー、見た目を変えられます。
 看積分賽的排名。 | See the ranked standings. | ランク戦の順位を見られます。
