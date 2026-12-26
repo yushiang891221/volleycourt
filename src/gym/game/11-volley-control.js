@@ -1360,13 +1360,16 @@ function vbRecvHands(dt) {
   walk.recvTilt = (walk.recvTilt || 0) + clamp(d, -m, m);
 }
 // 撲救：往最近一顆來球會掉到地上的地方撲（5 m 內），接的範圍變大、可以撈到很低的球，但回球品質打八折
-function vbDive() {
+//   dir（12-26 手機「撲」鍵）：搖桿推的方向。跟球的落點差 35 度以內＝就是要撲那顆，直接往落點；差更多＝照搖桿撲（落點在那一側就撲到最近的地方）。沒給＝照舊
+function vbDive(dir = null) {
   if (walk.emote?.keyframes) return false;
   if (walk.air || walk.sit || walk.dive || walk.down > 0 || walk.serve || walk.spike) return false;
   let tx = null, tz = null, bd = 9;
   for (const b of balls) { if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400)) continue; const pr = vbPredict(b.m.position, b.v, 0.3, b); if (!pr) continue; const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d < 5 && d < bd) { bd = d; tx = pr.x; tz = pr.z; } }
+  let far = 2;   // 沒有球可以撲：撲出去多遠
+  if (dir && tx != null) { const al = (tx - walk.x) * dir[0] + (tz - walk.z) * dir[1]; if (al < bd * 0.82) { tx = tz = null; far = Math.max(far, al); } }
   if (!staUse(staCost('dive', vmMe()))) return false;
-  const [fx, fz] = vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : 2) / 0.4, 3.5, 7.5);
+  const [fx, fz] = dir || vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : far) / 0.4, 3.5, 7.5);
   walk.dive = { t: 0, vx: (dx / d) * sp, vz: (dz / d) * sp }; walk.bodyYaw = walk.yaw;   // 身體方向從這一刻鎖住（diveDir 是相對這個方向算的）
   walk.diveDir = Math.atan2(dx * -Math.cos(walk.yaw) + dz * Math.sin(walk.yaw), dx * -Math.sin(walk.yaw) + dz * -Math.cos(walk.yaw));   // 撲的方向（身體座標）：決定往前魚躍還是側倒
   // 魚躍只用在球在正前方（40 度內）、或球在 3 m 外而且不在身後（轉身撲過去）；球在左右兩側、或在身後 → 側倒滾翻（往球那一側）
