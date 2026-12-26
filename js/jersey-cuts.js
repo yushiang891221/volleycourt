@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const CROP_HEM = 0.115;      // 短版：下擺比一般球衣高幾公尺（肚臍上方）
+const CROP_HEM = 0.173;      // 短版：下擺比一般球衣高幾公尺（肚臍上方；12-26 一般球衣加長 5.8 公分，這裡跟著加，短版長度不變）
 const HOLE = { at: 0.2, r: { m: 0.116, f: 0.1 }, down: 0.02 };   // 無袖：袖洞＝從上臂 at（幾成的位置）往外的圓柱＋圓頭，r＝半徑、down＝往下移多少（公尺）：下緣要低過腋窩，凹進去的腋窩布貼不住，舉手時皮膚會蓋到滾邊外面
 const TRIM = 0.012;          // 袖洞滾邊寬（公尺）
 
@@ -76,14 +76,19 @@ export function buildCuts(T) {
   withEdge(jerseyLong.geometry); jerseyLong.parent.remove(jerseyLong); delete T.parts.jerseyLong;
   const pos = H.attributes.position, nor = H.attributes.normal, nH = pos.count, bones = Human.skeleton.bones.map((b) => b.name);
   const joint = (n) => V(0, 0, 0).setFromMatrixPosition(Human.skeleton.boneInverses[bones.indexOf(n)].clone().invert()).applyMatrix4(Human.bindMatrix.clone().invert());
+  // 腰和背（褲頭往上 24 公分）：平常被球衣蓋住，可是下擺寬鬆，跳起來、撲球從下面看得到裡面 → 一直畫著（12-26 使用者「看衣服裡面 是不是會看到破圖 空空的 沒有身體」）
+  const belly = new Uint8Array(nH), tuckIn = new Float32Array(nH); { const sp = shorts.geometry.attributes.position, si = H.attributes.skinIndex, sw = H.attributes.skinWeight; let top = -Infinity; for (let i = 0; i < sp.count; i++) top = Math.max(top, sp.getY(i));
+    for (let i = under.from; i < nH; i++) { const y = (pos.getY(i) - top) * k; if (y < -0.035 || y > 0.24) continue; let w = 0; for (let c = 0; c < 4; c++) if (/^(upperarm|lowerarm|hand)/.test(bones[si.getComponent(i, c)])) w += sw.getComponent(i, c); belly[i] = w < 0.05 ? 1 : 0;
+      if (belly[i]) tuckIn[i] = (0.027 + 0.018 * Math.min(1, Math.max(0, pos.getZ(i) * k / 0.05))) * (1 - sstep(0, 0.09, y)); } }   // 褲頭在球衣底下往裡縮了 2～3.6 公分（avatar-real.js clothFit）：這一圈皮膚也要跟著縮，不然會刺穿褲頭
   // 露出皮膚：depth(i)＝那一點在布底下多深（公尺，負的＝露在外面）；蓋在布底下的往裡縮，動的時候才不會刺出來
-  const skin = (depth, reach, deep = 0.009, from = 0.006, to = 0.03) => {
+  const skin = (depth, reach, deep = 0.009, from = 0.006, to = 0.03, tuck = true) => {
     const g = new THREE.BufferGeometry(); for (const [a, A] of Object.entries(H.attributes)) g.setAttribute(a, a === 'position' ? A.clone() : A);
-    const P = g.attributes.position, d = new Float32Array(nH); for (let i = under.from; i < nH; i++) { d[i] = depth(i); const s = deep * sstep(from, to, d[i]) / k; P.setXYZ(i, P.getX(i) - nor.getX(i) * s, P.getY(i) - nor.getY(i) * s, P.getZ(i) - nor.getZ(i) * s); }
-    const idx = [...H.index.array]; for (let t = 0; t < under.idx.length; t += 3) { const q = under.idx.slice(t, t + 3); if (q.some((i) => d[i] < reach)) idx.push(...q); }
+    const P = g.attributes.position, d = new Float32Array(nH); for (let i = under.from; i < nH; i++) { d[i] = depth(i); const s = Math.max(deep * sstep(from, to, d[i]), tuck ? tuckIn[i] : 0) / k; P.setXYZ(i, P.getX(i) - nor.getX(i) * s, P.getY(i) - nor.getY(i) * s, P.getZ(i) - nor.getZ(i) * s); }
+    const idx = [...H.index.array]; for (let t = 0; t < under.idx.length; t += 3) { const q = under.idx.slice(t, t + 3); if (q.some((i) => d[i] < reach) || q.every((i) => belly[i])) idx.push(...q); }
     g.setIndex(idx); return g;
   };
 
+  const full = skin(() => 1, 0); T.cuts[1] = { jersey: J, human: full, shorts: shorts.geometry };   // 短袖
   // 無袖：袖洞
   const arms = ['l', 'r'].map((s) => { const S = joint('upperarm_' + s), E = joint('lowerarm_' + s), ax = E.clone().sub(S), L = ax.length(); ax.normalize(); return { C: S.clone().addScaledVector(ax, L * HOLE.at).add(V(0, -HOLE.down / k, 0)), ax, r: HOLE.r[T.s], sx: Math.sign(S.x) }; });
   const hole = (A, i) => {   // 離袖洞邊緣幾公尺（負的＝洞裡面，要裁掉）
@@ -101,7 +106,7 @@ export function buildCuts(T) {
     const sg = shorts.geometry.clone(), sp = sg.attributes.position, back = shorts.geometry.userData.shrunk;
     if (back) for (let i = 0; i < sp.count; i++) sp.setXYZ(i, sp.getX(i) + back[i * 3], sp.getY(i) + back[i * 3 + 1], sp.getZ(i) + back[i * 3 + 2]);
     const cg = clipGeo(J, f), cl = cg.attributes.cl; if (cl) for (let i = 0; i < cl.count; i++) cl.setZ(i, cl.getZ(i) - CROP_HEM);   // 離下擺多遠：下擺變高了（車線才畫得對）
-    T.cuts[3] = { jersey: cg, human: skin((i) => (pos.getY(i) - hem) * k, 0.05), shorts: sg }; }
+    T.cuts[3] = { jersey: cg, human: skin((i) => (pos.getY(i) - hem) * k, 0.05, 0.009, 0.006, 0.03, false), shorts: sg }; }
 
   // 長袖：蓋在袖子底下的手臂不畫（手肘彎的時候才不會刺出來）
   { const si = H.attributes.skinIndex, sw = H.attributes.skinWeight, seg = Object.fromEntries(['l', 'r'].map((s) => { const E = joint('lowerarm_' + s), d = joint('hand_' + s).sub(E); return [s, { E, d: d.clone().divideScalar(d.lengthSq()) }]; }));
@@ -110,8 +115,8 @@ export function buildCuts(T) {
       if (/^upperarm/.test(b)) hid[i] = 1;
       else if (/^lowerarm/.test(b)) { const q = seg[b.slice(-1)]; hid[i] = V(pos.getX(i), pos.getY(i), pos.getZ(i)).sub(q.E).dot(q.d) < 0.84 ? 1 : 0; }
     }
-    const g = new THREE.BufferGeometry(); for (const [a, A] of Object.entries(H.attributes)) g.setAttribute(a, A);
-    const idx = []; for (let t = 0; t < H.index.count; t += 3) { const q = [0, 1, 2].map((c) => H.index.getX(t + c)); if (!q.every((i) => hid[i])) idx.push(...q); }
+    const g = new THREE.BufferGeometry(); for (const [a, A] of Object.entries(full.attributes)) g.setAttribute(a, A);
+    const idx = []; for (let t = 0; t < full.index.count; t += 3) { const q = [0, 1, 2].map((c) => full.index.getX(t + c)); if (!q.every((i) => hid[i])) idx.push(...q); }
     g.setIndex(idx); T.cuts[2] = { jersey: jerseyLong.geometry, human: g, shorts: shorts.geometry }; }
 }
 export const TRIM_W = TRIM;

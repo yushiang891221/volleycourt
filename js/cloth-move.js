@@ -6,18 +6,20 @@ import { onShade } from './look-shade.js';
 let FULL = true; onShade((on) => { FULL = on; });
 const st = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // k 多緊、c 自己停下來多快、d 空氣阻力、gain 畫出來幾成；up 往身體那頭最多幾公尺、dn 往外那頭、side 往旁邊；puff 往上捲時鼓開多少
-const TOP = { k: 78, c: 4.6, d: 2.6, gain: 0.6, up: 0.042, dn: 0.022, side: 0.08, puff: 0.5 }, HEM = { k: 150, c: 6, d: 1.6 }, TURN = { k: 85, c: 5, max: 0.42 };
+const TOP = { k: 78, c: 4.6, d: 2.6, gain: 0.6, up: 0.042, dn: 0.022, side: 0.06, puff: 0.3 }, HEM = { k: 150, c: 6, d: 1.6 }, TURN = { k: 85, c: 5, max: 0.42 };
 const SLV = { k: 120, c: 6, d: 2, gain: 0.55, up: 0.035, dn: 0.012, side: 0.05, puff: 0.3 }, LEG = { k: 95, c: 5.2, d: 2.4, gain: 0.55, up: 0.045, dn: 0.012, side: 0.045, puff: 0.35 };
 const LIMB = [['upperarm_l', 'lowerarm_l', 0.6, SLV], ['upperarm_r', 'lowerarm_r', 0.6, SLV], ['thigh_l', 'calf_l', 0.45, LEG], ['thigh_r', 'calf_r', 0.45, LEG]];
 const vec = () => ({ value: new THREE.Vector3() });
-export const MOVE_U = ['uSway', 'uSwayB', 'uLimA', 'uLimB', 'uPuff', 'uTurn', 'uTh'];
-export const moveUniforms = () => ({ uSway: vec(), uSwayB: vec(), uLimA: vec(), uLimB: vec(), uPuff: vec(), uTurn: vec(), uTh: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
+export const MOVE_U = ['uSway', 'uSwayB', 'uLimA', 'uLimB', 'uPuff', 'uTurn', 'uTh', 'uFlex'];
+export const moveUniforms = () => ({ uSway: vec(), uSwayB: vec(), uLimA: vec(), uLimB: vec(), uPuff: vec(), uTurn: vec(), uFlex: { value: new THREE.Vector2() }, uTh: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
 // sway.x：正的＝上衣（0 腰上～1 下擺），負的＝袖口、褲管（左右看 x）；sway.yz＝布離左、右大腿中線至少要多遠（0＝不管）；swn＝那一點的布朝外的方向，長度＝布可以往身體貼回去多少（寬鬆多出來的那一份）
 export const MOVE_HEAD = `attribute vec3 sway;
 attribute vec3 swn;
+uniform vec2 uFlex;   /* 左、右大腿抬起來幾成：褲子跟著翻上來，下擺要多讓一點 */
 uniform vec3 uSway, uSwayB, uLimA, uLimB, uPuff, uTurn, uTh[4];
-float legOut(vec3 p, vec3 n, vec3 a, vec3 b, float r) {   /* 大腿頂到布：沿著布朝外的方向要推多遠 */
-  vec3 u = b - a; float L = max(length(u), 1e-5); u /= L; vec3 q = p - a; float s = dot(q, u); r *= smoothstep(-0.06, 0.22, s / L);
+float legOut(vec3 p, vec3 n, vec3 a, vec3 b, float r, float fx) {   /* 大腿頂到布：沿著布朝外的方向要推多遠 */
+  vec3 u = b - a; float L = max(length(u), 1e-5); u /= L; vec3 q = p - a; float s = dot(q, u); float deep = smoothstep(0.88, 1.0, fx); fx *= 1.0 - (1.0 - deep) * smoothstep(0.5, 0.9, abs(dot(n, normalize(uTh[2] - uTh[0]))));   /* 側邊：蹲到最深才讓，半蹲讓了會往外翹一片 */
+  r *= smoothstep(-0.06 - 0.12 * fx, 0.22 - 0.12 * fx, s / L) * (1.0 + (0.16 + 0.34 * deep) * fx);
   vec3 pp = q - u * s, np = n - u * dot(n, u); float A = max(dot(np, np), 0.3), B = dot(pp, np), D = B * B - A * (dot(pp, pp) - r * r); if (r <= 0.0 || D <= 0.0) return 0.0;
   return clamp((sqrt(D) - B) / A, 0.0, r) * smoothstep(0.0, 0.3, D / (A * r * r)); }
 `;
@@ -25,7 +27,7 @@ export const MOVE_GLSL = `#include <skinning_vertex>
  if (sway.x != 0.0) { float swR = length(swn); vec3 swN = (skinMatrix * vec4(swn, 0.0)).xyz; swN /= max(length(swN), 1e-6); float swL = step(0.0, position.x), swA = abs(sway.x);
    vec3 swD = sway.x > 0.0 ? mix(uSway, uSwayB, swA) + cross(uTurn, swN) * swA : mix(uLimB, uLimA, swL); float swP = sway.x > 0.0 ? uPuff.x : mix(uPuff.z, uPuff.y, swL);
    swD *= swA; transformed += swD - swN * min(0.0, dot(swD, swN) + swR) + swN * swP * swA * (0.6 + 0.4 * sin(atan(swn.x, swn.z) * 3.0 + swD.x * 30.0));
-   if (sway.y + sway.z > 0.0) transformed += swN * max(legOut(transformed, swN, uTh[0], uTh[1], sway.y), legOut(transformed, swN, uTh[2], uTh[3], sway.z)); }`;
+   if (sway.y + sway.z > 0.0) transformed += swN * max(legOut(transformed, swN, uTh[0], uTh[1], sway.y, uFlex.x), legOut(transformed, swN, uTh[2], uTh[3], sway.z, uFlex.y)); }`;
 // 四肢的布：離邊緣越近動越多，方向＝從骨頭往外。joints＝[起點, 終點]（零件自己的座標），side 1＝x 正的那邊；amt(i)＝這點動幾成；room＝邊緣可以往骨頭貼回去多少
 export function limbSway(g, joints, amt, room) {
   const p = g.attributes.position, n = p.count, S = g.attributes.sway || new THREE.BufferAttribute(new Float32Array(n * 3), 3), N = g.attributes.swn || new THREE.BufferAttribute(new Float32Array(n * 3), 3), q = new THREE.Vector3();
@@ -67,6 +69,7 @@ export function clothMove(R, dt, floor) {
   o.updateWorldMatrix(false, false); M.setFromMatrix4(M4.copy(o.matrixWorld).invert()); const k = Math.cbrt(Math.abs(M.determinant()));   // 世界 → 模型座標
   const room = Math.max(0, A.y - floor - 0.17), flat = Math.min(1, room / 0.3), ground = (v) => { if (v.y < -room * 0.5) v.y = -room * 0.5; return v; };   // 趴在地上：布不能鑽進地板
   const th = U.uTh.value; W('thigh_l', th[0]); W('calf_l', th[1]); W('thigh_r', th[2]); W('calf_r', th[3]);
+  { B.copy(th[2]).sub(th[0]).cross(D).normalize(); const up = st(0.25, 0.6, -D.y), f = (i) => { Q.copy(th[i + 1]).sub(th[i]); return up * st(0.4, 1.6, Math.atan2(Q.dot(B), Q.dot(D))); }; U.uFlex.value.set(f(0), f(2)); }   // B＝身體前面。看大腿跟身體的夾角（深蹲會超過 90 度）；趴著不算
   // 轉身：下擺慢半拍才跟著轉，轉完再晃一下；轉得快會甩開一點。趴下、翻身時不算（方向沒有意義）
   let spin = 0; { const x = th[0].x - th[2].x, z = th[0].z - th[2].z, y = Math.atan2(x, z), up = st(0.45, 0.8, -D.y); let e = y - C.y; e -= Math.round(e / (Math.PI * 2)) * Math.PI * 2; C.y = y;
     if (again || up <= 0) { C.ys = 0; C.yv = 0; } else { const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, w = e / dt; for (let i = 0; i < n; i++) { C.yv += (-TURN.k * C.ys - TURN.c * C.yv) * h; C.ys += (C.yv - w) * h; } spin = Math.min(1, Math.abs(w + C.yv) / 9) * up; }

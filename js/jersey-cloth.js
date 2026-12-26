@@ -38,10 +38,29 @@ export function looseTop(T, g, arm, shoulder, y0) {
   for (let i = 0; i < p.count; i++) { const s = Math.sign(p.getX(i)) || 1, w = st(0.15, 0.7, arm[i]); if (w > 0) { q.set(Math.abs(p.getX(i)) - sx, p.getY(i) - shoulder.y, p.getZ(i) - shoulder.z); const al = q.dot(A) * k, t = st(0.0, 0.15, al) * w; if (t > 0) { const c = q.clone().addScaledVector(A, -q.dot(A)), r = c.length() || 1; c.divideScalar(r); const out = (0.021 + 0.006 * Math.sin(Math.atan2(c.z, c.y) * 3 + 0.8 * s)) * t * (0.45 + 0.55 * st(-0.9, -0.1, c.y)) / k; p.setXYZ(i, p.getX(i) + s * (A.x * 0.035 * t / k + c.x * out), p.getY(i) + A.y * 0.035 * t / k + c.y * out, p.getZ(i) + c.z * out); } } }
   p.needsUpdate = true; reNormal(g, (i) => st(0.6, 0.95, arm[i]));
 }
+export const HEM_LONG = 0.08;   // 衣服加長幾公尺（12-26 晚使用者「衣長不夠」；原本 0.022）
 export function looseHem(T, g, arm, y0, cz) {   // 布拉平之後才做：下擺長一點、一圈高高低低（往外張開在 jersey-drape.js）
   const p = g.attributes.position, k = T.k;
-  for (let i = 0; i < p.count; i++) { const f = (1 - st(0, 0.17, (p.getY(i) - y0) * k)) * (1 - st(0.02, 0.3, arm[i])); if (f <= 0) continue; const x = p.getX(i), z = p.getZ(i) - cz, a = Math.atan2(x, z); p.setY(i, p.getY(i) - f * f * (0.022 + 0.006 * Math.cos(a * 2 + 2.6) + 0.006 * Math.sin(a * 5 + 2.1)) / k); }
+  for (let i = 0; i < p.count; i++) { const f = (1 - st(0, 0.26, (p.getY(i) - y0) * k)) * (1 - st(0.02, 0.3, arm[i])); if (f <= 0) continue; const x = p.getX(i), z = p.getZ(i) - cz, a = Math.atan2(x, z); p.setY(i, p.getY(i) - (f * HEM_LONG + f * f * (0.004 * Math.cos(a * 2 + 2.6) + 0.003 * Math.sin(a * 5 + 2.1))) / k); }
   p.needsUpdate = true;
+}
+// 球衣加長後蓋到骨盆：每個方向量褲子比球衣凸多少，從胸口下面慢慢放寬到剛好蓋過去（12-26 使用者「骨盆的位置怎麼被切掉了」：不能反過來削褲子）
+export function coverHips(shirts, shorts, k) {   // shirts[0]＝短袖那件：量它就好，長袖照同樣的寬度和長度
+  const armOf = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nm = o.skeleton.bones.map((b) => /^(upperarm|lowerarm|hand)/.test(b.name)), n = si.count, r = new Float32Array(n); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) if (nm[si.getComponent(i, c)]) r[i] += sw.getComponent(i, c); return r; };
+  const g = shirts[0].geometry, arm = armOf(shirts[0]), bodyLow = (p, r) => { let y = 1e9; for (let i = 0; i < p.count; i++) if (r[i] < 0.05) y = Math.min(y, p.getY(i)); return y; };
+  const p = g.attributes.position, q = shorts.attributes.position, NA = 48, A = Math.PI * 2, H = 0.012 / k, NY = 12, y0 = bodyLow(p, arm); let za = 1e9, zb = -1e9;
+  for (let i = 0; i < q.count; i++) { za = Math.min(za, q.getZ(i)); zb = Math.max(zb, q.getZ(i)); }
+  const cz = (za + zb) / 2, grid = (at, ix, r) => { const R = new Float32Array(NA * NY), put = (x, y, z) => { const j = Math.floor((y - y0) / H); if (j < 0 || j >= NY) return; const o = ((Math.round(Math.atan2(x, z - cz) / A * NA) + NA) % NA) + j * NA; R[o] = Math.max(R[o], Math.hypot(x, z - cz)); };
+    for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], c = ix[t + 2]; if (Math.min(at.getY(a), at.getY(b), at.getY(c)) > y0 + NY * H || (r && Math.max(r[a], r[b], r[c]) > 0.3)) continue;
+      for (let u = 0; u <= 4; u++) for (let v = 0; u + v <= 4; v++) { const e = 4 - u - v; put((at.getX(a) * u + at.getX(b) * v + at.getX(c) * e) / 4, (at.getY(a) * u + at.getY(b) * v + at.getY(c) * e) / 4, (at.getZ(a) * u + at.getZ(b) * v + at.getZ(c) * e) / 4); } } return R; };
+  const J = grid(p, g.index.array, arm), W = grid(q, shorts.index.array); let D = new Float32Array(NA);
+  for (let a = 0; a < NA; a++) for (let j = 0; j < NY; j++) { const o = a + j * NA; if (J[o] > 0 && W[o] > 0) D[a] = Math.max(D[a], Math.min(0.04 / k, W[o] + 0.007 / k - J[o])); }
+  D = D.map((v, a) => Math.max(v, D[(a + 1) % NA], D[(a + NA - 1) % NA])); for (let it = 0; it < 3; it++) D = D.map((v, a) => (v * 2 + D[(a + 1) % NA] + D[(a + NA - 1) % NA]) / 4);
+  g.userData.hips = Array.from(D, (v) => Math.round(v * k * 1000));   // 每個方向放寬幾公釐（檢查用）
+  for (const o of shirts) { const p = o.geometry.attributes.position, R = armOf(o), low = bodyLow(p, R), dy = Math.max(0, low - y0);
+   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) - cz, r = Math.hypot(x, z), f = (1 - st(0, 0.3, (p.getY(i) - low) * k)) * (1 - st(0.02, 0.3, R[i])); if (f <= 0 || r < 1e-6) continue;
+    const u = Math.atan2(x, z) / A * NA + NA, a = Math.floor(u), t = u - a, d = (D[a % NA] * (1 - t) + D[(a + 1) % NA] * t) * f; p.setXYZ(i, x * (1 + d / r), p.getY(i) - dy * f * f, z * (1 + d / r) + cz); }
+   p.needsUpdate = true; o.geometry.userData.hipDy = Math.round(dy * k * 1000); }
 }
 // 領口附近的脖子皮膚往裡縮一點，才不會從領子刺出來（女生兩邊鎖骨那裡）
 export function neckIn(T, o) {
@@ -58,11 +77,65 @@ export function reNormal(g, want) {
   for (let i = 0; i < p.count; i++) { const w = want(i); if (w <= 0) continue; const r = rep[i] * 3; a.set(S[r], S[r + 1], S[r + 2]); const L = a.length(); if (L < 1e-12) continue; a.divideScalar(L); b.fromBufferAttribute(n, i); if (a.dot(b) < 0) continue; b.lerp(a, w).normalize(); n.setXYZ(i, b.x, b.y, b.z); }
   n.needsUpdate = true; return twin;
 }
+// 是不是裡外兩層的殼（前一半外層、後一半裡層，方向相反）
+function twinShell(g) { const n = g.attributes.normal, h = n.count >> 1; let two = 0, all = 0; if (n.count % 2) return false; for (let i = 0; i < h; i += 7) { all++; if (n.getX(i) * n.getX(i + h) + n.getY(i) * n.getY(i + h) + n.getZ(i) * n.getZ(i + h) < -0.8) two++; } return two > all * 0.7; }
+// 兩腿內側的貼圖位置本來是繞身體一圈算的，會對到側邊的條紋和前面的號碼，從後面的縫看得到碎片
+//   → 那幾面另外用一份點（位置一樣），貼圖都對到正後面的素色。外層、裡層一起多，還是前一半外層、後一半裡層
+function innerPlain(g, k) {
+  const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array, h = p.count >> 1; if (!twinShell(g)) return;
+  let yc = 1e9; for (let i = 0; i < h; i++) if (Math.abs(p.getX(i)) * k < 0.008) yc = Math.min(yc, p.getY(i));
+  const add = new Map(), pick = new Set(), side = (i) => i % h;
+  for (let t = 0; t < ix.length; t += 3) { const v = [ix[t], ix[t + 1], ix[t + 2]].map(side); let x = 0, y = 0, a = 0, b = 0; for (const i of v) { x += p.getX(i) / 3; y += p.getY(i) / 3; a += n.getX(i) / 3; b += n.getY(i) / 3; }
+    if (y > yc + 0.03 / k || Math.abs(x) * k > 0.06 || !(a * Math.sign(x) < -0.6 || b < -0.6)) continue; pick.add(t); for (const i of v) if (!add.has(i)) add.set(i, h + add.size); }
+  if (!add.size) return; const H = h + add.size, from = [...add.keys()], to = new Uint32Array(ix.length);
+  for (let t = 0; t < ix.length; t++) { const i = ix[t], inn = i >= h; to[t] = (pick.has(t - t % 3) ? add.get(side(i)) : side(i)) + (inn ? H : 0); }
+  for (const [name, at] of Object.entries(g.attributes)) { const c = at.itemSize, B = new THREE.BufferAttribute(new at.array.constructor(H * 2 * c), c, at.normalized), put = (d, i) => { for (let q = 0; q < c; q++) B.setComponent(d, q, at.getComponent(i, q)); };
+    for (let i = 0; i < h; i++) { put(i, i); put(H + i, h + i); } from.forEach((i, d) => { put(h + d, i); put(H + h + d, h + i); if (name === 'uv') { B.setX(h + d, 0.25); B.setX(H + h + d, 0.25); } });
+    g.setAttribute(name, B); }
+  g.setIndex(new THREE.BufferAttribute(to, 1));
+}
 export function looseShorts(T, o) {
-  const g = o.geometry, p = g.attributes.position, k = T.k; let y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.count; i++) { y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); }
+  const g = o.geometry, k = T.k; innerPlain(g, k); const p = g.attributes.position; let y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.count; i++) { y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); }
   let lx = 0, lz = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < y0 + 0.04 / k) { lx += Math.abs(p.getX(i)); lz += p.getZ(i); n++; } lx /= n; lz /= n;
-  for (let i = 0; i < p.count; i++) { const f = Math.max(0, 1 - (p.getY(i) - y0) * k / 0.25) ** 0.8; if (f <= 0) continue; const s = Math.sign(p.getX(i)) || 1, x = Math.abs(p.getX(i)) - lx, z = p.getZ(i) - lz, r = Math.hypot(x, z) || 1, a = Math.atan2(x, z), inn = x < 0 ? Math.max(0.2, 1 + x / r * 0.85) : 1, d = f * inn * (0.029 + 0.008 * Math.sin(a * 3 + 1)) / k; p.setXYZ(i, p.getX(i) + s * x / r * d, p.getY(i) - f * f * (0.032 + 0.005 * Math.sin(a * 3)) / k, p.getZ(i) + z / r * d); }
-  p.needsUpdate = true; reNormal(g, (i) => Math.min(1, Math.max(0, 1 - (p.getY(i) - y0) * k / 0.25) * 3));
+  const P0 = p.array.slice(), H = p.count >> 1, tw = twinShell(g);
+  for (let i = 0; i < p.count; i++) { const f = Math.max(0, 1 - (p.getY(i) - y0) * k / 0.25) ** 0.8; if (f <= 0) continue; const s = Math.sign(p.getX(i)) || 1, x = Math.abs(p.getX(i)) - lx, z = p.getZ(i) - lz, r = Math.hypot(x, z) || 1, a = Math.atan2(x, z), inn = x < 0 ? Math.max(0.2, 1 + x / r * 0.85) : 1, d = f * inn * (0.036 + 0.008 * Math.sin(a * 3 + 1)) / k; const ax = Math.abs(p.getX(i)); p.setXYZ(i, s * Math.max(ax * 0.6, ax + x / r * d), p.getY(i) - f * f * (0.032 + 0.005 * Math.sin(a * 3)) / k, p.getZ(i) + z / r * d); }   // 靠正中間的點不能越過中線（左右會交叉，後面多一條縫）
+  if (tw) for (let i = 0; i < H; i++) p.setXYZ(i + H, P0[(i + H) * 3] + p.getX(i) - P0[i * 3], P0[(i + H) * 3 + 1] + p.getY(i) - P0[i * 3 + 1], P0[(i + H) * 3 + 2] + p.getZ(i) - P0[i * 3 + 2]);   // 裡層跟外層移一樣多，才不會穿到外面
+  const { w, seat } = hangShorts(g, k); p.needsUpdate = true; reNormal(g, (i) => Math.max(w[i], Math.min(1, Math.max(0, 1 - (p.getY(i) - y0) * k / 0.25) * 3)));
+  const N = g.attributes.normal; for (let i = 0; i < p.count; i++) if (seat[i] > 0) { const q = 1 - 0.8 * seat[i], x = N.getX(i) * q, y = N.getY(i) * q, z = N.getZ(i), L = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / L, y / L, z / L); }   // 褲襠上面擠在一起的小面：明暗當成平的，不會有一塊黑
+}
+// 褲子不照著屁股（12-26 使用者「我不想要貼著身體的感覺 現在這樣完全就是身體怎麼做衣服就會完全照著」）：
+//   只看後面：每個高度左右拉平（中間的溝補滿），再從最凸的地方直直垂到褲口。裡層跟著外層移一樣多。回傳每點動了幾成
+function hangShorts(g, k) {
+  const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array, N = p.count, h = N >> 1, C = 0.01 / k, w = new Float32Array(N), dz = new Float32Array(N);
+  const M = twinShell(g) ? h : N;
+  let x1 = 0, y0 = 1e9, y1 = -1e9, za = 1e9, zb = -1e9; for (let i = 0; i < N; i++) { x1 = Math.max(x1, Math.abs(p.getX(i))); y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); za = Math.min(za, p.getZ(i)); zb = Math.max(zb, p.getZ(i)); }
+  let yc = 1e9; for (let i = 0; i < M; i++) if (Math.abs(p.getX(i)) * k < 0.008) yc = Math.min(yc, p.getY(i));   // 胯下的高度
+  const cz = (za + zb) / 2, HX = Math.ceil(x1 / C) + 1, NX = HX * 2 + 1, NY = Math.ceil((y1 - y0) / C) + 2;
+  { const s = -1;   // 只有後面：前面也往外的話，蹲下時褲頭會頂穿球衣
+    const D = new Float32Array(NX * NY).fill(-1), put = (x, y, z) => { const o = Math.round((y - y0) / C) * NX + Math.round(x / C) + HX, d = (z - cz) * s; if (d > D[o]) D[o] = d; };
+    for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], c = ix[t + 2]; if (a >= M || b >= M || c >= M) continue; for (let u = 0; u <= 4; u++) for (let v = 0; u + v <= 4; v++) { const A = u / 4, B = v / 4, E = 1 - A - B; put(p.getX(a) * A + p.getX(b) * B + p.getX(c) * E, p.getY(a) * A + p.getY(b) * B + p.getY(c) * E, p.getZ(a) * A + p.getZ(b) * B + p.getZ(c) * E); } }
+    for (let j = 0; j < NY; j++) {   // 左右拉平
+      const H = []; for (let i = 0; i < NX; i++) { const d = D[j * NX + i]; if (d < 0) continue; while (H.length > 1) { const A = H[H.length - 2], B = H[H.length - 1]; if ((B[1] - A[1]) * (i - A[0]) <= (d - A[1]) * (B[0] - A[0])) H.pop(); else break; } H.push([i, d]); }
+      for (let m = 0; m + 1 < H.length; m++) for (let i = H[m][0]; i <= H[m + 1][0]; i++) D[j * NX + i] = lerp(H[m][1], H[m + 1][1], (i - H[m][0]) / (H[m + 1][0] - H[m][0]));
+    }
+    for (let j = NY - 2; j >= 0; j--) for (let i = 0; i < NX; i++) if (D[j * NX + i] >= 0) D[j * NX + i] = Math.max(D[j * NX + i], D[(j + 1) * NX + i]);   // 從上往下垂
+    for (let it = 0; it < 3; it++) { const S = D.slice(); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { if (S[j * NX + i] < 0) continue; let a = 0, b = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const J = j + v, I = i + u; if (J < 0 || J >= NY || I < 0 || I >= NX || S[J * NX + I] < 0) continue; const q = (2 - Math.abs(u)) * (2 - Math.abs(v)); a += S[J * NX + I] * q; b += q; } D[j * NX + i] = a / b; } }
+    const read = (x, y) => { const u = x / C + HX, v = (y - y0) / C, i = Math.floor(u), j = Math.floor(v); let a = 0, b = 0; for (const [I, J, q] of [[i, j, (1 - u + i) * (1 - v + j)], [i + 1, j, (u - i) * (1 - v + j)], [i, j + 1, (1 - u + i) * (v - j)], [i + 1, j + 1, (u - i) * (v - j)]]) { const d = J < NY && I < NX && I >= 0 ? D[J * NX + I] : -1; if (d >= 0) { a += d * q; b += q; } } return b > 0.05 ? a / b : -1; };
+    for (let i = 0; i < M; i++) { const d = (p.getZ(i) - cz) * s; if (d <= 0) continue; const to = read(p.getX(i), p.getY(i)); if (to <= d) continue; const m = st(0.01, 0.035, (p.getY(i) - yc) * k) * (1 - st(0.04, 0.07, Math.abs(p.getX(i)) * k)), q = Math.max(m, st(0.25, 0.75, d / to)); w[i] = q;   /* m：胯下以上、中間那條溝整條拉到外面 */ dz[i] = (to - d) * q * s; }
+  }
+  const seat = new Float32Array(N); for (let i = 0; i < N; i++) { const x = Math.abs(p.getX(i)) * k, y = (p.getY(i) - yc) * k, m = 1 - st(0.015, p.getZ(i) * k > 0.06 ? 0.035 : 0.07, x) /* 前面只動正中間，才不會拉到號碼 */; seat[i] = m * st(-0.018, 0.002, y) * (1 - st(0.05, 0.1, y));
+    p.setY(i, p.getY(i) - 0.032 / k * m * (1 - st(0.02, 0.12, y)) * st(0, 0.07, (p.getY(i) - y0) * k)); }   // 褲襠放低一點
+  { let y = 1e9; for (let i = 0; i < M; i++) if (Math.abs(p.getX(i)) * k < 0.008) y = Math.min(y, p.getY(i)); g.userData.drop = (yc - y) * k; }   // 給 hipPrep
+  for (let i = 0; i < M; i++) { p.setZ(i, p.getZ(i) + dz[i]); if (M === h) { p.setZ(i + h, p.getZ(i + h) + dz[i]); w[i + h] = w[i]; } }
+  {   // 褲襠那裡溝拉平後多出來的布擠成一小撮：每點慢慢移到鄰居中間，攤開
+    const id = new Map(), rep = new Int32Array(M), nb = new Map(); for (let i = 0; i < M; i++) { const q = [0, 1, 2].map((c) => Math.round(p.getComponent(i, c) * 1e4)).join(); if (!id.has(q)) id.set(q, i); rep[i] = id.get(q); }
+    for (let t = 0; t < ix.length; t += 3) { if (ix[t] >= M || ix[t + 1] >= M || ix[t + 2] >= M) continue; for (let c = 0; c < 3; c++) { const a = rep[ix[t + c]], b = rep[ix[t + (c + 1) % 3]]; if (a === b) continue; for (const [u, v] of [[a, b], [b, a]]) { if (!nb.has(u)) nb.set(u, new Set()); nb.get(u).add(v); } } }
+    const L = [...nb.keys()].filter((a) => seat[a] > 0), P = new Float32Array(M * 3), d = [0, 0, 0]; for (let i = 0; i < M; i++) for (let c = 0; c < 3; c++) P[i * 3 + c] = p.getComponent(i, c);
+    for (let it = 0; it < 14; it++) { const S = P.slice(); for (const a of L) { d.fill(0); for (const b of nb.get(a)) for (let c = 0; c < 3; c++) d[c] += S[b * 3 + c]; for (let c = 0; c < 3; c++) P[a * 3 + c] += (d[c] / nb.get(a).size - S[a * 3 + c]) * 0.6 * seat[a]; } }
+    for (let i = 0; i < M; i++) { const r = rep[i]; if (!(seat[r] > 0)) continue; for (let c = 0; c < 3; c++) { const e = P[r * 3 + c] - p.getComponent(i, c); p.setComponent(i, c, P[r * 3 + c]); if (M === h) p.setComponent(i + h, c, p.getComponent(i + h, c) + e); } }
+  }
+  if (M === h) for (let i = 0; i < h; i++) if (w[i] > 0) p.setZ(i + h, Math.max(p.getZ(i + h), p.getZ(i) + 0.005 / k * Math.min(1, w[i] * 3)));   // 溝拉平後裡外兩層會疊在一起，中間露出細縫 → 裡層往內退 5 公釐
+  return { w: w.map((v) => st(0, 0.3, v)), seat };
 }
 // ---------- 材質 ----------
 // 沒有顯示卡（用處理器畫圖）的電腦：布料細紋一直關著，遊戲才跑得動（12-26 自動檢查也是這樣跑，加了細紋以後卡鍵檢查從 100 秒變超過 240 秒）。?cloth=1 照樣畫
@@ -159,7 +232,7 @@ export function drawKit(g, W, H, L) {
 export function shortsCloth(g, W, H) {
   g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, H * 0.115, W, H * 0.012); for (const v of [0.925, 0.95]) for (let x = 0; x < W; x += W / 170) g.fillRect(x, H * v, W / 280, Math.max(1, H * 0.006));
 }
-export function shortsNo(g, W, H, no, col) { g.save(); g.scale(W / 1.0, H / 0.34); g.globalAlpha = 0.93; drawNo(g, no, 0.638, 0.245, 0.064, col, null); g.restore(); }   // 號碼在左腿前面
+export function shortsNo(g, W, H, no, col) { g.save(); g.scale(W / 1.0, H / 0.34); g.globalAlpha = 0.93; drawNo(g, no, 0.626, 0.245, 0.057, col, null); g.restore(); }   // 號碼在左腿前面
 export function drawKitShorts(g, W, H, L) {
   const K = C[L.kit], o = L.kit === 'orange', acc = o ? K.body : '#F3F5F8'; g.fillStyle = L.shorts; g.fillRect(0, 0, W, H);
   for (const c of [0, 0.5, 1]) poly(g, W, H, acc, [c - 0.022, 0.0, c + 0.022, 0.0, c + 0.026, 0.55, c + 0.046, 1.1, c - 0.046, 1.1, c - 0.026, 0.55]);

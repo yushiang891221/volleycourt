@@ -19,7 +19,7 @@ import { makeToyAvatar, kitOf, KITS, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } 
 import { CUT_TOP, jerseyColors, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, clothMove } from './cloth-move.js';
-import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
+import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
 import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
@@ -694,20 +694,25 @@ function clothFit(T) {
   const high = (o) => { const p = o.geometry.attributes.position; let m = -Infinity; for (let i = 0; i < p.count; i++) m = Math.max(m, p.getY(i)); return m; };
   const shrink = (o, from, to, deep, ramp, front = 0) => {   // front：肚子那邊再多收多少（深蹲時褲頭才不會從衣服刺出來）
     const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nm = o.skeleton.bones.map(b => /^(pelvis|thigh|calf|spine)/.test(b.name)), h = p.count >> 1, dot = (i) => n.getX(i) * n.getX(i + h) + n.getY(i) * n.getY(i + h) + n.getZ(i) * n.getZ(i + h);
-    let two = 0, all = 0; if (p.count % 2 === 0) for (let i = 0; i < h; i += 7) { all++; if (dot(i) < -0.8) two++; } const twin = all && two > all * 0.7;   // 裡外兩層的：裡層的方向朝內，要跟外層往同一邊收（不然裡層會被推到外面，褲頭多一圈暗的鋸齒）
+    let two = 0, all = 0; if (p.count % 2 === 0) for (let i = 0; i < h; i += 7) { all++; if (dot(i) < -0.8) two++; } const twin = all && two > all * 0.7; const mv = [];   // 裡外兩層的：裡層的方向朝內，要跟外層往同一邊收（不然裡層會被推到外面，褲頭多一圈暗的鋸齒）
     for (let i = 0; i < p.count; i++) {
       const y = p.getY(i); if (y < from || y > to) continue;
       let w = 0; for (let k = 0; k < 4; k++) if (nm[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (w < 0.6) continue;
-      const d = (twin && i >= h ? -1 : 1) * (deep + front * Math.min(1, Math.max(0, p.getZ(i) * S / 0.05))) * Math.min(1, (y - from) * S / ramp) / S; p.setXYZ(i, p.getX(i) - n.getX(i) * d, p.getY(i) - n.getY(i) * d, p.getZ(i) - n.getZ(i) * d);
+      const d = (twin && i >= h ? -1 : 1) * (deep + front * Math.min(1, Math.max(0, p.getZ(i) * S / 0.05))) * Math.min(1, (y - from) * S / ramp) / S; mv.push(i, -n.getX(i) * d, -n.getY(i) * d, -n.getZ(i) * d);
     }
+    // 同一個位置拆成好幾點的、裡外兩層的：都照外層的平均移一樣多，不然屁股中間會裂出細縫、露出裡層
+    const at = new Map(), key = (i) => [0, 1, 2].map((c) => Math.round(p.getComponent(twin ? i % h : i, c) * 1e4)).join(), ks = [];
+    for (let m = 0; m < mv.length; m += 4) { const i = mv[m], q = key(i); ks.push(q); if (twin && i >= h) continue; const v = at.get(q) || [0, 0, 0, 0]; for (let c = 0; c < 3; c++) v[c] += mv[m + 1 + c]; v[3]++; at.set(q, v); }
+    for (let m = 0; m < mv.length; m += 4) { const i = mv[m], v = at.get(ks[m / 4]); for (let c = 0; c < 3; c++) p.setComponent(i, c, p.getComponent(i, c) + (v ? v[c] / v[3] : mv[m + 1 + c])); }
     p.needsUpdate = true;
   };
   const hem = Math.max(low(shorts, x => x > 0), low(shorts, x => x < 0));
   shrink(Human, hem + 0.02 / S, high(shorts) - 0.01 / S, 0.013, 0.03);
   const was = shorts.geometry.attributes.position.array.slice();
-  shrink(shorts, low(jersey) + 0.01 / S, Infinity, 0.02, 0.05, 0.016);
+  coverHips(shirts, shorts.geometry, S);
+  shrink(shorts, low(jersey) - 0.012 / S, Infinity, 0.02, 0.05, 0.016);   /* 12-26 使用者「骨盆的位置怎麼被切掉了」：別從下擺下面就開始收，骨盆兩側會像被削掉；改成球衣蓋過骨盆（coverHips） */
   shorts.geometry.userData.shrunk = was.map((v, i) => v - shorts.geometry.attributes.position.array[i]);   // 短版球衣露出褲頭時要還原（js/jersey-cuts.js）
-  for (const [o, amount] of [...shirts.map(q => [q, 1]), [shorts, 0.55]]) {
+  for (const [o, amount] of shirts.map(q => [q, 1])) {
     const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, top = low(jersey) + 0.16 / S, bot = o === shorts ? low(jersey) - 0.07 / S : -Infinity, W = 0.12 / S, bin = (y) => Math.round(y * S / 0.012), back = new Map();
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), x = Math.abs(p.getX(i)); if (z > 0 || x > W || y > top || y < bot) continue; for (const b of [bin(y) - 1, bin(y), bin(y) + 1]) { const q = back.get(b); if (!q || z < q.z) back.set(b, { z, x, ny: n.getY(i), nz: n.getZ(i) }); } }
     for (let i = 0; i < p.count; i++) {
@@ -731,6 +736,7 @@ function hipPrep(T) {
   }
   T.root.updateMatrixWorld(true);
   let gap = Infinity; { const p = T.parts.shorts.geometry.attributes.position, jy = T.parts.shorts.worldToLocal(wpos(B.thigh_l)).y; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) * T.k < 0.008) gap = Math.min(gap, (p.getY(i) - jy) * T.k); gap = -gap; }   // 胯下在髖關節下面幾公尺
+  const drop = T.parts.shorts.geometry.userData.drop || 0;   // 褲襠放低了幾公尺：只有褲子照新的高度，皮膚和球衣照原本的（不然蹲下時大腿根會頂穿球衣）
   for (const sk of skels) { sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; } sk.update(); }
   for (const o of meshes) {
     const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = /^jersey/.test(o.name), joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert()), leftPos = joint.x >= 0;
@@ -738,7 +744,7 @@ function hipPrep(T) {
       const w = new Map(); for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > 0) { const b = si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
       let l = w.get(at.thigh_l) || 0, r = w.get(at.thigh_r) || 0, p = w.get(P) || 0; if (!l && !r) continue; const t0 = l + r, p0 = p;
       const both = Math.min(l, r); l -= both; r -= both;
-      const x = Math.min(1, Math.abs(pos.getX(i)) / mid), y = Math.max(0, Math.min(1, ((pos.getY(i) - joint.y) * T.k + gap + 0.03) / 0.04)), keep = 1 - (1 - x * x * (3 - 2 * x)) * (shirt ? 1 : y * y * (3 - 2 * y));   /* 只有胯下以上（胯下往下 3 公分開始漸變）；大腿內側照舊跟著腿 */ const cut = (l + r) * (1 - keep) + both * 2; p += cut * 0.1; l *= keep; r *= keep;
+      const x = Math.min(1, Math.abs(pos.getX(i)) / mid), y = Math.max(0, Math.min(1, ((pos.getY(i) - joint.y) * T.k + gap - (o === T.parts.shorts ? 0 : drop) + 0.03) / 0.04)), keep = 1 - (1 - x * x * (3 - 2 * x)) * (shirt ? 1 : y * y * (3 - 2 * y));   /* 只有胯下以上（胯下往下 3 公分開始漸變）；大腿內側照舊跟著腿 */ const cut = (l + r) * (1 - keep) + both * 2; p += cut * 0.1; l *= keep; r *= keep;
       let t = l || r; const sd = l ? 'l' : 'r', sum = p + t, s = sum ? t / sum : 0;
       w.delete(at.thigh_l); w.delete(at.thigh_r); w.delete(P);
       if (shirt) {   /* 球衣橫跨屁股中間：越靠近正中間，左右兩邊各跟一半 */
@@ -815,9 +821,9 @@ function jerseyPrep(T, o) {
   cz /= Math.max(1, cn);
   // 布不貼身（12-13）；胸口上緣以下才拉平
   const sh0 = wpos(T.B.upperarm_l).applyMatrix4(o.matrixWorld.clone().invert()), my = sh0.y; looseTop(T, g, arm, sh0);
-  const room = drapeJersey(g, arm, { cz, y0, yT: y1 - 0.05 * perM, yA: my - 0.1 * perM, k: 1 / perM, waist: T.parts.jersey.userData.waist ? WAIST : null }); looseHem(T, g, arm, y0, cz);
+  const room = drapeJersey(g, arm, { cz, y0, yT: y1 - 0.05 * perM, yA: my - 0.1 * perM, k: 1 / perM, waist: T.parts.jersey.userData.waist ? WAIST : null });
   // 貼圖一圈在模型上多寬：畫布寬是高的兩倍 → 兩倍高（字的寬高比例才會跟設計的一樣）
-  const vh = flatV(g, arm, y1 - 0.1 * perM, y1 - 0.03 * perM); if (o === T.parts.jersey) T.jerseyW = 2 * vh;
+  const vh = flatV(g, arm, y1 - 0.1 * perM, y1 - 0.03 * perM); if (o === T.parts.jersey) T.jerseyW = 2 * vh; looseHem(T, g, arm, y0, cz);   /* 貼圖位置定好才加長，號碼才不會跟著放大 */
   const tp = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { tp[i * 3] = pos.getX(i); tp[i * 3 + 1] = pos.getY(i); tp[i * 3 + 2] = pos.getZ(i) - cz; }
   pos.needsUpdate = true; g.computeBoundingSphere();
