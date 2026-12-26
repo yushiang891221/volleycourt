@@ -261,10 +261,10 @@ details.more[open] > summary { margin-bottom: 10px; }
 #edge-tense i:nth-child(4) { left: 0; right: 0; bottom: 0; height: 30%; transform-origin: 50% 100%; background: linear-gradient(to top, var(--g)); }
 #edge-ball { position: absolute; inset: 0; box-sizing: border-box; padding-left: env(safe-area-inset-left, 0px); overflow: hidden; z-index: 8; pointer-events: none; will-change: opacity; }   /* 貼著螢幕邊的一小段細光；padding 只是拿來讀瀏海多寬 */
 #edge-ball i, #edge-ball b { position: absolute; will-change: transform, opacity; }
-#edge-ball i:nth-child(1), #edge-ball i:nth-child(1) b { left: 0; top: -100px; width: 26px; height: 200px; transform-origin: 0 50%; --at: at 0 50%; --a: 5px 50%; --b: 7px 52%; --c: 26px 46%; }
-#edge-ball i:nth-child(2), #edge-ball i:nth-child(2) b { left: -100px; top: 0; width: 200px; height: 26px; transform-origin: 50% 0; --at: at 50% 0; --a: 50% 5px; --b: 52% 7px; --c: 46% 26px; }
-#edge-ball i { background: radial-gradient(ellipse var(--a) var(--at), #FFB81C 82%, rgba(255,184,28,0)), radial-gradient(ellipse var(--b) var(--at), rgba(16,23,35,.55) 70%, rgba(16,23,35,0)), radial-gradient(ellipse var(--c) var(--at), rgba(255,184,28,.42), rgba(255,184,28,.12) 55%, rgba(255,184,28,0)); }
-#edge-ball i b, #edge-ball i:nth-child(n) b { left: 0; top: 0; background: radial-gradient(ellipse var(--a) var(--at), #FFF4DF 45%, rgba(255,244,223,0)); }
+#edge-ball i:nth-child(1), #edge-ball i:nth-child(1) b { left: 0; top: -100px; width: 54px; height: 200px; transform-origin: 0 50%; --at: at 0 50%; --w: 7px 42%; --a: 12px 50%; --b: 16px 52%; --c: 54px 50%; }
+#edge-ball i:nth-child(2), #edge-ball i:nth-child(2) b { left: -100px; top: 0; width: 200px; height: 54px; transform-origin: 50% 0; --at: at 50% 0; --w: 42% 7px; --a: 50% 12px; --b: 52% 16px; --c: 50% 54px; }
+#edge-ball i { background: radial-gradient(ellipse var(--w) var(--at), #FFF4DF 82%, rgba(255,244,223,0)), radial-gradient(ellipse var(--a) var(--at), #FFB81C 88%, rgba(255,184,28,0)), radial-gradient(ellipse var(--b) var(--at), rgba(16,23,35,.7) 78%, rgba(16,23,35,0)), radial-gradient(ellipse var(--c) var(--at), rgba(255,184,28,.6), rgba(255,184,28,.22) 55%, rgba(255,184,28,0)); }   /* 白、黃、深色邊、光暈：亮的暗的背景都看得到 */
+#edge-ball i b, #edge-ball i:nth-child(n) b { left: 0; top: 0; background: radial-gradient(ellipse var(--a) var(--at), #FFF4DF 60%, rgba(255,244,223,0)); }
 .label-layer { position: absolute; inset: 0; pointer-events: none; }
 .stage-top { position: absolute; top: 12px; right: max(12px, env(safe-area-inset-right, 0px)); left: 420px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; pointer-events: none; z-index: 7; }
 .stage-top > * { pointer-events: auto; }

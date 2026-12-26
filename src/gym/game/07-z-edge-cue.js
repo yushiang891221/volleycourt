@@ -2,7 +2,7 @@
 //   「畫面上可能球不在裏面 所以有提示球在哪裡…類似玩槍戰時被打到 會有子彈射過來的那種提示」）
 //   1 緊張：這一球過網越多次，四周越暗、慢慢脈動（前 3 次沒有，第 8 次到頂）。只有邊邊變暗，鏡頭角度不變；疊在畫布上面、名牌和按鍵下面，球靠近哪一邊那一邊就讓開
 //   2 找球：球整顆在畫面外才出現，貼在螢幕最邊緣的一小段細光；越快到自己這邊越亮越粗。疊在「緊張」上面、按鍵下面，不接手指
-//     12-26 使用者看過弧形光：「我想要的是在螢幕的邊上有就好 現在這樣卡在遊戲畫中間 然後 又不好看很大個」→ 不能再離開邊緣、不能變大
+//     12-26 使用者看過弧形光：「我想要的是在螢幕的邊上有就好 現在這樣卡在遊戲畫中間 然後 又不好看很大個」→ 不能離開邊緣；改細以後「現在球沒在畫面提示又太小了 不夠清楚」→ 還是貼邊，但粗一倍、長三分之一、中間一直是白的（木地板、橘色球衣前面才看得到）
 //   兩個都只改透明度和位置（不用模糊、濾鏡），用畫好這一格的鏡頭算（VIEW_SNAP），推近、前傾、震動都對得上
 const EDGE = { n: 0, sd: 0, lv: 0, t: 0, ph: 0, y: [1, 1, 1, 1], tn: null, el: null, op: 0, k: 0, side: 1 };
 const EDGE_C = { from: 3, full: 8, wide: 0.3, out: 0.5, g: 9.8 };
@@ -77,13 +77,13 @@ function edgeTense(dt, on) {
 }
 function edgeLight(dt, b, v, W, H) {
   EDGE.op = v ? Math.min(1, EDGE.op + dt * 9) : Math.max(0, EDGE.op - dt * 12); let el = EDGE.el;
-  if (!v) { if (el) { if (EDGE.op <= 0) el.hidden = true; else el.style.opacity = (EDGE.op * (0.78 + 0.22 * EDGE.k)).toFixed(3); } return; }
+  if (!v) { if (el) { if (EDGE.op <= 0) el.hidden = true; else el.style.opacity = (EDGE.op * (0.84 + 0.16 * EDGE.k)).toFixed(3); } return; }
   if (!el) { el = EDGE.el = document.createElement('div'); el.id = 'edge-ball'; el.innerHTML = '<i><b></b></i><i><b></b></i>'; $('stage').insertBefore(el, host.nextSibling); }
   if (el.hidden || EDGE.w !== W || EDGE.h !== H) { EDGE.w = W; EDGE.h = H; EDGE.safe = parseFloat(getComputedStyle(el).paddingLeft) || 0; EDGE.ang = (((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) + 360) % 360; EDGE.sb = edgeBoard(W); }
   const p = b.m.position, u = b.v, k = u ? edgeHurry(walk.x - p.x, walk.z - p.z, p.y - 1.1, u.x, u.y, u.z) : 0; EDGE.k += (k - EDGE.k) * (1 - Math.exp(-10 * dt));
   const q = edgeDir(v.x, v.y, v.z, EDGE.side); EDGE.side = q.side;
-  const len = clamp(H * 0.27, 100, 190), a = edgeAt(q.x, q.y, W, H, len * 0.6 + 16), ls = (len / 200 * (0.85 + 0.25 * EDGE.k)).toFixed(3), th = clamp(H / 640, 0.75, 1.15) * (0.9 + 0.35 * EDGE.k), nx = edgeNotch(a.v.s, a.v.y, H, EDGE.safe, EDGE.ang);
-  el.hidden = false; el.style.opacity = (EDGE.op * (0.78 + 0.22 * EDGE.k)).toFixed(3);
+  const len = clamp(H * 0.38, 145, 300), a = edgeAt(q.x, q.y, W, H, len * 0.6 + 16), ls = (len / 200 * (0.85 + 0.25 * EDGE.k)).toFixed(3), th = clamp(H / 640, 0.8, 1.25) * (0.95 + 0.25 * EDGE.k), nx = edgeNotch(a.v.s, a.v.y, H, EDGE.safe, EDGE.ang);
+  el.hidden = false; el.style.opacity = (EDGE.op * (0.84 + 0.16 * EDGE.k)).toFixed(3);
   const [V, U] = el.children; V.style.opacity = a.v.o.toFixed(3); U.style.opacity = a.h.o.toFixed(3); V.children[0].style.opacity = U.children[0].style.opacity = EDGE.k.toFixed(2);
   V.style.transform = `translate(${(a.v.s < 0 ? nx : W - nx).toFixed(1)}px,${(H / 2 + a.v.y).toFixed(1)}px) scale(${(-a.v.s * th).toFixed(3)},${ls})`;
   U.style.transform = `translate(${(W / 2 + a.h.x).toFixed(1)}px,${a.h.s < 0 ? edgeUnder(a.h.x, len, EDGE.sb).toFixed(1) : H}px) scale(${ls},${(-a.h.s * th).toFixed(3)})`;
