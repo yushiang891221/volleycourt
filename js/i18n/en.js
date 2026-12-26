@@ -875,6 +875,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "跟電腦打":"Play vs CPU",
 "找到了，進場中":"Found! Entering",
 "跟電腦打，進場中":"Playing vs CPU. Entering",
+"打不開？在瀏覽器登入玩":"Won't open? Sign in here in the browser",
 "4 號位":"Left (4)",
 "2 號位":"Right (2)",
 "3 號位":"Middle (3)",

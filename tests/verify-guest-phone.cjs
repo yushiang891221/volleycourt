@@ -121,6 +121,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await send('Emulation.setUserAgentOverride', { userAgent: UA.ig, platform: 'iPhone' }); await fresh(); await go('index.html'); await until('IG 裡面', GATE); assert.equal(await h1(), '用瀏覽器打開，直接玩一場'); await sl(300); await shot('2-IG');
     await send('Emulation.setUserAgentOverride', { userAgent: UA.line, platform: 'iPhone' }); await fresh(); await go('index.html'); await until('LINE 自動換瀏覽器', `location.search.includes('openExternalBrowser=1')`); await until('LINE 裡面', GATE);
     ok('登入過、組隊房間連結、IG／LINE 裡面照舊；打過一場能進訪客大廳，要登入才請他加到主畫面');
+    // 12-26 玩家「安卓下載點不開，就不能登入了」：安卓教學頁多一顆「在瀏覽器登入玩」；主畫面圖示只開出瀏覽器分頁的（app=1）直接放行。iPhone 沒有這顆
+    await phone('android', 800, 280); await fresh(); await go('index.html'); await until('安卓開始畫面', INTRO); await press('#ts-login'); await until('安卓要登入', GATE); assert.equal(await ev(`document.querySelector('#m-web').textContent`), '打不開？在瀏覽器登入玩'); assert(await top('#m-web'), '安卓橫拿不用滑就按得到'); await sl(300); await shot('2-安卓教學頁');
+    await press('#m-web'); await until('安卓在瀏覽器登入', LOGIN); assert.equal(await ev(`${GATE} || window.__vbGated`), false); await shot('2-安卓登入');
+    await fresh({ 'vb.account.owner': 'u1' }); await go('index.html?party=PQRS'); await until('安卓登入過先看到教學頁', GATE); await press('#m-web'); await until('原來那頁重開', `location.search.includes('party=PQRS') && window.__vbGated === false && !${GATE}`);
+    await fresh({ 'vb.account.owner': 'u1' }); await go('index.html?app=1'); await until('主畫面圖示開成瀏覽器分頁：放行', `window.__vbGated === false && localStorage.getItem('vb.web') === '1' && !${GATE}`); await go('index.html'); await until('以後也記得', `document.readyState === 'complete' && window.__vbGated === false && !${GATE}`);
+    await size(390, 660); await until('安卓瀏覽器直拿提示轉橫', ROT);
+    await phone('iphone', 844, 330); await fresh({ 'vb.account.owner': 'u1', 'vb.web': '1' }); await go('index.html?app=1'); await until('iPhone 照舊要加到主畫面', GATE); assert.equal(await ev(`!!document.querySelector('#m-web')`), false);
+    ok('安卓主畫面打不開：能在瀏覽器登入玩；iPhone 照舊');
     }
 
     if (run(3)) {

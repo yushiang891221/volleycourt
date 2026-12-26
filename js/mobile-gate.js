@@ -95,7 +95,11 @@
   const guestPage = /\/gym(\.html)?$/.test(location.pathname)
     ? ['trial', 'practice', 'lobby'].some((k) => q.get(k) === '1') && !['ranked', 'watch', 'cup', 'host'].some((k) => q.has(k))
     : !['login', 'party', 'room', 'kicked', 'deleted', 'code', 'error'].some((k) => q.has(k));   // 組隊、房間連結照舊先登入
-  const tryOut = !app && !skip && !inApp && newbie && guestPage;
+  // 12-26 玩家回報「安卓下載點不開，就不能登入了」：主畫面圖示打不開的安卓沒有別的路。安卓的瀏覽器能全螢幕、能鎖橫的，讓他在瀏覽器裡登入玩：
+  //   按過教學頁的「打不開？在瀏覽器登入玩」（記在這台），或從主畫面圖示點進來、手機卻只是開一個瀏覽器分頁（網址帶 app=1，又不是 App 模式）
+  const web = android && !app && !skip && !inApp && (get('vb.web') === '1' || q.get('app') === '1');
+  if (web) try { localStorage.setItem('vb.web', '1'); } catch (e) { /* 不能存：這一頁照樣放行 */ }
+  const tryOut = !app && !skip && !inApp && !web && newbie && guestPage;
 
   const css = `
 html.m-touch, html.m-touch body { overflow: hidden !important; overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
@@ -124,6 +128,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
 .m-gate li strong { color: #FFE7A8; } .m-gate .ic { display: inline-block; vertical-align: -5px; width: 22px; height: 22px; margin: 0 2px; }
 .m-gate .m-btn { display: block; width: 100%; margin: 4px 0 18px; padding: 15px; border: 0; border-radius: 14px; background: linear-gradient(90deg, #E8C273, #D39A3E); color: #1B2638; font: 900 18px/1 system-ui, sans-serif; }
 .m-gate .m-btn[hidden] { display: none; }
+.m-gate .m-two { display: flex; flex-wrap: wrap; gap: 10px; } .m-gate .m-two .m-btn { flex: 1 1 220px; width: auto; }   /* 橫拿並排、直拿上下 */
 .m-gate .m-why { margin-top: 18px; color: #93A1B3; font-size: 13px; }
 .m-gate .m-ok { margin-top: 16px; padding: 14px; border-radius: 14px; background: rgba(48,164,108,.18); border: 1px solid rgba(48,164,108,.6); color: #CFF5DE; font-weight: 700; }
 .m-gate .m-ok[hidden] { display: none; }`;
@@ -149,7 +154,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const tallWatch = () => { tallStep(); clearInterval(tallTimer); const t0 = performance.now(); tallTimer = setInterval(() => { tallStep(); if (performance.now() - t0 > 5000) clearInterval(tallTimer); }, 30); };
   if (iph) { tallWatch(); addEventListener('orientationchange', tallWatch); addEventListener('pageshow', tallWatch); addEventListener('resize', tallStep); }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
-  if (fitW && (app || skip || tryOut)) {   // 教學頁蓋著時不用縮
+  if (fitW && (app || skip || tryOut || web)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
     const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news, #cup-panel, dialog[data-kit]';   // 12-19 比賽（盃賽）也滿版：以前不在清單裡，手機上比螢幕寬、左右壓到動態島
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
@@ -200,21 +205,21 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const watchDialogs = (again) => new MutationObserver((ms) => { if (ms.some((m) => !mine.has(m.target) && m.target.open)) again(); }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
   let gated = false;   // 教學頁蓋上來了（體驗完要登入）：轉向畫面不要再跳，加到主畫面時手機是直的
   const mount = () => {
-    if (app || skip || tryOut) {   // 從主畫面打開、訪客體驗：只管橫直
+    if (app || skip || tryOut || web) {   // 從主畫面打開、訪客體驗、安卓瀏覽器登入玩：只管橫直
       de.classList.add('m-app');
       const r = make('m-rotate'); r.setAttribute('role', 'alert');
       r.innerHTML = phoneSvg + '<div>為了更好的體驗，請將手機轉過來</div>';
-      for (const t of ['touchstart', 'touchmove', 'pointerdown', 'click']) r.addEventListener(t, (e) => { if (!(tryOut && android)) e.preventDefault(); e.stopPropagation(); }, { passive: false });   // 安卓訪客：擋掉的話瀏覽器不算「親手點的」，不准全螢幕
+      for (const t of ['touchstart', 'touchmove', 'pointerdown', 'click']) r.addEventListener(t, (e) => { if (!((tryOut || web) && android)) e.preventDefault(); e.stopPropagation(); }, { passive: false });   // 安卓訪客：擋掉的話瀏覽器不算「親手點的」，不准全螢幕
       const portrait = matchMedia('(orientation: portrait)');
       const sync = () => { if (portrait.matches && !gated) { if (!r.open || document.querySelector('dialog[open]:not(.m-rotate)')) front(r); } else if (r.open) r.close(); };
       portrait.addEventListener('change', sync); addEventListener('resize', sync); sync(); watchDialogs(() => { if (portrait.matches && !gated) front(r); });
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ignore */ }
-      if (tryOut) {
-        window.__vbNeedApp = () => { if (!gated) { gated = true; window.__vbGated = true; if (r.open) r.close(); gate(); } return true; };   // js/intro.js：要登入時叫這個
+      if (tryOut || web) {
+        if (!web) window.__vbNeedApp = () => { if (!gated) { gated = true; window.__vbGated = true; if (r.open) r.close(); gate(); } return true; };   // js/intro.js：要登入時叫這個
         // 安卓瀏覽器橫的只剩 280 左右高：比賽頁點第一下就全螢幕（網址列收掉），順便鎖橫的，手機鎖了直向也轉得過來。iPhone 的 Safari 沒有這個功能，照剩下的高度排
         if (android && de.requestFullscreen && screen.orientation && screen.orientation.lock) {
           const full = () => {
-            if (document.fullscreenElement || gated || !(portrait.matches || !fitW)) return;   // 開始畫面橫的不用：按「開始遊戲」馬上換頁，會閃一下
+            if (document.fullscreenElement || gated || !(portrait.matches || !fitW || web)) return;   // 開始畫面橫的不用：按「開始遊戲」馬上換頁，會閃一下
             de.requestFullscreen({ navigationUI: 'hide' }).then(() => { for (const t of ['pointerup', 'click']) removeEventListener(t, full, true); return screen.orientation.lock('landscape'); }).catch(() => {});   // 沒成功：下一次點再試；成功過就不再要（自己退出全螢幕的人不會一直被拉回去）
           };
           for (const t of ['pointerup', 'click']) addEventListener(t, full, true);
@@ -245,12 +250,13 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
     const g = make('m-gate');
     g.innerHTML = `<div class="m-in"><div class="m-logo"><img src="/assets/img/brand/apple-touch-180.png" alt=""><b>PLAY <i>ONE</i></b></div>
 <h1>${inApp && newbie && guestPage ? '用瀏覽器打開，直接玩一場' : played ? '加到主畫面，登入繼續打' : '先把 Play One 加到主畫面'}</h1>
-<button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>${inApp && android ? `<a class="m-btn" id="m-chrome" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end" style="text-align:center;text-decoration:none">用 Chrome 開啟</a>` : ''}
+<div class="m-two"><button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>${android && !inApp ? `<button type="button" class="m-btn" id="m-web" style="background:none;border:1px solid #FFF4DF80;color:#FFF4DF">打不開？在瀏覽器登入玩</button>` : ''}</div>${inApp && android ? `<a class="m-btn" id="m-chrome" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end" style="text-align:center;text-decoration:none">用 Chrome 開啟</a>` : ''}
 <ol>${steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>
 ${canTry ? `<button type="button" class="m-btn" id="m-try" style="margin-top:18px">${played ? '先不登入，繼續玩' : '先不登入，直接玩'}</button>` : ''}
 <div class="m-ok" id="m-ok" hidden>安裝好了！回到手機主畫面，點 Play One 圖示開始玩。</div>
 <p class="m-why">${ios && !/Safari/.test(ua.replace(/CriOS|FxiOS|EdgiOS/, 'X')) && !inApp ? '找不到「加入主畫面」：請改用 Safari 打開這個網址。' : '已經加過了？直接到主畫面點 Play One 圖示。'}</p></div>`;
     { const t = g.querySelector('#m-try'); if (t) t.addEventListener('click', () => { window.__leavingOk = true; try { for (const k of ['vb.afterLogin', 'vb.guest.back']) sessionStorage.removeItem(k); } catch (e) { /* 沒存就沒事 */ } history.replaceState(null, '', played ? '/index.html#lobby' : '/index.html'); location.reload(); }); }   // 打過的回訪客大廳；沒打過的從開始畫面進第一場
+    { const t = g.querySelector('#m-web'); if (t) t.addEventListener('click', () => { window.__leavingOk = true; try { localStorage.setItem('vb.web', '1'); } catch (e) { /* 不能存：下一頁網址帶著 app=1 也放行 */ } if (tryOut) { try { sessionStorage.removeItem('vb.guest.skip'); } catch (e) { /* ignore */ } location.href = '/index.html?app=1&login=1#lobby'; } else { q.set('app', '1'); location.replace(location.pathname + '?' + q + location.hash); } }); }   // 訪客按了登入才看到這頁：直接回登入畫面；登入過、房間連結：原來那頁重開
     if (window.__vbGuestTest) window.__vbGuestTest.bar(g);
     front(g); watchDialogs(() => front(g));
     de.classList.add('m-gated');
@@ -265,7 +271,7 @@ ${canTry ? `<button type="button" class="m-btn" id="m-try" style="margin-top:18p
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__vbInstall = e; });
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
   // 教學頁蓋著時，底下的網頁不要偷跑（不播開場音樂、不自動進大廳）：其他程式可以看 window.__vbGated
-  window.__vbGated = !(app || skip || tryOut);
+  window.__vbGated = !(app || skip || tryOut || web);
 
   // ---- 測試站、本機：「用訪客身分測試」（12-23 使用者「登入測試又不是訪客了」）
   // 這個分頁的 localStorage 換成一份空白的（存在 sessionStorage），網頁就把這台當成全新訪客：沒登入、沒體驗過、設定全是預設。
