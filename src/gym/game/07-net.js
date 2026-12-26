@@ -2275,7 +2275,7 @@ function emoStep(dt) {
       if (H.stage === 'gather' && now >= H.tS) {   // 手掌拍在一起
         H.stage = 'slap'; for (const id of H.ring) emoSet(id, 'slap', 0.65);
         for (const p of H.pts || []) vbBurst(p, '#F2B705', H.ring.length > 2 ? 12 : 14, 2.4);
-        sfx('block', 0.8, new THREE.Vector3(H.C.x, 1.75, H.C.z));
+        sfx('five', H.ring.length, new THREE.Vector3(H.C.x, 1.75, H.C.z));
         if (H.ring.includes(vmMe())) toast(`擊掌 ×${H.ring.length}`, 1500);
       }
       if (H.stage === 'slap' && now > H.tS + 680) emoHi5Off(H, now);
