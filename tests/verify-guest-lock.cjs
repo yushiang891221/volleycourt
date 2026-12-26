@@ -16,11 +16,11 @@ async function load({ host = 'playone.fyi', search = '', path: p = '/', token = 
 (async () => {
   const { G, cls } = await load();
   assert.equal(G.isGuest(), true); assert(cls.has('guest'));
-  const ok = { '?site=bs-shenjing&trial=1': 'trial', '?trial=1&openExternalBrowser=1': 'trial', '?site=bs-shenjing&practice=1': 'practice', '?site=x&practice=1&tutorial=1': 'practice', '?practice=1&tutorial=free': 'practice', '?practice=1&tutorial=class': 'practice',
+  const ok = { '?site=bs-shenjing&trial=1': 'trial', '?trial=1&openExternalBrowser=1': 'trial', '?site=bs-shenjing&practice=1': 'practice', '?site=x&practice=1&tutorial=1': 'practice', '?practice=1&tutorial=free': 'practice', '?site=bs-shenjing&practice=1&vsai=2v2&lv=1': 'practice', '?practice=1&tutorial=class': 'practice',
     '?site=bs-shenjing&lobby=1': 'lobby', '?site=bs-shenjing&trial=1&gr=G0123456789ABCDEF0123': 'trial' };
   for (const [q, w] of Object.entries(ok)) assert.equal(G.guestPage(q), w, q);
   const no = ['', '?', '?site=bs-shenjing', '?room=ABC123', '?gr=G0123456789ABCDEF0123', '?trial=1&gr=ABC123', '?trial=1&gr=', '?trial=1&gr=G0123456789ABCDEF0123&host=1', '?trial=1&gr=G0123456789ABCDEF0123&room=A1', '?trial=1&gr=G0123456789ABCDEF0123&gr=ABC', '?practice=1&gr=G0123456789ABCDEF0123', '?guest=1',
-    '?trial=1&ranked=1', '?trial=1&room=ABC123', '?trial=1&practice=1', '?trial=1&trial=1', '?trial=0', '?trial=1&dev=1', '?practice=1&tutorial=drill', '?practice=1&tutorial=toString', '?practice=1&room=A1', '?practice=1&cup=3', '?practice=1&lobby=1', '?lobby=1&ranked=1', '?ranked=1&room=x&me=1', '?watch=1&room=x', '?trial=1&lobby=wss://x'];
+    '?trial=1&ranked=1', '?trial=1&room=ABC123', '?trial=1&practice=1', '?trial=1&trial=1', '?trial=0', '?trial=1&dev=1', '?practice=1&tutorial=drill', '?practice=1&vsai=2v2', '?practice=1&vsai=2v2&lv=6', '?practice=1&vsai=9v9&lv=1', '?vsai=2v2&lv=1', '?practice=1&vsai=2v2&lv=1&room=A1', '?practice=1&vsai=2v2&lv=1&tutorial=drill', '?practice=1&tutorial=toString', '?practice=1&room=A1', '?practice=1&cup=3', '?practice=1&lobby=1', '?lobby=1&ranked=1', '?ranked=1&room=x&me=1', '?watch=1&room=x', '?trial=1&lobby=wss://x'];
   for (const q of no) assert.equal(G.guestPage(q), '', '不該放行：' + q);
   console.log(`PASS 網址：${Object.keys(ok).length} 種可以、${no.length} 種擋`);
 

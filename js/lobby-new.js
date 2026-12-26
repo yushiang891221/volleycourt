@@ -101,7 +101,7 @@ function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變
 arrange();
 const open = (panel, ...a) => import('./lobby-panels.js?v=1224e').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
 const slide = k => function go() { if (shutAll(go) === false) return; pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
-S.rank.onclick = slide('rank'); S.free.onclick = slide('free');
+S.rank.onclick = slide('rank'); const slideFree = slide('free'); S.free.onclick = () => { if (pick === 'free' && vsai) { vsai = false; drawRank(true); } else { vsai = false; slideFree(); } };   // 在選強度那一層：先回到練習的五條
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
 S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('大型盃賽還在載入，請稍後再試')));
 const sub = (k, t) => lockSub(S[k], t);
@@ -156,14 +156,23 @@ function drawRank(moved) {
   drawBar();
 }
 
-// ── 練習：跟積分賽一樣在左邊滑出四條，點了直接進球館（12-24 使用者「點練習也要像積分賽滑出來顯示的方式」）──────────
+// ── 練習：跟積分賽一樣在左邊滑出五條，點了直接進球館（12-24 使用者「點練習也要像積分賽滑出來顯示的方式」）──────────
 const PRAC = [['tut', '新手教學', '六個基本動作', '#D8583A', CR, { tutorial: 1 }], ['drill', '自由練習', '一直打同一種球', '#2D55D0', CR, { tutorial: 'free' }], ['atk', '挑戰模式', '一分鐘比分數', '#FFB81C', INK, { tutorial: 'drill' }], ['class', '排球小教室', '輪轉、站位、規則', '#1E9489', CR, { tutorial: 'class' }]];
+// 12-26 玩家建議「希望有一個跟電腦的 2v2 可以練習」、使用者「加，不算戰績」：按了換成五種強度，點強度直接開打（在自己這台打，不用台北）
+const LV = [['新手', '#1E9489', CR], ['球友', '#2D55D0', CR], ['高手', '#FFB81C', INK], ['校隊', '#D8583A', CR], ['企聯', '#22345E', CR]];
+let vsai = false;
 function drawPrac() {
+  prac.style.setProperty('--c', vsai ? LV.length : PRAC.length + 1);
+  if (vsai) { prac.replaceChildren(...LV.map(([t, cl, fg], i) => {
+    const b = strip('p-lv', t, cl, fg, .52), pips = mk('span', 'l2-pip'); b.style.setProperty('--n', i); b.dataset.lv = i + 1; for (let k = 0; k < 5; k++) pips.append(mk('i', k <= i ? 'on' : '')); b.querySelector('small').replaceWith(pips);
+    b.onclick = () => { b.disabled = true; import('./guest.js').then(m => { location.href = m.vsAiUrl(i + 1); }); }; return b;
+  })); return; }
   let done = 0; try { done = Object.values(JSON.parse(localStorage.getItem('vb.tutorial') || 'null')?.done || {}).filter(Boolean).length; } catch {}
+  const ai = strip('p-ai', '跟電腦打', '#22345E', CR, .52); ai.style.setProperty('--n', PRAC.length); ai.dataset.g = 'vsai'; lockSub(ai, '2 對 2，選強度'); ai.onclick = () => { vsai = true; drawRank(true); };
   prac.replaceChildren(...PRAC.map(([im, t, s, cl, fg, q], i) => {
     const b = strip('p-' + im, t, cl, fg, .52); b.style.setProperty('--n', i); if (im === 'atk') b.dataset.g = 'challenge'; lockSub(b, im === 'tut' && done ? (done >= 6 ? '完成' : `${done} / 6`) : s);
     b.onclick = () => { b.disabled = true; const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }); window.VBLobby?.carry?.(p); location.href = 'gym.html?' + p; }; return b;
-  }));
+  }), ai);
 }
 addEventListener('pageshow', e => e.persisted && drawPrac());   // 從球館按上一頁回來，剛剛按的那條要能再按
 

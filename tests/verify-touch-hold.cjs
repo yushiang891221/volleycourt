@@ -4,6 +4,7 @@
 //   2. 放開的通知整個沒收到：靠觸控事件附的「螢幕上還有哪些手指」收尾，不能一直走、一直伸手
 //   3. 倒地、暫停（重播）時先按住：恢復後接上；推著跑也不能又撲一次；只點一下就放的不接
 //   4. 跳起來舉、還沒離地就被中斷：不能一直舉著手
+//   6. 12-26「跳」換成「撲救」：按下去就撲、方向照搖桿（輕推也算）、沒推往球的落點、沒有球往前；點一下扣＝起跳、空中再點＝吊球；以前調過「跳」位置的照用
 //   5. 切到別的 App 再回來、整個觸控被系統取消、三根手指照不同順序放：全部要停，而且下一下馬上按得到
 // 用法：node tests/verify-touch-hold.cjs   （ROOT=資料夾 可以查別的版本；GPU=1 用顯示卡）
 const { spawn, execFileSync } = require('node:child_process');
@@ -58,7 +59,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const move = async (i, dx, dy = 0) => { const q = [...F.get(i)]; for (let k = 1; k <= 4; k++) { F.set(i, [q[0] + dx * k / 4, q[1] + dy * k / 4]); await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts() }); await sl(20); } };
     const up = async (i) => { const q = F.get(i); F.delete(i); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: q[0], y: q[1], id: i }] }); };
     const cancel = async () => { F.clear(); await send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); };
-    const B = {}; for (const a of ['spike', 'jump', 'bump', 'set']) B[a] = await ev(`(() => { const r = document.querySelector('#vpad button[data-act="${a}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const B = {}; for (const a of ['spike', 'dive', 'block', 'bump', 'set']) B[a] = await ev(`(() => { const r = document.querySelector('#vpad button[data-act="${a}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     const J = [180, 280], JOY = `Math.hypot(__gym.walk.joy.x, __gym.walk.joy.y)`, RECV = `!!__gym.walk.recv?.hold`, SET = `!!__gym.walk.setAim`;
     const still = async (x, ms = 500) => !(await until(`!(${x})`, ms));   // 這段時間裡一直成立
 
@@ -67,7 +68,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(l1 && await until(`__gym.walk.joy.x < -0.5`, 1500), '搖桿：追蹤被收走，手指往左拖還是跟著走'); await up(1); ok(await until(`${JOY} === 0`, 1500), '搖桿：放開就停');
     await down(2, ...B.bump); await move(2, 24); await until(RECV); const l2 = await ev(`__lose('bump')`); await move(2, 10);
     ok(l2 && await still(RECV), '接：追蹤被收走，手還伸著'); await up(2); ok(await until(`!${RECV}`, 1500), '接：放開就收手');
-    await down(2, ...B.jump); await sl(40); await up(2); await until(`!!__gym.walk.air`); await ev(`if (__gym.walk.air) { __gym.walk.air.g = 0.5; __gym.walk.air.vy = 0.8; } void 0`);   /* 飄久一點：沒有顯示卡的機器也來得及按 */ await down(2, ...B.spike); await move(2, 16); const l3 = await ev(`__lose('spike')`); await move(2, 8); await up(2);
+    await down(2, ...B.spike); await sl(40); await up(2); await until(`!!__gym.walk.air`); await ev(`if (__gym.walk.air) { __gym.walk.air.g = 0.5; __gym.walk.air.vy = 0.8; } void 0`);   /* 飄久一點：沒有顯示卡的機器也來得及按 */ await down(2, ...B.spike); await move(2, 16); const l3 = await ev(`__lose('spike')`); await move(2, 8); await up(2);
     ok(l3 && await until(`!!__gym.walk.swing`, 1000), '空中扣：追蹤被收走，放開還是會揮臂'); await ev(`__gym.walk.air = null; void 0`); await until(`!__gym.walk.air && !__gym.walk.swing`);
 
     // ---- 2. 放開的通知沒收到
@@ -97,8 +98,26 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const next = async (n) => { await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); ok(await until(`${JOY} > 0.5 && ${RECV}`, 1500), n + '：下一下馬上按得到'); await up(2); await up(1); ok(await until(none, 1500), n + '：再放開都停'); };
     await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await until(`${JOY} > 0.5 && ${RECV}`); await ev(`dispatchEvent(new Event('blur')); void 0`); ok(await until(none, 1500), '切到別的 App：搖桿和「接」都停'); await up(2); await up(1); await next('切到別的 App 再回來');
     await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await until(`${JOY} > 0.5 && ${RECV}`); await cancel(); ok(await until(none, 1500), '整個觸控被系統取消：都停'); await next('被系統取消後');
-    for (const order of [[1, 2, 3], [3, 1, 2], [2, 3, 1]]) { await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await down(3, ...B.jump); await sl(60); for (const i of order) await up(i); ok(await until(none, 1500), `三根手指照 ${order.join('、')} 的順序放：都停`); }
+    for (const order of [[1, 2, 3], [3, 1, 2], [2, 3, 1]]) { await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await down(3, ...B.block); await sl(60); for (const i of order) await up(i); ok(await until(none, 1500), `三根手指照 ${order.join('、')} 的順序放：都停`); }
     await next('三根手指之後');
+    // ---- 6. 撲救鍵、點扣起跳
+    await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000);
+    await ev(`(() => { const w = __gym.walk; let d = null; window.__dv = null; Object.defineProperty(w, 'dive', { configurable: true, enumerable: true, get: () => d, set(v) { d = v; if (v && v.vx !== undefined && v !== window.__dvo) { window.__dvo = v; window.__dv = { vx: v.vx, vz: v.vz, yaw: w.yaw, x: w.x, z: w.z, joy: [w.joy.x, w.joy.y] }; } } }); })(); void 0`);
+    const calm = async () => { await ev(`__gym.walk.dive = null; __gym.walk.down = 0; __gym.walk.recv = null; __gym.walk.air = null; __gym.balls.forEach((b) => { b.rest = 9; b.v.set(0, 0, 0); }); window.__dv = null; void 0`); await sl(120); };
+    const ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b)))) * 180 / Math.PI;
+    const way = (d, jx, jy) => [-Math.sin(d.yaw) * -jy + Math.cos(d.yaw) * jx, -Math.cos(d.yaw) * -jy - Math.sin(d.yaw) * jx];
+    await calm(); await down(1, ...J); await move(1, 14, 6); await down(2, ...B.dive); await until('__dv', 1500); let d = await ev('__dv'); await up(2); await up(1);
+    ok(d && Math.hypot(...d.joy) < 0.6 && ang([d.vx, d.vz], way(d, ...d.joy)) < 2, '搖桿輕推＋撲：手指還沒放開就撲，方向＝搖桿', d);
+    await calm(); await down(2, ...B.dive); await until('__dv', 1500); d = await ev('__dv'); await up(2); ok(d && ang([d.vx, d.vz], way(d, 0, -1)) < 2, '沒推搖桿、沒有球：往前撲', d);
+    await calm(); const put = `(() => { const w = __gym.walk, b = __gym.balls[0], c = Math.cos(w.yaw), s = Math.sin(w.yaw); b.rest = 0; b.mine = false; b.m.position.set(w.x + c * 2.5, 6, w.z - s * 2.5); b.v.set(0, 0.01, 0); return true; })()`;   // 右手邊 2.5 公尺、直直掉下來
+    await ev(put); await down(2, ...B.dive); await until('__dv', 1500); d = await ev('__dv'); await up(2); ok(d && ang([d.vx, d.vz], way(d, 1, 0)) < 8, '沒推搖桿、球在右邊：往球的落點撲', d);
+    await calm(); await ev(put); await down(1, ...J); await move(1, -30); await down(2, ...B.dive); await until('__dv', 1500); d = await ev('__dv'); await up(2); await up(1); ok(d && ang([d.vx, d.vz], way(d, -1, 0)) < 2, '球在右邊、搖桿推左：照搖桿往左撲', d);
+    await calm(); await down(1, ...J); await move(1, 120); await until('__gym.walk.joyRun', 1500); await down(2, ...B.bump); ok(await until('__dv', 1500), '推著跑按「接」照樣是撲救'); await up(2); await up(1);
+    await calm(); await down(2, ...B.spike); await sl(30); await up(2); const j1 = await until('!!__gym.walk.air', 1500); await ev(`if (__gym.walk.air) { __gym.walk.air.g = 0.5; __gym.walk.air.vy = 0.8; } void 0`);
+    await down(3, ...B.dive); await sl(40); await up(3); const nd = await ev('!__dv'); await ev(`(() => { const p = document.querySelector('#vpad button[data-act="spike"]'), q = p.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', clientX: q.left + 9, clientY: q.top + 9 }; p.dispatchEvent(new PointerEvent('pointerdown', o)); window.__c1 = !!__gym.walk.charge; p.dispatchEvent(new PointerEvent('pointerup', o)); })(); void 0`);
+    ok(j1 && nd && await ev('__c1 && __gym.walk.swing?.tip === true'), '點一下扣＝起跳；空中按撲沒反應；空中再點扣＝吊球', { j1, nd }); await calm();
+    const old = await ev(`(() => { const k = 'vb.touchLayout2', was = localStorage.getItem(k); localStorage.setItem(k, JSON.stringify({ _v: 2, jump: [-222, -111, 1.3] })); vbTouchLayoutApply(); const s = document.querySelector('#vpad .tb-dive').style, r = [s.getPropertyValue('--dx'), s.getPropertyValue('--dy'), s.getPropertyValue('--k')]; was == null ? localStorage.removeItem(k) : localStorage.setItem(k, was); vbTouchLayoutApply(); return r; })()`);
+    ok(old.join() === '-222px,-111px,1.3', '以前調過「跳」的位置和大小：撲救照用', old);
     ok(!await ev(`document.querySelectorAll('#vpad button.on').length`), '最後沒有按鍵還亮著'); ok(!errs.length, '沒有網頁錯誤', errs.slice(0, 3));
   } catch (e) { fails++; console.log('FAIL ' + (e.stack || e)); } finally { try { ws && ws.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(400); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 4, retryDelay: 300 }); } catch (_) { /* 還鎖著 */ } }
   console.log(fails ? 'FAIL ' + fails : 'PASS verify-touch-hold'); process.exit(fails ? 1 : 0);
