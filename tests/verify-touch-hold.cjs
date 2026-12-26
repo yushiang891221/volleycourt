@@ -125,10 +125,11 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const pos = (k) => ev(`(() => { const r = document.querySelector('#vpad .tb-${k}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; })()`);
     await sl(300); const b1 = await pos('bump'), d1 = await pos('dive'), room = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2], near = { dive: room(b1, d1) }; for (const k of ['spike', 'set', 'block']) near[k] = room(b1, await pos(k));
     ok(near.dive >= 6 && near.dive <= 40 && near.dive <= near.set && near.dive <= near.block, '「撲」緊鄰「接」，中間有留空', near);
-    await calm(); await down(2, b1[0], b1[1]); await until(RECV, 1500); await move(2, 60); await move(2, -110, -80); ok(await ev(`${RECV} && !__dv && Math.abs(__gym.walk.recvAim) > 0.1`), '按住「接」左右拖：轉手臂，不會撲'); await up(2);
+    await calm(); await down(2, b1[0], b1[1]); await until(RECV, 1500); await move(2, 60); await move(2, -110); ok(await ev(`${RECV} && !__dv && Math.abs(__gym.walk.recvAim) > 0.1`), '按住「接」左右拖：轉手臂，不會撲'); await up(2);
     await calm(); await down(2, b1[0], b1[1]); await until(RECV, 1500); const vx = d1[0] - b1[0], vy = d1[1] - b1[1], far = Math.hypot(vx, vy), k1 = (far - d1[2] * 0.9) / far;
     await move(2, vx * k1, vy * k1); ok(await ev(`${RECV} && !__dv`), '按著「接」晃到「撲」的邊邊：不撲'); await down(1, ...J); await move(1, 0, 14); await move(2, vx * (1 - k1), vy * (1 - k1)); const sd = await until('__dv', 1500); d = await ev('__dv');
     ok(sd && ang([d.vx, d.vz], way(d, ...d.joy)) < 2, '按住「接」滑進「撲」：不用放開就撲，方向＝搖桿', d); await up(2); await up(1);
+    await calm(); { const q = await pos('spike'), e = Math.hypot(d1[0] - q[0], d1[1] - q[1]), k = q[2] * 0.95 / e; await down(2, q[0] + (d1[0] - q[0]) * k, q[1] + (d1[1] - q[1]) * k); await sl(60); await up(2); ok(await until('!!__gym.walk.air || !!__gym.walk.jumpPrep', 1500) && !await ev('!!__dv'), '按在「扣」靠「撲」的邊邊：是扣，不會撲'); await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000); }
     await calm(); await down(2, ...B.set); const hs = await until(SET, 1500); await up(2); ok(hs && await until(`!${SET}`, 1500), '「舉」按得到、放開不會卡住');
     const keep = await ev(`(() => { const k = 'vb.touchLayout2', was = localStorage.getItem(k), has = () => document.body.classList.contains('pad-row'), r = [has()]; localStorage.setItem(k, JSON.stringify({ _v: 2, set: [-120, -100, 1] })); vbTouchLayoutApply(); r.push(has()); was == null ? localStorage.removeItem(k) : localStorage.setItem(k, was); vbTouchLayoutApply(); r.push(has()); return r; })()`); ok(keep.join() === 'true,false,true', '以前自己擺過的人照他原本的排法，沒擺過的用新排法', keep);
     await calm();
@@ -140,7 +141,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       return { n: C.length, gap: +gap.toFixed(1), bad }; })()`;
     for (const [nm, w, h, l] of [['小手機', 568, 320, 0], ['一般手機', 667, 375, 0], ['瀏海手機', 852, 393, 59], ['長手機', 915, 412, 0]]) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setSafeAreaInsetsOverride', { insets: { left: l, right: l, bottom: l ? 21 : 0 } });
-      await sl(450); const q = await ev(LAY); ok(q.n >= 5 && !q.bad.length, `${nm} ${w}×${h}：按鍵不互相蓋到、不超出畫面、字放得下`, q);
+      await sl(450); const q = await ev(LAY); if (l) { const R = await ev(`Math.min(...[...document.querySelectorAll('#vpad button[data-act]')].filter((b) => !b.hidden && b.offsetWidth).map((b) => innerWidth - b.getBoundingClientRect().right))`); ok(R >= 48, '反過來拿、動態島在右邊：壓不到按鍵', R); } ok(q.n >= 5 && !q.bad.length, `${nm} ${w}×${h}：按鍵不互相蓋到、不超出畫面、字放得下`, q);
     }
     ok(!await ev(`document.querySelectorAll('#vpad button.on').length`), '最後沒有按鍵還亮著'); ok(!errs.length, '沒有網頁錯誤', errs.slice(0, 3));
   } catch (e) { fails++; console.log('FAIL ' + (e.stack || e)); } finally { try { ws && ws.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(400); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 4, retryDelay: 300 }); } catch (_) { /* 還鎖著 */ } }

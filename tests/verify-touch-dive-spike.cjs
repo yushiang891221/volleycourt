@@ -54,7 +54,7 @@ console.log('PASS 撲的方向：搖桿四方向、輕推、往球修、沒推�
   for (const k of ['spike', 'set', 'dive', 'block']) { const m = css.match(new RegExp(`pad-row:not\\(\\.one-key\\) \\.vpad[^{]*tb-${k} \\{ --dx: calc\\(var\\(--pad-u\\) \\* ([-.\\d]+)\\); --dy: calc\\(var\\(--pad-u\\) \\* ([-.\\d]+)\\); --s: calc\\(var\\(--pad-u\\) \\* ([.\\d]+)\\)`)); assert(m, '找不到新排法：' + k); P[k] = m.slice(1).map(Number); }
   const gap = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]) - (P[a][2] + P[b][2]) / 2, K = Object.keys(P);
   for (const a of K) for (const b of K) if (a < b) assert(gap(a, b) * 54 >= 6, `${a}／${b} 太近：最小的手機只剩 ${(gap(a, b) * 54).toFixed(1)}`);
-  const g = gap('bump', 'dive'); assert(g >= 0.18 && g <= 0.5, '「撲」要在「接」旁邊、中間留空 ' + g.toFixed(2));
+  const g = gap('bump', 'dive'); assert(g >= 0.18 && g <= 0.5, '「撲」要在「接」旁邊、中間留空 ' + g.toFixed(2)); assert(gap('spike', 'dive') * 54 >= 10, '「扣」和「撲」太近，會按錯');
   assert(!/touchNear|padSwap|vbTouchIcon/.test(touch) && !/\.vpad\.dv/.test(css), '按鍵不會自己換位置');
   const st = {}, c = vm.createContext({ JSON, Object, Array, KEY: 'k', TOUCH_DEF: {}, localStorage: { getItem: (k) => st[k] ?? null, setItem: (k, v) => { st[k] = v; } } });
   vm.runInContext(cut(touch, "load = () => { let L", '    // 12-14 使用者').replace('load =', 'var load =').trim().replace(/,$/, ';') + cut(touch, '    const oldPos = ', '    const apply = ').replace(/const (oldPos|mine|save)/g, 'var $1').replace('rowPos =', 'rowPos ='), c);

@@ -1469,12 +1469,13 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
   body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2); --dy: 0px; }
   body.touch-ui.bump-big .vpad button.tb-dive { --dx: calc(var(--pad-u) * -1); --dy: calc(var(--pad-u) * -2.7); }   /* 12-21 使用者「跳的位置移到紅色的圈那裏」（截圖圈在「舉」正上方、「扣」左上） */
 }
-/* 12-26 使用者「接球和撲救放一起」＋挑「上攻下守」：下排攔、撲、接，上排舉、扣，撲固定在接左邊（中間留空）。自己擺過的人（沒有 .pad-row）照他原本的；簡單操作另外排（下面 .one-key） */
+/* 12-26 使用者「接球和撲救放一起」＋試按頁選「一圈等距」：四顆繞著接排一圈，由下往上攔、舉、扣、撲；撲固定在接上方（中間留空）。
+   撲離螢幕右邊至少 50px：瀏海手機反過來拿，動態島在右邊中間，再靠右會被壓到。自己擺過的人（沒有 .pad-row）照他原本的；簡單操作另外排（下面 .one-key） */
 @media (orientation: landscape) {
-  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * .02); --dy: calc(var(--pad-u) * -1.68); --s: calc(var(--pad-u) * 1.4); }
-  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.42); --dy: calc(var(--pad-u) * -1.38); --s: calc(var(--pad-u) * 1.22); }
-  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad button.tb-dive { --dx: calc(var(--pad-u) * -1.58); --dy: calc(var(--pad-u) * .14); --s: calc(var(--pad-u) * 1.12); }
-  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad button.tb-block { --dx: calc(var(--pad-u) * -2.84); --dy: calc(var(--pad-u) * .14); --s: calc(var(--pad-u) * 1.12); }
+  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * -0.66); --dy: calc(var(--pad-u) * -1.8); --s: calc(var(--pad-u) * 1.2); }
+  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.58); --dy: calc(var(--pad-u) * -0.76); --s: calc(var(--pad-u) * 1.04); }
+  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad button.tb-dive { --dx: calc(var(--pad-u) * 0.68); --dy: calc(var(--pad-u) * -1.58); --s: calc(var(--pad-u) * 1.12); }
+  body.touch-ui.bump-big.pad-row:not(.one-key) .vpad button.tb-block { --dx: calc(var(--pad-u) * -1.74); --dy: calc(var(--pad-u) * 0.4); --s: calc(var(--pad-u) * 1.04); }
 }
 /* 12-26 使用者「用原本文字的方式」「符合我們大廳風格」「一樣要用圓形」：圓鈕＋大字，顏色、米白細邊、斜切的明暗面跟大廳的牌子同一套（css/lobby-new.css）
    --g1 亮面、--g2 暗面、--t 字、--o 邊。該按的那顆＝黃邊＋微光（跟大廳「積分賽」一樣）；沒有特別該按哪顆時是「接」 */
@@ -30728,7 +30729,7 @@ async function prepareCreatorShot() {
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
 //   平常（沒按扣）也能轉手機看四周：左右轉＝轉頭、上下傾＝抬頭低頭，跟右半邊手指拖曳一起用；設定「遊戲」頁可關（gyroLook）
 const TOUCH = { on: false, aim: null, mark: null, press: null };
-// 12-26 使用者：圖示、剪影、插畫都不要，「還是用原本文字的方式」＋「符合我們大廳風格」＋「一樣要用圓形」→ 按鍵只有大字，顏色照大廳（style.css .ticon）；「接球和撲救放一起」→ 撲固定在接的左邊，每顆都不會自己換位置
+// 12-26 使用者：圖示、剪影、插畫都不要，「還是用原本文字的方式」＋「符合我們大廳風格」＋「一樣要用圓形」→ 按鍵只有大字，顏色照大廳（style.css .ticon）；「接球和撲救放一起」→ 撲固定在接的上方（試按頁選「一圈等距」），每顆都不會自己換位置
 const TAP_GAP = 100;   // 點兩下「扣」：第一下放開到第二下按下不到 0.1 秒＝手指抖一下，不算
 // 12-20 玩家回報「一直斷觸、按了也不會反應」，錯誤紀錄看不到 → 打完跟「比賽順暢度」一起送按鍵次數（只送不是 0 的）：
 //   spike/set/bump/block/dive＝各按幾次（12-26 以前的版本是 jump）、joy＝搖桿按下、cancel/jcancel＝按鍵／搖桿被系統中斷、lost＝手指追蹤被搶走、stale＝上一次放開沒收到、
