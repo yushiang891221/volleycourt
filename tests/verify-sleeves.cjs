@@ -40,7 +40,9 @@ for (const s of ['m', 'f']) {
 }
 { const mv = read('js/cloth-move.js');   // 12-26 衣服會動搬到 js/cloth-move.js
   assert(/swD - swN \* min\(0\.0, dot\(swD, swN\) \+ swR\)/.test(mv) && /swR = length\(swn\)/.test(mv) && real.includes('MOVE_GLSL'), '衣服晃動不能把布推進身體裡');
-  const up = +/const TOP = \{[^}]*\bup: ([\d.]+)/.exec(mv)[1]; assert(up <= 0.045, '上衣下擺掀超過 4.5 公分，衣服和褲子中間會露出空的'); }
+  // 12-27：衣服裡面已經有腰和背的皮膚（jersey-cuts.js 的 belly），掀起來不再是空的；使用者要看得到布在動 → 上限從 4.5 放到 7 公分，每個角加起來也不能超過
+  const num = (o, k) => +new RegExp('\\b' + o + ' = \\{[^}]*\\b' + k + ': ([\\d.]+)').exec(mv)[1]; assert(num('TOP', 'up') <= 0.07 && num('OUT', 'up') <= 0.07 && num('OUT', 'side') <= 0.09, '下擺掀太高或甩太開');
+  assert(/belly/.test(read('js/jersey-cuts.js')), '掀起來裡面要有身體'); assert(!/onShade/.test(mv), '電腦降階後衣服還是要會動'); }
 console.log('PASS 袖型畫面、下擺晃動');
 
 // 2026-12-02：球隊球衣的設計（花紋、字、字型）換新角色時漏畫 → 角色、第一人稱、設計器、縮圖都要用同一套

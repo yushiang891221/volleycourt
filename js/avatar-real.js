@@ -816,7 +816,7 @@ function jerseyPrep(T, o) {
     arm[i] = a; tt[i] = 1 - a; if (a < 0.2) { cz += pos.getZ(i); cn++; }
     const low = 1 - Math.max(0, Math.min(1, (pos.getY(i) - y0) / (Hh * 0.6))), push = (0.006 + 0.012 * low) * (1 - a) * perM;
     pos.setXYZ(i, pos.getX(i) + nor.getX(i) * push, pos.getY(i), pos.getZ(i) + nor.getZ(i) * push);
-    sway[i] = low ** 1.6 * (1 - a);
+    sway[i] = low ** 1.25 * (1 - a);
   }
   cz /= Math.max(1, cn);
   // 布不貼身（12-13）；胸口上緣以下才拉平
@@ -840,10 +840,13 @@ function swayNormals(T, o) {
     const k = nor.getX(i) * tp.getX(i) + nor.getZ(i) * tp.getZ(i) < 0 ? -1 : 1; raw[i * 3] = nor.getX(i) * k; raw[i * 3 + 1] = nor.getY(i) * k; raw[i * 3 + 2] = nor.getZ(i) * k;
     if (sway.getX(i) > 1e-4) ids.push(i); else out.set(raw.subarray(i * 3, i * 3 + 3), i * 3);
   }
+  // 12-27 褲頭以下：布和身體中間還有褲子，最多貼回去 2 公釐（以前照身體算，下擺動得多時褲子會從後面穿出來）；褲頭以上 6 公分內慢慢放回原本的餘量
+  const q = T.parts.shorts.geometry.attributes.position; let yW = -1e9; for (let i = 0; i < q.count; i++) yW = Math.max(yW, q.getY(i));
+  const slack = (i) => { const r = g.userData.room[i], f = hemAmt(0, 0.06, (p.getY(i) - yW) * T.k), m = Math.min(r, 0.002 / T.k); return m + (r - m) * f; };
   for (const i of ids) {
-    let x = 0, y = 0, z = 0;
+    let x = 0, y = 0, z = 0;   /* y 最後不用：布只往水平推，下擺一圈才會一樣高 */
     for (const j of ids) { const dx = p.getX(j) - p.getX(i), dy = p.getY(j) - p.getY(i), dz = p.getZ(j) - p.getZ(i), w = 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / Rr; if (w <= 0) continue; x += raw[j * 3] * w; y += raw[j * 3 + 1] * w; z += raw[j * 3 + 2] * w; }
-    const L = (Math.hypot(x, y, z) || 1) / Math.max(1e-4, g.userData.room[i]); out[i * 3] = x / L; out[i * 3 + 1] = y / L; out[i * 3 + 2] = z / L;
+    y = 0; const L = (Math.hypot(x, z) || 1) / Math.max(1e-4, slack(i)); out[i * 3] = x / L; out[i * 3 + 1] = y / L; out[i * 3 + 2] = z / L;
   }
   delete g.userData.room;
   g.setAttribute('swn', new THREE.BufferAttribute(out, 3));
