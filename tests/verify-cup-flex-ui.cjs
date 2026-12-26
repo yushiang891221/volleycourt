@@ -122,6 +122,11 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     await ev(`CUPS[0].bracket.hold={until:0,why:'',at:Date.now()};CUPS[0].ver++;op('leave-wait');await openC();op('wait');return 1`); assert.match(await ev(`return tx('.wr-clock')`), /賽程暫停 暫停中/);
     await ev(`op('leave-wait');dispatchEvent(new CustomEvent('vb-cup',{detail:{e:'soon',cup:{id:1,name:'週末友誼盃'},at:Date.now()+18e5,round:'準決賽 第 1 場'}}));return 1`); assert.match(await ev(`return document.getElementById('cup-onair').innerText.replace(/\\s+/g,' ')`), /快開打了.*準決賽 第 1 場.*開打/);
     ok('等候室倒數到下一場、暫停、快開打橫幅');
+    // 12-26 判定的時候不在比賽裡的人：回大廳跳一次（同一場不再跳），直播橫幅不會蓋掉；比賽頁說過的不跳
+    const OV = (room) => `dispatchEvent(new CustomEvent('vb-cup',{detail:{e:'over',cup:{id:1,name:'週末友誼盃'},room:'${room}',round:'準決賽 第 1 場',why:'主辦判定B 隊獲勝'}}));`, bar = () => ev(`return document.getElementById('cup-onair')?.innerText.replace(/\\s+/g,' ')||''`);
+    await ev(`localStorage.removeItem('vb.cup.over');${OV('OVER1')}return 1`); assert.match(await bar(), /比賽結束.*週末友誼盃.*準決賽 第 1 場.*主辦判定B 隊獲勝/); assert(await ev(`const r=document.querySelector('#cup-onair .oa-go').getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#cup-onair')`), '盃賽頁開著也看得到、按得到'); await shot('over'); await ev(`document.getElementById('cup-panel').close();await tick();return 1`); assert.match(await bar(), /比賽結束/, '關掉盃賽頁還在');
+    await ev(`dispatchEvent(new CustomEvent('vb-cup',{detail:{e:'onair',cup:{id:1,name:'週末友誼盃'},room:'AIR9',a:0,b:1}}));return 1`); assert.match(await bar(), /比賽結束/);
+    await ev(`document.querySelector('#cup-onair .oa-x').click();${OV('OVER1')}return 1`); assert.equal(await bar(), ''); await ev(`localStorage.setItem('vb.cup.over','OVER2');${OV('OVER2')}return 1`); assert.equal(await bar(), ''); ok('回大廳才知道那場結束：跳一次就好');
 
     // 6. 打完再辦一場；沒貼 081：不出現新設定
     await ev(`mk({teamsN:4,done:9,c:{status:'done',format:'rr',rest_min:15}});await openC();return 1`); assert.match(await ev(`return tx('.cup-state')`), /奪冠/); await ev(`op('copy');await tick();return 1`); assert.deepEqual(await ev(`return [q('[name=cupname]').value,q('[name=format]').value,q('[name=rest_min]').value]`), ['週末友誼盃', 'rr', '15']);

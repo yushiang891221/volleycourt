@@ -884,13 +884,14 @@ function mountChat(box, f) {
   slot.replaceWith(talkEl); chatLines();
   if (f) { const inp = talkEl.querySelector('input'); inp.focus(); try { inp.setSelectionRange(f[0], f[1]); } catch {} }
 }
+function cupCss() { if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS + FIT_CSS; document.head.append(st); } }
 // 12-21 使用者「盃賽開始的時候也可發公告到大廳讓大家來觀賽」：開打時台北推給大廳（上場的人不會收到），上方橫幅＋「觀賽」
 function onAir(m) {
   const id = m.cup?.id | 0, room = String(m.room || ''); if (!id || !/^[A-Za-z0-9]{3,64}$/.test(room)) return;
-  if (wait && wait.id === id && wait.role === 'w') return;   // 觀眾席的人會自己被帶進場
+  if (wait && wait.id === id && wait.role === 'w' || document.querySelector('#cup-onair[data-over]')) return;   // 觀眾席的人會自己被帶進場；正在告訴他自己那場怎麼結束的，不蓋掉
   const old = document.getElementById('cup-onair'), rooms = new Set(m.e !== 'bench' && old?.dataset.air === String(id) ? old.dataset.rooms.split(' ') : []).add(room), many = m.e !== 'bench' && rooms.size > 1;   // 12-26 同一場盃賽兩場一起開打：合成一條，按了到觀眾席自己選
   old?.remove();
-  if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS + FX.CSS + FIT_CSS; document.head.append(st); }
+  cupCss();
   const el = document.createElement('div'); el.id = 'cup-onair'; el.setAttribute('role', 'status');
   const tn = Array.isArray(m.tn) ? m.tn : [], nm = (t, k) => (typeof tn[k] === 'string' && tn[k].trim() ? esc(tn[k].trim().slice(0, 12)) : `${L(t)} 隊`);   // 12-22 球隊賽寫隊名
   const team = (t, k) => (Number.isInteger(t) && t >= 0 && t < 16 ? `<i style="--tc:${tc(t)}"></i>${nm(t, k)}` : '?');
@@ -911,11 +912,22 @@ async function pickSeat(id) {
 // 12-24 休息或改天之後，自己隊下一場快開打：開打前 30、5 分鐘橫幅提醒
 function soonBar(m) {
   const id = m.cup?.id | 0, at = +m.at || 0; if (!id || !(at > 0) || (wait && wait.id === id)) return;
-  document.getElementById('cup-onair')?.remove();
+  document.getElementById('cup-onair')?.remove(); cupCss();
   const el = document.createElement('div'); el.id = 'cup-onair'; el.setAttribute('role', 'status');
   el.innerHTML = `<span class="oa-tag">快開打了</span><span class="oa-txt"><b>${esc(String(m.cup?.name || '盃賽').slice(0, 20))}</b><small>${esc(String(m.round || '').slice(0, 24))}</small>${FX.whenText(at, now())} 開打</span><button type="button" class="oa-go">查看</button><button type="button" class="oa-x" aria-label="關掉">✕</button>`;
   el.querySelector('.oa-go').onclick = () => { el.remove(); openCup(id); }; el.querySelector('.oa-x').onclick = () => el.remove();
   document.documentElement.append(el); setTimeout(() => el.remove(), 60e3);
+}
+// 12-26 主辦判定、棄賽、取消的那一刻不在比賽裡（斷線、關掉網頁）：回到大廳跟他說那場怎麼結束的。台北每次連上大廳都會送，比賽頁看過、這裡跳過的就不再跳
+function overBar(m) {
+  const id = m.cup?.id | 0, room = String(m.room || ''), why = String(m.why || '').slice(0, 80).replace('，回大廳等開打', ''); if (!id || !room || !why) return;
+  try { if (localStorage.getItem('vb.cup.over') === room) return; localStorage.setItem('vb.cup.over', room); } catch { /* 存不了：照樣說 */ }
+  document.getElementById('cup-onair')?.remove(); cupCss();
+  const el = document.createElement('div'); el.id = 'cup-onair'; el.dataset.over = room; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="oa-tag">比賽結束</span><span class="oa-txt"><b>${esc(String(m.cup?.name || '盃賽').slice(0, 20))}</b><small>${esc(String(m.round || '').slice(0, 24))}</small><span>${esc(why)}</span></span><button type="button" class="oa-go">查看</button><button type="button" class="oa-x" aria-label="關掉">✕</button>`;
+  el.querySelector('.oa-go').onclick = () => { el.remove(); openCup(id); }; el.querySelector('.oa-x').onclick = () => el.remove();
+  const put = () => (dlg?.open ? dlg : document.documentElement).append(el); put(); dlg?.addEventListener('close', () => { if (el.isConnected) put(); }, { once: true });   // 盃賽頁開著會蓋住大廳：放進那一頁，關掉再移出來
+  setTimeout(() => el.remove(), 60e3);
 }
 const teamsOf = (c) => new Map((c.teams || []).map((x) => [x.t, x.names || []]));
 function teamsHtml(c) {
@@ -1340,6 +1352,7 @@ addEventListener('vb-cup', (e) => {
   if (m.e === 'run' && !m.err && ['start', 'redo', 'win', 'out'].includes(m.op) && askRoom.delete(id)) drawTab();   // 剛處理好：紅點先收，還有別場在等台北會再送
   if (m.e === 'run') { const w = runWait; if (w && w.id === id && w.op === m.op) { runWait = null; clearTimeout(w.t); if (m.err) w.no(new Error(String(m.err).slice(0, 60))); else w.ok(); } return; }   // 12-24 主辦工具的結果
   if (m.e === 'soon') { soonBar(m); return; }
+  if (m.e === 'over') overBar(m);   // 不 return：盃賽頁開著就順便更新
   // 12-22 替補（071 每隊 6～8 人）：自己隊開打 → 在等候室、或剛按了「看隊友比賽」就直接進觀眾席；不然跳橫幅（按觀賽進去）
   if (m.e === 'bench') { const room = String(m.room || ''); if ((wait && wait.id === id) || benchWant === id) { benchWant = 0; watchRoom(id, room); } else onAir(m); return; }
   if (m.e === 'ask') {   // 12-25 有隊沒到，等我（主辦）決定：在等候室就更新按鈕，不然打開那一場（r、i＝比賽房等不到人的那場）

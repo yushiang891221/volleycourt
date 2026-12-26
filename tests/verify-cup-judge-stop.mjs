@@ -39,6 +39,11 @@ try {
   const b2 = await enter(pair[1]); assert.match((await until(() => told(b2)[0], '斷線的人連回來也收到原因', 1500)), /^主辦判定.+獲勝$/);
   b2.send({ k: 'm', t: 'srv-start', d: { c: { id: 'c1', x: 0, z: 0, rot: 0 }, six: true, count: n, seats: [plan.picks.slice(0, n), plan.picks.slice(n)], frameAck: 1, rules: { count: n } } }); await wait(500);
   assert.equal(log.match(/match start/g).length, 1, '判完的那場不能再開'); console.log('通過 判的時候斷線的人連回來也知道，不會繼續打');
+  // 沒連回比賽、直接回大廳的人（關掉網頁、斷太久）：大廳跟他說那場怎麼結束的；別場的人不會收到
+  const over = c => c.got.filter(m => m.k === 'cup' && m.e === 'over'), right = m => { assert.deepEqual(m.cup, { id: 7, name: '測試盃' }); assert.equal(m.room, room); assert.match(m.why, /^主辦判定.+獲勝$/); };
+  assert.equal(over(P[pair[1]]).length, 1, '判的時候人已經在大廳：馬上說'); right(over(P[pair[1]])[0]); assert.equal(over(P[pair[0]]).length, 0, '人在比賽裡的，比賽頁已經說了');
+  const again = await lobby(pair[1] + 1); right(await until(() => over(again)[0], '晚一點才開大廳也收到', 2000));
+  const other = [0, 1, 2, 3].find(k => !pair.includes(k)), o2 = await lobby(other + 1); await wait(300); assert.equal(over(P[other]).length + over(o2).length + over(host).length, 0, '別場的人、主辦不會收到'); console.log('通過 回到大廳的人也知道那場怎麼結束的');
   assert.ok(!/\[假資料庫\] (record_match_for|match_board_save)/.test(log), '沒有記成打完的戰績');
   clearInterval(acks); a.ws.close(1000); b2.ws.close(1000); await wait(400); assert.ok(!/TypeError|ReferenceError/.test(log), log.slice(-800)); assert.ok(!log.includes('打到一半人都走光'), '不會又回頭等主辦決定');
   console.log('PASS cup-judge-stop');

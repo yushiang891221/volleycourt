@@ -2902,6 +2902,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "落敗":"Lost",
 "主辦判定{}獲勝":"The organizer awarded the win to {0*}",
 "主辦決定這場重打，回大廳等開打":"The organizer called a replay. Wait in the lobby",
+"主辦決定這場重打":"The organizer called a replay",
 "{}沒有進場，棄賽・{}獲勝":"{0*} did not show up: {1*} wins",
 "{}沒有進場，棄賽・{}晉級":"{0*} did not show up: {1*} advances",
 "兩隊都沒有人進場，這場不打":"Neither team showed up. Match skipped",
