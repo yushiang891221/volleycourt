@@ -1,0 +1,97 @@
+'use strict';
+// 12-26 使用者 iPad 截圖「完全不適配」「每個玩家不同裝置我該如何處理」：各種手機、平板的大小跑一輪大廳
+//   開始畫面、大廳、練習的卡片、設定、公告、關於遊戲：每一顆都要整顆在畫面裡、不躲在瀏海和時間電量下面、沒有被蓋住；大廳要填滿到最下面
+//   用法：node tests/verify-lobby-devices.cjs   （SHOT=資料夾 拍照；ONLY=iPad,安卓 只跑名字有這幾個字的）
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
+const exe = (() => {
+  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
+  if (c) return c;
+  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) try { return execFileSync('which', [n], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (_) { /* 找下一個 */ }
+  return null;
+})();
+if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+const server = http.createServer(async (q, r) => {
+  let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
+  const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
+  let d; try { if (!f.startsWith(root)) throw 0; d = fs.readFileSync(f); } catch (_) { r.writeHead(404); r.end(); return; }
+  const h = { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+  if (path.extname(f) === '.mp3') h['content-type'] = 'audio/mpeg';
+  const m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || ''); let code = 200;
+  if (m) { const s = +m[1], e = m[2] ? Math.min(+m[2], d.length - 1) : d.length - 1; h['content-range'] = `bytes ${s}-${e}/${d.length}`; d = d.subarray(s, e + 1); code = 206; }
+  h['content-length'] = d.length; r.writeHead(code, h);
+  r.end(d);
+});
+const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
+
+async function browser(policy, fn) {
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby-dev-')); let br = null, ws = null;
+  try {
+    const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', `--autoplay-policy=${policy}`,
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+    if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
+    let tg = null;
+    for (let n = 0; n < 3 && !tg; n++) {
+      br = spawn(exe, [...args, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+      if (process.platform === 'win32') try { os.setPriority(br.pid, 19); } catch (_) { /* 設不了就算了 */ }
+      for (const t0 = Date.now(); !tg && Date.now() - t0 < 45000;) { await sl(250); try { const port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch (_) { /* 還沒開好 */ } }
+      if (!tg) kill(br);
+    }
+    assert(tg, '無畫面瀏覽器沒開起來');
+    ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let id = 0; const pend = new Map(), errs = [];
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0]); };
+    const send = (method, params = {}) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => j(new Error('瀏覽器 60 秒沒回應：' + method)), 60000); pend.set(i, (d) => { clearTimeout(tm); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); });
+    const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: false }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
+    const until = async (what, x, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { try { if (await ev(x)) return; } catch (_) { /* 正在換頁 */ } await sl(60); } throw new Error('等不到：' + what); };
+    const at = (sel) => ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+    const click = async ([x, y]) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
+    const tap = async ([x, y]) => { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    const shot = async (n) => { if (!SHOT) return; const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(SHOT, { recursive: true }); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
+    await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });
+    await fn({ send, ev, until, at, click, tap, shot, errs });
+  } finally { try { ws?.close(); } catch (_) { /* 已關 */ } if (br) kill(br); await sl(300); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (_) { /* 留給系統清 */ } }
+}
+
+
+// ---- 要顧到的裝置（寬 高 左右瀏海 上面讓開 下面讓開）。多一種裝置就加一行
+const DEV = [['小手機 iPhone SE', 667, 375], ['安卓窄', 640, 360], ['iPhone 14', 844, 390, 47, 0, 21], ['iPhone Pro Max', 956, 440, 62, 0, 21], ['摺疊機打開', 884, 720], ['安卓平板', 1280, 800], ['iPad mini', 1133, 744, 0, 24, 20], ['iPad Air 11', 1180, 820, 0, 32, 20], ['舊 iPad', 1024, 768, 0, 20, 0], ['iPad Pro 13', 1376, 1032, 0, 32, 20]];
+const only = (process.env.ONLY || '').split(',').filter(Boolean);
+// 看得到、按得到的東西：整顆在畫面裡、沒躲在瀏海或時間電量下面、沒被別的東西蓋住中間
+const LOOK = (sel, L, T, R, B) => `(() => { const bad = [], seen = []; for (const e of document.querySelectorAll(${JSON.stringify(sel)})) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (r.width < 4 || s.visibility === 'hidden' || !e.checkVisibility?.({ opacityProperty: true })) continue;
+  const n = (e.dataset.k || e.dataset.l2 || e.id || e.textContent.trim().slice(0, 8) || e.className); seen.push(n); const t = e.querySelector('.tx') || e, q = t.getBoundingClientRect();
+  if (r.left < ${L} - 1 || r.top < ${T} - 1 || r.right > innerWidth - ${R} + 1 || r.bottom > innerHeight - ${B} + 1) bad.push(n + ' 超出 ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+  else { const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!h || !(e.contains(h) || h.contains(e))) bad.push(n + ' 被蓋住：' + (h ? h.id || h.className : '沒有')); } } return { n: seen.length, bad }; })()`;
+let base = '';
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}/`; const bad = [];
+  await browser('no-user-gesture-required', async (b) => {
+    for (const [name, width, height, side = 0, top = 0, bottom = 0] of DEV) {
+      if (only.length && !only.some((o) => name.includes(o))) continue;
+      await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await b.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, top, bottom } });
+      await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
+      await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', 'zh'); sessionStorage.setItem('vb.pwa.skip', '1')`);
+      await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(500);
+      const see = async (what, sel, min, T = top) => { const r = await b.ev(LOOK(sel, side, T, side, 0)); await b.shot(`${name}-${what}`); if (r.n < min) bad.push(`${name}・${what} 只看到 ${r.n} 個（要 ${min}）`); for (const x of r.bad) bad.push(`${name}・${what}：${x}`); };
+      await see('開始', '#start', 1);
+      await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me') && !!document.querySelector('#lobby-net')`); await sl(700);
+      // 訪客看不到的也攤出來量：四張玩法卡（照登入後的順序）、上面十二顆
+      await b.ev(`document.documentElement.classList.remove('guest'); document.querySelectorAll('#l2 .g-lk').forEach((e) => e.remove()); document.querySelectorAll('.l2-top .l2-ic').forEach((e) => { e.hidden = false; });
+        const m = document.querySelector('#l2 .l2-modes'); m.classList.add('lead'); for (const e of [...m.children]) if (!['rank', 'room', 'cup', 'free'].includes(e.dataset.k)) e.remove(); ['rank', 'room', 'cup', 'free'].forEach((k, i) => { const e = m.querySelector('[data-k=' + k + ']'); e.style.setProperty('--i', 3 - i); m.append(e); }); 1`);
+      const Z = await b.ev(`[getComputedStyle(document.documentElement).getPropertyValue('--m-zoom'), document.querySelector('#l2').getBoundingClientRect().bottom]`); if (Math.abs(Z[1] - height) > 1) bad.push(`${name} 大廳沒有填滿到最下面 ${Z[1]}／${height}`);
+      await see('大廳', '#l2 .l2-modes .l2-card, #l2 .l2-top .l2-ic, #l2 .l2-stk, #l2 .l2-who, #l2 .l2-chat', 15);
+      const open = async (k, box, min) => { await b.ev(`document.querySelector('#l2 .l2-modes [data-k=${k}]').click()`); await sl(900); await see(k, box, min); await b.ev(`document.querySelector('#l2 .l2-modes [data-k=${k}]').click()`); await sl(500); };
+      await open('free', '#l2 .l2-prac .l2-card, #l2 .l2-modes [data-k=free]', 4);
+      for (const [k, id] of [['set', 'dialog.vb-settings'], ['news', '#lobby-news'], ['info', '#about-game']]) { await b.ev(`document.querySelector('.l2-ic[data-l2=${k}]').click()`); try { await b.until(k, `document.querySelector('${id}')?.open`, 6000); await sl(700); await see(k, `${id}, ${id} > header button`, 1); await b.ev(`document.querySelector('${id}').close()`); await sl(400); } catch (e) { bad.push(`${name}・${k} 打不開`); } }
+      console.log(`  ${name} ${width}×${height}：放大 ${(+Z[0]).toFixed(2)}`);
+    }
+    assert.deepEqual(b.errs, [], '網頁錯誤');
+  });
+  if (bad.length) { console.log(bad.join('\n')); console.log('FAIL ' + bad.length + ' 處'); server.close(); process.exit(1); }
+  console.log('PASS 各種手機、平板大小的大廳'); server.close(); process.exit(0);
+})().catch((e) => { console.error('FAIL', e.message || e); process.exit(1); });

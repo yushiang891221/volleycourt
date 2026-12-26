@@ -141,11 +141,13 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
      網頁從 430 縮成 371；0.5 秒後那 59 收回去了，高度卻沒還回來，之後一直是 371。
      → 橫拿時發現變矮，就在 viewport 直接寫死螢幕的寬高，0.1 秒內回到 430、畫面不會跳，並一直保持；轉回直的才還原。
      （「viewport-fit 關掉再打開」也會好，但中間大小跳三次、會閃，別再用）使用者 12-14 真機確認好了 */
-  const iph = !!vp && !embedded && navigator.standalone === true && /iPhone/.test(ua), VP0 = vp ? vp.getAttribute('content') : '';
+  const iph = !!vp && !embedded && navigator.standalone === true && ios, pad = iph && !/iPhone|iPod/.test(ua), VP0 = vp ? vp.getAttribute('content') : '';
   const scrH = () => Math.min(screen.width, screen.height), typing = () => { const a = document.activeElement; return !!a && (a.matches('input, textarea') || a.isContentEditable); };
   let tall = false, tallTimer = 0;
   const tallStep = () => {
-    if (Math.abs(window.orientation || 0) !== 90) { if (tall) { tall = false; vp.setAttribute('content', VP0); de.classList.remove('m-tall'); de.style.removeProperty('--m-vh'); } return; }
+    // 12-26 使用者 iPad Air 截圖：下面一樣空一條（少掉的剛好是上面時間電量那條的高度）→ iPad 也照做；分割畫面、小視窗本來就比螢幕小，不算
+    const part = pad && Math.max(outerWidth || 0, 1) < Math.max(screen.width, screen.height) - 2;
+    if (Math.abs(window.orientation || 0) !== 90 || part) { if (tall) { tall = false; vp.setAttribute('content', VP0); de.classList.remove('m-tall'); de.style.removeProperty('--m-vh'); } return; }
     const d = scrH() - de.clientHeight; if (tall || d <= 4 || d >= 90 || de.clientWidth <= de.clientHeight || typing()) return;   // 差太多＝不是這個問題
     tall = true; vp.setAttribute('content', VP0.replace('width=device-width', `width=${Math.max(screen.width, screen.height)},height=${scrH()}`));
     de.style.setProperty('--m-vh', scrH() + 'px'); de.classList.add('m-tall');
@@ -157,14 +159,16 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   if (fitW && (app || skip || tryOut || web)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
     const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news, #cup-panel, dialog[data-kit]';   // 12-19 比賽（盃賽）也滿版：以前不在清單裡，手機上比螢幕寬、左右壓到動態島
-    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
     const fit = () => {
       if (!probe.isConnected) de.appendChild(probe);
-      const ps = getComputedStyle(probe), sl = parseFloat(ps.paddingLeft) || 0, sr = parseFloat(ps.paddingRight) || 0, sb = parseFloat(ps.paddingBottom) || 0;
-      const H = tall ? scrH() : innerHeight, w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
+      const ps = getComputedStyle(probe), st = parseFloat(ps.paddingTop) || 0, sl = parseFloat(ps.paddingLeft) || 0, sr = parseFloat(ps.paddingRight) || 0, sb = parseFloat(ps.paddingBottom) || 0;
+      const H = tall ? scrH() : innerHeight, w = innerWidth - sl - sr, h = H - sb, tab = Math.min(innerWidth, H) >= 600,   // 平板：比手機設計的 820×360 大很多，要跟著放大，不然卡片小小的、往左歪出畫面（12-26 使用者 iPad 截圖）
+        k = tab ? Math.max(0.6, Math.min(2.2, w / 900, (h - st) / 560)) : Math.max(0.4, Math.min(1, w / fitW, h / fitH));
       // 底色鋪滿整個螢幕（不留黑邊），瀏海／動態島／底部橫條那幾邊用內距讓開
       de.style.setProperty('--m-zoom', String(k)); de.style.setProperty('--m-unzoom', String(1 / k));
       de.style.setProperty('--m-w', (innerWidth / k).toFixed(1) + 'px'); de.style.setProperty('--m-h', (H / k).toFixed(1) + 'px');
+      de.style.setProperty('--m-pt', (st / k).toFixed(1) + 'px'); de.style.setProperty('--m-ih', ((H - st) / k).toFixed(1) + 'px'); de.classList.toggle('m-tab', tab);   // 上面讓開 iPad 的時間電量；m-ih＝讓開以後剩多高
       de.style.setProperty('--m-pl', ((8 + sl) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pr', ((8 + sr) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pb', ((8 + sb) / k).toFixed(1) + 'px');
       // 打開的視窗（開場、取暱稱、建房間…）：先量原本大小，太大就再縮到剛好放進螢幕
       for (const d of document.querySelectorAll('body dialog[open]')) {

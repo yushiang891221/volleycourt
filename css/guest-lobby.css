@@ -16,7 +16,7 @@ html.guest #l2 .l2-chat { display: flex; flex-direction: row; align-items: cente
 .l2-gchat { display: flex; align-items: center; gap: 9px; font-size: 16px; white-space: nowrap; } .l2-gchat small { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: #C9D3E6; } .l2-gchat svg { color: var(--sun); }
 #l2 .l2-in { padding: 1px 12px; border-radius: 3px; background: var(--sun); color: var(--ink); font-size: 15px; line-height: 1.6; text-shadow: none; }
 .l2-lv.g svg { width: 30px; height: 30px; }
-html.lb2.m-touch.guest { --mh: clamp(40px, calc((var(--m-h, 380px) - 78px) / 5 - 6px), 62px); --mw: clamp(218px, calc(var(--mh) * 4.6), 290px); }
+html.lb2.m-touch.guest { --mh: clamp(40px, calc((var(--m-ih, 380px) - 78px) / 5 - 6px), 62px); --mw: clamp(218px, calc(var(--mh) * 4.6), 290px); }
 html.lb2.m-touch.guest .l2-modes { --g: 6px; --fs: calc(var(--h) * .36); }
 html.lb2.m-touch.guest #l2 .l2-chat { height: 38px !important; padding: 0 13px; } html.lb2.m-touch .l2-gchat { font-size: 14px; } html.lb2.m-touch .l2-gchat small { font-size: 12.5px; }
 html.lb2.m-touch.guest #l2 .l2-stk > .g-lk { width: 24px; height: 24px; font-size: 14px; right: 2px; } html.lb2.m-touch.guest #l2 .l2-slk { font-size: 11.5px; margin-top: 0; } html.lb2.m-touch .g-lk { width: 17px; height: 17px; font-size: 10px; }
