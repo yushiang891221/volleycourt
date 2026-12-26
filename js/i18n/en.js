@@ -3658,7 +3658,6 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "舊版":"Classic",
 "之後可以在設定裡換":"You can change this in Settings",
 "新版第三人稱":"New third-person view",
-"試用新版第三人稱，右上角可以換回舊的":"Trying the new third-person view. Switch back at the top right",
 "戰術板":"Tactics board",
 "只有同隊的人能用":"Teammates only",
 "現在還不能用":"Not available yet",

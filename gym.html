@@ -25297,7 +25297,7 @@ function okFov() { return OK_CAM.fov; }
 //   三件事拆開：畫面和搖桿＝朝網子固定（PF.yaw，只有自己拖才轉）；身體和瞄準＝walk.yaw／walk.pitch（判定、別人看到的、伺服器收到的都照舊用這個）；跑起來有一點起步和煞車
 //   五顆鍵、判定公式、送出的資料都不改；關掉（舊）＝每個掛點都走原本那一行
 //   掛點都寫 typeof pfCam === 'function' && pfCam()：檢查程式常只抽一個函式出來跑，沒有這個檔也要照舊
-var PF = { test: false, ask: false, hi: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
+var PF = { test: false, ask: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
 const PF_C = { fov: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 3.4, sHigh: 5.4, sSide: 1, sPre: 0.35, sKick: 0.12 };   // spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
 // 只有這個測試網址（連帶編號的部署網址都不算）的手機才有；本機要自己加 ?feel=1／0，平常的檢查照舊量舊手感。回傳 null＝沒有這個功能、true／false＝一開始是新／舊
 function pfGate(host, search, phone, saved) {
@@ -25323,7 +25323,6 @@ function pfCut() {   // 換邊、被排位置（一格超過 1.5 公尺）、剛
 // 12-26 使用者「可以給它們試用然後 再跳出去 看他們要不要」：還沒選過的人第一場自動用新版；打滿一分鐘記下來，回大廳就問（js/feel-ask.js）。選過以後右上角的鈕收起來，改在設定裡換
 function pfTry(dt) {
   if (!PF.ask || !pfMatch() || !pfThird() || walk.paused || RP.on) return;
-  if (!PF.hi && PF.on) { PF.hi = true; toast('試用新版第三人稱，右上角可以換回舊的', 3500); }
   if (PF.tt < 60 && (PF.tt += dt) >= 60) try { localStorage.setItem('vb.feelTried', '1'); } catch (er) { /* ignore */ }
 }
 function pfStep(dt) {   // updateWalk 一開始、搖桿之前
@@ -27043,7 +27042,7 @@ function vmBlockTest(b, h) {
     vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
     vmOnTouch(b, a.id, 'block');
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
-    const mine = a.team !== 0; if (kind !== 'soft') vmSay(word, kind === 'pan' ? '' : (mine ? kind !== 'stuff' : kind === 'stuff') ? 'gold' : 'warn', 1400);   /* 12-26 使用者「撐起來了 那個提示的部分拿掉」：撐起來只留 One Touch */
+    /* 12-26 使用者「我就已經有判斷的黃字了又再多跳一個這個感覺很雜」：碰球那裡的黃字（vbBlockFx）就夠，畫面上方不再多跳一行 */
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
     return;
   }

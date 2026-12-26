@@ -287,4 +287,3 @@ T 換頁 | T: next page | Tで次へ
 舊版 | Classic | 今まで通り
 之後可以在設定裡換 | You can change this in Settings | あとで設定から変更できます
 新版第三人稱 | New third-person view | 新しい三人称視点
-試用新版第三人稱，右上角可以換回舊的 | Trying the new third-person view. Switch back at the top right | 新しい三人称視点を試用中。右上で元に戻せます

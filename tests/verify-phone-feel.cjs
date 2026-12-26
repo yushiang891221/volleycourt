@@ -89,7 +89,7 @@ function world(src, over = {}) {
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }
-const newOn = (over) => { const w = world(files, over); w.E.PF.test = w.E.PF.want = w.E.PF.on = w.E.PF.ask = true; w.E.PF.hi = true; w.E.PF.tt = 60; return w; };
+const newOn = (over) => { const w = world(files, over); w.E.PF.test = w.E.PF.want = w.E.PF.on = w.E.PF.ask = true; w.E.PF.tt = 60; return w; };
 const id = (v) => v, near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m}：${a} ≠ ${b}`);
 const ballAt = (E, p, v = [0, 0, 0], more = {}) => { const b = { rest: 0, mine: false, m: { position: new THREE.Vector3(...p) }, v: new THREE.Vector3(...v), ...more }; E.balls.push(b); E.VM.ball = b; return b; };
 
@@ -168,8 +168,8 @@ function same(a, b, name) {
   }
 
   { // 12-26 第一場試用：打滿一分鐘才記，回大廳問；選過就不再記、鈕收起來
-    const st = {}, said = [], w = newOn(), { E } = w; E.localStorage = { setItem: (k, v) => { st[k] = v; } }; E.toast = (m) => said.push(m); E.PF.hi = false; E.PF.tt = 0; E.PF.ask = true;
-    for (let i = 0; i < 59; i++) E.pfTry(1); assert.equal(said.length, 1, '只說一次'); assert(!st['vb.feelTried']); E.walk.paused = true; E.pfTry(5); E.walk.paused = false; E.TP.manual = false; E.pfTry(5); assert(!st['vb.feelTried'], '暫停、第一人稱不算'); E.TP.manual = true; E.pfTry(1); assert.equal(st['vb.feelTried'], '1');
+    const st = {}, w = newOn(), { E } = w; E.localStorage = { setItem: (k, v) => { st[k] = v; } }; E.PF.tt = 0; E.PF.ask = true;
+    for (let i = 0; i < 59; i++) E.pfTry(1); assert(!st['vb.feelTried']); E.walk.paused = true; E.pfTry(5); E.walk.paused = false; E.TP.manual = false; E.pfTry(5); assert(!st['vb.feelTried'], '暫停、第一人稱不算'); E.TP.manual = true; E.pfTry(1); assert.equal(st['vb.feelTried'], '1');
     E.PF.ask = false; assert(!E.pfShow(), '選過了：右上角的鈕收起來'); assert(E.pfCam());
     pass('試用：第一場自動用新版、打滿一分鐘才會問、選過鈕就收起來');
   }
