@@ -3,7 +3,7 @@
 //   五顆鍵、判定公式、送出的資料都不改；關掉（舊）＝每個掛點都走原本那一行
 //   掛點都寫 typeof pfCam === 'function' && pfCam()：檢查程式常只抽一個函式出來跑，沒有這個檔也要照舊
 var PF = { test: false, ask: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, fk: 0, fv: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
-const PF_C = { fov: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 3.4, sHigh: 5.4, sSide: 1, sPre: 0.35, sKick: 0.12, focus: 0.62, fDown: 0.16 };   // spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
+const PF_C = { fov: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 3.4, sHigh: 5.4, sSide: 1, sPre: 0.35, sKick: 0.12, focus: 0.68, fDown: 0.17 };   // spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
 // 只有這個測試網址（連帶編號的部署網址都不算）的手機才有；本機要自己加 ?feel=1／0，平常的檢查照舊量舊手感。回傳 null＝沒有這個功能、true／false＝一開始是新／舊
 function pfGate(host, search, phone, saved) {
   const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
@@ -149,10 +149,10 @@ function pfSpike(dt) {
 //   球還很高先不推（不然看不到球）；撲救、扣球（自己有鏡頭）、發球、死球不推。只動畫面。回傳推近多少 0～1
 function pfFocus(dt, sk) {
   const R = walk.recv, j = walk.jumpPrep, a = walk.air, b = VM.ball && balls.includes(VM.ball) && VM.ball.rest < 0.3 ? VM.ball : null, age = b && b.mine ? performance.now() - b.mineT : 1e9;
-  const on = VM.phase !== 'rally' || !b || walk.dive || walk.down > 0 || walk.hold || walk.jserve || sk > 0.05 ? 0 : R && R.hold ? 1 : walk.setAim || walk.setQ ? 0.82 : (a && a.block) || (j && j.kind === 'block') ? 0.75 : 0;   // 12-26 使用者「我覺得可以再放大欸 看不清楚細部」：接 44%→62%、舉 31%→51%、攔 31%→47%
+  const on = VM.phase !== 'rally' || !b || walk.dive || walk.down > 0 || walk.hold || walk.jserve || sk > 0.05 ? 0 : R && R.hold ? 1 : walk.setAim || walk.setQ ? 0.82 : (a && a.block) || (j && j.kind === 'block') ? 0.75 : 0;   // 12-26 使用者「我覺得可以再放大欸 看不清楚細部」：接 44%→62%、舉 31%→51%、攔 31%→47%；晚上「可以聚焦更近一點」「快一點點」「不要有太誇張的感受」：接 68%、舉 56%、攔 51%，推近快一成多（一樣有起步有減速）
   const p = b ? b.m.position : null, low = p ? clamp((5.4 - p.y) / 1.8, 0, 1) : 0, near = p ? clamp((11 - Math.hypot(p.x - walk.x, p.z - walk.z)) / 7, 0, 1) : 0;
   const T = b && b.mine && age >= 250 ? 0 : age < 250 && !sk && VM.phase === 'rally' ? PF.fk : on * (0.4 + 0.6 * near) * low;   // 自己碰過的球飛走了：還按著也放回來
-  const w = T > PF.fk ? 4.4 : 5.5, x = PF.fk - T, q = (PF.fv + w * x) * dt, e = Math.exp(-w * dt); PF.fv = (PF.fv - w * q) * e; PF.fk = clamp(T + (x + q) * e, 0, 1);
+  const w = T > PF.fk ? 5 : 5.8, x = PF.fk - T, q = (PF.fv + w * x) * dt, e = Math.exp(-w * dt); PF.fv = (PF.fv - w * q) * e; PF.fk = clamp(T + (x + q) * e, 0, 1);
   if (!T && PF.fk < 1e-4) PF.fk = PF.fv = 0; return PF.fk;
 }
 function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼睛鏡頭

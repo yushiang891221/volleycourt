@@ -51,6 +51,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__cap = {}; addEventListener('gotpointercapture', (e) => { __cap[e.target.dataset?.act || 'joy'] = [e.pointerId, e.target]; }, true);
       window.__lose = (k) => { const q = __cap[k]; if (!q || !q[1].hasPointerCapture(q[0])) return false; q[1].releasePointerCapture(q[0]); return true; };
       for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (window.__eat) e.stopImmediatePropagation(); }, true);` });
+    if (!process.env.GPU) await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = function () {};` });   // 12-26 沒有顯示卡：3D 不真的畫。這支只看手指和按鍵，以前在 GitHub 光畫圖就快四分鐘，超過時間被砍
     await send('Page.navigate', { url: base + 'gym.html?pwa=skip&site=bs-shenjing&practice=1&dev&debug' });
     if (!await until(`window.__gym?.walk?.on && document.querySelector('#vpad button') && document.getElementById('game-loading').hidden`, 150000)) throw new Error('練習場沒載好 ' + errs[0]);
     await until(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['free', 'freeMenu'].includes(x.dataset.action) || x.textContent.includes('開始自由練習')); if (b) b.click(); document.querySelector('[data-action=beginFree]')?.click(); return !!b; })()`, 4000);
