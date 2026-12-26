@@ -866,3 +866,4 @@ AI 對手 | AI opponent | AIの相手
 拍照 | Photo | 写真
 下載照片 | Download photo | 写真を保存
 這個瀏覽器不能用語音 | Voice chat is not available in this browser | このブラウザではボイスチャットを使えません
+被攔下來 | Blocked | 止められた

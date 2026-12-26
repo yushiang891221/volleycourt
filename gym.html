@@ -26970,13 +26970,13 @@ function vbTouchFx(pos, word) {
 const BLOCK_FX = { stuff: ['攔死！BLOCK', '#F2B705', 30, 1.15], out: ['TOUCH OUT', '#E5484D', 22, 1.0], soft: ['撐起來', '#FFFFFF', 14, 0.85], through: ['打穿！', '#9AA4B2', 16, 0.9], touch: ['TOUCH', '#FFFFFF', 12, 0.8] };
 /* 12-17 使用者看「撐起來」灰底字框：「還是有什麼更好的顯示方式 因為這個應該是大家都會看到的」選「改成跟跳字同一種樣子」
    → 拿掉 3D 灰底字框；別人（電腦、隊友）攔到也跳「Monster Block !／Touch !」（vbPop 同一種粗體描邊字）；自己攔到原本就跳（帶球速），這裡不再跳一次 */
-function vbBlockFx(pos, type, mine = false) {
+function vbBlockFx(pos, type, mine = false, foe = false) {   // foe＝對面攔到我們的球：12-26 使用者「為什麼我打攻擊會出現monster block的黃字?」→ 寫「被攔下來」，自己或隊友攔到才寫 Monster Block
   const [txt, col, n, big] = BLOCK_FX[type] || BLOCK_FX.touch, g = new THREE.Group(); g.position.copy(pos);
   const M = (o) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 36), M(0.95)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 36), M(0.8)), flash = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), M(0.9));
   for (const m of [r1, r2, flash]) { m.renderOrder = 22; g.add(m); }
   scene.add(g);
-  if (!mine && typeof vbPop === 'function') vbPop(VB_BLOCK_WORD[type] || 'One Touch', '', pos.clone());
+  if (!mine && typeof vbPop === 'function') vbPop(foe && type === 'stuff' ? '被攔下來' : VB_BLOCK_WORD[type] || 'One Touch', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
   if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, TCH_CFG.block.still && FPBODY.act && walk.air && walk.air.block ? 0.035 : 0.11);   // 12-24 使用者「手會一直抖」：自己第一人稱攔網，手就在眼前，震小一點
   const t0 = performance.now();
@@ -27208,7 +27208,7 @@ function vmBlockTest(b, h) {
     const rr = (VM.c.rot * Math.PI) / 180, pan = a.panT > VM.t; let kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);
     const word = vbBlockApply(b, kind, lx, lz, a.z + (a.bs || 0), plane, sd, Math.sin(rr), Math.cos(rr), Math.cos(rr), -Math.sin(rr), pow, pan); if (word === PAN_WORD) kind = 'pan';
     b.blkDone = true;
-    vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
+    vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], false, vmTeamOf(vmMe()) === 1 - a.team);
     vmOnTouch(b, a.id, 'block');
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
     /* 12-26 使用者「我就已經有判斷的黃字了又再多跳一個這個感覺很雜」：碰球那裡的黃字（vbBlockFx）就夠，畫面上方不再多跳一行 */

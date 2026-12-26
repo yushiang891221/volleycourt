@@ -1727,6 +1727,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "拍照":"Photo",
 "下載照片":"Download photo",
 "這個瀏覽器不能用語音":"Voice chat is not available in this browser",
+"被攔下來":"Blocked",
 "攻擊":"Attack",
 "穩定":"Steady",
 "得分貢獻":"Scoring",
