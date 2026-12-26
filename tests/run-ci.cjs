@@ -87,6 +87,7 @@ const LIST = [
   'verify-web029', 'verify-web029b', 'verify-web030',
   'verify-net-gate',   // 12-25 使用者「常常會發生人穿過網子」：每一條會挪人的路各跑很多次，過網要是 0
   'verify-ball-smooth',   // 12-25 使用者「球不順」「觀眾的球跟軌跡沒有正常的畫」「精華球一爭一爭」：球員、觀眾、精華三種，每格走的距離要平均、不倒退、軌跡跟著球
+  'verify-court-wall',   // 12-27 沒上場的人走不進比賽中的場地：停住、貼邊滑、不閃；上場、代打、打完、坐著都不擋（不開瀏覽器）
   'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
   'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置

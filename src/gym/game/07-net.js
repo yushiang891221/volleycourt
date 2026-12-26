@@ -211,10 +211,27 @@ function srvJudgeFailed(why) {
   console.warn('[伺服器裁判]', why);
 }
 function roomSpectator() { return VM.on && vmTeamOf(vmMe()) < 0; }
+// 沒上場的人走不進比賽中的場地（12-27 使用者「走進別人場地會一直閃閃閃……就設一道牆走不進去比賽中的場地就好」）
+//   以前走進去 0.3 m 就整個人移回場邊，按著走就一直來回跳（從底線走進去還會橫移 5 m）→ 改成真的牆：停在邊上、貼著邊走會滑過去，鏡頭同一格一起修正
+//   牆在底線外 1.7 m、邊線外 1.2 m（跟以前被移回去的地方一樣，觀眾照樣站得到旁邊）；上場的人、被電腦代打的人、坐著的人、打完以後都不擋
+const COURT_WALL = { X: 10.7, Z: 5.7, p: null, no: 0 };   // p＝上一格站的地方（牆外）；no＝四周都站不下時，隔一秒再找
 function roomKeepSpectatorOut() {
-  if (!roomSpectator() || !VM.c) return;
-  const [x,z] = vmL(walk.x,walk.z);
-  if (Math.abs(x)<10.7 && Math.abs(z)<5.4) [walk.x,walk.z] = vmW(x,Math.sign(z || 1)*5.7);
+  const W = COURT_WALL, p = W.p; W.p = null;
+  if (!NET.on || !roomSpectator() || !VM.c || VM.phase === 'over' || walk.sit || CW.on || RP.on) return;
+  const [x, z] = vmL(walk.x, walk.z), inside = (a, c) => Math.abs(a) < W.X - 1e-6 && Math.abs(c) < W.Z - 1e-6;
+  if (!inside(x, z)) { W.p = [walk.x, walk.z]; return; }
+  const free = (a, c) => { const w = vmW(a, c), q = collide(...w); return Math.hypot(q[0] - w[0], q[1] - w[1]) < 0.01 ? w : null; };   // 那裡沒有被椅子、裁判台佔著
+  let q = null;
+  if (p) { const [px, pz] = vmL(...p); if (!inside(px, pz) && Math.hypot(x - px, z - pz) < 0.9) q = (Math.abs(pz) >= W.Z - 1e-6 ? free(x, Math.sign(pz) * W.Z) : free(Math.sign(px) * W.X, z)) || p; }   // 走過來的：貼在牆上；那裡站不下就停在原地
+  const walked = !!q;
+  if (!q) {   // 開賽時就站在場內（或被放進來）：一次移到最近、站得下的場邊
+    if (performance.now() < W.no) return;
+    const L = []; for (let d = -5; d <= 5; d += 0.5) for (const s of [-1, 1]) { L.push([clamp(x + d, -W.X, W.X), s * W.Z]); L.push([s * W.X, clamp(z + d, -W.Z, W.Z)]); }
+    for (const [a, c] of L.sort((a, c) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(c[0] - x, c[1] - z))) if ((q = free(a, c))) break;
+    if (!q) { W.no = performance.now() + 1000; return; }
+  }
+  if (walk.target && (!walked || Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.003)) { walk.target = null; targetMark.visible = false; }   // 點場內的地板走過去：頂到牆就停
+  camera.position.x += q[0] - walk.x; camera.position.z += q[1] - walk.z; walk.x = q[0]; walk.z = q[1]; W.p = q;
 }
 // ---- 房主規定比賽視角（2026-12-02 使用者）：比賽開始後，場上的人只能用第一（或第三）人稱；回到等待時解除，換回自己原本的視角。觀眾不限、積分賽一律自由
 const ROOM_VIEW = { rule: 'free', told: -1 };
