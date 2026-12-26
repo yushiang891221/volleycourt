@@ -22,11 +22,19 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
 }
 // 2026-12-26 使用者「就是不夠精緻不夠好看」、站在地上像貼上去的 → 身體下面那塊圓圓的暗影，換成照燈光方向投下來的人形（頭、身體、手、腳各一段，離地越高越糊）。
 //   一個人一塊，全部的人還是只多畫 1 次；重疊的地方取最深的，不會越疊越黑。燈再斜，影子也不會拉太長（看得清楚地板）。球的影子不變，照樣在球的正下方（要靠它判斷落點）
-// 2026-12-26 使用者「照新的做」（體育館）：人和球的新受光＋人形影子，一個開關一起切。進體育館 hallShade(true)、離開 hallShade(false)；娛樂模式關燈時自動收掉（那時候球自己發光）
-//   沒開的時候（其他場地、大廳、練球室）跟以前一模一樣。第一人稱的手有自己的受光，不受影響
-const HALL_SH = { on: false, dark: false };
-function hallShade(on) { HALL_SH.on = !!on; hallShadeSet(); }
-function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark; setShade(k); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); }   /* 影子先做好，開局預先編譯才編得到 */
+// 2026-12-26 使用者「照新的做」（體育館）、看過說「可以」、再選「其他場地」：人和球的新受光＋人形影子，一個開關一起切，每個場地都用。
+//   換場地 hallShade('arena'／'beach'／'snow'／'paddy'／''＝練球室) 換成那個場地的微調；娛樂模式關燈（dark，那時候球自己發光）、手機太慢（slow，02-render-setup 降到第 2 階）時自動收掉，跟以前的畫法一模一樣。
+//   第一人稱的手有自己的受光，不受影響
+const HALL_SH = { on: false, dark: false, slow: false, k: '' };
+const HALL_TUNE = {   // 各場地的微調（js/look-shade.js TUNE_BASE）；沒寫的（體育館）照基本的
+  beach: { lo: 0.22, a: [1.08, 1, 0.93] },   // 沙子把陽光反上來：暗面亮一點、暖一點
+  snow: { lo: 0.26, rim: 1.8, sp: 1.3 },     // 月光弱、雪地反光多：暗面不能太灰，靠光邊把人從雪地切出來
+  paddy: { lo: 0.22, a: [1.02, 1.02, 0.98] },
+  '': { lo: 0.05, rim: 2, sp: 1.5 },         // 練球室：主燈只有別的場地的三分之一，明暗要拉大才看得出來
+};
+function hallShade(k) { if (typeof k === 'string') HALL_SH.k = k; HALL_SH.on = k !== false; hallShadeSet(); }
+function hallSlow(v) { if (HALL_SH.slow === v) return; HALL_SH.slow = v; hallShadeSet(); }
+function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark && !HALL_SH.slow; setShade(k, HALL_TUNE[HALL_SH.k]); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); }   /* 影子先做好，開局預先編譯才編得到 */
 const BODY_SH = { on: false, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
   B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
 function bodyShMesh() {

@@ -247,7 +247,7 @@ function arenaTick(dt) {
 function arenaLight() {
   scene.background = new THREE.Color('#0A1530'); scene.fog = ARENA.fog = new THREE.Fog('#142447', 20, 92);
   hemi.color.set('#B9CCFF'); hemi.groundColor.set('#8C5B45'); hemi.intensity = 0.62;
-  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true; hallShade(true);   /* 人、球的受光和人形影子一起換（07-z-foot-shadow.js） */
+  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true; hallShade('arena');   /* 人、球的受光和人形影子一起換（07-z-foot-shadow.js） */
   BALL_OPEN.on = true; BALL_OPEN.sand = false;
 }
 function arenaAfterBuild() {

@@ -14,7 +14,7 @@ function world(o = {}) {
   const S = { now: 100000, n: 0 };
   const x = { performance: { now: () => S.now }, PHONE_VIEW: true, BIG_TOUCH: false, LOBBY_MODE: false, window: {}, document: { hidden: false }, RP: { on: false }, walk: { on: true, paused: false },
     VM: { on: true, phase: 'rally', whT: 0 }, me: 'me', vmMe: () => 'me', vmServer: () => 'other', staGame: () => true, syncGameFast() {}, gameFast: true, gameLite: 0, LITE_MAX: () => 3, perf: { n: 0, sum: 0 },
-    applyGameLite() {}, renderer: { getPixelRatio: () => 1.4 }, toast() {}, quality: 'low', draw: () => { S.n++; } };
+    applyGameLite() {}, hallSlow() {}, renderer: { getPixelRatio: () => 1.4 }, toast() {}, quality: 'low', draw: () => { S.n++; } };
   x.globalThis = x; vm.createContext(x); vm.runInContext(code, x); for (const k in o) Object.assign(x[k] && typeof x[k] === 'object' ? x[k] : (x[k] = o[k], {}), o[k]); return { x, S };
 }
 // 一、每秒畫幾張（螢幕 60 Hz 和 120 Hz 都看，跑 10 秒）

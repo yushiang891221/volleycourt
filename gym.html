@@ -2714,6 +2714,7 @@ const LITE_MAX = () => 3;
 function applyGameLite() {
   gameLite = Math.max(0, Math.min(LITE_MAX(), gameLite | 0));   /* 保險：只有 0～3 階（超過會查不到解析度 → NaN、畫面全黑） */
   /* 12-17 使用者「怎麼讓手機更不燙」選「手機畫面清晰度稍微降一點」：比賽中手機第 0 階 省電 1.6 → 1.4、高 2 → 1.75（點的像素少約 1/4，小螢幕幾乎看不出來），一路降到最低一樣 1.2 */
+  if (gameLite >= 2) hallSlow(true);   /* 12-26 降到第 2 階還慢：人、球改用省的畫法（07-z-foot-shadow.js）。變順升回清楚也不換回來，免得打到一半樣子跳來跳去；降了沒用才一起退回 */
   const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), (quality === 'high' ? [1.75, 1.45, 1.2, 1] : [1.4, 1.25, 1.12, 1])[gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
   renderer.setPixelRatio(pr);
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
@@ -2787,7 +2788,7 @@ function watchPerf(dt) {
       }
       if (perf.try) {
         const T = perf.try; perf.try = null;
-        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ gameLite = T.from; perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
+        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ gameLite = T.from; if (gameLite < 2) hallSlow(false); perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
       }
       if (gameLite > 0 && avg < FAST && hitch < 3) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
         perf.good = (perf.good || 0) + 1;
@@ -5092,7 +5093,7 @@ function arenaTick(dt) {
 function arenaLight() {
   scene.background = new THREE.Color('#0A1530'); scene.fog = ARENA.fog = new THREE.Fog('#142447', 20, 92);
   hemi.color.set('#B9CCFF'); hemi.groundColor.set('#8C5B45'); hemi.intensity = 0.62;
-  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true; hallShade(true);   /* 人、球的受光和人形影子一起換（07-z-foot-shadow.js） */
+  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true; hallShade('arena');   /* 人、球的受光和人形影子一起換（07-z-foot-shadow.js） */
   BALL_OPEN.on = true; BALL_OPEN.sand = false;
 }
 function arenaAfterBuild() {
@@ -5495,7 +5496,7 @@ function paddyLight() {
   if (MAPX.env) scene.environment = MAPX.env;
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
   hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
-  fill.intensity = 0.35; ground.visible = false; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
+  fill.intensity = 0.35; ground.visible = false; hallShade('paddy'); BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
 }
 // 貼在地上的圖（圈圈、噴漆、影子、落點，全部共用 FLOOR_PO）：畫的那一刻抬到水面，畫完放回去；離開水田就不動
 function paddyFloorUp() {
@@ -6396,8 +6397,8 @@ function mapLight(on) {
     hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
     BALL_OPEN.on = BALL_OPEN.sand = true;
     sun.color.set('#FFD9AE'); sun.intensity = 3.0;   // 下午偏晚：白光帶一點點暖（夕陽那版太黃） sun.position.copy(MAP_SUN).multiplyScalar(70);
-    fill.intensity = 0.3; ground.visible = false;
-  } else if (MAPX.save) { hallShade(false);   /* 人、球的新受光先只有體育館用 */
+    fill.intensity = 0.3; ground.visible = false; hallShade('beach');   /* 人、球的受光照場地微調（07-z-foot-shadow.js） */
+  } else if (MAPX.save) { hallShade('');   /* 人、球的受光換回練球室的 */
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
     sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = false;
@@ -6843,7 +6844,7 @@ function snowLight() {
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
   hemi.color.set('#8FB0E6'); hemi.groundColor.set('#B9C9E2'); hemi.intensity = 1.05;
   sun.color.set('#CFDDFF'); sun.intensity = 1.55; sun.position.copy(SNOW_SUN);
-  fill.intensity = 0.3; ground.visible = false;
+  fill.intensity = 0.3; ground.visible = false; hallShade('snow');
   BALL_OPEN.on = BALL_OPEN.sand = true;
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
@@ -15681,11 +15682,19 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
 }
 // 2026-12-26 使用者「就是不夠精緻不夠好看」、站在地上像貼上去的 → 身體下面那塊圓圓的暗影，換成照燈光方向投下來的人形（頭、身體、手、腳各一段，離地越高越糊）。
 //   一個人一塊，全部的人還是只多畫 1 次；重疊的地方取最深的，不會越疊越黑。燈再斜，影子也不會拉太長（看得清楚地板）。球的影子不變，照樣在球的正下方（要靠它判斷落點）
-// 2026-12-26 使用者「照新的做」（體育館）：人和球的新受光＋人形影子，一個開關一起切。進體育館 hallShade(true)、離開 hallShade(false)；娛樂模式關燈時自動收掉（那時候球自己發光）
-//   沒開的時候（其他場地、大廳、練球室）跟以前一模一樣。第一人稱的手有自己的受光，不受影響
-const HALL_SH = { on: false, dark: false };
-function hallShade(on) { HALL_SH.on = !!on; hallShadeSet(); }
-function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark; setShade(k); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); }   /* 影子先做好，開局預先編譯才編得到 */
+// 2026-12-26 使用者「照新的做」（體育館）、看過說「可以」、再選「其他場地」：人和球的新受光＋人形影子，一個開關一起切，每個場地都用。
+//   換場地 hallShade('arena'／'beach'／'snow'／'paddy'／''＝練球室) 換成那個場地的微調；娛樂模式關燈（dark，那時候球自己發光）、手機太慢（slow，02-render-setup 降到第 2 階）時自動收掉，跟以前的畫法一模一樣。
+//   第一人稱的手有自己的受光，不受影響
+const HALL_SH = { on: false, dark: false, slow: false, k: '' };
+const HALL_TUNE = {   // 各場地的微調（js/look-shade.js TUNE_BASE）；沒寫的（體育館）照基本的
+  beach: { lo: 0.22, a: [1.08, 1, 0.93] },   // 沙子把陽光反上來：暗面亮一點、暖一點
+  snow: { lo: 0.26, rim: 1.8, sp: 1.3 },     // 月光弱、雪地反光多：暗面不能太灰，靠光邊把人從雪地切出來
+  paddy: { lo: 0.22, a: [1.02, 1.02, 0.98] },
+  '': { lo: 0.05, rim: 2, sp: 1.5 },         // 練球室：主燈只有別的場地的三分之一，明暗要拉大才看得出來
+};
+function hallShade(k) { if (typeof k === 'string') HALL_SH.k = k; HALL_SH.on = k !== false; hallShadeSet(); }
+function hallSlow(v) { if (HALL_SH.slow === v) return; HALL_SH.slow = v; hallShadeSet(); }
+function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark && !HALL_SH.slow; setShade(k, HALL_TUNE[HALL_SH.k]); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); }   /* 影子先做好，開局預先編譯才編得到 */
 const BODY_SH = { on: false, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
   B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
 function bodyShMesh() {
@@ -30558,6 +30567,7 @@ function start(hot) {
   if (state.id && !SAVED.some((s) => s.id === state.id)) state.id = null;
   resize(); fullRefresh(); frameView(hot && hot.view ? hot.view : 'bird'); firstOrbit = false;
   renderPlan(); fitPlan(); renderPlan(); planToolState();
+  hallShade(MAPX.kind || '');   // 人、球的受光照場地微調（07-z-foot-shadow.js）
   tick();
   const warmBoot = () => { if (VM.on && VM.phase !== 'dead' && VM.phase !== 'over' && !(VM.phase === 'serve' && performance.now() < VM.whT - 300)) { setTimeout(warmBoot, 400); return; } try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } };   // 12-16：已經開賽（選位時沒做到）就等死球、吹哨前再做，不要卡在發球、來回中
   setTimeout(warmBoot, netRanked() ? 300 : 2500);   // 第一次拿球、碰球不卡；12-16 積分賽在進場載入畫面（至少 5 秒）就做完，iPhone 不再在第一次死球頓 0.2 秒

@@ -171,10 +171,10 @@ export const LOBBY_VENUE = [VENUE_Q].find((v) => LOBBY_VENUES.includes(v)) || LO
 globalThis.PO_LOBBY_VENUE = LOBBY_VENUE;   // 大廳音樂看這個（js/bgm.js：雪地放聖誕歌）
 // 燈光跟場地走：練球室＝球館（src/gym/game/02-render-setup.js），沙灘＝地圖的下午太陽（03-z-map-scene.js mapLight／MAP_SUN）
 const VENUE_LIGHTS = {
-  arena: { hemi: [0xdce6ff, 0x6e5a50, 0.85], sun: [0xfff8ec, 2.45], sunAt: [2.2, 14, 3.2], fill: 0.45, gain: 1, con: 1 },   // con＝1：照片對比不再拉（會把暗暗的觀眾席壓成全黑）；燈光＝03-z-map-arena.js arenaLight
-  wood: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.15 },
-  snow: { hemi: [0x8fb0e6, 0xb9c9e2, 1.05], sun: [0xcfddff, 1.55], sunAt: new THREE.Vector3(-26, 40, -34).normalize().multiplyScalar(16).toArray(), fill: 0.3 },   // 同 03-z-map-snow.js snowLight
-  beach: { hemi: [0xcaddf2, 0xf0d4ac, 1], sun: [0xffd9ae, 2.4], sunAt: new THREE.Vector3(-0.62, 0.3, -0.62).normalize().multiplyScalar(16).toArray(), fill: 0.3 },
+  arena: { hemi: [0xdce6ff, 0x6e5a50, 0.85], sun: [0xfff8ec, 2.45], sunAt: [2.2, 14, 3.2], fill: 1.35, gain: 1, con: 1 },   // con＝1：照片對比不再拉（會把暗暗的觀眾席壓成全黑）；燈光＝03-z-map-arena.js arenaLight
+  wood: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.85 },
+  snow: { hemi: [0x8fb0e6, 0xb9c9e2, 1.05], sun: [0xcfddff, 1.55], sunAt: new THREE.Vector3(-26, 40, -34).normalize().multiplyScalar(16).toArray(), fill: 1.0 },   // 同 03-z-map-snow.js snowLight
+  beach: { hemi: [0xcaddf2, 0xf0d4ac, 1], sun: [0xffd9ae, 2.4], sunAt: new THREE.Vector3(-0.62, 0.3, -0.62).normalize().multiplyScalar(16).toArray(), fill: 0.45 },
 };
 // 2026-12-12 使用者「會轉動的背景後面柱子會歪掉」：以前繞人（-7.5）轉＝鏡頭換位置看照片，照片下半當地板攤平，柱子下半截被拉歪；
 //   試過照深度立起來，照片只有一層、柱子後面沒拍到，邊邊一定拉出殘影 → 改成繞拍照點原地轉（只是轉頭，照片怎麼轉都不變形）
@@ -215,7 +215,7 @@ export function lobbyCourt(old) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(SHOT.fov, SHOT.aspect, 0.1, 60);
   camera.position.set(SHOT.x, SHOT.y, 0); camera.lookAt(SHOT.tx, SHOT.ty, 0);
   // 燈光跟球館一樣（src/gym/game/02-render-setup.js 的 hemi／sun／fill），人的明暗才跟照片一致
-  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(0xe8eefc); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(0xfff0e0); scene.add(hemi);   /* 12-26 補光從鏡頭這邊來：人換成新受光（look-shade.js）後暗面比較深，主燈又多半在人背後 → 補光調亮、調暖，衣服正面和臉才不會灰灰的（VENUE_LIGHTS 的 fill 比球館大） */
   const venueLight = (v) => { const L = VENUE_LIGHTS[v]; hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(-6.5 + L.sunAt[0], L.sunAt[1], L.sunAt[2]); fill.intensity = L.fill; };
   venueLight(LOBBY_VENUE); sun.target.position.set(-6.5, 0, 0); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;

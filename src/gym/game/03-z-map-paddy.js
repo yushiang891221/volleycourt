@@ -239,7 +239,7 @@ function paddyLight() {
   if (MAPX.env) scene.environment = MAPX.env;
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
   hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
-  fill.intensity = 0.35; ground.visible = false; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
+  fill.intensity = 0.35; ground.visible = false; hallShade('paddy'); BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
 }
 // 貼在地上的圖（圈圈、噴漆、影子、落點，全部共用 FLOOR_PO）：畫的那一刻抬到水面，畫完放回去；離開水田就不動
 function paddyFloorUp() {

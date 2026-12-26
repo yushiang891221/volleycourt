@@ -113,7 +113,7 @@ function snowLight() {
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
   hemi.color.set('#8FB0E6'); hemi.groundColor.set('#B9C9E2'); hemi.intensity = 1.05;
   sun.color.set('#CFDDFF'); sun.intensity = 1.55; sun.position.copy(SNOW_SUN);
-  fill.intensity = 0.3; ground.visible = false;
+  fill.intensity = 0.3; ground.visible = false; hallShade('snow');
   BALL_OPEN.on = BALL_OPEN.sand = true;
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）

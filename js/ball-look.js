@@ -20,7 +20,7 @@ const f = (v) => v.toFixed(3);
 
 function ballShader(shader) {
   Object.assign(shader.uniforms, SHADE); shader.uniforms.uRamp = { value: RAMP };
-  shader.fragmentShader = 'uniform float uLk; uniform sampler2D uRamp;\n' + shader.fragmentShader
+  shader.fragmentShader = 'uniform float uLk; uniform vec2 uLkK; uniform vec3 uLkA; uniform sampler2D uRamp;\n' + shader.fragmentShader
     .replace('vec3 totalDiffuse =', `reflectedLight.directDiffuse *= ${f(LIGHT.key)};
 	reflectedLight.indirectDiffuse *= ${f(LIGHT.amb)};
 	reflectedLight.directSpecular *= ${f(LIGHT.spot)};
@@ -31,8 +31,8 @@ function ballShader(shader) {
 			vec3 lkL = directionalLights[0].direction, lkC = directionalLights[0].color; float lkD = dot( normal, lkL );
 			reflectedLight.directDiffuse = diffuseColor.rgb * RECIPROCAL_PI * lkC * texture2D( uRamp, vec2( lkD * 0.5 + 0.5, 0.5 ) ).r * ${f(NEW.bright)};
 			vec3 lkU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ); float lkF = 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
-			reflectedLight.directDiffuse += ( diffuseColor.rgb * 0.75 + 0.05 ) * lkC * pow( lkF, 3.0 ) * smoothstep( 0.0, 0.8, dot( normal, lkU ) ) * ${f(NEW.rim)};
-			reflectedLight.indirectDiffuse *= mix( vec3( 0.90, 0.95, 1.12 ), vec3( 1.0 ), smoothstep( -0.15, 0.45, lkD ) );
+			reflectedLight.directDiffuse += ( diffuseColor.rgb * 0.75 + 0.05 ) * lkC * pow( lkF, 3.0 ) * smoothstep( 0.0, 0.8, dot( normal, lkU ) ) * ${f(NEW.rim)} * uLkK.x;
+			reflectedLight.indirectDiffuse *= mix( vec3( 0.90, 0.95, 1.12 ) * uLkA, vec3( 1.0 ), smoothstep( -0.15, 0.45, lkD ) );
 		#endif
 	}
 	vec3 totalDiffuse =`)

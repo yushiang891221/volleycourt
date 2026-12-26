@@ -33,6 +33,7 @@ function start(hot) {
   if (state.id && !SAVED.some((s) => s.id === state.id)) state.id = null;
   resize(); fullRefresh(); frameView(hot && hot.view ? hot.view : 'bird'); firstOrbit = false;
   renderPlan(); fitPlan(); renderPlan(); planToolState();
+  hallShade(MAPX.kind || '');   // 人、球的受光照場地微調（07-z-foot-shadow.js）
   tick();
   const warmBoot = () => { if (VM.on && VM.phase !== 'dead' && VM.phase !== 'over' && !(VM.phase === 'serve' && performance.now() < VM.whT - 300)) { setTimeout(warmBoot, 400); return; } try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } };   // 12-16：已經開賽（選位時沒做到）就等死球、吹哨前再做，不要卡在發球、來回中
   setTimeout(warmBoot, netRanked() ? 300 : 2500);   // 第一次拿球、碰球不卡；12-16 積分賽在進場載入畫面（至少 5 秒）就做完，iPhone 不再在第一次死球頓 0.2 秒
