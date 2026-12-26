@@ -88,7 +88,13 @@ export function buildCuts(T) {
     g.setIndex(idx); return g;
   };
 
-  const full = skin(() => 1, 0); T.cuts[1] = { jersey: J, human: full, shorts: shorts.geometry };   // 短袖
+  // 短袖袖子裡面的上臂：袖口往上 1 公分開始慢慢收細（最多 SLIM 成），接球兩手併攏、手臂往中間夾的時候才不會從袖子裡面刺到胸口外面（12-27）
+  const SLIM = 0.36, arm = ['l', 'r'].map((s) => { const S = joint('upperarm_' + s), ax = joint('lowerarm_' + s).sub(S), L = ax.length(); ax.divideScalar(L); return { S, ax, sx: Math.sign(S.x) }; });
+  const side = (x) => arm[0].sx === Math.sign(x) ? arm[0] : arm[1], armW = (A, i) => { let w = 0; for (let c = 0; c < 4; c++) if (/^(upperarm|lowerarm)/.test(bones[A.skinIndex.getComponent(i, c)])) w += A.skinWeight.getComponent(i, c); return w; };
+  { const jp = J.attributes.position; for (const a of arm) a.cuff = 0; for (let i = 0; i < jp.count; i++) if (armW(J.attributes, i) > 0.5) { const p = V(jp.getX(i), jp.getY(i), jp.getZ(i)), a = side(p.x); a.cuff = Math.max(a.cuff, p.sub(a.S).dot(a.ax)); } }
+  const slim = (g) => { const P = g.attributes.position; for (let i = 0; i < nH; i++) { const w = armW(H.attributes, i); if (w < 0.3) continue; const p = V(P.getX(i), P.getY(i), P.getZ(i)), a = side(p.x), q = p.clone().sub(a.S), t = q.dot(a.ax), n = SLIM * sstep(0.01, 0.045, (a.cuff - t) * k) * sstep(0.3, 0.8, w); if (n <= 0) continue; q.addScaledVector(a.ax, -t); p.addScaledVector(q, -n); P.setXYZ(i, p.x, p.y, p.z); } return g; };
+
+  const full = slim(skin(() => 1, 0)); T.cuts[1] = { jersey: J, human: full, shorts: shorts.geometry };   // 短袖
   // 無袖：袖洞
   const arms = ['l', 'r'].map((s) => { const S = joint('upperarm_' + s), E = joint('lowerarm_' + s), ax = E.clone().sub(S), L = ax.length(); ax.normalize(); return { C: S.clone().addScaledVector(ax, L * HOLE.at).add(V(0, -HOLE.down / k, 0)), ax, r: HOLE.r[T.s], sx: Math.sign(S.x) }; });
   const hole = (A, i) => {   // 離袖洞邊緣幾公尺（負的＝洞裡面，要裁掉）
@@ -106,7 +112,7 @@ export function buildCuts(T) {
     const sg = shorts.geometry.clone(), sp = sg.attributes.position, back = shorts.geometry.userData.shrunk;
     if (back) for (let i = 0; i < sp.count; i++) sp.setXYZ(i, sp.getX(i) + back[i * 3], sp.getY(i) + back[i * 3 + 1], sp.getZ(i) + back[i * 3 + 2]);
     const cg = clipGeo(J, f), cl = cg.attributes.cl; if (cl) for (let i = 0; i < cl.count; i++) cl.setZ(i, cl.getZ(i) - CROP_HEM);   // 離下擺多遠：下擺變高了（車線才畫得對）
-    T.cuts[3] = { jersey: cg, human: skin((i) => (pos.getY(i) - hem) * k, 0.05, 0.009, 0.006, 0.03, false), shorts: sg }; }
+    T.cuts[3] = { jersey: cg, human: slim(skin((i) => (pos.getY(i) - hem) * k, 0.05, 0.009, 0.006, 0.03, false)), shorts: sg }; }
 
   // 長袖：蓋在袖子底下的手臂不畫（手肘彎的時候才不會刺出來）
   { const si = H.attributes.skinIndex, sw = H.attributes.skinWeight, seg = Object.fromEntries(['l', 'r'].map((s) => { const E = joint('lowerarm_' + s), d = joint('hand_' + s).sub(E); return [s, { E, d: d.clone().divideScalar(d.lengthSq()) }]; }));
