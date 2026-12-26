@@ -31,22 +31,19 @@ html.lb2 #lobby-shell { position: static; }
 .l2-name { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; }
 #l2 strong { font-weight: 900; white-space: nowrap; }
 
-/* 右上：五顆＋選單 */
-.l2-top { position: absolute; right: 26px; top: 26px; display: flex; gap: 12px; z-index: 3; }
+/* 右上一排：功能＋LINE、Threads */
+.l2-top { position: absolute; right: 26px; top: 26px; display: flex; gap: 8px; z-index: 3; }
 #l2 .l2-ic { position: relative; min-width: 46px; padding: 0 4px; display: grid; justify-items: center; gap: 5px; font-size: 13.5px; line-height: 1.2; white-space: nowrap; }
 #l2 .l2-ic svg { width: 28px; height: 28px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); } #l2 .l2-ic:hover { color: var(--sun); }
 .l2-ic .l2-dot { right: 4px; top: -4px; }
-.l2-menu { position: absolute; right: 26px; top: 88px; z-index: 6; width: 284px; padding: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: rgba(10,20,40,.86); border-radius: 9px; backdrop-filter: blur(14px); }
-#l2 .l2-mi { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px; font-size: 15.5px; background: rgba(255,244,223,.1); border-radius: 6px; white-space: nowrap; } #l2 .l2-mi:hover { background: rgba(255,244,223,.2); }
-#l2 .l2-mi svg { width: 21px; height: 21px; } .l2-mi .l2-dot { right: 7px; top: 7px; box-shadow: none; width: 9px; height: 9px; }
+#l2 a.l2-ic { color: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } #l2 a.l2-ic:hover { color: var(--sun); } #l2 a.l2-ic:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
 /* 名條旁邊：幾人在線、延遲 */
 .l2-live { font-size: 16px; white-space: nowrap; } .l2-live:empty { display: none; }
 #l2 .l2-live #lobby-net { position: static; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 3px 9px; margin: 0; padding: 0 0 0 20px; background: none; border: 0; border-left: 2px solid rgba(255,244,223,.3); border-radius: 0; box-shadow: none; transform: none; color: inherit; font: inherit; line-height: 1.35; pointer-events: none; }
 .l2-live #lobby-net i { width: 10px; height: 10px; border-radius: 50%; background: #FFB81C; } .l2-live #lobby-net[data-state=online] i { background: #35d98a; } .l2-live #lobby-net[data-state=offline] i { background: #ff5a4d; }
 #l2 .l2-live #lobby-net[data-state=offline] span { padding: 2px 10px; background: #D8583A; border-radius: 4px; }
 #l2 .l2-live #lobby-net b { grid-column: 2; font-weight: 900; } #l2 .l2-live #lobby-net b[hidden] { display: none; } .l2-live .lv-good { color: #6FE0D2; } .l2-live .lv-ok { color: #FFB81C; } .l2-live .lv-bad { color: #FF9C8A; }
-.l2-net { grid-column: 1 / 3; display: flex; align-items: center; font-size: 13px; font-weight: 700; color: #C9D3E6; } .l2-net:not(:has(> :not([hidden]))) { display: none; }
-#l2 .l2-net #server-pick { font-size: 13px; padding: 4px 8px; background: rgba(255,244,223,.12); border-radius: 4px; }
+#l2 .l2-live #server-pick { font-size: 13px; padding: 4px 8px; background: rgba(255,244,223,.12); border-radius: 4px; }
 html.lb2 #lobby-shell > #lobby-net { display: none; }
 
 /* 斜切海報（左邊四條、積分賽兩張） */
@@ -178,11 +175,10 @@ html.lb2 .room-alert { top: 92px !important; right: 172px; background: rgba(12,2
 
 /* ── 手機（820 寬；js/mobile-gate.js 縮放、--m-pl／--m-pr 是瀏海） ── */
 html.lb2.m-touch #l2 { padding: 0; }
-html.lb2.m-touch #l2 .l2-who { left: calc(var(--m-pl, 0px) + 18px); top: 9px; gap: 12px; } html.lb2.m-touch #l2 .l2-me { gap: 9px; } html.lb2.m-touch .l2-live { font-size: 12.5px; } html.lb2.m-touch #l2 .l2-live #lobby-net { padding-left: 11px; gap: 1px 6px; } html.lb2.m-touch .l2-live #lobby-net i { width: 8px; height: 8px; }
+html.lb2.m-touch #l2 .l2-who { left: calc(var(--m-pl, 0px) + 14px); top: 9px; gap: 9px; } html.lb2.m-touch #l2 .l2-me { gap: 7px; } html.lb2.m-touch .l2-live { font-size: 12.5px; } html.lb2.m-touch #l2 .l2-live #lobby-net { padding-left: 8px; gap: 1px 5px; } html.lb2.m-touch .l2-live #lobby-net i { width: 8px; height: 8px; }
 html.lb2.m-touch .l2-lv { width: 42px; height: 42px; font-size: 19px; } html.lb2.m-touch .l2-rows { gap: 2px; }
-html.lb2.m-touch .l2-me .l2-r1 { font-size: 16px; gap: 9px; } html.lb2.m-touch .l2-me .l2-r2 { font-size: 15.5px; gap: 8px; } html.lb2.m-touch .l2-tier { font-size: 11.5px; padding: 0 7px; } html.lb2.m-touch .l2-st.coin { font-size: 13px; }
-html.lb2.m-touch .l2-top { right: calc(var(--m-pr, 0px) + 12px); top: 9px; gap: 2px; } html.lb2.m-touch #l2 .l2-ic { min-width: 47px; min-height: 46px; padding: 1px 2px; gap: 2px; font-size: 12px; align-content: start; } html.lb2.m-touch #l2 .l2-ic svg { width: 23px; height: 23px; } html.lb2.m-touch .l2-ic .l2-dot { right: 7px; top: -2px; width: 10px; height: 10px; }
-html.lb2.m-touch .l2-menu { right: calc(var(--m-pr, 0px) + 12px); top: 62px; }
+html.lb2.m-touch .l2-me .l2-r1 { font-size: 15.5px; gap: 7px; } html.lb2.m-touch .l2-me .l2-r2 { font-size: 15.5px; gap: 8px; } html.lb2.m-touch .l2-tier { font-size: 11.5px; padding: 0 7px; } html.lb2.m-touch .l2-st.coin { font-size: 13px; }
+html.lb2.m-touch .l2-top { right: calc(var(--m-pr, 0px) + 8px); top: 9px; gap: 0; } html.lb2.m-touch #l2 .l2-ic { min-width: clamp(31px, calc((var(--m-w, 820px) - var(--m-pl, 0px) - var(--m-pr, 0px) - 392px) / 12), 44px); min-height: 46px; padding: 1px; gap: 2px; font-size: 11.5px; align-content: start; } html.lb2.m-touch #l2 .l2-ic svg { width: 23px; height: 23px; } html.lb2.m-touch .l2-ic .l2-dot { right: 3px; top: -2px; width: 10px; height: 10px; }
 html.lb2.m-touch { --mh: clamp(49px, calc((var(--m-h, 380px) - 82px) / 4 - 7px), 74px); --mw: clamp(218px, calc(var(--mh) * 4.35), 290px); }
 html.lb2.m-touch .l2-modes { --h: var(--mh); --w: var(--mw); --g: 7px; --fs: calc(var(--h) * .34); --e: 2.3px; left: calc(var(--m-pl, 0px) + 16px); top: 63px; }
 html.lb2.m-touch .l2-card .tx small { font-size: max(11.5px, calc(var(--fs) * .6)); } html.lb2.m-touch .l2-card.big .tx small { font-size: 13px; }
@@ -212,6 +208,6 @@ html.lb2.m-touch #toast { top: 62px; font-size: 15px; } html.lb2.m-touch.kit-on 
 /* 英文、日文字比較長 */
 html.lb2:is([lang=en], [lang=ja]).m-touch #l2.teaming .l2-chat:not(.big) .l2-ct { gap: 4px; } html.lb2:is([lang=en], [lang=ja]).m-touch #l2.teaming .l2-chat:not(.big) .l2-ct button { min-width: 0; padding: 0 6px; font-size: 11.5px; }
 html.lb2:is([lang=en], [lang=ja]) .l2-card .tx { font-size: calc(var(--fs) * .8); } html.lb2:is([lang=en], [lang=ja]) .l2-card .tx small { font-size: max(11px, calc(var(--fs) * .46)); }
-html.lb2:is([lang=en], [lang=ja]) #l2 .l2-ic { font-size: 12px; } html.lb2:is([lang=en], [lang=ja]).m-touch #l2 .l2-ic { font-size: 10.5px; } html.lb2:is([lang=en], [lang=ja]) .l2-stk b { font-size: calc(var(--f) * .82); }
+html.lb2:is([lang=en], [lang=ja]) #l2 .l2-ic { font-size: 12px; } html.lb2:is([lang=en], [lang=ja]):not(.m-touch) .l2-top { gap: 4px; } html.lb2:is([lang=en], [lang=ja]):not(.m-touch) .l2-live { font-size: 13.5px; } html.lb2:is([lang=en], [lang=ja]).m-touch #l2 .l2-ic { font-size: 9.5px; letter-spacing: -.02em; min-width: 30px; } html.lb2[lang=ja].m-touch #l2 .l2-live { font-size: 9.5px; } html.lb2:is([lang=en], [lang=ja]).m-touch .l2-live { font-size: 11px; } html.lb2:is([lang=en], [lang=ja]) .l2-stk b { font-size: calc(var(--f) * .82); }
 @media (prefers-reduced-motion: reduce) { #l2 * { animation: none !important; transition: none !important; } }
 html.lb2[lang=ja] .l2-card[data-k=rank] .tx { font-size: calc(var(--fs) * .7); } html.lb2:is([lang=en], [lang=ja]).m-touch .l2-card .tx small { font-size: 10px; letter-spacing: -.02em; }

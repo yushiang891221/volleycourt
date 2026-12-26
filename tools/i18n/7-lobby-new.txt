@@ -287,3 +287,9 @@ T 換頁 | T: next page | Tで次へ
 舊版 | Classic | 今まで通り
 之後可以在設定裡換 | You can change this in Settings | あとで設定から変更できます
 新版第三人稱 | New third-person view | 新しい三人称視点
+## 上面那一排（手機的短字）
+檔案 | Me | 自分
+關於 | About | 紹介
+建議 | Ideas | ご意見
+追蹤送「問號」噴漆，到系統郵件領 | Follow us for a free spray. Claim it in Mail | フォローでスプレーをプレゼント。メールで受け取れます
+追蹤 Threads，到系統郵件領 | Follow us on Threads, then claim it in Mail | Threadsをフォローしてメールで受け取る

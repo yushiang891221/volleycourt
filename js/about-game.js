@@ -40,30 +40,11 @@ const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescrip
   <div class="ag-track">${list.map((st, i) => `<figure class="ag-slide" aria-label="第 ${i + 1} 張，共 ${list.length} 張">${st.img ? `<img src="${esc(st.img)}" alt="${st.inImg ? esc(st.text) : ''}" loading="${i < 2 ? 'eager' : 'lazy'}" draggable="false">` : ''}<figcaption>${st.inImg ? '' : esc(st.text).replace(/\n/g, '<br>')}</figcaption></figure>`).join('')}</div>
   <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
 </div>`;
-// 12-16 使用者：「把脆的帳號＋連結放進關於遊戲的首頁」→ 新增「首頁」排第一個（打開關於遊戲先看到這頁）
-//   之後要加捐獻帳戶（帳號或 QR code）也放這頁 —— 使用者說「這還不要寫出來」，現在畫面上不放任何捐獻字樣
-const SOCIAL = [
-  { name: 'Threads', handle: '@playone.fyi', url: 'https://www.threads.com/@playone.fyi' },
-];
-// 12-22 使用者（宣傳線轉）「LINE 社群放進遊戲裡」→ 大廳上方（js/lobby-hud.js、js/lobby-mobile.js）＋這裡首頁；點了另開新分頁。網址三處要一起改
-export const LINE_GROUP = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA';
-const LINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9L9.5 22l4.3-3.2C18.6 18 22 14.8 22 11c0-4.4-4.5-8-10-8z"/></svg>';
-const lineHtml = `<div class="ag-social ag-line-row"><a class="ag-sns ag-line" href="${LINE_GROUP}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">${LINE_SVG}</span><span class="ag-sns-txt"><small>LINE 社群</small><b>PLAYONE排球遊戲</b></span><i aria-hidden="true">${uiIcon('out')}</i></a></div>`;   // 放在「追蹤送噴漆」下面：點 LINE 不算追蹤脆
-const socialHtml = (list) => `<div class="ag-social">${list.map((s) => `<a class="ag-sns" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">@</span><span class="ag-sns-txt"><small>${esc(s.name)}</small><b>${esc(s.handle)}</b></span><i aria-hidden="true">${uiIcon('out')}</i></a>`).join('')}</div><p class="ag-gift"><span class="ag-gift-img" aria-hidden="true"></span><span class="ag-gift-txt">追蹤送「問號」噴漆，到系統郵件領</span></p>`+ lineHtml;
-// 12-16 使用者：點脆追蹤送「問號」噴漆，改成寄系統郵件領（js/follow-gift.js）：這裡點脆也算去過脆，回到遊戲後信裡就能領
-const FOLLOW_SPRAY = 'qmark';
-async function paintGift(box) {
-  const { drawSpray } = await import('./spray.js');
-  const im = box.querySelector('.ag-gift-img'); if (im && !im.firstChild) { const c = drawSpray(FOLLOW_SPRAY, 96); c.style.cssText = 'width:44px;height:44px'; im.append(c); }
-  const { followClaimed } = await import('./follow-gift.js');
-  let owner = 'guest'; try { const { authMode, getAccountService } = await import('./auth.js'); if (authMode() === 'account') owner = (await (await getAccountService()).signedIn()) || 'guest'; } catch { /* ignore */ }
-  if (await followClaimed(owner)) { box.classList.add('got'); box.querySelector('.ag-gift-txt').textContent = '已拿到「問號」噴漆'; }
-}
+// 12-26 使用者「關於遊戲把首頁拿掉 把LINE跟THREADS也都放在上面那一排」：Threads、LINE 移到大廳上面（js/lobby-new.js），追蹤送的噴漆在系統郵件領（js/follow-gift.js）
 import { CHANGELOG } from './changelog.js?v=1216a';
 import { uiIcon } from './ui-icons.js';
 const logHtml = (list) => `<ol class="ag-log">${list.map((e) => `<li><b>${esc(e.d)}</b><ul>${e.t.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>`;
 const PAGES = [
-  { id: 'home', icon: 'home', title: '首頁', kicker: 'PLAY ONE', body: [], social: SOCIAL },
   { id: 'story', icon: 'bulb', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
   { id: 'promo', icon: 'film', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
   { id: 'log', icon: 'note', title: '更新紀錄', kicker: 'PLAY ONE · 更新紀錄', body: [], log: CHANGELOG },   // 12-16 使用者：關於遊戲新增更新紀錄（內容在 js/changelog.js）
@@ -71,7 +52,7 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216m';
+const CSS_VER = '1226a';
 const storySeen = () => { try { return localStorage.getItem('po.seen.story') === '1'; } catch { return true; } };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」：點開創作想法才熄
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -84,14 +65,13 @@ function ensureDialog() {
   dialog.setAttribute('aria-labelledby', 'about-game-title');
   dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">${uiIcon('ball')}</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
     <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${uiIcon(p.icon)}</span><b>${esc(p.title)}</b>${p.id === 'story' && !storySeen() ? '<i class="ag-new" aria-label="還沒看過"></i>' : ''}</button>`).join('')}</nav>
-    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${p.social ? socialHtml(p.social) : ''}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.log || []).length ? logHtml(p.log) : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || (p.social || []).length || (p.log || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
+    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.log || []).length ? logHtml(p.log) : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || (p.log || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => storyMusic(false));   // 按 ×、點外面、按 Esc 都會走這裡
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   dialog.querySelectorAll('.ag-row').forEach((row) => row.addEventListener('click', () => select(row.dataset.page)));
   dialog.querySelectorAll('.ag-story').forEach(setupStory);
-  dialog.querySelectorAll('.ag-gift').forEach((box) => { paintGift(box).catch(() => {}); box.parentElement.querySelectorAll('.ag-sns:not(.ag-line)').forEach((a) => a.addEventListener('click', () => import('./follow-gift.js').then((m) => m.goFollow()).catch(() => {}))); });   // 點脆＝去過脆（連結照常開新分頁）
   return dialog;
 }
 

@@ -1,7 +1,7 @@
 // 12-16 使用者：寄信給所有玩家送「問號」噴漆（隊友沒打好可以噴問號）
 //   還沒點連結去脆追蹤都不能領；點了連結、再回到遊戲，領取鈕才會亮
 //   脆沒有給外部網站查「有沒有追蹤」，所以只能這樣做；使用者：「不要讓他們發現點下去就已經可以領」→ 要回到遊戲頁面才變成可以領
-//   系統郵件（js/system-mail.js）和關於遊戲首頁（js/about-game.js）的脆連結都走這裡；領取＝supabase/049_follow_spray.sql
+//   系統郵件（js/system-mail.js）和大廳上面那一排（js/lobby-new.js）的 Threads都走這裡；領取＝supabase/049_follow_spray.sql
 export const THREADS_URL = 'https://www.threads.com/@playone.fyi';
 export const FOLLOW_SPRAY = 'qmark';
 const BACK_KEY = 'vb.follow.back2', GOT_KEY = 'vb.follow.got2';   // 12-16 改停 5 秒時換名字：之前測試記下的「去過、領過」作廢，可以重試

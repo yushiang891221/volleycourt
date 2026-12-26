@@ -82,7 +82,7 @@ const LIST = `[...document.querySelectorAll('button, a[href], select, summary, [
     await once('按開始', '#start', 'go'); assert.equal(await b.ev(`VBVol.ctx().state`), 'running', '第一下按鍵就要能出聲');
     await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-card')`); await sl(1500); await b.shot(who + '-大廳');
     const lobby = await all('大廳', 12); log(`${who}大廳 ${lobby.length} 顆按鈕都有聲音`);
-    await once('設定', '.l2-top button:nth-last-of-type(1)');
+    await once('設定', '.l2-ic[data-l2=set]');
     await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
     await b.ev(`document.getElementById('system-settings').click()`); await b.until('設定打開', `!!document.querySelector('dialog[open] [role="tab"]')`); await sl(400); await b.shot(who + '-設定');
     const tabs = await b.ev(`document.querySelectorAll('dialog[open] [role="tab"]').length`); let total = 0;
