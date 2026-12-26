@@ -219,7 +219,7 @@ function arenaTunnel() {
 }
 function arenaBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; ARENA.roof = arenaRoof();
-  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel(), arenaRefl()); g.children[0].userData.noEnv = true; ARENA_LK.dirty = true;
+  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel(), arenaRefl()); g.children[0].userData.noEnv = g.children[3].userData.noEnv = true;   /* 出入口的黃框不進倒影，不然地上一塊黃 */ ARENA_LK.dirty = true;
   if (ARENA_NY_ON) { const p = arenaNyPaper(); p.userData.noEnv = true; g.add(p); } return g;
 }
 function arenaBoardDraw(d) {
@@ -236,7 +236,7 @@ function arenaBoardDraw(d) {
 function arenaTick(dt) {
   ARENA.t += dt; if (ARENA.ribbon) ARENA.ribbon.offset.x = (ARENA.t * 0.012) % 1;
   arenaEnvShot(); if (ARENA.roof) ARENA.roof.visible = camera.position.y < 11;
-  if (scene.fog && scene.fog === ARENA.fog) { const d = Math.max(20, Math.hypot(camera.position.x, camera.position.z) + 6); scene.fog.near = d; scene.fog.far = d + 72; }   // 坐在看台上看、重播拉遠：球場不能被霧蓋到
+  if (scene.fog && scene.fog === ARENA.fog) { const d = ARENA_LK.dark ? 1e4 : Math.max(20, Math.hypot(camera.position.x, camera.position.z) + 6); scene.fog.near = d; scene.fog.far = d + 72; }   // 坐在看台上看、重播拉遠：球場不能被霧蓋到；關燈模式不要霧（手機的霧不會跟著變暗）
   if (ARENA_NY_ON) arenaNyTick(dt);
   if (ARENA.board) {
     const d = VM.on ? { names: [vmTeamLabel(0), vmTeamLabel(1)], sc: [...(VM.sc || [0, 0])], sets: typeof vmMulti === 'function' && vmMulti() ? [...(VM.sets || [0, 0])] : null } : null, k = JSON.stringify(d);

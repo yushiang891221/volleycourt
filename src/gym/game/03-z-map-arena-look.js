@@ -15,9 +15,9 @@ function arenaFloorMat(map) {
       vec3 V = normalize(vWp - cameraPosition), Rf = vec3(V.x, max(-V.y, 0.001), V.z), t3 = (sign(Rf) * vec3(24.0, 15.2, 19.0) - vec3(vWp.x, 0.0, vWp.z)) / Rf; float t = min(t3.x, min(t3.y, t3.z));
       float fr = 0.035 + 0.55 * pow(1.0 - Rf.y, 4.0); vec3 env = textureLod(uCube, vWp + Rf * t - vec3(0.0, 1.2, 0.0), mix(2.6, 4.6, smoothstep(0.12, 0.45, Rf.y))).rgb;
       float om = max(smoothstep(8.99, 9.01, abs(vWp.x)), smoothstep(4.49, 4.51, abs(vWp.z)));
-      vec3 cin = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.8) * 0.6;   /* 場內：暗一點、不要太鮮豔 */
+      vec3 cin = diffuseColor.rgb * vec3(0.543, 0.60, 0.205); cin = mix(vec3(dot(cin, vec3(0.3, 0.59, 0.11))), cin, 0.86) * 0.62;   /* 場內：陶紅壓成偏橘的深色，跟橘色、紅色球衣分得開 */
       cin = mix(cin, diffuseColor.rgb * 0.86, smoothstep(0.35, 0.6, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))));   /* 白線照樣白 */
-      outgoingLight = mix(cin, diffuseColor.rgb * 1.3 + vec3(0.024, 0.032, 0.050), om) * li * (1.0 - fr) + min(env, vec3(0.30)) * fr * 1.6;
+      outgoingLight = mix(cin, vec3(0.024, 0.032, 0.050) + (dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) - 0.18) * 0.12, om) * li * (1.0 - fr) + min(env, vec3(0.30)) * fr * 1.6;
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'arenaFloor'; return m;
@@ -33,7 +33,7 @@ function arenaCourtFloor(o) {
   o.userData.arenaLit = L; o.userData.arenaNew = m; arenaFloorPick(o);
 }
 function arenaFloorPick(o) {
-  const u = o.userData; if (ARENA_LK.dark && !u.arenaLit) u.arenaLit = new THREE.MeshStandardMaterial({ map: u.arenaNew.map, roughness: 0.5, envMapIntensity: 0.12 });
+  const u = o.userData; if (ARENA_LK.dark && !u.arenaLit) u.arenaLit = new THREE.MeshStandardMaterial({ map: u.arenaNew.map, color: '#555555', roughness: 0.5, envMapIntensity: 0.12 });
   o.material = ARENA_LK.dark ? u.arenaLit : u.arenaNew;
 }
 // 關燈模式開、關（07-z-fun-mode.js funDark）：地板換成會吃燈光的／換回來
