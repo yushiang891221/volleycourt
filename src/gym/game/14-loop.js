@@ -270,7 +270,8 @@ function drawFrame(force) {
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
-  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
+  if (RP.on) updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt);   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
+  else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
   ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;

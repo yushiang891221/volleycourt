@@ -19895,20 +19895,23 @@ function hlOnPoint(win, why, by, kind) {
   HL.sk = new Set(); hlSkipDraw();   /* 12-16：這一球誰按了跳過 */
   if (by === undefined) { if (!/落地得分/.test(why || '')) return; by = null; }
   else if (!by) return;
-  clearTimeout(HL.pendT); hlHold();
+  clearTimeout(HL.pendT); HL.land = null; hlHold();
   /* 12-22 使用者「精華回放球還是沒放到落地」：以前一律收到得分後 0.9 秒就剪。連線比賽畫面上的球比伺服器晚（網路＋平滑緩衝），
      有時候得分訊息到了、畫面上的球還在空中，0.9 秒後剪 → 錄到的最後一格球還沒落地。
      現在：至少等 0.9 秒，而且要等錄到的球真的碰到地板（高度 ≤ 球半徑＋6 cm）後再錄 HL_LAND_AFTER 秒；最多等 HL_WAIT_MAX 秒（伺服器等精華約 9 秒，夠） */
   const t0 = performance.now(), ptT = HL.buf.length ? HL.buf[HL.buf.length - 1].t : t0 / 1000;
+  /* 12-26 使用者「精華都還沒播完就被切掉」：以前只錄到落地後 0.6 秒，片子一播完彩帶馬上蓋上來 → 錄到落地後 HL_LAND_AFTER 秒，彩帶蓋上來之前至少再看得到 1 秒。
+     落地只找最後一次碰球之後的（貼地救起來的球低低彈起，以前會被當成落地，提早剪） */
+  const tch = HL.touch && HL.touch.length ? HL.touch[HL.touch.length - 1].t : 0, from = tch <= ptT && tch > ptT - 8 ? tch : ptT - 1.2;   // 很慢的手機：得分訊息比落地晚 1.6 秒才到，只往回找 1.2 秒會找不到、白等 3 秒
   const go = () => {
-    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(ptT - 1.2);
-    HL.el = el;
-    if (el < HL_WAIT_MAX && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
+    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(from);
+    HL.el = el; HL.land = land;
+    if (el < HL_WAIT_MAX + (land == null ? 0 : HL_LAND_AFTER) && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
     try { if (!hlCut(by, kind)) hlFree(); } catch (e) { console.error('[得分精華] 剪片段失敗', e); hlAbort(); }
   };
   HL.pendT = setTimeout(go, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
 }
-const HL_WAIT_MAX = 2.4, HL_LAND_AFTER = 0.6;
+const HL_WAIT_MAX = 3, HL_LAND_AFTER = 1.15;   // 最多等幾秒看球落地、落地後再錄幾秒（多出的 0.15 秒＝算落地時間、彩帶甩進來的誤差）
 // 這一球裡「夠好」的操作（得分那一下另外算）；普通的接球、舉球不算：
 //   接強扣（嚴格）：對方扣過來 HL_DIG_KMH 以上、接起來後同一隊舉球（舉／上手）再攻擊（扣／攻／吊）＝接到位還組織得起來
 //   撲救：碰球那一刻是撲救／魚躍姿勢（錄影裡姿勢 10～12），而且下一下還是同一隊碰到（救起來了）
@@ -19956,9 +19959,9 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (!HL.buf.length || RP.on || HL.tr || !VM.on) return false;
   const end = HL.buf[HL.buf.length - 1].t, fr = HL.buf.filter((f) => f.t >= end - 9.5);
   if (fr.length < 30) return false;
-  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, lt = hlLandT(end - HL_WAIT_MAX - 1.2);
+  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, lt = HL.land ?? hlLandT(end - HL_WAIT_MAX - 1.2);
   /* 12-23：錄到真的落地時間就用它。連線時畫面晚到，錄影只多錄到落地後 HL_LAND_AFTER 秒，照舊倒推 0.9 秒會早 0.3 秒 → 攔下去馬上落地的球，攔網那一下被漏掉、剪成前一下 */
-  const land = Math.max(d - HL_POST, lt != null ? lt - t0 : 0);
+  const land = lt != null ? lt - t0 : d - HL_POST, de = lt != null ? Math.min(d, land + HL_LAND_AFTER + 0.15) : d;   // de：比賽中播到這裡（得分訊息晚到時，球早就躺在地上，不用播那麼久）
   const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
   const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
   // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
@@ -19989,7 +19992,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
      得分那一下一定播、放最後（播到球落地）；前面照時間順序接最多 HL_TOP - 1 段好操作，沒有夠好的就只播得分那一段。
      全部加起來最多 HL_PLAY 秒（剪得比較晚就再少一點），放不下的不播；視角在 hlPickView 選，一段一個、不再倒帶重播 */
   const A = hit ? hit.t : Math.max(0, land - 0.8), room = Math.min(HL_PLAY, 8.3 - HL.el), slow = 0.7;
-  const len = (a) => d - a + slow, evLen = HL_EV_A + HL_EV_B + 0.35;
+  const len = (a) => de - a + slow, evLen = HL_EV_A + HL_EV_B + 0.35;
   const cand = kind === 'serve' ? [] : hlTop(HL.oldP.filter((e) => e.t - 0.9 < t0).map((e) => ({ ...e, r: e.t - t0 })).concat(plays.filter((e) => e.t - 0.9 >= t0)).filter((e) => e.r < A - 0.3), 9);
   let a0 = Math.max(0, A - 1), evs = [], used = len(a0);
   for (const e of cand) {
@@ -19997,7 +20000,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     if (e.r + HL_EV_B > a0) { const b = Math.max(0, Math.min(a0, e.r - HL_EV_A)); if (used + a0 - b <= room && !evs.some((q) => q.r + HL_EV_B > b)) { used += a0 - b; a0 = b; } continue; }   // 離得分那一下很近：同一段往前多播一點，不切開
     if (used + evLen <= room) { evs.push(e); used += evLen; }
   }
-  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD));
+  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD, de + slow - (8.3 - HL.el)));   /* 12-26 放不下就少播前面，得分那一段一定播完 */
   /* 12-07 使用者：ACE 重播看不到拋球（蓄力高拋從出手到擊球超過 1.5 秒）→ 發球得分從球離手前 0.3 秒開始播，下一球照多出來的時間延後 */
   if (kind === 'serve' && hit) { const rel = hlTossStart(frames, A); if (rel != null && rel - 0.3 < a0) { const b = Math.max(0, rel - 0.3); if (VM.host && VM.next) VM.next.at += a0 - b; a0 = b; } }
   const all = HL.old.concat(HL.buf);
@@ -20006,7 +20009,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     return { snd: HL.snd.filter((e) => e.t - t0 >= a && e.t - t0 <= b).map((e) => ({ ...e, t: e.t - t0 - a })), frames: F, by: id && id === vmMe() ? 'me' : id, hit: h != null ? h - a : null, title, kind: kd, court: sc.court, m: sc.m, early, pick: true };
   };
   const clips = evs.sort((a, b) => a.r - b.r).map((e) => seg(e.r - HL_EV_A, e.r + HL_EV_B, e.id, e.r, `${e.id === vmMe() ? '你' : vmName(e.id)} ${e.title}`, e.kind, true)).filter((c) => c.frames.length > 20);
-  clips.push(seg(a0, d, by, hit ? hit.t : null, sc.title, kind, false));
+  clips.push(seg(a0, de, by, hit ? hit.t : null, sc.title, kind, false));
   hlWipe(() => { if (!hlOpen(clips, false)) hlFree(); });
   return true;
 }
@@ -20124,7 +20127,7 @@ function hlEnd() {
 const HL_HOLD = 3.2;   // 長等待只給第一球；精華不再延長後續發球。
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.hlWait && hlHumans() > 1) { HL.pt = null; return; }   /* 12-16：多人要全部按跳過才提早（vmHlSkip） */ if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
-function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlSkipMine(); hlLeave(); return true; }
+function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (HL.tr || performance.now() - RP.hl.at < 300) return true; hlSkipMine(); hlLeave(); return true; }   /* 12-26 彩帶還蓋著（還沒開始播）按到的不算：以前收不掉、卻已經告訴伺服器「我跳過了」→ 提早擺發球位置，精華播到一半被切掉 */
 // 12-16 使用者：精華播久一點，所有真人都按跳過才直接發下一球；右下角 (已跳過/真人) 。主機（伺服器或開房的人）在 12-match-2v2.js vmHlSkip 算
 function hlHumans() { return VM.on ? VM.team.flat().filter((id) => id && !VM.ai.has(id)).length : 0; }
 function hlSkipMine() {
@@ -20532,7 +20535,8 @@ addEventListener('keydown', (e) => {
   const k = VBSettings.key(e);
   if (e.ctrlKey && /^Key[A-Z]$/.test(e.code) && !/^Key[RWTN]$/.test(e.code)) e.preventDefault();   /* 蹲下（Ctrl）時按字母鍵不要觸發瀏覽器快捷鍵（Ctrl＋D 加書籤會搶走畫面，放開按鍵收不到＝一直走） */
   if (walk.crouch && walk.crouchCtrl && !e.ctrlKey && k !== 'crouch') walk.crouch = false;
-  if (RP.hl && !e.repeat) { e.preventDefault(); if (k === 't' && RP.hl && !RP.hl.rec && performance.now() - RP.hl.at >= 300) HL.hi5 = true; hlSkip(e.key === 'Escape'); return; }   /* 12-16：按 T 跳過重播，回到現場直接舉手擊掌（hlEnd） */   // 得分精華：任意鍵跳過（做影片時只有 Esc 能取消）
+  /* 12-26 使用者「精華都還沒播完就被切掉」：以前按任何鍵都算跳過，播精華時照常按著走路、跳就把它收掉了 → 只有 T、Enter、Esc（和滑鼠點一下）才跳過，其他鍵不理 */
+  if (RP.hl && !e.repeat) { e.preventDefault(); if (!RP.hl.rec && k !== 't' && e.key !== 'Enter' && e.key !== 'Escape') return; if (k === 't' && !RP.hl.rec && !HL.tr && performance.now() - RP.hl.at >= 300) HL.hi5 = true; hlSkip(e.key === 'Escape'); return; }   /* 12-16：按 T 跳過重播，回到現場直接舉手擊掌（hlEnd） */   // 做影片時只有 Esc 能取消
   if (e.code === 'KeyG' && !e.repeat && !walk.paused && !$('wk-cart').hidden) { e.preventDefault(); togglePracticeCart(); return; }
   if (k === 'crouch') { e.preventDefault(); if (!walk.paused) { walk.crouch = true; walk.crouchCtrl = e.key === 'Control'; } return; }   // 蹲下（按住）：接重扣比較穩
   if ((k === 'ready' || k === 'start') && !e.repeat && !walk.paused) { e.preventDefault(); if (k === 'ready') roomReady(); else roomStart(); return; }
@@ -20628,8 +20632,9 @@ document.addEventListener('fullscreenchange', () => updateLockHint());
 // 排球（比賽、陪練、站在排球場上）而且滑鼠已鎖定（轉頭模式）：左鍵＝攻擊（拿著球＝發球）、右鍵＝吊球
 const vbClickOK = () => !roomSpectator() && (VM.on || !!VB.npc || !!vbCourt());
 renderer.domElement.addEventListener('contextmenu', (e) => { if (walk.on) e.preventDefault(); });
+addEventListener('pointerup', (e) => { const p = HL.tap; if (!p || p.id !== e.pointerId) return; HL.tap = null; if (RP.hl && performance.now() - p.t < 300 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14) hlSkip(false); }, true);
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (RP.hl && e.button === 0) { e.preventDefault(); hlSkip(false); return; }   // 得分精華：點一下跳過
+  if (RP.hl && e.button === 0) { e.preventDefault(); if (e.pointerType === 'touch') HL.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; else hlSkip(false); return; }   // 得分精華：點一下跳過（手機：手指按著拖是在轉視角，不算；短短點一下才算，看下面放開）
   if (EMO.menu) { e.preventDefault(); emoMenuClose(e.button !== 2); return; }   // 互動選單：左鍵確定、右鍵取消
   if (SETM.m) { e.preventDefault(); setMenuClose(true); return; }   // 舉球轉盤：點一下＝選亮著的（沒亮＝預設）
   if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); vbPrimaryDown(e.button === 2); return; }
@@ -25285,8 +25290,8 @@ function okFov() { return OK_CAM.fov; }
 //   三件事拆開：畫面和搖桿＝朝網子固定（PF.yaw，只有自己拖才轉）；身體和瞄準＝walk.yaw／walk.pitch（判定、別人看到的、伺服器收到的都照舊用這個）；跑起來有一點起步和煞車
 //   五顆鍵、判定公式、送出的資料都不改；關掉（舊）＝每個掛點都走原本那一行
 //   掛點都寫 typeof pfCam === 'function' && pfCam()：檢查程式常只抽一個函式出來跑，沒有這個檔也要照舊
-var PF = { test: false, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
-const PF_C = { fov: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45 };   // spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
+var PF = { test: false, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
+const PF_C = { fov: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 3.4, sHigh: 5.4, sSide: 1, sPre: 0.35, sKick: 0.12 };   // spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
 // 只有這個測試網址（連帶編號的部署網址都不算）的手機才有；本機要自己加 ?feel=1／0，平常的檢查照舊量舊手感。回傳 null＝沒有這個功能、true／false＝一開始是新／舊
 function pfGate(host, search, phone, saved) {
   const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
@@ -25306,7 +25311,7 @@ function pfSnap() { PF.bl = VIEW_SNAP.f >= 0 ? { t: 0, p: VIEW_SNAP.pos.clone(),
 function pfCut() {   // 換邊、被排位置（一格超過 1.5 公尺）、剛進來：一次切過去，不掃過去。畫的時候也問一次：位置常在這一格後半才被改
   const n = okNetYaw(okCourt()); if (PF.live && Math.abs(okAng(n - PF.net)) <= 1 && Math.hypot(walk.x - PF.px, walk.z - PF.pz) <= 1.5) return false;
   PF.off = !PF.live && PF.fp ? okAng(walk.yaw - n) : 0;   // 從第一人稱換過來：先看原本看的那邊
-  Object.assign(PF, { live: true, fp: false, net: n, yaw: n + PF.off, offT: 0, ay: 0, cam: null, bl: null, v: [0, 0], ran: false, cmd: null, last: null, wall: null, ice: false, to: null, by: null, tilt: 0, gy: 0, ap: 0, hv: null, px: walk.x, pz: walk.z }); return true;
+  Object.assign(PF, { live: true, fp: false, net: n, yaw: n + PF.off, offT: 0, ay: 0, cam: null, bl: null, v: [0, 0], ran: false, cmd: null, last: null, wall: null, ice: false, to: null, by: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: walk.x, pz: walk.z }); return true;
 }
 function pfStep(dt) {   // updateWalk 一開始、搖桿之前
   if (PF.want !== PF.on && !pfBusy()) {   // 換新舊：做動作中先等，做完才換
@@ -25396,13 +25401,39 @@ function pfIce(vx, vz, dt) {   // 道具模式的冰：照原本的滑法，不�
   if (!PF.raw) return funWalkVel(vx, vz, dt); const pv = walk.pv, [x, z] = pfRaw(vx, vz); if (PF.last) walk.pv = PF.last;
   const r = funWalkVel(x, z, dt); walk.pv = pv; if (r) { PF.v = [...r]; PF.ice = true; } return r;
 }
+// 12-26 使用者「視角沒有帶下去就沒有扣下去的爽感」「就是沒有把視角拉高由上往下看」：扣球鏡頭
+//   舉給我的球＝先升高一點（sPre）；起跳＝拉到人的上方、由上往下看，畫面正中間就是會打到的地方（轉手機、手指拖，畫面跟著掃過去）；
+//   打到＝往地板再壓一下、跟著球往下，看到球落地才慢慢放回來。跳舉、攔網、發球、二次吊球不拉。只動畫面，判定、瞄準照舊
+//   回傳 [拉多高 0～1, 朝哪, 落點離我幾公尺, 打到之後往下壓多少 0～1, 打到那一下的力道]
+function pfOther(S) {   // 6 對 6：有別的隊友比我更靠近攻擊點＝不是舉給我的（剛舉球的人不算）
+  const d = Math.hypot(S.x - walk.x, S.z - walk.z), t = VM.team[vmTeamOf(vmMe())] || [], by = (vmTouchNow() || {}).last;
+  return t.some((id) => { if (!id || id === vmMe() || id === by) return false; const p = vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
+}
+function pfSpike(dt) {
+  const a = walk.air, j = walk.jumpPrep, s = walk.swing, b = VM.ball && balls.includes(VM.ball) && VM.ball.rest < 0.3 ? VM.ball : null, me = vmSide(vmTeamOf(vmMe())), [lx] = toLocalOf(VM.c, walk.x, walk.z);
+  const fx = -Math.sin(walk.yaw + (j && PF.to != null ? PF.tw : 0)), fz = -Math.cos(walk.yaw + (j && PF.to != null ? PF.tw : 0)), now = performance.now();   // 前搖還在轉身：看轉完會朝哪，畫面不會先甩去旁邊
+  const bl = b ? toLocalOf(VM.c, b.m.position.x, b.m.position.z)[0] * me : -9, mine = bl > -0.3, bn = b && !mine ? (toLocalOf(VM.c, b.m.position.x + b.v.x, b.m.position.z + b.v.z)[0] * me - bl) * (VB.ts || 1) : 0;
+  const near = mine || (bn > 0 && bl + bn * 0.45 > 0 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3);   // 對面飄過來、馬上要過網的球也能直接扣
+  const free = VM.phase === 'rally' && near && !walk.setAim && !walk.setQ && !walk.hold && !walk.jserve && !walk.serve && !walk.recv;
+  const go = !!walk.charge || !!(s && !s.done), dump = !!(s && s.dump) || (!s && !(walk.charge && walk.charge.t > 0.16) && vbIsSetter() && vmSecond());   // 舉球員第二球：按住超過 0.16 秒才是要扣，輕點＝吊球
+  if (j) PF.sj = !!j.set; else if (!a) PF.sj = false;   // 按「舉」自動跳起來的
+  if (!a) PF.nj = null; else if (walk.setAim || walk.setQ || a.swung || (s && s.done)) PF.nj = a;   // 這一跳已經舉過、揮過：除非又蓄力，不再拉
+  const atk = free && !dump && (!PF.sj || go) && ((!!a && !a.block && (a !== PF.nj || go)) || (!!j && j.kind !== 'block'));
+  const dl = Math.abs(toLocalOf(VM.c, walk.x + fx, walk.z + fz)[0] - lx), dep = 6.6 - 4.6 * clamp((-walk.pitch - 0.05) / 0.55, 0, 1);   // 跟扣球落點同一套算法（11-z-spike-aim.js）
+  let h = PF.st; if (h) { h.t += dt; if (h.t > h.keep || (mine && h.t > 0.15 && b.v.x * fx + b.v.z * fz < 0) || (!a && h.t > 0.1 && Math.hypot(walk.joy.x, walk.joy.y) > 0.3)) h = PF.st = null; }   // 看完了、球被攔回來、落地後推搖桿要跑：馬上放回來
+  if (atk && !(s && s.done)) PF.sa = [Math.atan2(-fx, -fz), clamp((Math.abs(lx) + dep) / Math.max(0.05, dl), 4, 15)];
+  if (s && s.done && s !== PF.sw) { PF.sw = s; if (a && !a.block && !s.dump && PF.sa && PF.sk > 0.1 && balls.some((q) => q.mine && now - q.mineT < 120)) h = PF.st = { t: 0, keep: s.tip ? 0.4 : 0.55, k: s.tip ? 0.25 : 1 }; }   // 真的打出去才算（揮空不壓）
+  const S = VB.setSpot, pre = free && !a && !j && pfMine() && S.b.lk === 'set' && !S.jumped && (!VM.six || (Math.hypot(S.x - walk.x, S.z - walk.z) < 3.5 && !pfOther(S))), T = h || (atk && !(s && s.done)) ? 1 : pre ? PF_C.sPre : 0, w = T === 1 ? 12 : pre && PF.sk < T ? 5 : 7, x = PF.sk - T, q = (PF.sv + w * x) * dt, e = Math.exp(-w * dt);
+  PF.sv = (PF.sv - w * q) * e; PF.sk = clamp(T + (x + q) * e, 0, 1); if (!T && PF.sk < 1e-4) { PF.sk = PF.sv = PF.sp = PF.kk = 0; PF.sa = null; } PF.sp += ((h ? 1 : 0) - PF.sp) * (1 - Math.exp(-(h ? 9 : 5) * dt));   // 有起步有減速，張數多少都一樣快
+  return [PF.sk, T === 1 && PF.sa ? PF.sa[0] : null, PF.sa ? PF.sa[1] : clamp((Math.abs(lx) + dep) / Math.max(0.05, dl), 4, 15), PF.sp, PF.kk = h ? h.k * (h.t < 0.05 ? h.t / 0.05 : Math.exp(-(h.t - 0.05) * 7)) : PF.kk * Math.exp(-12 * dt)];
+}
 function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼睛鏡頭
   pfCut(); const C = PF_C, E = (r) => 1 - Math.exp(-dt * r), half = C.fov * Math.PI / 360, js = walk.jserve && !walk.jserve.hit ? walk.jserve : null;
-  const aim = walk.hold || js || (walk.air && !walk.air.block && (walk.charge || walk.swing || walk.chargeArm)); { const w = aim ? clamp(okAng(walk.yaw - PF.yaw), -1, 1) * C.aim : 0, m = (aim ? 2 : 0.6) * dt; PF.ay += clamp((w - PF.ay) * E(aim ? 12 : 5), -m, m); }   // 自己瞄的時候畫面跟著轉（12-26 以前只跟四分之一，轉了手機看不出來）
+  const aim = walk.hold || js || (walk.air && !walk.air.block && (walk.charge || walk.swing || walk.chargeArm)); const [sk, sy, sd, sp, kick] = pfSpike(dt); { const w = sy != null ? clamp(okAng(sy - PF.yaw), -1, 1) * 0.95 : aim ? clamp(okAng(walk.yaw - PF.yaw), -1, 1) * C.aim : 0, m = (sy != null ? 4 : aim ? 2 : 0.6 + 3 * sk) * dt; PF.ay += clamp((w - PF.ay) * E(sy != null || aim ? 12 : 5), -m, m); }   // 自己瞄的時候畫面跟著轉（12-26 以前只跟四分之一，轉了手機看不出來）
   { const w = aim && !walk.hold && !js ? clamp((walk.pitch - C.hit) * 0.4, -0.2, 0.12) : 0; PF.ap += (w - PF.ap) * E(aim ? 12 : 5); }
   const y = PF.yaw + PF.ay, fx = -Math.sin(y), fz = -Math.cos(y), vb = !js && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) && VM.ball.rest < 0.3 ? VM.ball : null, q = js && js.ball ? js.ball.position : vb ? vb.m.position : null, lx = Math.abs(toLocalOf(VM.c, walk.x, walk.z)[0]);
   let D = C.back + C.near * clamp((4 - lx) / 2.5, 0, 1), p = C.down;
-  const place = (d) => { const x = inX(walk.x - fx * d - fz * C.side), z = inZ(walk.z - fz * d + fx * C.side); return { x, z, d: Math.max(1, Math.hypot(x - walk.x, z - walk.z)) }; };
+  const place = (d, r = C.side) => { const x = inX(walk.x - fx * d - fz * r), z = inZ(walk.z - fz * d + fx * r); return { x, z, d: Math.max(1, Math.hypot(x - walk.x, z - walk.z)) }; };
   if (q) {
     const f = (q.x - walk.x) * fx + (q.z - walk.z) * fz, v = vb ? vb.v : null, f2 = v ? f + (v.x * fx + v.z * fz) * C.lead : f, y2 = v ? q.y + v.y * C.lead - 4.9 * C.lead * C.lead : q.y;
     if (Math.abs(f) < 12) D = clamp(Math.max(D + (Math.abs(f) < 6 ? C.high * clamp((Math.max(q.y, y2) - 4) / 3, 0, 1) : 0), 1.4 - Math.min(f, f2)), D, C.max);
@@ -25414,8 +25445,15 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   const c = PF.cam; c.x += (walk.x - c.x) * E(10); c.z += (walk.z - c.z) * E(10); c.y += (up - c.y) * E(12);
   PF.D += clamp((D - PF.D) * E(D > PF.D ? 4 : 1.6), -2 * dt, 3.2 * dt); PF.p += clamp((p - PF.p) * E(6), -0.9 * dt, 0.9 * dt);
   const w = place(PF.D), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.shake > 0 ? (fxRandom() - 0.5) * (VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3) : 0;
-  camera.position.set(x, clamp(C.y0 + C.yk * w.d + c.y + sh, mapCamLow(x, z), state.building.H - 0.3), z);
-  const pp = PF.p + PF.tilt * 0.6 + PF.ap, cp = Math.cos(pp); camera.lookAt(x + fx * cp * 10, camera.position.y + Math.sin(pp) * 10, z + fz * cp * 10);
+  let X = x, Y = C.y0 + C.yk * w.d + c.y, Z = z, pp = PF.p + PF.tilt * 0.6 + PF.ap;
+  if (sk) {   // 扣球：跟原本的鏡頭照 sk 混在一起
+    const t = place(C.sBack - 0.5 * sp, C.sSide), top = Math.min(C.sHigh - 0.6 * sp, state.building.H - 0.3), dd = (walk.x - t.x) * fx + (walk.z - t.z) * fz;
+    X += (t.x - X) * sk; Y += (top - Y) * sk; Z += (t.z - Z) * sk; let s2 = -Math.atan2(top - 0.1, Math.max(3, dd + sd)) - C.sKick * kick;
+    if (q) s2 = Math.max(s2, Math.atan2(q.y - Y, Math.max(0.6, (q.x - X) * fx + (q.z - Z) * fz)) - half * 0.84);   // 球還在上面：先看得到球
+    pp += (s2 - pp) * sk;
+  }
+  camera.position.set(X, clamp(Y + sh, mapCamLow(X, Z), state.building.H - 0.3), Z);
+  const cp = Math.cos(pp); camera.lookAt(X + fx * cp * 10, camera.position.y + Math.sin(pp) * 10, Z + fz * cp * 10);
 }
 function pfBlend(dt) { const b = PF.bl; if (!b) return; b.t += dt; const k = Math.min(1, b.t / 0.35), e = k * k * (3 - 2 * k); if (k >= 1) { PF.bl = null; return; } camera.position.lerpVectors(b.p, camera.position.clone(), e); camera.quaternion.copy(b.q.clone().slerp(camera.quaternion, e)); }
 // ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi（音樂 12-06 改成真實曲子）
@@ -30389,7 +30427,8 @@ function drawFrame(force) {
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
-  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
+  if (RP.on) updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt);   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
+  else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
   ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;
@@ -30936,7 +30975,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         if (aim && !aim.view && !walk.jserve) {   /* 轉手機瞄準＝直接用現在的視角（跟電腦一樣），不用另外給偏移 */ const ta = { dyaw: aim.dyaw, pitch: aim.pitch }; walk.touchAim = ta; setTimeout(() => { if (walk.touchAim === ta) walk.touchAim = null; }, 1200); }   // 揮臂後 0.6 秒內碰到球才用得到
         const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false;   // 跟電腦放開左鍵一樣
         if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false);
-        if (p.gnd && dur < 160 && walk.swing && !walk.jserve) walk.swing.tap = true;   // 地上點一下：起跳，球到手邊就輕輕打；空中再按就換成那一下
+        if (p.gnd && (p.held ?? dur) < 160 && walk.swing && !walk.jserve) walk.swing.tap = true;   // 地上點一下：起跳，球到手邊就輕輕打；空中再按就換成那一下
       },
     },
     dive: { down() {
@@ -30954,7 +30993,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       down(p) {
         // 12-08 使用者：球會從頭上過（站著舉碰不到、跳起來碰得到）：按「舉」自動跳起來舉，離地後才開始舉
         if (!touchCallTime() && !walk.air && !walk.hold && touchHighBall()) {
-          vbJump('attack'); p.jw = true; const t0 = performance.now();
+          vbJump('attack'); if (walk.jumpPrep) walk.jumpPrep.set = true;   /* 為了舉球跳的：手感試玩版的扣球鏡頭不拉 */
+          p.jw = true; const t0 = performance.now();
           const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
           requestAnimationFrame(wait); return;
         }
@@ -31007,7 +31047,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
       if (!ok()) { tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && (RP.on || walk.paused)) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
-      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now() }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); b.classList.remove('rel'); buzz();
       if ((walk.dive || walk.down > 0) && (A === ACT.bump || (A === ACT.set && !touchCallTime()))) p.wait = true; else A.down && A.down(p);   // 12-23 倒地時先按住「接」「舉」：站起來手指還在就接上（resume）
@@ -31028,6 +31068,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (e.isTrusted && e.type === 'pointercancel') tbAdd('cancel');
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { q.jw = false; /* 12-23 跳起來舉、還沒離地就中斷：不再抬手（以前會一直舉著） */ TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
+      q.held = q.ts && e.timeStamp ? e.timeStamp - q.ts : performance.now() - q.t;   // 手指真正按了多久（手機卡住時，程式處理到的時間會比較長）
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);

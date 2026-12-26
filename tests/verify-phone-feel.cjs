@@ -85,7 +85,7 @@ function world(src, over = {}) {
     blank.add(k); return nil();
   }
   function ok(s) { try { new Function(s); return true; } catch { return false; } }
-  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfHelp, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfPlace, pfBlend };`); Object.assign(E, L); }
+  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfHelp, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfOther, pfSpike, pfPlace, pfBlend };`); Object.assign(E, L); }
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }
@@ -331,6 +331,47 @@ function same(a, b, name) {
     pass('身體：舉給我就面向前方、對面舉球不轉、正後方不翻、第三下過得了網、瞄準／拿球／空中不動、死球照跑的方向');
   }
 
+  { // 扣球鏡頭（12-26 使用者「視角沒有帶下去就沒有扣下去的爽感」「就是沒有把視角拉高由上往下看」）
+    const run1 = (fps, sg, opt = {}) => {
+      const { E, T } = newOn(), W = E.walk, cam = E.camera, f = new THREE.Vector3(), dt = 1 / fps, rows = [], V = E.VM.c; E.VM.sg = sg; E.collide = (a, c) => [a, c]; cam.fov = E.PF_C.fov; cam.aspect = opt.asp || 2.16; cam.updateProjectionMatrix(); if (opt.setter) { E.vbIsSetter = () => true; E.vmSecond = () => true; }
+      const at = (x, z) => E.toWorldOf(V, sg * x, z), [x0, z0] = at(3.4, 0.6), [hx, hz] = at(1, 0.2), [sx, sz] = at(1.2, -3.2), K = 1.7; W.x = x0; W.z = z0; const p0 = [sx, 2.1, sz], v0 = [(hx - sx) / K, 0.9 / K + 4.9 * K, (hz - sz) / K], b = ballAt(E, p0, v0, { lk: 'set' }); if (opt.six) { E.VM.six = true; E.vmPosNow = () => opt.six([sg, 0.2]); E.VM.team = [['me', 'pal'], ['ai']]; } E.VB.setSpot = { x: hx, z: hz, until: T.t + 1e4, b };
+      let hit = null, tj = K - (opt.lead ?? 0.42); const N = Math.round(4 * fps);
+      for (let i = 0; i < N; i++) { const t = i * dt; T.t += dt * 1000;
+        if (!hit) { b.v.set(v0[0], v0[1] - 9.8 * t, v0[2]); b.m.position.set(p0[0] + v0[0] * t, Math.max(0.1, p0[1] + v0[1] * t - 4.9 * t * t), p0[2] + v0[2] * t); }
+        else { b.m.position.addScaledVector(b.v, dt); b.v.y -= 9.8 * dt; if (b.m.position.y < 0.1) { b.m.position.y = 0.1; b.rest = 1; } }
+        if (!W.air && !hit && t < tj) { const q = Math.min(1, t / tj), [gx, gz] = at(3.4 - 1.9 * q, 0.6 - 0.4 * q); W.x = gx; W.z = gz; }
+        if (t >= tj && !W.jumpPrep && !W.air && !W.jumped) { W.jumped = 1; if (E.VB.setSpot) E.VB.setSpot.jumped = !opt.six; if (opt.block) E.vbJump('block'); else { if (!opt.setJ) { W.chargeArm = 'jump'; W.chargeArmGround = true; } E.vbJump('attack'); if (opt.setJ) W.jumpPrep.set = true; } }
+        if (opt.setJ && W.air) { if (t < K) W.setAim = { shot: false }; else if (W.setAim) { W.setAim = null; hit = { t }; b.v.set(0, 7, 0); b.mine = true; b.mineT = T.t; } }
+        if (W.air && opt.turn && !hit) E.pfGyro(opt.turn[0] / D2 * dt / 0.3, opt.turn[1] / D2 * dt / 0.3, true);
+        E.updateWalk(dt); if (opt.none) W.chargeArm = null;
+        if (!hit && !opt.block && !opt.none && W.air && t >= K) { const A = E.vbSpikeAimCalc(); hit = { t, A }; const H = b.m.position.clone(), d = new THREE.Vector3(A.tx - H.x, 0.1 - H.y, A.tz - H.z).normalize(); b.v.copy(d.multiplyScalar(18)); W.charge = W.chargeArm = null; b.mine = true; b.mineT = T.t; if (opt.tip) b.v.set(-sg * 2.6, 3, 0); W.swing = { t: 0.1, done: true, doneT: 0.1, tip: !!opt.tip }; }
+        if (hit && opt.back && t > hit.t + 0.1 && b.mine) { b.mine = false; b.v.set(sg * 3, 4, 0); b.m.position.x = at(0.3, 0)[0]; }
+        if (hit && opt.run && !W.air) W.joy = { x: 0, y: -1 };
+        if (hit && W.swing && t > hit.t + 0.3) { W.swing = null; if (W.air) W.air.swung = true; }
+        E.pfPlace(dt, id, id); cam.updateMatrixWorld(true); cam.getWorldDirection(f);
+        const see = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(cam.matrixWorldInverse), s = v.clone().applyMatrix4(cam.projectionMatrix); return [v.z < -0.3 && Math.abs(s.x) < 0.98 && Math.abs(s.y) < 0.98, s.x, s.y]; }, A = !hit && W.air ? E.vbSpikeAimCalc() : null;
+        rows.push({ t, y: cam.position.y, x: cam.position.x, z: cam.position.z, p: Math.asin(f.y) * D2, yaw: Math.atan2(-f.x, -f.z), air: !!W.air, hit: hit ? t - hit.t : -1, ball: see(b.m.position.x, b.m.position.y, b.m.position.z)[0], me: see(W.x, 1.4 + (W.air ? W.air.y : 0), W.z)[0], aim: A && A.inside ? see(A.tx, 0.03, A.tz) : null, sk: E.PF.sk, off: E.okAng(Math.atan2(-f.x, -f.z) - E.PF.yaw) * D2 }); }
+      return { rows, hit, E };
+    };
+    const out = []; for (const sg of [1, -1]) for (const turn of [[0, 0], [25, -14], [-25, -20], [0, 8]]) {
+      const { rows, hit } = run1(60, sg, { turn }); assert(hit); const h = rows.find((q) => q.hit >= 0), top = Math.max(...rows.map((q) => q.y)), before = rows.find((q) => q.t > 0.1);
+      assert(top > 5 && top - before.y > 1.5, '有拉高：' + before.y + ' → ' + top); assert(h.y > 4.7 && h.p < -20, '打到時由上往下看：' + h.y + '／' + h.p); assert(h.aim === null); const q0 = rows[rows.indexOf(h) - 1]; assert(q0.aim && Math.abs(q0.aim[1]) < 0.25 && Math.abs(q0.aim[2]) < 0.25, '落點在畫面中間：' + JSON.stringify(q0.aim));
+      const low = Math.min(...rows.filter((q) => q.hit >= 0 && q.hit < 0.2).map((q) => q.p)); assert(low < h.p - 3, '打到後再往下壓：' + h.p + ' → ' + low);
+      for (const q of rows) { if (q.t < h.t + 0.5) assert(q.ball && q.me, `t=${q.t.toFixed(2)} 看得到球和自己 ${q.ball} ${q.me}`); }
+      const end = rows.find((q) => q.hit > 1.5); assert(Math.abs(end.y - before.y) < 0.35, '1.5 秒內放回來：' + end.y + '／' + before.y);
+      for (let i = 1; i < rows.length; i++) { const a = rows[i - 1], c = rows[i], v = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z) * 60; assert(v < 14, `鏡頭不跳：t=${c.t.toFixed(2)} 每秒 ${v.toFixed(1)} 公尺`); assert(Math.abs(c.p - a.p) * 60 < 330, `不甩：t=${c.t.toFixed(2)} 每秒 ${((c.p - a.p) * 60).toFixed(0)} 度`); }
+      if (sg > 0) out.push(`${before.y.toFixed(1)}→${top.toFixed(1)} 公尺、往下 ${(-h.p).toFixed(0)}→${(-low).toFixed(0)} 度`); }
+    { const a = run1(60, 1, { turn: [20, -10] }).rows, c = run1(20, 1, { turn: [20, -10] }).rows; for (const t of [0.8, 1.6, 2, 2.6]) { const g = (R) => R.reduce((m, q) => (Math.abs(q.t - t) < Math.abs(m.t - t) ? q : m)); near(g(a).y, g(c).y, 0.45, '20 格和 60 格一樣高 t=' + t); } }
+    for (const [m, o] of [['攔網', { block: true, lead: 0.3 }], ['舉球員第二球（還沒按扣）', { setter: true, none: true }]]) { const { rows } = run1(60, 1, o), j = rows.filter((q) => q.air); assert(j.length > 10, m); assert(Math.max(...j.map((q) => q.sk)) < 0.5 && j[j.length - 1].sk < 0.12, m + '：不拉高 ' + Math.max(...j.map((q) => q.sk))); }
+    { // 挑錯找到的：做完動作還在空中時不准再拉一次
+      const up = (R, t0) => { let m = -1, lo = 9; for (const q of R) if (q.hit >= t0) { lo = Math.min(lo, q.sk); m = Math.max(m, q.sk - lo); } return m; };
+      const s = run1(60, 1, { setJ: true }).rows, j = s.filter((q) => q.air); assert(j.length > 10 && Math.max(...j.map((q) => q.sk)) < 0.5 && Math.max(...s.filter((q) => q.hit > 0.05).map((q) => q.sk)) < 0.12, '跳起來舉：不拉高 ' + Math.max(...s.filter((q) => q.hit > 0.05).map((q) => q.sk)));
+      for (const [m, o] of [['吊球', { tip: true }], ['被攔回來', { back: true }]]) assert(up(run1(60, 1, o).rows, 0.2) < 0.03, m + '：放下以後不再拉高 ' + up(run1(60, 1, o).rows, 0.2));
+      const r = run1(60, 1, { turn: [50, -8], run: true }).rows.find((q) => q.hit > 0.8); assert(Math.abs(r.off) < 12 && r.sk < 0.4, '落地推搖桿：0.8 秒內畫面轉正 ' + r.off + '／' + r.sk);
+      const six = (f) => Math.max(...run1(60, 1, { six: f, none: true, lead: -9 }).rows.map((q) => q.sk)); assert(six(([x, z]) => ({ x: x + 0.5, z })) < 0.01, '6 對 6 舉給別人：不動'); assert(six(([x, z]) => ({ x: x + 6, z })) > 0.3, '6 對 6 舉給我：先升一點'); }
+    { const { E, T } = newOn(); E.walk.x = 3; E.pfStep(1 / 60); E.pfPlace(1 / 60, id, id); E.walk.air = { y: 1, vy: 0, g: 9, vx: 0, vz: 0, t: 0.3 }; ballAt(E, [-5, 3, 0], [0, 0, 0]); for (let i = 0; i < 30; i++) { T.t += 16; E.pfPlace(1 / 60, id, id); } assert.equal(E.PF.sk, 0, '球在對面時跳：不拉高'); }
+    pass('扣球鏡頭：起跳拉高往下看、落點在畫面中間、打到再往下壓、球和自己都看得到、1.5 秒內放回來；攔網、舉球員、球在對面時不拉（' + out.join('；') + '）');
+  }
   { // 鏡頭：自己、球、網子看得到（真的 pfPlace，每種 50 球）
     const fly = (a, b, H) => { const vy = Math.sqrt(19.6 * (H - a[1])), t1 = (vy + Math.sqrt(19.6 * (H - b[1]))) / 9.8; return { T: t1, at: (t) => [a[0] + (b[0] - a[0]) * t / t1, a[1] + vy * t - 4.9 * t * t, a[2] + (b[2] - a[2]) * t / t1], v: (t) => [(b[0] - a[0]) / t1, vy - 9.8 * t, (b[2] - a[2]) / t1] }; };
     let R; const r = (a, b) => a + (b - a) * R(), cl = (m) => (v) => Math.max(-m, Math.min(m, v)), S = {
