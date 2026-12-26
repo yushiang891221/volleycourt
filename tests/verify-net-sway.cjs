@@ -8,12 +8,12 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   const utils = read('js/vendor/three-0.160.0/examples/jsm/utils/BufferGeometryUtils.js'), mergeGeometries = new Function('THREE', 'const { BufferAttribute, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, TriangleFanDrawMode, TriangleStripDrawMode, TrianglesDrawMode, Vector3 } = THREE;' + utils.replace(/^import[\s\S]*?from '[^']+';/gm, '').replace(/^export \{[\s\S]*?\};?/gm, '').replace(/^export /gm, '') + '\n;return mergeGeometries;')(THREE);
   const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 60 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k in t ? t[k] : () => {}, set: (t, k, v) => ((t[k] = v), true) });
   const document = { createElement: () => ({ getContext: () => ctx2d, width: 0, height: 0 }) }, W = { now: 0 }, sounds = [], court = { id: 'c', x: 0, z: 0, rot: 0 }, g = new THREE.Group(); g.userData.itemId = 'c';
-  const NET = { hitN: 1 }, VM = { on: false, c: court, hostId: 'srv' }, balls = [], itemsGroup = { children: [g] }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const RP = { on: false }, NET = { hitN: 1 }, VM = { on: false, c: court, hostId: 'srv' }, balls = [], itemsGroup = { children: [g] }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const code = cut(build, "const NET_TAG = 'PLAY ONE'", '// ---------------------------------------------------------------- item builders') + read('src/gym/game/03-venue-antenna.js') + read('src/gym/game/03-venue-net-look.js') + read('src/gym/game/03-venue-net-sway.js');
-  const G = new Function('THREE', 'mergeGeometries', 'document', 'renderer', 'clamp', 'mapCol', 'itemsGroup', 'balls', 'toLocalOf', 'BALL_R', 'NET', 'VM', 'VB', 'NETS', 'state', 'sfx', 'VBMatchSync', 'performance', 'vmWireNow', code + '; return { vbNet, netFxHit, netFxStep, NETFX, netPocket, netWatch, netFxAt, NETW };')(
+  const G = new Function('THREE', 'mergeGeometries', 'document', 'renderer', 'clamp', 'mapCol', 'itemsGroup', 'balls', 'toLocalOf', 'BALL_R', 'NET', 'RP', 'VM', 'VB', 'NETS', 'state', 'sfx', 'VBMatchSync', 'performance', 'vmWireNow', code + '\nlet HITS = 0; { const real = netFxHit; netFxHit = (...a) => { HITS++; real(...a); }; } const netBallSound = (b, k, q, p) => sfx(k, q, p), toast = () => {}, vmCrossCheck = () => {}, HOOKS = {' + cut(read('src/gym/game/06-interact.js'), '  netTouch(b, c, lz, dir, spd, tape, p) {', '  cross(b, c, from') + '}; return { HOOKS, netFxReplay, hits: () => { const n = HITS; HITS = 0; return n; }, vbNet, netFxHit, netFxStep, NETFX, netPocket, netWatch, netFxAt, NETW };')(
     THREE, mergeGeometries, document, { capabilities: { getMaxAnisotropy: () => 8 } }, clamp,
     (geo, col) => { const q = geo.index ? geo.toNonIndexed() : geo, k = new THREE.Color(col), n = q.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([k.r, k.g, k.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(C, 3)); q.deleteAttribute('uv'); return q; },
-    itemsGroup, balls, (it, x, z) => { const r = it.rot * Math.PI / 180, dx = x - it.x, dz = z - it.z; return [dx * Math.cos(r) - dz * Math.sin(r), dx * Math.sin(r) + dz * Math.cos(r)]; }, 0.105, NET, VM, { ts: 0.7 }, { men: { h: 2.43 } }, { net: 'men' },
+    itemsGroup, balls, (it, x, z) => { const r = it.rot * Math.PI / 180, dx = x - it.x, dz = z - it.z; return [dx * Math.cos(r) - dz * Math.sin(r), dx * Math.sin(r) + dz * Math.cos(r)]; }, 0.105, NET, RP, VM, { ts: 0.7 }, { men: { h: 2.43 } }, { net: 'men' },
     (k, q, p) => sounds.push([k, q, p]), SYNC, { now: () => W.now }, () => W.now);
   const m = G.vbNet(g, 10.6, 2.43, 1), D = m.userData.netMesh, tris = (o) => { let n = 0; o.traverse((q) => { if (q.isMesh) n += (q.geometry.index ? q.geometry.index.count : q.geometry.attributes.position.count) / 3; }); return n; }, home = m.geometry.attributes.position.array.slice(), homeB = D.bands.geometry.attributes.position.array.slice();
   console.log('網子一組：', (() => { let n = 0; m.traverse((o) => { if (o.isMesh) n++; }); return n; })(), '件、', tris(m), '個三角形');
@@ -48,12 +48,36 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
     while (G.NETFX.length) { VM.on = false; G.netFxStep(1 / 30); } VM.on = false; court.rot = 0; return { real, heard: sounds.map((s) => s[0]), shook };
   };
   let n = 0;
-  for (const rot of [0, 90, 180]) for (const side of [1, -1]) for (const watch of [0, 40]) for (const late of [15, 45, 90]) for (const [name, y, vy, sp, z, vz] of [['扣球掛網', 2.6, -1.5, 14, -2, 1], ['發球掛網', 2.4, 1.2, 11, 0.5, 0.4], ['輕輕掛網', 2.2, 1.5, 4, 1, 0], ['擦白帶', 2.6, 0.9, 9, 0, 0], ['打到標誌桿', 2.9, 1.2, 10, 4.5, 0], ['正常過網', 3.2, 2, 11, 1, 0], ['邊線外面過', 2.6, 1, 11, 6, 0]]) {
+  for (const rot of [0, 90, 180]) for (const side of [1, -1]) for (const watch of [0, 40]) for (const late of [15, 45, 90]) for (const [name, y, vy, sp, z, vz] of [['扣球掛網', 2.6, -1.5, 14, -2, 1], ['發球掛網', 2.4, 1.2, 11, 0.5, 0.4], ['輕輕掛網', 2.2, 1.5, 4, 1, 0], ['擦白帶', 2.6, 1.15, 9, 0, 0], ['打到標誌桿', 2.9, 1.2, 10, 4.5, 0], ['正常過網', 3.2, 2, 11, 1, 0], ['邊線外面過', 2.6, 1, 11, 6, 0]]) {
     const o = play([-3 * side, y, z], [sp * side, vy, vz], { late, watch: watch ? late : 0, rot }), tag = `${name} 轉${rot} 邊${side} 晚${late} ${watch ? '觀眾' : '球員'}`; n++;
     if (o.real) { assert.equal(o.heard.length, 1, `${tag}：伺服器那邊碰到（${o.real}），網頁響了 ${o.heard.join('、') || '0 次'}`); if (o.real !== 'antenna') assert.equal(o.shook, 1, `${tag}：網子要晃`); assert.equal(o.heard[0] === 'antenna', o.real === 'antenna', `${tag}：聲音種類 ${o.heard[0]}，應該是 ${o.real}`); }
     else assert.deepEqual(o.heard, [], `${tag}：沒碰網不能響`);
-    if (name === '正常過網') assert.equal(o.real, null); if (name === '扣球掛網') assert.equal(o.real, 'net');
+    if (name === '正常過網') assert.equal(o.real, null); if (name === '擦白帶') assert.equal(o.real, 'tape'); if (name === '打到標誌桿') assert.equal(o.real, 'antenna'); if (name === '扣球掛網') assert.equal(o.real, 'net');
   }
   console.log(`線上碰網 ${n} 種都對：碰到就晃一次、響一次，沒碰到不響`);
+  // 三、本機跟電腦打：球自己算，真的 BALL_HOOKS.netTouch 出聲和晃；認碰網那段每格也在跑，不能多算一次
+  const CASES = [['掛網掉下來', [-3, 2.6, -2], [14, -1.5, 1], 'net', 0.7], ['擦網過去', [-3, 2.6, 0], [9, 1.15, 0], 'tape', 0.7], ['擦網彈回來', [-3, 2.6, 0], [9, 1.15, 0], 'tape', 0.2], ['發球擦網', [-9, 2.6, 1], [13, 3.16, 0.2], 'tape', 0.7], ['貼著網子舉球', [-0.22, 2.3, -1], [0.05, 5.5, 1.6], null, 0.7]];
+  const world = (roll) => ({ R: 0.105, H: 99, segs: [], nets: [court], toLocal: (it, x, z) => [x, z], netTop: 2.43, netRoll: () => roll, now: () => 0, midpoint: true });
+  for (const [name, p, v, want, roll] of CASES) for (const wire of [null, { order: { round: 3 } }]) {
+    const pos = new THREE.Vector3(...p), b = { m: { position: pos }, v: new THREE.Vector3(...v), ownRoom: true }; let touches = 0; balls.splice(0, 9, b); sounds.length = 0; G.hits(); W.now += 5000; Object.assign(VM, { on: true, wire, host: !!wire, ball: b });   // wire＋host＝真人當主機
+    const H = { netTouch: (...a) => { touches++; G.HOOKS.netTouch(...a); } }; for (let f = 0; f < 100; f++) { W.now += 1000 / 60; G.netFxStep(1 / 60); for (let k = 0; k < 8; k++) ballSubstep(b, pos, 0.7 / 480, world(roll), H); }
+    const shook = G.hits(); assert.equal(touches > 0 ? sounds[0][0] : null, want, `本機 ${name}：${sounds.map((s) => s[0])}`); assert.equal(sounds.length, touches, `本機 ${name}：碰 ${touches} 次、響 ${sounds.length} 次`); assert.equal(shook, touches, `本機 ${name}：碰 ${touches} 次、晃 ${shook} 次`); assert(touches <= 1, `本機 ${name}：碰了 ${touches} 次`);
+  }
+  VM.on = false; VM.host = false; while (G.NETFX.length) G.netFxStep(1 / 30);
+  console.log('本機比賽 5 種（掛網、擦網過去、擦網彈回、發球擦網、貼網舉球）：都沒有響兩次、晃兩次');
+
+  // 四、不能亂響：貼網舉球、剛進場、斷線重連、暫停恢復、重播中、自己搶打被退回
+  const wireBall = (p, v) => ({ ball: { p, v }, t0: W.now }), fresh = (id) => ({ order: { round: 9 }, id }), step = (n = 1) => { for (let i = 0; i < n; i++) { W.now += 1000 / 60; G.netFxStep(1 / 60); } }, quiet = (name) => { assert.deepEqual(sounds.map((s) => s[0]), [], `${name}：不能響`); assert.equal(G.hits(), 0, `${name}：網子不能晃`); };
+  const open = (p, v) => { const b = { m: { position: new THREE.Vector3(...p) }, v: new THREE.Vector3(), wirePath: wireBall(p, v) }; balls.splice(0, 9, b); W.now += 5000; b.wirePath.t0 = W.now; sounds.length = 0; G.hits(); G.NETW.until = 0; Object.assign(VM, { on: true, host: false, wire: fresh(), ball: b, netPaused: false }); NET.hitN = 5; RP.on = false; return b; };
+  { const o = play([-0.22, 2.3, -1], [0.05, 5.5, 1.6], { late: 40 }); assert.equal(o.real, null); assert.deepEqual(o.heard, [], '線上貼網舉球不能響'); }
+  { const o = play([-9, 2.6, 1], [13, 3.16, 0.2], { late: 40, sec: 1.6 }); assert.equal(o.real, 'tape'); assert.deepEqual(o.heard, ['tape'], '線上發球擦網響一次'); }
+  { G.hits(); open([-0.14, 2.0, 1], [-1.2, -1, 0]); step(3); quiet('進場時球剛好在網子旁邊'); }
+  { const b = open([-1.2, 2.2, 1], [9, 0, 0]); step(2); W.now += 60; VM.wire = fresh(); b.wirePath = wireBall([-0.13, 2.0, 1], [-0.8, -1, 0]); step(4); quiet('斷線重連'); }
+  { const b = open([-1.2, 2.2, 1], [9, 0, 0]); step(2); VM.netPaused = true; step(6); VM.netPaused = false; b.wirePath = wireBall([-0.13, 2.0, 1], [-0.8, -1, 0]); step(4); quiet('暫停後恢復'); }
+  { open([-1.2, 2.2, 1], [9, 0, 0]); RP.on = true; step(30); quiet('重播中，現場的球碰網'); RP.on = false; step(4); quiet('重播結束'); }
+  { const b = open([-0.4, 2.1, 1], [0.2, 2, 0]); step(2); b.wirePrediction = 1; b.wirePath = wireBall([-0.4, 2.1, 1], [6, 6, 0]); step(2); b.wirePrediction = null; b.wirePath = wireBall([-0.38, 2.15, 1], [0.2, 1.5, 0]); step(4); quiet('自己搶打被退回'); }
+  { open([-1, 2, 1], [0, 0, 0]); RP.on = true; G.netFxReplay(new THREE.Vector3(-0.135, 1.9, 1), 0.8, false); assert.equal(G.hits(), 1, '重播錄到的碰網：晃一次'); assert.equal(sounds.length, 0, '重播的聲音由精華自己放，這裡不再放一次'); RP.on = false; }
+  VM.on = false; while (G.NETFX.length) G.netFxStep(1 / 30);
+  console.log('進場、重連、暫停、重播、搶打被退回、貼網舉球：都不會亂響');
   console.log('網子晃動檢查全過');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

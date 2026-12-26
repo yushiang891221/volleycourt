@@ -6,15 +6,15 @@ const NET_TWINE = [], NET_MESH_MAT = []; let NET_CANVAS = null, NET_BAND_MAT = n
 // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；12-14 使用者「網子感覺顏色被觀眾的背景板吃掉了」）
 function netTwineTex(pale) {   // 網線：半公尺一格重複（5 格網目），近看有繩子的捻紋和結，遠看自己變淡、不會閃
   if (NET_TWINE[+pale]) return NET_TWINE[+pale];
-  const [COL, TWIST, KNOT, LOOP] = pale ? ['rgba(214,222,232,0.62)', 'rgba(120,130,146,0.5)', 'rgba(228,234,242,0.8)', 'rgba(120,130,146,0.6)'] : ['rgba(17,18,21,0.92)', 'rgba(92,96,106,0.55)', 'rgba(14,15,18,0.96)', 'rgba(104,108,118,0.6)'];
+  const [COL, TWIST, KNOT, LOOP] = pale ? ['rgba(214,222,232,0.62)', 'rgba(120,130,146,0.5)', 'rgba(228,234,242,0.8)', 'rgba(120,130,146,0.6)'] : ['rgba(24,25,29,0.6)', 'rgba(92,96,106,0.4)', 'rgba(20,21,25,0.72)', 'rgba(104,108,118,0.45)'] /* 黑網半透：以前使用者說過「網格線太黑太粗了 都看不清楚對面」 */;
   const S = 512, n = 5, C = S / n, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
   const cord = (x0, y0, x1, y1) => {
-    c.lineCap = 'butt'; c.strokeStyle = COL; c.lineWidth = pale ? 3.4 : 3.9; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.lineCap = 'butt'; c.strokeStyle = COL; c.lineWidth = pale ? 3.4 : 3.2; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
     c.strokeStyle = TWIST; c.lineWidth = 1.1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x0 - (x0 === x1 ? 0.8 : 0), y0 - (y0 === y1 ? 0.8 : 0)); c.lineTo(x1 - (x0 === x1 ? 0.8 : 0), y1 - (y0 === y1 ? 0.8 : 0)); c.stroke(); c.setLineDash([]);
   };
   for (let i = 0; i < n; i++) { const p = (i + 0.5) * C; cord(p, 0, p, S); cord(0, p, S, p); }
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.5) * C, y = (j + 0.5) * C;
-    c.fillStyle = KNOT; c.beginPath(); c.ellipse(x, y, 5.4, 4.2, 0.7, 0, Math.PI * 2); c.fill();
+    c.fillStyle = KNOT; c.beginPath(); c.ellipse(x, y, pale ? 5.4 : 4.8, pale ? 4.2 : 3.8, 0.7, 0, Math.PI * 2); c.fill();
     c.strokeStyle = LOOP; c.lineWidth = 1; c.beginPath(); c.arc(x - 0.6, y - 0.6, 2.6, 2.6, 5.2); c.stroke(); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return (NET_TWINE[+pale] = t);
@@ -43,7 +43,7 @@ function netRest(x, y, span, depth) {
 function netStrip(prof, x0, x1, y, seg, col, flip) {
   const n = prof.length, P = [], U = [], C = [], I = [], k = new THREE.Color(col);
   for (let i = 0; i <= seg; i++) { const x = x0 + (x1 - x0) * i / seg; for (const [z, h, v] of prof) { P.push(x, y + (flip ? -h : h), z); U.push(x / 0.36, v); C.push(k.r, k.g, k.b); } }
-  for (let i = 0; i < seg; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; if (flip) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; if (flip) I.push(a, c, b, b, c, d); else I.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 function netBox(w, h, t, x, y, seg, col, v0 = 0.3, v1 = 0.7) {   // 直的帶子（邊帶、收邊帶、束帶）

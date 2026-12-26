@@ -275,7 +275,7 @@ function rpSounds(A) {
   // 得分精華：照比賽當時真的發出的聲音放（HL.snd）。以前從球的軌跡猜哪裡有人碰球，球被連線校正、卡一下就會多一個彎，多猜出好幾下（2026-11-30 使用者：精華影片擊球聲會重複好幾次）
   /* 關燈模式：重播的球落地也亮波紋（照錄到的球路算出的落點；2026-12-11 使用者：回放球落點的波紋位置錯或沒顯示＝重播以前不放波紋） */
   if (typeof funRipple === 'function') for (const b of A.bounces) if (b.t > t0 && b.t <= t1 && (b.vy || 0) > 2.5) funRipple(new THREE.Vector3(b.x, 0, b.z), clamp(((b.vy || 0) - 2.5) / 9, 0, 1));
-  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); return; }
+  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) { sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); if (e.p && (e.k === 'net' || e.k === 'tape')) netFxReplay(new THREE.Vector3(...e.p), e.q, e.k === 'tape'); } return; }   /* 12-26 碰網：網子也照錄到的那一下晃 */
   const seg = RP.hl ? hlSeg() : null, segHit = seg && seg.hit != null ? seg.hit : null, posAt = (x, y, z) => new THREE.Vector3(x, y, z);
   let segDone = false;
   for (const h of A.hits) if (h.t > t0 && h.t <= t1) {

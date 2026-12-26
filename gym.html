@@ -4375,15 +4375,15 @@ const NET_TWINE = [], NET_MESH_MAT = []; let NET_CANVAS = null, NET_BAND_MAT = n
 // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；12-14 使用者「網子感覺顏色被觀眾的背景板吃掉了」）
 function netTwineTex(pale) {   // 網線：半公尺一格重複（5 格網目），近看有繩子的捻紋和結，遠看自己變淡、不會閃
   if (NET_TWINE[+pale]) return NET_TWINE[+pale];
-  const [COL, TWIST, KNOT, LOOP] = pale ? ['rgba(214,222,232,0.62)', 'rgba(120,130,146,0.5)', 'rgba(228,234,242,0.8)', 'rgba(120,130,146,0.6)'] : ['rgba(17,18,21,0.92)', 'rgba(92,96,106,0.55)', 'rgba(14,15,18,0.96)', 'rgba(104,108,118,0.6)'];
+  const [COL, TWIST, KNOT, LOOP] = pale ? ['rgba(214,222,232,0.62)', 'rgba(120,130,146,0.5)', 'rgba(228,234,242,0.8)', 'rgba(120,130,146,0.6)'] : ['rgba(24,25,29,0.6)', 'rgba(92,96,106,0.4)', 'rgba(20,21,25,0.72)', 'rgba(104,108,118,0.45)'] /* 黑網半透：以前使用者說過「網格線太黑太粗了 都看不清楚對面」 */;
   const S = 512, n = 5, C = S / n, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
   const cord = (x0, y0, x1, y1) => {
-    c.lineCap = 'butt'; c.strokeStyle = COL; c.lineWidth = pale ? 3.4 : 3.9; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.lineCap = 'butt'; c.strokeStyle = COL; c.lineWidth = pale ? 3.4 : 3.2; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
     c.strokeStyle = TWIST; c.lineWidth = 1.1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x0 - (x0 === x1 ? 0.8 : 0), y0 - (y0 === y1 ? 0.8 : 0)); c.lineTo(x1 - (x0 === x1 ? 0.8 : 0), y1 - (y0 === y1 ? 0.8 : 0)); c.stroke(); c.setLineDash([]);
   };
   for (let i = 0; i < n; i++) { const p = (i + 0.5) * C; cord(p, 0, p, S); cord(0, p, S, p); }
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.5) * C, y = (j + 0.5) * C;
-    c.fillStyle = KNOT; c.beginPath(); c.ellipse(x, y, 5.4, 4.2, 0.7, 0, Math.PI * 2); c.fill();
+    c.fillStyle = KNOT; c.beginPath(); c.ellipse(x, y, pale ? 5.4 : 4.8, pale ? 4.2 : 3.8, 0.7, 0, Math.PI * 2); c.fill();
     c.strokeStyle = LOOP; c.lineWidth = 1; c.beginPath(); c.arc(x - 0.6, y - 0.6, 2.6, 2.6, 5.2); c.stroke(); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return (NET_TWINE[+pale] = t);
@@ -4412,7 +4412,7 @@ function netRest(x, y, span, depth) {
 function netStrip(prof, x0, x1, y, seg, col, flip) {
   const n = prof.length, P = [], U = [], C = [], I = [], k = new THREE.Color(col);
   for (let i = 0; i <= seg; i++) { const x = x0 + (x1 - x0) * i / seg; for (const [z, h, v] of prof) { P.push(x, y + (flip ? -h : h), z); U.push(x / 0.36, v); C.push(k.r, k.g, k.b); } }
-  for (let i = 0; i < seg; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; if (flip) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; if (flip) I.push(a, c, b, b, c, d); else I.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 function netBox(w, h, t, x, y, seg, col, v0 = 0.3, v1 = 0.7) {   // 直的帶子（邊帶、收邊帶、束帶）
@@ -4560,7 +4560,7 @@ function netPocketDraw(begin) {   // 畫圖前移過去、畫完放回來
 }
 // 線上比賽：球歸伺服器管，自己看球路碰到網子沒有（規則跟 engine/ball.js 一樣），碰到就晃、出聲
 //   先看畫面上的球有沒有走到網子；沒走到就收到「同一下擊球、球速突然變了」的新球路，也算碰網（觀眾的球比伺服器晚，會先收到）
-const NETW = { k: '', p: null, ball: null, t0: 0, until: 0 };
+const NETW = { k: '', p: null, ball: null, t0: 0, until: 0, w: null, pred: false };
 function netWatchHit(c, lz, dir, spd, kind, x, y, z) {
   const now = performance.now(); if (now < NETW.until) return; NETW.until = now + 380;
   const p = new THREE.Vector3(x, y, z);
@@ -4568,8 +4568,9 @@ function netWatchHit(c, lz, dir, spd, kind, x, y, z) {
   if (VM.hostId === 'srv') sfx(kind, kind === 'antenna' ? Math.min(1, spd / 14 + 0.4) : Math.min(1, spd / 14), p);   // 真人當主機的房間會另外送聲音過來
 }
 function netWatch() {
-  const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
-  if (!L || L.ball.floor) { NETW.p = null; NETW.ball = null; return; }
+  // 本機比賽（球自己算）由 BALL_HOOKS.netTouch 負責，這裡不管；重播、暫停、剛進場、重新連線都從頭開始看，不拿舊的球路比
+  const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c && !RP.on ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
+  if (!L || L.ball.floor || NETW.w !== VM.wire) { NETW.p = null; NETW.ball = null; NETW.w = VM.wire; if (!L || L.ball.floor) return; }
   const now = vmWireNow(), ts = VB.ts || 1, age = clamp((now - L.t0) / 1000, 0, 0.35), F = VBMatchSync.sample(L.ball, age * ts, BALL_R, 0), c = VM.c, H = NETS[state.net].h;
   const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = `${VM.wire.order.round}:${NET.hitN}`, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
   const kindAt = (y, z) => (Math.abs(Math.abs(z) - 4.5) < BALL_R + 0.012 && y > H - 0.02 && y < H + 0.82 ? 'antenna' : Math.abs(z) < 5.3 && y < H + BALL_R && y > H - 1.15 ? (y > H - 0.06 ? 'tape' : 'net') : null);
@@ -4577,14 +4578,14 @@ function netWatch() {
   if (same && P && NETW.ball === L.ball && P.lx !== 0 && Math.sign(lx) !== Math.sign(P.lx)) {
     const k = P.lx / (P.lx - lx), y = P.y + (cur.y - P.y) * k, z = P.lz + (lz - P.lz) * k, kind = kindAt(y, z);
     if (kind) netWatchHit(c, z, -Math.sign(P.lx), P.spd, kind, F.p[0], y, F.p[2]);
-  } else if (same && NETW.ball && NETW.ball !== L.ball && !b.wirePrediction && Math.abs(L.t0 - NETW.t0) < 400) {
+  } else if (same && NETW.ball && NETW.ball !== L.ball && !b.wirePrediction && !NETW.pred /* 自己搶打被裁判退回：球路跳回去不是碰網 */ && Math.abs(L.t0 - NETW.t0) < 400) {
     const [x1, z1] = toLocalOf(c, L.ball.p[0], L.ball.p[2]), old = VBMatchSync.sample(NETW.ball, clamp((L.t0 - NETW.t0) / 1000, 0, 0.35) * ts, BALL_R, 0), v0 = dirN(old.v), v1 = dirN(L.ball.v);
     if (Math.abs(x1) < 0.75 && Math.abs(v0) > 0.6 && (v1 * Math.sign(v0) < Math.abs(v0) * 0.45)) {
       const y = clamp(L.ball.p[1], H - 1.1, H + 0.8), up = L.ball.v[1] > 0.25, kind = kindAt(up ? Math.max(y, H) : Math.min(y, H - 0.07), z1);
       if (kind) netWatchHit(c, z1, Math.sign(v0), Math.hypot(...old.v), kind, L.ball.p[0], y, L.ball.p[2]);
     }
   }
-  NETW.k = key; NETW.p = cur; NETW.ball = L.ball; NETW.t0 = L.t0;
+  NETW.k = key; NETW.p = cur; NETW.ball = L.ball; NETW.t0 = L.t0; NETW.pred = !!b.wirePrediction;
 }
 // 精華、回放：照錄到的碰網聲把網子也晃一下
 function netFxReplay(p, q, tape) {
@@ -19600,7 +19601,7 @@ function rpSounds(A) {
   // 得分精華：照比賽當時真的發出的聲音放（HL.snd）。以前從球的軌跡猜哪裡有人碰球，球被連線校正、卡一下就會多一個彎，多猜出好幾下（2026-11-30 使用者：精華影片擊球聲會重複好幾次）
   /* 關燈模式：重播的球落地也亮波紋（照錄到的球路算出的落點；2026-12-11 使用者：回放球落點的波紋位置錯或沒顯示＝重播以前不放波紋） */
   if (typeof funRipple === 'function') for (const b of A.bounces) if (b.t > t0 && b.t <= t1 && (b.vy || 0) > 2.5) funRipple(new THREE.Vector3(b.x, 0, b.z), clamp(((b.vy || 0) - 2.5) / 9, 0, 1));
-  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); return; }
+  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) { sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); if (e.p && (e.k === 'net' || e.k === 'tape')) netFxReplay(new THREE.Vector3(...e.p), e.q, e.k === 'tape'); } return; }   /* 12-26 碰網：網子也照錄到的那一下晃 */
   const seg = RP.hl ? hlSeg() : null, segHit = seg && seg.hit != null ? seg.hit : null, posAt = (x, y, z) => new THREE.Vector3(x, y, z);
   let segDone = false;
   for (const h of A.hits) if (h.t > t0 && h.t <= t1) {
@@ -22340,7 +22341,6 @@ function sfx(kind, q = 1, pos) {
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
   if ((kind === 'net' || kind === 'tape') && typeof funNetGlow === 'function') funNetGlow(pos, q, kind === 'tape');   /* 關燈模式：撞網網子亮起來（07-z-fun-mode.js）；自己、連線、伺服器、重播的撞網聲都走這裡 */
-  if (RP.on && (kind === 'net' || kind === 'tape')) netFxReplay(pos, q, kind === 'tape');
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();

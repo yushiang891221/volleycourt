@@ -94,7 +94,7 @@ function netPocketDraw(begin) {   // 畫圖前移過去、畫完放回來
 }
 // 線上比賽：球歸伺服器管，自己看球路碰到網子沒有（規則跟 engine/ball.js 一樣），碰到就晃、出聲
 //   先看畫面上的球有沒有走到網子；沒走到就收到「同一下擊球、球速突然變了」的新球路，也算碰網（觀眾的球比伺服器晚，會先收到）
-const NETW = { k: '', p: null, ball: null, t0: 0, until: 0 };
+const NETW = { k: '', p: null, ball: null, t0: 0, until: 0, w: null, pred: false };
 function netWatchHit(c, lz, dir, spd, kind, x, y, z) {
   const now = performance.now(); if (now < NETW.until) return; NETW.until = now + 380;
   const p = new THREE.Vector3(x, y, z);
@@ -102,8 +102,9 @@ function netWatchHit(c, lz, dir, spd, kind, x, y, z) {
   if (VM.hostId === 'srv') sfx(kind, kind === 'antenna' ? Math.min(1, spd / 14 + 0.4) : Math.min(1, spd / 14), p);   // 真人當主機的房間會另外送聲音過來
 }
 function netWatch() {
-  const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
-  if (!L || L.ball.floor) { NETW.p = null; NETW.ball = null; return; }
+  // 本機比賽（球自己算）由 BALL_HOOKS.netTouch 負責，這裡不管；重播、暫停、剛進場、重新連線都從頭開始看，不拿舊的球路比
+  const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c && !RP.on ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
+  if (!L || L.ball.floor || NETW.w !== VM.wire) { NETW.p = null; NETW.ball = null; NETW.w = VM.wire; if (!L || L.ball.floor) return; }
   const now = vmWireNow(), ts = VB.ts || 1, age = clamp((now - L.t0) / 1000, 0, 0.35), F = VBMatchSync.sample(L.ball, age * ts, BALL_R, 0), c = VM.c, H = NETS[state.net].h;
   const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = `${VM.wire.order.round}:${NET.hitN}`, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
   const kindAt = (y, z) => (Math.abs(Math.abs(z) - 4.5) < BALL_R + 0.012 && y > H - 0.02 && y < H + 0.82 ? 'antenna' : Math.abs(z) < 5.3 && y < H + BALL_R && y > H - 1.15 ? (y > H - 0.06 ? 'tape' : 'net') : null);
@@ -111,14 +112,14 @@ function netWatch() {
   if (same && P && NETW.ball === L.ball && P.lx !== 0 && Math.sign(lx) !== Math.sign(P.lx)) {
     const k = P.lx / (P.lx - lx), y = P.y + (cur.y - P.y) * k, z = P.lz + (lz - P.lz) * k, kind = kindAt(y, z);
     if (kind) netWatchHit(c, z, -Math.sign(P.lx), P.spd, kind, F.p[0], y, F.p[2]);
-  } else if (same && NETW.ball && NETW.ball !== L.ball && !b.wirePrediction && Math.abs(L.t0 - NETW.t0) < 400) {
+  } else if (same && NETW.ball && NETW.ball !== L.ball && !b.wirePrediction && !NETW.pred /* 自己搶打被裁判退回：球路跳回去不是碰網 */ && Math.abs(L.t0 - NETW.t0) < 400) {
     const [x1, z1] = toLocalOf(c, L.ball.p[0], L.ball.p[2]), old = VBMatchSync.sample(NETW.ball, clamp((L.t0 - NETW.t0) / 1000, 0, 0.35) * ts, BALL_R, 0), v0 = dirN(old.v), v1 = dirN(L.ball.v);
     if (Math.abs(x1) < 0.75 && Math.abs(v0) > 0.6 && (v1 * Math.sign(v0) < Math.abs(v0) * 0.45)) {
       const y = clamp(L.ball.p[1], H - 1.1, H + 0.8), up = L.ball.v[1] > 0.25, kind = kindAt(up ? Math.max(y, H) : Math.min(y, H - 0.07), z1);
       if (kind) netWatchHit(c, z1, Math.sign(v0), Math.hypot(...old.v), kind, L.ball.p[0], y, L.ball.p[2]);
     }
   }
-  NETW.k = key; NETW.p = cur; NETW.ball = L.ball; NETW.t0 = L.t0;
+  NETW.k = key; NETW.p = cur; NETW.ball = L.ball; NETW.t0 = L.t0; NETW.pred = !!b.wirePrediction;
 }
 // 精華、回放：照錄到的碰網聲把網子也晃一下
 function netFxReplay(p, q, tape) {
