@@ -85,7 +85,7 @@ function world(src, over = {}) {
     blank.add(k); return nil();
   }
   function ok(s) { try { new Function(s); return true; } catch { return false; } }
-  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfHelp, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfOther, pfSpike, pfPlace, pfBlend };`); Object.assign(E, L); }
+  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfHelp, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfOther, pfSpike, pfFocus, pfPlace, pfBlend };`); Object.assign(E, L); }
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }
@@ -397,6 +397,23 @@ function same(a, b, name) {
           E.pfStep(1 / 60); E.pfPlace(1 / 60, ix, iz); cam.updateMatrixWorld(true); tot++; if (see(...b.m.position.toArray()) && see(E.walk.x, 1.7, E.walk.z) && see(E.walk.x, 0.5, E.walk.z) && see(0, 2.43, Math.max(-4.5, Math.min(4.5, E.walk.z)))) all++; } }
       assert(all / tot >= min, `${k}（${asp}）只有 ${(100 * all / tot).toFixed(1)}% 看得到球、自己、網子`); out.push(`${k} ${(100 * all / tot).toFixed(0)}%`); }
     pass('鏡頭：球、自己、網子同時看得到——' + out.join('、'));
+  }
+
+  { // 12-26 使用者「按了之後慢慢往前聚焦視角到細部 然後再放回來長鏡頭」：按住接／舉／攔＝慢慢推近，碰完停一下再放回；全程看得到球和自己
+    const fly = (a, b, H) => { const vy = Math.sqrt(19.6 * (H - a[1])), t1 = (vy + Math.sqrt(19.6 * (H - b[1]))) / 9.8; return { T: t1, at: (t) => [a[0] + (b[0] - a[0]) * t / t1, a[1] + vy * t - 4.9 * t * t, a[2] + (b[2] - a[2]) * t / t1], v: (t) => [(b[0] - a[0]) / t1, vy - 9.8 * t, (b[2] - a[2]) / t1] }; }, id = (v) => v, out = [];
+    const K = { 接: [6, [-11, 2.6, 1], [5.5, 0.9, 0.2], 4.2, [1.5, 2.4, 0], 6, (w) => { w.recv = { hold: true, t0: 0 }; }, 0.3], 舉: [2, [7, 0.8, 1.5], [1.7, 2.1, 0], 5, [1, 2.9, 4], 5, (w) => { w.setAim = { shot: false }; }, 0.22], 攔: [0.9, [-3, 2.4, 1], [-0.4, 2.9, 0], 4, [-6, 0.5, 0], 3.1, (w) => { w.jumpPrep = { kind: 'block', t: 0.05 }; }, 0.2] };
+    for (const [k, [mx, from, hit, H, to, H2, press, less]] of Object.entries(K)) for (const lead of [1, 0.6]) for (const fps of [60, 25]) {
+      const { E, T } = newOn(), cam = E.camera, w = E.walk, dt = 1 / fps; cam.fov = E.PF_C.fov; cam.aspect = 2.16; cam.updateProjectionMatrix(); w.x = mx; w.z = 0; E.VM.phase = 'rally'; const b = ballAt(E, from), A = fly(from, hit, H), B = fly(hit, to, H2);
+      const dist = () => Math.hypot(cam.position.x - w.x, cam.position.z - w.z), see = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(cam.matrixWorldInverse), q = v.clone().applyMatrix4(cam.projectionMatrix); return v.z < -0.3 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1; };
+      let jump = 0, last = null, bad = 0, tot = 0, d0 = 0, near = 99; const step = () => { T.t += 1000 * dt; E.pfStep(dt); if (w.jumpPrep) w.jumpPrep.t = 0.05; E.pfPlace(dt, id, id); cam.updateMatrixWorld(true); const d = dist(); if (last != null) jump = Math.max(jump, Math.abs(d - last) / dt); last = d; tot++; if (!see(...b.m.position.toArray()) || !see(w.x, 1.7, w.z) || !see(w.x, 0.5, w.z)) bad++; };
+      b.m.position.set(...A.at(0)); b.v.set(...A.v(0)); for (let i = 0; i < fps; i++) step(); jump = bad = tot = 0;
+      for (let t = 0; t < A.T; t += dt) { b.m.position.set(...A.at(t)); b.v.set(...A.v(t)); if (t > A.T - lead && !w.recv && !w.setAim && !w.jumpPrep) { d0 = dist(); press(w); } step(); if (d0) near = Math.min(near, dist()); }
+      const touch = T.t; b.mine = true; b.mineT = touch; w.setAim = w.jumpPrep = null; if (k !== '接') w.recv = null;   // 「接」手指還按著
+      let back = 0; for (let t = 0; t < Math.min(B.T, 1.3); t += dt) { b.m.position.set(...B.at(t)); b.v.set(...B.v(t)); step(); if (t < 0.2) near = Math.min(near, dist()); back = E.PF.fk; }
+      const pct = 1 - near / d0; if (process.env.SHOW) console.log(k, lead, fps, '推近', pct.toFixed(2), '最後', back.toFixed(3), '最快', jump.toFixed(1), '看不到', bad, '/', tot);
+      assert(pct > less * (lead < 1 ? 0.8 : 1), `${k}：提早 ${lead} 秒按只推近 ${(pct * 100).toFixed(0)}%`); assert(back < 0.08, `${k}：碰完 1.3 秒內放回（還剩 ${back.toFixed(2)}）`); assert(jump < 7, `${k}：鏡頭一下跳太快 ${jump.toFixed(1)} 公尺／秒`); assert(bad <= tot * 0.05, `${k}：${bad}/${tot} 格看不到球或自己`); if (fps === 60 && lead === 1) out.push(`${k} ${(pct * 100).toFixed(0)}%`); }
+    { const { E, T } = newOn(), w = E.walk; E.VM.phase = 'rally'; w.x = 6; const b = ballAt(E, [5.4, 1.2, 0]); w.recv = { hold: true, t0: 0 }; const go = (n) => { for (let i = 0; i < n; i++) { T.t += 1000 / 60; E.pfFocus(1 / 60, 0); } return E.PF.fk; }; assert(go(60) > 0.85); w.recv = null; assert(go(60) < 0.05, '放開就放回來'); w.recv = { hold: true }; b.m.position.y = 6; assert(go(60) < 0.05, '球還很高先不推'); b.m.position.y = 1; w.dive = { t: 0 }; assert(go(60) < 0.05, '撲救不推'); w.dive = null; E.VM.phase = 'serve'; assert(go(60) < 0.05, '死球不推'); }
+    pass('按住接、舉、攔慢慢推近，碰完放回來——' + out.join('、'));
   }
 
   { // 發球：真的每張場地的走路範圍和鏡頭邊界，自己和手上的球都在畫面裡
