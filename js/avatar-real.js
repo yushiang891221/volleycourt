@@ -2497,11 +2497,11 @@ function gesOnHand(av, R, ds) {
     const up = s(0, 0.22), out = s(CALL.go, CALL.go + 0.26), hang = s(CALL.hang, CALL.hang + 0.13), dip = hang - 0.35 * Math.sin(Math.PI * s(CALL.hang + 0.1, CALL.hang + 0.32));
     rotWorld(B.head, cf, (av._fpv ? 0 : 0.16) * (x === 'r' ? 1 : -1) * up * (1 - out) * w);   // 頭往電話那邊靠一點
     const S = wpos(B['upperarm_' + x]), H = wpos(B.head), at = (a, b, c, o) => o.clone().addScaledVector(ci, a * ds).addScaledVector(cf, b * ds).addScaledVector(cu, c * ds);
-    const ear = at(av._fpv ? 0.2 : 0.165, 0.11, av._fpv ? -0.24 : -0.12, H), far = at(0.17, 0.42, av._fpv ? 0.1 : 0.03, S), W = at(av._fpv ? 0.25 : 0.12, 0.16, av._fpv ? -0.42 : -0.14, S).lerp(ear, up).lerp(far, out).addScaledVector(cu, -0.08 * dip * ds);
-    const a = 1.05 - 0.97 * out - 1.3 * hang, dir = (q, i = 0) => cf.clone().multiplyScalar(Math.cos(q)).addScaledVector(cu, Math.sin(q)).addScaledVector(ci, i);   // a＝手往上抬幾度（弧度）；掌心一直朝內
-    arm(x, W, at(0.3 + 0.2 * (1 - out), 0.05 * (1 - out), -0.6, S), dir(a), ci.clone().negate());
+    const ear = at(av._fpv ? 0.2 : 0.165, 0.11, av._fpv ? -0.24 : -0.12, H), far = at(0.08, 0.5, av._fpv ? 0.1 : 0.03, S), W = at(av._fpv ? 0.25 : 0.12, 0.16, av._fpv ? -0.42 : -0.14, S).lerp(ear, up).lerp(far, out).addScaledVector(cu, -0.08 * dip * ds);
+    const a = 1.05 - 0.97 * out - 1.3 * hang, ro = 1.05 * hang, pf = cf.clone().multiplyScalar(Math.cos(ro)).addScaledVector(ci, -Math.sin(ro)), dir = (q) => pf.clone().multiplyScalar(Math.cos(q)).addScaledVector(cu, Math.sin(q));   // a＝手往上抬幾度（弧度）；往下掛的時候整個 6 轉向前面（12-27 使用者「要手臂朝前，不是看側面」）
+    arm(x, W, at(0.12 + 0.38 * (1 - out), 0.05 * (1 - out), -0.6, S), dir(a), ci.clone().multiplyScalar(-Math.cos(ro)).addScaledVector(cf, -Math.sin(ro)));
     fing(x, 'fist', /^(index|middle|ring)/); fing(x, 'hi5', /^(thumb|pinky)/); B['hand_' + x].updateMatrixWorld(true);
-    for (const [n, q] of [['thumb', 1.1 - 0.15 * out], ['pinky', -0.9 + 0.3 * out]]) { const b = B[n + '_01_' + x], q0 = b.quaternion.clone(); aimBone(B, n + '_01_' + x, n + '_02_' + x, dir(a + q)); b.quaternion.slerpQuaternions(q0, b.quaternion.clone(), w); b.updateMatrixWorld(true); }
+    for (const [n, q] of [['thumb', 1.1 - 0.25 * out], ['pinky', -0.9 + 0.3 * out]]) { const b = B[n + '_01_' + x], q0 = b.quaternion.clone(); aimBone(B, n + '_01_' + x, n + '_02_' + x, dir(a + q)); b.quaternion.slerpQuaternions(q0, b.quaternion.clone(), w); b.updateMatrixWorld(true); }
     const co = ci.clone().negate(), P = wpos(B.pelvis), So = wpos(B['upperarm_' + y]);   // 插腰：手掌貼在腰側、手肘往外
     arm(y, P.clone().addScaledVector(co, 0.2 * ds).addScaledVector(cu, 0.1 * ds).addScaledVector(cf, -0.02 * ds), So.clone().addScaledVector(co, 0.6).addScaledVector(cf, -0.2).addScaledVector(cu, -0.1), cf.clone().multiplyScalar(0.75).addScaledVector(cu, -0.55).addScaledVector(co, -0.15), co.clone().negate());
     fing(y, 'natural'); B['hand_' + y].updateMatrixWorld(true); return;

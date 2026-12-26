@@ -177,7 +177,7 @@ function smashCam(on) {
   if (reduceMotion || M.t > 0.6 || !walk.on || RP.on || !M.k) return;
   const k = Math.abs(M.k), u = Math.max(0, M.t - M.hold), e = Math.exp(-u * 10), z = e * Math.cos(u * 15) * k, tp = tpActive();
   M.on = true; M.fov = camera.fov; M.q.copy(camera.quaternion); M.p.set(0, 0, 0); if (M.k > 0) M.p.copy(M.d).multiplyScalar((tp ? 0.55 : 0.09) * e * k);
-  camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z * Math.min(1, M.fov / 75); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 // 重扣：周圍暗一瞬間＋一圈往中間衝的線（中間看球的地方不擋），0.25 秒就沒了
 //   12-25 這兩層和白光（vbScreenFlash）、揮拳的閃光（bonkEdge）都用 50：手機的球場畫面在第 50 層，以前 38～40 在手機上整個被蓋住、從來沒看到過（跳的黃字是 51，不會被蓋到）
