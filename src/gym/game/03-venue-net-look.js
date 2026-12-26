@@ -57,7 +57,7 @@ function netCord(x0, y0, x1, y1, r, col) {   // 繩子、鋼索
 const NET_POST = 5.5, NET_LOOK = { cloth: '#FFFFFF', cord: '#E4E2DA', steel: '#7E858D', grip: '#2A2D33' };
 function netBands(span, depth) {
   const T = 0.035, V = (h) => 0.14 + 0.84 * (h + T) / (T * 2), hem = [[-0.0042, -0.035], [-0.0055, 0.012], [-0.0088, 0.022], [-0.0082, 0.03], [-0.0035, 0.0362], [0.0035, 0.0362], [0.0082, 0.03], [0.0088, 0.022], [0.0055, 0.012], [0.0042, -0.035]].map(([z, h]) => [z, h, V(h)]);
-  const top = depth / 2 - T, bot = -depth / 2 + T, h = span / 2, P = [netStrip(hem, -h, h, top, 40, NET_LOOK.cloth), netStrip(hem, -h, h, bot, 40, NET_LOOK.cloth, true)];
+  const top = depth / 2 - T, bot = -depth / 2 + T, h = span / 2, P = [netStrip(hem, -h, h, top, NETS_K.nx, NET_LOOK.cloth), netStrip(hem, -h, h, bot, NETS_K.nx, NET_LOOK.cloth, true)];
   for (const s of [-1, 1]) {
     P.push(netBox(0.05, depth - 0.13, 0.007, s * 4.5, 0, 8, NET_LOOK.cloth, 0.05, 0.95));            // 邊帶（邊線正上方）
     P.push(netBox(0.045, depth - 0.02, 0.011, s * (h - 0.0225), 0, 8, NET_LOOK.cloth, 0.05, 0.95));  // 網子兩端的收邊帶

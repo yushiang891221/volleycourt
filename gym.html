@@ -4426,7 +4426,7 @@ function netCord(x0, y0, x1, y1, r, col) {   // 繩子、鋼索
 const NET_POST = 5.5, NET_LOOK = { cloth: '#FFFFFF', cord: '#E4E2DA', steel: '#7E858D', grip: '#2A2D33' };
 function netBands(span, depth) {
   const T = 0.035, V = (h) => 0.14 + 0.84 * (h + T) / (T * 2), hem = [[-0.0042, -0.035], [-0.0055, 0.012], [-0.0088, 0.022], [-0.0082, 0.03], [-0.0035, 0.0362], [0.0035, 0.0362], [0.0082, 0.03], [0.0088, 0.022], [0.0055, 0.012], [0.0042, -0.035]].map(([z, h]) => [z, h, V(h)]);
-  const top = depth / 2 - T, bot = -depth / 2 + T, h = span / 2, P = [netStrip(hem, -h, h, top, 40, NET_LOOK.cloth), netStrip(hem, -h, h, bot, 40, NET_LOOK.cloth, true)];
+  const top = depth / 2 - T, bot = -depth / 2 + T, h = span / 2, P = [netStrip(hem, -h, h, top, NETS_K.nx, NET_LOOK.cloth), netStrip(hem, -h, h, bot, NETS_K.nx, NET_LOOK.cloth, true)];
   for (const s of [-1, 1]) {
     P.push(netBox(0.05, depth - 0.13, 0.007, s * 4.5, 0, 8, NET_LOOK.cloth, 0.05, 0.95));            // 邊帶（邊線正上方）
     P.push(netBox(0.045, depth - 0.02, 0.011, s * (h - 0.0225), 0, 8, NET_LOOK.cloth, 0.05, 0.95));  // 網子兩端的收邊帶
@@ -4467,11 +4467,13 @@ function vbNet(g, span, top, depth) {
 // ---------------------------------------------------------------- 網子被球打到（2026-12-26 使用者「網子被打到也都沒有照物理晃動的感覺」「聲音也沒出來」）
 // 以前：整張網照一條公式鼓一下，球彈開了網子才自己晃；線上比賽球歸伺服器管，碰網這件事沒有通知網頁 → 網子不晃、也沒聲音。
 // 現在：網子是一張有重量的繩網，每一格都照隔壁的繩子拉它多少去算：
-//   球打進去那裡凹成一個兜，波往兩邊傳，上緣被鋼索拉緊、只抖幾下，下緣比較鬆、慢慢擺回來；凹進去時繩子長度不變，下緣會被往上拉一點
+//   網子拉得很緊（12-26 使用者「晃動幅度不會太大 要想像網子是拉很緊的 但是被打到還是會彈一下」「上下的白帶比較密 所以應該會比較緊 打到中間網格才會有比較深的凹陷」「都不會太浮誇」
+//   「凹陷太大不就打到對面的球員了嗎」「可以有細部的晃動 但是不會有整個網子被打凹陷那麼誇張」）：
+//   只有打到的那一小塊淺淺陷一下就彈回來，旁邊細細地抖；打在白帶附近更淺；上下白帶幾乎不動
 //   球先陷在網兜裡，再被推出來往下掉（只改畫面；球的判定、彈法照舊在 engine/ball.js）
 // 掛在網子上的東西（白帶、字、標誌桿）登記在 netMesh.parts（03-venue-net-look.js），跟著網面動
 const NETFX = [];
-const NETS_K = { nx: 40, ny: 8, cx: 6.5, cy: 3.2, cable: 15, rope: 7, k: 9, damp: 1.5, rub: 0.014, h: 1 / 240, max: 0.5 };
+const NETS_K = { nx: 60, ny: 10, cx: 7, cy: 5, cable: 16, rope: 15, k: 60, damp: 2.4, rub: 0.005, push: 4.4, base: 0.9, topK: 220, botK: 180, h: 1 / 240 };
 // 網面上任一點被推了多少 [離網面, 上下]（u 沿網子、y 高，網面座標）
 const NET_OUT = [0, 0];
 function netFxAt(f, u, y) {
@@ -4490,12 +4492,12 @@ function netFxHit(c, lz, dir, amp, tape) {
   const u = -lz, y0 = tape ? D.depth / 2 : clamp(best ? best.y - (D.top - D.depth / 2) : 0, -D.depth / 2, D.depth / 2 - 0.12);
   Object.assign(f, { t: 0, lz, dir, amp, tape, hy: y0 });
   // 一顆球推進去的力道：打到的地方最多、旁邊一圈跟著走
-  const V = tape ? 2.6 * amp : 3.2 + 8.2 * amp, rx = 0.34, ry = tape ? 0.16 : 0.3;
+  const V = tape ? 1.6 * amp : (NETS_K.base + NETS_K.push * amp) * (0.5 + 0.5 * Math.cos(Math.PI * y0 / D.depth)) /* 越靠近上下白帶越緊、推不太動 */, rx = 0.24, ry = tape ? 0.14 : 0.2;
   for (let j = 0; j <= ny; j++) for (let i = 1; i < nx; i++) {
     const x = (i / nx - 0.5) * D.span, y = (0.5 - j / ny) * D.depth, e = Math.exp(-((x - u) ** 2) / (rx * rx) - ((y - y0) ** 2) / (ry * ry));
-    f.v[j * (nx + 1) + i] += dir * V * e;
+    f.v[j * (nx + 1) + i] += dir * V * e * (tape || (j && j < ny) ? 1 : 0.4);   // 白帶重，同樣的力推得少
   }
-  for (let i = 1; i < nx; i++) { const x = (i / nx - 0.5) * D.span; f.tv[i] -= (tape ? 1.5 : 0.35) * amp * Math.exp(-((x - u) ** 2) / 0.12); }   // 鋼索被往下壓、彈回來
+  for (let i = 1; i < nx; i++) { const x = (i / nx - 0.5) * D.span; f.tv[i] -= (tape ? 1.1 : 0.2) * amp * Math.exp(-((x - u) ** 2) / 0.12); }   // 鋼索被往下壓、彈回來
   if (!tape && best && amp > 0.12) best.b.netPk = { c, dir, lz, y: y0, f, t: 0 };
 }
 function netFxSolve(f, h) {   // 一小步：每個繩結被隔壁拉回來多少
@@ -4504,8 +4506,8 @@ function netFxSolve(f, h) {   // 一小步：每個繩結被隔壁拉回來多�
     const top = j === 0, bot = j === ny, S = top ? cable * cable / (dx * dx) : bot ? rope * rope / (dx * dx) : X;
     for (let i = 1; i < nx; i++) {
       const q = j * w + i, up = top ? 0 : z[q - w] - z[q], dn = bot ? 0 : z[q + w] - z[q], uv = top ? 0 : v[q - w] - v[q], dv = bot ? 0 : v[q + w] - v[q];
-      const m = top ? 0.12 : bot ? 0.6 : 1;   // 白帶、鋼索重：網子拉不太動它
-      a[q] = S * (z[q - 1] - 2 * z[q] + z[q + 1]) + Y * m * (up + dn) - (top ? 60 : k) * z[q] - 14 * z[q] * z[q] * z[q] - (top ? 3.2 : damp) * v[q]
+      const m = top ? 0.1 : bot ? 0.14 : 1;   // 上下白帶密、裡面有拉緊的鋼索和繩子：網子拉不太動
+      a[q] = S * (z[q - 1] - 2 * z[q] + z[q + 1]) + Y * m * (up + dn) - (top ? NETS_K.topK : bot ? NETS_K.botK : k) * z[q] - (top || bot ? 7 : damp) * v[q]
         + rub * (X * (v[q - 1] - 2 * v[q] + v[q + 1]) + Y * m * (uv + dv));
     }
   }
