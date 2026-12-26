@@ -102,6 +102,7 @@ AVP.jpTop = { sh: [[-1.05, 0.3], [-1.05, 0.3]], el: [1.35, 1.35], hip: [0.14, 0.
 AVP.jpCock = { ...AVP.airUp, bow: 0, hip: [0.04, 0.04], kn: [0.28, 0.28], hab: [0.06, 0.06], sp: -0.1 };
 AVP.jpLead = { ...AVP.spikeElbow, hip: [0.04, 0.04], kn: [0.28, 0.28], hab: [0.06, 0.06], sp: -0.06 };
 AVP.gndUp = { ...AVP.airUp, bow: 0, hip: [-0.18, 0.12], kn: [1.3, 0.95], hab: [0, 0], sp: -0.3 };   // 站在地上拉弓（教練、沒跳就揮）：腿不往後勾，跟以前一樣
+AVP.srvDraw = { ...avMix(AVP.idle, AVP.gndUp, 0.85), hip: [-0.12, 0.2], kn: [0.3, 0.3], head: [-0.5, 0], bow: 0, touch: undefined, hd: 1 };   // 站著發球拋完球：手往後拉、眼睛看球、前後腳站穩
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
   return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), bow: L(a.bow || 0, b.bow || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, palm: (t < 0.5 ? a : b).palm, hd: a.hd || b.hd };
