@@ -42,7 +42,7 @@ function mapRoomRule(rules) {
 // 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
 function mapSoftReset() {
   MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = null;
-  HF.tex?.dispose(); HF.tex = null; HF.h = null; HF.rects.length = 0;
+  HF.tex?.dispose(); HF.tex = null; HF.h = HF.base = HF.base0 = null /* 三份一起清：只清一份，換到沒有沙雪凹凸的稻田時會拿空的來挖線、出錯（12-26） */; HF.rects.length = 0;
 }
 function mapSwitch(kind) {
   kind = MAP_KINDS.has(kind) ? kind : mapIndoor();
