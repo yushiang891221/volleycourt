@@ -15,7 +15,7 @@
   /* 12-26 使用者「可以給它們試用然後 再跳出去 看他們要不要 就是整個新版的第三人稱玩法」：手機第一場自動用新版，打完回大廳問一次（js/feel-ask.js）。
      feel：null＝還沒選、true＝新版、false＝舊版。先只有測試站，使用者說可以再把 FEEL_LIVE 改 true（比賽裡的 pfGate 也看這個） */
   const FEEL_LIVE = false;
-  const feelGate = () => (FEEL_LIVE || location.hostname==='private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]feel=[01](&|$)/.test(location.search))) && matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height)<700;
+  const feelGate = () => matchMedia('(pointer: coarse)').matches && globalThis.screen && Math.min(screen.width,screen.height)<700 && (FEEL_LIVE || location.hostname==='private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]feel=[01](&|$)/.test(location.search)));
   const defaults = () => ({ feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true, trailInk:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
     sensitivity:1, gyroSens:1, swap:[false,false,false], volume:100, sfx:100, crowd:100, music:100, mute:false, nickname:'', btnLang:'zh', mapSize:100, boardSize:100, talkMode:'key', controlVersion:5, setFast:11, setSlow:5.5, setCharge:.9, keys:defaultKeys() });
@@ -79,6 +79,10 @@
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) raw={ quality:read('vb.quality'), fov:Number(read('vb.fov'))||80, mute:read('vb.sfx')==='0' };
   raw.nickname=read('vb.mp.name') || raw.nickname;
   let values=clean(raw), dialog, capture='', selectedPhysical='', previousFocus;
+  // 12-26 使用者「後續新手機玩家都給它們用新的」：第一次在這支手機打開的人直接用新版第三人稱，不試用、不問；以前開過的人照舊先試一場再問
+  //   以前開過＝有設定、暱稱、登入、教學或體驗過的紀錄（vb.unmute 每個人打開過就有）。iPhone 體驗完加到主畫面（played=1）那份是空的，也算新的
+  const oldHere=()=>{ try { return Object.keys(localStorage).some(k=>/^(vb\.(unmute|settings|mp\.name|account\.owner|tutorial.*|phones|vmopt)|sb-.*-auth-token)$/.test(k)) || (read('vb.trial.done')==='1' && !/[?&]played=1/.test(location.search)); } catch (_) { return true; } };
+  if(values.feel===null && feelGate()) { if(!oldHere()) try { localStorage.setItem('vb.feelNew','1'); } catch (_) {} if(read('vb.feelNew')==='1') values.feel=true; }
   const keep={};   // 只在這一頁有效的設定（體驗場名牌預設關）：畫面照新的，存檔一直存原本的
   function session(patch) { for(const k of Object.keys(patch)) if(!(k in keep)) keep[k]=values[k]; values=clean({...values,...patch}); audioKind(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); }
   function save() { try { localStorage.setItem('vb.settings',JSON.stringify({...values,...keep})); localStorage.setItem('vb.mp.name',values.nickname); return true; } catch (_) { return false; } }

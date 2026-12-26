@@ -23,6 +23,7 @@ const server = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
   if (u === '/api/trial') { let b = ''; q.on('data', (c) => b += c); q.on('end', () => { try { const j = JSON.parse(b); assert.deepEqual(Object.keys(j), ['s', 'd']); steps.push(j.s + ':' + j.d); } catch (e) { steps.push('壞掉 ' + b); } r.writeHead(204); r.end(); }); return; }   // 試玩紀錄：假裝收下、記著等一下核對
   if (u === '/js/trial-steps.js') { const a = fs.readFileSync(path.join(root, u), 'utf8'), b = a.replace('const host = location.hostname', "const host = 'playone.fyi'").replace('|HeadlessChrome', ''); if (b.length === a.length || b.includes('location.hostname') || b.includes('HeadlessChrome')) throw new Error('trial-steps.js 改過了，這裡要跟著改'); r.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); r.end(b); return; }   // 本機和無畫面瀏覽器本來不送：只在這裡放行，看步驟對不對
+  if (process.env.FEEL && u === '/js/settings.js') { const a = fs.readFileSync(path.join(root, u), 'utf8'), b = a.replace('const FEEL_LIVE = false', 'const FEEL_LIVE = true'); r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(b); return; }   // FEEL=1：當成新手感已經開放
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
   if (!f.startsWith(root)) { r.writeHead(403); r.end(); return; }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });

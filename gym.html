@@ -25439,7 +25439,7 @@ function pfGate(host, search, phone, saved) {
   const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
   return phone && ((typeof VBSettings !== 'undefined' && VBSettings.feelLive) || host === 'private-test.volleycourt-static.pages.dev' || (lo && q)) ? (q ? q[1] === '1' : saved !== '0') : null;
 }
-function pfMatch() { return VM.on && !!VM.c && !walk.sit && !LOBBY_MODE && !TRIAL && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && !roomSpectator() && vmTeamOf(vmMe()) >= 0; }
+function pfMatch() { return VM.on && !!VM.c && !walk.sit && !LOBBY_MODE && (!TRIAL || VBSettings.values.feel === true) /* 新手機玩家第一場就用新的 */ && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && !roomSpectator() && vmTeamOf(vmMe()) >= 0; }
 function pfThird() { const k = roomViewLock(); return k ? k === 'third' : TP.manual != null ? TP.manual : !!VBSettings.values.third; }   // 選的是不是第三人稱（跟 tpActive 一樣，但重播、暫停時不變，按鈕的字才不會跳）
 function pfCam() { return !!PF && PF.on && walk.on && pfMatch() && tpActive(); }
 function pfShow() { return PF.test && PF.ask && walk.on && !window.__rkOn && pfMatch() && roomViewLock() !== 'first'; }   // 按鈕：第一人稱也看得到（手機開賽是第一人稱，不然找不到）；房主規定第一人稱就收起來
