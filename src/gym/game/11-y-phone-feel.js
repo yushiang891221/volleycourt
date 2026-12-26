@@ -175,15 +175,16 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   PF.D += clamp((D - PF.D) * E(D > PF.D ? 4 : 1.6), -2 * dt, 3.2 * dt); PF.p += clamp((p - PF.p) * E(6 + 10 * fk), -(0.9 + 2 * fk) * dt, (0.9 + 2 * fk) * dt);   /* 推近時球很快就跑出畫面：頭跟快一點 */
   const w = place(PF.D * zoom), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.shake > 0 ? (fxRandom() - 0.5) * (VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3) : 0;
   let X = x, Y = C.y0 + C.yk * w.d + c.y, Z = z, pp = PF.p + PF.tilt * 0.6 + PF.ap;
-  const hm = PF.hb * Math.min(1, fk * 1.2); if (hm > 0.001) {   // 12-27 使用者「攔網要往手那邊放大不是整個人」「整個聚焦到手上那附近」：鏡頭升到手的高度、手在畫面中間；球更高就先看球
+  let fov = C.fov; const zoomTo = (k, see, g) => (PF[k] = PF[k] == null ? g : !see ? PF[k] : PF[k] + (g - PF[k]) * E(g > PF[k] ? 26 : 9));   // 拉近幾度慢慢變：球落地、球從身邊飛過時畫面不能一格跳過去；看不到球了就停在剛才那樣
+  const hm = PF.hb * Math.min(1, fk * 1.2); if (hm <= 0.001) PF.bz = null; if (!sk) PF.sz = null; if (hm > 0.001) {   // 12-27 使用者「攔網要往手那邊放大不是整個人」「整個聚焦到手上那附近」：鏡頭升到手的高度、手在畫面中間；球更高就先看球
     const hy = C.bHand + (walk.air ? walk.air.y : 0), t = place(C.bBack, 0.12); X += (t.x - X) * hm; Z += (t.z - Z) * hm; Y += (hy + 0.12 - Y) * hm; const d = (walk.x - X) * fx + (walk.z - Z) * fz; let h2 = Math.atan2(hy - Y, Math.max(0.6, d));   // 「整個聚焦到手上那附近」：畫面只留雙手、球和網子上緣
     const bl = q ? Math.atan2(q.y - Y, Math.max(0.6, (q.x - X) * fx + (q.z - Z) * fz)) : h2;   // 12-27 使用者「攔網再放大手快一點」：再靠鏡頭拉近放大手；球很高就先不拉那麼近
-    camera.fov = C.fov + (clamp(Math.abs(bl - h2) * 57.3 / 0.7, C.bFov, C.fov) - C.fov) * hm; camera.updateProjectionMatrix(); h2 = Math.max(h2, Math.min(C.up, bl - camera.fov * Math.PI / 360 * 0.84)); pp += (h2 - pp) * hm;
+    fov += (zoomTo('bz', q, clamp(Math.abs(bl - h2) * 57.3 / 0.7, C.bFov, C.fov)) - fov) * hm; camera.fov = fov; camera.updateProjectionMatrix(); h2 = Math.max(h2, Math.min(C.up, bl - camera.fov * Math.PI / 360 * 0.84)); pp += (h2 - pp) * hm;
   }
   if (sk) {   // 扣球：跟原本的鏡頭照 sk 混在一起。12-27 使用者「扣球視角又沒有由上往下看了」：鏡頭留在高處，靠鏡頭拉近（視野變窄 sFov）讓人變大
     const t = place(C.sBack - 0.3 * sp, C.sSide), top = Math.min(C.sHigh - 0.3 * sp, state.building.H - 0.3), dd = (walk.x - t.x) * fx + (walk.z - t.z) * fz;
     X += (t.x - X) * sk; Y += (top - Y) * sk; Z += (t.z - Z) * sk; const el = (x, y, z) => Math.atan2(y - Y, Math.max(0.6, (x - X) * fx + (z - Z) * fz)), me = el(walk.x, 1.3 + (walk.air ? walk.air.y : 0), walk.z), bl = q ? el(q.x, q.y, q.z) : me;
-    camera.fov = C.fov + (clamp((bl - me) * 57.3 / 0.8, C.sFov, C.fov) - C.fov) * sk; camera.updateProjectionMatrix(); const h = camera.fov * Math.PI / 360 * 0.82;   // 球還很高：先拉寬，球和自己都看得到
+    fov += (zoomTo('sz', q, clamp((bl - me) * 57.3 / 0.8, C.sFov, C.fov)) - fov) * sk; camera.fov = fov; camera.updateProjectionMatrix(); const h = camera.fov * Math.PI / 360 * 0.82;   // 球還很高：先拉寬，球和自己都看得到
     let s2 = -Math.atan2(top - 0.1, Math.max(3, dd + sd)) - C.sKick * kick - C.sLow; s2 = Math.max(Math.min(s2, me + h), bl - h);
     pp += (s2 - pp) * sk;
   }

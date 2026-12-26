@@ -19,6 +19,6 @@ t('等哨音時卡 5 秒、哨音掉了：線一回來就能發，有 8 秒', ()
 t('卡很短、還沒到吹哨時間：照樣等哨音，不會偷跑', () => { const g = game(); g.ms('serve', 8); g.run(0.5, 8); g.T.now += 1000; g.run(0.9, 8); assert(!g.ok()); });
 t('第一球等 10.5 秒：不會提早', () => { const g = game([0, 0]); g.ms('serve', 1); g.run(10.4, 1); assert(!g.ok()); g.run(1, 1); assert(g.ok()); });
 t('沒收到換你發球、自己補球（哨音早就吹過）：也能發', () => { const g = game(); g.run(4, 8); assert(g.c.walk.hold); assert(g.ok()); });
-t('比賽暫停中不補；上一球的時間不會拿來用', () => { const g = game(); g.ms('serve', 8); g.c.VM.netPaused = true; g.run(6, 8); g.c.VM.netPaused = false; assert(!g.ok()); g.ms('serve', 10); g.run(1, 10); assert(!g.ok()); });
+t('比賽暫停中不補；上一球的時間不會拿來用', () => { const g = game(); g.ms('serve', 8); g.c.VM.netPaused = true; g.run(6, 8); g.c.VM.netPaused = false; assert(!g.ok()); g.run(2, 8); assert(!g.ok(), '暫停完接著等哨音，不能一恢復就自己吹'); g.ms('serve', 10); g.run(1, 10); assert(!g.ok()); });
 t('被判 8 秒才回報，帶著被擋的原因；別人超時不報', () => { const g = game(); g.ms('serve', 8); g.run(1, 8); g.ok(); g.ok(); g.c.vmSrvLate('發球超過 8 秒（我）'); assert.equal(g.notes.length, 1); assert.equal(g.notes[0][1].no, 'whistle2'); g.c.vmSrvLate('發球出界'); g.run(1, 9, 'you'); g.c.vmSrvLate('發球超過 8 秒（別人）'); assert.equal(g.notes.length, 1); });
 console.log(`PASS serve-whistle：${n} 種`);

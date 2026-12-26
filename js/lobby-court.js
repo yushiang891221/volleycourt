@@ -3,7 +3,7 @@
 // 站位和名牌位置在 js/lobby-spots.js；動作用遊戲那一份（js/emote-keys.js）。
 import * as THREE from 'three';
 import { decodeLook } from './avatar-toy.js';
-import { makePlayer, syncReal, realReadyOf, preloadReal, halfHips } from './avatar-real.js';
+import { GES, makePlayer, syncReal, realReadyOf, preloadReal, halfHips } from './avatar-real.js';
 import { myLookCode, lobbyKit, wornFromNet } from './appearance.js';
 import { AVP, EMO_KEYS, GES_SEC, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
 import { SHOT, SIT_TYPES, coverView } from './lobby-spots.js';
@@ -23,6 +23,19 @@ function lobbyEmoVoice(key, delayMs, dur) {
     const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - (dur - 0.3); if (k >= 0.3 || a.ended) { a.pause(); return; } if (k > 0 && !(a.duration <= dur)) setv(vol * (1 - k / 0.3)); requestAnimationFrame(fade); };   /* 12-07：動作結束時聲音剛好停（最後 0.3 秒淡出）；12-24 喊聲本來就比動作短的不淡出，最後一個字才聽得到 */
     requestAnimationFrame(fade);
   }, Math.max(0, delayMs));
+}
+// 12-27 拍手：手碰在一起那幾下出聲，跟比賽裡擊掌同一段錄音、一樣大聲
+let clapBuf = null;
+async function lobbyClap(delayMs, dur) {
+  const S = globalThis.VBSettings?.values || {}, pct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100, vol = S.mute ? 0 : 0.9 * pct(S.volume) * pct(S.sfx), c = vol > 0 ? globalThis.VBVol?.ctx?.() : null; if (!c) return;
+  const t0 = performance.now() + Math.max(0, delayMs);
+  try {
+    clapBuf ||= fetch('assets/sfx/vb-five.wav').then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)); const buf = await clapBuf;
+    const cp = c.createDynamicsCompressor(), pre = c.createGain(), sh = c.createWaveShaper(), out = c.createGain(), cv = new Float32Array(2049);   // 跟比賽的聲音出口一樣（src/gym/game/11-volley-control.js sfxBus）：壓住最尖的地方，不會爆音
+    cp.threshold.value = -14; cp.ratio.value = 4; cp.attack.value = 0.002; cp.release.value = 0.15; pre.gain.value = 0.25; out.gain.value = vol;
+    for (let i = 0; i < cv.length; i++) { const v = (i / 1024 - 1) * 4, a = Math.abs(v); cv[i] = a <= 0.667 ? v : Math.sign(v) * (0.667 + 0.4 * Math.tanh((a - 0.667) / 0.4)); } sh.curve = cv; cp.connect(pre).connect(sh).connect(out).connect(c.destination);
+    for (let t = GES.first; t < dur; t += GES.beat) { const w = t - (performance.now() - t0) / 1000; if (w < 0) continue; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = 5.7; s.connect(g).connect(cp); s.start(c.currentTime + w); }
+  } catch (e) { clapBuf = null; /* 沒有聲音就算了 */ }
 }
 function emoteDrive(av, P) {
   if (!av?.rig) return;
@@ -344,7 +357,7 @@ export function lobbyCourt(old) {
   return Object.assign(api, {
     setSpots(list, poses = []) { spots = list; stances = poses; changed(); },
     setYaw(i, v) { if (!Number.isFinite(v)) return; yaws[i] = v; changed(); },
-    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : GES_SEC[key] ? GES_SEC[key] : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; lobbyEmoVoice(key, acts[i].t0 - performance.now(), acts[i].dur); },
+    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : GES_SEC[key] ? GES_SEC[key] : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; lobbyEmoVoice(key, acts[i].t0 - performance.now(), acts[i].dur); if (key === 'clap') lobbyClap(acts[i].t0 - performance.now(), acts[i].dur); },
     setParty(members) {   // 新角色模型、頭都載好才換上（換之前先留著上一組，不會閃）
       const seq = ++gen;
       preloadReal().catch(() => {}).then(() => {

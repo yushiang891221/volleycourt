@@ -1453,9 +1453,12 @@ function avGroundPts(av) {
 }
 const avTree = (av) => (av.g.treeLite ? av.g.treeLite() : av.g.updateMatrixWorld(true));   // 只重算公仔的關節（js/fast-tree.js）
 // 比讚、拍手：手漸漸伸過去、做完漸漸放下（av._ges＝{ k, t 做了幾秒, w 0～1 }，js/avatar-real.js gesOnHand 用）
+// 12-27 使用者「拍手的動作沒有音效 應該跟擊掌那個一樣」：兩手碰在一起那一下出聲（擊掌同一段錄音），從那個人的位置傳出來；自己、別人、電腦、重播都走這裡（js/avatar-real.js GES＝第幾秒碰到）
+const clapN = (t) => (t < GES.first ? 0 : Math.floor((t - GES.first) / GES.beat + 1e-6) + 1);
+function clapSnd(av, G, t) { if (G && G.k === 'clap' && !av._mute && t - G.t < 0.2 && clapN(t) > clapN(G.t)) sfx('five', 2, av.g.getWorldPosition(new THREE.Vector3()).setY(1.35)); }
 function gesStep(av, P, sp = 0) {
   const now = performance.now(), G = av._ges; if (!P.ges && !G) return;
-  const w0 = G && (!P.ges || G.k === P.ges) ? G.w : 0, dt = G ? Math.min(0.1, (now - G.at) / 1000) : 0.016;
+  const w0 = G && (!P.ges || G.k === P.ges) ? G.w : 0, dt = G ? Math.min(0.1, (now - G.at) / 1000) : 0.016; if (P.ges === 'clap') clapSnd(av, G, P.gt || 0);
   if (P.ges) av._ges = { k: P.ges, t: P.gt || 0, w: Math.min(1, w0 + dt / 0.13), at: now, mv: clamp(sp / 0.8, 0, 1) };   // mv＝正在走：腳不要自己踩
   else { G.w -= dt / 0.2; G.t += dt; G.at = now; if (G.w <= 0) av._ges = null; }
 }
@@ -2742,7 +2745,7 @@ function vmWireReceive(d, from) {
 /* 12-10 使用者：2對2 正常在打、沒斷線，輪到自己發球卻沒有球（原因還沒抓到）→ 伺服器說輪到我發、我手上沒球也沒在發，1.5 秒就自己拿球
    （不用等伺服器更新）；同時回報當下狀況給裁判寫進紀錄，下次知道是哪一種 */
 function vmNoBallWatch(w, d, now) {
-  w.curR = d.round;
+  w.curR = d.round; { const gap = now - (w.seenF ?? now); w.seenF = now; if (VM.netPaused && w.seenAt) w.seenAt += gap; }   // 暫停的時間不算進「早就過了該吹哨的時間」，不然一恢復就自己先吹
   if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
   vmMyServe(w, d.round, now); vmWhistleLost(w, now);
   if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
