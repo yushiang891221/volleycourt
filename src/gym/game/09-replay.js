@@ -939,7 +939,9 @@ function hlPovAfter(av) {   // 每個人每格都會來：不是第一人稱那�
   const E = P.e.setFromMatrixPosition(B.head.matrixWorld); E.addScaledVector(P.v.setFromMatrixColumn(B.head.matrixWorld, 1).normalize(), 0.075).addScaledVector(P.v.setFromMatrixColumn(B.head.matrixWorld, 2).normalize(), 0.085);
   // 看哪裡：球和前方場地各一半（hlPovLook）。左右最多離身體正面 50 度、往下最多 40 度：球到背後、腳邊時不會轉過去看自己的身體；左右、上下各自慢慢轉（以前拉的是空中一個點，會從自己身上掃過去）
   const m = hlNearBall(E), D = P.v.set(E.x + fx * 7, 0.6, E.z + fz * 7), L = m ? hlPovLook(E, m.position, D) : D.clone(); L.sub(E);
-  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hz = Math.hypot(L.x, L.z), wy = by + clamp(hz > 0.3 ? wrap(Math.atan2(L.x, L.z) - by) : 0, -0.87, 0.87), wp = clamp(Math.atan2(L.y, hz), -0.7, 0.45), k = P.fresh ? 1 : rpK(0.16);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hz = Math.hypot(L.x, L.z), ang = clamp(hz > 0.3 ? wrap(Math.atan2(L.x, L.z) - by) : 0, -0.87, 0.87), k = P.fresh ? 1 : rpK(0.16); let wy = by + ang, wp = clamp(Math.atan2(L.y, hz), -0.7, 0.45);
+  // 12-26 攔網：球擦到手、從臉旁邊往側邊或身後飛時，方向一下子變成側面，鏡頭會追著甩過去，看到自己的短褲 → 球在身體前面不到 0.75 公尺就慢慢改看前方，0.25 公尺以內（含身後）完全不追；球比眼睛高時還是抬頭看
+  if (m && s.kind === 'block') { const bx = m.position.x - E.x, bz = m.position.z - E.z, w = clamp((bx * fx + bz * fz - 0.25) / 0.5, 0, 1), up = Math.max(w, clamp((m.position.y - E.y) / 0.3, 0, 1)), pa = Math.atan2(0.6 - E.y, 7); wy = by + ang * w; wp = pa + (wp - pa) * up; }
   P.yaw += wrap(wy - P.yaw) * k; P.pit += (wp - P.pit) * k;
   // 鏡頭：跟著眼睛（小起伏磨平），但一定在眼睛前面或一樣前，往下看時更前面；上下左右最多差幾公分 → 鏡頭不會落在脖子、胸口裡
   const dn = clamp((-P.pit - 0.15) / 0.85, 0, 1), F = 0.17 * dn, o = P.o, h = P.h.lerp(P.v.set(E.x - G.x, E.y - gy, E.z - G.z), P.fresh ? 1 : rpK(0.3)), tx = h.x, ty = E.y - gy, tz = h.z, q = P.fresh ? 1 : rpK(0.21);   // 12-26 頭的前後左右先磨平（上下照舊，攔網不變）：接球時頭會一格彈 11 公分又彈回來，鏡頭不能跟著跳
