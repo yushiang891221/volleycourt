@@ -1769,6 +1769,15 @@ export function createGameCore(S = {}) {
       if (p && p.y < .08 && Math.abs(p.z) < 4.5 && p.x * vmSide(team) < -.2 && Math.abs(p.x) < 9) { vmPoint(1 - team, `越過中線犯規（${vmName(id)}的腳完全進入對方球場）`, undefined, id); return; }
     }
   }
+  function vmWireRefused(w) {
+    const { request, seen } = w.pending; w.pending = null; if (VM.ball) VM.ball.wirePrediction = null;
+    setTimeout(() => {
+      if (!VM.on || VM.wire !== w) return;
+      const d = w.latest, who = d?.event?.actor;
+      if (d?.round === request.round && w.eventSeen !== seen && who !== NET.me && vmTeamOf(who) === vmTeamOf(vmMe())) return;
+      toast(`這一下${{ serve: '發球', bump: '接球', set: '舉球', spike: '扣球', hit: '擊球', tip: '吊球', block: '攔網' }[request.kind] || '擊球'}裁判沒算到（球照裁判那邊的走）`, 1600);
+    }, 300);
+  }
   function netOnMessage(t, d, from) {
     if (from === NET.me) return;
     if (typeof NETSTAT === 'object') NETSTAT.inN++;   /* 連線量測：每秒收到幾筆 */
@@ -1776,7 +1785,7 @@ export function createGameCore(S = {}) {
       if (t === 'match-claim') { vmWireClaim(d, from); return; }
       if (t === 'match-frame') { vmWireReceive(d, from); return; }
       if (t === 'match-ack') {
-        if (from === VM.hostId && d.session === VM.wire.session && d.to === NET.me && d.id === VM.wire.pending?.request.id && !d.accepted) { const k = VM.wire.pending.request.kind; VM.wire.pending = null; if (VM.ball) VM.ball.wirePrediction = null; toast(`這一下${{ serve: '發球', bump: '接球', set: '舉球', spike: '扣球', hit: '擊球', tip: '吊球', block: '攔網' }[k] || '擊球'}裁判沒算到（球照裁判那邊的走）`, 1600); }   /* 以前被拒絕沒有任何提示，球會突然甩到別的方向 */
+        if (from === VM.hostId && d.session === VM.wire.session && d.to === NET.me && d.id === VM.wire.pending?.request.id && !d.accepted) vmWireRefused(VM.wire);   /* 以前被拒絕沒有任何提示，球會突然甩到別的方向 */
         return;
       }
       if (t === 'ball' && d.w !== 'kick') return;

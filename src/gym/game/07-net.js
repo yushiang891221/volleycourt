@@ -2554,7 +2554,7 @@ function vmWireHit(b, kind, quality) {
     if (w.pending) return;
     const now = performance.now(), request = { session: w.session, round: w.order.round, base: w.order.seq, id: ++w.serial, at: now + (w.offset || 0), kind, quality, ball: data, ...(kind === 'set' && b.setTo ? { to: b.setTo } : {}), ...(VM.magHint ? { mag: VM.magHint } : {}) };   /* to＝快攻給誰（原本的訊息多一個欄位，不多送訊息） */
     VM.ball = b; b.wireRemote = true;
-    w.pending = { request, since: now, sent: now }; b.wirePrediction = { ball: data, at: now };
+    w.pending = { request, since: now, sent: now, seen: w.eventSeen }; b.wirePrediction = { ball: data, at: now };
     NET.tx.publish('match-claim', request);
   }
 }
@@ -2794,6 +2794,17 @@ function vmJudgePenetration() {
     if (p && p.y < .08 && Math.abs(p.z) < 4.5 && p.x * vmSide(team) < -.2 && Math.abs(p.x) < 9) { vmPoint(1 - team, `越過中線犯規（${vmName(id)}的腳完全進入對方球場）`, undefined, id); return; }
   }
 }
+// 自己這一下被裁判退掉：跳一句提示。12-26 使用者「拿掉」：隊友（真人或電腦）同時碰到、先算他的，就不用說
+//   退掉的通知常比「隊友碰到了」的畫面早到一點 → 等 0.3 秒再看：送出以後新的那一下是不是隊友碰的
+function vmWireRefused(w) {
+  const { request, seen } = w.pending; w.pending = null; if (VM.ball) VM.ball.wirePrediction = null;
+  setTimeout(() => {
+    if (!VM.on || VM.wire !== w) return;
+    const d = w.latest, who = d?.event?.actor;
+    if (d?.round === request.round && w.eventSeen !== seen && who !== NET.me && vmTeamOf(who) === vmTeamOf(vmMe())) return;
+    toast(`這一下${{ serve: '發球', bump: '接球', set: '舉球', spike: '扣球', hit: '擊球', tip: '吊球', block: '攔網' }[request.kind] || '擊球'}裁判沒算到（球照裁判那邊的走）`, 1600);
+  }, 300);
+}
 function netOnMessage(t, d, from) {
   if (from === NET.me) return;
   if (typeof NETSTAT === 'object') NETSTAT.inN++;   /* 連線量測：每秒收到幾筆 */
@@ -2801,7 +2812,7 @@ function netOnMessage(t, d, from) {
     if (t === 'match-claim') { vmWireClaim(d, from); return; }
     if (t === 'match-frame') { vmWireReceive(d, from); return; }
     if (t === 'match-ack') {
-      if (from === VM.hostId && d.session === VM.wire.session && d.to === NET.me && d.id === VM.wire.pending?.request.id && !d.accepted) { const k = VM.wire.pending.request.kind; VM.wire.pending = null; if (VM.ball) VM.ball.wirePrediction = null; toast(`這一下${{ serve: '發球', bump: '接球', set: '舉球', spike: '扣球', hit: '擊球', tip: '吊球', block: '攔網' }[k] || '擊球'}裁判沒算到（球照裁判那邊的走）`, 1600); }   /* 以前被拒絕沒有任何提示，球會突然甩到別的方向 */
+      if (from === VM.hostId && d.session === VM.wire.session && d.to === NET.me && d.id === VM.wire.pending?.request.id && !d.accepted) vmWireRefused(VM.wire);   /* 以前被拒絕沒有任何提示，球會突然甩到別的方向 */
       return;
     }
     if (t === 'ball' && d.w !== 'kick') return;
