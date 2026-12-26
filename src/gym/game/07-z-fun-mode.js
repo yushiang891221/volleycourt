@@ -211,8 +211,8 @@ function funNetGlow(p, q, tape) {
       vertexShader: NETGLOW_VS, fragmentShader: NETGLOW_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
     ov = new THREE.Mesh(m.geometry, mat); ov.renderOrder = 4; m.add(ov);   // 共用網子的形狀：網子晃，發光層跟著晃
-    const tp = f.g.children.find((q2) => q2.userData.netTape);
-    if (tp) { const tm = new THREE.Mesh(tp.geometry, new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); tm.scale.setScalar(1.06); tp.add(tm); ov.userData.tape = tm; }
+    const tp = m.userData.netMesh.bands || f.g.children.find((q2) => q2.userData.netTape);
+    if (tp) { const tm = new THREE.Mesh(tp.geometry, new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); tm.raycast = () => {}; tm.renderOrder = 4; tm.material.polygonOffset = true; tm.material.polygonOffsetFactor = tm.material.polygonOffsetUnits = -2; /* 12-26 白帶現在上下一整組，放大會歪掉，改成貼在上面 */ tp.add(tm); ov.userData.tape = tm; }
     m.userData.funGlow = ov; NETGLOW.set.add(ov);
   }
   ov.visible = true; if (ov.userData.tape) ov.userData.tape.visible = true;
@@ -678,7 +678,6 @@ function funClothBuild(net) {
 function funClothShape(T) {
   const net = CLOTH.net, f = net && NETFX.find((q) => q.m === net), D = net && net.userData.netMesh, h = CLOTH.h;
   const netMid = D ? (NETS[state.net].h - D.depth / 2) - (CLOTH_LOW + h / 2) : 0;   // 網子中心在布的座標裡的高度
-  const k = f ? Math.exp(-f.t * 4.5) * Math.cos(f.t * 26) : 0, kb = f ? Math.exp(-f.t * 2.6) * Math.cos(f.t * 11 - 0.6) : 0;   /* 網子下面的布比較重、晃得慢一點 */
   for (const S of CLOTH.sheets) {
     const pos = S.p.geometry.attributes.position, b = S.base, ph = S.ph;
     for (let j = 0; j < pos.count; j++) {
@@ -692,9 +691,8 @@ function funClothShape(T) {
       if (t > 0.75) dy = ((t - 0.75) / 0.25) ** 2 * (0.018 * Math.sin(x * 3.7 + ph * 2) + 0.01 * Math.sin(x * 9.1 + ph) + 0.012 * fold);   // 下襬不整齊、皺褶的地方被拉上去一點
       let z = S.s * out;
       if (f) {   /* 跟網子一樣：打到的地方往球的方向鼓 */
-        const u = Math.exp(-((x + f.lz) ** 2) / 2.2), yn = y - netMid, inNet = Math.abs(yn) <= D.depth / 2;
-        const v = f.tape ? Math.max(0.15, 0.5 + yn / D.depth) : inNet ? 1 - Math.abs(yn) / (D.depth / 2) * 0.6 : 0.4 + Math.min(0.6, (-yn - D.depth / 2) * 1.2);
-        z += f.dir * f.amp * 0.22 * u * v * (inNet || yn > 0 ? k : kb);
+        const yn = y - netMid, o = netFxAt(f, x, yn), low = Math.max(0, -yn - D.depth / 2);   /* 12-26 跟網子用同一份算好的形狀（03-venue-net-sway.js），網子才不會從布裡穿出來；網子下面那截照網子下緣、越往下晃越少 */
+        z += o[0] * Math.exp(-low * 0.9); dy -= o[1] * (low ? 1 : Math.min(1, t * 6));
       }
       pos.setXYZ(j, x, y - dy, z);
     }

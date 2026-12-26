@@ -36,7 +36,7 @@ function recFrame(t, idOf) {
   // 第 5 欄：1＝在手上（拿著、拋球中），這段不算擊球
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
   //   位置記畫面上看到的（12-25 使用者「精華球都一爭一爭」：以前記的是還沒加上『慢慢收掉的差距』的球路，每收到一筆就跳一下）
-  for (const b of balls) { const p = vmWireShown(b, b.m.position.clone()); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
+  for (const b of balls) { const p = netPocket(b, vmWireShown(b, b.m.position.clone())); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
   for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1, 0, s0.spin && s0.t > JS_REL ? TOSS_SPIN : 0]);
   if (VM.on && VM.ai) for (const a of VM.ai.values()) if (a._toss && a._toss.visible) bl.push([recId(a._toss), +a._toss.position.x.toFixed(3), +a._toss.position.y.toFixed(3), +a._toss.position.z.toFixed(3), 1, 0, a._tossSp ? TOSS_SPIN : 0]);   /* 12-10 電腦拋球發球的球（13-match-6v6.js vmTossBall）也錄進重播 */

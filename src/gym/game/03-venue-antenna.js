@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- 標竿（標誌桿）（2026-12-15 使用者給照片「標竿長這樣，重作，每張地圖都是用這個」）
 // 1.8 m 長、網子上面露出 80 公分、紅白 10 公分一節；網頂一個紅色夾具夾住白帶（旁邊有勾），桿子上一個白色小環；最下面一節白管＋白色旋鈕和掛勾
-// 兩支桿子、每張地圖共用同一份形狀，一支只畫 1 次。碰撞照舊在 engine/ball.js（只看邊線正上方）
+// 兩支桿子、每張地圖共用同一份形狀，跟著網子晃（掛上去在 03-venue-net-look.js）。碰撞照舊在 engine/ball.js（只看邊線正上方）
 let ANTENNA_GEO = null, ANTENNA_MAT = null;
 function antennaGeo() {   // 原點＝網子上緣
   const P = [], RED = '#D01F26', DEEP = '#A3161D', WHITE = '#F6F6F3', IVORY = '#E9E8E1';
@@ -21,9 +21,4 @@ function antennaGeo() {   // 原點＝網子上緣
   tube(0.018, 0.018, 0.045, WHITE, -0.965, 14); tube(0.0195, 0.0195, 0.006, IVORY, -0.968, 14); tube(0.012, 0.0165, 0.022, WHITE, -0.99, 14);   // 下面的白色旋鈕
   hook(0.02, 0.0055, -0.985, 0.01, WHITE);
   return mergeGeometries(P, false);
-}
-function antenna(g, nh, z) {
-  if (!ANTENNA_GEO) { ANTENNA_GEO = antennaGeo(); ANTENNA_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, envMapIntensity: 0.7 }); }
-  const m = new THREE.Mesh(ANTENNA_GEO, ANTENNA_MAT); m.position.set(0, nh, z); if (z < 0) m.rotation.y = Math.PI;   // 勾子朝網子外側
-  m.castShadow = true; m.userData.noInk = true; m.userData.antenna = true; m.raycast = () => {}; g.add(m); return m;
 }

@@ -1,0 +1,59 @@
+// 12-26 使用者「網子被打到也都沒有照物理晃動的感覺」「聲音也沒出來」：網子的晃法和線上碰網都用遊戲真的程式算（不開瀏覽器）
+// 用法：node tests/verify-net-sway.cjs（加 --show 印出晃動的數字）
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), { pathToFileURL } = require('node:url');
+const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n'), show = process.argv.includes('--show');
+(async () => {
+  const THREE = await import(pathToFileURL(path.join(root, 'js/vendor/three-0.160.0/build/three.module.js')).href), SYNC = require('../js/match-sync.js'), { ballSubstep } = await import(pathToFileURL(path.join(root, 'engine/ball.js')).href);
+  const build = read('src/gym/game/03-venue-build.js'), cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return s.slice(i, j); };
+  const utils = read('js/vendor/three-0.160.0/examples/jsm/utils/BufferGeometryUtils.js'), mergeGeometries = new Function('THREE', 'const { BufferAttribute, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, TriangleFanDrawMode, TriangleStripDrawMode, TrianglesDrawMode, Vector3 } = THREE;' + utils.replace(/^import[\s\S]*?from '[^']+';/gm, '').replace(/^export \{[\s\S]*?\};?/gm, '').replace(/^export /gm, '') + '\n;return mergeGeometries;')(THREE);
+  const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 60 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k in t ? t[k] : () => {}, set: (t, k, v) => ((t[k] = v), true) });
+  const document = { createElement: () => ({ getContext: () => ctx2d, width: 0, height: 0 }) }, W = { now: 0 }, sounds = [], court = { id: 'c', x: 0, z: 0, rot: 0 }, g = new THREE.Group(); g.userData.itemId = 'c';
+  const NET = { hitN: 1 }, VM = { on: false, c: court, hostId: 'srv' }, balls = [], itemsGroup = { children: [g] }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const code = cut(build, "const NET_TAG = 'PLAY ONE'", '// ---------------------------------------------------------------- item builders') + read('src/gym/game/03-venue-antenna.js') + read('src/gym/game/03-venue-net-look.js') + read('src/gym/game/03-venue-net-sway.js');
+  const G = new Function('THREE', 'mergeGeometries', 'document', 'renderer', 'clamp', 'mapCol', 'itemsGroup', 'balls', 'toLocalOf', 'BALL_R', 'NET', 'VM', 'VB', 'NETS', 'state', 'sfx', 'VBMatchSync', 'performance', 'vmWireNow', code + '; return { vbNet, netFxHit, netFxStep, NETFX, netPocket, netWatch, netFxAt, NETW };')(
+    THREE, mergeGeometries, document, { capabilities: { getMaxAnisotropy: () => 8 } }, clamp,
+    (geo, col) => { const q = geo.index ? geo.toNonIndexed() : geo, k = new THREE.Color(col), n = q.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([k.r, k.g, k.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(C, 3)); q.deleteAttribute('uv'); return q; },
+    itemsGroup, balls, (it, x, z) => { const r = it.rot * Math.PI / 180, dx = x - it.x, dz = z - it.z; return [dx * Math.cos(r) - dz * Math.sin(r), dx * Math.sin(r) + dz * Math.cos(r)]; }, 0.105, NET, VM, { ts: 0.7 }, { men: { h: 2.43 } }, { net: 'men' },
+    (k, q, p) => sounds.push([k, q, p]), SYNC, { now: () => W.now }, () => W.now);
+  const m = G.vbNet(g, 10.6, 2.43, 1), D = m.userData.netMesh, tris = (o) => { let n = 0; o.traverse((q) => { if (q.isMesh) n += (q.geometry.index ? q.geometry.index.count : q.geometry.attributes.position.count) / 3; }); return n; }, home = m.geometry.attributes.position.array.slice(), homeB = D.bands.geometry.attributes.position.array.slice();
+  console.log('網子一組：', (() => { let n = 0; m.traverse((o) => { if (o.isMesh) n++; }); return n; })(), '件、', tris(m), '個三角形');
+  { D.bands.geometry.computeBoundingBox(); const b = D.bands.geometry.boundingBox; assert(Math.abs(b.max.y + 1.93 - 2.43) < 0.012, `白帶上緣就是網高（差 ${(b.max.y - 0.5).toFixed(4)}）`); }
+
+  // 一、晃法：扣球撞網
+  const hit = (spd, y, tape, dt = 1 / 60) => { const b = { m: { position: new THREE.Vector3(-0.135, y, 1) }, v: new THREE.Vector3() }; balls.splice(0, 9, b); G.netFxHit(court, 1, 1, Math.min(1, spd / (tape ? 12 : 10)) * (tape ? 0.6 : 1), tape); const R = []; const p0 = [], f = G.NETFX[0];
+    for (let t = dt; G.NETFX.length && t < 9; t += dt) { G.netFxStep(dt); if (!G.NETFX.length) break; const o = G.netFxAt(f, -1, tape ? 0.5 : y - 1.93), far = G.netFxAt(f, -4, -0.3)[0]; G.netFxAt(f, -1, tape ? 0.5 : y - 1.93); R.push([t, G.netFxAt(f, -1, tape ? 0.5 : y - 1.93)[0], far, G.netFxAt(f, -1, 0.5)[0], G.netFxAt(f, -1, -0.5)[0], G.netFxAt(f, -1, -0.5)[1]]); const q = G.netPocket(b, b.m.position.clone()); p0.push(q.x); }
+    return { R, p0, b }; };
+  for (const [spd, lo, hi] of [[16, 0.28, 0.55], [6, 0.14, 0.42]]) {
+    const { R, p0, b } = hit(spd, 1.95, false), peak = R.reduce((a, r) => (r[1] > a[1] ? r : a)), end = R.at(-1)[0], farAt = R.find((r) => Math.abs(r[2]) > 0.01);
+    if (show) { console.log(`球速 ${spd}：凹最深 ${(peak[1] * 100).toFixed(0)} 公分（${(peak[0] * 1000).toFixed(0)} 毫秒）、傳到 3 公尺外 ${farAt ? (farAt[0] * 1000).toFixed(0) : '-'} 毫秒、停下來 ${end.toFixed(1)} 秒`); for (const r of R.filter((_, i) => i % 6 === 0 && i < 150)) console.log(r.map((x) => x.toFixed(3)).join('\t')); console.log('球：', p0.slice(0, 26).map((x) => x.toFixed(2)).join(' ')); }
+    assert(peak[1] > lo && peak[1] < hi, `球速 ${spd} 凹 ${(peak[1] * 100).toFixed(0)} 公分`); assert(peak[0] < 0.16, '馬上凹進去'); assert(farAt && farAt[0] > 0.1, '波是慢慢傳過去的'); assert(end > 1.2 && end < 6, `晃 ${end.toFixed(1)} 秒`);
+    assert(Math.max(...R.map((r) => Math.abs(r[3]))) < peak[1] * 0.45, '上緣有鋼索，動得少'); assert(R.some((r) => r[1] < -0.015), '會往回擺'); assert(Math.max(...R.map((r) => r[5])) > 0.01, '凹進去時下緣被往上拉');
+    assert(Math.max(...p0) > 0.02, '球陷進網兜'); assert(!b.netPk && Math.abs(p0.at(-1) + 0.135) < 1e-9, '球放回真正的位置'); let jump = 0; for (let i = 1; i < p0.length; i++) jump = Math.max(jump, Math.abs(p0[i] - p0[i - 1])); assert(jump < 0.16, `球一格最多動 ${jump.toFixed(2)}`);
+    assert.deepEqual([...m.geometry.attributes.position.array], [...home], '停下來回到原樣'); assert.deepEqual([...D.bands.geometry.attributes.position.array], [...homeB], '白帶也回到原樣');
+  }
+  { const { R } = hit(12, 2.45, true), top = Math.max(...R.map((r) => Math.abs(r[3]))); if (show) console.log(`擦白帶：上緣動 ${(top * 100).toFixed(1)} 公分、${R.at(-1)[0].toFixed(1)} 秒`); assert(top > 0.02 && top < 0.2, `擦白帶上緣動 ${(top * 100).toFixed(1)} 公分`); }
+  for (const dt of [1 / 20, 1 / 144]) { const { R } = hit(16, 1.5, false, dt); assert(R.every((r) => r.every(Number.isFinite)) && Math.max(...R.map((r) => Math.abs(r[4]))) < 0.8, '慢的手機、快的螢幕都不會甩飛'); }
+  { const n = 400; hit(16, 1.95, false); G.netFxHit(court, 1, 1, 1, false); const t0 = process.hrtime.bigint(); let k = 0; while (k < n) { if (!G.NETFX.length) G.netFxHit(court, 1, 1, 1, false); G.netFxStep(1 / 60); k++; } const ms = Number(process.hrtime.bigint() - t0) / 1e6 / n; console.log(`晃的時候每張畫面多算 ${ms.toFixed(2)} 毫秒；沒在晃是 0`); }
+  while (G.NETFX.length) G.netFxStep(1 / 30);
+
+  // 二、線上比賽：伺服器算球、網頁只收球路 → 每次碰網都要晃一次、響一次；沒碰網不能亂響
+  const play = (p, v, { late = 40, watch = 0, sec = 1.1, rot = 0, seqAt = null } = {}) => {
+    court.rot = rot; const cs = Math.cos(rot * Math.PI / 180), sn = Math.sin(rot * Math.PI / 180), turn = (q) => [q[0] * cs + q[2] * sn, q[1], -q[0] * sn + q[2] * cs]; p = turn(p); v = turn(v);
+    const truth = [], sb = { v: new THREE.Vector3(...v) }, pos = new THREE.Vector3(...p), world = { R: 0.105, H: 99, segs: [], nets: [court], toLocal: (it, x, z) => { const r = it.rot * Math.PI / 180; return [x * Math.cos(r) - z * Math.sin(r), x * Math.sin(r) + z * Math.cos(r)]; }, netTop: 2.43, netRoll: () => 0.7, now: () => 0, midpoint: true };
+    let real = null; const hooks = { netTouch: (b, c, lz, dir, spd, tape) => { if (!real) real = tape ? 'tape' : 'net'; dirty = true; }, antenna: (b, c) => { if (!real) real = 'antenna'; b.v.multiplyScalar(-0.4); pos.addScaledVector(b.v, 0.03); dirty = true; } }; let dirty = true, sent = -1e9; const Q = [];
+    for (let ms = 0; ms < sec * 1000; ms += 1000 / 60) { if (dirty || ms - sent >= 66) { dirty = false; sent = ms; Q.push({ at: ms + late, t0: ms, ball: { p: pos.toArray(), v: sb.v.toArray(), ...(pos.y <= 0.1051 ? { floor: [pos.x, pos.z] } : {}) }, seq: seqAt && ms >= seqAt ? 2 : 1 }); } for (let k = 0; k < 8; k++) ballSubstep(sb, pos, 0.7 / 480, world, hooks); }
+    sounds.length = 0; NET.hitN = 1; let n0 = 0; const b = { m: { position: new THREE.Vector3(...p) }, v: new THREE.Vector3() }; balls.splice(0, 9, b); Object.assign(VM, { on: true, wire: { order: { round: Math.random() } }, host: false, ball: b }); G.NETW.until = 0; W.now += 5000; const base = W.now; let shook = 0, cur = null, kinds = [];
+    for (let f = 0; f < sec * 60; f++) { W.now = base + f * 1000 / 60; while (Q.length && Q[0].at <= f * 1000 / 60) { cur = Q.shift(); NET.hitN = cur.seq; b.wirePath = { ball: cur.ball, t0: base + cur.t0 + watch }; }
+      if (cur) b.m.position.set(...SYNC.sample(cur.ball, clamp((W.now - b.wirePath.t0) / 1000, 0, 0.35) * 0.7, 0.105, 0).p); G.netFxStep(1 / 60); if (G.NETFX.length) shook = 1; }
+    while (G.NETFX.length) { VM.on = false; G.netFxStep(1 / 30); } VM.on = false; court.rot = 0; return { real, heard: sounds.map((s) => s[0]), shook };
+  };
+  let n = 0;
+  for (const rot of [0, 90, 180]) for (const side of [1, -1]) for (const watch of [0, 40]) for (const late of [15, 45, 90]) for (const [name, y, vy, sp, z, vz] of [['扣球掛網', 2.6, -1.5, 14, -2, 1], ['發球掛網', 2.4, 1.2, 11, 0.5, 0.4], ['輕輕掛網', 2.2, 1.5, 4, 1, 0], ['擦白帶', 2.6, 0.9, 9, 0, 0], ['打到標誌桿', 2.9, 1.2, 10, 4.5, 0], ['正常過網', 3.2, 2, 11, 1, 0], ['邊線外面過', 2.6, 1, 11, 6, 0]]) {
+    const o = play([-3 * side, y, z], [sp * side, vy, vz], { late, watch: watch ? late : 0, rot }), tag = `${name} 轉${rot} 邊${side} 晚${late} ${watch ? '觀眾' : '球員'}`; n++;
+    if (o.real) { assert.equal(o.heard.length, 1, `${tag}：伺服器那邊碰到（${o.real}），網頁響了 ${o.heard.join('、') || '0 次'}`); if (o.real !== 'antenna') assert.equal(o.shook, 1, `${tag}：網子要晃`); assert.equal(o.heard[0] === 'antenna', o.real === 'antenna', `${tag}：聲音種類 ${o.heard[0]}，應該是 ${o.real}`); }
+    else assert.deepEqual(o.heard, [], `${tag}：沒碰網不能響`);
+    if (name === '正常過網') assert.equal(o.real, null); if (name === '扣球掛網') assert.equal(o.real, 'net');
+  }
+  console.log(`線上碰網 ${n} 種都對：碰到就晃一次、響一次，沒碰到不響`);
+  console.log('網子晃動檢查全過');
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

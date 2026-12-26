@@ -896,6 +896,7 @@ function mapCourtMarks(it) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const rib = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#1E62C8', roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   rib.receiveShadow = true; rib.raycast = () => {}; g.add(rib);
+  { const p = postSet(NETS[state.net].h, MAPX.kind === 'snow' ? 'snow' : 'beach'); p.position.set(it.x, 0, it.z); p.rotation.y = r; g.add(p); }   // 球柱（03-venue-post.js）
   const P = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [x, z] = W(sx * hx, sz * hz); mapBox(P, 0.16, 0.025, 0.16, '#173F7A', x, mapCourtSandY(x, z) + 0.012, z, r); mapCyl(P, 0.018, 0.018, 0.05, '#E9EEF4', x, mapCourtSandY(x, z), z, 6); }   // 角釘
   for (const lx of [-3, 3]) for (const sz of [-1, 1]) {   // 三米線位置：邊線外 50 cm 一支橘色小旗
@@ -924,7 +925,7 @@ function mapAfterBuild() {
     if (CAT[it.type]?.court !== 'vb') continue;
     g.traverse((o) => { if (o.userData.ink || o.userData.courtFloor) o.visible = false; });   // 室內球場的地板和外圍描邊線
     g.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (o.userData.antenna) { o.castShadow = false; return; } o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, sx = (b.max.x - b.min.x) * o.scale.x, sy = (b.max.y - b.min.y) * o.scale.y, sz = (b.max.z - b.min.z) * o.scale.z; if (Math.max(sx, sz) < 0.06 && sy > 0.8) o.castShadow = false; });   // 標誌桿這種細長的不投影：沙灘太陽低，影子是一條長直線劃過球場
-    if (kind === 'paddy') paddyPosts(g);   // 水田：球柱換成鐵管
+    for (const o of g.children) if (o.userData.posts) o.visible = false;   // 室內的球柱收起來：沙灘、雪地換圓護墊（mapCourtMarks），稻田換鐵管（paddyMarks）
     const key = `${it.id}|${it.x}|${it.z}|${it.rot}`; keep.add(key);
     if (!MAPX.marks.has(key)) { const m = kind === 'paddy' ? paddyMarks(it) : mapCourtMarks(it); MAPX.g.add(m); MAPX.marks.set(key, m); changed = true; }
   }

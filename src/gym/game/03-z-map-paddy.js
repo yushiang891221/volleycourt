@@ -145,20 +145,19 @@ function paddyScene() {
   const m = new THREE.Mesh(mergeGeometries(S, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.5, side: THREE.DoubleSide })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {};
   g.add(m, ...paddyCrowd(who)); return g;
 }
-// 場線：黃色浮條一節一節；鐵管球柱、拉繩、木樁（館裡那兩支藍色球柱由 paddyPosts 藏起來）；三米線：邊線外各一顆橘色浮球
+// 場線：黃色浮條一節一節；鐵管球柱、拉繩、木樁（室內那兩支藍色球柱在 mapAfterBuild 收起來）；三米線：邊線外各一顆橘色浮球
 function paddyMarks(it) {
   const r = (it.rot || 0) * Math.PI / 180, B = mapM4(it.x, 0, it.z, r), S = [], g = new THREE.Group(), rnd = rnd32(37), [pw, pd] = PLAY.vb, hx = pw / 2, hz = pd / 2;
   const row = (L, at, along) => { const n = Math.round(L / 1.8), q = L / n; for (let i = 0; i < n; i++) { const u = -L / 2 + q * (i + 0.5), j = (rnd() - 0.5) * 0.05; S.push(mapCol(new THREE.CapsuleGeometry(0.055, q - 0.2, 3, 8), '#EBC52E', along ? mapM4(u, PADDY_WY, at + j, 0, 0, Math.PI / 2) : mapM4(at + j, PADDY_WY, u, 0, Math.PI / 2))); } };
   for (const s of [-1, 1]) {
     row(pw, s * hz, true); row(pd, s * hx, false); for (const x of [-3, 3]) S.push(mapCol(new THREE.SphereGeometry(0.13, 12, 8), '#FF7A2F', mapM4(x, PADDY_WY + 0.03, s * (hz + 0.4))));
-    const z = s * (hz + 0.55); mapCyl(S, 0.036, 0.036, 2.75, '#B4BABF', 0, -0.15, z, 12); mapCyl(S, 0.046, 0.046, 0.05, '#7E858B', 0, 2.56, z, 12); for (const y of [1.02, 2.05]) mapCyl(S, 0.043, 0.043, 0.09, '#F2C81E', 0, y, z, 12);
+    /* 12-26 鐵管移到網子外面（以前在 5.05 公尺，網子從柱子中間穿出去）；加生鏽、接頭、綁網子的鐵絲圈 */
+    const z = s * NET_POST, nh = NETS[state.net].h; mapCyl(S, 0.04, 0.04, 2.75, '#A9AEB2', 0, -0.15, z, 14); mapCyl(S, 0.0405, 0.0408, 0.42, '#8C6A4C', 0, -0.05, z, 14); mapCyl(S, 0.0404, 0.0404, 0.05, '#94745A', 0, 1.31, z, 14); mapCyl(S, 0.05, 0.05, 0.07, '#7E858B', 0, 1.24, z, 14); mapCyl(S, 0.047, 0.047, 0.03, '#5F666C', 0, 2.58, z, 14);
+    for (const y of [1.02, 2.05]) mapCyl(S, 0.043, 0.043, 0.09, '#E2B91C', 0, y, z, 14);
+    for (const y of [nh - 0.009, nh - 0.988, nh - 0.248, nh - 0.488, nh - 0.728]) for (const k of [-0.008, 0.008]) mapCyl(S, 0.046, 0.046, 0.007, '#DAD6CA', 0, y + k, z, 14);
     for (const q of [-1.5, 1.5]) { paddyBar(S, [0, 2.5, z], [q, 0.36, z + s * 1.9], 0.009, '#E9C93A', 5); mapCyl(S, 0.03, 0.025, 0.6, '#8A6A44', q, -0.12, z + s * 1.95, 6); }
   }
   const m = new THREE.Mesh(mergeGeometries(S, false).applyMatrix4(B), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, envMapIntensity: 0.7 })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return g;
-}
-function paddyPosts(net) {   // net＝球場那組：兩邊球柱、軟墊（網子外側、細細的那幾件）不畫
-  net.updateMatrixWorld(true); const inv = net.matrixWorld.clone().invert(), M = new THREE.Matrix4(), b = new THREE.Box3();
-  net.traverse((o) => { if (!o.isMesh || !o.geometry) return; o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); if (Math.abs(b.max.z + b.min.z) / 2 > 4.75 && b.max.x - b.min.x < 1.4 && b.max.z - b.min.z < 1.4) o.visible = false; });
 }
 // 人的倒影：每個人一張糊糊的卡片，倒著立在水面下、跟著鏡頭轉；全部的人一次畫。水面畫完才畫、前面有人擋著就看不到
 function paddyMirror() {

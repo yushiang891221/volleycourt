@@ -268,7 +268,7 @@ function vbTrailAt(p) { const v = p.clone(); v.y += ballLift(p.y); return v; }  
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
 function vbTrailHead(b) {
   const v = b.m.position.clone();
-  vmWireShown(b, v);
+  netPocket(b, vmWireShown(b, v));
   const U = b.m.userData; if (U.lock && U.pull) v.set(v.x + U.pull.x, v.y + U.pull.y, v.z + U.pull.z);
   v.y += ballLift(v.y); return v;
 }
@@ -626,6 +626,7 @@ function sfx(kind, q = 1, pos) {
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
   if ((kind === 'net' || kind === 'tape') && typeof funNetGlow === 'function') funNetGlow(pos, q, kind === 'tape');   /* 關燈模式：撞網網子亮起來（07-z-fun-mode.js）；自己、連線、伺服器、重播的撞網聲都走這裡 */
+  if (RP.on && (kind === 'net' || kind === 'tape')) netFxReplay(pos, q, kind === 'tape');
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -795,8 +796,8 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   switch (kind) {
     case 'tip': if (R('set', 0.8, 0.95)) return; break;
     case 'floor': if (R('floor', 0.3 + 0.7 * Math.min(1, p), 1)) return; break;
-    case 'net': if (R('net', 0.45 + 0.55 * Math.min(1, p), 1)) return; break;
-    case 'tape': if (R('net', 0.55, 1.05)) return; break;
+    case 'net': if (R('net', 1.1 + 1.1 * Math.min(1, p), 1)) { ring(92 * J(), 0.05, 0.5 * p, 'sine', t, 1.5); return; } break;   // 12-26 使用者「聲音也沒出來」：錄音本身很小聲（平均只有接球的三分之一），放大兩倍多，再加球撞進網子的悶聲
+    case 'tape': if (R('net', 1.1, 1.05)) { ring(232 * J(), 0.02, 0.3); ring(96 * J(), 0.12, 0.22, 'triangle'); return; } break;   // 白帶：多一點鋼索的嗡
     case 'squeak': if (R('squeak', 0.09 + 0.08 * Math.min(1, q), 1)) return; break;   // 球鞋吱吱聲
     case 'antenna': if (R('antenna', 0.8 * Math.min(1, p), 1)) return; break;
     case 'whoosh': return;   // 揮臂不出聲

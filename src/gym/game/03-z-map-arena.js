@@ -255,6 +255,6 @@ function arenaAfterBuild() {
   buildingGroup.visible = false; zonesGroup.visible = false;
   for (const it of state.items) { const g = itemObjs.get(it.id); if (!g) continue;
     if (ARENA_HIDE.has(it.type)) g.visible = false;
-    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) { arenaMatSync(o); arenaCourtFloor(o); } if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.span > 10) o.material.map = netTextTexture(n.span, n.depth, NET_WORD, 4.5, true); });   // 暗場用淺色的網
+    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) { arenaMatSync(o); arenaCourtFloor(o); } if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.sway) o.material = netMeshMat(true); });   // 暗場用淺色的網
   }
 }

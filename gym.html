@@ -2974,7 +2974,7 @@ function cyl(g, rTop, rBot, h, color, x = 0, y = 0, z = 0, extra, seg = 16) {
 }
 // ---------------------------------------------------------------- 標竿（標誌桿）（2026-12-15 使用者給照片「標竿長這樣，重作，每張地圖都是用這個」）
 // 1.8 m 長、網子上面露出 80 公分、紅白 10 公分一節；網頂一個紅色夾具夾住白帶（旁邊有勾），桿子上一個白色小環；最下面一節白管＋白色旋鈕和掛勾
-// 兩支桿子、每張地圖共用同一份形狀，一支只畫 1 次。碰撞照舊在 engine/ball.js（只看邊線正上方）
+// 兩支桿子、每張地圖共用同一份形狀，跟著網子晃（掛上去在 03-venue-net-look.js）。碰撞照舊在 engine/ball.js（只看邊線正上方）
 let ANTENNA_GEO = null, ANTENNA_MAT = null;
 function antennaGeo() {   // 原點＝網子上緣
   const P = [], RED = '#D01F26', DEEP = '#A3161D', WHITE = '#F6F6F3', IVORY = '#E9E8E1';
@@ -2995,11 +2995,6 @@ function antennaGeo() {   // 原點＝網子上緣
   tube(0.018, 0.018, 0.045, WHITE, -0.965, 14); tube(0.0195, 0.0195, 0.006, IVORY, -0.968, 14); tube(0.012, 0.0165, 0.022, WHITE, -0.99, 14);   // 下面的白色旋鈕
   hook(0.02, 0.0055, -0.985, 0.01, WHITE);
   return mergeGeometries(P, false);
-}
-function antenna(g, nh, z) {
-  if (!ANTENNA_GEO) { ANTENNA_GEO = antennaGeo(); ANTENNA_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, envMapIntensity: 0.7 }); }
-  const m = new THREE.Mesh(ANTENNA_GEO, ANTENNA_MAT); m.position.set(0, nh, z); if (z < 0) m.rotation.y = Math.PI;   // 勾子朝網子外側
-  m.castShadow = true; m.userData.noInk = true; m.userData.antenna = true; m.raycast = () => {}; g.add(m); return m;
 }
 // ---------------------------------------------------------------- 元件素材庫（tools/blender/build_assets.py 建模、烘焙 AO → models/gym-kit.glb）
 const KIT_V = '57';  // 素材庫重建時改這個數字，瀏覽器才會抓新檔
@@ -3288,83 +3283,18 @@ function netSet(g, kind, x, z, r) {
   } else if (kind === 'vb') {
     const nh = NETS[state.net].h;
     for (const zz of [5.5, -5.5]) { cyl(o, 0.045, 0.045, nh + 0.25, chrome, 0, 0, zz); cyl(o, 0.13, 0.13, 1.9, padMat, 0, 0.05, zz, null, 20); }
-    net(o, 10.6, nh, 1.0, '#FFFFFF', NET_WORD);
+    vbNet(o, 10.6, nh, 1.0);
   }
   return o;
 }
-// 地板插管式網柱：鋼柱直接插進地板的預埋套管（地上只看到一片小蓋板），外面整支包著藍色帆布防護套，
-// 中間一條橘色魔鬼氈固定帶；套子比柱子寬、斷面是圓角長方形，上方露出灰色鋁柱和網子的掛鉤
-let SLEEVE_GEO = null;
-function sleevePost(g, x, z, nh, side) {
-  const o = new THREE.Group(); o.position.set(x, 0, z); if (side < 0) o.rotation.y = Math.PI; g.add(o);
-  const alu = { metalness: 0.75, roughness: 0.38 };
-  cyl(o, 0.05, 0.05, nh + 0.32, '#A9AEB4', 0, 0, 0, alu, 20);                       // 鋁柱
-  cyl(o, 0.058, 0.058, 0.03, '#7C8187', 0, nh + 0.32, 0, alu, 20);                    // 頂蓋
-  cyl(o, 0.11, 0.11, 0.006, '#8E9399', 0, 0, 0, alu, 24);                            // 地板蓋板
-  for (const y of [nh - 0.04, nh - 0.96]) box(o, 0.05, 0.05, 0.09, '#5E646B', 0, y, -0.07); // 掛網的勾座
-  if (!SLEEVE_GEO) {
-    const w = 0.30, d = 0.2, r = 0.075, sh = new THREE.Shape();
-    sh.moveTo(-w / 2 + r, -d / 2); sh.lineTo(w / 2 - r, -d / 2); sh.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + r);
-    sh.lineTo(w / 2, d / 2 - r); sh.quadraticCurveTo(w / 2, d / 2, w / 2 - r, d / 2); sh.lineTo(-w / 2 + r, d / 2);
-    sh.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r); sh.lineTo(-w / 2, -d / 2 + r); sh.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
-    const ex = (h) => { const q = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 10 }); q.rotateX(-Math.PI / 2); return q; };
-    SLEEVE_GEO = { pad: ex(1.98), strap: ex(0.05) };
-  }
-  const padM = new THREE.MeshPhysicalMaterial({ color: '#1F6FC9', roughness: 0.62, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color('#7DB6FF') });
-  const pad = new THREE.Mesh(SLEEVE_GEO.pad, padM); pad.position.set(0, 0.02, 0.02); pad.castShadow = true; pad.receiveShadow = true; o.add(pad);
-  const strap = new THREE.Mesh(SLEEVE_GEO.strap, new THREE.MeshStandardMaterial({ color: '#E8892B', roughness: 0.75 }));
-  strap.scale.set(1.04, 1, 1.06); strap.position.set(0, 1.55, 0.02); o.add(strap);
-  box(o, 0.008, 1.9, 0.012, '#164F93', 0, 0.06, 0.137);                              // 背面拉鍊接縫
-  box(o, 0.03, 0.34, 0.004, '#FFFFFF', 0.06, 1.12, -0.118, { roughness: 0.6 });       // 正面白色標籤
-  return o;
-}
-// 排球網印字（2026-11-19 使用者：像 FOSSIL 那樣用白色網線排出 PLAY ONE，但要像 VOLLEY 那樣看得到字又不擋視線）
-//   整張網一張貼圖（不重複）：網目 6.25 cm 跟一般網子一樣；字裡面的網線換成白色、稍粗，網目還是空的，看得穿
-// 排球網上的字：12-21 使用者「網子全部把PLAYONE都拿掉好了」→ 空字串＝每張地圖都不印字，白帶、網目照舊
-const NET_WORD = '';
-const NET_TEXT_TEX = new Map();
-function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；2026-12-14 使用者：「網子感覺顏色被觀眾的背景板吃掉了」）
-  const key = `${span}|${depth}|${text}|${band}|${pale}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
-  const CELL = 0.0625, PX = 12, cols = Math.round(span / CELL), rows = Math.round(depth / CELL), W = cols * PX, H = rows * PX, PPM = W / span;   // PPM＝每公尺幾像素
-  // 2026-11-19 使用者給的樣子：細的無襯線字、字距拉開、整排排滿兩條側邊白帶中間；字高撐滿上下白帶之間，只留一點點空隙
-  const TOP = 0.07, BOT = 0.07, SIDE = 0.05, GAP = 0.035;   // 上白帶、下白帶、側邊白帶寬（公尺）、字跟白帶的空隙；12-22 使用者「網子上寫PLAYONE的上下大小不一樣」→ 下白帶 5 → 7 cm 跟上白帶一樣寬，兩條字一樣大
-  const mk = document.createElement('canvas'); mk.width = W; mk.height = H; const m = mk.getContext('2d');   // 字的遮罩
-  const FONT = (px) => `900 ${px}px "Helvetica Neue", Helvetica, "Arial Black", Arial, "Noto Sans TC", sans-serif`;
-  const capH = (depth - TOP - BOT - GAP * 2) * PPM, base = (depth - BOT - GAP) * PPM;
-  m.font = FONT(100); const asc = m.measureText('E').actualBoundingBoxAscent || 72, size = 100 * capH / asc; m.font = FONT(size); m.textBaseline = 'alphabetic';
-  const chars = [...text], ws = chars.map((ch) => (ch === ' ' ? 0 : m.measureText(ch).width)), sum = ws.reduce((n, w) => n + w, 0);
-  const gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.7;   // 空白＝字距的 1.7 倍
-  const total = Math.min(span * 0.86, band * 2 - 0.7) * PPM, gap = Math.max(size * 0.12, (total - sum) / Math.max(1, gaps));
-  let x = (W - (sum + gap * gaps)) / 2;
-  m.fillStyle = '#fff';
-  chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-  grid(c, pale ? 'rgba(226,232,240,0.42)' : 'rgba(24,24,24,0.55)', pale ? 1.2 : 1.1);   /* 12-21 使用者「網格線太黑太粗了 都看不清楚對面」：0.85／1.8 → 0.55／1.1（淺色 0.62／2 → 0.42／1.2） */
-  // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
-  const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-  grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
-  c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
-  c.drawImage(lit, 0, 0);
-  // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
-  c.fillStyle = '#F7F7F2'; c.fillRect(0, H - BOT * PPM, W, BOT * PPM);
-  for (const z of [-band, band]) c.fillRect(W / 2 + z * PPM - SIDE * PPM / 2, 0, SIDE * PPM, H);
-  const t = new THREE.CanvasTexture(cv); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace;
-  NET_TEXT_TEX.set(key, t); return t;
-}
-function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
-  const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
-  // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
-  m.rotation.y = Math.PI / 2;
-  m.position.set(0, top - depth / 2, 0);
-  m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
-  g.add(m);
+function net(g, span, top, depth, tape = '#FFFFFF') {   // 羽球、匹克球的普通網；排球網在 03-venue-net-look.js
+  const t = netTexture().clone(); t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：網面是一片，正反一次畫完；預設分兩次畫，而且每張畫面都當成材質換過、重新核對畫法兩次 */, depthWrite: false }));
+  m.rotation.y = Math.PI / 2; m.position.set(0, top - depth / 2, 0); m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() }; g.add(m);
   const tp = box(g, 0.02, 0.07, span, tape, 0, top - 0.07, 0); if (tp) tp.userData.netTape = true;
-  if (text != null && span > 10) netTags(m, tp, depth);
 }
 // 白帶上的小字（12-21 使用者圈了標竿內側的上、下白帶：「在標竿內側白色的地方四個角兩面的地方寫PLAYONE這樣就好 黑色的」）：
-//   上白帶、下白帶靠兩根標竿內側共四個角，網子兩面各一片（背面那片轉半圈，兩面都正著讀，不會變鏡像字）；網上大字已拿掉（NET_WORD）
+//   上白帶、下白帶靠兩根標竿內側共四個角，網子兩面各一片（背面那片轉半圈，兩面都正著讀，不會變鏡像字）
 const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;   // 標竿在 ±4.5 m（邊線正上方）
 let NET_TAG_MAT = null;
 function netTagMat() {
@@ -3381,37 +3311,10 @@ function netTagMat() {
   NET_TAG_MAT.userData.aspect = W / H; return NET_TAG_MAT;
 }
 // 一組字片：座標跟網面一樣（x 沿網子、y 高、z 朝網子正面）；z<0 的是背面那片
-function netTagMesh(h, y, z) {
+function netTagGeo(h, y, z) {
   const M = netTagMat(), w = h * M.userData.aspect, xc = NET_TAG_POLE - 0.1 - w / 2, P = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const q = new THREE.PlaneGeometry(w, h); if (sz < 0) q.rotateY(Math.PI); q.translate(sx * xc, y, sz * z); P.push(q); }
-  const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
-}
-function netTags(m, tp, depth) {
-  /* 12-22 使用者「網子這個play one不夠大」：字 96 → 112 px、字片 下 0.036 → 0.048／上 0.05 → 0.068 m（白帶 5／7 cm 幾乎填滿），字約大 1.5 倍 */
-  /* 12-22 使用者「上下大小不一樣」：下白帶加寬到 7 cm，上下字片都 0.068 m、字放在下白帶正中間 */
-  const lo = netTagMesh(0.068, -depth / 2 + 0.035, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
-  if (tp) { const hi = netTagMesh(0.068, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
-}
-// 網子晃動：打到的地方往球的方向鼓起、像彈簧一樣來回幾下慢慢停（白帶打到時上緣也會抖）
-const NETFX = [];
-function netFxHit(c, lz, dir, amp, tape) {
-  const g = itemsGroup.children.find((q) => q.userData.itemId === c.id); if (!g) return;
-  const m = g.children.find((q) => q.userData.netMesh), tp = g.children.find((q) => q.userData.netTape); if (!m) return;
-  const old = NETFX.find((f) => f.m === m); if (old) { old.t = 0; old.amp = Math.max(old.amp * 0.5, amp); old.lz = lz; old.dir = dir; old.tape = tape; return; }
-  NETFX.push({ m, tp, tpY: tp ? tp.position.x : 0, lz, dir, amp, tape, t: 0 });
-}
-function netFxStep(dt) {
-  for (let i = NETFX.length - 1; i >= 0; i--) {
-    const f = NETFX[i]; f.t += dt;
-    const D = f.m.userData.netMesh, pos = f.m.geometry.attributes.position, base = D.base, k = Math.exp(-f.t * 4.5) * Math.cos(f.t * 26), done = f.t > 1.4;
-    // PlaneGeometry 的 x＝沿網子（span）、y＝高；旋轉後局部 z＝鼓出去的方向
-    const bulge = (x, y) => (done ? 0 : f.dir * f.amp * 0.22 * k * Math.exp(-((x - -f.lz) ** 2) / 2.2) * (f.tape ? 0.5 + (y / D.depth) : 1 - Math.abs(y) / (D.depth / 2) * 0.6));
-    for (let j = 0; j < pos.count; j++) pos.setZ(j, bulge(base[j * 3], base[j * 3 + 1]));
-    pos.needsUpdate = true;
-    if (D.tag) { const tp = D.tag.geometry.attributes.position, tb = D.tag.userData.base; for (let j = 0; j < tp.count; j++) tp.setZ(j, tb[j * 3 + 2] + bulge(tb[j * 3], tb[j * 3 + 1])); tp.needsUpdate = true; }   // 下白帶的字跟著網面鼓
-    if (f.tp) f.tp.position.x = done ? f.tpY : f.tpY + f.dir * f.amp * 0.05 * k;
-    if (done) NETFX.splice(i, 1);
-  }
+  return mergeGeometries(P, false);
 }
 
 // ---------------------------------------------------------------- item builders
@@ -3445,10 +3348,9 @@ function buildItem(it, courtIndex) {
     else if (def.court === 'vb') {
       const nh = NETS[state.net].h;
       // 網柱：鋼管外包深藍防護套，底座配重
-      for (const z of [5.5, -5.5]) if (it.post === 'sleeve') sleevePost(g, 0, z, nh, z > 0 ? 1 : -1);
-      else if (!kit('net_post', g, 0, 0, z, { rotY: z > 0 ? 0 : Math.PI, tint: { navy_pad: scheme().pad } })) { cyl(g, 0.045, 0.045, nh + 0.25, chrome, 0, 0, z); cyl(g, 0.13, 0.13, 1.9, padMat, 0, 0.05, z, null, 20); cyl(g, 0.3, 0.3, 0.05, darkSteel, 0, 0, z, null, 24); }
-      net(g, 10.6, nh, 1.0, '#FFFFFF', NET_WORD);
-      for (const z of [4.5, -4.5]) antenna(g, nh, z);   // 標竿（03-venue-antenna.js）
+      if (it.post === 'sleeve') g.add(postSet(nh, 'hall'));   // 地板插管式＋藍色護墊（03-venue-post.js）
+      else for (const z of [5.5, -5.5]) if (!kit('net_post', g, 0, 0, z, { rotY: z > 0 ? 0 : Math.PI, tint: { navy_pad: scheme().pad } })) { cyl(g, 0.045, 0.045, nh + 0.25, chrome, 0, 0, z); cyl(g, 0.13, 0.13, 1.9, padMat, 0, 0.05, z, null, 20); cyl(g, 0.3, 0.3, 0.05, darkSteel, 0, 0, z, null, 24); }
+      vbNet(g, 10.6, nh, 1.0);   // 網子、白帶、標誌桿（03-venue-net-look.js）
     } else if (def.court === 'bd' || def.court === 'pb') {
       netSet(g, def.court, 0, 0, false);
     } else if (def.court === 'bk') {
@@ -4465,6 +4367,296 @@ function computeChecks() {
   if (solidCourts.length && rest / PING < 40) warns.push({ id: null, level: 'note', text: `球場以外只剩約 ${fmt1(rest / PING)} 坪，休息區、廁所、櫃台會很擠（建議 40 坪以上）` });
   return { warns, area, courtArea, rest, courts };
 }
+// ---------------------------------------------------------------- 排球網的樣子（2026-12-26 使用者「現在網子球柱標竿不夠寫實」）
+// 照比賽用的網子：10 公分網目、一個一個繩結；上下白帶是對折車縫的帆布，上緣包著鋼索所以鼓鼓的；兩側邊帶、網子兩端的收邊帶；
+//   上面一條鋼索、下面一條繩子、側邊三條綁繩拉到球柱；標誌桿用兩圈白色束帶綁在邊帶上。網子中間自己會垂一點點，不是一片玻璃。
+// 高度、標誌桿位置、碰網判定都沒動（engine/ball.js）；整組畫 4 次（以前 6 次）。會動的都登記到 netMesh.parts（03-venue-net-sway.js）
+const NET_TWINE = [], NET_MESH_MAT = []; let NET_CANVAS = null, NET_BAND_MAT = null;
+// pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；12-14 使用者「網子感覺顏色被觀眾的背景板吃掉了」）
+function netTwineTex(pale) {   // 網線：半公尺一格重複（5 格網目），近看有繩子的捻紋和結，遠看自己變淡、不會閃
+  if (NET_TWINE[+pale]) return NET_TWINE[+pale];
+  const [COL, TWIST, KNOT, LOOP] = pale ? ['rgba(214,222,232,0.62)', 'rgba(120,130,146,0.5)', 'rgba(228,234,242,0.8)', 'rgba(120,130,146,0.6)'] : ['rgba(17,18,21,0.92)', 'rgba(92,96,106,0.55)', 'rgba(14,15,18,0.96)', 'rgba(104,108,118,0.6)'];
+  const S = 512, n = 5, C = S / n, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
+  const cord = (x0, y0, x1, y1) => {
+    c.lineCap = 'butt'; c.strokeStyle = COL; c.lineWidth = pale ? 3.4 : 3.9; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.strokeStyle = TWIST; c.lineWidth = 1.1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x0 - (x0 === x1 ? 0.8 : 0), y0 - (y0 === y1 ? 0.8 : 0)); c.lineTo(x1 - (x0 === x1 ? 0.8 : 0), y1 - (y0 === y1 ? 0.8 : 0)); c.stroke(); c.setLineDash([]);
+  };
+  for (let i = 0; i < n; i++) { const p = (i + 0.5) * C; cord(p, 0, p, S); cord(0, p, S, p); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.5) * C, y = (j + 0.5) * C;
+    c.fillStyle = KNOT; c.beginPath(); c.ellipse(x, y, 5.4, 4.2, 0.7, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = LOOP; c.lineWidth = 1; c.beginPath(); c.arc(x - 0.6, y - 0.6, 2.6, 2.6, 5.2); c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return (NET_TWINE[+pale] = t);
+}
+function netMeshMat(pale) { return NET_MESH_MAT[+pale] || (NET_MESH_MAT[+pale] = new THREE.MeshBasicMaterial({ map: netTwineTex(pale), transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：正反一次畫完 */, depthWrite: false })); }
+function netCanvasTex() {   // 帆布白帶：上半張＝有車縫線的帶子、最下面一條＝純白（繩子、鋼索用頂點顏色）
+  if (NET_CANVAS) return NET_CANVAS;
+  const W = 256, H = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.fillStyle = '#F3F2EC'; c.fillRect(0, 0, W, H);
+  let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < 112; y += 2) { c.fillStyle = `rgba(90,86,74,${0.03 + 0.03 * r()})`; c.fillRect(0, y, W, 1); }   // 織紋
+  for (let x = 0; x < W; x += 3) { c.fillStyle = `rgba(90,86,74,${0.02 + 0.03 * r()})`; c.fillRect(x, 0, 1, 112); }
+  for (let i = 0; i < 7; i++) { const x = r() * W, w = 8 + r() * 16, g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, 'rgba(70,66,58,0)'); g.addColorStop(0.5, 'rgba(70,66,58,0.10)'); g.addColorStop(1, 'rgba(70,66,58,0)'); c.fillStyle = g; c.fillRect(x - w, 0, w * 2, 112); }   // 拉緊的皺
+  const sh = c.createLinearGradient(0, 0, 0, 112); sh.addColorStop(0, 'rgba(60,58,52,0.02)'); sh.addColorStop(0.2, 'rgba(60,58,52,0.16)'); sh.addColorStop(0.32, 'rgba(60,58,52,0.02)'); sh.addColorStop(0.94, 'rgba(60,58,52,0.04)'); sh.addColorStop(1, 'rgba(60,58,52,0.3)'); c.fillStyle = sh; c.fillRect(0, 0, W, 112);
+  for (const y of [27, 100]) { c.strokeStyle = 'rgba(96,92,82,0.75)'; c.lineWidth = 1.6; c.setLineDash([7, 4]); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.setLineDash([]); }   // 車縫線
+  c.fillStyle = '#FFFFFF'; c.fillRect(0, 112, W, 16);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return (NET_CANVAS = t);
+}
+// 網子沒被碰的時候：上緣中間低 6 mm，下緣再垂 2 公分、不是筆直的，網面有一點點起伏
+function netRest(x, y, span, depth) {
+  const a = 1 - (2 * x / span) ** 2, b = 0.5 - y / depth, d = clamp(b, 0, 1);
+  return [-0.006 * a - d * (0.018 * a + 0.004 * Math.sin(x * 2.3 + 0.7) * a), Math.sin(d * Math.PI) * a * (0.010 * Math.sin(x * 1.7 + 1.1) + 0.005 * Math.sin(x * 4.1)) + d * a * 0.006 * Math.sin(x * 1.1)];
+}
+// 沿著網子拉一條帶子：prof＝斷面 [離網面, 高低, 貼圖的上下]，從 x0 到 x1 分 seg 段
+function netStrip(prof, x0, x1, y, seg, col, flip) {
+  const n = prof.length, P = [], U = [], C = [], I = [], k = new THREE.Color(col);
+  for (let i = 0; i <= seg; i++) { const x = x0 + (x1 - x0) * i / seg; for (const [z, h, v] of prof) { P.push(x, y + (flip ? -h : h), z); U.push(x / 0.36, v); C.push(k.r, k.g, k.b); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; if (flip) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+function netBox(w, h, t, x, y, seg, col, v0 = 0.3, v1 = 0.7) {   // 直的帶子（邊帶、收邊帶、束帶）
+  const g = new THREE.BoxGeometry(w, h, t, 1, seg, 1).translate(x, y, 0), k = new THREE.Color(col), n = g.attributes.position.count, C = new Float32Array(n * 3), uv = g.attributes.uv;
+  for (let i = 0; i < n; i++) { C.set([k.r, k.g, k.b], i * 3); const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, v * h / 0.36, 0.14 + 0.84 * (v0 + (v1 - v0) * u)); } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
+}
+function netCord(x0, y0, x1, y1, r, col) {   // 繩子、鋼索
+  const L = Math.hypot(x1 - x0, y1 - y0), g = new THREE.CylinderGeometry(r, r, L, 6, 1, true).rotateZ(Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), k = new THREE.Color(col), n = g.attributes.position.count, C = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { C.set([k.r, k.g, k.b], i * 3); g.attributes.uv.setXY(i, 0.5, 0.05); } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
+}
+const NET_POST = 5.5, NET_LOOK = { cloth: '#FFFFFF', cord: '#E4E2DA', steel: '#7E858D', grip: '#2A2D33' };
+function netBands(span, depth) {
+  const T = 0.035, V = (h) => 0.14 + 0.84 * (h + T) / (T * 2), hem = [[-0.0042, -0.035], [-0.0055, 0.012], [-0.0088, 0.022], [-0.0082, 0.03], [-0.0035, 0.0362], [0.0035, 0.0362], [0.0082, 0.03], [0.0088, 0.022], [0.0055, 0.012], [0.0042, -0.035]].map(([z, h]) => [z, h, V(h)]);
+  const top = depth / 2 - T, bot = -depth / 2 + T, h = span / 2, P = [netStrip(hem, -h, h, top, 40, NET_LOOK.cloth), netStrip(hem, -h, h, bot, 40, NET_LOOK.cloth, true)];
+  for (const s of [-1, 1]) {
+    P.push(netBox(0.05, depth - 0.13, 0.007, s * 4.5, 0, 8, NET_LOOK.cloth, 0.05, 0.95));            // 邊帶（邊線正上方）
+    P.push(netBox(0.045, depth - 0.02, 0.011, s * (h - 0.0225), 0, 8, NET_LOOK.cloth, 0.05, 0.95));  // 網子兩端的收邊帶
+    for (const y of [-0.12, -0.38]) P.push(netBox(0.03, 0.03, 0.026, s * 4.5, y, 1, '#F4F3EE'));      // 標誌桿的束帶
+    const e = s * h, p = s * (NET_POST - 0.05);
+    P.push(netCord(e, depth / 2 - 0.009, p, depth / 2 - 0.009, 0.0042, NET_LOOK.steel), netCord(e, -depth / 2 + 0.012, p, -depth / 2 + 0.012, 0.0045, NET_LOOK.cord));
+    for (const y of [0.24, 0, -0.24]) P.push(netCord(e, y, p, y + 0.012, 0.0035, NET_LOOK.cord));       // 側邊綁繩
+    P.push(netBox(0.055, 0.026, 0.022, s * (h + 0.07), -depth / 2 + 0.012, 1, NET_LOOK.grip, 0, 0.02));   // 下面那條的拉緊扣
+  }
+  for (const g of P) for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+  return mergeGeometries(P, false);
+}
+function vbNet(g, span, top, depth) {
+  if (!NET_BAND_MAT) {
+    NET_BAND_MAT = new THREE.MeshStandardMaterial({ map: netCanvasTex(), vertexColors: true, roughness: 0.82, metalness: 0, emissive: '#FFFFFF', emissiveMap: netCanvasTex(), emissiveIntensity: 0.16 });
+  }
+  const { nx, ny } = NETS_K, geo = new THREE.PlaneGeometry(span, depth, nx, ny), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * span / 0.5, uv.getY(i) * depth / 0.5);
+  const m = new THREE.Mesh(geo, netMeshMat(false)); m.rotation.y = Math.PI / 2; m.position.set(0, top - depth / 2, 0); m.userData.noInk = true; g.add(m);
+  const D = m.userData.netMesh = { span, depth, top, sway: true };
+  const rest = (gq) => { const p = gq.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), o = netRest(x, y, span, depth), k = Math.abs(x) > span / 2 ? 0 : 1; p.setXYZ(i, x, y + o[0] * k, p.getZ(i) + o[1] * k); } };
+  const hang = (geoQ, matQ, whip) => {   // 掛在網面上（座標跟網面一樣），網子動它就動
+    const flat = geoQ.attributes.position.array.slice(); if (!whip) rest(geoQ);
+    const q = new THREE.Mesh(geoQ, matQ); q.raycast = () => {}; q.userData.noInk = true; m.add(q);
+    const T = { mesh: q, base: geoQ.attributes.position.array.slice(), at: new Float32Array(geoQ.attributes.position.count * 2), whip };
+    for (let i = 0; i < T.at.length / 2; i++) { T.at[i * 2] = clamp(flat[i * 3], -span / 2, span / 2); T.at[i * 2 + 1] = flat[i * 3 + 1]; }
+    (D.parts || (D.parts = [])).push(T); return q;
+  };
+  const bands = hang(netBands(span, depth), NET_BAND_MAT); bands.castShadow = true; bands.userData.netTape = true; D.bands = bands;
+  // 上、下白帶四個角的小字（兩面都正著讀）
+  const tags = hang(mergeGeometries([netTagGeo(0.062, depth / 2 - 0.037, 0.0072), netTagGeo(0.062, -depth / 2 + 0.037, 0.0072)], false), netTagMat()); tags.renderOrder = 2;
+  // 標誌桿兩支（03-venue-antenna.js），跟著網子晃，露在上面那截甩得比較大
+  if (!ANTENNA_GEO) { ANTENNA_GEO = antennaGeo(); ANTENNA_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, envMapIntensity: 0.7 }); }
+  const A = [1, -1].map((s) => { const q = ANTENNA_GEO.clone(); if (s < 0) q.rotateY(Math.PI); return q.rotateY(-Math.PI / 2).translate(-s * 4.5, depth / 2, 0); });
+  const an = hang(mergeGeometries(A, false), ANTENNA_MAT, true); an.castShadow = true; an.userData.antenna = true;
+  rest(geo); D.base = geo.attributes.position.array.slice(); return m;
+}
+// ---------------------------------------------------------------- 網子被球打到（2026-12-26 使用者「網子被打到也都沒有照物理晃動的感覺」「聲音也沒出來」）
+// 以前：整張網照一條公式鼓一下，球彈開了網子才自己晃；線上比賽球歸伺服器管，碰網這件事沒有通知網頁 → 網子不晃、也沒聲音。
+// 現在：網子是一張有重量的繩網，每一格都照隔壁的繩子拉它多少去算：
+//   球打進去那裡凹成一個兜，波往兩邊傳，上緣被鋼索拉緊、只抖幾下，下緣比較鬆、慢慢擺回來；凹進去時繩子長度不變，下緣會被往上拉一點
+//   球先陷在網兜裡，再被推出來往下掉（只改畫面；球的判定、彈法照舊在 engine/ball.js）
+// 掛在網子上的東西（白帶、字、標誌桿）登記在 netMesh.parts（03-venue-net-look.js），跟著網面動
+const NETFX = [];
+const NETS_K = { nx: 40, ny: 8, cx: 6.5, cy: 3.2, cable: 15, rope: 7, k: 9, damp: 1.5, rub: 0.014, h: 1 / 240, max: 0.5 };
+// 網面上任一點被推了多少 [離網面, 上下]（u 沿網子、y 高，網面座標）
+const NET_OUT = [0, 0];
+function netFxAt(f, u, y) {
+  const D = f.D, { nx, ny } = NETS_K, a = clamp((u / D.span + 0.5) * nx, 0, nx - 1e-4), b = clamp((0.5 - y / D.depth) * ny, 0, ny - 1e-4), i = a | 0, j = b | 0, fx = a - i, fy = b - j, w = nx + 1, q = j * w + i;
+  const mix = (A) => (A[q] * (1 - fx) + A[q + 1] * fx) * (1 - fy) + (A[q + w] * (1 - fx) + A[q + w + 1] * fx) * fy;
+  NET_OUT[0] = mix(f.z); NET_OUT[1] = mix(f.y); return NET_OUT;
+}
+function netFxHit(c, lz, dir, amp, tape) {
+  const g = itemsGroup.children.find((q) => q.userData.itemId === c.id); if (!g) return;
+  const m = g.children.find((q) => q.userData.netMesh && q.userData.netMesh.sway); if (!m) return;
+  const D = m.userData.netMesh, { nx, ny } = NETS_K, N = (nx + 1) * (ny + 1);
+  let f = NETFX.find((q) => q.m === m);
+  if (!f) { f = { m, D, z: new Float32Array(N), v: new Float32Array(N), y: new Float32Array(N), a: new Float32Array(N), ty: new Float32Array(nx + 1), tv: new Float32Array(nx + 1), acc: 0 }; NETFX.push(f); }
+  // 打到多高：找碰網的那顆球（找不到就當正中間）
+  let best = null; for (const b of balls) { const p = b.m.position, [lx, z] = toLocalOf(c, p.x, p.z), e = Math.abs(lx) + Math.abs(z - lz); if (e < 1.6 && (!best || e < best.e)) best = { b, e, y: p.y }; }
+  const u = -lz, y0 = tape ? D.depth / 2 : clamp(best ? best.y - (D.top - D.depth / 2) : 0, -D.depth / 2, D.depth / 2 - 0.12);
+  Object.assign(f, { t: 0, lz, dir, amp, tape, hy: y0 });
+  // 一顆球推進去的力道：打到的地方最多、旁邊一圈跟著走
+  const V = tape ? 2.6 * amp : 3.2 + 8.2 * amp, rx = 0.34, ry = tape ? 0.16 : 0.3;
+  for (let j = 0; j <= ny; j++) for (let i = 1; i < nx; i++) {
+    const x = (i / nx - 0.5) * D.span, y = (0.5 - j / ny) * D.depth, e = Math.exp(-((x - u) ** 2) / (rx * rx) - ((y - y0) ** 2) / (ry * ry));
+    f.v[j * (nx + 1) + i] += dir * V * e;
+  }
+  for (let i = 1; i < nx; i++) { const x = (i / nx - 0.5) * D.span; f.tv[i] -= (tape ? 1.5 : 0.35) * amp * Math.exp(-((x - u) ** 2) / 0.12); }   // 鋼索被往下壓、彈回來
+  if (!tape && best && amp > 0.12) best.b.netPk = { c, dir, lz, y: y0, f, t: 0 };
+}
+function netFxSolve(f, h) {   // 一小步：每個繩結被隔壁拉回來多少
+  const { nx, ny, cx, cy, cable, rope, k, damp, rub } = NETS_K, D = f.D, w = nx + 1, dx = D.span / nx, dy = D.depth / ny, X = cx * cx / (dx * dx), Y = cy * cy / (dy * dy), { z, v, a } = f;
+  for (let j = 0; j <= ny; j++) {
+    const top = j === 0, bot = j === ny, S = top ? cable * cable / (dx * dx) : bot ? rope * rope / (dx * dx) : X;
+    for (let i = 1; i < nx; i++) {
+      const q = j * w + i, up = top ? 0 : z[q - w] - z[q], dn = bot ? 0 : z[q + w] - z[q], uv = top ? 0 : v[q - w] - v[q], dv = bot ? 0 : v[q + w] - v[q];
+      const m = top ? 0.12 : bot ? 0.6 : 1;   // 白帶、鋼索重：網子拉不太動它
+      a[q] = S * (z[q - 1] - 2 * z[q] + z[q + 1]) + Y * m * (up + dn) - (top ? 60 : k) * z[q] - 14 * z[q] * z[q] * z[q] - (top ? 3.2 : damp) * v[q]
+        + rub * (X * (v[q - 1] - 2 * v[q] + v[q + 1]) + Y * m * (uv + dv));
+    }
+  }
+  for (let q = 0; q < z.length; q++) { v[q] += a[q] * h; z[q] += v[q] * h; }
+  const T = cable * cable / (dx * dx); let l = 0;
+  for (let i = 1; i < nx; i++) { const o = f.ty[i], n = T * (l - 2 * o + f.ty[i + 1]) - 90 * o - 4 * f.tv[i]; l = o; f.tv[i] += n * h; }
+  for (let i = 1; i < nx; i++) f.ty[i] += f.tv[i] * h;
+}
+function netFxShape(f) {   // 把算好的形狀放到網面和掛在上面的東西；f＝null 的時候放回原樣
+  const { nx, ny } = NETS_K, D = f.D, w = nx + 1, dy = D.depth / ny, pos = f.m.geometry.attributes.position, P = pos.array, B = D.base;
+  for (let i = 0; i <= nx; i++) { f.y[i] = f.ty[i];
+    for (let j = 1; j <= ny; j++) { const q = j * w + i, s = f.z[q] - f.z[q - w]; f.y[q] = f.y[q - w] + dy - Math.sqrt(Math.max(dy * dy * 0.2, dy * dy - s * s)); } }   // 繩子長度不變：歪著走就短一截，下面的被往上拉
+  for (let q = 0; q < f.z.length; q++) { P[q * 3 + 1] = B[q * 3 + 1] + f.y[q]; P[q * 3 + 2] = B[q * 3 + 2] + f.z[q]; }
+  pos.needsUpdate = true;
+  for (const T of D.parts || []) { const tp = T.mesh.geometry.attributes.position, A = tp.array, at = T.at, n = tp.count, Q = T.whip && netWhip(f);
+    for (let i = 0; i < n; i++) { let z, y;
+      if (Q) { const r = (at[i * 2] < 0 ? 0 : 38) + clamp(Math.round((at[i * 2 + 1] + 1) * 20), 0, 37); z = Q[r]; y = 0; } else { netFxAt(f, at[i * 2], at[i * 2 + 1]); z = NET_OUT[0]; y = NET_OUT[1]; }
+      A[i * 3 + 1] = T.base[i * 3 + 1] + y; A[i * 3 + 2] = T.base[i * 3 + 2] + z; }
+    tp.needsUpdate = true; }
+}
+// 標誌桿：同一個高度動得一樣多，先算好每 5 公分一格（左右各 38 格）；露在網子上面那截，網子歪它就往另一邊甩
+const NET_WHIP = new Float32Array(76);
+function netWhip(f) {
+  const h = f.D.depth / 2;
+  for (const s of [0, 1]) { const u = s ? 4.5 : -4.5, t = netFxAt(f, u, h)[0], k = t - netFxAt(f, u, h - 0.3)[0];
+    for (let i = 0; i < 38; i++) { const y = i / 20 - 1; NET_WHIP[s * 38 + i] = y > h ? t + clamp(k * (y - h) * 1.6, -0.25, 0.25) : netFxAt(f, u, y)[0]; } }
+  return NET_WHIP;
+}
+function netFxStep(dt) {
+  netWatch();
+  for (let i = NETFX.length - 1; i >= 0; i--) {
+    const f = NETFX[i], h = NETS_K.h; f.t += dt; f.acc = Math.min(f.acc + dt, h * 14);
+    while (f.acc >= h) { netFxSolve(f, h); f.acc -= h; }
+    let e = 0; for (let q = 0; q < f.z.length; q++) e = Math.max(e, Math.abs(f.z[q]) + Math.abs(f.v[q]) * 0.1);
+    const done = !Number.isFinite(e) || e < 0.0025 || f.t > 6 || !f.m.parent;
+    if (done) { f.z.fill(0); f.ty.fill(0); }
+    netFxShape(f); if (done) NETFX.splice(i, 1);
+  }
+}
+// 球陷在網兜裡：畫面上的球貼著網面，前 0.1 秒跟著網子走，再慢慢放回真正的位置（球走過頭還沒收到裁判結果時，也被網子擋著，不會穿過去）
+function netPocket(b, p) {
+  const K = b.netPk; if (!K) return p;
+  const t = K.f.t, w = K.f.lz !== K.lz || !NETFX.includes(K.f) || !K.c ? 0 : t < 0.1 ? 1 : 1 - (t - 0.1) / 0.26; if (w <= 0) { b.netPk = null; return p; }
+  const [lx, lz] = toLocalOf(K.c, p.x, p.z), out = netFxAt(K.f, -lz, clamp(p.y - (K.f.D.top - K.f.D.depth / 2), -K.f.D.depth / 2, K.f.D.depth / 2))[0] * K.dir;
+  const e = w * w * (3 - 2 * w), d = (K.dir * (out - BALL_R) - lx) * e, r = (K.c.rot * Math.PI) / 180;
+  p.x += d * Math.cos(r); p.z -= d * Math.sin(r); return p;
+}
+function netPocketDraw(begin) {   // 畫圖前移過去、畫完放回來
+  for (const b of balls) {
+    if (begin) { if (b.netPk) { b.netPk0 = b.m.position.clone(); netPocket(b, b.m.position); } } else if (b.netPk0) { b.m.position.copy(b.netPk0); b.netPk0 = null; }
+  }
+}
+// 線上比賽：球歸伺服器管，自己看球路碰到網子沒有（規則跟 engine/ball.js 一樣），碰到就晃、出聲
+//   先看畫面上的球有沒有走到網子；沒走到就收到「同一下擊球、球速突然變了」的新球路，也算碰網（觀眾的球比伺服器晚，會先收到）
+const NETW = { k: '', p: null, ball: null, t0: 0, until: 0 };
+function netWatchHit(c, lz, dir, spd, kind, x, y, z) {
+  const now = performance.now(); if (now < NETW.until) return; NETW.until = now + 380;
+  const p = new THREE.Vector3(x, y, z);
+  if (kind !== 'antenna') netFxHit(c, lz, dir, Math.min(1, spd / (kind === 'tape' ? 12 : 10)) * (kind === 'tape' ? 0.6 : 1), kind === 'tape');
+  if (VM.hostId === 'srv') sfx(kind, kind === 'antenna' ? Math.min(1, spd / 14 + 0.4) : Math.min(1, spd / 14), p);   // 真人當主機的房間會另外送聲音過來
+}
+function netWatch() {
+  const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
+  if (!L || L.ball.floor) { NETW.p = null; NETW.ball = null; return; }
+  const now = vmWireNow(), ts = VB.ts || 1, age = clamp((now - L.t0) / 1000, 0, 0.35), F = VBMatchSync.sample(L.ball, age * ts, BALL_R, 0), c = VM.c, H = NETS[state.net].h;
+  const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = `${VM.wire.order.round}:${NET.hitN}`, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
+  const kindAt = (y, z) => (Math.abs(Math.abs(z) - 4.5) < BALL_R + 0.012 && y > H - 0.02 && y < H + 0.82 ? 'antenna' : Math.abs(z) < 5.3 && y < H + BALL_R && y > H - 1.15 ? (y > H - 0.06 ? 'tape' : 'net') : null);
+  const P = NETW.p, dirN = (d) => { const r = (c.rot * Math.PI) / 180; return d[0] * Math.cos(r) - d[2] * Math.sin(r); };
+  if (same && P && NETW.ball === L.ball && P.lx !== 0 && Math.sign(lx) !== Math.sign(P.lx)) {
+    const k = P.lx / (P.lx - lx), y = P.y + (cur.y - P.y) * k, z = P.lz + (lz - P.lz) * k, kind = kindAt(y, z);
+    if (kind) netWatchHit(c, z, -Math.sign(P.lx), P.spd, kind, F.p[0], y, F.p[2]);
+  } else if (same && NETW.ball && NETW.ball !== L.ball && !b.wirePrediction && Math.abs(L.t0 - NETW.t0) < 400) {
+    const [x1, z1] = toLocalOf(c, L.ball.p[0], L.ball.p[2]), old = VBMatchSync.sample(NETW.ball, clamp((L.t0 - NETW.t0) / 1000, 0, 0.35) * ts, BALL_R, 0), v0 = dirN(old.v), v1 = dirN(L.ball.v);
+    if (Math.abs(x1) < 0.75 && Math.abs(v0) > 0.6 && (v1 * Math.sign(v0) < Math.abs(v0) * 0.45)) {
+      const y = clamp(L.ball.p[1], H - 1.1, H + 0.8), up = L.ball.v[1] > 0.25, kind = kindAt(up ? Math.max(y, H) : Math.min(y, H - 0.07), z1);
+      if (kind) netWatchHit(c, z1, Math.sign(v0), Math.hypot(...old.v), kind, L.ball.p[0], y, L.ball.p[2]);
+    }
+  }
+  NETW.k = key; NETW.p = cur; NETW.ball = L.ball; NETW.t0 = L.t0;
+}
+// 精華、回放：照錄到的碰網聲把網子也晃一下
+function netFxReplay(p, q, tape) {
+  if (!p || !VM.c) return; const [lx, lz] = toLocalOf(VM.c, p.x, p.z); if (Math.abs(lx) < 1) netFxHit(VM.c, lz, -Math.sign(lx) || 1, Math.min(1, (q || 0.5) * 1.4) * (tape ? 0.6 : 1), tape);
+}
+// ---------------------------------------------------------------- 球柱（2026-12-26 使用者「現在網子球柱標竿不夠寫實」）
+// 照比賽用的球柱：2.55 公尺鋁柱、柱身有滑槽、頂端滑輪接鋼索、外側捲線器和手把、一格一格的掛鉤；外面包一件車縫的護墊
+//   室內（體育館、練球室）：插進地板的套管＋鋼圈、方圓形藍色護墊、背面魔鬼氈、橘色固定帶
+//   沙灘、雪地：直接埋進地裡、圓的厚護墊、用束緊帶拉網；雪地的護墊頂上和腳邊積一點雪
+//   稻田：鐵管＋拉繩（03-z-map-paddy.js）
+// 兩支一起算 2 件（護墊一件、金屬一件）；位置 z＝±NET_POST，跟以前一樣
+const POST_TEX = {}; let POST_METAL = null;
+function postPadTex(round) {   // 護墊的布面：一圈攤平（左右＝繞一圈、上下＝高度），最右邊一小條是純白（雪）
+  if (POST_TEX[+round]) return POST_TEX[+round];
+  const W = 512, H = 1024, U = 480, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.fillStyle = '#1D5FB4'; c.fillRect(0, 0, U, H); let s = 29; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2600; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,8,30,0.05)'; c.fillRect(r() * U, r() * H, 1 + r() * 2, 1 + r() * 2); }   // 皮面細紋
+  const vs = round ? [0, 240] : [0, 120, 240, 360], hs = round ? [0.33, 0.67] : [0.36, 0.7];
+  const dark = (x, y, w, h, v, a) => { const g = v ? c.createLinearGradient(x, 0, x + w, 0) : c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(2,14,44,0)'); g.addColorStop(0.5, `rgba(2,14,44,${a})`); g.addColorStop(1, 'rgba(2,14,44,0)'); c.fillStyle = g; c.fillRect(x, y, w, h); };
+  for (const x of vs) for (const q of [x, x + U]) dark(q - 16, 0, 32, H, true, 0.42);   // 直的車縫凹下去
+  for (const k of hs) dark(0, H * k - 15, U, 30, false, 0.42);
+  dark(0, -34, U, 68, false, 0.5); dark(0, H - 60, U, 120, false, 0.6);
+  for (let i = 0; i < 26; i++) { const x = vs[Math.floor(r() * vs.length)] + (r() < 0.5 ? 6 : -30 + 24), y = r() * H, l = 18 + r() * 46; c.strokeStyle = `rgba(3,18,52,${0.12 + r() * 0.16})`; c.lineWidth = 2 + r() * 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l * 0.5, y + (r() - 0.5) * 14, x + l, y + (r() - 0.5) * 22); c.stroke(); }   // 車縫旁邊的皺
+  c.setLineDash([9, 6]); c.lineWidth = 2; c.strokeStyle = 'rgba(190,214,250,0.5)';
+  for (const x of vs) for (const o of [-6, 6]) { c.beginPath(); c.moveTo((x + o + U) % U, 0); c.lineTo((x + o + U) % U, H); c.stroke(); }
+  for (const k of hs) for (const o of [-6, 6]) { c.beginPath(); c.moveTo(0, H * k + o); c.lineTo(U, H * k + o); c.stroke(); } c.setLineDash([]);
+  const back = round ? 120 : 300; c.fillStyle = 'rgba(4,20,58,0.55)'; c.fillRect(back - 2, 0, 5, H); c.fillStyle = 'rgba(10,34,84,0.5)'; c.fillRect(back - 34, 0, 30, H); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(back + 3, 0, 3, H);   // 背面的魔鬼氈門襟
+  if (!round) { const y = H * 0.225; c.fillStyle = '#D9772A'; c.fillRect(0, y - 14, U, 28); c.fillStyle = 'rgba(90,36,4,0.55)'; c.fillRect(0, y + 14, U, 4); c.fillStyle = 'rgba(255,220,180,0.35)'; c.fillRect(0, y - 14, U, 3); c.setLineDash([6, 5]); c.strokeStyle = 'rgba(255,232,205,0.6)'; c.lineWidth = 1.6; for (const o of [-9, 9]) { c.beginPath(); c.moveTo(0, y + o); c.lineTo(U, y + o); c.stroke(); } c.setLineDash([]); c.fillStyle = '#23262B'; c.fillRect(back + 16, y - 19, 34, 38); c.fillStyle = '#5C636C'; c.fillRect(back + 22, y - 12, 22, 24); }
+  c.fillStyle = '#F4F8FC'; c.fillRect(U, 0, W - U, H);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return (POST_TEX[+round] = t);
+}
+// 一件護墊：斷面一圈 40 點、上下分段，車縫的地方往內縮、格子中間鼓起來
+function postPad(round, y0, y1) {
+  const N = round ? 32 : 40, hs = round ? [0.33, 0.67] : [0.36, 0.7], M = 26, P = [], U = [], I = [], cu = (x) => Math.sign(x) * Math.pow(Math.abs(x), round ? 1 : 0.42), seams = round ? 2 : 4;
+  for (let j = 0; j <= M; j++) { const v = j / M, end = Math.min(v, 1 - v) * (y1 - y0), lip = 1 - 0.16 * Math.max(0, 1 - end / 0.045) ** 2, dh = Math.min(...hs.map((k) => Math.abs(1 - v - k))) * (y1 - y0);
+    for (let i = 0; i <= N; i++) { const u = i / N, a = u * Math.PI * 2 + Math.PI / 4, dv = Math.abs(((u * seams + 0.5) % 1) - 0.5) / seams, puff = -0.011 * Math.exp(-((dv / 0.018) ** 2)) - 0.010 * Math.exp(-((dh / 0.03) ** 2));
+      const rx = (round ? 0.17 : 0.152) * lip + puff, rz = (round ? 0.17 : 0.135) * lip + puff; P.push(cu(Math.cos(a)) * rx, y0 + (y1 - y0) * v, cu(Math.sin(a)) * rz); U.push(u * 480 / 512, v);
+      if (i && j) { const k = j * (N + 1) + i, w = N + 1; I.push(k - w - 1, k, k - w, k - w - 1, k - 1, k); } } }
+  const top = P.length / 3; P.push(0, y1 + 0.004, 0); U.push(0.1, 0.985); for (let i = 1; i <= N; i++) { const k = M * (N + 1) + i; I.push(k - 1, top, k); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  const n = g.attributes.normal; for (let j = 0; j <= M; j++) { const a = j * (N + 1), b = a + N, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; for (const q of [a, b]) n.setXYZ(q, x / l, y / l, z / l); }   // 接縫那兩排法線接起來
+  return g;
+}
+function postMetal(P, s, nh, soft) {   // 一支球柱的金屬（s＝哪一側；往球場的方向是 −s）
+  const at = (g, col, x, y, z) => P.push(mapCol(g.translate(x, y, NET_POST * s + z * s), col)), tube = (r, h, y, col, seg = 16) => at(new THREE.CylinderGeometry(r, r, h, seg), col, 0, y + h / 2, 0), bx = (w, h, d, x, y, z, col) => at(new THREE.BoxGeometry(w, h, d), col, x, y, z), rod = (r, w, x, y, z, col, seg = 12) => at(new THREE.CylinderGeometry(r, r, w, seg).rotateZ(Math.PI / 2), col, x, y, z);
+  const ALU = '#AEB4BB', DK = '#3A3F46', ST = '#80878F', H = 2.55, low = soft ? 1.8 : 1.9;
+  tube(0.05, H - (soft ? 0 : 0) + (soft ? 0.3 : 0), soft ? -0.3 : 0, ALU, 20);
+  for (const [x, z] of [[0.0495, 0], [-0.0495, 0], [0, 0.0495]]) bx(x ? 0.003 : 0.014, H - low - 0.03, x ? 0.014 : 0.003, x, (H + low) / 2, z, '#2B2F35');   // 滑槽
+  tube(0.054, 0.022, H, DK, 20); tube(0.055, 0.03, 2.04, ST, 20);
+  const cy = nh - 0.009 - 0.032;   // 頂端滑輪：鋼索切過輪子上緣
+  rod(0.032, 0.016, 0, cy, -0.075, ST, 18); rod(0.037, 0.004, 0.01, cy, -0.075, DK, 18); rod(0.037, 0.004, -0.01, cy, -0.075, DK, 18); rod(0.008, 0.046, 0, cy, -0.075, '#D5DADF', 8);
+  for (const x of [0.017, -0.017]) bx(0.005, 0.05, 0.075, x, cy, -0.062, DK); tube(0.058, 0.05, cy - 0.025, DK, 20);
+  tube(0.057, 0.035, nh - 1 - 0.006, DK, 20); bx(0.018, 0.03, 0.03, 0, nh - 0.99, -0.065, ST);   // 下面那條繩子的扣環
+  for (const y of [-0.26, -0.5, -0.74]) bx(0.012, 0.022, 0.022, 0, nh + y + 0.012, -0.058, ST);   // 側邊綁繩的小鉤
+  for (let i = 0; i < 6; i++) bx(0.022, 0.003, 0.002, 0, 2.1 + i * 0.05, 0.0512, i % 2 ? '#1B1D21' : '#F2F2F2');   // 高度刻度
+  if (soft) return;
+  bx(0.004, 0.5, 0.004, 0.02, 2.28, 0.056, '#6D747C');   // 鋼索從頂端沿外側下來到捲線器
+  bx(0.085, 0.15, 0.075, 0, 1.0, 0.185, DK); bx(0.095, 0.02, 0.085, 0, 1.08, 0.185, ST); rod(0.036, 0.022, 0.054, 1.0, 0.185, ST, 18); rod(0.012, 0.05, 0.078, 1.0, 0.185, '#D5DADF', 10);
+  bx(0.012, 0.17, 0.022, 0.1, 0.925, 0.185, ST); rod(0.015, 0.085, 0.145, 0.85, 0.185, '#1B1D21', 12);   // 手把
+  at(new THREE.CylinderGeometry(0.115, 0.12, 0.008, 28), '#8E9399', 0, 0.004, 0); at(new THREE.CylinderGeometry(0.075, 0.08, 0.02, 24), ST, 0, 0.012, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; at(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 8), '#4A4F56', Math.cos(a) * 0.098, 0.01, Math.sin(a) * 0.098); }   // 地板鋼圈、螺絲
+}
+function postSet(nh, kind) {   // kind：hall（室內）／beach／snow；座標跟球場一樣
+  const soft = kind !== 'hall', pads = [], metal = [], g = new THREE.Group();
+  for (const s of [1, -1]) {
+    const q = postPad(soft, soft ? -0.06 : 0.025, soft ? 1.95 : 2.0); if (s < 0) q.rotateY(Math.PI); q.translate(0, 0, NET_POST * s + (soft ? 0 : 0.02 * s)); pads.push(q); postMetal(metal, s, nh, soft);
+    if (kind === 'snow') for (const [r, h, y] of [[0.176, 0.06, 1.945], [0.36, 0.13, -0.03]]) { const w = new THREE.SphereGeometry(r, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2), p = w.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.07 * Math.sin(a * 3 + s) + 0.05 * Math.sin(a * 5 + r * 9); p.setXYZ(i, p.getX(i) * k, p.getY(i) / r * h, p.getZ(i) * k); } w.computeVertexNormals(); w.translate(0, y, NET_POST * s); for (let i = 0; i < p.count; i++) w.attributes.uv.setXY(i, 0.97, 0.5); pads.push(w); }   // 積雪
+  }
+  if (!POST_METAL) POST_METAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.45 });
+  const a = new THREE.Mesh(mergeGeometries(pads, false), new THREE.MeshStandardMaterial({ map: postPadTex(soft), roughness: 0.58, metalness: 0 })), b = new THREE.Mesh(mergeGeometries(metal, false), POST_METAL);
+  a.castShadow = true; b.castShadow = !soft; a.receiveShadow = b.receiveShadow = true;
+  for (const m of [a, b]) { m.userData.noInk = true; m.raycast = () => {}; g.add(m); } g.userData.posts = kind; return g;
+}
 // ---------------------------------------------------------------- 體育館的光、地板、倒影（2026-12-26 使用者看過新舊對照圖「照新的做」，地板再調暗一點，橘色球衣才不會融進去）
 //   場外：看過深藍和藍綠兩種，使用者選「B 藍綠」（原本的顏色壓暗一點）
 // 省效能：地板不吃燈光，亮度直接算好（中間亮、外圍暗）；四周的倒影進場時拍一張很小的環境圖（128），之後每一點只查一次；人腳邊的倒影全部的人一起只多畫 1 次。
@@ -4891,7 +5083,7 @@ function arenaAfterBuild() {
   buildingGroup.visible = false; zonesGroup.visible = false;
   for (const it of state.items) { const g = itemObjs.get(it.id); if (!g) continue;
     if (ARENA_HIDE.has(it.type)) g.visible = false;
-    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) { arenaMatSync(o); arenaCourtFloor(o); } if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.span > 10) o.material.map = netTextTexture(n.span, n.depth, NET_WORD, 4.5, true); });   // 暗場用淺色的網
+    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) { arenaMatSync(o); arenaCourtFloor(o); } if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.sway) o.material = netMeshMat(true); });   // 暗場用淺色的網
   }
 }
 // ---------------------------------------------------------------- 沙灘的觀眾（2026-12-15 使用者：「在觀賽台上的，還有一點點站在靠海那側沙灘上的人，這邊一點點就好不然會擋到海的風景」）
@@ -5192,20 +5384,19 @@ function paddyScene() {
   const m = new THREE.Mesh(mergeGeometries(S, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.5, side: THREE.DoubleSide })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {};
   g.add(m, ...paddyCrowd(who)); return g;
 }
-// 場線：黃色浮條一節一節；鐵管球柱、拉繩、木樁（館裡那兩支藍色球柱由 paddyPosts 藏起來）；三米線：邊線外各一顆橘色浮球
+// 場線：黃色浮條一節一節；鐵管球柱、拉繩、木樁（室內那兩支藍色球柱在 mapAfterBuild 收起來）；三米線：邊線外各一顆橘色浮球
 function paddyMarks(it) {
   const r = (it.rot || 0) * Math.PI / 180, B = mapM4(it.x, 0, it.z, r), S = [], g = new THREE.Group(), rnd = rnd32(37), [pw, pd] = PLAY.vb, hx = pw / 2, hz = pd / 2;
   const row = (L, at, along) => { const n = Math.round(L / 1.8), q = L / n; for (let i = 0; i < n; i++) { const u = -L / 2 + q * (i + 0.5), j = (rnd() - 0.5) * 0.05; S.push(mapCol(new THREE.CapsuleGeometry(0.055, q - 0.2, 3, 8), '#EBC52E', along ? mapM4(u, PADDY_WY, at + j, 0, 0, Math.PI / 2) : mapM4(at + j, PADDY_WY, u, 0, Math.PI / 2))); } };
   for (const s of [-1, 1]) {
     row(pw, s * hz, true); row(pd, s * hx, false); for (const x of [-3, 3]) S.push(mapCol(new THREE.SphereGeometry(0.13, 12, 8), '#FF7A2F', mapM4(x, PADDY_WY + 0.03, s * (hz + 0.4))));
-    const z = s * (hz + 0.55); mapCyl(S, 0.036, 0.036, 2.75, '#B4BABF', 0, -0.15, z, 12); mapCyl(S, 0.046, 0.046, 0.05, '#7E858B', 0, 2.56, z, 12); for (const y of [1.02, 2.05]) mapCyl(S, 0.043, 0.043, 0.09, '#F2C81E', 0, y, z, 12);
+    /* 12-26 鐵管移到網子外面（以前在 5.05 公尺，網子從柱子中間穿出去）；加生鏽、接頭、綁網子的鐵絲圈 */
+    const z = s * NET_POST, nh = NETS[state.net].h; mapCyl(S, 0.04, 0.04, 2.75, '#A9AEB2', 0, -0.15, z, 14); mapCyl(S, 0.0405, 0.0408, 0.42, '#8C6A4C', 0, -0.05, z, 14); mapCyl(S, 0.0404, 0.0404, 0.05, '#94745A', 0, 1.31, z, 14); mapCyl(S, 0.05, 0.05, 0.07, '#7E858B', 0, 1.24, z, 14); mapCyl(S, 0.047, 0.047, 0.03, '#5F666C', 0, 2.58, z, 14);
+    for (const y of [1.02, 2.05]) mapCyl(S, 0.043, 0.043, 0.09, '#E2B91C', 0, y, z, 14);
+    for (const y of [nh - 0.009, nh - 0.988, nh - 0.248, nh - 0.488, nh - 0.728]) for (const k of [-0.008, 0.008]) mapCyl(S, 0.046, 0.046, 0.007, '#DAD6CA', 0, y + k, z, 14);
     for (const q of [-1.5, 1.5]) { paddyBar(S, [0, 2.5, z], [q, 0.36, z + s * 1.9], 0.009, '#E9C93A', 5); mapCyl(S, 0.03, 0.025, 0.6, '#8A6A44', q, -0.12, z + s * 1.95, 6); }
   }
   const m = new THREE.Mesh(mergeGeometries(S, false).applyMatrix4(B), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, envMapIntensity: 0.7 })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return g;
-}
-function paddyPosts(net) {   // net＝球場那組：兩邊球柱、軟墊（網子外側、細細的那幾件）不畫
-  net.updateMatrixWorld(true); const inv = net.matrixWorld.clone().invert(), M = new THREE.Matrix4(), b = new THREE.Box3();
-  net.traverse((o) => { if (!o.isMesh || !o.geometry) return; o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); if (Math.abs(b.max.z + b.min.z) / 2 > 4.75 && b.max.x - b.min.x < 1.4 && b.max.z - b.min.z < 1.4) o.visible = false; });
 }
 // 人的倒影：每個人一張糊糊的卡片，倒著立在水面下、跟著鏡頭轉；全部的人一次畫。水面畫完才畫、前面有人擋著就看不到
 function paddyMirror() {
@@ -6212,6 +6403,7 @@ function mapCourtMarks(it) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const rib = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#1E62C8', roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   rib.receiveShadow = true; rib.raycast = () => {}; g.add(rib);
+  { const p = postSet(NETS[state.net].h, MAPX.kind === 'snow' ? 'snow' : 'beach'); p.position.set(it.x, 0, it.z); p.rotation.y = r; g.add(p); }   // 球柱（03-venue-post.js）
   const P = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [x, z] = W(sx * hx, sz * hz); mapBox(P, 0.16, 0.025, 0.16, '#173F7A', x, mapCourtSandY(x, z) + 0.012, z, r); mapCyl(P, 0.018, 0.018, 0.05, '#E9EEF4', x, mapCourtSandY(x, z), z, 6); }   // 角釘
   for (const lx of [-3, 3]) for (const sz of [-1, 1]) {   // 三米線位置：邊線外 50 cm 一支橘色小旗
@@ -6240,7 +6432,7 @@ function mapAfterBuild() {
     if (CAT[it.type]?.court !== 'vb') continue;
     g.traverse((o) => { if (o.userData.ink || o.userData.courtFloor) o.visible = false; });   // 室內球場的地板和外圍描邊線
     g.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (o.userData.antenna) { o.castShadow = false; return; } o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, sx = (b.max.x - b.min.x) * o.scale.x, sy = (b.max.y - b.min.y) * o.scale.y, sz = (b.max.z - b.min.z) * o.scale.z; if (Math.max(sx, sz) < 0.06 && sy > 0.8) o.castShadow = false; });   // 標誌桿這種細長的不投影：沙灘太陽低，影子是一條長直線劃過球場
-    if (kind === 'paddy') paddyPosts(g);   // 水田：球柱換成鐵管
+    for (const o of g.children) if (o.userData.posts) o.visible = false;   // 室內的球柱收起來：沙灘、雪地換圓護墊（mapCourtMarks），稻田換鐵管（paddyMarks）
     const key = `${it.id}|${it.x}|${it.z}|${it.rot}`; keep.add(key);
     if (!MAPX.marks.has(key)) { const m = kind === 'paddy' ? paddyMarks(it) : mapCourtMarks(it); MAPX.g.add(m); MAPX.marks.set(key, m); changed = true; }
   }
@@ -17393,8 +17585,8 @@ function funNetGlow(p, q, tape) {
       vertexShader: NETGLOW_VS, fragmentShader: NETGLOW_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
     ov = new THREE.Mesh(m.geometry, mat); ov.renderOrder = 4; m.add(ov);   // 共用網子的形狀：網子晃，發光層跟著晃
-    const tp = f.g.children.find((q2) => q2.userData.netTape);
-    if (tp) { const tm = new THREE.Mesh(tp.geometry, new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); tm.scale.setScalar(1.06); tp.add(tm); ov.userData.tape = tm; }
+    const tp = m.userData.netMesh.bands || f.g.children.find((q2) => q2.userData.netTape);
+    if (tp) { const tm = new THREE.Mesh(tp.geometry, new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); tm.raycast = () => {}; tm.renderOrder = 4; tm.material.polygonOffset = true; tm.material.polygonOffsetFactor = tm.material.polygonOffsetUnits = -2; /* 12-26 白帶現在上下一整組，放大會歪掉，改成貼在上面 */ tp.add(tm); ov.userData.tape = tm; }
     m.userData.funGlow = ov; NETGLOW.set.add(ov);
   }
   ov.visible = true; if (ov.userData.tape) ov.userData.tape.visible = true;
@@ -17860,7 +18052,6 @@ function funClothBuild(net) {
 function funClothShape(T) {
   const net = CLOTH.net, f = net && NETFX.find((q) => q.m === net), D = net && net.userData.netMesh, h = CLOTH.h;
   const netMid = D ? (NETS[state.net].h - D.depth / 2) - (CLOTH_LOW + h / 2) : 0;   // 網子中心在布的座標裡的高度
-  const k = f ? Math.exp(-f.t * 4.5) * Math.cos(f.t * 26) : 0, kb = f ? Math.exp(-f.t * 2.6) * Math.cos(f.t * 11 - 0.6) : 0;   /* 網子下面的布比較重、晃得慢一點 */
   for (const S of CLOTH.sheets) {
     const pos = S.p.geometry.attributes.position, b = S.base, ph = S.ph;
     for (let j = 0; j < pos.count; j++) {
@@ -17874,9 +18065,8 @@ function funClothShape(T) {
       if (t > 0.75) dy = ((t - 0.75) / 0.25) ** 2 * (0.018 * Math.sin(x * 3.7 + ph * 2) + 0.01 * Math.sin(x * 9.1 + ph) + 0.012 * fold);   // 下襬不整齊、皺褶的地方被拉上去一點
       let z = S.s * out;
       if (f) {   /* 跟網子一樣：打到的地方往球的方向鼓 */
-        const u = Math.exp(-((x + f.lz) ** 2) / 2.2), yn = y - netMid, inNet = Math.abs(yn) <= D.depth / 2;
-        const v = f.tape ? Math.max(0.15, 0.5 + yn / D.depth) : inNet ? 1 - Math.abs(yn) / (D.depth / 2) * 0.6 : 0.4 + Math.min(0.6, (-yn - D.depth / 2) * 1.2);
-        z += f.dir * f.amp * 0.22 * u * v * (inNet || yn > 0 ? k : kb);
+        const yn = y - netMid, o = netFxAt(f, x, yn), low = Math.max(0, -yn - D.depth / 2);   /* 12-26 跟網子用同一份算好的形狀（03-venue-net-sway.js），網子才不會從布裡穿出來；網子下面那截照網子下緣、越往下晃越少 */
+        z += o[0] * Math.exp(-low * 0.9); dy -= o[1] * (low ? 1 : Math.min(1, t * 6));
       }
       pos.setXYZ(j, x, y - dy, z);
     }
@@ -19171,7 +19361,7 @@ function recFrame(t, idOf) {
   // 第 5 欄：1＝在手上（拿著、拋球中），這段不算擊球
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
   //   位置記畫面上看到的（12-25 使用者「精華球都一爭一爭」：以前記的是還沒加上『慢慢收掉的差距』的球路，每收到一筆就跳一下）
-  for (const b of balls) { const p = vmWireShown(b, b.m.position.clone()); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
+  for (const b of balls) { const p = netPocket(b, vmWireShown(b, b.m.position.clone())); bl.push([recId(b.m), +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]); }
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
   for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1, 0, s0.spin && s0.t > JS_REL ? TOSS_SPIN : 0]);
   if (VM.on && VM.ai) for (const a of VM.ai.values()) if (a._toss && a._toss.visible) bl.push([recId(a._toss), +a._toss.position.x.toFixed(3), +a._toss.position.y.toFixed(3), +a._toss.position.z.toFixed(3), 1, 0, a._tossSp ? TOSS_SPIN : 0]);   /* 12-10 電腦拋球發球的球（13-match-6v6.js vmTossBall）也錄進重播 */
@@ -21792,7 +21982,7 @@ function vbTrailAt(p) { const v = p.clone(); v.y += ballLift(p.y); return v; }  
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
 function vbTrailHead(b) {
   const v = b.m.position.clone();
-  vmWireShown(b, v);
+  netPocket(b, vmWireShown(b, v));
   const U = b.m.userData; if (U.lock && U.pull) v.set(v.x + U.pull.x, v.y + U.pull.y, v.z + U.pull.z);
   v.y += ballLift(v.y); return v;
 }
@@ -22150,6 +22340,7 @@ function sfx(kind, q = 1, pos) {
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
   if ((kind === 'net' || kind === 'tape') && typeof funNetGlow === 'function') funNetGlow(pos, q, kind === 'tape');   /* 關燈模式：撞網網子亮起來（07-z-fun-mode.js）；自己、連線、伺服器、重播的撞網聲都走這裡 */
+  if (RP.on && (kind === 'net' || kind === 'tape')) netFxReplay(pos, q, kind === 'tape');
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -22319,8 +22510,8 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   switch (kind) {
     case 'tip': if (R('set', 0.8, 0.95)) return; break;
     case 'floor': if (R('floor', 0.3 + 0.7 * Math.min(1, p), 1)) return; break;
-    case 'net': if (R('net', 0.45 + 0.55 * Math.min(1, p), 1)) return; break;
-    case 'tape': if (R('net', 0.55, 1.05)) return; break;
+    case 'net': if (R('net', 1.1 + 1.1 * Math.min(1, p), 1)) { ring(92 * J(), 0.05, 0.5 * p, 'sine', t, 1.5); return; } break;   // 12-26 使用者「聲音也沒出來」：錄音本身很小聲（平均只有接球的三分之一），放大兩倍多，再加球撞進網子的悶聲
+    case 'tape': if (R('net', 1.1, 1.05)) { ring(232 * J(), 0.02, 0.3); ring(96 * J(), 0.12, 0.22, 'triangle'); return; } break;   // 白帶：多一點鋼索的嗡
     case 'squeak': if (R('squeak', 0.09 + 0.08 * Math.min(1, q), 1)) return; break;   // 球鞋吱吱聲
     case 'antenna': if (R('antenna', 0.8 * Math.min(1, p), 1)) return; break;
     case 'whoosh': return;   // 揮臂不出聲
@@ -30197,10 +30388,10 @@ function drawFrame(force) {
     /* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」：手機一開始就陰影隔一張才重算 → 人在動時影子每一張都跳一下（實測移動 5 cm，沒重算那張差 391 個像素、亮暗整個反過來）
        → 改成跟降畫質階梯一樣：比賽中真的卡、降到第 2 階才隔一張（手機、電腦都是） */
     if (PHONE_VIEW) { /* 12-17 手機不算陰影（02-render-setup） */ } else if (gameFast && gameLite >= 2) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;   /* 電腦比賽中自動降畫質第 2 階也隔一張（02-render-setup watchPerf） */
-    vmWireRender(true);
+    vmWireRender(true); netPocketDraw(true);
     lensUpdate();
     if (PROBE.k !== 'E') { PROBE.pre(); renderScene(); PROBE.post(); }
-    vmWireRender(false);
+    netPocketDraw(false); vmWireRender(false);
     hlShot();   /* 12-26 精華轉場：拿剛畫好的這一張來剪（09-y-hl-wipe.js） */
   }
   if (perfA) START_PERF.pr = performance.now() - perfA;   /* 這一格畫圖花多久 */
