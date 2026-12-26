@@ -77,7 +77,7 @@ let base = '';
       await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
       await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', 'zh'); sessionStorage.setItem('vb.pwa.skip', '1')`);
       await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(500);
-      const see = async (what, sel, min, T = top) => { const r = await b.ev(LOOK(sel, side, T, side, 0)); await b.shot(`${name}-${what}`); if (r.n < min) bad.push(`${name}・${what} 只看到 ${r.n} 個（要 ${min}）`); for (const x of r.bad) bad.push(`${name}・${what}：${x}`); };
+      const see = async (what, sel, min, T = top) => { let r; for (const t0 = Date.now(); ;) { r = await b.ev(LOOK(sel, side, T, side, 0)); if ((r.n >= min && !r.bad.length) || Date.now() - t0 > 5000) break; await sl(200); }   /* 線上機器慢、動畫還沒停：最多等 5 秒，排好就過 */ await b.shot(`${name}-${what}`); if (r.n < min) bad.push(`${name}・${what} 只看到 ${r.n} 個（要 ${min}）`); for (const x of r.bad) bad.push(`${name}・${what}：${x}`); };
       await see('開始', '#start', 1);
       await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me') && !!document.querySelector('#lobby-net')`); await sl(700);
       // 訪客看不到的也攤出來量：四張玩法卡（照登入後的順序）、上面十二顆
@@ -92,6 +92,6 @@ let base = '';
     }
     assert.deepEqual(b.errs, [], '網頁錯誤');
   });
-  if (bad.length) { console.log(bad.join('\n')); console.log('FAIL ' + bad.length + ' 處'); server.close(); process.exit(1); }
+  if (bad.length) { console.log(bad.join('\n')); console.log(`FAIL ${bad.length} 處：${bad.slice(0, 3).join('；')}`); server.close(); process.exit(1); }
   console.log('PASS 各種手機、平板大小的大廳'); server.close(); process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message || e); process.exit(1); });
