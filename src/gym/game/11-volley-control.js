@@ -117,6 +117,8 @@ function vbLaunch(b, cp, v, kind, q = 1, localReturn = false, touchBy = null) {
     const tcx = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc, third = b.thirdReturn || (by && tcx && tcx[0] === vmTeamOf(by) && tcx[1] >= 2);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：第三下兩人同時碰也不噴 */
     if (by && !third && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
   }
+  /* 12-27 使用者「第三下只要碰到 只能用v吧 除非有時間用q」：第三下用接（V）或舉（Q），過不去的球路改成過得去的；扣、吊、攔不保證，撲救、背舉照舊。thirdOver＝出手的動作自己標的 */
+  if (b.thirdOver) { b.thirdOver = false; if (typeof vbThirdSafe === 'function') v = vbThirdSafe(cp, v); }
   b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
   if (kind !== 'set') { b.setFault = null; b.setTo = null; }
   b.spinW = vbSpinFor(b, v, kind, q);
@@ -1325,7 +1327,7 @@ function vbDoOverheadReceive(o) {
   const v = over ? (back ? vbOverVel(cp,ct,false,.6) : vbFacingOverVel(cp,ct,true,1-q)) : new THREE.Vector3((tx-cp.x)/T,(ty-cp.y)/T+4.9*T,(tz-cp.z)/T);
   vbMine(b); b.spike = null; pose = 'setPush'; hands.visible = true; walk.flash = .45; skill.dip = .05; staPay('overhead'); b.setTo = null;
   const g = ct && !second && !vmThird() && !vbPep() && typeof vbRecvGrade === 'function' ? vbRecvGrade(ct, cp, v, vin, { bad: back }) : q;   /* 評分跟下手接球同一套 */
-  vbLaunch(b,cp,v,'set',g,true);
+  b.thirdOver = true; vbLaunch(b,cp,v,'set',g,true);
   vmOnTouch(b,vmMe(),'set'); if (!over && typeof vbRecvPop === 'function') vbRecvPop(b, vin); else vbFx(b,q);   /* 測試只抽出這個函式時沒有跳字 */
   if (second && q >= .32 && !over) { vbMarkSet(b); const P2 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P2) P2.fix = true; note = note || '上手舉高球（修正）'; }
   recHit({x:cp.x,y:cp.y,z:cp.z,v:b.v.length(),kind:'set'});
@@ -1594,7 +1596,7 @@ function vbDoReceive(o, dive, armDeg = null) {
   const vel = over ? (back ? vbOverVel(cp, ct, false, 0.6) : vbFacingOverVel(cp, ct, true, 1 - q)) : new THREE.Vector3((tx - cp.x) / T, (ty - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
   const first = ct && !vbPep() && !second && !vmThird(), g = first && typeof vbRecvGrade === 'function' ? vbRecvGrade(ct, p, vel, vin, { cap, bad: back }) : q;   /* 第二下、第三下、跟陪練對碰照舊 */
   if (window.__gym && window.__gym.lastRecv) window.__gym.lastRecv.g = +g.toFixed(2);
-  vbLaunch(b, cp, vel, 'bump', g, true);
+  b.thirdOver = !dive; vbLaunch(b, cp, vel, 'bump', g, true);
   if (first && g >= 0.88 && vin > 15 && typeof vbRecvPraise === 'function') vbRecvPraise(p, clamp((vin - 15) / 10, 0, 1));
   tutEv('recv', { q, dive: !!dive, crouch: (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) }, b);
   if (over && !back) note = '第三球：下手送過網';
@@ -1628,6 +1630,31 @@ function vbThirdOverVel(cp, ct, q) {
   const f = Math.abs(lx) / Math.max(0.001, Math.abs(lx) + dep), clear = NETS[state.net].h + BALL_R + 0.6;
   const T = Math.max(1.55, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / Math.max(0.0001, 4.9 * f * (1 - f)))));
   return new THREE.Vector3((tx - cp.x) / T, (BALL_R - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
+}
+// 這條球路過不過得去：從兩根標誌桿中間、網子上面過，落在對面場內或邊線外 2.5 m 內，中途不撞天花板。sg＝自己在網子的哪一邊
+function vbThirdCross(p, v, sg) {
+  const [x0, z0] = vmL(p.x, p.z), [x1, z1] = vmL(p.x + v.x, p.z + v.z), lx = x0 * sg, vx = (x1 - x0) * sg, vz = z1 - z0;
+  const T = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 19.6 * (p.y - BALL_R)))) / 9.8, dep = -(lx + vx * T), z = z0 + vz * T, H = BALL_OPEN.on ? 200 : state.building.H;
+  let ok = dep > 0.2 && dep <= 11.5 && Math.abs(z) <= 7 && p.y + Math.max(0, v.y) ** 2 / 19.6 < H - BALL_R;
+  if (ok && lx > 0) { const t = lx / -vx; ok = p.y + v.y * t - 4.9 * t * t > NETS[state.net].h + BALL_R + 0.05 && Math.abs(z0 + vz * t) < 4.5 - BALL_R - 0.05; }
+  return { ok, lx, lz: z0, vx, dep, z, H };
+}
+// 第三下接、舉的保證：過得去的球路原封不動；過不去的（撞網、從網下或標誌桿外過、撞天花板、往旁邊往後飛）改掉
+//   照原本瞄的落點，瞄不到對面就送到對面中間，高高送過去
+function vbThirdSafe(p, v) {
+  if (!vmThird() || !VM.c || VM.ext) return v;
+  const sg = vmSide(vmTeamOf(vmMe())), C = vbThirdCross(p, v, sg); if (C.ok) return v;
+  const aimed = C.vx < -0.3 && C.dep > 0, lx = Math.max(0.03, C.lx), top = NETS[state.net].h + BALL_R;
+  const dep = aimed ? clamp(C.dep, 4, 8.2) : 5 + gameRandom() * 3, z = aimed ? clamp(C.z, -4, 4) : (gameRandom() - 0.5) * 5;
+  let best = null;
+  for (const up of [0.6, 0.2]) for (const d of [dep, 6.5, 5, 3.5, 2.5, 1.5, 1]) {   // 離網太近、在標誌桿外側時要換近一點的落點才過得去
+    const f = lx / (lx + d), tz = clamp(C.lz + (clamp(C.lz + (z - C.lz) * f, -4.2, 4.2) - C.lz) / f, -4, 4), side = Math.abs(C.lz + (tz - C.lz) * f), [wx, wz] = vmW(-sg * d, tz);
+    const T = Math.max(1.55, Math.sqrt(Math.max(0, top + up - p.y - (BALL_R - p.y) * f) / (4.9 * f * (1 - f)))), vy = (BALL_R - p.y) / T + 4.9 * T;
+    const bad = Math.max(0, side - 4.3) * 10 + Math.max(0, p.y + Math.max(0, vy) ** 2 / 19.6 - (C.H - BALL_R - 0.1));
+    if (!best || bad < best.bad - 1e-6) best = { bad, v: new THREE.Vector3((wx - p.x) / T, vy, (wz - p.z) / T) };
+    if (bad <= 0) return best.v;
+  }
+  return best.v;
 }
 function vbOverVel(cp, ct, high, err = 0) {
   const sg = Math.sign(ct.lx) || 1, [plx] = toLocalOf(ct.c, cp.x, cp.z), dep = (high ? 5 + Math.random() * 3 : 5.5 + Math.random() * 2.5) + rkGauss() * err * 2;
@@ -1933,7 +1960,7 @@ function vbManualSetRoute(spot, angle) {
   const n = { '4 號位': 1, '快攻': 2, '3 號位': 2, '2 號位': 3, '後排 6 號位': 4, '後排 1 號位': 5, '後排 5 號位': 7 }[spot ? spot.name : ''] || 0;
   return [n, !n ? '' : spot.kind === 'quick' ? 'wheelQuick' : spot.name === '3 號位' ? 'high3' : n >= 4 ? 'line3' : (angle * 180) / Math.PI < 48 ? 'flat' : 'high'];
 }
-// 第三球：往看的方向送過網（背面＝身後），過網高度自動；沒面向對面就過不去（跟原本上手送過網同一套）
+// 第三球：往看的方向送過網（背面＝身後），過網高度自動；沒面向對面、過不去的，出手時 vbThirdSafe 會改成送到對面
 function vbManualSetOver(cp, ct, yaw, err) {
   const keep = walk.yaw; walk.yaw = yaw;
   try { return vbFacingOverVel(cp, ct, true, err); } finally { walk.yaw = keep; }
@@ -2136,7 +2163,7 @@ function vbDoManualSet(b, shot) {
   const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
   b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.hit && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
-  vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
+  b.thirdOver = !shot.back || !!shot.auto; vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
   const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
@@ -2321,7 +2348,7 @@ function vbSendSet(b, tx, tz, ty, T, n, who, cp, q = 0.9) {
   const p = cp || b.m.position.clone();
   b.spike = null;
   VB.setSpot = { x: tx, z: tz, until: performance.now() + (T / VB.ts) * 1000 + 1500, b }; b.setT = performance.now();
-  vbLaunch(b, p, new THREE.Vector3((tx - p.x) / T, (ty - p.y) / T + 4.9 * T, (tz - p.z) / T), 'set', q, true);
+  b.thirdOver = true; vbLaunch(b, p, new THREE.Vector3((tx - p.x) / T, (ty - p.y) / T + 4.9 * T, (tz - p.z) / T), 'set', q, true);
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'set' });
   toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
 }

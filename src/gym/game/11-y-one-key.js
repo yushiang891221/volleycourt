@@ -111,7 +111,7 @@ function okDoSet(b, pr) {
   const d = Math.hypot(s.x - p.x, s.z - p.z); let a = d < 1.5 ? 76 : d < 3 ? 70 : 64, n = vbManualSetNeed(d, s.y - p.y, a * deg); for (; n && n.speed > 11 && a > 50; a -= 4) n = vbManualSetNeed(d, s.y - p.y, (a - 4) * deg);
   const yaw = Math.atan2(-(s.x - p.x), -(s.z - p.z)), bk = Math.abs(okAng(yaw - walk.yaw)) > 1.75, e = pr.e;
   walk.setAim = null; walk.setQ = null; vbManualSetCancel();
-  vbDoManualSet(b, { back: bk, seconds: 0.5, fraction: 0.7, yaw, angle: a * deg, speed: n ? Math.min(11.5, n.speed) : 7, err: Math.abs(e) <= OK_GOOD ? 0 : e > 0 ? -clamp(e * 0.5, 0.12, 0.21) : clamp(-e * 0.5, 0, 0.09) });   /* 按早按晚只是差一點，不會連擊連到底 */
+  vbDoManualSet(b, { back: bk, auto: true /* 前後是程式選的，不是玩家按背舉：第三下照樣保證過網 */, seconds: 0.5, fraction: 0.7, yaw, angle: a * deg, speed: n ? Math.min(11.5, n.speed) : 7, err: Math.abs(e) <= OK_GOOD ? 0 : e > 0 ? -clamp(e * 0.5, 0.12, 0.21) : clamp(-e * 0.5, 0, 0.09) });   /* 按早按晚只是差一點，不會連擊連到底 */
   okFlash(e); return true;
 }
 // ---- 扣球落點：沒滑＝對面中間深的地方；左右滑＝左右、往上＝深、往下＝近（釘）

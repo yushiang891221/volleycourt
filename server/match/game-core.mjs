@@ -2251,6 +2251,8 @@ export function createGameCore(S = {}) {
       const tcx = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc, third = b.thirdReturn || (by && tcx && tcx[0] === vmTeamOf(by) && tcx[1] >= 2);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：第三下兩人同時碰也不噴 */
       if (by && !third && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
     }
+    /* 12-27 使用者「第三下只要碰到 只能用v吧 除非有時間用q」：第三下用接（V）或舉（Q），過不去的球路改成過得去的；扣、吊、攔不保證，撲救、背舉照舊。thirdOver＝出手的動作自己標的 */
+    if (b.thirdOver) { b.thirdOver = false; if (typeof vbThirdSafe === 'function') v = vbThirdSafe(cp, v); }
     b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
     if (kind !== 'set') { b.setFault = null; b.setTo = null; }
     b.spinW = vbSpinFor(b, v, kind, q);
@@ -2354,6 +2356,28 @@ export function createGameCore(S = {}) {
     const T = Math.max(1.55, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / Math.max(0.0001, 4.9 * f * (1 - f)))));
     return new THREE.Vector3((tx - cp.x) / T, (BALL_R - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
   }
+  function vbThirdCross(p, v, sg) {
+    const [x0, z0] = vmL(p.x, p.z), [x1, z1] = vmL(p.x + v.x, p.z + v.z), lx = x0 * sg, vx = (x1 - x0) * sg, vz = z1 - z0;
+    const T = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 19.6 * (p.y - BALL_R)))) / 9.8, dep = -(lx + vx * T), z = z0 + vz * T, H = BALL_OPEN.on ? 200 : state.building.H;
+    let ok = dep > 0.2 && dep <= 11.5 && Math.abs(z) <= 7 && p.y + Math.max(0, v.y) ** 2 / 19.6 < H - BALL_R;
+    if (ok && lx > 0) { const t = lx / -vx; ok = p.y + v.y * t - 4.9 * t * t > NETS[state.net].h + BALL_R + 0.05 && Math.abs(z0 + vz * t) < 4.5 - BALL_R - 0.05; }
+    return { ok, lx, lz: z0, vx, dep, z, H };
+  }
+  function vbThirdSafe(p, v) {
+    if (!vmThird() || !VM.c || VM.ext) return v;
+    const sg = vmSide(vmTeamOf(vmMe())), C = vbThirdCross(p, v, sg); if (C.ok) return v;
+    const aimed = C.vx < -0.3 && C.dep > 0, lx = Math.max(0.03, C.lx), top = NETS[state.net].h + BALL_R;
+    const dep = aimed ? clamp(C.dep, 4, 8.2) : 5 + gameRandom() * 3, z = aimed ? clamp(C.z, -4, 4) : (gameRandom() - 0.5) * 5;
+    let best = null;
+    for (const up of [0.6, 0.2]) for (const d of [dep, 6.5, 5, 3.5, 2.5, 1.5, 1]) {   // 離網太近、在標誌桿外側時要換近一點的落點才過得去
+      const f = lx / (lx + d), tz = clamp(C.lz + (clamp(C.lz + (z - C.lz) * f, -4.2, 4.2) - C.lz) / f, -4, 4), side = Math.abs(C.lz + (tz - C.lz) * f), [wx, wz] = vmW(-sg * d, tz);
+      const T = Math.max(1.55, Math.sqrt(Math.max(0, top + up - p.y - (BALL_R - p.y) * f) / (4.9 * f * (1 - f)))), vy = (BALL_R - p.y) / T + 4.9 * T;
+      const bad = Math.max(0, side - 4.3) * 10 + Math.max(0, p.y + Math.max(0, vy) ** 2 / 19.6 - (C.H - BALL_R - 0.1));
+      if (!best || bad < best.bad - 1e-6) best = { bad, v: new THREE.Vector3((wx - p.x) / T, vy, (wz - p.z) / T) };
+      if (bad <= 0) return best.v;
+    }
+    return best.v;
+  }
   function setMenuClose(...a) { return S.setMenuClose ? S.setMenuClose(...a) : undefined; }
   function vbManualSetCancel(...a) { return S.vbManualSetCancel ? S.vbManualSetCancel(...a) : undefined; }
   function vbManualSetNeed(d, h, angle) {
@@ -2374,7 +2398,7 @@ export function createGameCore(S = {}) {
     const p = cp || b.m.position.clone();
     b.spike = null;
     VB.setSpot = { x: tx, z: tz, until: performance.now() + (T / VB.ts) * 1000 + 1500, b }; b.setT = performance.now();
-    vbLaunch(b, p, new THREE.Vector3((tx - p.x) / T, (ty - p.y) / T + 4.9 * T, (tz - p.z) / T), 'set', q, true);
+    b.thirdOver = true; vbLaunch(b, p, new THREE.Vector3((tx - p.x) / T, (ty - p.y) / T + 4.9 * T, (tz - p.z) / T), 'set', q, true);
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'set' });
     toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
   }
