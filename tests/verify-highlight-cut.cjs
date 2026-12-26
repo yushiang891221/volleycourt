@@ -110,7 +110,7 @@ run(rally(12), 'X', 'spike', null, dive(0)); assert.equal(run.clips.length, 1, '
     assert(clips, name + '：有播'); const z = clips[clips.length - 1], end = ctx.HL.buf.at(-1).t - 100, land = landAt, sum = clips.reduce((q, c) => q + c.frames.at(-1).t + (c.early ? 0.35 : 0.7), 0);
     assert(Math.abs(end - z.frames.at(-1).t + z.hit - hit) < 0.05, `${name}：對準得分那一下`);
     assert(end - land >= 1.1, `${name}：落地後還有 ${(end - land).toFixed(2)} 秒`); assert(T / 1000 <= Math.max(0.9, landAt + 1.15) + 0.2, `${name}：落地後就剪，不多等（${T}）`); assert(T / 1000 + 0.8 + sum < 10.5, `${name}：伺服器擺發球位置前播完（${(T / 1000 + 0.8 + sum).toFixed(2)}）`); };
-  go(-0.35, false, '一般'); go(0.1, false, '畫面晚到'); go(1.2, false, '飛很久才落地'); go(2.2, false, '高高飛出去'); go(0.1, true, '前面貼地救過'); }
+  go(-0.35, false, '一般'); go(0.1, false, '畫面晚到'); go(1.2, false, '飛很久才落地'); go(2.2, false, '高高飛出去'); go(2.7, false, '連線慢又飛很久'); go(0.1, true, '前面貼地救過'); }
 // 12-26 跳過：走路、跳這些鍵不算；彩帶還蓋著時按到不算（以前收不掉卻已經跟伺服器說跳過，下一球提早來、精華被切掉）
 { const o = { sent: 0, left: 0 }, f = (tr, at) => new Function('RP', 'HL', 'performance', 'hlSkipMine', 'hlLeave', 'hlEnd', source('hlSkip') + '; return hlSkip(false);')({ hl: { at: 0 } }, { tr }, { now: () => at }, () => o.sent++, () => o.left++, () => {});
   f({ enter: true, go: false }, 900); f({ enter: true, go: true }, 1000); f(null, 200); assert.deepEqual(o, { sent: 0, left: 0 }, '還沒開始播就按到：不算跳過'); f(null, 2000); assert.deepEqual(o, { sent: 1, left: 1 }, '播的時候按：跳過');

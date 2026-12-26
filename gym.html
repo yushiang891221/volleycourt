@@ -19706,7 +19706,7 @@ function hlOnPoint(win, why, by, kind) {
   };
   HL.pendT = setTimeout(go, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
 }
-const HL_WAIT_MAX = 2.4, HL_LAND_AFTER = 1.15;   // 最多等幾秒看球落地、落地後再錄幾秒（多出的 0.15 秒＝算落地時間、彩帶甩進來的誤差）
+const HL_WAIT_MAX = 3, HL_LAND_AFTER = 1.15;   // 最多等幾秒看球落地、落地後再錄幾秒（多出的 0.15 秒＝算落地時間、彩帶甩進來的誤差）
 // 這一球裡「夠好」的操作（得分那一下另外算）；普通的接球、舉球不算：
 //   接強扣（嚴格）：對方扣過來 HL_DIG_KMH 以上、接起來後同一隊舉球（舉／上手）再攻擊（扣／攻／吊）＝接到位還組織得起來
 //   撲救：碰球那一刻是撲救／魚躍姿勢（錄影裡姿勢 10～12），而且下一下還是同一隊碰到（救起來了）
@@ -30165,7 +30165,8 @@ function drawFrame(force) {
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
-  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
+  if (RP.on) updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt);   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
+  else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
   ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;
