@@ -23733,7 +23733,7 @@ function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近
 // 力道：前 0.1 秒只抬手，之後 0.5 秒集滿（2026-12-01 使用者：集氣要快一點；再按就停在最大力），球速 4.5～10.5 m/s；角度：抬頭 20～55 度 → 出手 35～75 度
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
 function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
-  const fraction = clamp((seconds - 0.1) / 0.5, 0, 1), deg = Math.PI / 180;
+  const fraction = clamp((seconds - 0.1) / (vbSetPhone() ? 0.7 : 0.5), 0, 1), deg = Math.PI / 180;   // 12-27 玩家「手機版舉球讀條的速度要慢一點點，不然球會噴超遠」：手機 0.5 → 0.7 秒集滿；電腦不變
   if (vbSetPhone()) pitch = (20 + (pitch / deg - 10) * 1.4) * deg;   // 12-16 使用者：手機不用抬那麼多 → 抬 10 度＝電腦 20 度（最平）、35 度＝55 度、38.6 度＝60 度、41.8 度＝62.5 度（直上）
   //   12-17 使用者「太容易就變成往上方舉了，只有真的看到最上方才是往上方舉，不然要舉高到前排的球很容易變成舉在後排」→ 直上舉從抬頭 60 度才開始（以前 55），62.5 度（快到頂 63 度）才幾乎直上直下；55～60 度是一般高球 75 度
   return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 60) * 13 / 2.5, 0, 13)) * deg };
