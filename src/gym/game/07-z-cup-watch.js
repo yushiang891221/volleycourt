@@ -82,7 +82,7 @@ function cwGone(code) {
   const el = document.createElement('div'); el.id = 'cw-gone'; el.setAttribute('role', 'alertdialog');
   el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(10,16,28,.72);color:#FFF4DF;font:900 22px system-ui,sans-serif;text-align:center';
   el.innerHTML = `<p style="margin:0;padding:0 24px">${typeof code === 'string' ? '' : code === 4029 ? '觀眾席坐滿了' : code === 4004 ? '這場比賽結束了' : '這場比賽已經結束'}</p><button type="button" style="min-height:46px;padding:0 28px;border:2px solid #101723;border-radius:8px;background:#FFB81C;color:#101723;font:900 17px system-ui,sans-serif;cursor:pointer">回大廳</button>`;
-  if (typeof code === 'string') { el.querySelector('p').textContent = code; try { document.exitPointerLock?.(); } catch (e) { /* 沒鎖 */ } }   // 裡面有隊名：當文字放
+  if (typeof code === 'string') { const p = el.querySelector('p'); p.textContent = code; p.style.fontSize = 'clamp(30px, 4.4vw, 60px)'; try { document.exitPointerLock?.(); } catch (e) { /* 沒鎖 */ } }   // 裡面有隊名：當文字放
   el.querySelector('button').addEventListener('click', () => { try { sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 不能存 */ } location.href = window.VBLobby?.home() || 'index.html#lobby'; });
   for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
   document.body.append(el); el.querySelector('button').focus();

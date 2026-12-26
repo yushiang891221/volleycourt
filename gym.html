@@ -15432,6 +15432,9 @@ function castDemo() {
   document.body.classList.add('cast-demo');
   document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; } }, true);
   cwStart(); cwView(0); castDemoGo(c);
+  // 測試站「盃賽試看」的主辦判定（js/cup-demo.js 留的原因）：打 6 秒，走真的那條 rk-cancel（大字、4 秒後回大廳）
+  let why = null; try { why = sessionStorage.getItem('vb.cup.why'); sessionStorage.removeItem('vb.cup.why'); } catch (e) { /* 不能存 */ }
+  if (why) { const t0 = setInterval(() => { if (!VM.on || VM.phase === 'idle' || document.hidden) return; clearInterval(t0); setTimeout(() => netOnMessage('rk-cancel', { why }, 'srv'), 6000); }, 500); }
 }
 function castDemoGo(c) {
   const two = new URLSearchParams(location.search).get('mode') === '2v2', row = () => Array(two ? 2 : 6).fill(null);

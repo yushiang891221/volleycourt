@@ -77,7 +77,7 @@ export function gamesHtml(br, o) {
 // ---------- 主辦：一場的處理 ----------
 const btn = (o, op, label, sure, attr = '', k = 2) => `<button type="button" class="b${k}" data-op="${op}"${attr}>${o.armed === op + attr ? `再按一次：${sure || label}` : label}</button>`;
 export function gameTool(br, x, o) {
-  const { c, TN, now } = o, { m, r, i } = x, at = ` data-g="${r}:${i}"`, name = (t) => TN(c, t);
+  const { c, TN, now } = o, { m, r, i } = x, at = ` data-at="${r}:${i}"`, name = (t) => TN(c, t);
   const wait = m.st === 'wait', done = m.st === 'done', ask = m.st === 'play' ? m.ask | 0 : 0;   // ask：1＝a 隊沒人進場、2＝b 隊、3＝兩隊（server/shared/cup.mjs）
   return `<div class="cup-ros cx-run"><div class="rh"><button type="button" data-side="games" aria-label="回到時間表">‹</button><b>${matchLabel(br, r, i)}</b><span>${done ? scoreText(m, bestOf(c, br, r)) : m.st === 'play' ? (ask ? '等主辦決定' : '比賽中') : ''}</span></div>`
     + `<p class="cx-pair">${name(m.a)}<em>對</em>${name(m.b)}</p>${ask ? `<p class="ros-note cx-gone">${ask === 3 ? '兩隊都還沒有人進場' : `${name(ask === 1 ? m.a : m.b)}還沒有人進場`}</p>` : ''}<div class="cx-btns" data-pg="game">`

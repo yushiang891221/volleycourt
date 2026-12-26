@@ -21,3 +21,6 @@
 {n} 大砲 | {0} Outside | {0} アウトサイド
 {n} 中間手 | {0} Middle | {0} ミドル
 {n} 舉對 | {0} Opposite | {0} オポジット
+盃賽試看 | Cup preview | 大会プレビュー
+選場次 | Pick a match | 試合を選ぶ
+主辦判定 | Organizer ruling | 主催者の判定

@@ -34,7 +34,9 @@ function myBench(c) { const me = c?.me; if (!me || !c.bracket?.rounds) return fa
 let cups = [], cur = null, view = 'list', roster = null, armed = '', skew = 0, dlg = null, tab = null, openTimer = 0, edgeTimer = 0, busy = false, msg = '';
 let pick = null;   // 12-22 球隊報名勾人：{ team 球隊名, slot, members: [{ u, name, lv, role, pick, other }], sel: [帳號…照勾的順序] }
 
+let trying = null;   // 測試站「盃賽試看」（js/cup-demo.js）：{ api, watch }，全部用假資料，不讀寫資料庫、不存本機
 async function api(op, id, arg) {
+  if (trying) return trying.api(op, id, arg);
   if (globalThis.__vbCupApi) return globalThis.__vbCupApi(op, id, arg);   // 開發預覽用的假資料
   const { authMode, getAccountService } = await import('./auth.js');
   if (authMode() !== 'account') return null;
@@ -603,7 +605,7 @@ html body dialog#cup-panel:is([data-view="cup"], [data-view="list"], [data-view=
 
 function runner(c) {
   const ok = !!c && (tester || c.host === 'lead' || c.host === 'co');
-  if (ok && c.id) try { const s = JSON.parse(sessionStorage.getItem('vb.cup.run') || '[]').filter((x) => x !== c.id); s.push(c.id); sessionStorage.setItem('vb.cup.run', JSON.stringify(s.slice(-20))); } catch {}
+  if (ok && c.id && !trying) try { const s = JSON.parse(sessionStorage.getItem('vb.cup.run') || '[]').filter((x) => x !== c.id); s.push(c.id); sessionStorage.setItem('vb.cup.run', JSON.stringify(s.slice(-20))); } catch {}
   return ok;
 }
 let late = false;   // 12-25 資料庫有 089：報到截止後還沒抽籤也能報到、主辦能延長報到
@@ -854,6 +856,7 @@ async function liveGo() {
 }
 function watchRoom(id, room) {
   if (going || !(id > 0) || !/^[A-Za-z0-9]{3,64}$/.test(room || '')) return;
+  if (trying) { trying.watch(id, room); return; }
   going = true;
   const me = 'wch' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
   const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: '6v6', ranked: '1', watch: '1', cup: String(id | 0), me });
@@ -1193,7 +1196,7 @@ function take(v) {   // 一場的最新資料也更新到清單（紅點、隊�
   skew = Date.parse(v.now) - Date.now() || skew;
   const { teams, bracket, ...card } = v;
   cups = cups.some((x) => x.id === v.id) ? cups.map((x) => (x.id === v.id ? { ...x, ...card } : x)) : cups.concat(card);
-  try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), skew, list: cups })); } catch {}
+  if (!trying) try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), skew, list: cups })); } catch {}
   drawTab();
 }
 
@@ -1206,9 +1209,9 @@ function cupRun(id, op, x = {}) {
 const SURE = ['delay', 'draw1', 'draw0', 'start', 'stop', 'now', 'redo', 'win', 'tout', 'putout', 'drop'], RUN = [...SURE, 'hold', 'resume', 'notice', 'plansave', 'put'];
 async function runAct(op, el) {
   const c = cur; if (!c || busy) return;
-  const key = op + (el.dataset.g != null ? ` data-g="${el.dataset.g}"` : '') + (el.dataset.t != null ? ` data-t="${el.dataset.t}"` : '');
+  const key = op + (el.dataset.at != null ? ` data-at="${el.dataset.at}"` : '') + (el.dataset.t != null ? ` data-t="${el.dataset.t}"` : '');
   if (SURE.includes(op) && armed !== key) { armed = key; drawDlg(); setTimeout(() => { if (armed === key) { armed = ''; drawDlg(); } }, 4000); return; }
-  const val = (n) => dlg.querySelector(`.cup-side [name="${n}"]`)?.value ?? '', [r, i] = (el.dataset.g || '').split(':').map(Number), T = Number(el.dataset.t);
+  const val = (n) => dlg.querySelector(`.cup-side [name="${n}"]`)?.value ?? '', [r, i] = (el.dataset.at || '').split(':').map(Number), T = Number(el.dataset.t);
   armed = ''; busy = true; msg = '';
   try {
     let v = null, say = '';
@@ -1310,14 +1313,14 @@ function draw() {
 const CACHE = 'vb.cups', CACHE_MS = 3 * 60e3;
 export async function load(force = false) {
   if (!CUP_OPEN) { draw(); return; }   // 正式站還沒開放：不讀
-  if (!force) {   // 3 分鐘內讀過就用本機存的（回大廳、換頁不重讀）
+  if (!force && !trying) {   // 3 分鐘內讀過就用本機存的（回大廳、換頁不重讀）
     try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.at < CACHE_MS && Array.isArray(c.list)) { cups = c.list; skew = c.skew || 0; draw(); return; } } catch {}
   }
   try {
     const list = await api('list');
     if (!Array.isArray(list)) return;
     cups = list; const s = list[0] && Date.parse(list[0].now); if (s) skew = s - Date.now();
-    try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), skew, list })); } catch {}
+    if (!trying) try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), skew, list })); } catch {}
   } catch (e) { if (e?.notReady) cups = []; }
   draw();
 }
@@ -1353,5 +1356,14 @@ addEventListener('vb-cup', (e) => {
   if (!dlg?.open) return;   // 「有更新」（抽籤、一場打完）：視窗沒開就不讀，開的時候再讀
   setTimeout(() => { if (view === 'cup' && cur?.id === id) loadCur(); else if (view === 'list') load(true); }, Math.random() * 8000);   // 錯開：幾十個人不要同一秒一起讀
 });
-window.VBCup = { load, open: openCup };
+// 測試站「盃賽試看」開始／結束：換資料來源、忘掉前一份的狀態（真的比賽回來會重新讀）
+async function tryCup(t) {
+  leaveWait(false); trying = t; cur = null; cups = []; roster = pick = null; view = 'list'; msg = armed = side = game = mainTab = ''; testerAsked = going = false; gotMe({});
+  for (const x of [lives, askRoom, askGame, askPop, asked]) x.clear();
+  await load(true);
+}
+
+window.VBCup = { load, open: openCup, tryCup, pickSeat };
+// 只有測試站（本機要自己打開）：大廳多一顆「盃賽試看」
+if (location.hostname === 'private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('vb.cup.try') === '1')) import('./cup-demo.js').catch(() => {});
 drawTab(); load();

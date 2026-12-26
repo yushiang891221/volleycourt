@@ -3669,4 +3669,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "{n} 舉球":"{0} Set",
 "{n} 大砲":"{0} Outside",
 "{n} 中間手":"{0} Middle",
-"{n} 舉對":"{0} Opposite"});
+"{n} 舉對":"{0} Opposite",
+"盃賽試看":"Cup preview",
+"選場次":"Pick a match",
+"主辦判定":"Organizer ruling"});
