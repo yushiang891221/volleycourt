@@ -21,6 +21,15 @@ for (const ts of [1, 0.85]) for (const off of [0, 0.011, 0.023]) {
 { const F = [], T = []; for (let i = 0; i < 40; i++) { const t = i / 30; T.push({ t, x: 0, y: 6 - 4.9 * t * t + 3, z: 0, held: false, cut: false }); F.push({ t, p: [['a', 0, 0.5, 0, 0, t > 0.4 ? 11 : 0]] }); }
   const ctx = vm.createContext({ VB: { ts: 1 }, THREE: { Vector3: V3 }, clamp, BALL_R, Math, Map, Set, Object }); vm.runInContext(cut(rp, 'rpDives') + '\n' + cut(rp, 'rpFrameIdx') + '\nthis.f = rpDives;', ctx); assert.equal(ctx.f({ tracks: new Map([[1, T]]) }, F).dives[0].h, null); }
 
+// 撲空、球自己落地（體育館反彈 62%、沙灘不彈）：不能算成救到；貼地真的救起來的要留著
+for (const [k, want] of [[0.62, false], [0, false], [1.4, true]]) for (const off of [0, 0.006, 0.011, 0.017, 0.023, 0.03]) {
+  const F = [], T = [], th = 1.4 + off, vy = -6; for (let i = 0; i < 75; i++) { const t = i / 30, u = t - th, y = u < 0 ? BALL_R + vy * u - 4.9 * u * u : Math.max(BALL_R, BALL_R - vy * k * u - 4.9 * u * u); T.push({ t, x: 2, y, z: 1 + u * 2, held: false, cut: false }); F.push({ t, p: [['a', 2, 1.9, 0, 0, t > 1.1 && t < 1.9 ? 10 : 0]] }); }
+  const ctx = vm.createContext({ VB: { ts: 1 }, THREE: { Vector3: V3 }, clamp, BALL_R, Math, Map, Set, Object }); vm.runInContext(cut(rp, 'rpDives') + '\n' + cut(rp, 'rpFrameIdx') + '\nthis.f = rpDives;', ctx);
+  assert.equal(!!ctx.f({ tracks: new Map([[1, T]]) }, F).dives[0].h, want, `反彈 ${k}：${want ? '救起來的要算' : '落地不能算救到'}`);
+}
+{ const RP = { t: 2.35 }, at = new Function('RP', rp.match(/^const rpDiveAt = .*$/m)[0] + '\nreturn rpDiveAt;')(RP), A = { dives: [{ id: 'a', t0: 1, t1: 2.2 }, { id: 'a', t0: 2.3, t1: 3.5 }] }; assert.equal(at(A, 'a').t0, 2.3, '起來馬上又撲：要拿第二次'); }
+assert.match(net, /dt = Math\.max\(0\.001, Math\.min\(0\.1, \(now - \(av\._t \|\| now - 16\)\) \/ 1000\) \* rpDiveK\(av\)\)/, '精華停住（速度 0）時 avDrive 不能除以 0，不然人整場看不到');
+
 // 2. 兩種回放都要先算碰球點；撲救用錄影的時間、慢動作跟著慢
 assert.equal((rp.match(/rpLand\(rpDives\(/g) || []).length, 2, '精華和整場回放都要用 rpDives');
 assert.match(cut(rp, 'updateReplay'), /RP\.t - dvR\.t0/, '撲救照錄影的時間走');

@@ -48,5 +48,7 @@ if (!old) {
   assert.equal(go(NETS['網路好'], 4, 6, 0.3, true, true).dvN, undefined, '裁判那台不能改位置（判定照舊）');
   const p = { id: 'o', x: 0, z: 0, yaw: 0, buf: [], av: {}, pose: 0 }; assert.equal(ctx.netDiveAt({ ...p, buf: [{ t: 0, x: 0, z: 0 }] }, { x: 0, z: 0 }, F, 10), null, '沒在撲的人照舊');
   assert.match(fs.readFileSync(path.join(root, 'tools/build-headless.cjs'), 'utf8'), /netDiveD netDiveAt/, '伺服器不用這一段');
+  // 12-27：p2.dv 是他用什麼裝置（文字），撲救不能拿去用——以前重連剛好有人在撲，畫面整個停住，裝置圖示也會不見
+  { const q = { id: 'o', x: 0, z: 0, yaw: 0, buf: [], av: {}, dv: 'pc' }; for (let i = 0; i < 12; i++) { const d = { x: i * 0.2, z: 0, yaw: 0, y: 0, p: i > 3 ? 10 : 0, t: i * 0.066, ts: i * 66 }; if (ctx.netPeerSnapshot(q, d, i * 66 + (i % 3) * 9)) q.pose = d.p; if (q.last) ctx.netPeerPlayback(q, F, i * 66 + 20); } assert.equal(q.dv, 'pc', '裝置不能被撲救蓋掉'); assert(!/p2\.dv\b/.test(src.slice(a, b)), '撲救路線用 p2.dvR'); }
   console.log('PASS 連線看別人撲救：人跟球同一個時間');
 }

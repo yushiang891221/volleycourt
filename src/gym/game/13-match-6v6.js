@@ -1289,7 +1289,7 @@ const TUT_COACH = {
   //   球還在飛、或落地後滾過去才撞倒的就被當成沒倒 → 不換位置、下一球照常舉 → 改成瓶子一倒就排換位置（wait 毫秒後，讓人看到倒下），下一球等新位置出來再加跑位時間
   chRepick(now, wait) {
     const ch = this.drill.ch; ch.miss = 0; ch.repickAt = now + wait; ch.readyAt = ch.repickAt + this.CH_MOVE_GAP;
-    this.next = Math.max(this.next, ch.readyAt);
+    this.next = Math.max(this.next, ch.readyAt); if (this.thrower) this.thrower.t0 = 0;   // 已經開始舉的動作也收回來，等跑位時間過了再舉
   },
   // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
   //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分

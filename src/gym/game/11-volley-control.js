@@ -531,7 +531,7 @@ async function vbWarmMatch(ids) {
       await av.realSoon; if (av.real) await av.real.ready;
       await vbWarmShown(); delete av.g.userData.warm; if (WARM.pool.get(id) === W) { av.g.position.y = 0; WARM.g.add(av.g); }   // 在地板下 50 公尺真的畫幾格（模型才會送進顯示卡），再藏起來
       await shoot(code);
-    } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
+    } catch (e) { W.bad = true; console.warn('[預先準備] 電腦球員', id, e); }
   }
 }
 // 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人 是不是加載太慢了」：跟電腦打、體驗場沒有選位畫面，載入畫面一收就開打，人那時才開始做
@@ -540,7 +540,7 @@ async function vbWarmGate(ids, ms = 12000, tell) {
   if (!REAL_ON || VM.on) return;
   for (const [id, team] of ids) preloadHeadsFor(decodeLook(aiLook(id)), teamKit(team));
   vbWarmMatch(ids);
-  const ok = (id) => { const W = WARM.pool.get(id); return !!(W && W.av && W.av.real && W.av.real.root.visible && !W.av.g.userData.warm); }, me = () => !tpActive() || !!(TP.av && TP.av.real && TP.av.real.root.visible) /* 自己也要看得到 */, t0 = performance.now(), all = ids.length + 1;
+  const ok = (id) => { const W = WARM.pool.get(id); return !!(W && (W.bad /* 下載失敗：不用等他，開賽再做 */ || W.av && W.av.real && W.av.real.root.visible && !W.av.g.userData.warm)); }, me = () => !tpActive() || !!(TP.av && TP.av.real && TP.av.real.root.visible) /* 自己也要看得到 */, t0 = performance.now(), all = ids.length + 1;
   for (let n = -1; ;) { const k = ids.filter(([id]) => ok(id)).length + (me() ? 1 : 0); if (k !== n) { n = k; tell?.(k / all); } if (k >= all || performance.now() - t0 > ms) return; window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 50)); }
 }
 //   12-14：認「外觀＋隊伍」不認座位——積分賽選位可以換位子，電腦照空位順序遞補，座位代號會變

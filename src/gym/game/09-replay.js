@@ -111,7 +111,7 @@ function rpDives(A, F) {
   }
   A.dives = runs;
   for (const R of runs) {
-    let B = null;
+    let B = null; const land = [], C = [];
     for (const T of A.tracks.values()) for (let i = 1; i + 2 < T.length; i++) {
       const a = T[i - 1], b = T[i], c = T[i + 1], d = T[i + 2]; if (b.t < R.t0 - 0.05) continue; if (b.t > R.t0 + 0.7) break;
       if (a.held || b.held || c.held || d.held || b.cut || c.cut || d.cut || b.y > 1.6) continue;
@@ -120,10 +120,12 @@ function rpDives(A, F) {
       const dv = [w[0] - v[0], w[1] - v[1] + g * h, w[2] - v[2]], k = Math.hypot(...dv); if (k < 3 || dv[1] < 1.5) continue;
       const e = [b.x - (c.x - w[0] * h), b.y - (c.y - w[1] * h - (g * h * h) / 2), b.z - (c.z - w[2] * h)], u = clamp((e[0] * (w[0] - v[0]) + e[1] * (w[1] - v[1]) + e[2] * (w[2] - v[2])) / Math.max(1e-6, (w[0] - v[0]) ** 2 + (w[1] - v[1]) ** 2 + (w[2] - v[2]) ** 2), 0, h), o = h - u;   // 進來的路和出去的路最靠近的那一刻
       const x = (b.x + v[0] * u + c.x - w[0] * o) / 2, y = Math.max(BALL_R, (b.y + v[1] * u - (g * u * u) / 2 + c.y - w[1] * o - (g * o * o) / 2) / 2), z = (b.z + v[2] * u + c.z - w[2] * o) / 2, t = b.t + u;
+      if (y < BALL_R + 0.06 && w[1] + g * o <= 0.75 * (g * u - v[1])) { land.push({ t, k }); continue; }   // 在地板高度、彈得比落下慢很多＝沒救到、自己落地（地板反彈 62%、沙灘不彈），不能演成救到
       const f = F[rpFrameIdx(F, t)], p = f && f.p.find((q) => q[0] === R.id); if (!p) continue;
       const far = Math.hypot(p[1] - x, p[2] - z); if (far > 2.4 || y > 1.4 || f.p.some((q) => q[0] !== R.id && Math.hypot(q[1] - x, q[2] - z) < far - 0.5)) continue;   // 別人比他近很多＝不是他碰的
-      if (!B || k > B.k + 2) B = { T, k, t, x, y, z, v, far };
+      C.push({ T, k, t, x, y, z, v, far });
     }
+    for (const c of C) if (!land.some((l) => Math.abs(l.t - c.t) < 0.08 && l.k > c.k) /* 落地前後那一格算出來的殘影 */ && (!B || c.k > B.k + 2)) B = c;
     if (!B) continue;
     const { T, t, x, y, z, v } = B; R.h = { t, far: B.far, P: new THREE.Vector3(x, y, z), v: new THREE.Vector3(...v) };
     const i = T.findIndex((q) => q.t > t), n = [T[i - 1], T[i]].find((q) => q && Math.abs(q.t - t) < 0.003);
@@ -132,8 +134,8 @@ function rpDives(A, F) {
   return A;
 }
 function rpFrameIdx(F, t) { let lo = 0, hi = F.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m].t <= t) lo = m; else hi = m; } return F[hi] && F[hi].t <= t ? hi : lo; }
-// 這個人現在的撲救（撲完起身那 0.6 秒也算）
-const rpDiveAt = (A, id) => A.dives && A.dives.find((d) => d.id === id && RP.t >= d.t0 - 1e-6 && RP.t < d.t1 + 0.6);
+// 這個人現在的撲救（撲完起身那 0.6 秒也算；起來馬上又撲＝拿最近開始的那一次）
+const rpDiveAt = (A, id) => A.dives && A.dives.filter((d) => d.id === id && RP.t >= d.t0 - 1e-6 && RP.t < d.t1 + 0.6).pop();
 function rpLand(A) {
   const g = 9.8 * VB.ts * VB.ts, still = 0.5 * VB.ts, R = BALL_R, sand = !!BALL_OPEN.sand, B = [];
   for (const [id, T] of A.tracks) {

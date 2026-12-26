@@ -1437,7 +1437,7 @@ export function createGameCore(S = {}) {
          最近 60 筆都晚到＝對方時鐘比較慢或換了路線，把基準往後移（以前打越久積越多，落後越多） */
       const L = p2.netLate || (p2.netLate = []); let mv = late < 0 ? late : 0; L.push(late);
       if (!mv && L.length >= 60) { const lo = Math.min(...L); if (lo > 4) mv = lo; else L.length = 0; }
-      if (mv) { late -= mv; p2.netOffset += mv; for (const q of buf) q.t += mv; if (p2.netTime != null) p2.netTime += mv; if (p2.jump && p2.jump.from != null) p2.jump.from += mv; if (p2.dv) p2.dv.t0 += mv; if (p2.netNeed) p2.netNeed = p2.netNeed.map((v) => Math.max(0, v - mv)); if (mv > 0) L.length = 0; else for (let i = 0; i < L.length; i++) L[i] -= mv; }
+      if (mv) { late -= mv; p2.netOffset += mv; for (const q of buf) q.t += mv; if (p2.netTime != null) p2.netTime += mv; if (p2.jump && p2.jump.from != null) p2.jump.from += mv; if (p2.dvR) p2.dvR.t0 += mv; if (p2.netNeed) p2.netNeed = p2.netNeed.map((v) => Math.max(0, v - mv)); if (mv > 0) L.length = 0; else for (let i = 0; i < L.length; i++) L[i] -= mv; }
     }
     const t = Math.max((buf[buf.length - 1]?.t ?? -Infinity) + 0.001, stamp == null ? now : stamp + p2.netOffset);
     if (stamp != null) p2.netStamp = stamp;
@@ -1919,7 +1919,7 @@ export function createGameCore(S = {}) {
     if (p2.rk && p2.racketK !== p2.rk) { if (p2.racket) av.hands[0].remove(p2.racket); p2.racket = makeRacket(p2.rk); av.hands[0].add(p2.racket); p2.racketK = p2.rk; }
     else if (!p2.rk && p2.racket) { av.hands[0].remove(p2.racket); p2.racket = null; p2.racketK = null; }
     // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
-    if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = p2.dv ? Math.min(0.2, p2.dv.ph) : 0; } p2.poseT = (p2.poseT || 0) + dt;
+    if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = p2.dvR ? Math.min(0.2, p2.dvR.ph) : 0; } p2.poseT = (p2.poseT || 0) + dt;
     av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, p2.keyPose || (peerBlkReady(p2, x, z, y) ? AVP.blockReady : p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
     av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
@@ -3906,7 +3906,7 @@ export function createGameCore(S = {}) {
     //   球還在飛、或落地後滾過去才撞倒的就被當成沒倒 → 不換位置、下一球照常舉 → 改成瓶子一倒就排換位置（wait 毫秒後，讓人看到倒下），下一球等新位置出來再加跑位時間
     chRepick(now, wait) {
       const ch = this.drill.ch; ch.miss = 0; ch.repickAt = now + wait; ch.readyAt = ch.repickAt + this.CH_MOVE_GAP;
-      this.next = Math.max(this.next, ch.readyAt);
+      this.next = Math.max(this.next, ch.readyAt); if (this.thrower) this.thrower.t0 = 0;   // 已經開始舉的動作也收回來，等跑位時間過了再舉
     },
     // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
     //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分

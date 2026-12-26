@@ -13491,7 +13491,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (av.left && (P.hd || P.ges)) P = avMirror(P);
   { const n0 = performance.now(), g0 = P.stg || 0; if (g0) av._stgT = n0; av._stgOn = n0 - (av._stgT || -1e9) < 900; av._stg = av._stgOn ? (av._stg || 0) + (g0 - (av._stg || 0)) * 0.2 : 0; }   // 接球斜平台的前後腳（avRecvPose → avatar-real.js footStep）；放開後 0.9 秒內把腳收回來
   av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
-  const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)) * rpDiveK(av); av._t = now;
+  const now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - (av._t || now - 16)) / 1000) * rpDiveK(av)); av._t = now;   /* 精華開頭速度是 0：不能變 0，下面會拿來除（0÷0 之後這個人整場都看不到） */
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = av.fall, fT = F ? clamp(F.a, 0, 1) : 0;
   if (F && !av._fOn) av._ft = 0; av._fOn = !!F;
@@ -14493,7 +14493,7 @@ function netPeerSnapshot(p2, d, now) {
        最近 60 筆都晚到＝對方時鐘比較慢或換了路線，把基準往後移（以前打越久積越多，落後越多） */
     const L = p2.netLate || (p2.netLate = []); let mv = late < 0 ? late : 0; L.push(late);
     if (!mv && L.length >= 60) { const lo = Math.min(...L); if (lo > 4) mv = lo; else L.length = 0; }
-    if (mv) { late -= mv; p2.netOffset += mv; for (const q of buf) q.t += mv; if (p2.netTime != null) p2.netTime += mv; if (p2.jump && p2.jump.from != null) p2.jump.from += mv; if (p2.dv) p2.dv.t0 += mv; if (p2.netNeed) p2.netNeed = p2.netNeed.map((v) => Math.max(0, v - mv)); if (mv > 0) L.length = 0; else for (let i = 0; i < L.length; i++) L[i] -= mv; }
+    if (mv) { late -= mv; p2.netOffset += mv; for (const q of buf) q.t += mv; if (p2.netTime != null) p2.netTime += mv; if (p2.jump && p2.jump.from != null) p2.jump.from += mv; if (p2.dvR) p2.dvR.t0 += mv; if (p2.netNeed) p2.netNeed = p2.netNeed.map((v) => Math.max(0, v - mv)); if (mv > 0) L.length = 0; else for (let i = 0; i < L.length; i++) L[i] -= mv; }
   }
   const t = Math.max((buf[buf.length - 1]?.t ?? -Infinity) + 0.001, stamp == null ? now : stamp + p2.netOffset);
   if (stamp != null) p2.netStamp = stamp;
@@ -14570,8 +14570,8 @@ function netDiveD(t, fish) {   // 撲出去 t 秒總共走多遠（以撲的速�
   return d;
 }
 function netDiveAt(p2, S, dt, now) {   // 回傳 [x, z]，沒在撲＝null
-  const on = p2.pose >= 10 && p2.pose <= 12 && !VM.host && !p2.jump, L = p2.buf[p2.buf.length - 1]; let D = p2.dv;
-  if (!on) { if (D) { p2.dv = null; p2.av._dvN = null; p2.netEx = p2.x - S.x; p2.netEz = p2.z - S.z; } return null; }   // 站起來了：從畫面上的位置接著走
+  const on = p2.pose >= 10 && p2.pose <= 12 && !VM.host && !p2.jump, L = p2.buf[p2.buf.length - 1]; let D = p2.dvR;   // dvR＝撲救路線（dv 已經是「他用什麼裝置」，別用同一個名字）
+  if (!on) { if (D) { p2.dvR = null; p2.av._dvN = null; p2.netEx = p2.x - S.x; p2.netEz = p2.z - S.z; } return null; }   // 站起來了：從畫面上的位置接著走
   const fish = p2.pose === 10, ago = (now - L.t) / 1000 + netLat(p2.id);
   if (!D) {
     if (ago > 0.6 || p2.seen == null) return null;
@@ -14579,7 +14579,7 @@ function netDiveAt(p2, S, dt, now) {   // 回傳 [x, z]，沒在撲＝null
     const pr = b && b.m && !b.rest ? vbPredict(b.m.position, b.v, 0.3, b) : null, dx = pr ? pr.x - L.x : 0, dz = pr ? pr.z - L.z : 0, d = Math.hypot(dx, dz);
     if (!fish) { const k = p2.pose === 11 ? -1 : 1; [vx, vz] = [vz * k, -vx * k]; }
     if (pr && d > 0.05 && d < 5 && (dx * vx + dz * vz) / d > (fish ? 0.8 : 0)) { sp = clamp(d / 0.4, 3.5, 7.5); vx = dx / d; vz = dz / d; }   // 跟 vbDive 一樣：往球的落點撲
-    D = p2.dv = { t0: L.t, x0: L.x, z0: L.z, vx: vx * sp, vz: vz * sp, ph: DV_LAG + ago, ex: 0, ez: 0, left: clamp(0.34 - DV_LAG - ago, 0.1, 0.28) };
+    D = p2.dvR = { t0: L.t, x0: L.x, z0: L.z, vx: vx * sp, vz: vz * sp, ph: DV_LAG + ago, ex: 0, ez: 0, left: clamp(0.34 - DV_LAG - ago, 0.1, 0.28) };
   } else D.ph += dt;
   const at = DV_LAG + (L.t - D.t0) / 1000, goal = Math.min(at + ago, at + 0.4); D.ph += (goal - D.ph) * Math.min(1, dt * 8);
   if (L.t !== D.rt) {   // 新的一筆：照實際走的重算速度，跟畫面的差距記下來慢慢補
@@ -14609,7 +14609,7 @@ function netPeerPlayback(p2, dt, now) {
   yaw = p2.yaw + Math.atan2(Math.sin(yaw - p2.yaw), Math.cos(yaw - p2.yaw)) * (k === 1 ? 1 : 1 - Math.exp(-dt * 18));
   p2.seen = true;
   let y = p2.netLanded ? 0 : p2.last.y;
-  { const D = p2.pose >= 10 || p2.dv ? netDiveAt(p2, S, dt, now) : null; if (D) { x = D[0]; z = D[1]; } }
+  { const D = p2.pose >= 10 || p2.dvR ? netDiveAt(p2, S, dt, now) : null; if (D) { x = D[0]; z = D[1]; } }
   const j = p2.jump;
   if (j) {
     j.age = Math.min(j.age + dt, 0.5);   /* 沒收到新位置最多往前推 0.5 秒 */
@@ -15123,7 +15123,7 @@ function netPeerTick(p2, dt, now, k) {
   if (p2.rk && p2.racketK !== p2.rk) { if (p2.racket) av.hands[0].remove(p2.racket); p2.racket = makeRacket(p2.rk); av.hands[0].add(p2.racket); p2.racketK = p2.rk; }
   else if (!p2.rk && p2.racket) { av.hands[0].remove(p2.racket); p2.racket = null; p2.racketK = null; }
   // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
-  if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = p2.dv ? Math.min(0.2, p2.dv.ph) : 0; } p2.poseT = (p2.poseT || 0) + dt;
+  if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = p2.dvR ? Math.min(0.2, p2.dvR.ph) : 0; } p2.poseT = (p2.poseT || 0) + dt;
   av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
   avDrive(av, p2.keyPose || (peerBlkReady(p2, x, z, y) ? AVP.blockReady : p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avSetPose(p2.pose, p2.poseT / 0.45, p2.rt)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
   av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
@@ -19714,7 +19714,7 @@ function rpDives(A, F) {
   }
   A.dives = runs;
   for (const R of runs) {
-    let B = null;
+    let B = null; const land = [], C = [];
     for (const T of A.tracks.values()) for (let i = 1; i + 2 < T.length; i++) {
       const a = T[i - 1], b = T[i], c = T[i + 1], d = T[i + 2]; if (b.t < R.t0 - 0.05) continue; if (b.t > R.t0 + 0.7) break;
       if (a.held || b.held || c.held || d.held || b.cut || c.cut || d.cut || b.y > 1.6) continue;
@@ -19723,10 +19723,12 @@ function rpDives(A, F) {
       const dv = [w[0] - v[0], w[1] - v[1] + g * h, w[2] - v[2]], k = Math.hypot(...dv); if (k < 3 || dv[1] < 1.5) continue;
       const e = [b.x - (c.x - w[0] * h), b.y - (c.y - w[1] * h - (g * h * h) / 2), b.z - (c.z - w[2] * h)], u = clamp((e[0] * (w[0] - v[0]) + e[1] * (w[1] - v[1]) + e[2] * (w[2] - v[2])) / Math.max(1e-6, (w[0] - v[0]) ** 2 + (w[1] - v[1]) ** 2 + (w[2] - v[2]) ** 2), 0, h), o = h - u;   // 進來的路和出去的路最靠近的那一刻
       const x = (b.x + v[0] * u + c.x - w[0] * o) / 2, y = Math.max(BALL_R, (b.y + v[1] * u - (g * u * u) / 2 + c.y - w[1] * o - (g * o * o) / 2) / 2), z = (b.z + v[2] * u + c.z - w[2] * o) / 2, t = b.t + u;
+      if (y < BALL_R + 0.06 && w[1] + g * o <= 0.75 * (g * u - v[1])) { land.push({ t, k }); continue; }   // 在地板高度、彈得比落下慢很多＝沒救到、自己落地（地板反彈 62%、沙灘不彈），不能演成救到
       const f = F[rpFrameIdx(F, t)], p = f && f.p.find((q) => q[0] === R.id); if (!p) continue;
       const far = Math.hypot(p[1] - x, p[2] - z); if (far > 2.4 || y > 1.4 || f.p.some((q) => q[0] !== R.id && Math.hypot(q[1] - x, q[2] - z) < far - 0.5)) continue;   // 別人比他近很多＝不是他碰的
-      if (!B || k > B.k + 2) B = { T, k, t, x, y, z, v, far };
+      C.push({ T, k, t, x, y, z, v, far });
     }
+    for (const c of C) if (!land.some((l) => Math.abs(l.t - c.t) < 0.08 && l.k > c.k) /* 落地前後那一格算出來的殘影 */ && (!B || c.k > B.k + 2)) B = c;
     if (!B) continue;
     const { T, t, x, y, z, v } = B; R.h = { t, far: B.far, P: new THREE.Vector3(x, y, z), v: new THREE.Vector3(...v) };
     const i = T.findIndex((q) => q.t > t), n = [T[i - 1], T[i]].find((q) => q && Math.abs(q.t - t) < 0.003);
@@ -19735,8 +19737,8 @@ function rpDives(A, F) {
   return A;
 }
 function rpFrameIdx(F, t) { let lo = 0, hi = F.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m].t <= t) lo = m; else hi = m; } return F[hi] && F[hi].t <= t ? hi : lo; }
-// 這個人現在的撲救（撲完起身那 0.6 秒也算）
-const rpDiveAt = (A, id) => A.dives && A.dives.find((d) => d.id === id && RP.t >= d.t0 - 1e-6 && RP.t < d.t1 + 0.6);
+// 這個人現在的撲救（撲完起身那 0.6 秒也算；起來馬上又撲＝拿最近開始的那一次）
+const rpDiveAt = (A, id) => A.dives && A.dives.filter((d) => d.id === id && RP.t >= d.t0 - 1e-6 && RP.t < d.t1 + 0.6).pop();
 function rpLand(A) {
   const g = 9.8 * VB.ts * VB.ts, still = 0.5 * VB.ts, R = BALL_R, sand = !!BALL_OPEN.sand, B = [];
   for (const [id, T] of A.tracks) {
@@ -22565,7 +22567,7 @@ async function vbWarmMatch(ids) {
       await av.realSoon; if (av.real) await av.real.ready;
       await vbWarmShown(); delete av.g.userData.warm; if (WARM.pool.get(id) === W) { av.g.position.y = 0; WARM.g.add(av.g); }   // 在地板下 50 公尺真的畫幾格（模型才會送進顯示卡），再藏起來
       await shoot(code);
-    } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
+    } catch (e) { W.bad = true; console.warn('[預先準備] 電腦球員', id, e); }
   }
 }
 // 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人 是不是加載太慢了」：跟電腦打、體驗場沒有選位畫面，載入畫面一收就開打，人那時才開始做
@@ -22574,7 +22576,7 @@ async function vbWarmGate(ids, ms = 12000, tell) {
   if (!REAL_ON || VM.on) return;
   for (const [id, team] of ids) preloadHeadsFor(decodeLook(aiLook(id)), teamKit(team));
   vbWarmMatch(ids);
-  const ok = (id) => { const W = WARM.pool.get(id); return !!(W && W.av && W.av.real && W.av.real.root.visible && !W.av.g.userData.warm); }, me = () => !tpActive() || !!(TP.av && TP.av.real && TP.av.real.root.visible) /* 自己也要看得到 */, t0 = performance.now(), all = ids.length + 1;
+  const ok = (id) => { const W = WARM.pool.get(id); return !!(W && (W.bad /* 下載失敗：不用等他，開賽再做 */ || W.av && W.av.real && W.av.real.root.visible && !W.av.g.userData.warm)); }, me = () => !tpActive() || !!(TP.av && TP.av.real && TP.av.real.root.visible) /* 自己也要看得到 */, t0 = performance.now(), all = ids.length + 1;
   for (let n = -1; ;) { const k = ids.filter(([id]) => ok(id)).length + (me() ? 1 : 0); if (k !== n) { n = k; tell?.(k / all); } if (k >= all || performance.now() - t0 > ms) return; window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 50)); }
 }
 //   12-14：認「外觀＋隊伍」不認座位——積分賽選位可以換位子，電腦照空位順序遞補，座位代號會變
@@ -28718,7 +28720,7 @@ const TUT_COACH = {
   //   球還在飛、或落地後滾過去才撞倒的就被當成沒倒 → 不換位置、下一球照常舉 → 改成瓶子一倒就排換位置（wait 毫秒後，讓人看到倒下），下一球等新位置出來再加跑位時間
   chRepick(now, wait) {
     const ch = this.drill.ch; ch.miss = 0; ch.repickAt = now + wait; ch.readyAt = ch.repickAt + this.CH_MOVE_GAP;
-    this.next = Math.max(this.next, ch.readyAt);
+    this.next = Math.max(this.next, ch.readyAt); if (this.thrower) this.thrower.t0 = 0;   // 已經開始舉的動作也收回來，等跑位時間過了再舉
   },
   // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
   //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分
