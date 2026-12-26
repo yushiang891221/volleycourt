@@ -40,6 +40,17 @@ const HOOKS = [
   ['06-interact.js', " && !(typeof pfGate === 'function' && pfGate(location.hostname, location.search, true, null) != null)", ''],   // 12-26 有新手感的手機球不再放大（鏡頭會推近）
   ['07-z-bonk.js', `((typeof okCam === 'function' && okCam()) || (${GUARD}))`, "typeof okCam === 'function' && okCam()"],
 ];
+// 12-26 使用者「後續新手機玩家都給它們用新的」：第一次打開的手機直接新版、不問；以前開過的照舊先試再問
+{
+  const st = fs.readFileSync(path.join(__dirname, '../js/settings.js'), 'utf8'), a = st.indexOf('  const oldHere='), z = st.indexOf('\n', st.indexOf("if(values.feel===null && feelGate())")); assert(a > 0 && z > a);
+  const open = (have, { feel = null, gate = true, search = '' } = {}) => { const S = { ...have }; Object.defineProperty(S, 'setItem', { value: (k, v) => { S[k] = String(v); }, enumerable: false }); const values = { feel };
+    new Function('values', 'feelGate', 'read', 'localStorage', 'location', st.slice(a, z))(values, () => gate, (k) => S[k] ?? null, S, { search }); return [values.feel, S]; };
+  let [v, S] = open({ 'vb.lang': 'zh', 'vb.eid': 'x' }); assert.equal(v, true, '全新的手機直接用新版'); S['vb.unmute'] = '1'; assert.equal(open(S)[0], true, '新玩家第二次來還是新版'); assert.equal(open(S, { feel: false })[0], false, '自己換回舊版就是舊版');
+  for (const k of ['vb.unmute', 'vb.settings', 'vb.mp.name', 'vb.account.owner', 'vb.tutorial', 'sb-abc-auth-token']) assert.equal(open({ [k]: '1' })[0], null, `以前開過（${k}）：照舊先試再問`);
+  assert.equal(open({ 'vb.trial.done': '1' })[0], null); assert.equal(open({ 'vb.trial.done': '1' }, { search: '?played=1' })[0], true, 'iPhone 體驗完加到主畫面，那份也算新的');
+  [v, S] = open({}, { gate: false }); assert.equal(v, null, '還沒開放：不給'); assert.equal(S['vb.feelNew'], undefined, '還沒開放：也不先記');
+  pass('新手機玩家直接用新版、不問；以前開過的照舊先試再問');
+}
 const plain = { ...files }; delete plain[PF_FILE];
 for (const [f, a, b] of HOOKS) { assert.equal(plain[f].split(a).length, 2, `${f} 的掛點找不到或不只一個：${a.slice(0, 90)}`); plain[f] = plain[f].replace(a, () => b); }
 { const s = plain['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), j = s.indexOf('  // 噴漆（12-07）', i); assert(i > 0 && j > i); plain['17-touch.js'] = s.slice(0, i) + s.slice(j); }
