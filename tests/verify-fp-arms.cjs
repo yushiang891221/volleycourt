@@ -59,7 +59,7 @@ const ATK = new Function('return ' + ai.match(/const ATK = (\{[^}]+\})/)[1])(), 
 assert(jump > 0.8 && jump < 0.92 && ATK.hitY <= 3.25, 'AI 起跳高度約等於專項練習的箱子（0.85 m）');
 
 // 坐姿：骨盆往後倒、髖關節有中間骨頭、衣服貼合
-assert(/clothFit\(T\);[^\n]*swayNormals\(T, o\);[^\n]*\s*hipPrep\(T\); shoulderPrep\(T\); buildCuts\(T\);/.test(real) && /thighhalf_/.test(real) && /seatPelvis/.test(court), '坐姿貼合');
+assert(/clothFit\(T\);[^\n]*swayNormals\(T, o\);\s*hipPrep\(T\); shoulderPrep\(T\); buildCuts\(T\);/.test(real) && /thighhalf_/.test(real) && /seatPelvis/.test(court), '坐姿貼合');
 // 12-18 肩膀接縫（使用者「手的關節點會像紙片一樣 肩膀跟上手臂的接縫處」）：上臂中間骨頭、每個人物都接上自己轉一半
 assert(/upperarmhalf_/.test(real) && /halfShoulderLink\(R\.B\)/.test(real) && /slerp\(ua\.quaternion, 0\.5\)/.test(real), '肩膀接縫有中間骨頭');
 console.log('PASS 第一人稱的手、撞擊回饋、攔網高度、坐姿');

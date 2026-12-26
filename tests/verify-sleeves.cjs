@@ -38,9 +38,7 @@ for (const s of ['m', 'f']) {
   const A = gltf(`assets/models/real_${s}.glb`), C = gltf(`assets/models/real_${s}_cuts.glb`);
   assert.equal(A.joints, C.joints); for (const n of ['under', 'jerseyLong']) assert(C.nodes.some((x) => x.name === n && x.mesh != null), `${s} 少了 ${n}`);
 }
-{ const mv = read('js/cloth-move.js');   // 12-26 衣服會動搬到 js/cloth-move.js
-  assert(/swD - swN \* min\(0\.0, dot\(swD, swN\) \+ swR\)/.test(mv) && /swR = length\(swn\)/.test(mv) && real.includes('MOVE_GLSL'), '衣服晃動不能把布推進身體裡');
-  const up = +/const TOP = \{[^}]*\bup: ([\d.]+)/.exec(mv)[1]; assert(up <= 0.045, '上衣下擺掀超過 4.5 公分，衣服和褲子中間會露出空的'); }
+assert(/min\(0\.0, dot\(uSway, swN\)\)/.test(real) && !/transformed \+= uSway \* sway/.test(real), '下擺晃動不能把布推進身體裡');
 console.log('PASS 袖型畫面、下擺晃動');
 
 // 2026-12-02：球隊球衣的設計（花紋、字、字型）換新角色時漏畫 → 角色、第一人稱、設計器、縮圖都要用同一套

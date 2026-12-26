@@ -14,7 +14,7 @@ const CAM = {
   sleeve: { at: 'elbow', p: [-0.75, 0.1, 0.85], t: [0, 0.02, 0] }, elbow: { at: 'elbow', p: [-0.4, 0.05, 0.5], t: [0, 0, 0] }, wrist: { at: 'hand', p: [-0.3, 0.06, 0.38], t: [0, 0.02, 0] }, tape: { at: 'finger', p: [-0.27, 0.04, 0.22], t: [0, -0.02, 0] },
   knee: { p: [0.3, 0.45, 1.0], t: [0, 0.37, 0] }, sock: { p: [0.4, 0.28, 0.95], t: [0, 0.18, 0] }, ankle: { p: [0.35, 0.2, 0.8], t: [0, 0.12, 0] }, shoe: { p: [0.5, 0.28, 0.66], t: [0.01, 0.055, 0.04] },
 };
-const VER = 'v11|' + (typeof window === 'undefined' ? '' : window.PLAYONE_VER || '');   // 上新版就重拍（人物模型可能改了）
+const VER = 'v10|' + (typeof window === 'undefined' ? '' : window.PLAYONE_VER || '');   // 上新版就重拍（人物模型可能改了）
 const BG = '#2C3753', CACHE = new Map();
 // 要拍什麼 → { at, look（完整外觀）, eq, kit, bald }；L＝現在的樣子，其他用預設的
 export function spec(at, L, more = {}, eq = {}, kit = 'orange', bald = false) {
