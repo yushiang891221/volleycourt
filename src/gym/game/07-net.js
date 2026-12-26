@@ -174,7 +174,6 @@ function srvAskFirst(round) {
 //   → 收不到資料一律只是等（跟積分賽一樣），台北真的說「出錯」才接手
 // 積分賽（網址 ranked=1）：只有伺服器裁判的結果算數，絕對不能改由房主電腦接手——
 //   2026-11-20 使用者回報 5:5 突然判輸：網頁以為伺服器斷線就停掉、改在自己電腦開一場，伺服器那場其實還在打（人站著不動被電腦一直得分），打完照伺服器的結果扣分
-const cupPage = () => typeof location !== 'undefined' && /^\d+$/.test(new URLSearchParams(location.search).get('cup') || '');   // 這一頁是盃賽的比賽
 function netRanked() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ranked') === '1'; }
 // 收不到伺服器資料：不停、不接手，顯示「連線中斷」並一直請伺服器重送；資料回來就照常繼續
 function srvJudgeStalled(why) {
@@ -393,7 +392,7 @@ async function cfTransport(room, cid, base) {
     if (closed) { dropOld(); return; }
     if (tries >= 3) dropOld('heartbeat timeout');
     // 12-26 盃賽（選手、觀眾）不放棄，再試約 10 分鐘：斷線超過 22 秒的人以前停在比賽畫面，主辦判定了、打完了都不知道
-    if (tries >= (mainNet && (CUP_WATCH || cupPage()) ? 120 : 8)) { if (mainNet) { netStatus('連線中斷了，請重新進入房間', 'warn'); globalThis.errReport?.note('net', '重連一直失敗，放棄連線', { n: tries, vm: VM.on ? 1 : 0 }); } return; }
+    if (tries >= (mainNet && (CUP_WATCH || typeof location !== 'undefined' && /[?&]cup=\d/.test(location.search)) ? 120 : 8)) { if (mainNet) { netStatus('連線中斷了，請重新進入房間', 'warn'); globalThis.errReport?.note('net', '重連一直失敗，放棄連線', { n: tries, vm: VM.on ? 1 : 0 }); } return; }
     tries++; if (mainNet) netStatus('連線中斷，重新連線中…', 'busy');
     await new Promise((r) => setTimeout(r, now ? 0 : Math.min(5000, 600 * tries)));
     if (closed) { dropOld(); return; }
