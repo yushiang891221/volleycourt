@@ -873,7 +873,7 @@ function mapLight(on) {
     BALL_OPEN.on = BALL_OPEN.sand = true;
     sun.color.set('#FFD9AE'); sun.intensity = 3.0;   // 下午偏晚：白光帶一點點暖（夕陽那版太黃） sun.position.copy(MAP_SUN).multiplyScalar(70);
     fill.intensity = 0.3; ground.visible = false;
-  } else if (MAPX.save) {
+  } else if (MAPX.save) { hallShade(false);   /* 人、球的新受光先只有體育館用 */
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
     sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = false;

@@ -64,7 +64,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // iPhone 要先問「允許動作感應」才收得到資料：問和記結果都在 js/settings.js 的 VBSettings.gyro（設定裡也能開）。只有自己按「開啟陀螺儀」才問，不再碰一下螢幕就跳出來
   const GP = VBSettings.gyro;
   // 平常也用陀螺儀轉視角的時機：設定有開、在遊戲裡、沒暫停、沒開選單／舉球轉盤／表情選單／重播／排行榜、扣球最後那一下不轉（跟手指拖曳一樣）
-  const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && !(typeof pfCam === 'function' && pfCam() && !(walk.setAim && !walk.setAim.shot)) && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
+  const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
     && !(walk.spike && walk.spike.t > 0.98) && !document.body.classList.contains('touch-more') && !document.querySelector('dialog[open]');
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
   gbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -174,6 +174,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const dz = (v) => v * clamp((Math.abs(v) - 0.5) / 2, 0, 1);
     const y = dz(GYRO.sy), pt = dz(GYRO.sp); if (!y && !pt) return;
     const k = (Math.PI / 180) * dt * 1.7 * (VBSettings.values.gyroSens || 1);   /* 12-19 陀螺儀自己的靈敏度（設定→遊戲），不再跟手指拖曳綁在一起 */   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 轉 10 度畫面轉 13 度（手指拖曳不變）；12-17 晚 又說「再高一點」→ 轉 10 度畫面轉 17 度（扣球瞄準 1.7→2.2，一樣多三成） */
+    if (typeof pfCam === 'function' && pfCam()) { pfGyro(y * k, pt * k, Math.abs(y) + Math.abs(pt) > 6); return; }   /* 手感試玩版：平常＝轉畫面，要扣、舉、發＝瞄準 */
     walk.yaw += y * k; walk.pitch = clamp(walk.pitch + pt * k, -1.2, 1.1);
     if (Math.abs(y) + Math.abs(pt) > 6) walk.lookT = now;   // 真的在轉才暫停視角輔助
   });
@@ -242,14 +243,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         p.hold = !!walk.hold; p.yaw = walk.yaw; p.pitch = walk.pitch; p.depth = VB.aimDepth ?? 6; walk.touchAim = null;
         p.gyro = gyroLive(); GYRO.on = p.gyro;   // 有陀螺儀：轉手機瞄準；沒有：拖曳瞄準
         if (p.hold) { if (vbAtServeLine()) vbTossStart('touch'); return; }   // 拿著球：按住蓄力拋球（可以同時拖曳瞄準），放開才拋
-        TOUCH.aim = p.gyro ? { view: true } : touchAimOf(0, 0);
+        p.pf = typeof pfCam === 'function' && pfCam();   /* 手感試玩版：轉手機、手指拖都直接瞄，兩個加在一起 */
+        TOUCH.aim = p.gyro || p.pf ? { view: true } : touchAimOf(0, 0);
         const ground = !walk.air && !walk.jserve;
         vbPrimaryDown(false);   // 空中＝開始蓄力；地上＝準備（起跳那一刻開始蓄力）
         if (ground && walk.chargeArmGround) vbJump('attack');
       },
-      move(p, dx, dy) {
+      move(p, dx, dy, e) {
         // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
         if (p.hold) { if (!p.gyro) walk.yaw = p.yaw - dx * 0.005; VB.aimDepth = clamp(p.depth - dy * 0.02, 2.5, 9.6); return; }
+        if (p.pf) { if (p.mx == null) { if (Math.hypot(dx, dy) < 14) return; p.mx = e.clientX; p.my = e.clientY; } const k = 0.008 * VBSettings.values.sensitivity; walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.6, -1.2, 1.1); walk.lookT = performance.now(); p.mx = e.clientX; p.my = e.clientY; return; }
         if (p.gyro) return;   // 轉手機瞄準時，手指不小心滑動不算
         TOUCH.aim = touchAimOf(dx, dy);
       },
@@ -313,7 +316,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const RESUME = [joyResume], PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src: e.src, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump' || okOn()) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
+    if (p.hold || p.man || (p.pf && walk.air) || SETM.m || b.dataset.act === 'bump' || okOn()) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };

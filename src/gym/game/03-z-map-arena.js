@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- 大型體育館（2026-12-14 使用者：「把現在的室內球館改成那種大型體育館裏面，四周是暗的球場是亮的，四周有 1、2F 觀眾席」「牆壁也拿掉像沙灘一樣」）
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
 // 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
-const ARENA = { mat: null, mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
+const ARENA = { mat: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
 const ARENA_X = 22, ARENA_Z = 17, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 13 m、邊線外 12.5 m（2026-12-14 使用者：原本 10 m「再遠一點」→ 17 m「太遠了，回來一點點」→ 14.5／14 m；12-18「觀眾席可以離球場再近一點點嗎 一點點就好」→ 各近 1.5 m）
 const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);   // 掛牆上的、走道上的擺設收起來；計分板、長椅、球車留著
 const ARENA_C = { navy: '#0E1A33', red: '#E4532B', teal: '#17B3A3', sun: '#FFC53A', cream: '#FFF4DF' };
@@ -93,21 +93,18 @@ function arenaCrowdTex(seat = () => ['#1B3A78', '#2450A0', '#16305F']) {   // se
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;
 }
-// 場邊 LED 擋板、二樓前緣的燈帶
-function arenaLedTex(h, big) {
-  if (ARENA_NY_ON) return arenaNyLed(h, big);   // 過年換裝（03-z-map-arena-ny.js）
-  return canvasTex(2048, h, (c, W, H) => {
-    c.fillStyle = ARENA_C.navy; c.fillRect(0, 0, W, H);
-    const F = (px) => `italic 900 ${px}px "Anton", "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
-    const slab = (x, w, col) => { const k = H * 0.35; c.fillStyle = col; c.beginPath(); c.moveTo(x + k, 0); c.lineTo(x + w + k, 0); c.lineTo(x + w - k, H); c.lineTo(x - k, H); c.fill(); };
-    const T = big ? [['PLAY ONE', ARENA_C.red, ARENA_C.cream], ['開排球場', null, ARENA_C.sun], ['PLAY ONE', ARENA_C.teal, ARENA_C.navy], ['VOLLEYBALL', null, ARENA_C.cream]] : [['PLAY ONE', null, ARENA_C.cream], ['VOLLEYBALL', null, ARENA_C.teal], ['PLAY ONE', null, ARENA_C.sun], ['開排球場', null, ARENA_C.cream]];
-    T.forEach(([t, bg, fg], i) => { const x = i * 512; if (bg) slab(x, 512, bg); c.fillStyle = fg; c.font = F(Math.round(H * 0.66)); c.fillText(t, x + 256, H * 0.54, 440); if (!bg) for (const q of [0, 1]) { c.fillStyle = [ARENA_C.red, ARENA_C.teal][(i + q) % 2]; } });
-    c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < W; x += 8) c.fillRect(x, 0, 1, H);   // LED 模組的細格
-  });
+// 場邊 LED 擋板
+function arenaLedTex() {   // 12-26 使用者選的新樣子：全部同一個深藍、字少一點淡一點，下面一條細橘線，眼睛先看到人和球
+  if (ARENA_NY_ON) return arenaNyLed(128, true);   // 過年換裝（03-z-map-arena-ny.js）
+  const t = canvasTex(2048, 128, (c, W, H) => {
+    const q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#1B2B4C'); q.addColorStop(1, '#0D1730'); c.fillStyle = q; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(228,83,43,0.85)'; c.fillRect(0, H - 7, W, 4); c.fillStyle = 'rgba(255,244,223,0.10)'; c.fillRect(0, 0, W, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 62px "Anton", "Arial Black", sans-serif'; c.fillStyle = 'rgba(255,244,223,0.62)'; for (const x of [512, 1536]) c.fillText('PLAY ONE', x, H * 0.5);
+  }); t.wrapS = THREE.RepeatWrapping; return t;
 }
 // 場館地板（2026-12-14 使用者：「不要木地板」「藍綠色區塊延伸到看板，不要分三塊顏色」）：跟球場周圍同一個藍綠色、同一種材質一路鋪到擋板，中間接縫看不出來；
-//   表面有很淡的顆粒和鞋痕；離球場越遠越暗（算在頂點色裡，從球場那塊的邊緣 12.5×9 m 開始，一開始幾乎不變暗）
-//   倒影：地板下面放一份上下顛倒的燈板和頂燈，看得越斜越清楚、糊糊的；越靠近球場越淡（球場那塊沒有倒影）；手機不畫倒影
+//   表面有很淡的顆粒和鞋痕；離球場越遠越暗
+//   12-26 起地板的亮度、倒影在 03-z-map-arena-look.js（arenaFloor）；這裡只畫表面的顆粒和鞋痕
 const ARENA_MAT = 8;
 function arenaMatDraw(cv, free) {
     const c = cv.getContext('2d'), W = cv.width, H = cv.height, r = rnd32(21), M = W / ARENA_MAT; c.fillStyle = free; c.fillRect(0, 0, W, H); c.lineCap = 'round';
@@ -116,36 +113,13 @@ function arenaMatDraw(cv, free) {
 }
 // 顏色直接從球場那塊地墊的角落取（場館資料晚一點才載到、或換了配色，都會跟著重畫）
 function arenaMatSync(court) {
-  const im = court.material.map?.image; if (!im || !ARENA.mat) return;
+  const im = (court.userData.arenaLit || court.material).map?.image; if (!im || !ARENA.mat) return;
   const p = im.getContext('2d').getImageData(3, 3, 1, 1).data, free = `rgb(${p[0]},${p[1]},${p[2]})`; if (free === ARENA.mat.free) return;
   ARENA.mat.free = free; arenaMatDraw(ARENA.mat.tex.image, free); ARENA.mat.tex.needsUpdate = true;
 }
 function arenaMatTex() {
   const t = canvasTex(1024, 1024, () => {}); ARENA.mat = { tex: t, free: '' };
   t.anisotropy = Math.min(MAP_LITE ? 4 : 8, t.anisotropy); return t;
-}
-function arenaFloor() {
-  const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d, 48, 38), P = geo.attributes.position, U = geo.attributes.uv, C = new Float32Array(P.count * 3);
-  for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), z = P.getY(i), out = Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 9)), k = 0.1 + 0.9 / (1 + Math.pow(out / 5.6, 2.4));
-    const edge = Math.min(ARENA_X - Math.abs(x), ARENA_Z - Math.abs(z)), n = k * (edge < 0.9 ? 0.6 : 1);   // 擋板腳邊比較暗
-    C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = n; U.setXY(i, x / ARENA_MAT, z / ARENA_MAT);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  const mat = new THREE.MeshStandardMaterial({ map: arenaMatTex(), vertexColors: true, roughness: 0.5, envMapIntensity: 0.12, normalMap: phTex('smooth_concrete_floor', 'nor', ARENA_MAT / 2, ARENA_MAT / 2), normalScale: new THREE.Vector2(0.25, 0.25), transparent: !MAP_LITE });
-  const m = new THREE.Mesh(geo, mat), g = new THREE.Group(); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.receiveShadow = true; m.raycast = () => {}; g.add(m);
-  if (MAP_LITE) return g;
-  {   // 12-24 電腦省顯示晶片：地板只有遠處、靠牆那圈要半透明（透出底下的燈帶倒影），球場和周圍 1 公尺本來就完全不透明 → 分成兩塊，中間那塊照不透明的畫（算出來的顏色一樣，不用再跟底下混一次）
-    const I = geo.index.array, solid = [], rest = []; for (let i = 0; i < I.length; i += 3) (Math.min(C[I[i] * 3], C[I[i + 1] * 3], C[I[i + 2] * 3]) >= 0.98 ? solid : rest).push(I[i], I[i + 1], I[i + 2]);
-    const g2 = new THREE.BufferGeometry(); for (const k in geo.attributes) g2.setAttribute(k, geo.attributes[k]); g2.setIndex(solid); geo.setIndex(rest);
-    const mid = new THREE.Mesh(g2, mat.clone()); mid.material.transparent = false; mid.rotation.copy(m.rotation); mid.position.copy(m.position); mid.receiveShadow = true; mid.raycast = () => {}; g.add(mid);
-  }
-  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (1.0 - smoothstep(0.55, 0.98, vColor.r)) * (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
-  mat.customProgramCacheKey = () => 'arenaMat'; m.renderOrder = -10;   // 透明物件裡最先畫，腳下的圈圈、影子才不會被蓋掉
-  const L = arenaBuf(), path = arenaPath(), hi = new THREE.Color('#FFFFFF');
-  for (const [y0, y1, a] of [[0, -0.5, 0.62], [-0.5, -1.02, 0.4]]) arenaBand(L, path, 0, y0, 0, y1, hi, { flat: true, tile: 24, lit: a, v0: -y0 / 1.02, v1: -y1 / 1.02 });
-  ARENA.mirror = arenaMesh(L, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(ARENA.mirror);
-  return g;
 }
 // 前幾排立體觀眾：沿著繞場路線、不是走道的地方每 0.556 m 一個座位（跟貼圖一樣寬），人和椅子都用一次畫很多個的做法
 //   觀眾席本來就壓暗（使用者「觀眾席不夠暗」）：人和椅子的材質整體調暗，跟後面的貼圖接得上；不投影子
@@ -177,8 +151,8 @@ function arenaFrontCrowd(path, rows) {
   const B = fanBake(out); for (const m of out) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } B[0].material.color.setScalar(ARENA_CROWD_DIM); return B;   // 12-26 合成 12 段，沒看到的不畫
 }
 function arenaStands() {
-  const path = arenaPath(), S = arenaBuf(), C = arenaBuf(), L = arenaBuf(), rb = arenaBuf(), st = arenaBuf(), K = (h) => new THREE.Color(h), con = K('#8A93A6'), conD = K('#5D6679'), white = K('#FFFFFF'), r = rnd32(9);
-  arenaBand(L, path, 0, 0.02, 0, 1.02, white, { flat: true, tile: 24, lit: 0.36 });                         // 場邊 LED 擋板
+  const path = arenaPath(), S = arenaBuf(), C = arenaBuf(), L = arenaBuf(), rb = arenaBuf(), st = arenaBuf(), NY = ARENA_NY_ON, K = (h) => new THREE.Color(h), con = K('#8A93A6'), conD = K('#5D6679'), white = K('#FFFFFF'), r = rnd32(9);
+  arenaBand(L, path, 0, 0.02, 0, 1.02, white, { flat: true, tile: 24, lit: NY ? 0.36 : 0.29 });                         // 場邊 LED 擋板
   arenaBand(S, path, 0, 1.02, 0.45, 1.02, con); arenaBand(S, path, 0.45, 1.02, 0.45, 0.9, conD);
   const NF = MAP_LITE ? 0 : 2, rows3d = [];   // 12-22 使用者「前幾排改立體」：一樓最前面 2 排換成立體的人＋椅子，後面維持貼圖；手機維持貼圖（一圈 680 人，手機太重）
   const tier = (o0, y0, n, dep, rise, first = false) => {
@@ -196,14 +170,19 @@ function arenaStands() {
   arenaBand(S, path, o1, y1, o1, 6.1, conD);                                                                 // 一樓後面的牆
   const oF = o1 - 0.9;
   arenaBand(S, path, o1, 6.1, oF, 6.1, conD, { lit: 0.6 });                                                  // 二樓樓板底
-  arenaBand(rb, path, oF, 6.1, oF, 6.95, white, { flat: true, tile: 20, lit: 0.4 });                        // 二樓前緣燈帶
+  if (NY) arenaBand(rb, path, oF, 6.1, oF, 6.95, white, { flat: true, tile: 20, lit: 0.4 });   // 二樓前緣：過年才有字的燈帶；平常是深藍＋一條暖色的細光（下面）
   arenaBand(S, path, oF, 6.95, oF + 0.12, 6.95, con); arenaBand(S, path, oF + 0.12, 6.95, oF + 0.12, 6.6, conD);
   const [o2, y2] = tier(oF + 0.15, 6.6, 12, 0.85, 0.56);                                                     // 二樓 12 排（比較陡）
   arenaBand(S, path, o2, y2, o2, 20, K('#39404F')); arenaBand(S, path, o2, 20, 0, 20.5, K('#2A303C'), { lit: 0.5 });
+  // 12-26 新樣子：看台亮一點點、偏藍；觀眾靠主光那側亮、越高補越多（遠處才有層次）；不貼圖的全部併成一塊，少畫兩次
+  for (let i = 0; i < S.c.length; i += 3) { S.c[i] *= 1.5; S.c[i + 1] *= 1.5; S.c[i + 2] *= 1.7; }
+  for (let i = 0; i < C.c.length; i += 3) { const k = (1.05 + 1.1 * Math.min(1, C.p[i + 1] / 12)) * (C.p[i] * ARENA_SUN[0] + C.p[i + 2] * ARENA_SUN[2] < 0 ? 1.15 : 0.85); C.c[i] *= k * 1.02; C.c[i + 1] *= k * 0.98; C.c[i + 2] *= k * 1.12; }
+  if (!NY) { arenaBand(S, path, oF, 6.1, oF, 6.95, { r: 0.006, g: 0.010, b: 0.024 }, { flat: true }); arenaBand(S, path, oF - 0.05, 6.1, oF - 0.05, 6.2, { r: 0.62, g: 0.40, b: 0.20 }, { flat: true }); }
+  const n0 = S.p.length / 3; for (const k of ['p', 'c', 'u']) for (const v of st[k]) S[k].push(v); for (const v of st.i) S.i.push(v + n0);
   const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
-  ARENA.ribbon = arenaLedTex(80, false); const led = arenaLedTex(128, true); if (ARENA.mirror) { ARENA.mirror.material.map = canvasTex(512, 32, (c, W, H) => { c.filter = 'blur(2px)'; c.drawImage(led.image, 0, 0, W, H); }); ARENA.mirror = null; }   // 倒影糊一點，像地墊反光不像鏡子
-  const front = arenaFrontCrowd(path, rows3d); if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
-  g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: led })), arenaMesh(rb, V({ map: ARENA.ribbon })), arenaMesh(st, V()));
+  const front = arenaFrontCrowd(path, rows3d); for (const o of front) o.userData.noEnv = true; if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
+  g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: arenaLedTex() })));
+  if (NY) { ARENA.ribbon = arenaNyLed(80, false); g.add(arenaMesh(rb, V({ map: ARENA.ribbon }))); }
   return g;
 }
 // 屋頂鋼架、成排的燈、吊著的大記分板
@@ -223,7 +202,6 @@ function arenaRoof() {
   const halo = canvasTex(128, 128, (c) => { const q = c.createRadialGradient(64, 64, 2, 64, 64, 64); for (let i = 0; i <= 10; i++) { const u = i / 10; q.addColorStop(u, `rgba(235,240,255,${(0.75 * Math.pow(1 - u, 3.2)).toFixed(4)})`); } c.fillStyle = q; c.fillRect(0, 0, 128, 128); });
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3));
   const pts = new THREE.Points(pg, new THREE.PointsMaterial({ map: halo, size: 4.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 })); pts.raycast = () => {}; g.add(pts);
-  if (!MAP_LITE) { const rf = new THREE.Points(pg, new THREE.PointsMaterial({ map: halo, size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 })); rf.scale.y = -1; rf.renderOrder = -11; rf.raycast = () => {}; ARENA.lampMirror = rf; }   // 地板裡的頂燈倒影（掛在地板那邊，屋頂收起來也不影響）
   // 大記分板：四面
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; ARENA.board = { cv, tex };
   const bm = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.85, 0.85, 0.85) }), dk = new THREE.MeshBasicMaterial({ color: '#0B0E15' }), B = new THREE.Group(); B.position.set(0, 12.6, 0);
@@ -241,7 +219,8 @@ function arenaTunnel() {
 }
 function arenaBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; ARENA.roof = arenaRoof();
-  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); if (ARENA.lampMirror) { g.add(ARENA.lampMirror); ARENA.lampMirror = null; } if (ARENA_NY_ON) g.add(arenaNyPaper()); return g;
+  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel(), arenaRefl()); g.children[0].userData.noEnv = g.children[3].userData.noEnv = true;   /* 出入口的黃框不進倒影，不然地上一塊黃 */ ARENA_LK.dirty = true;
+  if (ARENA_NY_ON) { const p = arenaNyPaper(); p.userData.noEnv = true; g.add(p); } return g;
 }
 function arenaBoardDraw(d) {
   const { cv, tex } = ARENA.board, c = cv.getContext('2d'), F = (w, px) => `${w} ${px}px "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
@@ -256,18 +235,19 @@ function arenaBoardDraw(d) {
 // 每格：燈帶慢慢跑；分數變了才重畫大記分板；鏡頭飛到屋頂上面（俯視重播）就把屋頂收起來
 function arenaTick(dt) {
   ARENA.t += dt; if (ARENA.ribbon) ARENA.ribbon.offset.x = (ARENA.t * 0.012) % 1;
-  if (ARENA.roof) ARENA.roof.visible = camera.position.y < 11;
+  arenaEnvShot(); if (ARENA.roof) ARENA.roof.visible = camera.position.y < 11;
+  if (scene.fog && scene.fog === ARENA.fog) { const d = ARENA_LK.dark ? 1e4 : Math.max(20, Math.hypot(camera.position.x, camera.position.z) + 6); scene.fog.near = d; scene.fog.far = d + 72; }   // 坐在看台上看、重播拉遠：球場不能被霧蓋到；關燈模式不要霧（手機的霧不會跟著變暗）
   if (ARENA_NY_ON) arenaNyTick(dt);
   if (ARENA.board) {
     const d = VM.on ? { names: [vmTeamLabel(0), vmTeamLabel(1)], sc: [...(VM.sc || [0, 0])], sets: typeof vmMulti === 'function' && vmMulti() ? [...(VM.sets || [0, 0])] : null } : null, k = JSON.stringify(d);
     if (k !== ARENA.key) { ARENA.key = k; arenaBoardDraw(d); }
   }
 }
-// 燈光：場上一大片白光從正上方打下來、周圍幾乎沒有環境光（室內設定由 mapLight 記住、換回來）
+// 燈光：主光從場邊斜後方來、天空光偏藍、地板反上來的光偏暖；遠處一層很淡的藍霧（室內設定由 mapLight 記住、換回來）
 function arenaLight() {
-  scene.background = new THREE.Color('#04060B'); scene.fog = null;
-  hemi.color.set('#DCE6FF'); hemi.groundColor.set('#6E5A50'); hemi.intensity = 0.85;
-  sun.color.set('#FFF8EC'); sun.intensity = 2.45; sun.position.set(7, 44, 10); fill.intensity = 0.45; ground.visible = false;
+  scene.background = new THREE.Color('#0A1530'); scene.fog = ARENA.fog = new THREE.Fog('#142447', 20, 92);
+  hemi.color.set('#B9CCFF'); hemi.groundColor.set('#8C5B45'); hemi.intensity = 0.62;
+  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true; hallShade(true);   /* 人、球的受光和人形影子一起換（07-z-foot-shadow.js） */
   BALL_OPEN.on = true; BALL_OPEN.sand = false;
 }
 function arenaAfterBuild() {
@@ -275,6 +255,6 @@ function arenaAfterBuild() {
   buildingGroup.visible = false; zonesGroup.visible = false;
   for (const it of state.items) { const g = itemObjs.get(it.id); if (!g) continue;
     if (ARENA_HIDE.has(it.type)) g.visible = false;
-    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) arenaMatSync(o); if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.span > 10) o.material.map = netTextTexture(n.span, n.depth, NET_WORD, 4.5, true); });   // 暗場用淺色的網
+    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) { arenaMatSync(o); arenaCourtFloor(o); } if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.span > 10) o.material.map = netTextTexture(n.span, n.depth, NET_WORD, 4.5, true); });   // 暗場用淺色的網
   }
 }

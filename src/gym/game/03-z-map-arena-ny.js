@@ -1,14 +1,14 @@
 // ---------------------------------------------------------------- 體育館過年換裝（2026-12-24 使用者選「體育館換裝」）
 // 只換看得到的東西：場邊看板和二樓燈帶換紅金色、屋頂鋼架掛燈籠、大記分板加紅金框、得分灑紅金紙花。地板、燈光、觀眾、球怎麼彈都不動。
 // 照台灣日期自動換上、自動收掉；日期寫死（電腦內建的農曆會把 2027 初一算成 2/7，香港天文台是 2/6）。
-// 省效能：全部多 4 次繪製；紙花在顯示卡裡算，平常不畫。測試站一直開著給使用者看，本機要加 ?ny=1。
+// 省效能：全部多 4 次繪製；紙花在顯示卡裡算，平常不畫。12-26 起測試站也看平常的樣子（要看新的燈光和地板），想看過年的，測試站、本機加 ?ny=1。
 const ARENA_NY_DAYS = [['2027-01-28', '2027-02-21']];   // 頭尾都算：初一 2/6 前九天～元宵 2/20 隔天
 const ARENA_NY_C = { red: '#B3161B', deep: '#7E0C12', gold: '#FFCB57', cream: '#FFF1CF' };
 function arenaNyDay(ms) { const d = new Date(ms + 8 * 3600e3).toISOString().slice(0, 10); return ARENA_NY_DAYS.some(([a, b]) => d >= a && d <= b); }
 const ARENA_NY_LIVE = false;   // 12-24 使用者看過測試站「這個先不能上正式 因為還沒過年」：1 月下旬問過他，他說可以才改成 true（那時照上面的日期自動換上、收掉）
 const ARENA_NY_ON = (() => {
   const pv = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$/.test(location.hostname), lo = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = pv || lo ? new URLSearchParams(location.search).get('ny') : null;
-  return q === '1' || (q !== '0' && (pv || (ARENA_NY_LIVE && arenaNyDay(Date.now()))));
+  return q === '1' || (q !== '0' && ARENA_NY_LIVE && arenaNyDay(Date.now()));
 })();
 // 看板（big＝場邊擋板、不是 big＝二樓燈帶）：尺寸跟平常的一樣，直接換圖
 function arenaNyLed(h, big) {

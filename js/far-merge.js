@@ -62,7 +62,7 @@ export function fillMat(m, list) {
   for (let i = 0; i < list.length; i++) {
     const s = list[i].material, t = s.map; P[i * 3] = s.color.r; P[i * 3 + 1] = s.color.g; P[i * 3 + 2] = s.color.b;
     let ka = 0, kb = 0; if (t) { if (!a || a === t) { a = t; ka = 1; } else if (!b || b === t) { b = t; kb = 1; } else return false; }
-    K[i * 3] = ka; K[i * 3 + 1] = kb; K[i * 3 + 2] = s.side === THREE.DoubleSide ? 1 : 0;
+    K[i * 3] = ka; K[i * 3 + 1] = kb; K[i * 3 + 2] = (s.side === THREE.DoubleSide ? 1 : 0) + (list[i].name === 'Human' || list[i].name === 'feet' ? 0.25 : 0);   /* 小數 .25＝皮膚（look-shade.js 用） */
   }
   m.map = a || WHITE; U.mapB.value = b || WHITE; return true;
 }

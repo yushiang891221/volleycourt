@@ -20,10 +20,11 @@ function vbDumpAimCalc() {
   const D = vbDumpSpot(ct, b.m.position), [tx, tz] = toWorldOf(ct.c, -D.sg * D.dep, D.lz); return { tx, tz, inside: true };
 }
 function vbSpikeAimCalc() {
-  if (!walk.air || walk.air.block || walk.setAim || walk.hold || walk.jserve || walk.serve || RP.on) return null;   // 只有起跳攻擊：攔網、舉球、發球不畫
+  const gd = !walk.air && typeof pfCam === 'function' && pfCam() && VM.phase === 'rally' && !walk.recv && pfMine();   // 手感試玩版：舉給我的球，助跑時就先畫，起跳前就能瞄好
+  if ((!walk.air && !gd) || (walk.air && walk.air.block) || walk.setAim || walk.hold || walk.jserve || walk.serve || RP.on) return null;   // 只有起跳攻擊：攔網、舉球、發球不畫
   if (walk.swing && walk.swing.done) return null;   // 打出去了就收掉
   const ct = vbCourt(); if (!ct) return null;
-  if (!balls.some((b) => b.rest < 0.3 && b.m.position.y > 1.6 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.2)) return null;   // 旁邊有球可以打才畫
+  if (!gd && !balls.some((b) => b.rest < 0.3 && b.m.position.y > 1.6 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.2)) return null;   // 旁邊有球可以打才畫
   const sg = Math.sign(ct.lx) || 1, H = vbHand(), fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
   const down = clamp((-walk.pitch - 0.05) / 0.55, 0, 1), depth = Math.min(6.6, 6.6 - 4.6 * down);
   const [lx] = toLocalOf(ct.c, walk.x, walk.z), [ax] = toLocalOf(ct.c, walk.x + fx, walk.z + fz), dlx = ax - lx;
