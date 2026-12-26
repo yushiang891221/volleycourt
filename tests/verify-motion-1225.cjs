@@ -71,4 +71,12 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     for (let t = 0.3; t > 0.06; t -= 1 / 60) { const P = at(c.AVP.jpCock, t); assert(P.kn[0] < 0.4 && P.hip[0] > -0.1 && P.sp > -0.15, `原地跳腿要直 ${t.toFixed(2)}`); }
     assert(/if \(P\.bow && !av\._fpv\) P = avBow\(P\)/.test(nt) && /av\._fpv = !!fb/.test(vol)); pass('扣球拱背：助跑跳撐得住、原地跳是直的、第一人稱和碰球照舊');
   }
+  { // 12-26 使用者「拍手 比讚的動作都不對」「他們做的都是擊掌的動作」：兩個都要有自己的動作，自己、別人、重播都一樣；手漸漸伸過去、漸漸放下
+    const nt = read('src/gym/game/07-net.js'), c = vm.createContext({ Math, WeakMap, performance: { now: () => c.T }, T: 0, clamp: (v, a, b) => Math.max(a, Math.min(b, v)) });
+    vm.runInContext(cut(nt, 'const AVP = {', '// 左右對調的姿勢') + cut(nt, 'function gesStep(', 'function avDrive(') + cut(nt, 'function emoPose(', '// 蹲著舉球') + 'function avPoseOf(code, t) { switch (code) {' + nt.match(/case 31: .*/)[0] + '} }' + cut(real, 'export const GES', 'function gesOnHand(').replace(/export /g, '') + '\nObject.assign(this, { AVP, emoPose, avPoseOf, gesStep, clapGap });', c);
+    for (const [k, code] of [['thumb', 31], ['clap', 32]]) { const P = c.emoPose(k, 0.4), q = c.avPoseOf(code, 0.4 / 0.45); assert(P.ges === k && P.sh[0][0] !== c.AVP.hi5Up.sh[0][0], k + ' 不能借用擊掌'); assert(q.ges === k && Math.abs(q.gt - 0.4) < 1e-9, k + ' 別人和重播也一樣'); assert(new RegExp(`\\b${k}: ${code}\\b`).test(cut(nt, 'function myPoseCode()', '\n')), k + ' 有送出去'); }
+    assert.equal(c.emoPose('up', 0.4), c.AVP.hi5Up, '擊掌照舊'); assert(/k: k === 'thumb' \|\| k === 'clap' \? k : 'up'/.test(nt) && real.includes('gesOnHand(av, R, ds);'));
+    const av = {}; let hi = 0; for (let i = 0; i < 90; i++) { c.T += 1000 / 60; const w0 = av._ges ? av._ges.w : 0; c.gesStep(av, i < 66 ? c.emoPose('clap', i / 60) : c.AVP.idle); const w = av._ges ? av._ges.w : 0; assert(Math.abs(w - w0) < 0.2, '手不能一下子跳過去'); hi = Math.max(hi, w); if (i === 12) assert(w > 0.95, '0.2 秒內要伸到'); } assert(hi === 1 && !av._ges, '做完要放下');
+    let n = 0, on = false; for (let t = 0; t < 1.1; t += 1 / 120) { const z = c.clapGap(t) === 0; if (z && !on) n++; on = z; } assert.equal(n, 4, '1.1 秒拍四下'); pass('比讚、拍手有自己的動作，不是擊掌');
+  }
 })().catch((e) => { console.error(e); process.exit(1); });
