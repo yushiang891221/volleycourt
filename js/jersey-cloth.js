@@ -39,9 +39,14 @@ export function looseTop(T, g, arm, shoulder, y0) {
   p.needsUpdate = true; reNormal(g, (i) => st(0.6, 0.95, arm[i]));
 }
 export const HEM_LONG = 0.08;   // 衣服加長幾公尺（12-26 晚使用者「衣長不夠」；原本 0.022）
-export function looseHem(T, g, arm, y0, cz) {   // 布拉平之後才做：下擺長一點、一圈高高低低（往外張開在 jersey-drape.js）
+export function looseHem(T, g, arm, y0, cz) {   // 布拉平之後才做：下擺長一點、一圈一樣高（往外張開在 jersey-drape.js）
   const p = g.attributes.position, k = T.k;
-  for (let i = 0; i < p.count; i++) { const f = (1 - st(0, 0.26, (p.getY(i) - y0) * k)) * (1 - st(0.02, 0.3, arm[i])); if (f <= 0) continue; const x = p.getX(i), z = p.getZ(i) - cz, a = Math.atan2(x, z); p.setY(i, p.getY(i) - (f * HEM_LONG + f * f * (0.004 * Math.cos(a * 2 + 2.6) + 0.003 * Math.sin(a * 5 + 2.1))) / k); }
+  for (let i = 0; i < p.count; i++) { const f = (1 - st(0, 0.26, (p.getY(i) - y0) * k)) * (1 - st(0.02, 0.3, arm[i])); if (f <= 0) continue; p.setY(i, p.getY(i) - f * HEM_LONG / k); }
+  // 12-27 使用者「下擺很鋸齒」「不能做的平順嗎」：一圈每個方向的最低點拉到同一個高度（不再故意高高低低），往上 12 公分慢慢放回原樣
+  const NA = 48, A = Math.PI * 2, low = new Float32Array(NA).fill(1e9), at = (i) => Math.atan2(p.getX(i), p.getZ(i) - cz) / A * NA + NA;
+  for (let i = 0; i < p.count; i++) if (arm[i] < 0.05) { const u = at(i), b = Math.floor(u); for (const q of [b % NA, (b + 1) % NA]) low[q] = Math.min(low[q], p.getY(i)); }
+  const lv = [...low].filter((v) => v < 1e8).sort((a, b) => a - b)[NA >> 2]; g.userData.hemWave = [Math.round((Math.max(...low.filter((v) => v < 1e8)) - Math.min(...low)) * k * 1000)];
+  for (let i = 0; i < p.count; i++) { const u = at(i), b = Math.floor(u), t = u - b, l = low[b % NA] * (1 - t) + low[(b + 1) % NA] * t; if (l > 1e8) continue; p.setY(i, p.getY(i) + (lv - l) * (1 - st(0, 0.12, (p.getY(i) - l) * k)) * (1 - st(0.02, 0.2, arm[i]))); }
   p.needsUpdate = true;
 }
 // 球衣加長後蓋到骨盆：每個方向量褲子比球衣凸多少，從胸口下面慢慢放寬到剛好蓋過去（12-26 使用者「骨盆的位置怎麼被切掉了」：不能反過來削褲子）
