@@ -8,7 +8,11 @@ import * as THREE from 'three';
 const NA = 96, STEP = 0.01, GAP = 0.005;   // 一圈幾格、一格高幾公尺、裡層離外層幾公尺
 const SIDE = 0.55;                         // 兩側腰身拉平幾成（全拉平會像一個桶子，手臂也會卡進去）
 // 女生的腰身（12-14 使用者：「女生還是要有腰身」）：腰在下擺上面幾公尺、往上往下各多長慢慢收、兩側／前面／後面各收幾公尺。布照樣是平順的一片，不貼著身體
-export const WAIST = { y: 0.155, up: 0.15, dn: 0.15, side: 0.021, front: 0.01, back: 0.014 };
+//   12-26 使用者「衣服褲子大小我不想要貼著身體的感覺」→ 只留一點點
+export const WAIST = { y: 0.155, up: 0.15, dn: 0.15, side: 0.013, front: 0.004, back: 0.006 };
+// 寬鬆（12-26）：布從胸口、肩胛垂下來，越往下離身體越遠，下擺再往外張開一點，繞一圈有幾道大的起伏（不是細皺摺）。fb 前後、side 兩側（手臂在旁邊，少一點）、flare 下擺張開、fold 起伏（公尺）
+export const LOOSE = { fb: 0.027, side: 0.017, flare: 0.009, fold: 0.015 };
+export const lobes = (q) => 0.5 + 0.5 * (0.5 * Math.sin(3 * q + 0.6) + 0.42 * Math.sin(5 * q + 2.1) + 0.2 * Math.sin(8 * q + 0.4)) / 0.9;
 const st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // g 球衣幾何（位置會改）、arm[i] 那一點有多少是袖子、cz 身體中心的 z、y0～yT 下擺到胸口上緣、yA 腋下高度、k 模型單位換公尺
@@ -50,6 +54,12 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     const d = j * STEP - waist.y, f = 1 - st(0, d > 0 ? waist.up : waist.dn, Math.abs(d)); if (f <= 0) continue;
     for (let a = 0; a < NA; a++) { const q = a / NA * T2, s = Math.sin(q) ** 2, c = Math.cos(q); R[at(a, j)] -= f * (waist.side * s + (c > 0 ? waist.front : waist.back) * (1 - s)) / k; }
   }
+  const G = new Float32Array(R.length);   // 寬鬆多出來的那一份（公尺）：彎腰、跑動時布可以往身體貼回去這麼多
+  for (let j = Math.round(0.12 / STEP); j >= 0; j--) for (let a = 0; a < NA; a++) R[at(a, j)] = Math.max(R[at(a, j)], R[at(a, j + 1)]);   // 屁股下面布直直垂下來，不跟著往裡收
+  for (let j = 0, top = (yT - y0) * k * 0.92, K = waist ? 0.75 : 1; j < NY; j++) {
+    const e = 1 - Math.min(1, j * STEP / top) ** 1.6, fl = 1 - st(0, 0.1, j * STEP);
+    for (let a = 0; a < NA; a++) { const q = a / NA * T2, s = Math.sin(q) ** 2; G[at(a, j)] = K * (e * (LOOSE.fb * (1 - s) + LOOSE.side * s) + fl * LOOSE.flare + LOOSE.fold * e ** 1.5 * lobes(q)); R[at(a, j)] += G[at(a, j)] / k; }
+  }
   const read = (A, q, y) => { const u = q / T2 * NA, a = Math.floor(u), f = u - a, v = Math.max(0, Math.min(NY - 1.001, (y - y0) / h)), j = Math.floor(v), e = v - j; return (A[at(a, j)] * (1 - f) + A[at(a + 1, j)] * f) * (1 - e) + (A[at(a, j + 1)] * (1 - f) + A[at(a + 1, j + 1)] * f) * e; };
   // 裡外兩層：模型是「外層的點＋同樣數量的裡層點」接在一起；不是這種排法時才看點的方向
   const half = p.count >> 1; let pair = 0; for (let i = 0; i < half; i += 7) if (n.getX(i) * n.getX(i + half) + n.getY(i) * n.getY(i + half) + n.getZ(i) * n.getZ(i + half) < -0.8) pair++;
@@ -82,6 +92,7 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
   }
   g.setIndex(keep);
   softBend(g, W, cz, y0, k);
+  const room = new Float32Array(p.count); for (let i = 0; i < p.count; i++) if (W[i] > 0) room[i] = W[i] * read(G, Math.atan2(p.getX(i), p.getZ(i) - cz), p.getY(i)); return room;
 }
 // 原本模型上摺起來的布（男生左側腋下到下擺一整條）壓平之後前後兩片疊在一起，邊緣一格一格、下擺缺一角（12-26）→ 把摺子攤開：
 //   摺到的那幾點和附近幾圈，每一點慢慢移到鄰居的中間（在攤平的布上：繞著身體的角度、高度），直到沒有一片是翻面的；下擺那圈只左右移、高度不變
