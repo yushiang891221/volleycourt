@@ -11592,8 +11592,8 @@ function vbServeInside() {
   if (!VM.on) return false;   // 練習時哪裡都可以發；開始比賽才照規則
   const z = vbServeSide(); if (!z) return false;
   const [lx, lz] = toLocalOf(z.c, walk.x, walk.z); if (Math.abs(lx) > 14) return false;
-  if (lx * z.sg < 9.0) { toast('要退到底線後面才能發球', 1600); return true; }
-  if (Math.abs(lz) > 4.5) { toast('要站在兩條邊線（標誌桿）延長線之間發球', 1800); return true; }
+  if (lx * z.sg < 9.0) { vmSrvNo('inside'); toast('要退到底線後面才能發球', 1600); return true; }
+  if (Math.abs(lz) > 4.5) { vmSrvNo('side'); toast('要站在兩條邊線（標誌桿）延長線之間發球', 1800); return true; }
   return false;
 }
 function startServe(type = 'std') {
@@ -11708,7 +11708,7 @@ function jumpServeHit(type, chg = null) {
 const TOSS = { full: 1.1, spin: 0.5, tap: 0.2 / 1.1 }, TOSS_V = new THREE.Vector3();
 function vbTossVal() { const c = walk.tossChg; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / TOSS.full) : 0; }
 function vbTossStart(src) {
-  if (!emoServeGo()) return false;
+  if (!emoServeGo()) { vmSrvNo('emote'); return false; }
   if (walk.tossChg || walk.serve || walk.jserve || walk.air || walk.sit || !walk.hold) return false;
   if (!vmServeOK()) return false;
   if (vbServeInside()) return false;
@@ -14718,7 +14718,9 @@ function vmWireReceive(d, from) {
 /* 12-10 使用者：2對2 正常在打、沒斷線，輪到自己發球卻沒有球（原因還沒抓到）→ 伺服器說輪到我發、我手上沒球也沒在發，1.5 秒就自己拿球
    （不用等伺服器更新）；同時回報當下狀況給裁判寫進紀錄，下次知道是哪一種 */
 function vmNoBallWatch(w, d, now) {
+  w.curR = d.round;
   if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
+  vmMyServe(w, d.round, now); vmWhistleLost(w, now);
   if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
   if (w.noBallAt == null) { w.noBallAt = now; return; }
   if (now - w.noBallAt < 1500) return;
@@ -14729,6 +14731,21 @@ function vmNoBallWatch(w, d, now) {
   const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
   vmPrepServe(VM.srvSide ?? VM.sg);
   if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }
+}
+// 12-27 玩家回報「有時會發生無法發球的問題」：輪到我發球、球已經在手上，等哨音那 2.5 秒網路卡住換了新連線 → 哨音那則訊息掉了、不會再送，
+//   伺服器補發的「換你發球」又因為手上有球不理 → 網頁一直以為還沒吹哨，怎麼按都沒反應，最後被判 8 秒。
+//   修法：記住這一球什麼時候輪到我；早就過了該吹哨的時間（第一球 10.5 秒、之後 2.5 秒）、伺服器的畫面也一直有在來，還沒聽到＝哨音掉了 → 自己吹，從現在算 8 秒
+function vmMyServe(w, r, now) { if (w.seenR !== r) { w.seenR = r; w.seenAt = now; w.srvNo = null; } }
+function vmWhistleLost(w, now) {
+  if (!walk.hold || VM.phase !== 'serve' || Number.isFinite(VM.whT) || now - w.seenAt < (VM.sc[0] + VM.sc[1] ? 2500 : 10500) + 700) return;
+  vmWhistle(); globalThis.errReport?.note('game', '發球沒聽到哨音（已自動補上）', { s: Math.round((now - w.seenAt) / 100) / 10, no: vmSrvNoText(w) });
+}
+// 按了發球卻被擋下來：記下原因和次數（只留在這台），這一球真的被判「超過 8 秒」才回報一次
+function vmSrvNo(k) { const w = VM.wire; if (!w || VM.host) return; const n = w.srvNo || (w.srvNo = {}); n[k] = (n[k] || 0) + 1; }
+function vmSrvNoText(w) { return Object.entries(w.srvNo || {}).map(([k, n]) => k + n).join(' '); }
+function vmSrvLate(why) {
+  const w = VM.wire; if (!w || VM.host || w.seenR == null || w.seenR < (w.curR ?? 0) || !/發球超過 8 秒/.test(why || '')) return;
+  globalThis.errReport?.note('game', '自己發球被判超過 8 秒', { no: vmSrvNoText(w), ball: walk.hold ? 1 : 0, wh: Number.isFinite(VM.whT) ? 1 : 0, pz: walk.paused ? 1 : 0, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, emo: walk.emote?.k || '', hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, sc: VM.sc.join(':') });
 }
 function vmSrvLost(d) {
   if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
@@ -26736,12 +26753,12 @@ function vmServeHint() {
 }
 // 拿著球按發球：吹哨前、超過 8 秒都不行
 function vmServeOK() {
-  if (VM.netPaused) { toast('比賽暫停中，等待連線恢復', 1000); return false; }
+  if (VM.netPaused) { vmSrvNo('pause'); toast('比賽暫停中，等待連線恢復', 1000); return false; }
   if (!VM.on) return true;
   if (VM.phase !== 'serve') { toast('還沒輪到發球', 1000); return false; }
   const now = performance.now();
-  if (!(now >= VM.whT)) { toast('等裁判吹哨才能發球', 1100); return false; }
-  if (now > VM.srvDl) { toast('超過 8 秒了：發球失誤', 1200); return false; }
+  if (!(now >= VM.whT)) { vmSrvNo('whistle'); toast('等裁判吹哨才能發球', 1100); return false; }
+  if (now > VM.srvDl) { vmSrvNo('late'); toast('超過 8 秒了：發球失誤', 1200); return false; }
   return true;
 }
 // 2 對 2 每一球開始：真人也自動回到自己的位置（12-14 使用者：死球換人發球不會自動重置位置。以前只有發球的人和電腦會被排好，6 對 6 才有排真人）
@@ -27903,10 +27920,12 @@ function vmOnNet(d, from) {
     for (const row of d.ai) { const a = VM.ai.get(row[0]); if (a) vmAiSnapshot(a, row, nowS); }
     if (d.pt && Array.isArray(d.pt.fl) && d.pt.fl.length === 3 && d.pt.fl.slice(0, 2).every(Number.isFinite)) vmMark(d.pt.fl[0], d.pt.fl[1], !!d.pt.fl[2]);   // 落點旗子（房主／伺服器判的）
     if (d.pt && d.pt.sb && typeof d.pt.sb === 'object') VM.sb = d.pt.sb;   // TAB 戰績板：房主／伺服器每分送一次
+    if (d.pt) vmSrvLate(d.pt.why);
     if (d.pt) { vmSay(vmPointMsg(d.pt.win, d.pt.why), VM.team[d.pt.win].includes(vmMe()) ? 'gold' : 'warn', 3000); vbAudioEvent('point', d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); if (typeof hlOnPoint === 'function') hlOnPoint(d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); }
     else if (d.msg) { vmSay(d.msg, /你們得分/.test(d.msg) ? 'gold' : 'warn', 3000); sfx('whistle', 1); }
     if (d.ph === 'over') vmOver();
   } else if (d.e === 'serve' && d.id === NET.me) {
+    if (VM.wire) vmMyServe(VM.wire, d.seq, performance.now());   // 這一球什麼時候輪到我（哨音掉了要自己補，07-net.js vmWhistleLost）
     /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
     if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
     VM.srvGot = d.seq; VM.srvSide = d.s;   /* 沒球自己拿（vmNoBallWatch）用：有沒有收到過這一球的通知 */

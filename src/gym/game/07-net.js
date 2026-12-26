@@ -2741,7 +2741,9 @@ function vmWireReceive(d, from) {
 /* 12-10 使用者：2對2 正常在打、沒斷線，輪到自己發球卻沒有球（原因還沒抓到）→ 伺服器說輪到我發、我手上沒球也沒在發，1.5 秒就自己拿球
    （不用等伺服器更新）；同時回報當下狀況給裁判寫進紀錄，下次知道是哪一種 */
 function vmNoBallWatch(w, d, now) {
+  w.curR = d.round;
   if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
+  vmMyServe(w, d.round, now); vmWhistleLost(w, now);
   if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
   if (w.noBallAt == null) { w.noBallAt = now; return; }
   if (now - w.noBallAt < 1500) return;
@@ -2752,6 +2754,21 @@ function vmNoBallWatch(w, d, now) {
   const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
   vmPrepServe(VM.srvSide ?? VM.sg);
   if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }
+}
+// 12-27 玩家回報「有時會發生無法發球的問題」：輪到我發球、球已經在手上，等哨音那 2.5 秒網路卡住換了新連線 → 哨音那則訊息掉了、不會再送，
+//   伺服器補發的「換你發球」又因為手上有球不理 → 網頁一直以為還沒吹哨，怎麼按都沒反應，最後被判 8 秒。
+//   修法：記住這一球什麼時候輪到我；早就過了該吹哨的時間（第一球 10.5 秒、之後 2.5 秒）、伺服器的畫面也一直有在來，還沒聽到＝哨音掉了 → 自己吹，從現在算 8 秒
+function vmMyServe(w, r, now) { if (w.seenR !== r) { w.seenR = r; w.seenAt = now; w.srvNo = null; } }
+function vmWhistleLost(w, now) {
+  if (!walk.hold || VM.phase !== 'serve' || Number.isFinite(VM.whT) || now - w.seenAt < (VM.sc[0] + VM.sc[1] ? 2500 : 10500) + 700) return;
+  vmWhistle(); globalThis.errReport?.note('game', '發球沒聽到哨音（已自動補上）', { s: Math.round((now - w.seenAt) / 100) / 10, no: vmSrvNoText(w) });
+}
+// 按了發球卻被擋下來：記下原因和次數（只留在這台），這一球真的被判「超過 8 秒」才回報一次
+function vmSrvNo(k) { const w = VM.wire; if (!w || VM.host) return; const n = w.srvNo || (w.srvNo = {}); n[k] = (n[k] || 0) + 1; }
+function vmSrvNoText(w) { return Object.entries(w.srvNo || {}).map(([k, n]) => k + n).join(' '); }
+function vmSrvLate(why) {
+  const w = VM.wire; if (!w || VM.host || w.seenR == null || w.seenR < (w.curR ?? 0) || !/發球超過 8 秒/.test(why || '')) return;
+  globalThis.errReport?.note('game', '自己發球被判超過 8 秒', { no: vmSrvNoText(w), ball: walk.hold ? 1 : 0, wh: Number.isFinite(VM.whT) ? 1 : 0, pz: walk.paused ? 1 : 0, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, emo: walk.emote?.k || '', hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, sc: VM.sc.join(':') });
 }
 function vmSrvLost(d) {
   if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */

@@ -235,12 +235,12 @@ function vmServeHint() {
 }
 // 拿著球按發球：吹哨前、超過 8 秒都不行
 function vmServeOK() {
-  if (VM.netPaused) { toast('比賽暫停中，等待連線恢復', 1000); return false; }
+  if (VM.netPaused) { vmSrvNo('pause'); toast('比賽暫停中，等待連線恢復', 1000); return false; }
   if (!VM.on) return true;
   if (VM.phase !== 'serve') { toast('還沒輪到發球', 1000); return false; }
   const now = performance.now();
-  if (!(now >= VM.whT)) { toast('等裁判吹哨才能發球', 1100); return false; }
-  if (now > VM.srvDl) { toast('超過 8 秒了：發球失誤', 1200); return false; }
+  if (!(now >= VM.whT)) { vmSrvNo('whistle'); toast('等裁判吹哨才能發球', 1100); return false; }
+  if (now > VM.srvDl) { vmSrvNo('late'); toast('超過 8 秒了：發球失誤', 1200); return false; }
   return true;
 }
 // 2 對 2 每一球開始：真人也自動回到自己的位置（12-14 使用者：死球換人發球不會自動重置位置。以前只有發球的人和電腦會被排好，6 對 6 才有排真人）
