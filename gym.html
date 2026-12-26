@@ -18044,8 +18044,8 @@ function funClothBuild(net) {
     CLOTH.sheets.push({ p, s, base: geo.attributes.position.array.slice(), ph: s > 0 ? 0 : 2.3 });
   }
   // 上緣翻過白帶的那一圈（半圓筒，接住兩面）
-  const r = CLOTH_GAP, roll = new THREE.Mesh(new THREE.CylinderGeometry(r, r, CLOTH_W, 12, 1, true, Math.PI / 2, Math.PI), funClothMat(2, R));
-  roll.rotation.x = Math.PI / 2; roll.position.y = h / 2; m.add(roll);
+  const r = CLOTH_GAP, rg = new THREE.CylinderGeometry(r, r, CLOTH_W, 12, CLOTH_SEG[0], true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).rotateY(-Math.PI / 2), roll = new THREE.Mesh(rg, funClothMat(2, R));   /* 12-26 切成一段一段：網子上緣被帶動時跟著走 */
+  roll.rotation.y = Math.PI / 2; roll.position.y = h / 2; m.add(roll); CLOTH.roll = { p: roll, base: rg.attributes.position.array.slice(), moved: false };
   m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m;
   funClothShape(0);
 }
@@ -18053,6 +18053,7 @@ function funClothBuild(net) {
 function funClothShape(T) {
   const net = CLOTH.net, f = net && NETFX.find((q) => q.m === net), D = net && net.userData.netMesh, h = CLOTH.h;
   const netMid = D ? (NETS[state.net].h - D.depth / 2) - (CLOTH_LOW + h / 2) : 0;   // 網子中心在布的座標裡的高度
+  if (f) funClothTable(f, CLOTH.sheets[0].base, netMid);   // 兩層布同一張格子：網子的形狀只查一次
   for (const S of CLOTH.sheets) {
     const pos = S.p.geometry.attributes.position, b = S.base, ph = S.ph;
     for (let j = 0; j < pos.count; j++) {
@@ -18066,13 +18067,24 @@ function funClothShape(T) {
       if (t > 0.75) dy = ((t - 0.75) / 0.25) ** 2 * (0.018 * Math.sin(x * 3.7 + ph * 2) + 0.01 * Math.sin(x * 9.1 + ph) + 0.012 * fold);   // 下襬不整齊、皺褶的地方被拉上去一點
       let z = S.s * out;
       if (f) {   /* 跟網子一樣：打到的地方往球的方向鼓 */
-        const yn = y - netMid, o = netFxAt(f, x, yn), low = Math.max(0, -yn - D.depth / 2);   /* 12-26 跟網子用同一份算好的形狀（03-venue-net-sway.js），網子才不會從布裡穿出來；網子下面那截照網子下緣、越往下晃越少 */
-        z += o[0] * Math.exp(-low * 0.9); dy -= o[1] * (low ? 1 : Math.min(1, t * 6));
+        const yn = y - netMid, k = CLOTH_K[j], low = Math.max(0, -yn - D.depth / 2);   /* 12-26 跟網子用同一份算好的形狀（03-venue-net-sway.js），網子才不會從布裡穿出來；網子下面那截照網子下緣、越往下晃越少 */
+        z = S.s * (out + CLOTH_GAP * (k - 1)) + CLOTH_Z[j] * Math.exp(-low * 0.9); dy -= CLOTH_Y[j];   /* 上緣也整段跟著（12-26 重扣時白帶從布裡戳出來） */
       }
       pos.setXYZ(j, x, y - dy, z);
     }
     pos.needsUpdate = true; S.p.geometry.computeVertexNormals();
   }
+  const L = CLOTH.roll; if (!L || (!f && !L.moved)) return; L.moved = !!f;
+  const q = L.p.geometry.attributes.position, w = CLOTH_SEG[0] + 1;   // 捲過白帶那圈：用最上面那一排
+  for (let j = 0; j < q.count; j++) { const x = L.base[j * 3], c = clamp(Math.round((x / CLOTH_W + 0.5) * (w - 1)), 0, w - 1); q.setXYZ(j, x, L.base[j * 3 + 1] + (f ? CLOTH_Y[c] : 0), L.base[j * 3 + 2] * (f ? CLOTH_K[c] : 1) + (f ? CLOTH_Z[c] : 0)); }
+  q.needsUpdate = true; L.p.geometry.computeVertexNormals();
+}
+// 每一格布對到的網子位置（離網面 Z、上下 Y）和陡的程度 K：網子歪得越陡，布要離它越遠才包得住
+const CLOTH_N = (CLOTH_SEG[0] + 1) * (CLOTH_SEG[1] + 1), CLOTH_Z = new Float32Array(CLOTH_N), CLOTH_Y = new Float32Array(CLOTH_N), CLOTH_K = new Float32Array(CLOTH_N);
+function funClothTable(f, b, mid) {
+  const w = CLOTH_SEG[0] + 1, n = CLOTH_N, dx = CLOTH_W / CLOTH_SEG[0], dy = CLOTH.h / CLOTH_SEG[1];
+  for (let j = 0; j < n; j++) { const o = netFxAt(f, b[j * 3], b[j * 3 + 1] - mid); CLOTH_Z[j] = o[0]; CLOTH_Y[j] = o[1]; }
+  for (let j = 0; j < n; j++) { const c = j % w, z = CLOTH_Z[j], u = Math.max(Math.abs((j >= w ? CLOTH_Z[j - w] : z) - z), Math.abs((j + w < n ? CLOTH_Z[j + w] : z) - z)) / dy, v = Math.max(Math.abs((c ? CLOTH_Z[j - 1] : z) - z), Math.abs((c < w - 1 ? CLOTH_Z[j + 1] : z) - z)) / dx; CLOTH_K[j] = Math.min(5, Math.sqrt(1 + u * u + v * v)); }
 }
 function funClothNet() {
   const g = VM.c && itemObjs.get(VM.c.id); if (!g) return null; let net = null;
