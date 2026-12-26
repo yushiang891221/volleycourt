@@ -30,6 +30,7 @@ function funDark(on) {
     scene.add(FUN.light);
     if (!NETGLOW.light) NETGLOW.light = new THREE.PointLight('#5CEBFF', 0, 7, 1.6);   /* 撞網閃光：模式一開就掛著（亮度 0），撞網才亮；中途加燈會讓全部材質重編、卡一下 */
     scene.add(NETGLOW.light);
+    arenaDark(true);   /* 體育館：先換回會吃燈光的地板，發光線、球照在地上的光才看得到 */
     funFloorBlack(true);
     funCourtLines(true);
   } else {
@@ -39,7 +40,7 @@ function funDark(on) {
     ballHot.emissive.setHex(s.hot.e); ballHot.emissiveMap = s.hot.map; ballHot.emissiveIntensity = s.hot.i; ballHot.needsUpdate = true;
     if (FUN.light) scene.remove(FUN.light);
     if (NETGLOW.light) scene.remove(NETGLOW.light);
-    funCourtLines(false); funFloorBlack(false); funHideCols(false); funRippleClear(); funNetGlowClear(); funStepsClear(); funFishClear(); funSetPathEnd(true); funShieldClear(); if (SB.mesh) SB.mesh.visible = false;
+    funCourtLines(false); funFloorBlack(false); arenaDark(false); funHideCols(false); funRippleClear(); funNetGlowClear(); funStepsClear(); funFishClear(); funSetPathEnd(true); funShieldClear(); if (SB.mesh) SB.mesh.visible = false;
     FUN.save = null;
   }
 }
