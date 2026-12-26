@@ -983,7 +983,7 @@ function aimSoft(A, m) {
   S.at = now; S.m = m; S.turn = m.userData.turn || 0;
 }
 function realRecvAim(av) {
-  const A = av._rcv || (av._rcv = { p: new THREE.Vector3(), t: 9, on: false, at: -1e9, hit: -1e9, lk: null, fp: false }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; av._spd = sp; rcvFix(A, now); A.on = false; A.fp = av === TP.av && FPBODY.act;
+  const A = av._rcv || (av._rcv = { p: new THREE.Vector3(), t: 9, on: false, at: -1e9, hit: -1e9, lk: null, fp: false }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; av._spd = av.fall || av._fa > 0.01 ? 1 : sp; /* 撲救時整個人已經照慢動作走（rpDiveK） */ rcvFix(A, now); A.on = false; A.fp = av === TP.av && FPBODY.act;
   if (!av.arms || !av.real || av._tk !== 'bump' && !(av.real.bumpW > 0.05) || (av._fa || 0) > 0.05 || av._db) return A;
   for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || now - A.hit < 600) continue;   // 剛碰到球（連線、重播時同一下會認到兩次，只算第一次）
     if (now - A.at > 150) A.p.copy(L.C); A.lk = L; A.hit = now - (pn - L.t0) * sp; }
@@ -1175,7 +1175,7 @@ function realSync() {
       const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
       if (step > 1 && (rsN + k) % step !== 0) { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
-    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now; rsTrue(av.real);
+    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000) * rpDiveK(av); av._rt = now; rsTrue(av.real);
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
@@ -1418,13 +1418,47 @@ function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { 
 //   手跟對側的腳一起擺（跑步手肘彎 90 度）；骨盆和肩膀反向扭轉；加速時整個人前傾、轉彎時往內倒；站著時呼吸、重心左右微移
 // 撲救中接球對準真正的球（12-09 使用者「平台要對準真正的球」）：新角色（js/avatar-real.js diveBump）照這個把墊球平台伸向球、平台面向球飛來的方向
 //   av._db＝要碰球的點（球正飛過來＝預測 0.5 秒內最靠近胸口的那一點；碰到之後＝擊球點，平台停在那裡）、av._dbv＝球飛來的速度、av._dbw＝比重（球越遠越小）
-const DB_C = new THREE.Vector3(), DB_B = new THREE.Vector3(), DB_F = new THREE.Vector3();
+const DB_C = new THREE.Vector3(), DB_B = new THREE.Vector3(), DB_F = new THREE.Vector3(), DB_V = new THREE.Vector3();
+// 12-27 使用者「魚躍碰到球…感覺都是用別的部位碰到」：碰球前 0.05 秒球剛好在手上，真的碰到那一刻身體已經衝過頭、球在臉和手肘旁邊
+//   → 先算「再幾秒、在哪裡碰到」（av._dbT 秒、av._db 位置），撲出去時身體就配合那一刻（js/avatar-mocap.js diveMeet）。只動畫面
+//   自己＝照遊戲判定那一套往前算（11-volley-control.js vbRecvStep）；電腦、別人＝球掉到約 0.5 m、或最靠近人的那一刻
+function avDivePlan(av, m, going) {
+  const p = DB_B, own = av === TP.av && walk.on, b = m.userData.ball, g = 9.8 * VB.ts * VB.ts, v = own ? b && DB_V.copy(b.v).multiplyScalar(VB.ts) : m.userData.av || m.userData.hv; if (!v || v.lengthSq() < 0.5) return null;   // 球在畫面上每秒走 球速 × VB.ts
+  const at = (u) => [p.x + v.x * u, p.y + v.y * u - (g * u * u) / 2, p.z + v.z * u];
+  if (own) {
+    const dv = walk.dive, r = walk.recv; if (!dv || !r || !r.dive) return null;
+    const Z = vbRecvZone(r); let cx = Z.cx, cz = Z.cz, pc = null;
+    const cost = (q) => { const dh = Math.hypot(q[0] - cx, q[2] - cz); return dh > Z.R || q[1] < Z.low || q[1] > Z.top ? null : dh + Math.abs(q[1] - Z.hy) * 0.6; };
+    for (let u = 0, t = dv.t; t < 0.46; u += 1 / 120, t += 1 / 120) {
+      const q = at(u), c = t < 0.12 ? null : cost(q);
+      if (c != null) { const n = cost(at(u + 1 / 60)); if (n == null || n >= c - 1e-4 || (pc && c > pc[0] + 1e-3) || q[1] < 0.12) return [c, u, ...q]; pc = [c, u, ...q]; }   // 跟判定一樣：手先不動，球下一格會更遠＝就是現在碰
+      const e = Math.min(1, t / 0.45), k = e < 0.6 ? 1 : 1 - ((e - 0.6) / 0.4) * 0.85; cx += dv.vx * k / 120; cz += dv.vz * k / 120;
+    }
+    return pc;
+  }
+  const G = av.g.position, w = av._dvv || [0, 0]; let pc = null;
+  for (let u = 0; u < 0.6; u += 1 / 120) { const q = at(u), dh = Math.hypot(q[0] - G.x - w[0] * u, q[2] - G.z - w[1] * u); if (pc && (dh > pc[0] || q[1] < 0.5)) break; pc = [dh, u, ...q]; }
+  return pc && (pc[1] > 0 || going) && v.y - g * pc[1] < 0 && pc[0] < 2 && pc[3] < 1.3 && pc[1] < 0.55 ? pc : null;   // 已經彈起來、從旁邊過去的球不追；本來就在接的那顆還在往下掉（還沒碰到）→ 繼續跟
+}
 function avDiveBall(av, dt) {
+  { const n = av.g.position, o = av._dvp; if (dt > 1e-4) { if (o && Math.hypot(n.x - o[0], n.z - o[1]) < 12 * dt + 0.05) { const w = av._dvv || (av._dvv = [0, 0]); w[0] += ((n.x - o[0]) / dt - w[0]) * 0.5; w[1] += ((n.z - o[1]) / dt - w[1]) * 0.5; } else av._dvv = [0, 0]; av._dvp = [n.x, n.z]; } }   // 這個人現在每秒移動多少
+  if (RP.on) {   // 回放：碰球的時間、位置開始播之前就從球路算好了（09-replay.js rpDives），手直接等在那裡
+    const H = av._rdh, s = H ? H.t - RP.t : 0; if (H && s > -0.45) {
+      (av._db || (av._db = new THREE.Vector3())).copy(H.P); (av._dbv || (av._dbv = new THREE.Vector3())).copy(H.v); (av._dbB || (av._dbB = new THREE.Vector3())).copy(H.P); av._dbT = s; av._dvm = H.far > 1.3 ? 1 : 0.6;
+      av._dbw = s > 0 ? clamp((0.5 - s) / 0.2, 0, 1) : clamp(1 - (-s - 0.2) / 0.25, 0, 1); av._dbL = s <= 0; return;
+    }
+    av._dbL = false; av._dbB = null; av._dbT = null; if (av._db) av._dbw = Math.max(0, (av._dbw || 0) - dt * 2.5); return;
+  }
+  const T0 = av._dbT; av._dbT = null; if (T0 == null) av._dvm = 0.6;   // 身體最多補幾公尺：平常 0.6；別人的畫面會晚一點點，碰球那刻人還離球 1.3 m 以上 → 多補到 1
   (av.spine || av.g).getWorldPosition(DB_C);
   let best = null, bd = 4.5;
   for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m)) continue; m.updateWorldMatrix(true, false); DB_F.setFromMatrixPosition(m.matrixWorld); const d = DB_F.distanceTo(DB_C); if (d < bd) { bd = d; best = m; DB_B.copy(DB_F); } }
   const LK = best && best.userData.lock, hv = best && best.userData.hv;
-  if (LK && LK.av === av) { (av._db || (av._db = new THREE.Vector3())).copy(LK.C); av._dbw = clamp(1 - ((performance.now() - LK.t0) / 1000 - 0.2) / 0.25, 0, 1); av._dbL = true; return; }   // 碰到球之後只盯擊球點一下（約 0.2 秒後慢慢放掉）：碰球記錄會留約 1 秒，一直盯著，人滑過去之後頭就轉回去看後面地上（12-09 使用者：頭往右撇）
+  if (LK && LK.av === av) { (av._db || (av._db = new THREE.Vector3())).copy(LK.C); av._dbw = clamp(1 - ((performance.now() - LK.t0) / 1000 - 0.2) / 0.25, 0, 1); av._dbL = true; av._dbT = -(performance.now() - LK.t0) / 1000; return; }   // 碰到球之後只盯擊球點一下（約 0.2 秒後慢慢放掉）：碰球記錄會留約 1 秒，一直盯著，人滑過去之後頭就轉回去看後面地上（12-09 使用者：頭往右撇）
+  const pl = best && !av._fpv ? avDivePlan(av, best, T0 != null) : null;
+  if (pl) { if (pl[0] > 1.3 && !(av === TP.av && walk.on)) av._dvm = 1; (av._db || (av._db = new THREE.Vector3())).set(pl[2], pl[3], pl[4]); (av._dbv || (av._dbv = new THREE.Vector3())).copy(av === TP.av && walk.on ? DB_V : best.userData.av || hv); (av._dbB || (av._dbB = new THREE.Vector3())).copy(DB_B); av._dbT = Math.max(1e-3, pl[1]); av._dbw = clamp((0.5 - pl[1]) / 0.2, 0, 1); av._dbL = false; return; }
+  const own = av === TP.av && walk.on;
+  if (T0 != null && av._db && (own ? T0 < 0.05 && T0 > -0.03 : T0 > -0.45)) { av._dbT = own ? Math.min(0, T0 - dt) : T0 - dt; if (T0 < -0.2) av._dbw = Math.max(0, (av._dbw || 0) - dt * 4); return; }   // 剛碰到、碰球紀錄下一格才會有：手留在碰球點（別人：球先彈走、人的畫面晚一點才到，也照原本算好的點接完）
   if (hv && hv.lengthSq() > 1 && hv.dot(DB_F.copy(DB_C).sub(DB_B)) > 0) {
     let dc = bd; DB_F.copy(DB_B);   // 球路上第一個進到手搆得到（胸口 0.95 m 內）的點＝會碰到球的地方；一直搆不到就取最靠近的點
     for (let t = 0.02; t <= 0.5 && dc > 0.95; t += 0.02) { const x = DB_B.x + hv.x * t, y = Math.max(BALL_R, DB_B.y + hv.y * t - 4.9 * t * t), z = DB_B.z + hv.z * t, d = Math.hypot(x - DB_C.x, y - DB_C.y, z - DB_C.z); if (d < dc) { dc = d; DB_F.set(x, y, z); } }
@@ -1451,6 +1485,7 @@ function avGroundPts(av) {
   for (const [x, y, z] of [[0, 0.9, 0.13], [0, 0.9, -0.13], [0.15, 0.95, 0], [-0.15, 0.95, 0]]) P.push([av.root, x, y, z]);
   return P;
 }
+const rpDiveK = (av) => (RP.on && (av.fall || av._fa > 0.01) ? RP.speed : 1);   // 12-27 精華慢動作：撲救也跟著慢（以前照真實時間撲，球還沒到人就撲完了）
 const avTree = (av) => (av.g.treeLite ? av.g.treeLite() : av.g.updateMatrixWorld(true));   // 只重算公仔的關節（js/fast-tree.js）
 // 比讚、拍手：手漸漸伸過去、做完漸漸放下（av._ges＝{ k, t 做了幾秒, w 0～1 }，js/avatar-real.js gesOnHand 用）
 // 12-27 使用者「拍手的動作沒有音效 應該跟擊掌那個一樣」：兩手碰在一起那一下出聲（擊掌同一段錄音），從那個人的位置傳出來；自己、別人、電腦、重播都走這裡（js/avatar-real.js GES＝第幾秒碰到）
@@ -1472,7 +1507,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (av.left && (P.hd || P.ges)) P = avMirror(P);
   { const n0 = performance.now(), g0 = P.stg || 0; if (g0) av._stgT = n0; av._stgOn = n0 - (av._stgT || -1e9) < 900; av._stg = av._stgOn ? (av._stg || 0) + (g0 - (av._stg || 0)) * 0.2 : 0; }   // 接球斜平台的前後腳（avRecvPose → avatar-real.js footStep）；放開後 0.9 秒內把腳收回來
   av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
-  const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)); av._t = now;
+  const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)) * rpDiveK(av); av._t = now;
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = av.fall, fT = F ? clamp(F.a, 0, 1) : 0;
   if (F && !av._fOn) av._ft = 0; av._fOn = !!F;
@@ -1480,7 +1515,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (F) { av._fd = F.d; av._ff = F.fish; av._ft = F.t != null ? F.t : (av._ft || 0) + dt; }
   const fa = av._fa, fd = av._fd || 0, ft = av._ft || 0;
   const DK = fa > 0.01 ? avDiveKey(fd, ft, av._ff) : null;
-  if (DK) avDiveBall(av, dt); else if (av._db) { av._db = null; av._dbw = 0; }
+  if (DK) avDiveBall(av, dt); else if (av._db || av._dvp) { av._db = null; av._dbw = 0; av._dbT = null; av._dvp = null; }
   if (DK) {
     const P0 = P; P = fa > 0.995 ? DK.pose : avMix(P0, DK.pose, fa); k = Math.max(k, 0.35);
     // 起身（撲救結束、fa 往 0 退）：腿先收回身體下面，不要上身都起來了腿還照撲出去的樣子往後伸直拖在地上（2026-11-24 使用者：撲救站起來腳被拉成很斜）

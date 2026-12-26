@@ -98,6 +98,42 @@ function recAnalyze(frames, events) {
 //   做法：照落地前的速度算出真正碰地的時間和位置，在那裡補一個點（不圓角）；之後的高度照 engine/ball.js 的彈法算（反彈 62%、越彈越低、最後貼地滾），左右前後照錄到的走。
 //   沙灘、雪地、水田本來就不彈：只補碰地那一點，之後照錄到的停在那裡。落地後又被人打起來：從那一下之前接回錄到的球路
 const RP_REST = 0.62;
+// 撲救碰球（12-27 使用者「魚躍碰到球的時候回放的時候感覺球都不是在手上啊 感覺都是用別的部位碰到」）
+//   量到：比賽當下球面離手 0～6 公分，精華慢動作差 38～50 公分——撲救動作照真實時間跑，慢動作時球還沒到人已經撲完；
+//   碰到球那一下一秒只錄 30 格，常常落在兩格中間，球路又被磨圓，看起來球沒到手上就轉彎。
+//   做法：開回放時先從球路算出每次撲救「第幾秒、在哪裡碰到」，在那裡補一個不圓角的點；人照錄影的時間撲，手直接等在那一點（avDiveBall）
+function rpDives(A, F) {
+  const runs = [], open = new Map(), g = 9.8 * VB.ts * VB.ts;
+  for (const f of F) {
+    const now = new Set();
+    for (const p of f.p) { if (!(p[5] >= 10 && p[5] <= 12)) continue; now.add(p[0]); const q = open.get(p[0]); if (q && q.c === p[5] && f.t - q.t1 < 0.2) q.t1 = f.t; else { const n = { id: p[0], c: p[5], t0: f.t, t1: f.t, h: null }; open.set(p[0], n); runs.push(n); } }
+    for (const id of [...open.keys()]) if (!now.has(id)) open.delete(id);
+  }
+  A.dives = runs;
+  for (const R of runs) {
+    let B = null;
+    for (const T of A.tracks.values()) for (let i = 1; i + 2 < T.length; i++) {
+      const a = T[i - 1], b = T[i], c = T[i + 1], d = T[i + 2]; if (b.t < R.t0 - 0.05) continue; if (b.t > R.t0 + 0.7) break;
+      if (a.held || b.held || c.held || d.held || b.cut || c.cut || d.cut || b.y > 1.6) continue;
+      const h1 = b.t - a.t, h = c.t - b.t, h2 = d.t - c.t; if (!(h1 > 0 && h > 0 && h2 > 0)) continue;
+      const v = [(b.x - a.x) / h1, (b.y - a.y) / h1 - (g * h1) / 2, (b.z - a.z) / h1], w = [(d.x - c.x) / h2, (d.y - c.y) / h2 + (g * h2) / 2, (d.z - c.z) / h2];   // 進來到 b 的速度、從 c 飛出去的速度
+      const dv = [w[0] - v[0], w[1] - v[1] + g * h, w[2] - v[2]], k = Math.hypot(...dv); if (k < 3 || dv[1] < 1.5) continue;
+      const e = [b.x - (c.x - w[0] * h), b.y - (c.y - w[1] * h - (g * h * h) / 2), b.z - (c.z - w[2] * h)], u = clamp((e[0] * (w[0] - v[0]) + e[1] * (w[1] - v[1]) + e[2] * (w[2] - v[2])) / Math.max(1e-6, (w[0] - v[0]) ** 2 + (w[1] - v[1]) ** 2 + (w[2] - v[2]) ** 2), 0, h), o = h - u;   // 進來的路和出去的路最靠近的那一刻
+      const x = (b.x + v[0] * u + c.x - w[0] * o) / 2, y = Math.max(BALL_R, (b.y + v[1] * u - (g * u * u) / 2 + c.y - w[1] * o - (g * o * o) / 2) / 2), z = (b.z + v[2] * u + c.z - w[2] * o) / 2, t = b.t + u;
+      const f = F[rpFrameIdx(F, t)], p = f && f.p.find((q) => q[0] === R.id); if (!p) continue;
+      const far = Math.hypot(p[1] - x, p[2] - z); if (far > 2.4 || y > 1.4 || f.p.some((q) => q[0] !== R.id && Math.hypot(q[1] - x, q[2] - z) < far - 0.5)) continue;   // 別人比他近很多＝不是他碰的
+      if (!B || k > B.k + 2) B = { T, k, t, x, y, z, v, far };
+    }
+    if (!B) continue;
+    const { T, t, x, y, z, v } = B; R.h = { t, far: B.far, P: new THREE.Vector3(x, y, z), v: new THREE.Vector3(...v) };
+    const i = T.findIndex((q) => q.t > t), n = [T[i - 1], T[i]].find((q) => q && Math.abs(q.t - t) < 0.003);
+    if (n) Object.assign(n, { x, y, z, fl: true }); else T.splice(i, 0, { t, x, y, z, fl: true, held: false, cut: false });
+  }
+  return A;
+}
+function rpFrameIdx(F, t) { let lo = 0, hi = F.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m].t <= t) lo = m; else hi = m; } return F[hi] && F[hi].t <= t ? hi : lo; }
+// 這個人現在的撲救（撲完起身那 0.6 秒也算）
+const rpDiveAt = (A, id) => A.dives && A.dives.find((d) => d.id === id && RP.t >= d.t0 - 1e-6 && RP.t < d.t1 + 0.6);
 function rpLand(A) {
   const g = 9.8 * VB.ts * VB.ts, still = 0.5 * VB.ts, R = BALL_R, sand = !!BALL_OPEN.sand, B = [];
   for (const [id, T] of A.tracks) {
@@ -182,7 +218,7 @@ const rpCamKeep = () => { RP.cam0 = { p: camera.position.clone(), q: camera.quat
 function openReplay() {
   if (REC.on) recToggle();
   if (REC.frames.length < 10) { toast('還沒有錄影：先按「● 錄影」，打完球再按停止'); return; }
-  const A = rpLand(recAnalyze(REC.frames, REC.events));
+  const A = rpLand(rpDives(recAnalyze(REC.frames, REC.events), REC.frames));
   rpCamKeep(); RP.on = true; RP.A = A; RP.F = REC.frames; RP.hl = null; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = REC.cam ? 'cam' : 'top';
   { let sx = 0, sz = 0, n = 0; for (const T of A.tracks.values()) for (const q of T) { sx += q.x; sz += q.z; n++; } const mx = n ? sx / n : 0, mz = n ? sz / n : 0; RP.topC = state.items.filter((i) => CAT[i.type].court).sort((a, b) => Math.hypot(a.x - mx, a.z - mz) - Math.hypot(b.x - mx, b.z - mz))[0] || null; }
   RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.camP = null; RP.marks = [];
@@ -392,7 +428,8 @@ function updateReplay(dt) {
     av.g.position.set(X, 0, Z); av.g.rotation.y = M[3] + Math.PI; av.body.position.y = M[2];
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
     if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt * RP.speed;
-    av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : poseC === 24 ? { a: 1, d: 0, fish: 'slip' } : null;
+    const dvR = rpDiveAt(A, id); av._rdh = dvR ? dvR.h : null;   /* 撲救：什麼時候、在哪裡碰到球（rpDives） */
+    av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10], t: dvR ? RP.t - dvR.t0 : av.poseT } : poseC === 24 ? { a: 1, d: 0, fish: 'slip', t: av.poseT } : null;
     const bw = poseC ? 0 : rpBlkSoon(RF, fi, id);
     avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : bw > 0 ? avMix(avSetPose(poseC, av.poseT / 0.45, bs), AVP.blockReady, bw) : avSetPose(poseC, av.poseT / 0.45, bs), rpK(0.4), sp, av.body.position.y > 0.08);
     if (poseC >= 25 && poseC <= 28) { let tb = null, td = 0.9; for (const r of f0.b) { const d = r[4] === 1 ? Math.hypot(r[1] - X, r[3] - Z) : 9; if (d < td) { td = d; tb = RP.ballsM.get(r[0]); } } avTossHand(av, tb, av.poseT, poseC < 27 ? AI_TOSS_REL : JS_REL, poseC === 25 || poseC === 28); } else av._toB = null;   // 拋球：手掌托著球
@@ -726,7 +763,7 @@ function hlOpen0(clips, rec, watch) {
   }
   const A = recAnalyze(F, []);
   for (const T of A.tracks.values()) for (const g of segs) { const q = g.t0 > 0 && T.find((x) => x.t >= g.t0 - 1e-6); if (q) q.cut = true; }   // 段和段中間不是真的飛過去：光帶從新的一段重新開始
-  rpLand(A);
+  rpLand(rpDives(A, F));
   rpCamKeep(); RP.on = true; RP.A = A; RP.F = F; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = 'hl'; RP.followJump = true; RP.hlPh = '';
   RP.hl = { segs, snd, rec, watch: !!watch, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
   RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.camP = null; RP.marks = [];
