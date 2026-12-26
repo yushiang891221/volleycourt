@@ -8,6 +8,7 @@ import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { setShade } from './js/look-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
+import { devIcon, devKind } from './js/device-icon.js';   // 記分板名字旁的裝置圖示（跟大廳名牌、載入畫面同一套）
 import { uiIcon } from './js/ui-icons.js';   // 其他線條圖示（遊戲裡不准用 emoji）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
 import { myTitle, myWheel, wheelPages, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤

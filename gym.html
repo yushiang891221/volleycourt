@@ -1317,46 +1317,35 @@ body.touch-ui.vm-live.vm-say .vm-hud .vm-sb { transform: none; opacity: 1; visib
 /* 比賽中其他跳字放在計分板下面 */
 body:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
 body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }
-/* 12-07 TAB 戰績板（參考 Valorant）：中間一塊半透明深藍表格，兩隊分開、自己那列亮黃線 */
-#tab-board { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); z-index: 400; width: min(760px, 92vw); color: #FFF4DF; pointer-events: auto; font-family: 'Noto Sans TC', sans-serif; }
+/* 按住 Tab（手機點計分條）的記分板。12-27 使用者「重製新版記分板」：跟大廳同一套（深藍底、隊色斜切條、球黃牌子、反白＝自己），兩隊左右分開，接在計分條下面 */
+#tab-board { --c: 24px 64px 50px 50px 58px; --h: 46px; position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px + 40px * var(--sb, 1) / var(--hud, 1)); transform: translateX(-50%); z-index: 400; display: grid; grid-template-columns: repeat(2, 464px); gap: 0 8px; align-items: start; zoom: var(--hud, 1); color: #FFF4DF; pointer-events: auto; font-family: 'Noto Sans TC', sans-serif; font-weight: 900; }
+#tab-board[data-n=few] { --h: 58px; }
 #tab-board[hidden] { display: none !important; }
-#tab-board header { display: flex; align-items: center; justify-content: center; gap: 22px; margin-bottom: 10px; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-#tab-board header b { font: 400 46px/1 Anton, sans-serif; letter-spacing: 1px; }
-#tab-board header .tb-a { color: #FF8A6E; } #tab-board header .tb-b { color: #3FD0C1; }
-#tab-board header div { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; font-size: 12px; font-weight: 900; }
-#tab-board header div small { font-size: 12px; color: rgba(255,244,223,.75); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }   /* 12-22 隊名再長也不撐歪整塊 */
-#tab-board header div small:first-child { text-align: right; }
-#tab-board header div span { font-size: 11px; color: #FFB81C; letter-spacing: 1px; white-space: nowrap; }
-#tab-board table { width: 100%; border-collapse: separate; border-spacing: 0 2px; font-size: 13px; }
-#tab-board th { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: rgba(255,244,223,.55); text-align: center; padding: 0 8px 4px; }
-#tab-board td { background: #0D1D3C; text-align: center; padding: 7px 8px; font: 400 16px Anton, 'Noto Sans TC', sans-serif; letter-spacing: .5px; }
-#tab-board .tb-n { text-align: left; width: 38%; font: 900 14px 'Noto Sans TC', sans-serif; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 0; }
-#tab-board th.tb-n { font-size: 11px; color: rgba(255,244,223,.55); padding-left: 14px; }
-#tab-board tr.t0 td.tb-n { border-left: 4px solid #D8583A; padding-left: 10px; } #tab-board tr.t1 td.tb-n { border-left: 4px solid #1E9489; padding-left: 10px; }
-#tab-board tr.me td { background: linear-gradient(rgba(255,184,28,.2),rgba(255,184,28,.2)), #0D1D3C; } #tab-board tr.me td.tb-n { border-left-color: #FFB81C; color: #FFB81C; }
-#tab-board tr.tb-gap td { background: none; padding: 3px 0; }
-#tab-board .tb-ping { font-size: 14px; color: rgba(255,244,223,.45); } #tab-board .tb-ping small { font: 700 10px 'Noto Sans TC', sans-serif; margin-left: 2px; opacity: .7; }
-#tab-board .tb-ping.tb-sub { font: 700 11px 'Noto Sans TC', sans-serif; letter-spacing: 0; white-space: nowrap; color: rgba(255,244,223,.75); }
-#tab-board .tb-ping.ok { color: #6EE7A8; } #tab-board .tb-ping.mid { color: #FFB81C; } #tab-board .tb-ping.bad { color: #FF8A6E; }
-body.touch-ui #tab-board { top: calc(env(safe-area-inset-top, 0px) + 50px); width: min(520px, 70vw); }
-body.touch-ui #tab-board header { margin-bottom: 2px; gap: 12px; } body.touch-ui #tab-board header b { font-size: 22px; } body.touch-ui #tab-board header div, body.touch-ui #tab-board header div small { font-size: 10px; } body.touch-ui #tab-board header div span { font-size: 9px; }
-body.touch-ui #tab-board table { border-spacing: 0 1px; font-size: 11px; }
-body.touch-ui #tab-board th { font-size: 9px; padding: 0 4px 1px; }
-body.touch-ui #tab-board td { padding: 1px 6px; font-size: 12px; line-height: 16px; } body.touch-ui #tab-board .tb-n { font-size: 11px; } body.touch-ui #tab-board .tb-ping { font-size: 11px; } body.touch-ui #tab-board .tb-ping small { display: none; }
-body.touch-ui #tab-board tr.tb-gap td { padding: 1px 0; line-height: 2px; }
-/* 12-07 使用者：戰績板太寬、空白太多（減少一點點）→ 寬度照內容：電腦約 560、手機約 370 */
-#tab-board { width: max-content !important; max-width: 92vw; }
-#tab-board table { width: auto; }
-#tab-board .tb-n { width: 200px; max-width: 200px; }
-#tab-board td:not(.tb-n), #tab-board th:not(.tb-n) { width: 80px; padding-left: 4px; padding-right: 4px; }
-body.touch-ui #tab-board .tb-n { width: 130px; max-width: 130px; }
-body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) { width: 58px; padding-left: 2px; padding-right: 2px; }
-/* 12-07 使用者：每個人之間不要有空隙 → 列跟列貼在一起，只留一條很淡的分隔線 */
-#tab-board table, body.touch-ui #tab-board table { border-spacing: 0; }
-#tab-board tbody td { box-shadow: inset 0 -1px 0 rgba(255,244,223,.06); }
-/* 12-07 使用者：最上面欄位名稱也要在表上（有底色才看得清楚） */
-#tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
-body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
+#tab-board .tb-to { grid-column: 1 / -1; justify-self: center; margin-bottom: 8px; padding: 0 20px; background: rgba(12,20,42,.8); color: #FFB81C; font-size: 15px; line-height: 28px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 8px 100%); }
+#tab-board section { min-width: 0; }
+#tab-board header, #tab-board .tb-r { display: grid; align-items: center; justify-items: center; }
+#tab-board header { grid-template-columns: minmax(0, 1fr) var(--c); height: 40px; padding-right: 10px; margin: 0; font-size: 13px; white-space: nowrap; }
+#tab-board .t0 header { background: #D8583A; clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); } #tab-board .t1 header { background: #1E9489; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }
+#tab-board header strong { justify-self: stretch; padding: 0 10px 0 24px; font-size: 21px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; }
+#tab-board .tb-r { grid-template-columns: calc(var(--h) + 6px) minmax(0, 1fr) var(--c); height: var(--h); padding-right: 10px; background: rgba(12,20,42,.88); }
+#tab-board .tb-d { display: grid; } #tab-board .tb-d .dev-ic { width: 17px !important; height: 17px !important; margin: 0 !important; }
+#tab-board .tb-r + .tb-r { box-shadow: inset 0 2px 0 rgba(255,244,223,.1); }
+#tab-board .tb-h { align-self: stretch; justify-self: stretch; position: relative; overflow: hidden; background: rgba(255,244,223,.12); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); } #tab-board .tb-h img { position: absolute; left: calc(50% - 3px); bottom: 0; height: 100%; transform: translateX(-50%); } #tab-board .tb-h svg { position: absolute; left: calc(50% - 3px); bottom: 0; height: 84%; transform: translateX(-50%); fill: rgba(255,244,223,.4); }
+#tab-board .tb-n { justify-self: stretch; padding: 0 6px 0 10px; font-size: 17px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-board .tb-v { font: 400 20px/1 Anton, sans-serif; } #tab-board .tb-v.k { font-size: 26px; } #tab-board .tb-v u { display: block; min-width: 1.1em; padding: .16em .32em; text-align: center; text-decoration: none; }
+#tab-board .tb-v.z { opacity: .4; } #tab-board .tb-v.top u { background: #FFB81C; color: #101723; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+#tab-board .tb-ping { font: 400 15px/1 Anton, sans-serif; letter-spacing: .4px; color: rgba(255,244,223,.45); }
+#tab-board .tb-ping.ok { color: #6EE7A8; } #tab-board .tb-ping.mid { color: #FFB27A; } #tab-board .tb-ping.bad { color: #FF6A55; }
+#tab-board .tb-ping.tb-sub { font: 900 12px/1 'Noto Sans TC', sans-serif; letter-spacing: 0; white-space: nowrap; color: rgba(255,244,223,.75); }
+#tab-board .tb-r.me { background: #FFF4DF; color: #101723; box-shadow: none; } #tab-board .tb-r.me .tb-h { background: rgba(16,23,35,.16); } #tab-board .tb-r.me .tb-h svg { fill: rgba(16,23,35,.45); } #tab-board .tb-r.me .tb-ping { color: rgba(16,23,35,.6); } #tab-board .tb-r.me .tb-ping.ok { color: #14736B; } #tab-board .tb-r.me .tb-ping.mid { color: #A8501A; } #tab-board .tb-r.me .tb-ping.bad { color: #C22A17; }
+/* 手機橫拿：整排放得進左右安全區；打開時計分條不收，比分一直看得到 */
+body.touch-ui #tab-board { --c: 18px 48px 36px 36px 38px; --h: 32px; zoom: 1; top: calc(env(safe-area-inset-top, 0px) + 8px + 32px * var(--sb, 1)); grid-template-columns: repeat(2, min(366px, calc(50vw - max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) - 3px))); gap: 0 6px; }
+body.touch-ui #tab-board[data-n=few] { --h: 44px; }
+body.touch-ui #tab-board .tb-to { margin-bottom: 5px; padding: 0 14px; font-size: 12px; line-height: 20px; }
+body.touch-ui #tab-board header { height: 28px; padding-right: 6px; font-size: 11px; } body.touch-ui #tab-board header strong { padding: 0 6px 0 16px; font-size: 16px; }
+body.touch-ui #tab-board .tb-r { padding-right: 6px; } body.touch-ui #tab-board .tb-d .dev-ic { width: 14px !important; height: 14px !important; } body.touch-ui #tab-board .tb-n { padding: 0 4px 0 7px; font-size: 14px; }
+body.touch-ui #tab-board .tb-v { font-size: 16px; } body.touch-ui #tab-board .tb-v.k { font-size: 20px; } body.touch-ui #tab-board .tb-ping { font-size: 13px; } body.touch-ui #tab-board .tb-ping.tb-sub { font-size: 10px; }
+body.touch-ui.vm-live:has(#tab-board:not([hidden])) .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
 /* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
 body.touch-ui .vpad button.tb-pass { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
@@ -1643,8 +1632,6 @@ body:not(.touch-ui) .vm-hud .vm-sb { transform: translateX(-50%) scale(calc(1.3 
 .vm-sb em#vm-sc i.sa { background: #D8583A !important; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important; } .vm-sb em#vm-sc i.sb { background: #1E9489 !important; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important; }
 body:not(.touch-ui) .vm-sb em#vm-sc i { width: 50px !important; padding: 5px 0 !important; font-size: 21px !important; } .vm-sb em#vm-sc b { padding: 0 1px !important; background: none !important; color: #C9D3E6 !important; }
 body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
-/* 按住 Tab 的計分板 */
-#tab-board { zoom: var(--hud, 1) !important; width: min(760px, calc(92vw / var(--hud, 1))) !important; } #tab-board table { border-spacing: 0 !important; background: rgba(12,20,42,.88) !important; } #tab-board td { background: none !important; border-bottom: 2px solid rgba(255,244,223,.1) !important; } #tab-board th { padding-top: 8px !important; color: #C9D3E6 !important; } #tab-board tr.me td { background: rgba(255,184,28,.2) !important; } #tab-board .tb-gap td { border: 0 !important; background: rgba(8,14,30,.55) !important; }
 }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
@@ -2050,6 +2037,7 @@ import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { setShade } from './js/look-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
+import { devIcon, devKind } from './js/device-icon.js';   // 記分板名字旁的裝置圖示（跟大廳名牌、載入畫面同一套）
 import { uiIcon } from './js/ui-icons.js';   // 其他線條圖示（遊戲裡不准用 emoji）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
 import { myTitle, myWheel, wheelPages, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
@@ -30102,6 +30090,8 @@ function toBtn() {
   b.textContent = q && VM.toQc === t ? '這球打完暫停' : `暫停 ${left}`;
 }
 // 12-07 使用者：按住 TAB 看所有人的戰績（參考 Valorant 戰績板）：攻擊得分、助攻、失誤、PING
+//   12-27 使用者「重製新版記分板」：兩隊左右分開、接在上方計分條下面（左右跟計分條一樣）；比分、局數燈計分條已經有，這裡不再寫一次
+//     隊名和欄位名稱同一條隊色；自己那列反白；攻擊得分、助攻全場最多的人用球黃牌子標出來；頭像用小地圖拍好的那一張
 //   電腦：比賽中按住 TAB 打開、放開關掉；手機：點上方計分板打開／再點一次關掉
 //   數字：房主（或練習）直接看 MREC；加入的人看房主每分跟得分訊息一起送來的 VM.sb（12-match-2v2.js tabPack）
 {
@@ -30120,16 +30110,21 @@ function toBtn() {
   // 12-25 使用者「我看不到它們到底是真人玩家還是電腦在玩」：電腦的名字跟名牌一樣寫「AI・」；真人離開由電腦代打的，延遲那格寫「電腦代打」
   const isBot = (id) => !!VM.ai?.has?.(id), isSub = (id) => isBot(id) && !/^ai/.test(id);
   const nameOf = (id) => { const n = vmName(id); return isBot(id) ? vmBotTag(n) : n; };
-  const pingCell = (ms, sub) => sub ? '<td class="tb-ping tb-sub">電腦代打</td>' : ms === '' ? '<td class="tb-ping">–</td>' : `<td class="tb-ping ${ms < 60 ? 'ok' : ms < 120 ? 'mid' : 'bad'}">${ms}<small>ms</small></td>`;
+  // 延遲的顏色跟選伺服器那裡同一套（js/servers.js pingLevel：20 以內綠、100 以內橘、超過 100 才紅）
+  const pingCell = (ms, sub) => sub ? '<span class="tb-ping tb-sub">電腦代打</span>' : ms === '' ? '<span class="tb-ping">–</span>' : `<span class="tb-ping ${ms < 20 ? 'ok' : ms <= 100 ? 'mid' : 'bad'}">${ms}</span>`;
+  const face = (id) => { const h = tmapHead(tmapLook(id)); return `<i class="tb-h">${h ? `<img src="${h.src}" alt="">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9.5" r="4.5"/><path d="M3 24c0-6 4-8.5 9-8.5s9 2.5 9 8.5z"/></svg>'}</i>`; };
+  // 12-27 使用者「沒顯示玩家遊玩裝置」：連線時本來就會說自己用手機、平板還是電腦（07-net.js 的 dv）；電腦球員、代打的不顯示
+  const dev = (id) => isBot(id) || /^ai/.test(id) ? '' : devIcon(id === vmMe() ? devKind() : NET.peers.get(id)?.dv)?.outerHTML || '';
+  let last = '';
   const render = () => {
     if (!VM.on) { show(false); return; }
-    const me = vmMe(), multi = vmMulti();
-    const head = `<header><b class="tb-a">${VM.sc[0]}</b><div><small>${esc(vmTeamLabel(0))}</small><span>${multi ? `第 ${VM.setNo || 1} 局 · 局數 ${(VM.sets || [0, 0])[0]}：${(VM.sets || [0, 0])[1]}` : `先到 ${VM.to} 分`}</span><small>${esc(vmTeamLabel(1))}</small></div><b class="tb-b">${VM.sc[1]}</b></header>`;
-    const rows = [0, 1].map((t) => (VM.team[t] || []).filter(Boolean).map((id) => {
-      const [k, as, e] = stat(id);
-      return `<tr class="t${t}${id === me ? ' me' : ''}"><td class="tb-n">${esc(nameOf(id))}</td><td>${k}</td><td>${as}</td><td>${e}</td>${pingCell(ping(id), isSub(id))}</tr>`;
-    }).join('')).join('<tr class="tb-gap"><td colspan="5"></td></tr>');
-    el.innerHTML = `${head}<table><thead><tr><th class="tb-n">球員</th><th>攻擊得分</th><th>助攻</th><th>失誤</th><th>PING</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const me = vmMe(), T = [0, 1].map((t) => (VM.team[t] || []).filter(Boolean).map((id) => [id, stat(id)])), all = T.flat();
+    // 全場最多：0 不標；三個人以上一樣多＝還分不出來，也不標
+    const top = [0, 1].map((c) => { const m = Math.max(0, ...all.map((p) => p[1][c])); return m && all.filter((p) => p[1][c] === m).length < 3 ? m : -1; });
+    const num = (v, c) => `<b class="tb-v${c === 0 ? ' k' : ''}${v ? '' : ' z'}${c < 2 && v === top[c] ? ' top' : ''}"><u>${v}</u></b>`;
+    const html = `<div class="tb-to">${vmMulti() ? `第 ${VM.setNo || 1} 局` : `先到 ${VM.to} 分`}</div>` + T.map((ps, t) => `<section class="t${t}"><header><strong>${esc(vmTeamLabel(t))}</strong><i></i><span>攻擊得分</span><span>助攻</span><span>失誤</span><span>PING</span></header>${ps.map(([id, v]) => `<div class="tb-r${id === me ? ' me' : ''}">${face(id)}<span class="tb-n">${esc(nameOf(id))}</span><i class="tb-d">${dev(id)}</i>${v.map(num).join('')}${pingCell(ping(id), isSub(id))}</div>`).join('')}</section>`).join('');
+    el.dataset.n = Math.max(T[0].length, T[1].length) > 3 ? 'many' : 'few';
+    if (html !== last) { last = html; el.innerHTML = html; }   // 沒變就不重畫（頭像才不會閃）
   };
   const show = (on) => {
     on = !!on && VM.on;
@@ -30869,7 +30864,7 @@ function start(hot) {
 
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
-if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get TOUCH() { return TOUCH; }, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
+if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get TOUCH() { return TOUCH; }, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get MREC() { return MREC; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, RSH, realMerge: setRealLod.merge, get batch() { return BATCH; }, get rp() { return RP; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
 if (window.__gym) Object.assign(window.__gym, { hallShade, HALL_SH, BODY_SH, lookNew: hallShade });   /* 12-26 偵錯：人、球、腳下影子的新舊畫法對照 */
 if (window.__gym) Object.assign(window.__gym, { composer, smaa, lensPass, LENS, gtao, funDimPass, buildingGroup, get phoneView() { return PHONE_VIEW; } });   /* 12-24 偵錯：量顯示晶片每一段花多少 */
