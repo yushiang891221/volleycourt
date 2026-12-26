@@ -9,10 +9,10 @@ const load = (hostname, search, now, code = src) => {
 const tw = (s) => Date.parse(s + '+08:00'), site = (s, h = 'playone.fyi', q = '') => load(h, q, tw(s)).API.on;
 assert.equal(site('2027-01-27T23:59:59'), false, '1/27 還沒換'); assert.equal(site('2027-01-28T00:00:00'), true, '1/28 半夜換上');
 assert.equal(site('2027-02-06T12:00:00'), true, '初一'); assert.equal(site('2027-02-21T23:59:59'), true, '2/21 最後一天'); assert.equal(site('2027-02-22T00:00:00'), false, '2/22 收掉');
-assert.equal(site('2026-12-25T12:00:00', 'playone.fyi', '?ny=1'), false, '正式站不能用網址偷開'); assert.equal(site('2026-12-25T12:00:00', 'private-test.volleycourt-static.pages.dev'), true, '測試站先給看');
+assert.equal(site('2026-12-25T12:00:00', 'playone.fyi', '?ny=1'), false, '正式站不能用網址偷開'); assert.equal(site('2026-12-25T12:00:00', 'private-test.volleycourt-static.pages.dev'), false, '12-26 起測試站看平常的樣子'); assert.equal(site('2026-12-25T12:00:00', 'private-test.volleycourt-static.pages.dev', '?ny=1'), true, '測試站加參數看過年的');
 assert.equal(site('2026-12-25T12:00:00', '127.0.0.1'), false, '本機平常不開'); assert.equal(site('2026-12-25T12:00:00', '127.0.0.1', '?ny=1'), true, '本機加參數才開');
 // 12-24 使用者「這個先不能上正式」：開關沒打開時，正式站連過年那幾天也不能出現；測試站照樣看得到
-if (/const ARENA_NY_LIVE = false;/.test(real)) { assert.equal(load('playone.fyi', '', tw('2027-02-06T12:00:00'), real).API.on, false, '正式站先不開'); assert.equal(load('private-test.volleycourt-static.pages.dev', '', tw('2026-12-25T12:00:00'), real).API.on, true, '測試站照開'); } else assert(/const ARENA_NY_LIVE = true;/.test(real));
+if (/const ARENA_NY_LIVE = false;/.test(real)) { assert.equal(load('playone.fyi', '', tw('2027-02-06T12:00:00'), real).API.on, false, '正式站先不開'); assert.equal(load('private-test.volleycourt-static.pages.dev', '?ny=1', tw('2026-12-25T12:00:00'), real).API.on, true, '測試站加參數照開'); } else assert(/const ARENA_NY_LIVE = true;/.test(real));
 console.log('PASS 日期：2027-01-28～02-21（台灣時間）自動換上、收掉');
 const x = load('playone.fyi', '', tw('2027-02-06T12:00:00')), N = x.ARENA.ny = { t: -1, a: 1, sum: null, m: { visible: false, material: { uniforms: { uT: { value: 0 }, uA: { value: 1 } } } } }, run = (s) => { for (let i = 0; i < s * 60; i++) x.API.tick(1 / 60); };
 x.VM.sc = [7, 5]; run(1); assert.equal(N.m.visible, false, '中途加入不灑');

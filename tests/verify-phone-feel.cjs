@@ -27,7 +27,11 @@ const HOOKS = [
   ['09-replay.js', `  if (${GUARD} && !walk.hold && !walk.setAim && !walk.air) { pfLook(dx * sens); return; }   /* 手感試玩版：拖＝畫面左右看；瞄準、空中照舊 */\n`, ''],
   ['09-replay.js', `if (${GUARD} && e.pointerType === 'touch' && TOUCH.aim) return;   /* 新手感：按著「扣」時別根手指放開不算放開扣球 */ `, ''],
   ['09-replay.js', `if (${GUARD} && e.pointerType === 'touch' && (TOUCH.aim || TOUCH.setId != null)) return; `, ''],
-  ['17-touch.js', ` && !(${GUARD} && !(walk.setAim && !walk.setAim.shot))`, ''],
+  ['17-touch.js', `    if (${GUARD}) { pfGyro(y * k, pt * k, Math.abs(y) + Math.abs(pt) > 6); return; }   /* 手感試玩版：平常＝轉畫面，要扣、舉、發＝瞄準 */\n`, ''],
+  ['17-touch.js', `        p.pf = ${GUARD};   /* 手感試玩版：轉手機、手指拖都直接瞄，兩個加在一起 */\n`, ''], ['17-touch.js', 'p.gyro || p.pf ? { view: true }', 'p.gyro ? { view: true }'], ['17-touch.js', 'p.man || (p.pf && walk.air) || SETM.m', 'p.man || SETM.m'],
+  ['17-touch.js', files['17-touch.js'].match(/        if \(p\.pf\) \{[^\n]*\n/)[0], ''], ['17-touch.js', "      move(p, dx, dy, e) {\n        // 發球（12-16", "      move(p, dx, dy) {\n        // 發球（12-16"],
+  ['11-volley-control.js', ` && !(${GUARD} && pfHelp(st, best))`, ''], ['11-volley-control.js', 'const run = st.run || RCV_RUN; let want = d < 0.04 ? 0 : run *', 'let want = d < 0.04 ? 0 : RCV_RUN *'], ['11-volley-control.js', 'lim = (run / 0.15)', 'lim = (RCV_RUN / 0.15)'],
+  ['11-z-spike-aim.js', files['11-z-spike-aim.js'].match(/  const gd = [^\n]*\n/)[0], ''], ['11-z-spike-aim.js', 'if ((!walk.air && !gd) || (walk.air && walk.air.block) ||', 'if (!walk.air || walk.air.block ||'], ['11-z-spike-aim.js', 'if (!gd && !balls.some(', 'if (!balls.some('],
   ['17-touch.js', `, kx = ${GUARD} ? k * 1.6 : k`, ''], ['17-touch.js', '(e.clientX - p.mx) * kx', '(e.clientX - p.mx) * k'],
   ['17-touch.js', " const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; }", ''],
   ['07-z-bonk.js', `yw = ${GUARD} ? PF.yaw : walk.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), tp`, 'fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp'],
@@ -80,7 +84,7 @@ function world(src, over = {}) {
     blank.add(k); return nil();
   }
   function ok(s) { try { new Function(s); return true; } catch { return false; } }
-  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfPlace, pfBlend };`); Object.assign(E, L); }
+  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfHelp, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfPlace, pfBlend };`); Object.assign(E, L); }
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }
@@ -229,11 +233,38 @@ function same(a, b, name) {
     assert.equal(launches, 160); pass('同一球：站的位置、方向、高低一樣時，扣、吊、接、撲、舉打出去的球新舊完全一樣（各 80 球）');
   }
 
-  { // 陀螺儀只在瞄準時
+  { // 陀螺儀（12-26 使用者「新版把陀螺儀拿掉後就不太靈活」「拿掉之後我就不能打定的角度了」）：新手感跟舊的一樣整段都有
     const src = files['17-touch.js'], i = src.indexOf('  const gyroFree = () =>'), body = src.slice(i, src.indexOf(';\n', i) + 1);
-    const { E, run } = newOn(); E.document = { body: { classList: { contains: () => false } }, querySelector: () => null }; const free = run(body.replace('const gyroFree =', 'return') + '');
-    for (const [m, s, want] of [['跑', {}, false], ['接', { recv: { hold: true } }, false], ['攔', { air: { block: true } }, false], ['扣球放開以後', { air: {}, swing: { t: 0 } }, false], ['撲', { dive: {} }, false], ['舉球瞄準', { setAim: { shot: false } }, true], ['舉出去以後', { setAim: { shot: true } }, false]]) { Object.assign(E.walk, { recv: null, air: null, swing: null, dive: null, setAim: null }, s); assert.equal(free(), want, m); E.PF.on = false; assert.equal(free(), true, '舊手感照舊：' + m); E.PF.on = true; }
-    assert.match(src, /if \(GYRO\.on\) \{   \/\/ 按住「扣」瞄準：照原本的\n/); pass('陀螺儀：新手感只有按住扣、按住舉時轉手機有用；舊手感照舊');
+    const { E, run, T } = newOn(); E.document = { body: { classList: { contains: () => false } }, querySelector: () => null }; const free = run(body.replace('const gyroFree =', 'return') + ''); E.pfStep(1 / 60);
+    for (const [m, s, aim] of [['跑', {}, false], ['接', { recv: { hold: true } }, false], ['攔', { air: { block: true } }, false], ['攔網前搖', { jumpPrep: { t: 0, kind: 'block' } }, false], ['撲', { dive: {} }, false], ['扣球前搖', { jumpPrep: { t: 0, kind: 'attack' } }, true], ['空中', { air: {} }, true], ['扣球放開以後', { air: {}, swing: { t: 0 } }, true], ['拿球', { hold: {} }, true], ['舉球瞄準', { setAim: { shot: false } }, true], ['舉出去以後', { setAim: { shot: true } }, false]]) {
+      Object.assign(E.walk, { recv: null, air: null, swing: null, dive: null, setAim: null, jumpPrep: null, hold: null, yaw: 1.5, pitch: 0 }, s); E.PF.off = E.PF.tilt = E.PF.gy = 0; assert.equal(free(), true, m); assert.equal(E.pfAiming(), aim, m); E.pfGyro(0.3, 0.1, true);
+      near(aim ? E.walk.yaw - 1.5 : E.PF.off, 0.3, 1e-9, m + '：往左轉'); near(aim ? E.walk.pitch : E.PF.tilt, 0.1, 1e-9, m + '：往上'); near(aim ? E.PF.off : E.walk.yaw - 1.5, 0, 1e-9, m + '：另一個不動'); }
+    // 畫面真的跟著轉；手抖不算在看旁邊；下一分發球前慢慢擺正，手指拖的留著
+    { const { E, T } = newOn(), f = new THREE.Vector3(), go = (k) => { for (let i = 0; i < k; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); E.pfPlace(1 / 60, id, id); } E.camera.updateMatrixWorld(true); E.camera.getWorldDirection(f); return [E.okAng(Math.atan2(-f.x, -f.z) - E.PF.net), Math.asin(f.y)]; };
+      E.VM.phase = 'rally'; const a = go(60); E.pfGyro(0.4, 0.2, true); const b = go(2); near(b[0] - a[0], 0.4, 1e-6, '畫面轉一樣多'); assert(b[1] - a[1] > 0.1, '抬頭看得到'); E.pfLook(0.3); const t0 = E.PF.offT; T.t += 50; E.pfGyro(0.001, 0, false); assert.equal(E.PF.offT, t0); E.VM.phase = 'serve'; go(240); near(E.PF.off, -0.3, 1e-3, '發球前擺正，只留手指拖的'); }
+    // 起跳前先轉好 → 扣出去就是那個方向；空中、放開以後再轉也算；斜到 55 度也行
+    const out = []; for (const sg of [1, -1]) for (const pre of [0, 25, -25, 55]) for (const air of [0, 15]) {
+      const { E, T, log } = newOn(), W = E.walk; E.VM.sg = sg; const [x, z] = E.toWorldOf(E.VM.c, sg * 2, -sg * 0.5); W.x = x; W.z = z; E.collide = (a, c) => [a, c]; const b = ballAt(E, [x, 5, z], [0, 0, 0]); E.VB.setSpot = { x, z, until: T.t + 1e4, b }; E.updateWalk(1 / 60);
+      E.pfGyro(pre / D2, 0, true); for (let i = 0; i < 60; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } near(E.okAng(W.yaw - E.PF.net) * D2, pre, 1, '助跑時身體已經轉過去'); assert(E.vbSpikeAimCalc(), '還在地上就看得到落點圈');
+      W.chargeArm = 'jump'; W.chargeArmGround = true; E.vbJump('attack'); while (!W.air) { T.t += 1000 / 60; E.updateWalk(1 / 60); } for (let i = 0; i < 6; i++) { E.pfGyro(air / 6 / D2, -0.02, true); T.t += 1000 / 60; E.updateWalk(1 / 60); }
+      E.rkGauss = () => 0; const H = E.vbHand(); b.m.position.copy(H); const A = E.vbSpikeAimCalc(); log.length = 0; E.vbHitAttack(b, 0.1, false, 0.8); const L = log.find((q) => q[0] === 'launch'), dir = E.okAng(Math.atan2(-L[5], -L[7]) - E.PF.net) * D2; near(dir, pre + air, 1.5, `先轉 ${pre} 度、空中再 ${air} 度，扣出去的方向`); if (A) assert(Math.abs(E.okAng(Math.atan2(-(A.tx - H.x), -(A.tz - H.z)) - E.PF.net) * D2 - dir) < 0.5, '落點圈跟真的一樣'); if (sg > 0) out.push(dir.toFixed(0)); }
+    // 按住「扣」用手指拖也能瞄；14 點以內當手抖；空中拖到別顆鍵上不換鍵；沒開新手感照舊
+    { const a = src.indexOf('      move(p, dx, dy, e) {'), k = src.indexOf('\n      },', a), mv = E; const move = run('return function ' + src.slice(a, k).trim() + '\n}'); Object.assign(mv.walk, { air: {}, hold: null, setAim: null, yaw: 1, pitch: -0.1 }); const p = { pf: true, gyro: true, x: 0, y: 0 }, at = (x, y) => move(p, x, y, { clientX: x, clientY: y });
+      at(10, 5); assert.equal(mv.walk.yaw, 1); at(15, 0); at(65, 50); near(mv.walk.yaw, 1 - 50 * 0.008, 1e-9, '往右拖＝往右'); near(mv.walk.pitch, -0.1 - 50 * 0.0048, 1e-9, '往下拖＝往下扣'); mv.walk.yaw = 1; move({ pf: false, gyro: true }, 90, 90, { clientX: 90, clientY: 90 }); assert.equal(mv.walk.yaw, 1);
+      assert.match(src, /if \(p\.hold \|\| p\.man \|\| \(p\.pf && walk\.air\) \|\|/); }
+    pass('陀螺儀：跑、接、攔、撲時轉畫面，扣、舉、拿球時瞄準；起跳前轉好的角度帶進扣球（扣出去 ' + out.join('、') + ' 度）；手指拖也能瞄；發球前擺正');
+  }
+
+  { // 接球（12-26 使用者「接球好像沒什麼幫助」）：推著搖桿按「接」也會幫你跑到剛好的位置
+    const go = (nu, deg, far, turn = null, runJ = false) => { const w = nu ? newOn() : world(files), { E, T } = w, W = E.walk; delete w.raw.vbAssist; E.collide = (a, c) => [a, c]; E.VBSettings.values.cameraAssist = false; E.VB.assistM = 5; E.VB.ts = 1; W.x = 6; W.z = 0; W.yaw = E.okNetYaw(E.okCourt());
+      const a0 = 2.2, tx = 6 + far * Math.cos(a0), tz = far * Math.sin(a0), tt = 1.5, h = 0.8, b = ballAt(E, [tx, h, tz], [0, 4.9 * tt, 0], { lk: 'spike' });
+      const stick = (a) => { const y = nu ? E.PF.yaw : W.yaw, vx = Math.cos(a), vz = Math.sin(a); W.joy = { x: vx * Math.cos(y) - vz * Math.sin(y), y: vx * Math.sin(y) + vz * Math.cos(y) }; };
+      W.recv = { hold: true, t0: T.t }; E.updateWalk(0); W.joyRun = runJ; let path = [], t = 0, own = false;
+      for (; t < tt - 0.02; t += 1 / 60) { stick((turn != null && t > 0.5 ? turn : deg) / D2 + a0); b.oppT = T.t; const x0 = W.x, z0 = W.z; T.t += 1000 / 60; b.m.position.y = h + 4.9 * tt * t - 4.9 * t * t; b.v.y = 4.9 * tt - 9.8 * t; E.vbUpdate(1 / 60); E.updateWalk(1 / 60); path.push(Math.hypot(W.x - x0, W.z - z0) * 60); own ||= !!(E.VB.rcv && E.VB.rcv.own); }
+      const [fx, fz] = E.vbFwd(); return { miss: Math.hypot(W.x + fx * E.RECV_PLAT.fwd - tx, W.z + fz * E.RECV_PLAT.fwd - tz), max: Math.max(...path), jump: Math.max(...path.slice(1).map((v, i) => Math.abs(v - path[i]))), own }; };
+    const out = []; for (const d of [0, 30, -30, 50, -50]) for (const far of [1.2, 2, 2.8]) { const a = go(false, d, far), b = go(true, d, far); if (process.env.SHOW) console.log(d, far, JSON.stringify(a), JSON.stringify(b)); assert(!b.own); assert(b.miss < 0.12, `推偏 ${d} 度、球在 ${far} 公尺：差 ${b.miss.toFixed(2)}`); assert(b.max <= 2.6 + 0.6 / 0.1, '不會瞬間衝'); if (d === 30) out.push(`${far} 公尺：舊 ${a.miss.toFixed(2)} → 新 ${b.miss.toFixed(2)}`); }
+    assert(go(true, 180, 2).own, '往反方向推＝聽你的'); assert(go(true, 110, 2).own); assert(go(true, 0, 2, 180).own, '跑到一半改往回推＝聽你的');
+    pass('接球：推著搖桿（偏 50 度以內）按「接」也會跑到剛好、停住；往別的方向推照舊聽自己的（推偏 30 度，離剛好的位置 ' + out.join('、') + ' 公尺）');
   }
 
   { // 按著扣，搖桿的手指放開：不能提早揮
