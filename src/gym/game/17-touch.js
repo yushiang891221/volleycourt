@@ -312,8 +312,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       move(p, dx, dy, e) {
         if (p.man) {   // 拖曳＝轉視角瞄準（左右＝方向、往上拖＝高球）
           if (!walk.setAim || walk.setAim.shot) return;
-          const k = 0.005 * VBSettings.values.sensitivity, kx = typeof pfCam === 'function' && pfCam() ? k * 1.6 : k;
-          walk.yaw -= (e.clientX - p.mx) * kx; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.85, -1.2, 1.1); walk.lookT = performance.now();
+          const k = 0.005 * VBSettings.values.sensitivity, kf = typeof pfCam === 'function' && pfCam(), kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k;   /* 12-27 使用者「舉球…靈敏度要高一點點」：左右 1.6→2、上下 1→1.25 倍，轉手機 1.25 倍 */
+          walk.yaw -= (e.clientX - p.mx) * kx; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
           p.mx = e.clientX; p.my = e.clientY; return;
         }
         if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
