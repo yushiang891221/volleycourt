@@ -89,7 +89,7 @@ function world(src, over = {}) {
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }
-const newOn = (over) => { const w = world(files, over); w.E.PF.test = w.E.PF.want = w.E.PF.on = true; return w; };
+const newOn = (over) => { const w = world(files, over); w.E.PF.test = w.E.PF.want = w.E.PF.on = w.E.PF.ask = true; w.E.PF.hi = true; w.E.PF.tt = 60; return w; };
 const id = (v) => v, near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m}：${a} ≠ ${b}`);
 const ballAt = (E, p, v = [0, 0, 0], more = {}) => { const b = { rest: 0, mine: false, m: { position: new THREE.Vector3(...p) }, v: new THREE.Vector3(...v), ...more }; E.balls.push(b); E.VM.ball = b; return b; };
 
@@ -150,20 +150,28 @@ function same(a, b, name) {
     for (const h of ['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', 'a1b2c3d4.volleycourt-static.pages.dev', 'x.private-test.volleycourt-static.pages.dev', 'private-test.volleycourt-static.pages.dev.evil.com', 'private-testXvolleycourt-static.pages.dev', '', '192.168.1.5']) for (const s of ['', '?feel=1', '?feel=0']) assert.equal(G(h, s, true, '1'), null, h + s);
     for (const h of [T0, 'localhost', '127.0.0.1']) assert.equal(G(h, '?feel=1', false, '1'), null, '平板、電腦沒有');
     for (const h of ['localhost', '127.0.0.1']) { assert.equal(G(h, '', true, '1'), null); assert.equal(G(h, '?feel=2'), null); assert.equal(G(h, '?feel=10'), null); assert.equal(G(h, '?a=1&feel=1'), true); assert.equal(G(h, '?feel=0', true, '1'), false); }
-    assert.match(files['17-touch.js'], /pfGate\(location\.hostname, location\.search, PHONE_DIRECT, sv\)/);
+    assert.match(files['17-touch.js'], /pfGate\(location\.hostname, location\.search, PHONE_DIRECT, fv === false \? '0' : '1'\)/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /const FEEL_LIVE = false;/, '正式站要等使用者說可以');
     assert.match(files['11-y-one-key.js'], /var OK_OPEN = false;/); assert.match(fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), /OK_OPEN = false/);
     pass('只有測試站網址＋手機才有；正式站、帶編號的網址、平板、電腦、本機沒加 ?feel= 都沒有；四顆鍵玩法還是關著');
   }
 
   { // 推著跑也按得到：另一根手指按著搖桿時瀏覽器不送 click（12-26 真的開比賽量到），所以手指放開就換
-    const s = files['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), body = s.slice(i, s.indexOf('  // 噴漆（12-07）', i)), on = {}, T = { t: 1000 }, st = {}; let n = 0;
+    const s = files['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), body = s.slice(i, s.indexOf('  // 噴漆（12-07）', i)), on = {}, T = { t: 1000 }, VS = { values: { feel: null } }, PF = {}; let n = 0, chg = null;
     const fb = { addEventListener: (k, f) => { on[k] = f; }, getBoundingClientRect: () => ({ left: 650, right: 714, top: 8, bottom: 52 }) };
-    new Function('localStorage', 'location', 'PHONE_DIRECT', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', body)({ getItem: () => null, setItem: (k, v) => { st[k] = v; } }, { hostname: 'x', search: '' }, true, () => true, { want: true }, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t });
+    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_DIRECT', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t });
     const e = (id, x = 680, y = 30) => ({ pointerId: id, clientX: x, clientY: y, stopPropagation() {} });
-    on.pointerdown(e(7)); on.pointerup(e(3)); assert.equal(n, 0, '別根手指放開不算'); on.pointerup(e(7)); assert.equal(n, 1, '沒有 click 也換'); assert.equal(st.vbFeel, '1');
+    on.pointerdown(e(7)); on.pointerup(e(3)); assert.equal(n, 0, '別根手指放開不算'); on.pointerup(e(7)); assert.equal(n, 1, '沒有 click 也換');
     T.t += 20; on.click(e(7)); assert.equal(n, 1, '後面跟著的 click 不會又換回來'); T.t += 1000; on.click(e(1)); assert.equal(n, 2, '只有 click（鍵盤）照樣換');
     T.t += 1000; on.pointerdown(e(8)); on.pointerup(e(8, 400, 200)); on.pointerdown(e(9)); on.pointercancel(e(9)); on.pointerup(e(9)); assert.equal(n, 2, '滑出去才放開、被系統取消：不換');
-    pass('手感鈕：一手推著搖桿也按得到，按一次只換一次');
+    assert(PF.ask && PF.want, '還沒選過：先試用新版'); PF.want = false; chg(); assert.equal(PF.want, false, '改別的設定不會動到試用中按的'); VS.values.feel = true; chg(); assert(PF.want && !PF.ask); VS.values.feel = false; chg(); assert(!PF.want && !PF.ask, '設定裡換馬上換');
+    pass('手感鈕：一手推著搖桿也按得到，按一次只換一次；設定裡換新舊也有效');
+  }
+
+  { // 12-26 第一場試用：打滿一分鐘才記，回大廳問；選過就不再記、鈕收起來
+    const st = {}, said = [], w = newOn(), { E } = w; E.localStorage = { setItem: (k, v) => { st[k] = v; } }; E.toast = (m) => said.push(m); E.PF.hi = false; E.PF.tt = 0; E.PF.ask = true;
+    for (let i = 0; i < 59; i++) E.pfTry(1); assert.equal(said.length, 1, '只說一次'); assert(!st['vb.feelTried']); E.walk.paused = true; E.pfTry(5); E.walk.paused = false; E.TP.manual = false; E.pfTry(5); assert(!st['vb.feelTried'], '暫停、第一人稱不算'); E.TP.manual = true; E.pfTry(1); assert.equal(st['vb.feelTried'], '1');
+    E.PF.ask = false; assert(!E.pfShow(), '選過了：右上角的鈕收起來'); assert(E.pfCam());
+    pass('試用：第一場自動用新版、打滿一分鐘才會問、選過鈕就收起來');
   }
 
   { // 按鈕

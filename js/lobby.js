@@ -316,6 +316,12 @@ function welcome(){
  try { sessionStorage.setItem('vb-lobby-news-seen','1'); } catch {}
 }
 if(globalThis.VBIntro?.entered)welcome();else addEventListener('vb-lobby-enter',welcome,{once:true});
+/* 12-26 手機試用過新版第三人稱：回大廳問一次要不要用（js/feel-ask.js）。等公告、暱稱、教學這些視窗都關了才跳 */
+function offerFeel(){
+ if(!window.VBSettings?.feelAsk?.())return;
+ const t=setInterval(()=>{if(document.hidden||document.querySelector('dialog[open]'))return;clearInterval(t);import('./feel-ask.js?v=1226').then(m=>m.askFeel()).catch(()=>{});},700);
+}
+if(globalThis.VBIntro?.entered)offerFeel();else addEventListener('vb-lobby-enter',offerFeel,{once:true});
 $('nickname').addEventListener('cancel',e=>e.preventDefault());
 $('name-form').addEventListener('submit',e=>{e.preventDefault();nickname=$('name').value.trim();const error=VBSettings.nicknameError(nickname);if(error){$('name').setCustomValidity(error);$('name').reportValidity();return;}if(!VBSettings.update({nickname}))notify('瀏覽器無法儲存暱稱');send({k:'hello',name:nickname,status:'大廳中'});$('nickname').close();});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));

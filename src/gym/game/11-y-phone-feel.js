@@ -2,17 +2,17 @@
 //   三件事拆開：畫面和搖桿＝朝網子固定（PF.yaw，只有自己拖才轉）；身體和瞄準＝walk.yaw／walk.pitch（判定、別人看到的、伺服器收到的都照舊用這個）；跑起來有一點起步和煞車
 //   五顆鍵、判定公式、送出的資料都不改；關掉（舊）＝每個掛點都走原本那一行
 //   掛點都寫 typeof pfCam === 'function' && pfCam()：檢查程式常只抽一個函式出來跑，沒有這個檔也要照舊
-var PF = { test: false, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
+var PF = { test: false, ask: false, hi: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0 };
 const PF_C = { fov: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 3.4, sHigh: 5.4, sSide: 1, sPre: 0.35, sKick: 0.12 };   // spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
 // 只有這個測試網址（連帶編號的部署網址都不算）的手機才有；本機要自己加 ?feel=1／0，平常的檢查照舊量舊手感。回傳 null＝沒有這個功能、true／false＝一開始是新／舊
 function pfGate(host, search, phone, saved) {
   const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
-  return phone && (host === 'private-test.volleycourt-static.pages.dev' || (lo && q)) ? (q ? q[1] === '1' : saved !== '0') : null;
+  return phone && ((typeof VBSettings !== 'undefined' && VBSettings.feelLive) || host === 'private-test.volleycourt-static.pages.dev' || (lo && q)) ? (q ? q[1] === '1' : saved !== '0') : null;
 }
 function pfMatch() { return VM.on && !!VM.c && !walk.sit && !LOBBY_MODE && !TRIAL && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && !roomSpectator() && vmTeamOf(vmMe()) >= 0; }
 function pfThird() { const k = roomViewLock(); return k ? k === 'third' : TP.manual != null ? TP.manual : !!VBSettings.values.third; }   // 選的是不是第三人稱（跟 tpActive 一樣，但重播、暫停時不變，按鈕的字才不會跳）
 function pfCam() { return !!PF && PF.on && walk.on && pfMatch() && tpActive(); }
-function pfShow() { return PF.test && walk.on && !window.__rkOn && pfMatch() && roomViewLock() !== 'first'; }   // 按鈕：第一人稱也看得到（手機開賽是第一人稱，不然找不到）；房主規定第一人稱就收起來
+function pfShow() { return PF.test && PF.ask && walk.on && !window.__rkOn && pfMatch() && roomViewLock() !== 'first'; }   // 按鈕：第一人稱也看得到（手機開賽是第一人稱，不然找不到）；房主規定第一人稱就收起來
 const pfLabel = () => (PF.want && pfThird() ? '手感 新' : '手感 舊');   // 第一人稱沒有新手感，所以寫舊
 function pfTap() { if (pfThird()) { PF.want = !PF.want; return false; } TOUCH.view = Date.now(); TP.manual = true; PF.want = true; return true; }   // 第一人稱按＝換第三人稱＋新手感（跟「視角」鍵同一個做法）
 function pfDir(p) { const c = Math.cos(p); return new THREE.Vector3(-Math.sin(PF.yaw) * c, Math.sin(p), -Math.cos(PF.yaw) * c); }   // 畫面朝哪裡（噴漆、丟道具的拖曳用這個，不用身體的方向）
@@ -25,7 +25,14 @@ function pfCut() {   // 換邊、被排位置（一格超過 1.5 公尺）、剛
   PF.off = !PF.live && PF.fp ? okAng(walk.yaw - n) : 0;   // 從第一人稱換過來：先看原本看的那邊
   Object.assign(PF, { live: true, fp: false, net: n, yaw: n + PF.off, offT: 0, ay: 0, cam: null, bl: null, v: [0, 0], ran: false, cmd: null, last: null, wall: null, ice: false, to: null, by: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, st: null, nj: null, sj: false, px: walk.x, pz: walk.z }); return true;
 }
+// 12-26 使用者「可以給它們試用然後 再跳出去 看他們要不要」：還沒選過的人第一場自動用新版；打滿一分鐘記下來，回大廳就問（js/feel-ask.js）。選過以後右上角的鈕收起來，改在設定裡換
+function pfTry(dt) {
+  if (!PF.ask || !pfMatch() || !pfThird() || walk.paused || RP.on) return;
+  if (!PF.hi && PF.on) { PF.hi = true; toast('試用新版第三人稱，右上角可以換回舊的', 3500); }
+  if (PF.tt < 60 && (PF.tt += dt) >= 60) try { localStorage.setItem('vb.feelTried', '1'); } catch (er) { /* ignore */ }
+}
 function pfStep(dt) {   // updateWalk 一開始、搖桿之前
+  pfTry(dt);
   if (PF.want !== PF.on && !pfBusy()) {   // 換新舊：做動作中先等，做完才換
     const was = pfCam(); PF.on = PF.want; const is = pfCam();
     if (is && !was && !PF.fp) { PF.live = false; PF.fp = true; pfCut(); PF.v = [...(walk.vel || [0, 0])]; pfSnap(); }

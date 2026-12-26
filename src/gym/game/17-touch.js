@@ -76,13 +76,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   // 手感試玩版（11-y-phone-feel.js）：只有測試站的手機；本機要加 ?feel=1
-  { let sv = null; try { sv = localStorage.getItem('vbFeel'); } catch (er) { /* ignore */ }
-    const g = pfGate(location.hostname, location.search, PHONE_DIRECT, sv);
+  { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_DIRECT, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
-      PF.test = true; PF.want = PF.on = g;
+      PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
+      addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
       // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
-      let fid = null, fT = -1e9; const go = () => { fT = performance.now(); if (pfTap()) toast('第三人稱', 1200); try { localStorage.setItem('vbFeel', PF.want ? '1' : '0'); } catch (er) { /* ignore */ } };
+      let fid = null, fT = -1e9; const go = () => { fT = performance.now(); if (pfTap()) toast('第三人稱', 1200); };
       fb.addEventListener('pointerdown', (e) => { e.stopPropagation(); fid = e.pointerId; });
       fb.addEventListener('pointerup', (e) => { if (e.pointerId !== fid) return; fid = null; const r = fb.getBoundingClientRect(); if (e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10) go(); });
       fb.addEventListener('pointercancel', () => { fid = null; });
