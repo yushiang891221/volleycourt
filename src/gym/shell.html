@@ -489,7 +489,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
       const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
         ? { solo: true, code: code || '—', ...roomLoading(code || '—', roomInit || window.__mlRoom), tips: loadingTips('room') }
-        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
+        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.has('vsai') ? { title: '跟電腦打', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }

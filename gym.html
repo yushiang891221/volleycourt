@@ -2002,7 +2002,7 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
       const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
         ? { solo: true, code: code || '—', ...roomLoading(code || '—', roomInit || window.__mlRoom), tips: loadingTips('room') }
-        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
+        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.has('vsai') ? { title: '跟電腦打', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
@@ -2032,7 +2032,7 @@ import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪�
 import { myTitle, myWheel, wheelPages, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { markTrialDone, trialDone, keepRoom } from './js/guest-trial.js';   // 12-23 沒登入先體驗一場 2 對 2
-import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL } from './js/guest.js';   // 12-24 訪客模式
+import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL, vsAi, vsAiUrl } from './js/guest.js';   // 12-24 訪客模式
 import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
 import { ballSubstep, ballSubsteps, sandSink, sandDepth, wetBounce, wetImpact } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding, netGate, netCross } from './engine/rules.js';   // B2：排球規則（伺服器共用）
@@ -2050,6 +2050,7 @@ const DEV_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new UR
 const GUEST_PAGE = DEV_LOCAL || await siteAccount.accessToken().catch(() => null) ? '' : guestPage(), GUEST = !!GUEST_PAGE, TRIAL = GUEST_PAGE === 'trial';
 if (GUEST) { asGuest(); VBSettings.session?.({ nickname: guestName() }); }
 const gameAccount = GUEST ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
+const VS_AI = vsAi();   // 12-26 練習的「跟電腦打」：{ size: '2v2', lv: 1～5 }，不是就 null（13-z-vs-ai.js）
 if (TRIAL) trialStep('open');
 if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
 try { if (!DEV_LOCAL && !GUEST) await gameAccount.accessToken(); if (!GUEST && new URLSearchParams(location.search).has('trial')) throw new Error('有登入的人不進訪客的場'); } catch {
@@ -5259,7 +5260,7 @@ const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'score
 const MAP_SUN = new THREE.Vector3(-0.62, 0.3, -0.62).normalize();   // 下午偏晚的太陽（12-11 使用者：照熱帶海灘照片，但加一點點夕陽、不能太黃）：仰角約 19 度（12-11 使用者：夕陽不夠多 → 再低一點、再暖一點）
 // 沙灘沒有牆、沒有屋頂：球不撞牆、不撞天花板（06-interact.js updateBalls；伺服器裁判由開賽規則 map 帶過去）
 const BALL_OPEN = { on: false, sand: false, wet: false };   // on＝沒有牆、沒有屋頂（沙灘、大型體育館）；sand＝地上是沙，落地陷進去不彈（只有沙灘）；wet＝水田（12-24）：一樣不彈，但只陷一點點（水面比地面高，陷太深球會整顆不見）
-const CART_ON = new URLSearchParams(location.search).has('practice');   // 球車只有練習模式才出現（2026-12-14 使用者）；比賽、等人的房間、大廳都沒有
+const CART_ON = new URLSearchParams(location.search).has('practice') && !VS_AI;   // 球車只有練習模式才出現（2026-12-14 使用者）；比賽、等人的房間、大廳都沒有
 const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type));   // 藏起來的擺設：不擋人、也點不到
 // 手機省電版（12-11 使用者：手機不要求太細節，例如踩沙噴沙）：遠景面數更少、岩石不算細碎凹凸、不噴踩沙、球不沾沙、噴沙量少一半以上
 const MAP_LITE = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
@@ -9810,7 +9811,7 @@ function startWalk() {
     for (const b of document.querySelectorAll('[data-rps]')) b.addEventListener('click', () => { RP.speed = Number(b.dataset.rps); for (const q of document.querySelectorAll('[data-rps]')) setPressed(q, q === b); });
     for (const b of document.querySelectorAll('[data-rpv]')) b.addEventListener('click', () => rpView(b.dataset.rpv));
     $('rp-dl').addEventListener('click', rpDownload); $('rp-x').addEventListener('click', closeReplay);
-    $('wk-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use],[data-rkopen],[data-npc],[data-vmopen]'), c = state.items.find((i) => i.id === $('wk-use').dataset.id); if (!b) return; if (b.dataset.rkopen) { rkOpenMenu(null); return; } if (!c) return; if (b.dataset.vmopen) { VM_OPT.mode = b.dataset.vmopen === '6' ? '6' : '2'; vmOpenMenu(c); } else if (b.dataset.npc) { vbNpcToggle(b.dataset.npc === 'off' ? null : b.dataset.npc); renderUseBar(c); } else if (b.dataset.rkopen) rkOpenMenu(c); else setCourtUse(c, b.dataset.use); });
+    $('wk-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use],[data-rkopen],[data-npc],[data-vsai]'), c = state.items.find((i) => i.id === $('wk-use').dataset.id); if (!b) return; if (b.dataset.rkopen) { rkOpenMenu(null); return; } if (!c) return; if (b.dataset.vsai != null) { window.__leavingOk = true; location.href = vsAiUrl(); } else if (b.dataset.npc) { vbNpcToggle(b.dataset.npc === 'off' ? null : b.dataset.npc); renderUseBar(c); } else if (b.dataset.rkopen) rkOpenMenu(c); else setCourtUse(c, b.dataset.use); });
     $('wk-use').addEventListener('pointerdown', (e) => e.stopPropagation());
     $('cv-big').addEventListener('click', () => { const b = $('camview').classList.toggle('big'); $('cv-big').textContent = b ? '縮小' : '放大'; });
   }
@@ -20205,7 +20206,7 @@ function renderUseBar(c) {
   if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
   bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : racket ? `<span>${esc(rkLabel(rc))}</span>` : '')
     + (racket ? `<button type="button" class="rk-go" data-rkopen="1">開打${SPORT[rc.k]}</button>` : '')
-    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">6 對 6</button>` : '');
+    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vsai>跟電腦打</button>` : '');
   bar.hidden = false;
 }
 function setCourtUse(c, k) {
@@ -21463,7 +21464,7 @@ function staSprint(want, dt) {
 }
 /* 12-19 使用者「練習模式體力全部無限」：練習網址（自由練習、挑戰、練習對電腦）每格補滿、體力條收起來；
    只有教學課程進行中照舊扣（「移動與視角」有一步要把體力跑光）；staGame 不動（手機省電判斷有用到） */
-function staFree() { return vmIsPractice() && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
+function staFree() { return (vmIsPractice() || !!VS_AI) && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
 const staKind = (v) => v < 0.3 ? 'low' : v <= 0.5 ? 'mid' : '';   // 自己的條和隊友腳下的圈用同一組分界：一半以下黃、三成以下紅（三成以下力道開始變弱，見 staEff）
 function staTick(dt) {
   const on = staGame() && !RP.on && !staFree(), el = $('sta');
@@ -24343,7 +24344,7 @@ function vmRateMatch() {
   return { rate: out, mvp: winner < 0 ? null : best(winner), bestLoser: winner < 0 ? null : best(1 - winner) };
 }
 function vmSendResult() {   // 房主：比賽結束，把結果送給大家（也給自己）
-  if ((NET.me !== 'srv' && !TRIAL && (!ROOM || !ROOM.isHost)) || vmIsPractice() || !MREC.id) return;   /* B5：伺服器當房主時由伺服器送 */
+  if ((NET.me !== 'srv' && !TRIAL && !VS_AI && (!ROOM || !ROOM.isHost)) || vmIsPractice() || !MREC.id) return;   /* B5：伺服器當房主時由伺服器送 */
   const RT = vmRateMatch();
   if (!Object.keys(RT.rate).length) return;
   const d = { e: 'result', roles: mrecLongestRoles(), rate: RT.rate, mvp: RT.mvp, bestLoser: RT.bestLoser, id: MREC.id, six: !!VM.six, bo: VM.bestOf || 1, sets: VM.sets ? [...VM.sets] : null, setLog: Array.isArray(VM.setLog) ? VM.setLog.map((x) => [...x]) : null, sc: [...VM.sc], team: VM.team, perf: MREC.pf, cb: [...MREC.cb], lv: VM_OPT.lv, human: VM.ai.size === 0, pts: VM.to, sec: Math.round((Date.now() - MREC.t0) / 1000) };
@@ -24369,6 +24370,7 @@ async function vmGotResult(d) {
   const ff = d.forfeit && typeof d.forfeit === 'object' && d.forfeit.id !== me ? d.forfeit : null, ffWho = ff ? String(ff.name || vmName(ff.id) || '').slice(0, 24) : '';
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
   if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
+  if (VS_AI) { if (MR) MR.setTrialEnd({ home: trialHome, again: vsAiAgain }); else trialHome(); return; }   // 12-26 練習的「跟電腦打」：不算戰績、經驗、金幣、任務（使用者選的）
   if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
   // 12-24 使用者選「照算」：代打到打完＝中途離開，贏了不加分、也不給經驗。伺服器不會送戰績來，不要等 20 秒再寫「記錄失敗」
   if (d.subEnd) { MR?.setMatchRewardError(won && !/[?&]cup=\d+/.test(location.search) ? '電腦代打到打完，這場不加分也不給經驗' : '電腦代打到打完，這場不給經驗'); return; }
@@ -25966,7 +25968,7 @@ function vmApplyRoomRules(rules) {
   VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {}; VM_NOVICE = rules.lv === 1 && !vmIsPractice() && !Object.keys(VM_BOTS).length;
   VM_CUPTO = rules.cup === 1; }   // 12-22 盃賽才有暫停（伺服器給的規則）   // 2026-12-02 積分賽：AI 座位由伺服器的 AI 帳號坐（名字、各自的強度）   // sets2：2 對 2 開房用的局數（沒開房的 2 對 2 只打一局）
 const practiceRoom = new URLSearchParams(location.search).has('practice');
-function vmIsPractice() { return practiceRoom; }
+function vmIsPractice() { return practiceRoom && !VS_AI; }   // 「跟電腦打」是一場正常的比賽（體力照練習不扣，見 staFree），只是不送戰績
 const vmLvChoices = () => (vmIsPractice() ? [1, 2, 3, 4, 5] : VM_ROOM_LV);
 const VM_OPT = { to: 7, lv: 2, mate: 3, mode: '2', role: 'OH', sets: 3, to6: 25 };
 try { Object.assign(VM_OPT, JSON.parse(localStorage.getItem('vb.vmopt') || '{}')); } catch (e) { /* ignore */ }
@@ -26021,7 +26023,7 @@ function vmPos(id) {
 const vmName = (id) => (id === vmMe() ? '你' : VM.names[id] || (NET.peers.get(id) || {}).n || '隊友');
 // ---- 開局
 function vmOpenMenu(c) {
-  if (TRIAL) return;   // 體驗場一頁一場，再打一場在結算面板
+  if (TRIAL || VS_AI) return;   // 體驗場一頁一場，再打一場在結算面板
   if (ROOM) { roomReady(); return; }
   if (VM_OPT.mode === '6') vbWarmSeats(null, 6); else vbWarmMatch([['aiT', 0], ['ai1', 1], ['ai2', 1]]);   // 開選單時先準備電腦球員（12-12 開局卡頓）
   const ct = courtAt(walk.x, walk.z, true); if (!ct || ct.c.id !== c.id) { toast('站到排球場上再開打'); return; }
@@ -26373,6 +26375,7 @@ function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
 function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
 function vmOver() {
   if (TRIAL) { markTrialDone(); teachOver(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場起不教
+  if (VS_AI) { VM.phase = 'over'; vmSendResult(); return; }   // 結算面板：再打一場／回大廳（13-z-vs-ai.js）
   vmSendResult();   // WEB-010 戰績（開房比賽才送）
   // 練習房也有 ROOM（練習模式），但練習沒有開房的評分面板：照樣結束這場（回到準備），再顯示比分框（2026-11-18 使用者回報結算面板不見了）
   if (ROOM && !vmIsPractice()) { if (ROOM.isHost) { toast(`比賽結束 ${VM.sc[0]}：${VM.sc[1]}，請重新準備`,4000); ROOM.end(); } return; }
@@ -27513,7 +27516,7 @@ $('rk-menu').addEventListener('click', (e) => {
 
 /* 教學場景只組合現有球路，球仍由原本的碰撞與擊球流程處理。 */
 function tutAutoOpen() {   // 進練習模式：等「進入球館中…」載入畫面收掉、真的進了球館，就跳出大面板（自由練習／新手教學）
-  if (tutAutoOpen.done || !new URLSearchParams(location.search).has('practice')) return;
+  if (tutAutoOpen.done || VS_AI || !new URLSearchParams(location.search).has('practice')) return;
   const cover = $('game-loading');
   if (!window.VBTutorial || !walk.on || (cover && !cover.hidden)) { clearTimeout(tutAutoOpen.t); tutAutoOpen.t = setTimeout(tutAutoOpen, 300); return; }
   tutAutoOpen.done = true;
@@ -29698,10 +29701,29 @@ function trialStart() {
   VBSettings.session?.({ nameTags: false });   // 12-23 使用者「訪客模式一進去就預設不要有名牌不然會擋到視野」：只有這一場，不存；想看可以到設定打開
   if (!trialDone()) teachStart();   // 邊打邊教（13-z-trial-teach.js）。12-24：這台裝置打完過一場就不再教。還沒打完過的每次進來都教（12-23 使用者「暫停等訪客按按鍵的機制又沒了」：以前學會一次就記住，沒打完再進來就完全不停）
 }
-if (TRIAL) {
+if (TRIAL || VS_AI) {
   document.documentElement.classList.add('trial');   // 藏掉用不到的按鈕（房間玩家、結束比賽）：style.css
   // 計分板的「離開」、選單的「結束比賽」：一般會留在球場上自由練習，體驗場改成直接離開（沒打完不算用掉）
   document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); trialHome(); } }, true);
+}
+// ---------------------------------------------------------------- 練習的「跟電腦打」（12-26 玩家建議、使用者選「加，不算戰績」）
+// 大廳 練習 → 跟電腦打 → 選強度 → gym.html?site=…&practice=1&vsai=2v2&lv=1，進場直接開打
+// 全部在自己這台跑：不開房間、不用台北裁判，不記戰績、經驗、金幣、任務；體力照練習不扣（12-19「練習模式體力全部無限」）
+const VS_AI_TO = 15;   // 跟積分賽一樣一局 15 分
+function vsAiStart() {
+  const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
+  const six = VS_AI.size === '6v6', lz = six ? -3 : 2.1;
+  window.__mrFriends = [];   // 結算不去讀好友名單
+  Object.assign(VM_OPT, { mode: six ? '6' : '2', to: VS_AI_TO, to6: VS_AI_TO, lv: VS_AI.lv, sets: 1, sets2: 1 }); VM_BOTS = {};
+  VM_NOVICE = VS_AI.lv === 1;   // 選新手：跟自訂房間的新手一樣，隊友強一級、對面再弱一點
+  [walk.x, walk.z] = toWorldOf(c, sg * 6, sg * lz); walk.vel = [0, 0]; walk.keys.clear();
+  const [nx, nz] = toWorldOf(c, 0, sg * lz); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  mrecReset(`vsai-${Date.now().toString(36)}`);
+  if (six) vm6Start(c, sg); else vmStart(c, sg, null);
+}
+function vsAiAgain() {   // 同一頁直接再打一場，不用重新載入
+  const d = $('mr-panel'); if (d) d.hidden = true;
+  vsAiStart(); if (!coarse()) lockMouse();
 }
 // ---------------------------------------------------------------- B3：AI 引擎（engine/ai.js）要用到的遊戲東西，一律即時讀寫
 const AI_GAME = {
@@ -29762,7 +29784,7 @@ let AI_ENGINE = null;
 function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi(AI_GAME)); }
 // ---------------------------------------------------------------- loop
 ROOM_UI = createRoomFlowUI({getRoom:()=>ROOM,me:vmMe,name:id=>id===vmMe()?(NET.name || VBSettings.values.nickname || '你'):NET.peers.get(id)?.n || '球友',release:()=>{unlockMouse();walk.keys.clear();},ready:roomReady,start:roomStart});
-if (new URLSearchParams(location.search).has('practice')) {
+if (new URLSearchParams(location.search).has('practice') && !VS_AI) {
   ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,mainCourt:roomMainCourt,sideOf:roomSideOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
@@ -30024,7 +30046,7 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
 // 12-23 訪客試玩最後一步（js/trial-steps.js）：登入後第一次自己上場打真的比賽。自訂房間、只跟電腦打也算；練習（含新手教學）、體驗場、旁觀不算
 let realTold = false;
 function realStep() {
-  if (realTold || !VM.on || TRIAL || vmIsPractice() || vmTeamOf(vmMe()) < 0) return;
+  if (realTold || !VM.on || TRIAL || VS_AI || vmIsPractice() || vmTeamOf(vmMe()) < 0) return;
   realTold = true; trialStep('real');   // 一頁叫一次就好；沒體驗過的人由 trial-steps.js 擋掉
 }
 function drawFrame(force) {
@@ -30267,7 +30289,7 @@ if (SITE_ID && location.search) {
       const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
-      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart(); else if (CAST_DEMO) castDemo();   /* 12-25 自動導播示範：電腦對電腦、自己看（07-z-cup-z-cast.js） */
+      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart(); else if (VS_AI) vsAiStart(); else if (CAST_DEMO) castDemo();   /* 12-25 自動導播示範：電腦對電腦、自己看（07-z-cup-z-cast.js） */
     }
   }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }
