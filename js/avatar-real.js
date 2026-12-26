@@ -18,7 +18,7 @@ import { hairDye } from './hair-dye.js';
 import { makeToyAvatar, kitOf, KITS, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
-import { neckIn, foldSoft, drawKitShorts, shortsCloth, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
+import { neckIn, drawKitShorts, looseTop, looseHem, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
 import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
@@ -249,7 +249,6 @@ function drawShorts(S, L) {
   g.fillStyle = L.shorts; g.fillRect(0, 0, W, H);
   g.fillStyle = L.trim; g.fillRect(0, 0, W, H * 0.06);
   for (const u of [0.5, 1.0, 0.0]) g.fillRect(u * W - W * 0.015, 0, W * 0.03, H);
-  shortsCloth(g, W, H);
   S.t.needsUpdate = true;
 }
 // 縮小後輕微銳化（跟 tools/make-phone-textures.py 同樣力道）
@@ -263,7 +262,7 @@ function sharpen(x, W, H, k = 0.125) {
 const SHORTS_TEX = new Map();
 function shortsTex(L) {
   const key = L.shorts + '|' + L.trim + (L.kit ? '|' + L.kit + '|' + L.no : ''); let S = SHORTS_TEX.get(key);
-  if (S) SHORTS_TEX.delete(key); else drawShorts(S = SMALL_GPU ? canvasTex(1024, 512) : canvasTex(512, 256), L);   // 手機不減半（車線、號碼、皺摺才看得清楚；同色的大家共用一張）
+  if (S) SHORTS_TEX.delete(key); else drawShorts(S = L.kit && SMALL_GPU ? canvasTex(1024, 512) : canvasTex(512, 256), L);   // 有號碼的手機不減半（字才看得清楚）
   SHORTS_TEX.set(key, S); if (SHORTS_TEX.size > 24) { const [k, o] = SHORTS_TEX.entries().next().value; o.t.dispose(); SHORTS_TEX.delete(k); }
   return S;
 }
@@ -879,14 +878,10 @@ function gearPrep(T) {
   const SN = new Float32Array(n * 3), key = i => Math.round(pos[i * 3] * 2e4) + ',' + Math.round(pos[i * 3 + 1] * 2e4) + ',' + Math.round(pos[i * 3 + 2] * 2e4), grp = new Map();
   for (let i = 0; i < n; i++) { const k = key(i); let a = grp.get(k); if (!a) grp.set(k, a = [0, 0, 0, []]); for (let c = 0; c < 3; c++) a[c] += nor.array[i * 3 + c]; a[3].push(i); }
   for (const [x, y, z, ids] of grp.values()) { const L = Math.hypot(x, y, z) || 1; for (const i of ids) SN.set([x / L, y / L, z / L], i * 3); }
-  // 每一點在腿的哪一面（從腿中間看出去，前面＝0）：畫織紋、軟墊要用（12-26），護膝襪子共用一份
-  const GD = new THREE.BufferAttribute(new Float32Array(n * 2), 2);
-  for (const sd of ['l', 'r']) { const { knee, ankle } = leg[sd], sp = knee - ankle, mid = (y) => { const a = [9e9, -9e9, 9e9, -9e9]; for (let i = 0; i < n; i++) { if (side(i) !== sd || legW(i) <= 0.5 || Math.abs(pos[i * 3 + 1] - y) > sp * 0.06) continue; const x = pos[i * 3], z = pos[i * 3 + 2]; a[0] = Math.min(a[0], x); a[1] = Math.max(a[1], x); a[2] = Math.min(a[2], z); a[3] = Math.max(a[3], z); } return [(a[0] + a[1]) / 2, (a[2] + a[3]) / 2]; };
-    const y0 = ankle + sp * 0.25, A0 = mid(y0), B0 = mid(knee); for (let i = 0; i < n; i++) { if (side(i) !== sd || legW(i) <= 0.2) continue; const t = (pos[i * 3 + 1] - y0) / (knee - y0); GD.setXY(i, pos[i * 3] - A0[0] - (B0[0] - A0[0]) * t, pos[i * 3 + 2] - A0[1] - (B0[1] - A0[1]) * t); } }   // 中心線：小腿下面到膝蓋拉一條直線
   const shell = (lo, hi, off) => {
     const ng = new THREE.BufferGeometry(), P = new Float32Array(n * 3), GY = new Float32Array(n);
     for (let i = 0; i < n; i++) { GY[i] = pos[i * 3 + 1]; const o = typeof off === 'function' ? off(i) : off; for (let k = 0; k < 3; k++) P[i * 3 + k] = pos[i * 3 + k] + SN[i * 3 + k] * o; }   // off 可以給函式：每一點推出去不一樣多（雪靴靴筒往上張開、毛毛靴口凹凸）
-    ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('gy', new THREE.BufferAttribute(GY, 1)); ng.setAttribute('gd', GD); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
+    ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('gy', new THREE.BufferAttribute(GY, 1)); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
     const mg = Math.max((hi - lo) * 0.25, 0.08), ok = i => legW(i) > 0.5 && pos[i * 3 + 1] > lo - mg && pos[i * 3 + 1] < hi + mg, idx = g.index.array, out = [];
     for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) out.push(idx[t], idx[t + 1], idx[t + 2]);
     ng.setIndex(out); return { geo: ng, lo, hi };   // 上面 mg 至少 8 cm：跨在上下邊緣的三角形也收進來（腿的面一片約 4 cm），邊緣交給 clipToon 照 gy 切成直線（12-11 原本 3.5 cm 會整片丟掉 → 護膝邊緣鋸齒、缺角）
@@ -905,10 +900,10 @@ function gearPrep(T) {
   }   // 12-15 護踝：套在襪子外面
   // 12-15 手臂配件（袖套、護肘、手指膠帶）：手臂在模型原本的姿勢是彎的，改用「從手肘量起、沿著手臂的距離」切（往肩膀是負的、往手腕是正的）
   const cen = (f) => { const c = V(0, 0, 0); let k = 0; for (let i = 0; i < n; i++) if (f(i)) { c.x += pos[i * 3]; c.y += pos[i * 3 + 1]; c.z += pos[i * 3 + 2]; k++; } return k ? c.multiplyScalar(1 / k) : null; };
-  const shellG = (G, okW, lo, hi, off, gd) => {
+  const shellG = (G, okW, lo, hi, off) => {
     const ng = new THREE.BufferGeometry(), P = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = pos[i * 3 + k] + SN[i * 3 + k] * off;
-    ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('gy', new THREE.BufferAttribute(G, 1)); ng.setAttribute('gd', gd); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
+    ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('gy', new THREE.BufferAttribute(G, 1)); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
     const mg = (hi - lo) * 0.25 + off * 2, ok = i => okW(i) && G[i] > lo - mg && G[i] < hi + mg, idx = g.index.array, out = [];
     for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) out.push(idx[t], idx[t + 1], idx[t + 2]);
     ng.setIndex(out); return { geo: ng, lo, hi };
@@ -918,24 +913,24 @@ function gearPrep(T) {
     const U = 'upperarm_' + sd, Lw = 'lowerarm_' + sd, Hd = 'hand_' + sd;
     const E = cen(i => wOf(i, U) > 0.3 && wOf(i, Lw) > 0.3), Wr = cen(i => wOf(i, Lw) > 0.3 && wOf(i, Hd) > 0.3), Sh = cen(i => wOf(i, 'clavicle_' + sd) > 0.15 && wOf(i, U) > 0.15);
     if (!E || !Wr || !Sh) continue;
-    const dU = E.clone().sub(Sh).normalize(), dL = Wr.clone().sub(E).normalize(), F = Wr.distanceTo(E), G = new Float32Array(n), AW = new Float32Array(n), q = V(0, 0, 0), gd = new THREE.BufferAttribute(new Float32Array(n * 2), 2), Z = V(0, 0, 1), eL = Z.clone().addScaledVector(dL, -dL.z).normalize(), eU = Z.clone().addScaledVector(dU, -dU.z).normalize(), sL = eL.clone().cross(dL), sU = eU.clone().cross(dU);
+    const dU = E.clone().sub(Sh).normalize(), dL = Wr.clone().sub(E).normalize(), F = Wr.distanceTo(E), G = new Float32Array(n), AW = new Float32Array(n), q = V(0, 0, 0);
     for (let i = 0; i < n; i++) {
       const wu = wOf(i, U), wl = wOf(i, Lw) + wOf(i, Hd), w = wu + wl; AW[i] = w; if (w < 0.01) continue;
-      q.set(pos[i * 3] - E.x, pos[i * 3 + 1] - E.y, pos[i * 3 + 2] - E.z); G[i] = (wu * q.dot(dU) + wl * q.dot(dL)) / w; gd.setXY(i, (wu * q.dot(sU) + wl * q.dot(sL)) / w, (wu * q.dot(eU) + wl * q.dot(eL)) / w);
+      q.set(pos[i * 3] - E.x, pos[i * 3 + 1] - E.y, pos[i * 3 + 2] - E.z); G[i] = (wu * q.dot(dU) + wl * q.dot(dL)) / w;
     }
     const fing = i => wOf(i, 'middle_01_' + sd) + wOf(i, 'middle_02_' + sd) + wOf(i, 'ring_01_' + sd) + wOf(i, 'ring_02_' + sd) > 0.6;
     T.arm[sd] = {
-      sleeve: shellG(G, i => AW[i] > 0.6, -0.72 * F, 0.97 * F, F * 0.012, gd),
-      elbow: shellG(G, i => AW[i] > 0.6, -0.16 * F, 0.19 * F, F * 0.04, gd),
-      tape: shellG(new Float32Array(n), fing, -1, 1, F * 0.008, gd),
+      sleeve: shellG(G, i => AW[i] > 0.6, -0.72 * F, 0.97 * F, F * 0.012),
+      elbow: shellG(G, i => AW[i] > 0.6, -0.16 * F, 0.19 * F, F * 0.04),
+      tape: shellG(new Float32Array(n), fing, -1, 1, F * 0.008),
     };
   }
 }
-function clipToon(lo, hi, color, kind = 3, k = 1) {
-  const m = toon({ color }), U = gearUniforms(kind, k); m.onBeforeCompile = (sh, r) => { foldSoft(r);
-    Object.assign(sh.uniforms, U); sh.uniforms.uLo = { value: lo }; sh.uniforms.uHi = { value: hi };
-    sh.vertexShader = 'attribute float gy;\nattribute vec2 gd;\nvarying float vGy;\nvarying vec2 vGd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGy = gy; vGd = gd;');
-    sh.fragmentShader = 'varying float vGy;\nuniform float uLo, uHi;\n' + GEAR_HEAD + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vGy < uLo || vGy > uHi) discard;').replace('#include <map_fragment>', '#include <map_fragment>' + GEAR_COLOR).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + GEAR_NORMAL);
+function clipToon(lo, hi, color) {
+  const m = toon({ color }); m.onBeforeCompile = sh => {
+    sh.uniforms.uLo = { value: lo }; sh.uniforms.uHi = { value: hi };
+    sh.vertexShader = 'attribute float gy;\nvarying float vGy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGy = gy;');
+    sh.fragmentShader = 'varying float vGy;\nuniform float uLo, uHi;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vGy < uLo || vGy > uHi) discard;');
   }; m.userData.clip = { lo, hi }; m.customProgramCacheKey = () => 'gear'; return m;   // 上下邊界本來就是參數，護膝、襪子共用一個著色程式
 }
 
@@ -1732,16 +1727,16 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   makeOutline(parts.jersey, 0.0022, J.ol);
   // 護膝、襪子
   const H = parts.Human, gear = [];
-  if (L.knee) gear.push([T.knee, L.kneeC, 0, 0]);
-  if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC, 1, 1]);   // 雪地：長襪從靴口上面露出來
+  if (L.knee) gear.push([T.knee, L.kneeC]);
+  if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC, 1]);   // 雪地：長襪從靴口上面露出來
   if (WINTER) gear.push([T.boot, BOOT_C], [T.bootFur, BOOT_FUR]);   // 襪子一律做好，赤腳時藏起來（12-12 自訂房間可以中途換場地：沙灘↔室內）
   { const eq = L.eq || {}, BW = ['#F4F4F0', '#24262C'], dom = L.hand === 1 ? 'l' : 'r';   // 12-15 袖套、護肘、手指膠帶、護踝（長袖蓋住袖套、護肘）
-    if (eq.ankle && !WINTER) gear.push([T.ankle, BW[2 - eq.ankle], 0, 2]);
+    if (eq.ankle && !WINTER) gear.push([T.ankle, BW[2 - eq.ankle]]);
     for (const sd of ['l', 'r']) { const A2 = T.arm[sd]; if (!A2) continue;
-      if (eq.sleeve && top !== 2 && (eq.sleeve >= 3 || sd === dom)) gear.push([A2.sleeve, BW[(eq.sleeve - 1) % 2], 0, 2]);
-      if (eq.elbow && top !== 2) gear.push([A2.elbow, BW[2 - eq.elbow], 0, 2]);
+      if (eq.sleeve && top !== 2 && (eq.sleeve >= 3 || sd === dom)) gear.push([A2.sleeve, BW[(eq.sleeve - 1) % 2]]);
+      if (eq.elbow && top !== 2) gear.push([A2.elbow, BW[2 - eq.elbow]]);
       if (eq.tape) gear.push([A2.tape, eq.tape === 1 ? '#F6F6F2' : '#E7C3A0']); } }
-  for (const [G, c, sock, kind] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c, kind, T.k)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); if (sock) { (R.socks = R.socks || []).push(m); m.visible = !BARE; } }
+  for (const [G, c, sock] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); if (sock) { (R.socks = R.socks || []).push(m); m.visible = !BARE; } }
   bodyAcc(R, top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
   root.visible = false;

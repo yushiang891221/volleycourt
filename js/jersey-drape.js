@@ -65,10 +65,6 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     let nx = (sn - cs * ra) * sg, ny = -ry * sg, nz = (cs + sn * ra) * sg, L = Math.hypot(nx, ny, nz);
     nx = n.getX(i) + (nx / L - n.getX(i)) * w; ny = n.getY(i) + (ny / L - n.getY(i)) * w; nz = n.getZ(i) + (nz / L - n.getZ(i)) * w; L = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / L, ny / L, nz / L);
   }
-  unfold(p, ix, W, inn, cz, (i, q, y) => {
-    const sn = Math.sin(q), cs = Math.cos(q), r = read(R, q, y) - (inn[i] ? GAP / k : 0), dq = T2 / NA, ra = (read(R, q + dq, y) - read(R, q - dq, y)) / (2 * dq) / read(R, q, y), ry = (read(R, q, y + h) - read(R, q, y - h)) / (2 * h), sg = inn[i] ? -1 : 1, nx = (sn - cs * ra) * sg, ny = -ry * sg, nz = (cs + sn * ra) * sg, L = Math.hypot(nx, ny, nz);
-    p.setXYZ(i, sn * r, y, cz + cs * r); n.setXYZ(i, nx / L, ny / L, nz / L);
-  });
   p.needsUpdate = n.needsUpdate = true;
   // 4. 原本的摺子壓平之後，中間那片會翻面（看起來是一小條黑色）→ 拿掉，上下兩片本來就蓋住它
   const keep = [];
@@ -80,27 +76,30 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     }
     keep.push(a, b, c);
   }
+  patchHoles(p, keep, arm, inn, cz, y0, k);
   g.setIndex(keep);
   softBend(g, W, cz, y0, k);
 }
-// 原本模型上摺起來的布（男生左側腋下到下擺一整條）壓平之後前後兩片疊在一起，邊緣一格一格、下擺缺一角（12-26）→ 把摺子攤開：
-//   摺到的那幾點和附近幾圈，每一點慢慢移到鄰居的中間（在攤平的布上：繞著身體的角度、高度），直到沒有一片是翻面的；下擺那圈只左右移、高度不變
-function unfold(p, ix, W, inn, cz, place) {
-  const id = new Map(), n = p.count, rep = new Int32Array(n), same = new Map();
-  for (let i = 0; i < n; i++) { const k = inn[i] + ',' + [0, 1, 2].map((c) => Math.round(p.getComponent(i, c) * 1e4)).join(); if (!id.has(k)) id.set(k, i); const r = rep[i] = id.get(k); if (!same.has(r)) same.set(r, []); same.get(r).push(i); }
-  const Q = new Float32Array(n), Y = new Float32Array(n), nb = new Map(), edge = new Map(), add = (a, b) => { if (!nb.has(a)) nb.set(a, new Set()); nb.get(a).add(b); };
-  for (const r of same.keys()) { Q[r] = Math.atan2(p.getX(r), p.getZ(r) - cz); Y[r] = p.getY(r); }
-  const T = []; for (let t = 0; t < ix.length; t += 3) { const v = [rep[ix[t]], rep[ix[t + 1]], rep[ix[t + 2]]]; if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2] || inn[v[0]] !== inn[v[1]] || inn[v[1]] !== inn[v[2]]) continue; T.push(v); for (let c = 0; c < 3; c++) { const a = v[c], b = v[(c + 1) % 3], k = Math.min(a, b) + '_' + Math.max(a, b); add(a, b); add(b, a); edge.set(k, (edge.get(k) || 0) + 1); } }
-  const rim = new Set(); for (const [k, m] of edge) if (m === 1) for (const x of k.split('_')) rim.add(+x);
-  const wr = (d) => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, bad = () => T.filter(([a, b, c]) => { if (W[a] < 0.6 || W[b] < 0.6 || W[c] < 0.6) return false; const s = wr(Q[b] - Q[a]) * (Y[c] - Y[a]) - wr(Q[c] - Q[a]) * (Y[b] - Y[a]); return inn[a] ? s > 1e-9 : s < -1e-9; });
-  let B = bad(); const n0 = B.length, moved = new Set();
-  for (let round = 0; round < 6 && B.length; round++) {
-    let R = new Set(B.flat()); for (let g = 0; g < 2; g++) for (const a of [...R]) for (const b of nb.get(a)) R.add(b);
-    for (const a of R) if (W[a] > 0.6) moved.add(a);
-    for (let it = 0; it < 60; it++) for (const a of moved) { let q = 0, y = 0, m = 0; for (const b of nb.get(a)) { q += wr(Q[b] - Q[a]); y += Y[b]; m++; } Q[a] += q / m; if (!rim.has(a)) Y[a] = y / m; }
-    B = bad();
+// 拿掉翻面的那幾片之後，有的地方底下沒有布（12-26 男生左側腋下到下擺一條 18 公分的縫，從背後看像破掉）→ 找出外層上的小洞補起來
+function patchHoles(p, keep, arm, inn, cz, y0, k) {
+  const id = new Map(), at = (i) => { const k = [0, 1, 2].map((c) => Math.round(p.getComponent(i, c) * 1e4)).join(); if (!id.has(k)) id.set(k, i); return id.get(k); }, E = new Map();
+  for (let t = 0; t < keep.length; t += 3) { if (inn[keep[t]] || inn[keep[t + 1]] || inn[keep[t + 2]]) continue; const w = [at(keep[t]), at(keep[t + 1]), at(keep[t + 2])]; for (let c = 0; c < 3; c++) { const a = w[c], b = w[(c + 1) % 3]; if (a === b) continue; const q = a + '_' + b, r = b + '_' + a; if (E.has(r)) E.delete(r); else E.set(q, [a, b]); } }
+  const next = new Map(); for (const [a, b] of E.values()) next.has(a) ? next.get(a).push(b) : next.set(a, [b]);
+  for (const s of [...next.keys()]) {
+    const L = [s]; let x = s; while (next.get(x)?.length) { x = next.get(x).pop(); if (x === s) break; L.push(x); if (L.length > 400) break; }
+    if (x !== s || L.length < 3 || L.some((i) => arm[i] > 0.3)) continue;
+    if (L.length <= 34) { fill(L); continue; }
+    const n = L.length, mid = L.map((i) => p.getY(i)).sort((a, b) => a - b)[n >> 1]; if (mid > y0 + 0.1 / k) continue; const up = L.map((i) => p.getY(i) > mid + 0.01 / k);   // 領口不是洞；下擺那一圈：從下擺往上開的叉
+    for (let q = 0; q < n; q++) if (up[q] && !up[(q + n - 1) % n]) { const run = [L[(q + n - 1) % n]]; let m = q; while (up[m % n]) run.push(L[m++ % n]); run.push(L[m % n]); fill(run); }
   }
-  for (const a of moved) for (const i of same.get(a)) place(i, Q[a], Y[a]);
+  function fill(L) {
+    const pts = L.map((i) => new THREE.Vector2(Math.atan2(p.getX(i), p.getZ(i) - cz), p.getY(i)));
+    if (L.length < 3 || pts.some((q) => Math.abs(q.x - pts[0].x) > 1)) return;
+    for (const f of THREE.ShapeUtils.triangulateShape(THREE.ShapeUtils.isClockWise(pts) ? (L.reverse(), pts.reverse()) : pts, [])) {
+      const [a, b, c] = f.map((i) => L[i]), ux = p.getX(b) - p.getX(a), uy = p.getY(b) - p.getY(a), uz = p.getZ(b) - p.getZ(a), vx = p.getX(c) - p.getX(a), vy = p.getY(c) - p.getY(a), vz = p.getZ(c) - p.getZ(a);
+      const out = (uy * vz - uz * vy) * p.getX(a) + (ux * vy - uy * vx) * (p.getZ(a) - cz); out < 0 ? keep.push(a, c, b) : keep.push(a, b, c);
+    }
+  }
 }
 // 彎腰、蹲下時布是一整片慢慢彎：原本胸口、肚子各跟一節脊椎，中間會折出一道溝（字的下緣被吃掉）→ 上下 ±12 公分的骨頭比重混勻。下擺那一段照原本（要跟著腿）
 function softBend(g, W, cz, y0, k) {

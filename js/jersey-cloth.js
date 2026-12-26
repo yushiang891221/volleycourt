@@ -117,7 +117,8 @@ let SHADE = null;
 function shortsShade() {
   if (SHADE) return SHADE; const W = 512, H = 256, F = new Float32Array(W * H), sx = 512, sy = 256 / 0.34, f = (p, w, a, b) => ridge(F, W, H, sx, sy, p, w, a, 0.5, b);
   for (const s of [-1, 1]) { const q = s > 0 ? 1 : 0.85, X = (c, d) => c + s * d;
-    f([X(.75, .215), .05, X(.75, .165), .15, X(.75, .125), .32], .02, .0046); f([X(.75, .235), .14, X(.75, .215), .22, X(.75, .20), .335], .016, .0042 * q); f([X(.75, .09), .125, X(.75, .15), .15, X(.75, .22), .125], .02, .0036);   // 前面：從腰側往下垂的長皺摺，中間留平的
+    f([X(.75, .06), .135, X(.75, .12), .11, X(.75, .20), .065], .015, .0058); f([X(.75, .075), .175, X(.75, .13), .18, X(.75, .205), .155], .015, .005 * q); f([X(.75, .06), .21, X(.75, .115), .245, X(.75, .16), .31], .015, .005);   // 前面：從大腿根往外拉，中間留平的（全擠在中間會像打結）
+    f([X(.75, .19), .20, X(.75, .15), .26, X(.75, .17), .33], .014, .006); f([X(.75, .23), .10, X(.75, .22), .2, X(.75, .235), .32], .014, .006 * q);
     f([X(.25, .20), .05, X(.25, .13), .10, X(.25, .06), .115], .016, .0045 * q); f([X(.25, .07), .23, X(.25, .13), .235, X(.25, .20), .215], .015, .0045); f([X(.25, .13), .15, X(.25, .14), .24, X(.25, .125), .335], .016, .0055 * q); f([X(.25, .19), .10, X(.25, .165), .2, X(.25, .185), .32], .014, .006 * q); f([X(.25, .05), .24, X(.25, .065), .28, X(.25, .05), .33], .012, .005); }
   for (let y = 0; y < 34; y++) for (let x = 0; x < W; x++) F[y * W + x] += 0.0016 * (1 - y / 34) * Math.sin(x * 0.42 + 1.5 * Math.sin(x * 0.05));   // 褲頭鬆緊帶收出來的細摺
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H), A = d.data;
@@ -144,38 +145,10 @@ vec2 gFx, gFy; vec3 gFold; float gRib = 0.0;
 vec2 seamD(vec2 p, vec2 a, vec2 b) { vec2 e = normalize(b - a); return vec2(dot(p - a, vec2(e.y, -e.x)), dot(p - a, e)); }
 float ln(float d, float w) { float f = fwidth(d) * 0.75; return (1.0 - smoothstep(w - f, w + f, abs(d))) * min(1.0, w / max(f, 1e-5) * 1.2); }
 `;
-// ---------- 護膝、襪子、袖套（12-26 第二步） ----------
-// 同一個著色程式、同一張皺摺圖，照種類畫：0 護膝（前面一塊軟墊、上下鬆緊帶、膝蓋後面擠出來的摺）、1 襪子（直的羅紋、襪口）、2 袖套／護肘／護踝（上下收邊、內側一條車線）、3 不畫（雪靴、膠帶）
-//   顏色都照原本的，只多明暗；4～5.3 公尺慢慢淡掉（再遠的人換成併好的模型，本來就沒有這些）；省電時跟皺摺一起關
-export const gearUniforms = (k, m) => ({ uGk: { value: k }, uGm: { value: m }, uFold: ON, uFoldT: { value: foldTex() } });
-export const GEAR_HEAD = 'uniform float uGk, uGm, uFold; uniform sampler2D uFoldT; varying vec2 vGd; vec2 gDH = vec2(0.0);\nfloat gLn(float d, float w) { float f = fwidth(d) * 0.75; return (1.0 - smoothstep(w - f, w + f, abs(d))) * min(1.0, w / max(f, 1e-5) * 1.2); }\n';
-export const GEAR_COLOR = `
-  float gFar = uFold > 0.5 && uGk < 2.5 ? 1.0 - smoothstep(4.0, 5.3, vViewPosition.z) : 0.0;
-  if (gFar > 0.0) {
-    float a = atan(vGd.x, vGd.y), y0 = (vGy - uLo) * uGm, y1 = (uHi - vGy) * uGm, e = min(y0, y1), H = y0 + y1, dk = 0.0, lt = 0.0;
-    vec2 da = vec2(dFdx(a), dFdy(a)), dy = vec2(dFdx(y0), dFdy(y0)); da -= floor(da / 6.283185 + 0.5) * 6.283185;
-    float ph = uGk > 0.5 && uGk < 1.5 ? a * 40.0 : y0 * 1500.0, amt = 0.0; vec2 dp = uGk > 0.5 && uGk < 1.5 ? da * 40.0 : dy * 1500.0;   /* 織紋：襪子直的、護膝橫的 */
-    float fold = 0.0;
-    if (uGk < 0.5) { vec2 q2 = vec2(a / 0.98, (y0 / H - 0.5) / 0.35); float q = length(q2), pad = 1.0 - smoothstep(0.95, 1.0, q);
-      dk += 0.42 * gLn((q - 1.0) * H * 0.35, 0.0016); lt += 0.10 * pad * (1.0 - q * q); vec2 dq = (q2.x * da / 0.98 + q2.y * dy / (H * 0.35)) / max(q, 0.05); gDH -= pad * 0.012 * smoothstep(0.35, 1.0, q) * dq;
-      amt = (1.0 - pad) * 0.6; fold = (1.0 - pad) * smoothstep(0.8, 1.9, abs(a)); dk += 0.35 * gLn(e - 0.013, 0.0010); }
-    else if (uGk < 1.5) { amt = 1.0; fold = 0.32 * smoothstep(0.02, 0.05, y1); dk += 0.32 * gLn(y1 - 0.026, 0.0011); lt += 0.05 * (1.0 - smoothstep(0.024, 0.026, y1)); }
-    else { fold = 0.6 * smoothstep(0.012, 0.03, e); dk += 0.36 * gLn(e - 0.011, 0.0010) + 0.26 * gLn((3.14159 - abs(a)) * 0.045, 0.0009); }
-    amt *= 1.0 - smoothstep(0.8, 2.2, length(dp)); dk += amt * 0.07 * (0.5 - 0.5 * cos(ph)); gDH += amt * 0.00045 * sin(ph) * dp;
-    if (fold > 0.0) { vec2 sc = vec2(0.159155, ${((1 - TORSO) / SLV).toFixed(4)}); vec3 f = textureGrad(uFoldT, vec2(a * sc.x + 0.5, ${TORSO} + 0.055 + clamp(y0, 0.0, 0.42) * sc.y), vec2(da.x * sc.x, dy.x * sc.y), vec2(da.y * sc.x, dy.y * sc.y)).xyz;
-      vec2 g2 = (f.xy - 0.50196) * 2.55 * fold; gDH += g2.x * da * 0.06 + g2.y * dy; float s = (f.z - 0.50196) * 2.3 * fold; dk += clamp(-s, 0.0, 0.6) * 0.8; lt += clamp(s, 0.0, 0.4) * 0.3; }
-    diffuseColor.rgb = diffuseColor.rgb * (1.0 - min(0.75, dk) * gFar) + lt * gFar * (0.10 + 0.25 * diffuseColor.rgb); gDH *= gFar;
-  }
-`;
-export const GEAR_NORMAL = `
-  if (gFar > 0.0) { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), rX = cross(sY, normal), rY = cross(normal, sX); float dt = dot(sX, rX);
-    normal = normalize(abs(dt) * normal - sign(dt) * (gDH.x * rX + gDH.y * rY)); }
-`;
 // 在貼圖顏色算完之後：dUv、gx、gy（身體那塊的貼圖位置）已經有了
 export const CLOTH_COLOR = `
   vec3 cP = vec3(abs(vTp.x), vTp.y, vTp.z); vec2 cX = cP.xy, cA = uPit.xy, cN = uPit.zw;
   vec2 cSet = seamD(cX, cA, vec2(uSh.x + 0.012 / uCk, cN.y)) * uCk, cRag = seamD(cX, cA, cN - vec2(0.0, 0.0)) * uCk;
-  if (vTt > 0.9 && (cA.y - cP.y) * uCk > 0.06) { cSet.x = -1.0; cRag.x = -1.0; }   /* 腋下以下、不是手臂的布：不是袖子（女生的下擺比肩線寬，以前腰側會多一條弧線） */
   float cS = smoothstep(-0.012, 0.012, cSet.x), cE = uKit.y > 0.5 ? cRag.x : cSet.x;
   { vec3 q = cP - uSh; float al = dot(q, uAx); q -= uAx * al; vec3 e1 = normalize(vec3(0.0, 0.0, 1.0) - uAx * uAx.z), e2 = cross(e1, uAx);
     if (e2.y < 0.0) e2 = -e2;
@@ -222,24 +195,18 @@ export function drawNo(g, no, cx, cy, h, fill, edge) {
 // ---------- 花樣 ----------
 const C = { orange: { body: '#F07C24', dark: '#1C1C21', num: '#1C1C21', edge: '#FFFFFF' }, blue: { body: '#F3F5F8', dark: '#2F6DB5', num: '#1F55A0', edge: '#FFFFFF' } };
 const poly = (g, W, H, c, p) => { g.fillStyle = c; for (const o of [-1, 0, 1]) { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo']((p[i] + o) * W, p[i + 1] * H); g.closePath(); g.fill(); } };
-let HOLES = null;
-const mesh = (g, W, H, p) => { // 透氣網布：小洞（畫一小塊、整片重複貼）
-  if (!HOLES) { HOLES = document.createElement('canvas'); HOLES.width = 24; HOLES.height = 42; const h = HOLES.getContext('2d'); h.fillStyle = 'rgba(255,255,255,.13)'; for (const [x, y] of [[6, 10], [18, 31]]) { h.beginPath(); h.arc(x, y, 5.5, 0, 7); h.fill(); } }
-  g.save(); const k = W / 170 / 24, f = g.createPattern(HOLES, 'repeat'); g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i] * W, p[i + 1] * H); g.closePath(); g.scale(k, k); g.fillStyle = f; g.fill(); g.restore(); };
+const mesh = (g, W, H, p, a) => { // 透氣網布：小洞
+  g.save(); g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i] * W, p[i + 1] * H); g.closePath(); g.clip(); g.fillStyle = a; const s = W / 170; for (let y = 0, r = 0; y < H; y += s * 0.86, r++) for (let x = (r % 2) * s / 2; x < W; x += s) { g.beginPath(); g.arc(x, y, s * 0.24, 0, 7); g.fill(); } g.restore(); };
 export function drawKit(g, W, H, L) {
   const K = C[L.kit]; g.fillStyle = K.body; g.fillRect(0, 0, W, H);
-  for (const c of [0, 0.5, 1]) { const p = [c - 0.03, 0.2, c + 0.03, 0.2, c + 0.046, 0.62, c + 0.085, 1.02, c - 0.085, 1.02, c - 0.046, 0.62]; poly(g, W, H, K.dark, p); mesh(g, W, H, p); }
+  for (const c of [0, 0.5, 1]) { const p = [c - 0.03, 0.2, c + 0.03, 0.2, c + 0.046, 0.62, c + 0.085, 1.02, c - 0.085, 1.02, c - 0.046, 0.62]; poly(g, W, H, K.dark, p); mesh(g, W, H, p, 'rgba(255,255,255,.13)'); }
   drawNo(g, L.no, W * 0.25, H * 0.45, H * 0.40, K.num, K.edge); drawNo(g, L.no, W * 0.75, H * 0.40, H * 0.23, K.num, K.edge);
-}
-// 球褲的布：褲頭鬆緊帶、褲口兩道車線、皺摺（每一件球褲都疊這一層，底下的顏色和線條不變）
-export function shortsCloth(g, W, H) {
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, H * 0.115, W, H * 0.012); for (const v of [0.925, 0.95]) for (let x = 0; x < W; x += W / 170) g.fillRect(x, H * v, W / 280, Math.max(1, H * 0.006));
-  g.drawImage(shortsShade(), 0, 0, W, H);
 }
 export function drawKitShorts(g, W, H, L) {
   const K = C[L.kit], o = L.kit === 'orange', acc = o ? K.body : '#F3F5F8'; g.fillStyle = L.shorts; g.fillRect(0, 0, W, H);
   for (const c of [0, 0.5, 1]) poly(g, W, H, acc, [c - 0.022, 0.0, c + 0.022, 0.0, c + 0.026, 0.55, c + 0.046, 1.1, c - 0.046, 1.1, c - 0.026, 0.55]);
-  shortsCloth(g, W, H);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, H * 0.115, W, H * 0.012); for (const v of [0.925, 0.95]) for (let x = 0; x < W; x += W / 170) g.fillRect(x, H * v, W / 280, Math.max(1, H * 0.006));
+  g.drawImage(shortsShade(), 0, 0, W, H);
   g.save(); g.scale(W / 1.0, H / 0.34); g.globalAlpha = 0.93; drawNo(g, L.no, 0.638, 0.245, 0.064, '#F5F3EE', null); g.restore();   // 號碼在左腿前面，疊在皺摺上面才看得清楚
 }
 // 布料參數：橘隊、白隊是連肩的深色袖子；其他（自己設計的、買的、球隊的）袖子、領口照原本的顏色，只是接縫、領口畫整齊
