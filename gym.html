@@ -15889,6 +15889,7 @@ function bodyShDone() {
 function footShAdd(av) {
   const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && renderer.shadowMap.enabled && MAPX.kind !== 'paddy' /* 水面不接即時陰影，一律畫 */ || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
   if (av.g.matrixWorld.elements[13] < -5) return;   /* 12-18 使用者「每次開局都會有隱形人的腳步在網子前面走來走去」：開局前在地板下 50 公尺預先準備的球員（vbWarmMatch／vbWarmPeople／vbWarmMe）影子高度寫死在地面，畫在場中間（0,0）＝網子前 → 人在地板下就不畫 */
+  if (!av.real.root.visible) return;   // 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人」：人還沒準備好（臉、頭髮在下載）先藏著 → 影子、倒影也一起藏
   arenaReflAdd(av, B);   // 體育館地板上的倒影（03-z-map-arena-look.js）
   const F = FOOT_SH, A = F.a, C = F.b; if (!F.mesh) footShMesh();
   if (MAPX.kind !== 'paddy') for (const s of ['_l', '_r']) {   /* 水田：腳在水面下，腳底那兩塊不畫（會浮在水上像黑條） */
@@ -18153,7 +18154,7 @@ function funSteps() {
   const now = performance.now(), W = new THREE.Vector3();
   let me = walk.x != null;
   for (const av of LIVE_AVS) {
-    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible) continue;
+    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible || REAL_ON && av.realSoon && !av.real?.root.visible /* 人還沒準備好、還看不到：腳印也不印（12-27） */) continue;
     av.g.getWorldPosition(W);
     const isMe = me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3; if (isMe) me = false;   // 自己的人物也在清單裡：不要重複印
     if (!funFootTrack(av, now)) funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now);
@@ -18575,7 +18576,7 @@ function mfxSlide(S, x, z, mine) {
 // 場上別人（和重播的人）：照骨頭看腳離地、身體貼地（realSync 擺好姿勢後叫）；自己的在 moveFxStep 照起跳、落地那一刻
 function moveFxAv(av, dt) {
   if (!MFX.on || LOBBY_MODE || !walk.on || av === TP.av || dt <= 0) return;
-  const B = av.real && av.real.B; if (!B || !B.ball_l || !B.foot_l || !B.ball_r || !B.foot_r || !B.pelvis) return;
+  const B = av.real && av.real.root.visible && av.real.B; if (!B || !B.ball_l || !B.foot_l || !B.ball_r || !B.foot_r || !B.pelvis) return;
   const Y = (n) => B[n].matrixWorld.elements[13], h = Math.min(Y('ball_l') - 0.046, Y('foot_l') - 0.1, Y('ball_r') - 0.046, Y('foot_r') - 0.1), E = B.pelvis.matrixWorld.elements, x = E[12], z = E[14], S = av._mfx || (av._mfx = { h, x, z, air: false, top: 0, slide: null });
   const jump = Math.hypot(x - S.x, z - S.z) > 1.5; S.x = x; S.z = z; if (jump) { S.h = h; S.air = h > 0.12; S.top = 0; S.slide = null; return; }
   if (!S.air && h > 0.12) { S.air = true; S.top = h; if ((h - S.h) / dt > 1 && E[13] > 0.8) mfxTakeoff(x, z, 0.8, false); }
@@ -22455,6 +22456,15 @@ async function vbWarmMatch(ids) {
     } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
   }
 }
+// 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人 是不是加載太慢了」：跟電腦打、體驗場沒有選位畫面，載入畫面一收就開打，人那時才開始做
+//   → 載入畫面還蓋著時先把這場的電腦做好（臉和頭髮一起下載，不要一個一個等），都看得到了才收；網路很慢最多等 ms，不會卡在載入畫面
+async function vbWarmGate(ids, ms = 12000, tell) {
+  if (!REAL_ON || VM.on) return;
+  for (const [id, team] of ids) preloadHeadsFor(decodeLook(aiLook(id)), teamKit(team));
+  vbWarmMatch(ids);
+  const ok = (id) => { const W = WARM.pool.get(id); return !!(W && W.av && W.av.real && W.av.real.root.visible && !W.av.g.userData.warm); }, me = () => !tpActive() || !!(TP.av && TP.av.real && TP.av.real.root.visible) /* 自己也要看得到 */, t0 = performance.now(), all = ids.length + 1;
+  for (let n = -1; ;) { const k = ids.filter(([id]) => ok(id)).length + (me() ? 1 : 0); if (k !== n) { n = k; tell?.(k / all); } if (k >= all || performance.now() - t0 > ms) return; window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 50)); }
+}
 //   12-14：認「外觀＋隊伍」不認座位——積分賽選位可以換位子，電腦照空位順序遞補，座位代號會變
 function vbWarmTake(id, code, team) {
   const key = code + '|' + team, hit = [...WARM.pool].find(([k, W]) => W.key === key && W.av); if (!hit) return null;
@@ -22479,7 +22489,8 @@ function vbWarmClear() { vbWarmDropMe(); for (const { av } of WARM.pool.values()
 function vbWarmSeats(picks, n) {
   const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n));
   const bots = (P?.roster || []).flatMap((r, i) => (r?.bot && typeof r.bid === 'string' ? [['bot' + i, Math.floor(i / n), aiLook(r.bid)]] : []));
-  if (bots.length) { vbWarmMatch(bots); return; }
+  if (bots.length) { if (REAL_ON && netRanked() && !VM.on) for (const [, team, code] of bots) preloadHeadsFor(decodeLook(code), teamKit(team));   /* 12-27 積分賽（載入畫面還蓋著）：臉和頭髮一起下載，不要一個人做完才抓下一個 */
+    vbWarmMatch(bots); return; }
   const ids = []; for (let i = 0; i < n * 2; i++) if (!picks || !picks[i]) ids.push([`ai${Math.floor(i / n)}${i % n}`, Math.floor(i / n)]);
   vbWarmMatch(ids);
 }
@@ -30343,6 +30354,11 @@ if (TRIAL || VS_AI) {
 // 大廳 練習 → 跟電腦打 → 選強度 → gym.html?site=…&practice=1&vsai=2v2&lv=1，進場直接開打
 // 全部在自己這台跑：不開房間、不用台北裁判，不記戰績、經驗、金幣、任務；體力照練習不扣（12-19「練習模式體力全部無限」）
 const VS_AI_TO = 15;   // 跟積分賽一樣一局 15 分
+// 這場會上場的電腦（代號跟 vmStart、vm6Start 用的一樣）：載入畫面還蓋著時先做好（vbWarmGate）
+function soloSeats() {
+  if (!(VS_AI && VS_AI.size === '6v6')) return [['aiT', 0], ['ai1', 1], ['ai2', 1]];
+  const me = Math.max(0, V6_ROLES.indexOf(VM_OPT.role)), o = []; for (const t of [0, 1]) for (let k = 0; k < 6; k++) if (t || k !== me) o.push([`ai${t}${k}`, t]); return o;
+}
 function vsAiStart() {
   const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
   const six = VS_AI.size === '6v6', lz = six ? -3 : 2.1;
@@ -30925,6 +30941,7 @@ if (SITE_ID && location.search) {
       window.entryRankedReady?.();
     } else {
       const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
+      if (!guestIn && (TRIAL || VS_AI)) await vbWarmGate(soloSeats(), 12000, (k) => entryProgress(80 + Math.round(15 * k), '等待隊伍進場')).catch((e) => console.warn('[預先準備] 進場', e));   // 12-27 人都看得到了才收載入畫面
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
       if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart(); else if (VS_AI) vsAiStart(); else if (CAST_DEMO) castDemo();   /* 12-25 自動導播示範：電腦對電腦、自己看（07-z-cup-z-cast.js） */

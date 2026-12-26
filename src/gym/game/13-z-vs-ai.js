@@ -2,6 +2,11 @@
 // 大廳 練習 → 跟電腦打 → 選強度 → gym.html?site=…&practice=1&vsai=2v2&lv=1，進場直接開打
 // 全部在自己這台跑：不開房間、不用台北裁判，不記戰績、經驗、金幣、任務；體力照練習不扣（12-19「練習模式體力全部無限」）
 const VS_AI_TO = 15;   // 跟積分賽一樣一局 15 分
+// 這場會上場的電腦（代號跟 vmStart、vm6Start 用的一樣）：載入畫面還蓋著時先做好（vbWarmGate）
+function soloSeats() {
+  if (!(VS_AI && VS_AI.size === '6v6')) return [['aiT', 0], ['ai1', 1], ['ai2', 1]];
+  const me = Math.max(0, V6_ROLES.indexOf(VM_OPT.role)), o = []; for (const t of [0, 1]) for (let k = 0; k < 6; k++) if (t || k !== me) o.push([`ai${t}${k}`, t]); return o;
+}
 function vsAiStart() {
   const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
   const six = VS_AI.size === '6v6', lz = six ? -3 : 2.1;

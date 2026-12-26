@@ -534,6 +534,15 @@ async function vbWarmMatch(ids) {
     } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
   }
 }
+// 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人 是不是加載太慢了」：跟電腦打、體驗場沒有選位畫面，載入畫面一收就開打，人那時才開始做
+//   → 載入畫面還蓋著時先把這場的電腦做好（臉和頭髮一起下載，不要一個一個等），都看得到了才收；網路很慢最多等 ms，不會卡在載入畫面
+async function vbWarmGate(ids, ms = 12000, tell) {
+  if (!REAL_ON || VM.on) return;
+  for (const [id, team] of ids) preloadHeadsFor(decodeLook(aiLook(id)), teamKit(team));
+  vbWarmMatch(ids);
+  const ok = (id) => { const W = WARM.pool.get(id); return !!(W && W.av && W.av.real && W.av.real.root.visible && !W.av.g.userData.warm); }, me = () => !tpActive() || !!(TP.av && TP.av.real && TP.av.real.root.visible) /* 自己也要看得到 */, t0 = performance.now(), all = ids.length + 1;
+  for (let n = -1; ;) { const k = ids.filter(([id]) => ok(id)).length + (me() ? 1 : 0); if (k !== n) { n = k; tell?.(k / all); } if (k >= all || performance.now() - t0 > ms) return; window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 50)); }
+}
 //   12-14：認「外觀＋隊伍」不認座位——積分賽選位可以換位子，電腦照空位順序遞補，座位代號會變
 function vbWarmTake(id, code, team) {
   const key = code + '|' + team, hit = [...WARM.pool].find(([k, W]) => W.key === key && W.av); if (!hit) return null;
@@ -558,7 +567,8 @@ function vbWarmClear() { vbWarmDropMe(); for (const { av } of WARM.pool.values()
 function vbWarmSeats(picks, n) {
   const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n));
   const bots = (P?.roster || []).flatMap((r, i) => (r?.bot && typeof r.bid === 'string' ? [['bot' + i, Math.floor(i / n), aiLook(r.bid)]] : []));
-  if (bots.length) { vbWarmMatch(bots); return; }
+  if (bots.length) { if (REAL_ON && netRanked() && !VM.on) for (const [, team, code] of bots) preloadHeadsFor(decodeLook(code), teamKit(team));   /* 12-27 積分賽（載入畫面還蓋著）：臉和頭髮一起下載，不要一個人做完才抓下一個 */
+    vbWarmMatch(bots); return; }
   const ids = []; for (let i = 0; i < n * 2; i++) if (!picks || !picks[i]) ids.push([`ai${Math.floor(i / n)}${i % n}`, Math.floor(i / n)]);
   vbWarmMatch(ids);
 }

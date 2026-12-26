@@ -113,6 +113,7 @@ if (SITE_ID && location.search) {
       window.entryRankedReady?.();
     } else {
       const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
+      if (!guestIn && (TRIAL || VS_AI)) await vbWarmGate(soloSeats(), 12000, (k) => entryProgress(80 + Math.round(15 * k), '等待隊伍進場')).catch((e) => console.warn('[預先準備] 進場', e));   // 12-27 人都看得到了才收載入畫面
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
       if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart(); else if (VS_AI) vsAiStart(); else if (CAST_DEMO) castDemo();   /* 12-25 自動導播示範：電腦對電腦、自己看（07-z-cup-z-cast.js） */

@@ -91,7 +91,7 @@ function mfxSlide(S, x, z, mine) {
 // 場上別人（和重播的人）：照骨頭看腳離地、身體貼地（realSync 擺好姿勢後叫）；自己的在 moveFxStep 照起跳、落地那一刻
 function moveFxAv(av, dt) {
   if (!MFX.on || LOBBY_MODE || !walk.on || av === TP.av || dt <= 0) return;
-  const B = av.real && av.real.B; if (!B || !B.ball_l || !B.foot_l || !B.ball_r || !B.foot_r || !B.pelvis) return;
+  const B = av.real && av.real.root.visible && av.real.B; if (!B || !B.ball_l || !B.foot_l || !B.ball_r || !B.foot_r || !B.pelvis) return;
   const Y = (n) => B[n].matrixWorld.elements[13], h = Math.min(Y('ball_l') - 0.046, Y('foot_l') - 0.1, Y('ball_r') - 0.046, Y('foot_r') - 0.1), E = B.pelvis.matrixWorld.elements, x = E[12], z = E[14], S = av._mfx || (av._mfx = { h, x, z, air: false, top: 0, slide: null });
   const jump = Math.hypot(x - S.x, z - S.z) > 1.5; S.x = x; S.z = z; if (jump) { S.h = h; S.air = h > 0.12; S.top = 0; S.slide = null; return; }
   if (!S.air && h > 0.12) { S.air = true; S.top = h; if ((h - S.h) / dt > 1 && E[13] > 0.8) mfxTakeoff(x, z, 0.8, false); }

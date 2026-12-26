@@ -11,4 +11,13 @@ ok(b && /VM\.on && VM\.phase !== 'dead' && VM\.phase !== 'over'/.test(b[1]) && /
 ok(/setTimeout\(warmBoot, netRanked\(\) \? 300 : 2500\)/.test(boot) && !/setTimeout\(\(\) => \{ try \{ vbWarmFx\(\);[^\n]*2500\)/.test(boot), '開機 2.5 秒（積分賽 0.3 秒）改走 warmBoot');
 const g = fs.readFileSync(path.join(__dirname, '..', 'gym.html'), 'utf8');
 ok(g.includes('setTimeout(warmBoot, netRanked() ? 300 : 2500)') && g.includes("if (!VM.on && !WARM.done) { try { vbWarmFx()"), 'gym.html 已重新打包');
+// 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人 是不是加載太慢了」：跟電腦打、體驗場要等人都做好才收載入畫面；人還藏著時影子、倒影、腳印、落地灰塵都不能先出來
+const last = src('16-venues-and-small-team-ai.js'), gate = last.indexOf('await vbWarmGate(soloSeats()'), open = last.indexOf("entryProgress(100, '準備完成')");
+ok(gate > 0 && gate < open && /!guestIn && \(TRIAL \|\| VS_AI\)\) await vbWarmGate/.test(last), '跟電腦打、體驗場：人做好了才收載入畫面');
+ok(/performance\.now\(\) - t0 > ms\) return/.test(vc) && /TP\.av\.real\.root\.visible\) \/\* 自己也要看得到/.test(vc), '等人有時間上限、自己也算');
+const seats = new Function('VS_AI', 'V6_ROLES', 'VM_OPT', src('13-z-vs-ai.js').match(/function soloSeats\(\) \{[\s\S]*?\n\}/)[0] + '; return soloSeats();');
+ok(JSON.stringify(seats(null, [], {})) === '[["aiT",0],["ai1",1],["ai2",1]]' && /VM\.team = \[\[vmMe\(\), mateId \|\| 'aiT'\], \[opps\[0\] \|\| 'ai1', opps\[1\] \|\| 'ai2'\]\]/.test(src('12-match-2v2.js')), '先做的人跟真的上場的是同一批');
+ok(seats({ size: '6v6' }, ['a', 'b', 'c', 'd', 'e', 'f'], { role: 'c' }).length === 11, '6 對 6：11 個電腦');
+ok(/function footShAdd\(av\) \{[\s\S]*?if \(!av\.real\.root\.visible\) return;[\s\S]*?arenaReflAdd/.test(src('07-z-foot-shadow.js')), '人還沒顯示：影子和倒影不畫');
+ok(/const B = av\.real && av\.real\.root\.visible && av\.real\.B/.test(src('07-z-move-fx.js')) && /av\.realSoon && !av\.real\?\.root\.visible/.test(src('07-z-fun-mode.js')), '人還沒顯示：落地灰塵、關燈腳印不出來');
 process.exit(bad ? 1 : 0);

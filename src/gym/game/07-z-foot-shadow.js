@@ -69,6 +69,7 @@ function bodyShDone() {
 function footShAdd(av) {
   const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && renderer.shadowMap.enabled && MAPX.kind !== 'paddy' /* 水面不接即時陰影，一律畫 */ || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
   if (av.g.matrixWorld.elements[13] < -5) return;   /* 12-18 使用者「每次開局都會有隱形人的腳步在網子前面走來走去」：開局前在地板下 50 公尺預先準備的球員（vbWarmMatch／vbWarmPeople／vbWarmMe）影子高度寫死在地面，畫在場中間（0,0）＝網子前 → 人在地板下就不畫 */
+  if (!av.real.root.visible) return;   // 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人」：人還沒準備好（臉、頭髮在下載）先藏著 → 影子、倒影也一起藏
   arenaReflAdd(av, B);   // 體育館地板上的倒影（03-z-map-arena-look.js）
   const F = FOOT_SH, A = F.a, C = F.b; if (!F.mesh) footShMesh();
   if (MAPX.kind !== 'paddy') for (const s of ['_l', '_r']) {   /* 水田：腳在水面下，腳底那兩塊不畫（會浮在水上像黑條） */

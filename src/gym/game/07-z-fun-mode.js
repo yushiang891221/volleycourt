@@ -589,7 +589,7 @@ function funSteps() {
   const now = performance.now(), W = new THREE.Vector3();
   let me = walk.x != null;
   for (const av of LIVE_AVS) {
-    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible) continue;
+    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible || REAL_ON && av.realSoon && !av.real?.root.visible /* 人還沒準備好、還看不到：腳印也不印（12-27） */) continue;
     av.g.getWorldPosition(W);
     const isMe = me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3; if (isMe) me = false;   // 自己的人物也在清單裡：不要重複印
     if (!funFootTrack(av, now)) funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now);
