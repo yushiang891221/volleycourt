@@ -70,6 +70,11 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   const wireBall = (p, v) => ({ ball: { p, v }, t0: W.now }), fresh = (id) => ({ order: { round: 9 }, id }), step = (n = 1) => { for (let i = 0; i < n; i++) { W.now += 1000 / 60; G.netFxStep(1 / 60); } }, quiet = (name) => { assert.deepEqual(sounds.map((s) => s[0]), [], `${name}：不能響`); assert.equal(G.hits(), 0, `${name}：網子不能晃`); };
   const open = (p, v) => { const b = { m: { position: new THREE.Vector3(...p) }, v: new THREE.Vector3(), wirePath: wireBall(p, v) }; balls.splice(0, 9, b); W.now += 5000; b.wirePath.t0 = W.now; sounds.length = 0; G.hits(); G.NETW.until = 0; Object.assign(VM, { on: true, host: false, wire: fresh(), ball: b, netPaused: false }); NET.hitN = 5; RP.on = false; return b; };
   { const o = play([-0.22, 2.3, -1], [0.05, 5.5, 1.6], { late: 40 }); assert.equal(o.real, null); assert.deepEqual(o.heard, [], '線上貼網舉球不能響'); }
+  // 電腦在網邊碰球（不動 hitN，只換 eventSeen）：不能響；同一種球路、沒有人碰（事件沒變）就是真的碰網：要響
+  for (const [name, v0, p1, v1] of [['舉球', [7, 0, 0], [-0.4, 2.1, 1], [0.3, 6, 1]], ['打回去', [6, 1, 0], [-0.3, 2.2, 1], [-5, 3, 0]], ['吊球', [5, 0.5, 0], [-0.25, 2.35, 1], [1.5, 2.5, 0]], ['攔網', [12, -2, 0], [-0.2, 2.3, 1], [-9, -3, 0]]]) for (const touched of [true, false]) {
+    const b = open([p1[0] - v0[0] * 0.05, 2.1, 1], v0); VM.wire.eventSeen = '9:5:1'; step(3); if (touched) VM.wire.eventSeen = '9:5:2'; b.wirePath = wireBall(p1, v1); step(4);
+    if (touched) quiet(`電腦在網邊${name}`); else { assert.equal(sounds.length, 1, `沒人碰、球路像${name}那樣變：是碰網，要響一次`); assert.equal(G.hits(), 1); }
+  }
   { const o = play([-9, 2.6, 1], [13, 3.16, 0.2], { late: 40, sec: 1.6 }); assert.equal(o.real, 'tape'); assert.deepEqual(o.heard, ['tape'], '線上發球擦網響一次'); }
   { G.hits(); open([-0.14, 2.0, 1], [-1.2, -1, 0]); step(3); quiet('進場時球剛好在網子旁邊'); }
   { const b = open([-1.2, 2.2, 1], [9, 0, 0]); step(2); W.now += 60; VM.wire = fresh(); b.wirePath = wireBall([-0.13, 2.0, 1], [-0.8, -1, 0]); step(4); quiet('斷線重連'); }
@@ -78,6 +83,6 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   { const b = open([-0.4, 2.1, 1], [0.2, 2, 0]); step(2); b.wirePrediction = 1; b.wirePath = wireBall([-0.4, 2.1, 1], [6, 6, 0]); step(2); b.wirePrediction = null; b.wirePath = wireBall([-0.38, 2.15, 1], [0.2, 1.5, 0]); step(4); quiet('自己搶打被退回'); }
   { open([-1, 2, 1], [0, 0, 0]); RP.on = true; G.netFxReplay(new THREE.Vector3(-0.135, 1.9, 1), 0.8, false); assert.equal(G.hits(), 1, '重播錄到的碰網：晃一次'); assert.equal(sounds.length, 0, '重播的聲音由精華自己放，這裡不再放一次'); RP.on = false; }
   VM.on = false; while (G.NETFX.length) G.netFxStep(1 / 30);
-  console.log('進場、重連、暫停、重播、搶打被退回、貼網舉球：都不會亂響');
+  console.log('進場、重連、暫停、重播、搶打被退回、貼網舉球、電腦在網邊舉吊攔：都不會亂響');
   console.log('網子晃動檢查全過');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

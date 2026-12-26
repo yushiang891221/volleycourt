@@ -106,7 +106,7 @@ function netWatch() {
   const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c && !RP.on ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
   if (!L || L.ball.floor || NETW.w !== VM.wire) { NETW.p = null; NETW.ball = null; NETW.w = VM.wire; if (!L || L.ball.floor) return; }
   const now = vmWireNow(), ts = VB.ts || 1, age = clamp((now - L.t0) / 1000, 0, 0.35), F = VBMatchSync.sample(L.ball, age * ts, BALL_R, 0), c = VM.c, H = NETS[state.net].h;
-  const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = `${VM.wire.order.round}:${NET.hitN}`, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
+  const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = `${VM.wire.order.round}:${NET.hitN}:${VM.wire.eventSeen}` /* eventSeen＝真人、電腦每碰一下都會變（電腦碰球不動 hitN）：有人在網邊碰球不算碰網 */, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
   const kindAt = (y, z) => (Math.abs(Math.abs(z) - 4.5) < BALL_R + 0.012 && y > H - 0.02 && y < H + 0.82 ? 'antenna' : Math.abs(z) < 5.3 && y < H + BALL_R && y > H - 1.15 ? (y > H - 0.06 ? 'tape' : 'net') : null);
   const P = NETW.p, dirN = (d) => { const r = (c.rot * Math.PI) / 180; return d[0] * Math.cos(r) - d[2] * Math.sin(r); };
   if (same && P && NETW.ball === L.ball && P.lx !== 0 && Math.sign(lx) !== Math.sign(P.lx)) {
