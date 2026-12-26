@@ -51,7 +51,7 @@
         const slot=flow.picks.findIndex((x,k)=>!x && Math.floor(k/count)===team);
         if(slot>=0)flow.picks[slot]=who;
       }
-      flow.phase='playing';flow.deadline=0;commit();
+      flow.phase='playing';flow.deadline=0;delete flow.pre;commit();
     }
     function request(d,from){
       if(!settled||host()!==id||!order.includes(from))return false;
@@ -65,7 +65,7 @@
         const k=d.slot;if(!Number.isInteger(k)||k<0||k>=count*2||(flow.picks[k] && flow.picks[k]!==from))return false;
         if(flow.lock&&flow.lock[from]!=null&&Math.floor(k/count)!==flow.lock[from])return false;   /* 積分賽：只能選自己隊上的位置 */
         flow.picks=flow.picks.map(x=>x===from?null:x);flow.picks[k]=from;
-        if(flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock){finishPick();return true;}if(!flow.deadline)flow.deadline=Date.now()+5000;}   /* 12-11 使用者：自訂房間真人都自己選好才倒數 5 秒開始（倒數中還能換）；積分賽照舊選完直接開 */
+        if(flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock&&!flow.pre){finishPick();return true;}if(flow.lock)flow.deadline=Math.min(flow.deadline,Date.now()+6000);/* 12-25 先選好的：有人換位置不馬上開打，再給 6 秒 */else if(!flow.deadline)flow.deadline=Date.now()+5000;}   /* 12-11 使用者：自訂房間真人都自己選好才倒數 5 秒開始（倒數中還能換）；積分賽照舊選完直接開 */
       } else return false;
       commit();return true;
     }
@@ -98,7 +98,7 @@
           const f=d.flow,n=d.count||count;
           if(!['waiting','pick','playing'].includes(f.phase)||!Array.isArray(f.ready)||f.ready.length>n*2||new Set(f.ready).size!==f.ready.length||!f.ready.every(x=>d.order.includes(x)||f.phase==='playing'&&typeof x==='string')||!Array.isArray(f.picks)||!Number.isFinite(f.deadline)||!Number.isInteger(f.round))return;
           if(f.phase!=='waiting' && (f.picks.length!==n*2||typeof f.court!=='string'||!f.picks.every(x=>x===null||f.ready.includes(x))||new Set(f.picks.filter(Boolean)).size!==f.picks.filter(Boolean).length))return;
-          flow=copy(f);
+          flow=copy(f);if(f.phase!=='pick'||!Array.isArray(f.pre)||f.pre.length!==n*2||!f.pre.every(x=>x===null||typeof x==='string'))delete flow.pre;   /* 預選位置跟著流程一起同步：選位中房主離開，新房主也知道 */
         }
         order=[...d.order];for(const x of order)if(!members.has(x))members.set(x,{at:Infinity,creator:false});
         speed=d.speed;count=d.count||count;tactics=d.tactics||'roles';if(d.lv!==undefined)lv=d.lv;if(d.to!==undefined)to=d.to;if(d.bestOf!==undefined)bestOf=d.bestOf;view=d.view||'free';fun=funOf(d.fun);map=fun==='none'?mapOf(d.map):'';   /* 舊版網頁的房主不會送 view＝自由 */ revision=d.revision;if(Number.isInteger(d.term)&&d.term>=0&&d.term<1e6)term=d.term;settled=true;clearTimeout(timer);notify();
@@ -113,7 +113,7 @@
       if(!keep){flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);}
       if(flow.phase==='pick' && !flow.ready.length || flow.phase==='playing' && wasHost && !keep)waiting();
       if(wasHost){term++;elect();}else{if(host()===id){revision++;state();}notify();}
-      if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock)finishPick();else if(!flow.deadline){flow.deadline=Date.now()+5000;commit();}}   /* 還沒選的人走了、剩下的都選好 → 自訂房間開始倒數 */
+      if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock&&!flow.pre)finishPick();else if(!flow.deadline){flow.deadline=Date.now()+5000;commit();}}   /* 還沒選的人走了、剩下的都選好 → 自訂房間開始倒數 */
     }
     /* 12-16 使用者「配對到了但沒辦法打，剩兩個人在裡面」：配對指定開場的人一直沒進房（連不上），其他人照 12-02 規則不能自己選房主 → 沒人開場、大家卡在等待；
        12-10 的「15 秒沒來就代開」也要先是房主才會動。→ 進房 15 秒還沒有房主就照平常規則選一個（開場的人晚到，他送的設定大家照樣收） */
@@ -145,22 +145,26 @@
         flow={phase:'playing',ready,picks:[...picks],court,deadline:0,round:flow.round+1};commit();return true;
       },
       // 2026-11-20 積分賽：進場後大家站上場、選自己隊上的位置（lock＝每個真人在哪一隊，配對時分好的）；選位中才到的隊友用 addReady 加進來
-      startPlannedPick({lock,court,count:n,lv:level,to:points,bestOf:best,secs=15}={}){
+      // 12-25 pre：盃賽開賽前在隊伍空間先選好的位置（12 格代號），選位一開就先坐好，照樣可以換
+      startPlannedPick({lock,court,count:n,lv:level,to:points,bestOf:best,secs=15,pre=null}={}){
         if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6||!validLv(level)||!validTo(points)||!validBest(best)||typeof court!=='string'||!court||!lock||typeof lock!=='object')return false;
         const ready=Object.keys(lock).filter(x=>order.includes(x)&&(lock[x]===0||lock[x]===1));
         if(!ready.length)return false;
         count=n;lv=level;to=points;bestOf=best;view='free';fun='none';map='';
-        flow={phase:'pick',ready,picks:Array(n*2).fill(null),court,deadline:Date.now()+secs*1000,round:flow.round+1,lock:{...lock}};commit();return true;
+        const seat=Array.isArray(pre)&&pre.length===n*2&&pre.some(Boolean)?pre.map((x,k)=>x&&lock[x]===Math.floor(k/n)&&pre.indexOf(x)===k?x:null):null;
+        flow={phase:'pick',ready,picks:Array(n*2).fill(null).map((_,k)=>seat&&ready.includes(seat[k])?seat[k]:null),court,deadline:Date.now()+secs*1000,round:flow.round+1,lock:{...lock},...(seat?{pre:seat}:{})};commit();return true;
       },
       addReady(x){
         if(!settled||host()!==id||flow.phase!=='pick'||!flow.lock||flow.lock[x]==null||!order.includes(x)||flow.ready.includes(x))return false;
-        flow.ready=[...flow.ready,x];flow.deadline=Math.max(flow.deadline,Date.now()+8000);commit();return true;
+        flow.ready=[...flow.ready,x];flow.deadline=Math.max(flow.deadline,Date.now()+8000);
+        {const k=flow.pre?flow.pre.indexOf(x):-1;if(k>=0&&!flow.picks[k])flow.picks=flow.picks.map((v,i)=>i===k?x:v);}   /* 晚到的人先選好的位置還空著：一樣先坐好 */
+        commit();return true;
       },
       begin(){
         if(!settled||host()!==id||flow.phase!=='waiting'||window.VBMaintLock({to,bestOf}))return false;
         flow.ready=flow.ready.filter(x=>order.includes(x));   /* 12-17：準備後走下場也不踢掉（以前只留站在球場上的人）；開賽會把大家移到自己選的位置 */
         if(!flow.ready.length){flow.court=null;commit();return false;}
-        flow.phase='pick';flow.picks=Array(count*2).fill(null);delete flow.lock;
+        flow.phase='pick';flow.picks=Array(count*2).fill(null);delete flow.lock;delete flow.pre;
         /* 12-11 使用者：每場都要重新選、不要先幫忙排（以前照站的半場先排好＝大家都算選好，有人一點或 15 秒到就直接開打）；
            deadline＝0：還有真人沒選就一直等，全部選好才設成 5 秒後開始 */
         flow.deadline=0;flow.round++;commit();return true;

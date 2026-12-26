@@ -20,6 +20,8 @@ const LIST = [
   'verify-guest-trial', 'verify-title-music', 'verify-match-sound', 'verify-ui-sound',
   'verify-guest-wait',   // 12-24 訪客大廳按快速 2 對 2 的等待畫面：倒數、返回、沒人就跟電腦打、來人進同一間
   'verify-cup-flex-ui',   // 12-24 盃賽彈性安排的畫面：辦比賽三頁、賽程、主辦工具、等候室、手機橫放（約 15 秒）
+  'verify-cup-room-two',   // 12-26 盃賽戰術板兩個隊友一起用：真的伺服器＋兩個瀏覽器視窗，畫線、語音、清空、斷線重連（約 20 秒）
+  'verify-cup-room-ui',   // 12-25 盃賽戰術板：畫線、拖球員、選位置、語音、聊天、各種大小（約 15 秒）
   'verify-guide-after-match',   // 12-24 大廳功能介紹：新帳號打完第一場回大廳才出現（不開瀏覽器）
   'verify-guest-lobby',   // 12-24 訪客看到的大廳：每顆按鈕都標了功能代號、該鎖的有鎖、不連大廳
   'verify-guest-lock',   // 12-24 訪客模式：哪些網址進得去、哪些功能鎖住
@@ -62,7 +64,7 @@ const LIST = [
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
-  'verify-ranked-referee', 'verify-refused-toast', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
+  'verify-ranked-referee', 'verify-refused-toast', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
@@ -71,6 +73,7 @@ const LIST = [
   'verify-ball-smooth',   // 12-25 使用者「球不順」「觀眾的球跟軌跡沒有正常的畫」「精華球一爭一爭」：球員、觀眾、精華三種，每格走的距離要平均、不倒退、軌跡跟著球
   'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
+  'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
   'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%
   'verify-room-host-drop',   // 12-25 自訂房間房主斷線：真的開伺服器、四個人，其他人照打、同一場、比分不歸零（約 1 分鐘，不開瀏覽器）
   'verify-guest-net',   // 12-24 訪客連線：真的開伺服器，訪客房跟一般房間、大廳互相進不去、名額、開關、離開電腦接手（比賽頁那段在本機跑 node tests/verify-guest-room-page.cjs，約 5 分鐘）

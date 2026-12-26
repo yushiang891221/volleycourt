@@ -42,6 +42,11 @@ function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
 //   他卡住、斷線、找不到球場，大家就等到「進場失敗」。保險：任何一個進場的真人，同一個階段等太久都直接請伺服器照配對名單開賽
 //   （伺服器一場只開一次，已經開了就只回開賽資料；大家收到開賽資料就進場，13-match-6v6 的 vmOnNet 不看房間階段）
 //   等待 40 秒（正常最多等隊友 30 秒就開選位）、選位 45 秒（21 秒＋晚到加時）、比賽中卻沒開賽 12 秒（正常 1～4 秒）；每 8 秒最多問一次
+// 12-25 盃賽開賽前先選好的位置（plan.pre，12 格代號）：選好的坐那格，其他人補空的
+function preSeats(plan) {
+  const n = plan.count, pre = Array.isArray(plan.pre) && plan.pre.length === n * 2 ? plan.pre : [];
+  return [0, 1].map((t) => { const team = plan.picks.slice(t * n, t * n + n), row = Array.from({ length: n }, (_, k) => { const id = pre[t * n + k]; return id && team.includes(id) && pre.indexOf(id) === t * n + k ? id : null; }); for (const id of team) if (id && !row.includes(id)) row[row.indexOf(null)] = id; return row; });
+}
 function rankedStartGuard(court, plan) {
   if (VM.on || !court || !plan || !Array.isArray(plan.picks) || !NET.tx || !/^cf/.test(NET.tx.kind || '')) return;
   if (plan.cup && cupHold(plan) && !plan.picks.every(id => !id || id === NET.me || NET.peers.has(id))) return;   // 12-20 盃賽：等所有人最多 10 分鐘
@@ -49,7 +54,7 @@ function rankedStartGuard(court, plan) {
   if (st.ph !== ph) { st.ph = ph; st.at = now; }
   if (now - st.at < (ph === 'playing' ? 12000 : ph === 'pick' ? 45000 : 40000) || now - (NET.rkAskAt || 0) < 8000) return;
   NET.rkAskAt = now; NET.rkAsk = (NET.rkAsk || 0) + 1;
-  const n = plan.count, seats = [plan.picks.slice(0, n), plan.picks.slice(n)].map(t => t.map(id => id || null));
+  const n = plan.count, seats = preSeats(plan);
   const names = { ...(plan.names || {}) }; names[vmMe()] = NET.name;
   NET.tx.publish('srv-start', { c: { id: court.id, x: court.x, z: court.z, rot: court.rot }, sg: -1, six: n !== 2, count: n, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(ROOM?.snapshot || {})), count: n, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, map: MAPX.kind || '' } });   /* 伺服器只照配對名單：座位、強度、分數都不信網頁送的 */
   console.warn('[積分] 等太久沒開賽，直接請伺服器開', ph, NET.rkAsk);
@@ -171,6 +176,7 @@ function srvAskFirst(round) {
 function netRanked() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ranked') === '1'; }
 // 收不到伺服器資料：不停、不接手，顯示「連線中斷」並一直請伺服器重送；資料回來就照常繼續
 function srvJudgeStalled(why) {
+  if (NET.rkGone) return;   // 12-26 這場被主辦停掉了：畫面已經寫原因，不用再說連線不穩
   if (!NET.srvStalled) NET.goneN = 0;
   NET.srvStalled = true;
   const now = performance.now();
@@ -549,7 +555,7 @@ async function netJoin(room) {
       if (!court || ROOM.snapshot.flow.phase !== 'waiting') return;
       if (typeof ROOM.startPlannedPick === 'function') {   /* 先選位置（只能選自己隊上的） */
         const lock = {}; plan.picks.forEach((id, i) => { if (id) lock[id] = i < plan.count ? 0 : 1; });
-        started = ROOM.startPlannedPick({ lock, court: court.id, count: plan.count, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, secs: 21 });   /* 2026-12-06：選位面板等進場動畫（到 100% 後停 5 秒）收掉才打開，多給 6 秒，看得到面板的時間還是約 15 秒 */
+        started = ROOM.startPlannedPick({ lock, court: court.id, count: plan.count, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, secs: 21, pre: plan.pre });   /* 2026-12-06：選位面板等進場動畫（到 100% 後停 5 秒）收掉才打開，多給 6 秒，看得到面板的時間還是約 15 秒 */
         return;
       }
       const picks = plan.picks.map(id => id && present(id) ? id : null);
@@ -2672,7 +2678,7 @@ function netOnMessage(t, d, from) {
   if (t === 'srv-maint') { if (from === 'srv') { NET.srvFailed = true; const why = String(d?.why || '伺服器準備維修，暫時不開新的一場').slice(0, 120); netStatus(why, 'warn'); toast(why, 6000); if (ROOM?.isHost && ROOM.snapshot?.flow?.phase === 'playing') ROOM.end(); } return; }   /* 12-18 維修前打不完：伺服器不開這一場，退回等待（不改由房主電腦裁判，維修重開一樣會斷） */
   if (t === 'cup-go') { if (from === 'srv') cupGoMsg(d); return; }   // 12-21 盃賽主辦按了「不等了，直接開打」的回覆（07-z-cup-go.js）
   if (t === 'cup-in' || t === 'cup-bench' || t === 'cup-bl') { if (from === 'srv' && typeof cupSeatMsg === 'function') cupSeatMsg(t, d); return; }   /* 12-22 盃賽替補（07-z-cup-watch.js） */
-  if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); netStatus(why, 'warn'); toast(why + '，回大廳', 4000); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 3000); } return; }   /* 12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
+  if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); if (NET.rkGone) return; NET.rkGone = 1; netStatus(why, 'warn'); cwGone(why); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 4000); } return; }   /* 12-26 打到一半被主辦判定：原因用畫面中間的大字（以前是一行小字，手機看不清楚）。12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
   if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }
   if (t === 'ping') { NET.tx.publish('pong', { to: from, t: d.t, hostTime: performance.now() }); return; }   // 量延遲
   if (t === 'pong') { if (d.to === NET.me) { const half = (performance.now() - d.t) / 2, o = NET.lat.get(from); NET.lat.set(from, o == null ? half : o * 0.7 + half * 0.3); if (VM.wire && !VM.host && from === VM.hostId && Number.isFinite(d.hostTime)) { const offset = d.hostTime + half - performance.now(); VM.wire.offsetN = (VM.wire.offsetN || 0) + 1; VM.wire.offset = VM.wire.offset == null || VM.wire.offsetN === 1 ? offset : VM.wire.offset * .8 + offset * .2; }   /* 第一次量到就直接用（開賽時的估計可能差 0.1 秒），之後再慢慢平均 */ } return; }

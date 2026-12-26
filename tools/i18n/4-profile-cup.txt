@@ -465,6 +465,8 @@ Lv{n} 以上 | Lv{0}+ | Lv{0}以上
 你是替補 | You are a sub | あなたは控え
 盃賽直播 | Cup live | 大会ライブ
 關掉 | Close | 閉じる
+{n} 場同時開打 | {0} matches on now | {0}試合が同時進行中
+選一場看 | Pick a match | 試合を選ぶ
 觀賽 | Watch | 観戦
 沒有隊伍 | No teams | チームなし
 空位 | Open | 空き
@@ -593,6 +595,7 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 再按一次：缺人電腦補，開打 | Press again: fill with AI and start | もう一度押すとAIで補って開始
 不夠的隊棄權 | Short teams forfeit | 足りないチームは棄権
 再按一次：不夠的隊棄權，開打 | Press again: short teams forfeit, start | もう一度押すと足りないチームは棄権で開始
+再按一次：報到延長 10 分鐘 | Press again: extend check-in by 10 min | もう一度押すと受付を10分延長
 報到延長 10 分鐘 | 10 more minutes to check in | チェックインを10分延長
 抽好籤了 | Draw done | 抽選しました
 {}還沒有人進場 | No one from {0} is here | {0} がまだ来ていません
@@ -743,6 +746,12 @@ Lv{n} 以下 | Up to Lv{0} | Lv{0}以下
 判定好了 | Decision saved | 判定しました
 獲勝 | Won | 勝利
 落敗 | Lost | 敗戦
+主辦判定{}獲勝 | The organizer awarded the win to {0*} | 主催者の判定で {0*} の勝ち
+主辦決定這場重打，回大廳等開打 | The organizer called a replay. Wait in the lobby | 主催者が再試合に決定。ロビーでお待ちください
+{}沒有進場，棄賽・{}獲勝 | {0*} did not show up: {1*} wins | {0*} は不在で棄権、{1*} の勝ち
+{}沒有進場，棄賽・{}晉級 | {0*} did not show up: {1*} advances | {0*} は不在で棄権、{1*} が勝ち上がり
+兩隊都沒有人進場，這場不打 | Neither team showed up. Match skipped | 両チーム不在のため試合なし
+主辦取消了這場盃賽 | The organizer cancelled this cup | 主催者が大会を中止しました
 {} 第 {n} 場 比賽中 | {0*}, match {1}: playing | {0*} 第{1}試合 試合中
 {} 第 {n} 場 準備開打 | {0*}, match {1}: starting soon | {0*} 第{1}試合 まもなく開始
 {} 第 {n} 場 {} 開打 | {0*}, match {1}: starts {2} | {0*} 第{1}試合 {2} 開始

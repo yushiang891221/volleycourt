@@ -878,6 +878,7 @@ export function createGameCore(S = {}) {
   }
   function netRanked() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ranked') === '1'; }
   function srvJudgeStalled(why) {
+    if (NET.rkGone) return;   // 12-26 這場被主辦停掉了：畫面已經寫原因，不用再說連線不穩
     if (!NET.srvStalled) NET.goneN = 0;
     NET.srvStalled = true;
     const now = performance.now();
@@ -1787,7 +1788,7 @@ export function createGameCore(S = {}) {
     if (t === 'srv-maint') { if (from === 'srv') { NET.srvFailed = true; const why = String(d?.why || '伺服器準備維修，暫時不開新的一場').slice(0, 120); netStatus(why, 'warn'); toast(why, 6000); if (ROOM?.isHost && ROOM.snapshot?.flow?.phase === 'playing') ROOM.end(); } return; }   /* 12-18 維修前打不完：伺服器不開這一場，退回等待（不改由房主電腦裁判，維修重開一樣會斷） */
     if (t === 'cup-go') { if (from === 'srv') cupGoMsg(d); return; }   // 12-21 盃賽主辦按了「不等了，直接開打」的回覆（07-z-cup-go.js）
     if (t === 'cup-in' || t === 'cup-bench' || t === 'cup-bl') { if (from === 'srv' && typeof cupSeatMsg === 'function') cupSeatMsg(t, d); return; }   /* 12-22 盃賽替補（07-z-cup-watch.js） */
-    if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); netStatus(why, 'warn'); toast(why + '，回大廳', 4000); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 3000); } return; }   /* 12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
+    if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); if (NET.rkGone) return; NET.rkGone = 1; netStatus(why, 'warn'); cwGone(why); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 4000); } return; }   /* 12-26 打到一半被主辦判定：原因用畫面中間的大字（以前是一行小字，手機看不清楚）。12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
     if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }
     if (t === 'ping') { NET.tx.publish('pong', { to: from, t: d.t, hostTime: performance.now() }); return; }   // 量延遲
     if (t === 'pong') { if (d.to === NET.me) { const half = (performance.now() - d.t) / 2, o = NET.lat.get(from); NET.lat.set(from, o == null ? half : o * 0.7 + half * 0.3); if (VM.wire && !VM.host && from === VM.hostId && Number.isFinite(d.hostTime)) { const offset = d.hostTime + half - performance.now(); VM.wire.offsetN = (VM.wire.offsetN || 0) + 1; VM.wire.offset = VM.wire.offset == null || VM.wire.offsetN === 1 ? offset : VM.wire.offset * .8 + offset * .2; }   /* 第一次量到就直接用（開賽時的估計可能差 0.1 秒），之後再慢慢平均 */ } return; }
@@ -1985,6 +1986,17 @@ export function createGameCore(S = {}) {
   function bonkStep(...a) { return S.bonkStep ? S.bonkStep(...a) : undefined; }
   function cupGoMsg(...a) { return S.cupGoMsg ? S.cupGoMsg(...a) : undefined; }
   const CUP_WATCH = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('watch') === '1' && q.get('ranked') === '1' && /^wch[A-Za-z0-9_-]{4,30}$/.test(q.get('me') || ''); } catch (e) { return false; } })();
+  function cwGone(code) {
+    if (document.getElementById('cw-gone')) return;
+    window.__leavingOk = true; document.body.classList.add('cw-gone');   // 後面的「連線不穩」大字不用再跳
+    const el = document.createElement('div'); el.id = 'cw-gone'; el.setAttribute('role', 'alertdialog');
+    el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(10,16,28,.72);color:#FFF4DF;font:900 22px system-ui,sans-serif;text-align:center';
+    el.innerHTML = `<p style="margin:0;padding:0 24px">${typeof code === 'string' ? '' : code === 4029 ? '觀眾席坐滿了' : code === 4004 ? '這場比賽結束了' : '這場比賽已經結束'}</p><button type="button" style="min-height:46px;padding:0 28px;border:2px solid #101723;border-radius:8px;background:#FFB81C;color:#101723;font:900 17px system-ui,sans-serif;cursor:pointer">回大廳</button>`;
+    if (typeof code === 'string') { el.querySelector('p').textContent = code; try { document.exitPointerLock?.(); } catch (e) { /* 沒鎖 */ } }   // 裡面有隊名：當文字放
+    el.querySelector('button').addEventListener('click', () => { try { sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 不能存 */ } location.href = window.VBLobby?.home() || 'index.html#lobby'; });
+    for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
+    document.body.append(el); el.querySelector('button').focus();
+  }
   function cupSeatMsg(...a) { return S.cupSeatMsg ? S.cupSeatMsg(...a) : undefined; }
   const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
     last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
@@ -3338,7 +3350,7 @@ export function createGameCore(S = {}) {
       toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
       return;
     }
-    if (d.e === 'brkR' || d.e === 'brkP' || d.e === 'toR') { if (VM.on && VM.host) vmBreakMsg(d, from); return; }   /* 12-21 局間休息：準備好了／換位置（12-22 盃賽暫停 toR） */
+    if (d.e === 'brkR' || d.e === 'brkP' || d.e === 'brkA' || d.e === 'toR') { if (VM.on && VM.host) vmBreakMsg(d, from); return; }   /* 12-21 局間休息：準備好了／換位置（12-22 盃賽暫停 toR；12-26 brkA 回答隊友的交換申請） */
     if (d.e === 'to') { if (!VM.host && VM.on && from === VM.hostId) toRecv(d); return; }   /* 12-22 盃賽暫停：每隊用了幾次 */
     if (d.e === 'brk') { if (!VM.host && VM.on && from === VM.hostId) brkRecv(d); return; }
     if (VM.on && VM.host && d.e === 'noBall') { if (from === d.id && VM.phase === 'serve') console.log('[發球沒球]', from, JSON.stringify({ sc: VM.sc, round: d.round, srv: vmServer(), info: d.info })); return; }   /* 12-10 查「輪到發球沒球」的原因 */
@@ -4568,17 +4580,16 @@ export function createGameCore(S = {}) {
   const brkAiId = (id) => typeof id === 'string' && /^ai[01]\d$/.test(id) && VM.ai.has(id);
   function vmBreakStart(fn) {
     if (!VM.on || !VM.host || !brkHumans().length) { fn(); return; }
-    VM.brk = { until: VM.t + BRK_SEC, r: new Set(), n: VM.setNo + 1, sent: 0 };
+    VM.brk = { until: VM.t + BRK_SEC, r: new Set(), n: VM.setNo + 1, sent: 0, ask: new Map(), no: new Set() };
     VM.next = { at: VM.brk.until, fn: () => { VM.brk = null; vmBreakSend(true); fn(); } };
     vmBreakSend();
   }
   function vmBreakPayload(end) {
     const B = VM.brk;
     if (end || !B) return { e: 'brk', end: 1 };
-    const six = VM.six && VM.rot0 && VM.team[0]?.length === 6 && VM.team[1]?.length === 6;
-    const role = {}; if (six) for (const id of (B.to != null ? VM.rot : VM.rot0).flat()) role[id] = VM.role[id];
-    const rot = B.to != null ? VM.rot : VM.rot0;   // 暫停：現在的輪轉位置
-    return { e: 'brk', n: B.n, left: Math.max(0, +(B.until - VM.t).toFixed(1)), r: [...B.r], ...(B.to != null ? { to: B.to, k: B.k } : {}), ...(six ? { rot, role, tac: VM.tactics } : {}) };
+    const six = B.to == null && VM.six && VM.rot0 && VM.team[0]?.length === 6 && VM.team[1]?.length === 6;
+    const role = {}; if (six) for (const id of VM.rot0.flat()) role[id] = VM.role[id];
+    return { e: 'brk', n: B.n, left: Math.max(0, +(B.until - VM.t).toFixed(1)), r: [...B.r], ...(B.to != null ? { to: B.to, k: B.k } : {}), ...(six ? { rot: VM.rot0, role, tac: VM.tactics, ask: [...B.ask].filter((x) => !x.some((id) => VM.ai.has(id))), no: [...B.no].map((x) => x.split('>')) } : {}) };
   }
   function vmBreakSend(end) {
     const d = vmBreakPayload(end);
@@ -4617,17 +4628,29 @@ export function createGameCore(S = {}) {
       if (hum.length && hum.every((x) => B.r.has(x))) { B.until = Math.min(B.until, VM.t + 2); VM.next.at = B.until; }   // 大家都好了：2 秒後開始
       vmBreakSend(); return;
     }
+    const rot = VM.rot0?.[t], k = d.k;   // 換的是下一局的開局位置
+    if (B.to != null || !VM.six || !rot || rot.length !== 6 || !Number.isInteger(k) || k < 0 || k >= 6) return;   // 暫停中不能換位置
+    const other = rot[k]; if (!rot.includes(from) || other === from) return;
     if (d.e === 'brkP') {
-      const k = d.k, rot = (B.to != null ? VM.rot : VM.rot0)?.[t];   // 暫停：換現在的輪轉位置（局間休息：換下一局的開局位置）
-      if (!VM.six || !rot || rot.length !== 6 || !Number.isInteger(k) || k < 0 || k >= 6) return;
-      const j = rot.indexOf(from), other = rot[k]; if (j < 0 || j === k || !brkAiId(other)) return;   // 只能跟電腦換（不搶隊友的位置）
-      rot[j] = other; rot[k] = from;
-      if (B.to != null) { const r0 = VM.rot0?.[t], a = r0?.indexOf(from), b = r0?.indexOf(other); if (r0 && a >= 0 && b >= 0) { r0[a] = other; r0[b] = from; } if (VM.tactics === 'rotation' && typeof vm6SyncRotationRoles === 'function') vm6SyncRotationRoles(); }
-      if (VM.tactics !== 'rotation') { const a = VM.role[from]; VM.role[from] = VM.role[other]; VM.role[other] = a; }
-      brkRename(other);
-      if (typeof mrecRoles === 'function') mrecRoles();
+      if (brkAiId(other)) brkSwap(t, from, other);   // 電腦：馬上換
+      else if (VM.ai.has(other)) return;   // 斷線被代打的隊友：沒辦法回答
+      else if (B.ask.get(other) === from) brkSwap(t, from, other);   // 他也想跟我換：直接換
+      else if (B.ask.get(from) === other) B.ask.delete(from);   // 再點一次＝取消申請
+      else if (B.no.has(`${from}>${other}`)) return;
+      else { B.ask.set(from, other); B.r.delete(other); }   // 他已經按準備好了：先取消，等他回答
+      vmBreakSend();
+    } else if (d.e === 'brkA' && B.ask.get(other) === from) {
+      if (d.ok === 1 && !VM.ai.has(other)) brkSwap(t, from, other);
+      else { B.ask.delete(other); B.no.add(`${other}>${from}`); }
       vmBreakSend();
     }
+  }
+  function brkSwap(t, a, b) {
+    const rot = VM.rot0[t], i = rot.indexOf(a), j = rot.indexOf(b); rot[i] = b; rot[j] = a;
+    if (VM.tactics !== 'rotation') { const r = VM.role[a]; VM.role[a] = VM.role[b]; VM.role[b] = r; }
+    for (const [x, y] of [...VM.brk.ask]) if (x === a || x === b || y === a || y === b) VM.brk.ask.delete(x);
+    brkRename(a); brkRename(b);
+    if (typeof mrecRoles === 'function') mrecRoles();
   }
   function brkRename(id) {
     const a = VM.ai.get(id); if (!a || !/^AI・/.test(a.name || '') || VM.tactics === 'rotation') return;
