@@ -57,5 +57,8 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     const o = run(false), low = Math.min(...o.slice(0, 27).map((a) => a[0])), wide = Math.max(...o.slice(0, 28).map((a) => a[1])), up = Math.max(...o.slice(27, 45).map((a) => a[0])); assert(z[0] - low > 0.15 && z[0] - low < 0.4, `蹲低 ${(z[0] - low).toFixed(2)}`); assert(wide - z[1] > 0.2, `站寬 ${(wide - z[1]).toFixed(2)}`); assert(up - low > 0.2, '碰完站起來');
     for (const q of [o, run(false, 0.4), run(false, -0.4), run(true)]) { q.forEach((a, i) => { assert(a[2] > z[2] - 0.02, '腳穿進地板'); if (i) assert(Math.abs(a[0] - q[i - 1][0]) < 0.07, `一格跳 ${(a[0] - q[i - 1][0]).toFixed(2)}`); }); assert(Math.abs(q[86][0] - z[0]) < 0.02 && Math.abs(q[86][1] - z[1]) < 0.02, '最後站回原樣'); }
     const p = run(true); vm.runInContext('Object.assign(RCX, { low: 0, dip: 0, wide: 0, up: 0, fwd: 0, step: 0 })', c); run(true).forEach((a, i) => assert(Math.abs(a[0] - p[i][0]) < 1e-6 && Math.abs(a[1] - p[i][1]) < 1e-6, '第一人稱要跟沒加蹲低一樣（鏡頭不能跟著掉）')); pass('接球：站寬、蹲低、站起來送球；第一人稱不蹲；旁邊沒有球時人不會不見');
+    // 12-26 使用者「手機的按鍵按下去後 都沒有很即時的做出動作」：自己第三人稱（_quick）按接球要快，邊跑邊按也是；別人、第一人稱照舊
+    { const rf = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), m = rf('js/avatar-mocap.js'), n = rf('src/gym/game/07-net.js'), w = rf('src/gym/game/11-volley-control.js');
+      assert(/qk = av\._quick && av\._tk === 'bump' \? 3 : 1/.test(m) && /dt \* 8 \* qk/.test(m) && /kp = Math\.min\(1, dt \* 6 \* qk\)/.test(m) && /\(procH - st\.ph0\) \* kp/.test(m), '邊跑邊接球：蹲下的過渡要快'); assert(/w = av\._quick && P\.touch === 'bump' \? /.test(n) && /av\._quick = !fb;/.test(w), '自己第三人稱按接球：馬上蹲下'); pass('按下接球馬上看得到蹲下'); }
   }
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -82,7 +82,8 @@ export function mocapStep(av, R, dt) {
   //   （以前只有正側面套：斜走、前後走還是程式腳步，蹲低時腿被拉到打直、腳被拖著走）
   const gait = av._b ? av._b.gait : 1, hi = clamp01((gait - 0.75) / 0.2);
   const legs = av._step ? 1 : 0;
-  st.hs = st.hs == null ? hi : st.hs + (hi - st.hs) * Math.min(1, dt * 8);
+  const qk = av._quick && av._tk === 'bump' ? 3 : 1;   // 12-26 使用者「手機的按鍵按下去後 都沒有很即時的做出動作」：自己第三人稱邊跑邊按接球，蹲下去的過渡快三倍（以前三層慢慢過渡疊起來，要 0.35～0.7 秒才蹲到）
+  st.hs = st.hs == null ? hi : st.hs + (hi - st.hs) * Math.min(1, dt * 8 * qk);
   st.on = st.on ? spd > 0.3 : spd > 0.55;
   const want = st.on ? legs : 0;
   st.w += (want - st.w) * Math.min(1, dt * (want > st.w ? 7 : 9));
@@ -139,8 +140,8 @@ export function mocapStep(av, R, dt) {
   root.position.add(g.worldToLocal(want3.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
   // 12-10 使用者「蹲低移動」：動捕只有站著走／跑 → 接球預備、蹲低時一移動髖就從 62 cm 彈到 93～110 cm（人站起來跑）。
   //   照程式蹲姿的髖高把整個人壓下去，兩隻腳用 IK 留在動捕踩的位置（膝蓋彎下去、步伐和腳步時機照動捕）；動捕本身的上下晃保留
-  { const mH = (B.thigh_l.getWorldPosition(V2).y + B.thigh_r.getWorldPosition(V3).y) * 0.5 - gp.y, kk = Math.min(1, dt * 6);
-    st.mh = st.mh == null ? mH : st.mh + (mH - st.mh) * kk; st.ph0 = st.ph0 == null ? procH : st.ph0 + (procH - st.ph0) * kk;
+  { const mH = (B.thigh_l.getWorldPosition(V2).y + B.thigh_r.getWorldPosition(V3).y) * 0.5 - gp.y, kk = Math.min(1, dt * 6), kp = Math.min(1, dt * 6 * qk);
+    st.mh = st.mh == null ? mH : st.mh + (mH - st.mh) * kk; st.ph0 = st.ph0 == null ? procH : st.ph0 + (procH - st.ph0) * kp;
     /* 12-10 使用者「蹲低移動不會跟蹲下去接球一樣低，完全蹲下去沒辦法移動」→ 移動時髖抬回站姿高度的 35%（跑快到 50%），停下來再蹲回去 */
     const rise = st.w * Math.max(0, st.mh - st.ph0) * (0.35 + 0.15 * clamp01((spd - 1) / 2.5));
     const drop = (1 - st.hs) * Math.max(0, mH - (st.ph0 + rise + Math.max(-0.03, Math.min(0.04, 0.5 * st.w * (mH - st.mh)))));   /* 髖壓到蹲姿高度＋動捕上下晃的一半；直接照這一格的髖高算（起步、停下動捕腿還在換時也不會先彈起來） */

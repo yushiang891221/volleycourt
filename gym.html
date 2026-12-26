@@ -13415,7 +13415,8 @@ function avDrive(av, P, k, sp = 0, air = false) {
   //   接球這一類（姿勢是墊球、或剛離開墊球 0.7 秒內）手臂和腿改成先加速再減速（臨界阻尼，約 0.25 秒到位、速度最快約每秒 400 度）；自己、電腦、別人、重播都走這裡
   if (P.touch === 'bump') av._bmT = now;
   const soft = av._bmT && now - av._bmT < 700 && (!P.touch || P.touch === 'bump') && !air && !F, SV = soft ? (av._sv || (av._sv = new Float32Array(16))) : null; if (!soft) av._sv = null;
-  const S = (x, y, j) => { const w = 17, h = Math.min(dt, 0.05), a = w * w * (y - x) - 2 * w * SV[j]; SV[j] += a * h; return x + SV[j] * h; };
+  const S = (x, y, j) => { const w = av._quick && P.touch === 'bump' ? (j % 5 > 2 || j === 10 ? 27 : 21) : 17 /* 12-26 自己第三人稱按接球：腿和身體 27、手 21（一樣先加速再減速），約 0.15 秒蹲到 */, T = Math.min(dt, 0.05), n = Math.ceil(w * T / 0.35), h = T / n;   /* 分小步算：張數低（30 張）時一大步算會越甩越大，人整個掉到地上 */
+    for (let i = 0; i < n; i++) { SV[j] += (w * w * (y - x) - 2 * w * SV[j]) * h; x += SV[j] * h; } return x; };
   if (soft) for (let i = 0; i < 2; i++) { B.sh[i][0] = S(B.sh[i][0], P.sh[i][0], i * 5); B.sh[i][1] = S(B.sh[i][1], P.sh[i][1], i * 5 + 1); B.el[i] = S(B.el[i], P.el[i], i * 5 + 2); B.hip[i] = S(B.hip[i], P.hip[i], i * 5 + 3); B.kn[i] = S(B.kn[i], P.kn[i], i * 5 + 4); }
   for (let i = 0; i < 2; i++) { if (!soft) { B.sh[i][0] = L(B.sh[i][0], P.sh[i][0]); B.sh[i][1] = L(B.sh[i][1], P.sh[i][1]); B.el[i] = L(B.el[i], P.el[i]); B.hip[i] = Lg(B.hip[i], P.hip[i]); B.kn[i] = Lg(B.kn[i], P.kn[i]); } B.hab[i] = L(B.hab[i], (P.hab || [0, 0])[i]); B.shy[i] = L(B.shy[i], (P.shy || [0, 0])[i]); B.shr[i] = L(B.shr[i], (P.shr || [0, 0])[i]); }
   B.sp = soft ? S(B.sp, P.sp, 10) : L(B.sp, P.sp); B.tw = soft ? S(B.tw, P.tw || 0, 11) : L(B.tw, P.tw || 0); B.arm = L(B.arm, P.arm ?? 1); B.gait = L(B.gait, P.gait ?? 1);
@@ -24916,7 +24917,7 @@ function tpBegin(dt) {
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
   else lifeSolo(av);   // 練習模式：防守墊步
-  avDrive(av, ...myAvPose(), sp, air > 0.05);
+  av._quick = !fb; const [mP, mk] = myAvPose(); avDrive(av, mP, !fb && dt > 1 / 60 ? 1 - Math.pow(1 - mk, Math.min(dt, 0.05) * 60) : mk, sp, air > 0.05);   // 12-26 姿勢是「每格走幾成」：手機張數低就比電腦慢 → 低於 60 張時照時間補回來
   { const js = walk.jserve, b = js && js.ball; av._srvBall = null;   // 12-10 發球（第三人稱）：球掉到手邊、或按下打的那一下，揮臂手伸到球後面（js/avatar-real.js spikeOnBall）；打出去後 0.15 秒手還跟著球
     if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[av.left ? 1 : 0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
     else if (b && js.hit && js.t - js.hitT < 0.15) av._srvBall = b; }
