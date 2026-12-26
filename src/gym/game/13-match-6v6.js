@@ -1003,7 +1003,10 @@ const TUT_COACH = {
   },
   // 拋球的人（2026-11-30 使用者：餵球的人沒有拋球動作、球從莫名其妙的地方衝出來）：
   //   平常雙手捧著球 → 要餵球前 TOSS_MS 開始蹲低、再往上拋 → 時間到（this.next）球從手上離開
-  TOSS_MS: 600,
+  TOSS_MS: 600, SET_MS: 800,
+  // 12-27 使用者「練習模式專項挑戰的時候為什麼要先拋球再舉 直接舉啊」：攻擊挑戰的舉球員不拋了，球從胸前舉到頭上（SET_MS）就直接推出去
+  handSet() { const d = this.drill; return !!(d && d.ch && d.mode === 'atk'); },
+  feedMs() { return this.handSet() ? this.SET_MS : this.TOSS_MS; },
   TP_HOLD: { sh: [[-0.62, -0.1], [-0.62, -0.1]], el: [0.95, 0.95], hip: [0.12, 0.12], kn: [0.22, 0.22], hab: [0.1, 0.1], sp: 0.08, tw: 0, arm: 0, gait: 0 },
   TP_DIP: { sh: [[-0.42, -0.1], [-0.42, -0.1]], el: [0.55, 0.55], hip: [0.62, 0.62], kn: [1.0, 1.0], hab: [0.12, 0.12], sp: 0.36, tw: 0, arm: 0, gait: 0 },
   TP_UP: { sh: [[-1.9, -0.06], [-1.9, -0.06]], el: [0.3, 0.3], hip: [0.04, 0.04], kn: [0.08, 0.08], hab: [0.1, 0.1], sp: -0.06, tw: 0, head: [-0.2, 0], arm: 0, gait: 0 },
@@ -1023,15 +1026,16 @@ const TUT_COACH = {
     const T = this.thrower;
     if (!T) return now >= this.next && ok;
     if (!ok) { T.t0 = 0; return false; }
-    if (!T.t0 && now >= this.next - this.TOSS_MS) T.t0 = now;
-    return !!T.t0 && now >= T.t0 + this.TOSS_MS;
+    if (!T.t0 && now >= this.next - this.feedMs()) T.t0 = now;
+    return !!T.t0 && now >= T.t0 + this.feedMs();
   },
   throwFrame(now) {
     const T = this.thrower; if (!T) return;
-    const s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, k = T.t0 ? (now - T.t0) / this.TOSS_MS : 0, r = now - T.rel;
+    const s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, k = T.t0 ? (now - T.t0) / this.feedMs() : 0, r = now - T.rel;
     const hold = !this.demoS && this.next < Infinity && now >= this.next - 1500 || T.t0;   /* 示範時不拿球（示範的球從教練手上出去） */
     const spike = !T.t0 && this.id === 'recv' && (this.toss || now < this.hitUntil);   // 站在箱子上扣球的教練：出手後換成拉弓、扣球（在 frame 裡）
-    if (!spike) avDrive(T.av, hold ? (k < 0.5 ? avMix(this.TP_HOLD, this.TP_DIP, s(k / 0.5)) : avMix(this.TP_DIP, this.TP_UP, 0.6 * s((k - 0.5) / 0.5)))   /* 手到胸口～臉的高度就放球，手再順勢往上 */
+    if (this.handSet()) avDrive(T.av, hold ? avMix(this.TP_HOLD, AVP.setReady, s(k / 0.6)) : r < 350 ? AVP.setPush : AVP.ready, T.t0 || r < 350 ? 0.6 : 0.2);
+    else if (!spike) avDrive(T.av, hold ? (k < 0.5 ? avMix(this.TP_HOLD, this.TP_DIP, s(k / 0.5)) : avMix(this.TP_DIP, this.TP_UP, 0.6 * s((k - 0.5) / 0.5)))   /* 手到胸口～臉的高度就放球，手再順勢往上 */
       : r < 350 ? this.TP_UP : AVP.ready, T.t0 ? 0.6 : r < 350 ? 0.4 : 0.2);
     T.ball.visible = !!hold && (!T.av.real || T.av.real.root.visible);
     if (T.ball.visible) { const h = T.ball.parent; h.worldToLocal(this.throwPoint(T.av, T.ball.position)); T.ball.scale.setScalar(1 / (h.getWorldScale(new THREE.Vector3()).x || 1)); }
@@ -1092,7 +1096,7 @@ const TUT_COACH = {
     if (d.mode === 'atk') {
       d.awaitingSet = true;
       d.poseUntil = 0;
-      if (d.ch) { vbLaunch(ball, from, new THREE.Vector3(0, Math.sqrt(19.6 * Math.max(0.3, 2.5 - from.y)), 0), 'bump'); return; }   // 挑戰：舉球員自己拋起來、掉下來就舉（使用者「開始就是舉球」）
+      if (d.ch) { this.drillSet(ball, from, now); return; }   // 挑戰：舉球員手上的球直接舉（12-19「開始就是舉球」、12-27「直接舉啊」）
       const target = this.coach.g.position.clone(); target.y = 2.1;
       const seconds = 1.5;
       const velocity = target.sub(from).multiplyScalar(1 / seconds);
@@ -1215,6 +1219,22 @@ const TUT_COACH = {
     for (const [n, v, name] of this.FSET_AT) { const s = vbSpot({ lx: this.sg }, n, x, z, v), r = Math.hypot(s.lx - x, s.lz - z); if (r < best) { best = r; d.note = '舉到 ' + name; } }
     d.up = false; this.drillFinish(now, true);
   },
+  drillSet(ball, from, now) {   // 舉球員把球從 from 舉到選好的攻擊點
+    const d = this.drill;
+    const [lx, lz] = toLocalOf(this.court, from.x, from.z);
+    const spot = vbSpot({ lx: this.sg }, d.slot, lx, lz, d.variant);
+    if (d.slot === 2 && d.variant !== 'high3') {
+      const [playerX, playerZ] = toLocalOf(this.court, walk.x, walk.z);
+      spot.lx = this.sg * clamp(playerX * this.sg - 0.1, 0.7, 1.4);
+      spot.lz = clamp(playerZ, -4, 4);
+      spot.y = 3.05;
+      spot.T = clamp(0.1 + Math.hypot(spot.lx - lx, spot.lz - lz) * 0.05, 0.15, 0.3);
+    }
+    const [x, z] = toWorldOf(this.court, spot.lx, spot.lz);
+    vbSendSet(ball, x, z, spot.y, spot.T, d.variant === 'high3' ? 6 : d.slot, '陪練', from);
+    d.awaitingSet = false;
+    d.poseUntil = now + 500;
+  },
   drillInfo() { const d = this.drill; return d && !d.ch ? { n: d.n, ok: d.ok, note: d.note, paused: !locked() && !coarse() } : null; },
   drillFrame(now) {
     const d = this.drill, ball = this.ball;
@@ -1237,20 +1257,7 @@ const TUT_COACH = {
       if (ball.floorHit || ball.rest > 0.3 || !balls.includes(ball)) this.drillFinish(now);
       else if (d.awaitingSet && ball.v.y < 0 && ball.m.position.y <= 2.2
         && Math.hypot(ball.m.position.x - this.coach.g.position.x, ball.m.position.z - this.coach.g.position.z) < 0.8) {
-        const from = ball.m.position.clone();
-        const [lx, lz] = toLocalOf(this.court, from.x, from.z);
-        const spot = vbSpot({ lx: this.sg }, d.slot, lx, lz, d.variant);
-        if (d.slot === 2 && d.variant !== 'high3') {
-          const [playerX, playerZ] = toLocalOf(this.court, walk.x, walk.z);
-          spot.lx = this.sg * clamp(playerX * this.sg - 0.1, 0.7, 1.4);
-          spot.lz = clamp(playerZ, -4, 4);
-          spot.y = 3.05;
-          spot.T = clamp(0.1 + Math.hypot(spot.lx - lx, spot.lz - lz) * 0.05, 0.15, 0.3);
-        }
-        const [x, z] = toWorldOf(this.court, spot.lx, spot.lz);
-        vbSendSet(ball, x, z, spot.y, spot.T, d.variant === 'high3' ? 6 : d.slot, '陪練', from);
-        d.awaitingSet = false;
-        d.poseUntil = now + 500;
+        this.drillSet(ball, ball.m.position.clone(), now);
       }
       else if (d.strike && ball.v.y < 0 && ball.m.position.y <= 3.28) {
         const cp = ball.m.position.clone(), t = 0.55;

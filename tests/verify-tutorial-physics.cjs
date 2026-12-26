@@ -24,6 +24,11 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 }
 
 const game = engine(), { c, api, walk, tick, until, advance } = game;
+{ // 12-27 使用者「練習模式專項挑戰的時候為什麼要先拋球再舉 直接舉啊」：攻擊挑戰一出手就是舉球，不先往上拋；球照樣到擊球點
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/gym/game/13-match-6v6.js'), 'utf8');
+  assert(/if \(d\.ch\) \{ this\.drillSet\(ball, from, now\); return; \}/.test(src), '挑戰直接舉'); assert(/handSet\(\) \{ const d = this\.drill; return !!\(d && d\.ch && d\.mode === 'atk'\); \}/.test(src), '只有攻擊挑戰改，自由練習的一傳照舊');
+  console.log('PASS 攻擊挑戰：舉球員直接舉');
+}
 for (const mode of ['atk', 'set', 'block', 'defense']) {
   const sim = engine(), env = sim.c, coach = env.coach;
   env.THREE.BoxGeometry = env.THREE.RingGeometry;
