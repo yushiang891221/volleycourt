@@ -2457,6 +2457,7 @@ function hi5OnHand(av, R, ds) {
 }
 // 12-26 使用者「拍手 比讚的動作都不對」：av._ges＝07-net.js gesStep。方向都照胸口現在朝哪邊；手放在從背後也看得到的地方（不要整隻被身體擋住）。只動畫面
 //   比讚：慣用手握拳、大拇指朝上，往前上方推出去、停住；拍手：兩手在胸口前，張到比身體寬再合起來，掌心真的碰到
+export const TAUNT = { low: 0.27, side: 0.22, wide: 0.23, lift: 0.13, knee: 0.17, toe: 0.3, turn: 0.26 };   // 嘲諷：蹲低、身體左右移、兩腳各往外跨、收腳時抬高（公尺）
 export const CALL = { go: 0.72, hang: 1.0 };   // 掛電話：第幾秒手從耳朵伸出去、第幾秒往下掛（全部 1.7 秒，07-net.js emoDo）
 export const GES = { beat: 0.26, first: 0.2 };   // 拍手：第一下在第幾秒、每幾秒一下
 export const clapGap = (t) => { const c = Math.abs(Math.sin(Math.PI * (t - GES.first) / GES.beat)); return t < GES.first - GES.beat / 2 ? 1 : Math.max(0, (c - 0.28) / 0.72); };   // 0＝合起來（停約 0.05 秒，看得到碰在一起）、1＝張開
@@ -2480,12 +2481,13 @@ function gesOnHand(av, R, ds) {
     return;
   }
   if (G.k === 'taunt') {   // 嘲諷（12-27 使用者）：一手遮住鼻子嘴巴、另一手在胸前左右搧（好臭），身體左右搖、腳左右踩；正在走的時候只動上半身
-    const x = av.left ? 'l' : 'r', y = av.left ? 'r' : 'l', t = G.t, sw = Math.sin(2 * Math.PI * t / 0.9) * w * (av._fpv ? 0 : 1), st = sw * (1 - (G.mv || 0)), F = chestAxes(B, 'l');
-    const L = F.ci.clone().setY(0).normalize(), lift = Math.max(0, Math.abs(st) - 0.15) / 0.85;
-    plantMove(R, L.clone().multiplyScalar(0.085 * st * ds).add(V(0, -0.07 * w * (1 - 0.6 * (G.mv || 0)) * ds, 0)), st > 0 ? 'r' : 'l', L.clone().multiplyScalar((st > 0 ? 1 : -1) * 0.02 * lift * ds), 0.06 * lift * ds);
+    const x = av.left ? 'l' : 'r', y = av.left ? 'r' : 'l', t = G.t, fp = av._fpv, sw = Math.sin(2 * Math.PI * t) * w * (fp ? 0 : 1), go = fp ? 0 : w * (1 - (G.mv || 0)), st = sw * (1 - (G.mv || 0)), F = chestAxes(B, 'l');
+    // 12-27 使用者「蹲不夠低、左右跨步的律動不夠大」：一秒左右各跨一步。身體壓到左邊時右腳離地收進來，再往右跨出去踩穩，換身體壓過去；踩著的那隻腳不動
+    const L = F.ci.clone().setY(0).normalize(), foot = (sg) => { const u = Math.max(0, -sg * st), v = Math.max(0, (u - 0.2) / 0.8), k = v * v * (3 - 2 * v);   /* 先離地才往旁邊移 */ return L.clone().multiplyScalar(sg * TAUNT.wide * (go - k) * ds).add(V(0, (TAUNT.lift * u * (2 - u) + 0.07 * Math.sin(Math.PI * Math.min(1, go))) * ds, 0)); };   // sg＝1 左腳、-1 右腳
+    plantMove(R, L.clone().multiplyScalar(TAUNT.side * st * ds).add(V(0, -(fp ? 0.07 * w : TAUNT.low * w * (1 - 0.6 * (G.mv || 0)) + 0.03 * Math.abs(st)) * ds, 0)), null, null, 0, TAUNT.turn * st, null, { l: foot(1), r: foot(-1), kl: L.clone().multiplyScalar(TAUNT.knee * go * ds), kr: L.clone().multiplyScalar(-TAUNT.knee * go * ds), toe: TAUNT.toe * go });
     for (const n of ['spine_01', 'spine_02', 'spine_03']) rotWorld(B[n], F.cf, (n === 'spine_01' ? -0.04 : -0.1) * sw);
-    if (!av._fpv) { const fx = V(0, 0, 0).crossVectors(F.cu, F.cf).normalize(); for (const [n, a] of [['spine_02', 0.12], ['spine_03', 0.24], ['neck_01', 0.02], ['head', -0.24]]) rotWorld(B[n], fx, a * w); }   // 微微蹲、一點點駝背，頭抬著看前面
-    rotWorld(B.neck_01, F.cf, 0.1 * sw); R.root.updateMatrixWorld(true);
+    if (!av._fpv) { const fx = V(0, 0, 0).crossVectors(F.cu, F.cf).normalize(); for (const [n, a] of [['spine_02', 0.17], ['spine_03', 0.26], ['neck_01', 0.02], ['head', -0.3]]) rotWorld(B[n], fx, a * w); }   // 微微蹲、一點點駝背，頭抬著看前面
+    rotWorld(B.neck_01, F.cf, 0.1 * sw); for (const n of ['spine_02', 'spine_03', 'neck_01']) rotWorld(B[n], V(0, 1, 0), (n === 'neck_01' ? -0.12 : 0.06) * st); R.root.updateMatrixWorld(true);   // 身體微微轉向踩下去的那隻腳（使用者 12-27），臉少轉一點
     const { cu, ci, cf } = chestAxes(B, x), H = wpos(B.head), S = wpos(B['upperarm_' + x]), So = wpos(B['upperarm_' + y]), C = S.clone().add(So).multiplyScalar(0.5), q = Math.sin(2 * Math.PI * t * 2.8), q1 = Math.sin(2 * Math.PI * t * 2.8 - 0.7);   // 手掌比手腕晚一點點（搧的感覺）
     arm(x, C.clone().addScaledVector(ci, (0.07 + 0.09 * q) * ds).addScaledVector(cf, 0.31 * ds).addScaledVector(cu, (av._fpv ? 0.02 : -0.12) * ds), S.clone().addScaledVector(ci, 0.35).addScaledVector(cu, -0.6), cu.clone().multiplyScalar(0.8).addScaledVector(cf, 0.35).addScaledVector(ci, 0.55 * q1), ci.clone().negate());
     fing(x, 'spike'); B['hand_' + x].updateMatrixWorld(true);
@@ -2515,14 +2517,14 @@ function gesOnHand(av, R, ds) {
 }
 // 12-23 使用者「把巴頭改成揮他一拳，被打到的動畫做得生動一點」（07-z-bonk.js）。都只動畫面
 //   整個人往 mv 挪（腳釘在原地，step＝哪隻腳跟著跨出去、抬多高）；yaw＝骨盆轉多少（腳還釘著）；piv＝{ x 哪隻腳, a 用腳掌前端當軸轉多少, h 腳跟抬多高（弧度）}
-function plantMove(R, mv, step, off, up, yaw = 0, piv = null) {
+function plantMove(R, mv, step, off, up, yaw = 0, piv = null, two = null) {   // two＝{ l, r, kl, kr, toe } 兩隻腳各自要移多少、膝蓋往哪邊開、腳尖朝外轉多少（嘲諷左右跨步）
   const B = R.B, ft = ['l', 'r'].map(x => [wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), wpos(B['calf_' + x])]), bl = piv && B['ball_' + piv.x] ? wpos(B['ball_' + piv.x]) : null;
   if (yaw) { rotWorld(B.pelvis, V(0, 1, 0), yaw); R.root.updateMatrixWorld(true); }
   R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(new THREE.Vector3()).add(mv))); R.root.updateMatrixWorld(true);
   const F = V(0, 0, 1).applyQuaternion(R.root.parent.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
   if (bl) { const k = ft[piv.x === 'l' ? 0 : 1], q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), piv.a), d = k[0].clone().sub(bl).applyQuaternion(q), h = V(0, 0, 0).crossVectors(V(0, 1, 0), d.clone().setY(0)).normalize();   // 後腳：腳掌前端踩著轉、腳跟抬起來
     q.premultiply(new THREE.Quaternion().setFromAxisAngle(h, -piv.h)); k[0].copy(bl).add(d.applyAxisAngle(h, -piv.h)); k[1].premultiply(q); }
-  ['l', 'r'].forEach((x, i) => { const T = ft[i][0]; if (x === step) { T.add(off); T.y += up; } ikLeg(B, x, T, ft[i][2].add(mv).addScaledVector(F, 0.3)); setWorldQ(B['foot_' + x], ft[i][1]); });
+  ['l', 'r'].forEach((x, i) => { const T = ft[i][0]; if (x === step) { T.add(off); T.y += up; } const kn = ft[i][2].add(mv).addScaledVector(F, 0.3); if (two) { T.add(two[x]); kn.add(two['k' + x]); ft[i][1].premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), (i ? -1 : 1) * two.toe)); } ikLeg(B, x, T, kn); setWorldQ(B['foot_' + x], ft[i][1]); });
 }
 const fistOn = (R, sd, w) => { const B = R.B, ds = R.ds || 1, fq = R.T.hands.fist[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], w)); B['hand_' + sd].updateMatrixWorld(true);
   // 大拇指橫扣在食指、中指的中節外面（只用角度彎會垂在拳頭下面，看起來像手軟掉）

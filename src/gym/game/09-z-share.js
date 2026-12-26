@@ -52,7 +52,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
   const ia = fr.length - 1;
   const tmp = new THREE.Group(), made = [], hid = [];
   const people = at.p.filter((p) => p[0] === 'me' || Math.hypot(p[1] - (at.p.find((q) => q[0] === 'me') || p)[1], p[2] - (at.p.find((q) => q[0] === 'me') || p)[2]) < 9);   // 太遠的人拍不到，不用做
-  for (const p of people) { const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); REAL_AVS.delete(av); made.push({ g: av.g, av, p }); }
+  for (const p of people) { const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); REAL_AVS.delete(av); av._mute = true; made.push({ g: av.g, av, p }); }
   await Promise.race([Promise.all(made.map((m) => (m.av.real && m.av.real.ready) || null)), new Promise((r) => setTimeout(r, 4000))]);
   const hide = (o) => { if (o && o.visible) { o.visible = false; hid.push(o); } };
   const balls0 = new Map();

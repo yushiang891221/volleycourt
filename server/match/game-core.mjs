@@ -1625,7 +1625,7 @@ export function createGameCore(S = {}) {
     }
   }
   function vmNoBallWatch(w, d, now) {
-    w.curR = d.round;
+    w.curR = d.round; { const gap = now - (w.seenF ?? now); w.seenF = now; if (VM.netPaused && w.seenAt) w.seenAt += gap; }   // 暫停的時間不算進「早就過了該吹哨的時間」，不然一恢復就自己先吹
     if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
     vmMyServe(w, d.round, now); vmWhistleLost(w, now);
     if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }

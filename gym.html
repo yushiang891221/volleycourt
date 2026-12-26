@@ -2043,7 +2043,7 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
 import * as THREE from 'three';
 import { preloadAvatars, makeToyAvatar, decodeLook, kitOf, OPTIONS as LOOK_OPTIONS } from './js/avatar-toy.js';
 import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
-import { preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRealPace, realBreath, driveReal, setRealObstacles, preloadHeadsFor, setRealBarefoot, setRealWinter, setRealDirt, realSetWinter, realSetBare, olCull, realCull, realUncull, setRealLod, realLodMode } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
+import { GES, preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRealPace, realBreath, driveReal, setRealObstacles, preloadHeadsFor, setRealBarefoot, setRealWinter, setRealDirt, realSetWinter, realSetBare, olCull, realCull, realUncull, setRealLod, realLodMode } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
 import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
@@ -13430,9 +13430,12 @@ function avGroundPts(av) {
 }
 const avTree = (av) => (av.g.treeLite ? av.g.treeLite() : av.g.updateMatrixWorld(true));   // 只重算公仔的關節（js/fast-tree.js）
 // 比讚、拍手：手漸漸伸過去、做完漸漸放下（av._ges＝{ k, t 做了幾秒, w 0～1 }，js/avatar-real.js gesOnHand 用）
+// 12-27 使用者「拍手的動作沒有音效 應該跟擊掌那個一樣」：兩手碰在一起那一下出聲（擊掌同一段錄音），從那個人的位置傳出來；自己、別人、電腦、重播都走這裡（js/avatar-real.js GES＝第幾秒碰到）
+const clapN = (t) => (t < GES.first ? 0 : Math.floor((t - GES.first) / GES.beat + 1e-6) + 1);
+function clapSnd(av, G, t) { if (G && G.k === 'clap' && !av._mute && t - G.t < 0.2 && clapN(t) > clapN(G.t)) sfx('five', 2, av.g.getWorldPosition(new THREE.Vector3()).setY(1.35)); }
 function gesStep(av, P, sp = 0) {
   const now = performance.now(), G = av._ges; if (!P.ges && !G) return;
-  const w0 = G && (!P.ges || G.k === P.ges) ? G.w : 0, dt = G ? Math.min(0.1, (now - G.at) / 1000) : 0.016;
+  const w0 = G && (!P.ges || G.k === P.ges) ? G.w : 0, dt = G ? Math.min(0.1, (now - G.at) / 1000) : 0.016; if (P.ges === 'clap') clapSnd(av, G, P.gt || 0);
   if (P.ges) av._ges = { k: P.ges, t: P.gt || 0, w: Math.min(1, w0 + dt / 0.13), at: now, mv: clamp(sp / 0.8, 0, 1) };   // mv＝正在走：腳不要自己踩
   else { G.w -= dt / 0.2; G.t += dt; G.at = now; if (G.w <= 0) av._ges = null; }
 }
@@ -14719,7 +14722,7 @@ function vmWireReceive(d, from) {
 /* 12-10 使用者：2對2 正常在打、沒斷線，輪到自己發球卻沒有球（原因還沒抓到）→ 伺服器說輪到我發、我手上沒球也沒在發，1.5 秒就自己拿球
    （不用等伺服器更新）；同時回報當下狀況給裁判寫進紀錄，下次知道是哪一種 */
 function vmNoBallWatch(w, d, now) {
-  w.curR = d.round;
+  w.curR = d.round; { const gap = now - (w.seenF ?? now); w.seenF = now; if (VM.netPaused && w.seenAt) w.seenAt += gap; }   // 暫停的時間不算進「早就過了該吹哨的時間」，不然一恢復就自己先吹
   if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
   vmMyServe(w, d.round, now); vmWhistleLost(w, now);
   if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
@@ -21084,7 +21087,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
   const ia = fr.length - 1;
   const tmp = new THREE.Group(), made = [], hid = [];
   const people = at.p.filter((p) => p[0] === 'me' || Math.hypot(p[1] - (at.p.find((q) => q[0] === 'me') || p)[1], p[2] - (at.p.find((q) => q[0] === 'me') || p)[2]) < 9);   // 太遠的人拍不到，不用做
-  for (const p of people) { const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); REAL_AVS.delete(av); made.push({ g: av.g, av, p }); }
+  for (const p of people) { const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); REAL_AVS.delete(av); av._mute = true; made.push({ g: av.g, av, p }); }
   await Promise.race([Promise.all(made.map((m) => (m.av.real && m.av.real.ready) || null)), new Promise((r) => setTimeout(r, 4000))]);
   const hide = (o) => { if (o && o.visible) { o.visible = false; hid.push(o); } };
   const balls0 = new Map();
@@ -23757,7 +23760,7 @@ function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近
 // 力道：前 0.1 秒只抬手，之後 0.5 秒集滿（2026-12-01 使用者：集氣要快一點；再按就停在最大力），球速 4.5～10.5 m/s；角度：抬頭 20～55 度 → 出手 35～75 度
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
 function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
-  const fraction = clamp((seconds - 0.1) / 0.5, 0, 1), deg = Math.PI / 180;
+  const fraction = clamp((seconds - 0.1) / (vbSetPhone() ? 0.7 : 0.5), 0, 1), deg = Math.PI / 180;   // 12-27 玩家「手機版舉球讀條的速度要慢一點點，不然球會噴超遠」：手機 0.5 → 0.7 秒集滿；電腦不變
   if (vbSetPhone()) pitch = (20 + (pitch / deg - 10) * 1.4) * deg;   // 12-16 使用者：手機不用抬那麼多 → 抬 10 度＝電腦 20 度（最平）、35 度＝55 度、38.6 度＝60 度、41.8 度＝62.5 度（直上）
   //   12-17 使用者「太容易就變成往上方舉了，只有真的看到最上方才是往上方舉，不然要舉高到前排的球很容易變成舉在後排」→ 直上舉從抬頭 60 度才開始（以前 55），62.5 度（快到頂 63 度）才幾乎直上直下；55～60 度是一般高球 75 度
   return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 60) * 13 / 2.5, 0, 13)) * deg };
@@ -25679,15 +25682,16 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   PF.D += clamp((D - PF.D) * E(D > PF.D ? 4 : 1.6), -2 * dt, 3.2 * dt); PF.p += clamp((p - PF.p) * E(6 + 10 * fk), -(0.9 + 2 * fk) * dt, (0.9 + 2 * fk) * dt);   /* 推近時球很快就跑出畫面：頭跟快一點 */
   const w = place(PF.D * zoom), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.shake > 0 ? (fxRandom() - 0.5) * (VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3) : 0;
   let X = x, Y = C.y0 + C.yk * w.d + c.y, Z = z, pp = PF.p + PF.tilt * 0.6 + PF.ap;
-  const hm = PF.hb * Math.min(1, fk * 1.2); if (hm > 0.001) {   // 12-27 使用者「攔網要往手那邊放大不是整個人」「整個聚焦到手上那附近」：鏡頭升到手的高度、手在畫面中間；球更高就先看球
+  let fov = C.fov; const zoomTo = (k, see, g) => (PF[k] = PF[k] == null ? g : !see ? PF[k] : PF[k] + (g - PF[k]) * E(g > PF[k] ? 26 : 9));   // 拉近幾度慢慢變：球落地、球從身邊飛過時畫面不能一格跳過去；看不到球了就停在剛才那樣
+  const hm = PF.hb * Math.min(1, fk * 1.2); if (hm <= 0.001) PF.bz = null; if (!sk) PF.sz = null; if (hm > 0.001) {   // 12-27 使用者「攔網要往手那邊放大不是整個人」「整個聚焦到手上那附近」：鏡頭升到手的高度、手在畫面中間；球更高就先看球
     const hy = C.bHand + (walk.air ? walk.air.y : 0), t = place(C.bBack, 0.12); X += (t.x - X) * hm; Z += (t.z - Z) * hm; Y += (hy + 0.12 - Y) * hm; const d = (walk.x - X) * fx + (walk.z - Z) * fz; let h2 = Math.atan2(hy - Y, Math.max(0.6, d));   // 「整個聚焦到手上那附近」：畫面只留雙手、球和網子上緣
     const bl = q ? Math.atan2(q.y - Y, Math.max(0.6, (q.x - X) * fx + (q.z - Z) * fz)) : h2;   // 12-27 使用者「攔網再放大手快一點」：再靠鏡頭拉近放大手；球很高就先不拉那麼近
-    camera.fov = C.fov + (clamp(Math.abs(bl - h2) * 57.3 / 0.7, C.bFov, C.fov) - C.fov) * hm; camera.updateProjectionMatrix(); h2 = Math.max(h2, Math.min(C.up, bl - camera.fov * Math.PI / 360 * 0.84)); pp += (h2 - pp) * hm;
+    fov += (zoomTo('bz', q, clamp(Math.abs(bl - h2) * 57.3 / 0.7, C.bFov, C.fov)) - fov) * hm; camera.fov = fov; camera.updateProjectionMatrix(); h2 = Math.max(h2, Math.min(C.up, bl - camera.fov * Math.PI / 360 * 0.84)); pp += (h2 - pp) * hm;
   }
   if (sk) {   // 扣球：跟原本的鏡頭照 sk 混在一起。12-27 使用者「扣球視角又沒有由上往下看了」：鏡頭留在高處，靠鏡頭拉近（視野變窄 sFov）讓人變大
     const t = place(C.sBack - 0.3 * sp, C.sSide), top = Math.min(C.sHigh - 0.3 * sp, state.building.H - 0.3), dd = (walk.x - t.x) * fx + (walk.z - t.z) * fz;
     X += (t.x - X) * sk; Y += (top - Y) * sk; Z += (t.z - Z) * sk; const el = (x, y, z) => Math.atan2(y - Y, Math.max(0.6, (x - X) * fx + (z - Z) * fz)), me = el(walk.x, 1.3 + (walk.air ? walk.air.y : 0), walk.z), bl = q ? el(q.x, q.y, q.z) : me;
-    camera.fov = C.fov + (clamp((bl - me) * 57.3 / 0.8, C.sFov, C.fov) - C.fov) * sk; camera.updateProjectionMatrix(); const h = camera.fov * Math.PI / 360 * 0.82;   // 球還很高：先拉寬，球和自己都看得到
+    fov += (zoomTo('sz', q, clamp((bl - me) * 57.3 / 0.8, C.sFov, C.fov)) - fov) * sk; camera.fov = fov; camera.updateProjectionMatrix(); const h = camera.fov * Math.PI / 360 * 0.82;   // 球還很高：先拉寬，球和自己都看得到
     let s2 = -Math.atan2(top - 0.1, Math.max(3, dd + sd)) - C.sKick * kick - C.sLow; s2 = Math.max(Math.min(s2, me + h), bl - h);
     pp += (s2 - pp) * sk;
   }
