@@ -22,7 +22,12 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
 }
 // 2026-12-26 使用者「就是不夠精緻不夠好看」、站在地上像貼上去的 → 身體下面那塊圓圓的暗影，換成照燈光方向投下來的人形（頭、身體、手、腳各一段，離地越高越糊）。
 //   一個人一塊，全部的人還是只多畫 1 次；重疊的地方取最深的，不會越疊越黑。燈再斜，影子也不會拉太長（看得清楚地板）。球的影子不變，照樣在球的正下方（要靠它判斷落點）
-const BODY_SH = { on: true, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
+// 2026-12-26 使用者「照新的做」（體育館）：人和球的新受光＋人形影子，一個開關一起切。進體育館 hallShade(true)、離開 hallShade(false)；娛樂模式關燈時自動收掉（那時候球自己發光）
+//   沒開的時候（其他場地、大廳、練球室）跟以前一模一樣。第一人稱的手有自己的受光，不受影響
+const HALL_SH = { on: false, dark: false };
+function hallShade(on) { HALL_SH.on = !!on; hallShadeSet(); }
+function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark; setShade(k); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); }   /* 影子先做好，開局預先編譯才編得到 */
+const BODY_SH = { on: false, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
   B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
 function bodyShMesh() {
   const F = BODY_SH, geo = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = F.B.length, f = (v) => v.toFixed(3); q.rotateX(-Math.PI / 2); geo.index = q.index; geo.setAttribute('position', q.attributes.position);

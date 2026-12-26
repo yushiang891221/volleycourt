@@ -100,8 +100,12 @@ ${out.join('\n').replace(/^/gm, '  ')}
   // 一格比賽：跟網頁 drawFrame 裡比賽相關的順序一樣（體力 → 比賽 → 球）
   function step(dt) { staTick(dt); vmUpdate(dt); updateBalls(dt); }
   // 伺服器當房主時的一格：跟網頁 drawFrame 的順序一樣（連線送狀態 → 比賽 → 球 → 送比賽畫格）
-  function hostStep(dt) { const now = performance.now(); staTick(dt); netTick(dt, now); emoStep(dt); vmUpdate(dt); updateBalls(dt); vmWireTick(); }
-  return { GAME_RNG, BALL_OPEN, EMO, VM, MREC, balls, walk, NET, VB, vmStart, vm6Start, vmUpdate, updateBalls, vmSetupServe, vmMe, step, hostStep, netTick, vmWireTick, netOnMessage, vmApplyRoomRules, vbLaunch, vmOnTouch, vmL, vmW, vmSide, get state() { return state; }, setState(v) { state = v; } };
+  // 12-26 soft(哪一步, 錯誤)：只有 host.mjs 主持比賽時才給。體力、別人的畫面、表情出錯只略過那一步，比賽照打；判定、球、送畫格不包，出錯照樣丟出去停場。
+  //   沒給 soft（檢查直接叫 hostStep）：什麼錯都丟出來，檢查才看得到
+  function hostSoft(k, f, dt, now, soft) { if (!soft) { f(dt, now); return; } try { f(dt, now); } catch (e) { soft(k, e); } }
+  function hostNet(dt, now, soft) { NET.softErr = soft || null; try { hostSoft('net', netTick, dt, now, soft); } finally { NET.softErr = null; } }
+  function hostStep(dt, soft) { const now = performance.now(); hostSoft('sta', staTick, dt, now, soft); hostNet(dt, now, soft); hostSoft('emo', emoStep, dt, now, soft); vmUpdate(dt); updateBalls(dt); vmWireTick(); }
+  return { GAME_RNG, BALL_OPEN, EMO, VM, MREC, balls, walk, NET, VB, vmStart, vm6Start, vmUpdate, updateBalls, vmSetupServe, vmMe, step, hostStep, hostNet, netTick, vmWireTick, netOnMessage, vmApplyRoomRules, vbLaunch, vmOnTouch, vmL, vmW, vmSide, get state() { return state; }, setState(v) { state = v; } };
 }
 `;
 acorn.parse(text, { ecmaVersion: 'latest', sourceType: 'module' });   // 產生的檔語法要對才寫出（12-12：網頁的畫面程式被拉進來，帶著最外層的 await，伺服器會開不起來）

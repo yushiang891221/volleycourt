@@ -7,6 +7,12 @@ const { spawn, spawnSync } = require('node:child_process'), fs = require('node:f
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
+  'verify-fp-arm-back',   // 12-26 第一人稱：鏡頭後面看不到的手臂不推開（以前扣偏左的球手離球 25～50 公分）
+  'verify-block-pose',   // 12-26 攔網：手從臉前推上去、每一跳都不閃、身體不會被上一次接球的補高拉上去
+  'verify-set-only-set',   // 12-26 扣、吊、攔、發都不能被當成舉球（扣完兩手又一起舉高那次，當時沒有一支檢查會看）
+  'verify-sand-fade',   // 12-26 沙灘腳印慢慢變平只算踩過的那一段，結果跟整條都算一樣
+  'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）
+  'verify-hall-shade',   // 12-26 人和球的新受光只有體育館用，關著跟以前一樣，娛樂模式關燈自動收掉
   'verify-far-merge',   // 12-25 遠處的人身體、短褲、鞋、護具併成一筆畫：跟原本幾件的三角形、顏色、貼圖一樣
   'verify-far-pose-mid',   // 12-25 遠處的人隔格算、中間補一格：手腳每格都在動，擺回來跟算好的一樣
   // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
@@ -19,6 +25,7 @@ const LIST = [
   'verify-guest-trial', 'verify-title-music', 'verify-ui-sound', 'verify-match-sound',
   'verify-guest-wait',   // 12-24 訪客大廳按快速 2 對 2 的等待畫面：倒數、返回、沒人就跟電腦打、來人進同一間
   'verify-cup-flex-ui',   // 12-24 盃賽彈性安排的畫面：辦比賽三頁、賽程、主辦工具、等候室、手機橫放（約 15 秒）
+  'verify-cup-room-two',   // 12-26 盃賽戰術板兩個隊友一起用：真的伺服器＋兩個瀏覽器視窗，畫線、語音、清空、斷線重連（約 20 秒）
   'verify-cup-room-ui',   // 12-25 盃賽戰術板：畫線、拖球員、選位置、語音、聊天、各種大小（約 15 秒）
   'verify-guide-after-match',   // 12-24 大廳功能介紹：新帳號打完第一場回大廳才出現（不開瀏覽器）
   'verify-guest-lobby',   // 12-24 訪客看到的大廳：每顆按鈕都標了功能代號、該鎖的有鎖、不連大廳
@@ -53,18 +60,18 @@ const LIST = [
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
-  'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
+  'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-phone-feel' /* 12-26 手機手感試玩版：關掉時走路、方向、速度跟以前一模一樣；只有測試站的手機才有 */, 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
   'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
-  'verify-manual-controls', 'verify-srv-host', 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
+  'verify-manual-controls', 'verify-srv-host', 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
-  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
+  'verify-ranked-referee', 'verify-refused-toast', 'verify-claim-log' /* 12-26 碰球被拒、換邊的紀錄看得出原因 */, 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-after-match-ask' /* 12-26 打完後網頁一直問 */, 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
@@ -73,7 +80,7 @@ const LIST = [
   'verify-ball-smooth',   // 12-25 使用者「球不順」「觀眾的球跟軌跡沒有正常的畫」「精華球一爭一爭」：球員、觀眾、精華三種，每格走的距離要平均、不倒退、軌跡跟著球
   'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
-  'verify-cup-room', 'verify-cup-room-server',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
+  'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
   'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%
   'verify-room-host-drop',   // 12-25 自訂房間房主斷線：真的開伺服器、四個人，其他人照打、同一場、比分不歸零（約 1 分鐘，不開瀏覽器）
   'verify-guest-net',   // 12-24 訪客連線：真的開伺服器，訪客房跟一般房間、大廳互相進不去、名額、開關、離開電腦接手（比賽頁那段在本機跑 node tests/verify-guest-room-page.cjs，約 5 分鐘）
@@ -114,9 +121,10 @@ const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
 //   現在：每個檢查自己一個行程群組，超時整組砍（連 Chrome）、標失敗並寫出名字；檢查結束後也清掉它留下的 Chrome；
-//   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
-const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
-// 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
+//   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml「跑檢查」那步的 timeout-minutes 要比這個大）。
+//   12-26 以前只在換下一支時才看整輪時間，快到 16 分鐘才開始的那支還能再跑 4～6 分鐘，會被 GitHub 先砍掉、看不到名字 → 每支的上限不超過整輪剩下的時間。
+const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
+// 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限；CI_TOTAL_MS 改整輪上限
 // 12-23 GitHub 分幾台同時跑：CI_SHARD=1/6 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
 //   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 照 cac8ff4 那輪實測；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
@@ -155,8 +163,8 @@ for (const name of RUN) {
   if (Date.now() - t0 > TOTAL_MS) { bad++; rows.push([name, '沒跑（整輪超時）', 0]); console.log(`::error title=${name}::整輪超過 ${dur(TOTAL_MS)}，這個沒跑`); continue; }
   const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);
   if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
-  const limit = SLOW[name] || DEF_MS, r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0;
-  rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完` : '失敗', sec]);
+  const left = Math.max(1000, Math.ceil((TOTAL_MS - (Date.now() - t0)) / 1000) * 1000), own = SLOW[name] || DEF_MS, limit = Math.min(own, left), late = left < own ? `（整輪 ${dur(TOTAL_MS)}到了，這支只分到這麼久）` : '', r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0 && !/\[比賽\] 小錯略過/.test(r.out);   // 12-26 伺服器裁判略過的小錯（server/match/host.mjs softFail）也算沒過，不能被保護蓋掉
+  rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完${late}` : '失敗', sec]);
   if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); for (const l of r.out.split('\n').filter((x) => x.startsWith('NOTE ')).slice(0, 2)) console.log(`::notice title=${name}::${l.slice(5, 400).trim()}`); continue; }
   bad++;
   const out = r.out.split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
@@ -164,7 +172,7 @@ for (const name of RUN) {
   // 錯誤標示多帶幾行（Node 的「哪一句判斷」在錯誤第二行以後；GitHub 不登入只看得到這個標示）
   const ei = Math.max(0, out.findIndex((l) => /FAIL|Error|錯誤/.test(l)));
   let eTxt = out.slice(ei, ei + 20).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 1800) || out.at(-1) || '';
-  if (r.timedOut) eTxt = `超過 ${dur(limit)}沒跑完，已整組砍掉（連它開的瀏覽器）。最後輸出：\n` + out.slice(-6).join('\n').slice(0, 700);
+  if (r.timedOut) eTxt = `超過 ${dur(limit)}沒跑完${late}，已整組砍掉（連它開的瀏覽器）。最後輸出：\n` + out.slice(-6).join('\n').slice(0, 700);
   console.log(`::error title=${name}::${eTxt.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);

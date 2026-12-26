@@ -14,6 +14,7 @@ const PART_MS = 10000, ALL_MS = 60000;
 const BACK_GRACE = 5000;   // 換回來後多給 5 秒載入（網頁還沒開好、還沒回畫格不會馬上又被電腦接手）
 // 道具模式統計（2026-12-08 使用者：記錄每種道具用了幾次、有沒有真的影響得分，累積幾天真人資料再調強弱）：每場一行 JSON
 const FUN_LOG = new URL('../../logs/fun-items.jsonl', import.meta.url);
+const SOFT = { sta: '體力', net: '連線畫面', peer: '別人的畫面', emo: '表情' };   // 出錯只略過的步驟
 const FUN_KINDS = ['water', 'banana', 'ice', 'smoke', 'shrink', 'shield', 'pan', 'dash', 'spring', 'magnet'];
 
 // 位置裡要拿來算的欄位：手上的球 b 要三個有限數字、拋球 tp 要八個，不是就當沒有（12-24；以前 b:{} 會讓整台當掉）
@@ -25,7 +26,9 @@ function cleanSt(d) {
 }
 export class MatchHost {
   // publish(t, d)：把訊息送給房間裡所有人（寄件人是 srv）
-  constructor(publish, log = () => {}) {
+  // warn：出錯用的，預設 console.warn——台北的 err-log.mjs 會把它送進錯誤紀錄（log 只寫在主機上，看不到）
+  constructor(publish, log = () => {}, warn = (...a) => console.warn(...a)) {
+    this.warn = warn; this.softs = new Map(); this.soft = (k, e) => this.softFail(k, e);
     this.result = null; this.pointLog = [];
     this.frameTimes = new Map(); this.frameAcks = null; this.paused = false; this.away = new Map(); this.tells = new Set();
     this.publish = (t, d) => {
@@ -103,7 +106,18 @@ export class MatchHost {
   }
   // 12-24 效能錯誤查到：暫停那段、收訊息那段沒有保護，一則怪資料就讓整台伺服器當掉、所有房間一起斷 → 出錯只收掉這一場
   tick() { try { this.tickOnce(); } catch (e) { this.fail(e); } }
-  fail(e) { this.log('match error', e && e.stack || e); this.stop(); this.publish('srv-fail', { why: String(e && e.message || e).slice(0, 200) }); }   // 叫大家改回房主電腦裁判
+  // 12-26 小錯不停整場（79ed446d：真人蹲著舉球，更新人形那步出錯，整場積分賽停掉不計分）：同一種錯第一次馬上寫紀錄，之後只計次，比賽停的時候寫總數
+  softFail(k, e) {
+    const key = k + '|' + (e && e.message || e), n = this.softs.get(key); if (n) { this.softs.set(key, n + 1); return; }
+    if (this.softs.size >= 20) { this.softMore = (this.softMore || 0) + 1; return; }   // 一場最多記 20 種，免得訊息每次都不一樣時灌爆
+    this.softs.set(key, 1); this.log('soft error', k, e && e.stack || e);
+    this.warn(`[比賽] 小錯略過（${SOFT[k] || k}），比賽照打`, e instanceof Error ? e : new Error(String(e)), JSON.stringify({ six: !!this.g.VM.six, sc: this.g.VM.sc, phase: this.g.VM.phase }));
+  }
+  softFlush() {
+    if (!this.softs.size) return;
+    this.log('soft errors', JSON.stringify({ list: [...this.softs], more: this.softMore || 0 })); this.softs.clear(); this.softMore = 0;
+  }
+  fail(e) { this.warn('[比賽] 出錯停場，這場不計分', e instanceof Error ? e : new Error(String(e))); this.log('match error', e && e.stack || e); this.stop(); this.publish('srv-fail', { why: String(e && e.message || e).slice(0, 200) }); }   // 叫大家改回房主電腦裁判
   // 12-25 房裡暫時沒人（網路斷了，server.mjs 留 20 秒）：比賽停在原地；回來時跟暫停一樣，把用時鐘算的時間往後挪，接著打
   rest() { this.hold ||= performance.now(); }
   wake() {
@@ -141,7 +155,7 @@ export class MatchHost {
         // 暫停物理、AI 和比賽時間，但持續送畫格以確認玩家恢復接收。
         if (now - (this.pauseSent || 0) > 400) {
           this.pauseSent = now; this.g.NET.forceSt = true; this.g.VM.wire.dirty = true;
-          this.g.netTick(0, now); this.g.vmWireTick();
+          this.g.hostNet(0, now, this.soft); this.g.vmWireTick();
         }
         return;
       }
@@ -154,10 +168,12 @@ export class MatchHost {
     }
     if (this.itStat) this.itTrack();
     const t0 = performance.now();
-    try { this.g.hostStep(dt); } catch (e) { this.fail(e); }   // 比賽途中出錯
+    const sg0 = this.g.VM.sg;
+    try { this.g.hostStep(dt, this.soft); } catch (e) { this.fail(e); }   // 比賽途中出錯
+    if (this.g.VM.sg !== sg0) this.log('swap sides', JSON.stringify({ sg: this.g.VM.sg, set: this.g.VM.setNo || 1, sc: this.g.VM.sc }));   // 12-26 換邊記一行（12-25 盃賽有人換邊後站在對面，紀錄裡查不到）
     if (this.g.VM.phase === 'over' || !this.g.VM.on) {
       // 2026-11-20：每一格是先送狀態、再更新比賽，打完那一格的「結束」以前沒送出去就停了 → 網頁以為伺服器斷線、房主電腦在背景自動開一局。停之前強制送最後一次
-      try { const g = this.g; g.NET.forceSt = true; if (g.VM.wire) g.VM.wire.dirty = true; g.netTick(0, performance.now()); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
+      try { const g = this.g; g.NET.forceSt = true; if (g.VM.wire) g.VM.wire.dirty = true; g.hostNet(0, performance.now(), this.soft); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
       this.stop();
     }
     this.tickPerf(null, 0, performance.now() - t0);
@@ -259,10 +275,12 @@ export class MatchHost {
     if (Date.now() - (this.clAt || 0) > 60000) { this.clAt = Date.now(); this.clN = 0; } if (++this.clN > 60) return;   // 一場一分鐘最多記 60 筆
     if (!Array.isArray(d?.ball?.p)) { this.log('claim', JSON.stringify({ from, bad: '沒有球的位置' })); return; }
     const g = this.g, w = g.VM.wire, now = performance.now(), peer = g.NET.peers.get(from)?.last;
+    const ev = w?.event, end = g.VM.phase === 'dead' ? String(this.pointLog?.at(-1)?.why || '').split(/[（・]/)[0] : '';
     const at = Math.min(now, Math.max(now - 900, d.at));
     const hist = w ? w.history.filter(h => h.seq === d.base && Math.abs(h.at - at) < 150 && !h.floor) : [];
     const near = hist.length ? Math.min(...hist.map(h => Math.hypot(...h.p.map((n, i) => n - d.ball.p[i])))) : null;
-    this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1 }));
+    this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1,
+      ...(ev && w.order.seq !== d.base ? { first: [ev.actor === from ? '自己' : ev.actor, ev.kind] } : {}), ...(end ? { end } : {}) }));   // 12-26 first＝誰先碰到了；end＝這分怎麼結束的（不含名字）
   }
   // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 記下每個真人最後的外觀（角色代碼、球衣），電腦代打時大家的畫面用他自己的角色
   noteLook(id, d) {
@@ -340,12 +358,12 @@ export class MatchHost {
     VM.phase = 'over'; if (M) M.id = '';
     this.log('forfeit', JSON.stringify({ by, lose, sc: VM.sc, sets: VM.sets }));
     this.publish('vm', d);
-    try { g.NET.forceSt = true; if (VM.wire) VM.wire.dirty = true; g.netTick(0, performance.now()); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
+    try { g.NET.forceSt = true; if (VM.wire) VM.wire.dirty = true; g.hostNet(0, performance.now(), this.soft); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
     this.stop();
     return d;
   }
   get running() { return !!this.timer; }
-  stop() { clearInterval(this.timer); this.timer = null; this.itFlush(); this.perfFlush(); }
+  stop() { clearInterval(this.timer); this.timer = null; this.itFlush(); this.perfFlush(); this.softFlush(); }
   // 道具統計：used＝用了幾次（ai＝其中電腦用的）、hit＝打中（水球噴到、香蕉滑倒、縮小、護盾擋掉）、won／lost＝用的那一球自己隊得分／失分
   itNote(d, from) {
     const S = this.itStat; if (!S || S.done || !d || typeof d.k !== 'string') return; const VM = this.g.VM;

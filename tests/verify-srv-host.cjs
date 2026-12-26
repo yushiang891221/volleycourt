@@ -2,6 +2,7 @@
 // 回 ping、收到 room-match-sync 會補送開賽資料；房間伺服器不讓任何人用 srv 這個代號連進來
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..');
+const warns = [], warn0 = console.warn; console.warn = (...a) => { warns.push(String(a[0])); warn0(...a); };   // 12-26 裁判略過的小錯也算沒過
 (async () => {
   const { MatchHost, HOST_ID } = await import(pathToFileURL(path.join(root, 'server/match/host.mjs')).href);
   assert.equal(HOST_ID, 'srv');
@@ -41,6 +42,18 @@ const root = path.resolve(__dirname, '..');
   const src = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
   assert(src.includes("if (!id || id === HOST_ID) return reject(400, 'Bad Request');"), '不能用 srv 代號連進來');
   console.log('PASS 伺服器當房主：' + JSON.stringify(types));
+  {   // 12-26 台北換版後積分賽打到一半中斷：真人蹲著舉球（p 2 帶 rt），伺服器沒有畫面姿勢，照樣去算蹲的樣子就整場停掉。真人送得出來的每種姿勢都跑一遍
+    const o = [], q = new MatchHost((t, d) => o.push([t, d]));
+    q.start({ c: { id: 'test-court', x: 0, z: 0, rot: 0 }, sg: -1, six: false, seats: [['p1', null], [null, null]], rules: { speed: 0.7 } }); q.stop();
+    const g = q.g; g.hostStep(1 / 60); const [x, z] = g.vmW(g.vmSide(0) * 4.5, 0), bad = [];
+    for (let p = 0; p <= 40; p++) for (const rt of [undefined, 0, 0.5, 1, -0.6]) for (const y of [0, 0.4]) {
+      q.receive('st', { x, z, y, yaw: 0, p, rt, bs: rt }, 'p1');
+      try { g.hostStep(1 / 60); } catch (e) { bad.push(p + '／' + rt + '：' + e.message); }
+    }
+    assert.deepEqual([...new Set(bad)], [], '真人的姿勢不能讓伺服器裁判停掉');
+    assert(!o.some(([t]) => t === 'srv-fail'), '不能通知出錯');
+    console.log('PASS 真人的每種姿勢（含蹲著舉球）伺服器裁判都照跑');
+  }
   {   // 擊掌（2026-12-14）：真人在死球時舉手，電腦隊友要跑過來一起拍；拍完回自己的位置、開打後馬上放下
     const o = [], q = new MatchHost((t, d) => o.push([t, d])), seats = [Array(6).fill(null), Array(6).fill(null)]; seats[0][0] = 'p1';
     q.start({ c: { id: 'test-court', x: 0, z: 0, rot: 0 }, sg: -1, six: true, count: 6, seats, rules: { speed: 0.7, count: 6, lv: 3, to: 15 } }); q.stop();
@@ -111,4 +124,5 @@ const root = path.resolve(__dirname, '..');
   const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
   for (const s of ['d.at >= now - 900', 'Math.abs(h.at - at) < 150', '< 1.3);', 'd.ball.p[2]) < 4.5', "now - 1100"]) assert(net.includes(s), '審核門檻：' + s);
   assert(hostSrc.includes("this.log('claim rejected')"), '擊球被拒絕要記原因');
+  assert.deepEqual(warns.filter(w => w.startsWith('[比賽]')), [], '伺服器裁判不能有任何出錯（含略過的小錯）');
 })().catch(e => { console.error(e); process.exit(1); });

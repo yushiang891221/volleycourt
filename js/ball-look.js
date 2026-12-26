@@ -20,12 +20,12 @@ const f = (v) => v.toFixed(3);
 
 function ballShader(shader) {
   Object.assign(shader.uniforms, SHADE); shader.uniforms.uRamp = { value: RAMP };
-  shader.fragmentShader = 'uniform float uLk, uLkG; uniform sampler2D uRamp;\n' + shader.fragmentShader
+  shader.fragmentShader = 'uniform float uLk; uniform sampler2D uRamp;\n' + shader.fragmentShader
     .replace('vec3 totalDiffuse =', `reflectedLight.directDiffuse *= ${f(LIGHT.key)};
 	reflectedLight.indirectDiffuse *= ${f(LIGHT.amb)};
 	reflectedLight.directSpecular *= ${f(LIGHT.spot)};
 	reflectedLight.indirectSpecular *= ${f(LIGHT.refl)};
-	if (uLk * uLkG > 0.5) {   // 12-26 跟人同一套受光（look-shade.js）：同樣的亮暗坡度、同樣的亮度，反光收小，邊緣自己帶一圈深色當輪廓
+	if (uLk > 0.5) {   // 12-26 跟人同一套受光（look-shade.js）：同樣的亮暗坡度、同樣的亮度，反光收小，邊緣自己帶一圈深色當輪廓
 		reflectedLight.directDiffuse = vec3(0.0); reflectedLight.indirectDiffuse *= ${f(NEW.bright / LIGHT.amb)}; reflectedLight.indirectSpecular *= ${f(NEW.refl)}; reflectedLight.directSpecular *= ${f(NEW.spot)};
 		#if NUM_DIR_LIGHTS > 0
 			vec3 lkL = directionalLights[0].direction, lkC = directionalLights[0].color; float lkD = dot( normal, lkL );
@@ -42,7 +42,7 @@ function ballShader(shader) {
 	float ballYellow = max( min( ballColor.r, ballColor.g ) - ballColor.b, 0.0 );
 	ballColor.b = max( ballColor.b - ballYellow * ${f(LIGHT.yellow)}, - 0.2 );
 	outgoingLight = ballColor + totalSpecular;
-	if (uLk * uLkG > 0.5) { outgoingLight = max( mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.12 ), vec3( - 0.2 ) ); outgoingLight = mix( vec3( 0.03, 0.02, 0.028 ), outgoingLight, smoothstep( 0.17, 0.27, dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ); }
+	if (uLk > 0.5) { outgoingLight = max( mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.12 ), vec3( - 0.2 ) ); outgoingLight = mix( vec3( 0.03, 0.02, 0.028 ), outgoingLight, smoothstep( 0.17, 0.27, dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ); }
 	#ifdef BALL_HOT
 		outgoingLight += vec3( 1.0, 0.62, 0.12 ) * ( ${f(LIGHT.rim)} * pow( 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 2.0 ) );
 	#endif

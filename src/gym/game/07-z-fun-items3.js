@@ -111,7 +111,7 @@ function it3PhoneDown(e) {
 }
 function it3PhoneMove(e) {
   const d = IT3.drag; if (!d || e.pointerId !== d.id || !IT.hold) return;
-  const dx = (e.clientX - d.x) * IT3_DRAG_K, dy = (e.clientY - d.y) * IT3_DRAG_K, v = camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(v.x, v.z) || 1, fx = v.x / n, fz = v.z / n;
+  const dx = (e.clientX - d.x) * IT3_DRAG_K, dy = (e.clientY - d.y) * IT3_DRAG_K, v = typeof pfCam === 'function' && pfCam() ? pfDir(0) : camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(v.x, v.z) || 1, fx = v.x / n, fz = v.z / n;
   const ox = -fz * dx + fx * -dy, oz = fx * dx + fz * -dy, [a0, b0] = vmL(walk.x, walk.z), [a1, b1] = vmL(walk.x + ox, walk.z + oz);
   const [lx, lz] = it3AimClamp(d.lx + a1 - a0, d.lz + b1 - b0); IT3.aim = { lx, lz };
 }

@@ -13,7 +13,7 @@ function sprayTex(id) {
 // 看著的地方：先找牆（直立的面），再算地板（y＝0）；取比較近的，太遠（9 m）不行
 function sprayAim() {
   camera.updateMatrixWorld();
-  const o = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3());
+  const o = camera.getWorldPosition(new THREE.Vector3()), dir = typeof pfCam === 'function' && pfCam() ? pfDir(PF_C.spray) : camera.getWorldDirection(new THREE.Vector3());
   const me = new THREE.Vector3(walk.x, 1.2, walk.z), B = hallBounds();
   let best = null;
   SPRAY.ray.set(o, dir); SPRAY.ray.far = 40;

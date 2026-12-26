@@ -22,7 +22,7 @@ const funDimPass = { enabled: false, uniforms: { k: { value: 1 } } };   // 12-24
 function funDark(on) {
   if (on) {
     FUN.save = { bg: scene.background, ball: { e: ballMat.emissive.getHex(), map: ballMat.emissiveMap, i: ballMat.emissiveIntensity }, hot: { e: ballHot.emissive.getHex(), map: ballHot.emissiveMap, i: ballHot.emissiveIntensity } };
-    setShadeDark(true); funDimPass.uniforms.k.value = DARK.k; funDimPass.enabled = true; scene.background = new THREE.Color('#000000');
+    HALL_SH.dark = true; hallShadeSet(); funDimPass.uniforms.k.value = DARK.k; funDimPass.enabled = true; scene.background = new THREE.Color('#000000');
     ballMat.emissive.set('#C8FF2E'); ballMat.emissiveMap = BALL_TEX.map; ballMat.emissiveIntensity = DARK.glow; ballMat.needsUpdate = true;
     /* 可以打的時候球換成 ballHot（發亮提示）：也要一起變螢光，不然一進到手邊就變暗、離開又亮＝一直閃（2026-12-07 使用者：球在空中打的過程一直閃）；提示版再亮一點、偏白 */
     ballHot.emissive.set('#E6FF8A'); ballHot.emissiveMap = BALL_TEX.map; ballHot.emissiveIntensity = DARK.glow * 1.35; ballHot.needsUpdate = true;
@@ -34,7 +34,7 @@ function funDark(on) {
     funCourtLines(true);
   } else {
     const s = FUN.save; if (!s) return;
-    setShadeDark(false); funDimPass.enabled = false; scene.background = s.bg;
+    HALL_SH.dark = false; hallShadeSet(); funDimPass.enabled = false; scene.background = s.bg;
     ballMat.emissive.setHex(s.ball.e); ballMat.emissiveMap = s.ball.map; ballMat.emissiveIntensity = s.ball.i; ballMat.needsUpdate = true;
     ballHot.emissive.setHex(s.hot.e); ballHot.emissiveMap = s.hot.map; ballHot.emissiveIntensity = s.hot.i; ballHot.needsUpdate = true;
     if (FUN.light) scene.remove(FUN.light);
@@ -376,7 +376,8 @@ function funFootTrack(av, now, at = funStepAt, track = STEPS.track) {   // at／
   let t = track.get(av); if (!t || !t.f) track.set(av, (t = { seen: now, f: [{}, {}] }));
   t.seen = now;
   for (let k = 0; k < 2; k++) {
-    const s = k ? '_r' : '_l', f = t.f[k], A = B['foot' + s].getWorldPosition(STEPS.a), C = B['ball' + s].getWorldPosition(STEPS.b), y = Math.min(A.y, C.y), dt = f.t ? Math.min(0.1, (now - f.t) / 1000) : 0;
+    const s = k ? '_r' : '_l', f = t.f[k], C = B['ball' + s].getWorldPosition(STEPS.b), A = B['ball' + s].parent === B['foot' + s] ? STEPS.a.setFromMatrixPosition(B['foot' + s].matrixWorld) : B['foot' + s].getWorldPosition(STEPS.a),   /* 12-26 前腳掌接在腳踝下面：算前腳掌時腳踝已經一起算好，不用整條腿再算一次 */
+       y = Math.min(A.y, C.y), dt = f.t ? Math.min(0.1, (now - f.t) / 1000) : 0;
     if (f.x == null || Math.hypot(A.x - f.x, A.z - f.z) > 1) { Object.assign(f, { x: A.x, z: A.z, t: now, lo: y, up: false, px: A.x, pz: A.z }); continue; }   // 第一次、瞬移：只記位置
     f.x = A.x; f.z = A.z; f.t = now; f.lo = Math.min(y, f.lo + 0.03 * dt);
     if (av.fall) { f.up = false; f.px = A.x; f.pz = A.z; continue; }

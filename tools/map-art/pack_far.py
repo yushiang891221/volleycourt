@@ -1,4 +1,4 @@
-# 雪地、沙灘、體育館遠景圖打包（far_snow.py、far_beach.py、far_arena.py 算完之後）：倒著調色 → 存成 assets/img/far/*.webp，手機的 -s 是一半大
+# 雪地、沙灘遠景圖打包（far_snow.py、snow_mountains.py、far_beach.py 算完之後）：倒著調色 → 存成 assets/img/far/*.webp，手機的 -s 是一半大
 # 用法（在專案根目錄）：python tools/map-art/pack_far.py <算圖輸出的 out 資料夾>
 import numpy as np, os, sys
 from PIL import Image
@@ -20,13 +20,15 @@ def back(rgb,sat=1.0):   # 0～255 的圖 → 倒著調過、可以存的圖
         D=lin(rgb[i:i+128].astype(np.float64)/255); g=(D@[.2126,.7152,.0722])[...,None]; D=np.clip(g+(D-g)*sat,0,1); q=np.clip(np.round(enc(np.clip(inv(D)/SC,0,1))*255),0,255); out[i:i+128]=q; err.append(np.abs(enc(np.clip(fwd(lin(q/255)*SC),0,1))-enc(D)).mean())
     print('倒推後再調一次，平均差',round(float(np.mean(err))*255,2),'／255'); return out
 
+# 雪地兩層：前面＝雪坡和樹（far_snow.py 的 winter.png／winter_a.npy），後面＝遠山（snow_mountains.py 的 mt.npy，已經是遊戲裡的亮度）
 c=np.asarray(Image.open(O+'winter.png').convert('RGB'),np.float32); a=np.load(O+'winter_a.npy').astype(np.float32); h,w=a.shape
-un=c.copy(); acc=c*(a[...,None]>.98); wt=(a>.98).astype(np.float32)   # 山的邊緣：顏色往外補，免得沾到天空的顏色
+acc=c*(a[...,None]>.98); wt=(a>.98).astype(np.float32)   # 樹的邊緣：顏色往外補，免得沾到天空的顏色
 for s in (1,2,4,8):
     for d in (s,-s): acc=acc+np.roll(acc,d,0)*.5; wt=wt+np.roll(wt,d,0)*.5
-f=acc/np.maximum(wt,1e-4)[...,None]; c=np.where((a[...,None]>.98)|(wt[...,None]<1e-3),c,f)
-im=np.dstack([back(np.clip(c,0,255)),np.clip(a*255,0,255)]).astype(np.uint8)
+f=acc/np.maximum(wt,1e-4)[...,None]; c=np.where((a[...,None]>.98)|(wt[...,None]<1e-3),c,f); m=np.load(O+'mt.npy').astype(np.float32); assert m.shape[:2]==(h,w),(m.shape,h,w)
+t=lin(back(np.clip(c,0,255))/255.)*SC; ma=m[...,3:]; A=a[...,None]+ma*(1-a[...,None]); L=(t*a[...,None]+m[...,:3]*(1-a[...,None]))/np.maximum(A,1e-3)
+im=np.dstack([np.clip(enc(np.clip(L/SC,0,1))*255+.5,0,255),np.clip(A*255,0,255)]).astype(np.uint8)
 def save(im,n,**k):
     im.save(D+n+'.webp',quality=86 if n!='snow' else 84,method=4,**k); w,h=im.size; im.resize((w//2,round(h/2)),Image.LANCZOS).save(D+n+'-s.webp',quality=82,method=6,**({'exact':True} if im.mode=='RGBA' else {})); print(n,im.size,os.path.getsize(D+n+'.webp')//1024,'KB')
 save(Image.fromarray(im,'RGBA'),'snow',exact=False)
-for src,n,sat in (('bband','beach',1.22),('bfull','beach-sky',1.22),('arena','arena',1.05)): save(Image.fromarray(back(np.asarray(Image.open(O+src+'.png').convert('RGB')),sat)),n)
+for src,n,sat in (('bband','beach',1.22),('bfull','beach-sky',1.22)): save(Image.fromarray(back(np.asarray(Image.open(O+src+'.png').convert('RGB')),sat)),n)

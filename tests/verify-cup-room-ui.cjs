@@ -44,6 +44,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     let id = 0; const wait = new Map(), errs = []; w.on('message', (b) => { const m = JSON.parse(b); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); });
     const cdp = (method, params = {}) => new Promise((r, j) => { const n = ++id; wait.set(n, (m) => (m.error ? j(new Error(m.error.message)) : r(m.result))); w.send(JSON.stringify({ id: n, method, params })); });
     const ev = async (js) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+    const until = (js) => ev(`for(const t=Date.now();Date.now()-t<5000;){if(${js})return true;await new Promise(r=>setTimeout(r,50));}return false`);
     const size = (W, H, m) => cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: !!m });
     const shot = async (n) => { if (!SHOT) return; await sl(450); const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 82 }); fs.writeFileSync(path.join(SHOT, n + '.jpg'), Buffer.from(r.data, 'base64')); };
     await cdp('Runtime.enable'); await cdp('Page.enable');
@@ -66,7 +67,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     await page(1440, 810); assert.deepEqual(await ev('return __log'), ['open7']); await shot('pc');
     await ev(`q('.cr-c[data-c="2"]').click();const c=q('.cr-court');P(c,'pointerdown',400,600);for(let i=1;i<=20;i++)P(c,'pointermove',400+i*15,600);P(c,'pointermove',10,10,9);P(c,'pointerup',700,600);return 1`);
     const st = await ev('return S.strokes.at(-1)'); assert.equal(st.c, 2); assert.equal(st.m, 'a0'); assert.ok(st.p.length >= 30 && st.p.every((v) => Number.isInteger(v) && v >= 0 && v <= 1000) && Math.abs(st.p.at(-2) - 700) < 8 && st.p.at(-1) > 590, '線要從頭到尾、都是 0～1000 的整數，別根手指不能插進來');
-    await ev(`q('[data-do=undo]').click();await tick();return 1`); assert.equal(await ev('return S.strokes.length'), 2); assert.equal(await ev(`return q('[data-do=undo]').disabled`), true, '沒有自己的線就不能退');
+    // 12-26 退一步的鈕等下一格畫面才亮／變灰，GitHub 的機器慢：等到了再按、再看（最多 5 秒）
+    assert.equal(await until(`!q('[data-do=undo]').disabled`), true, '畫了自己的線：退一步要能按'); await ev(`q('[data-do=undo]').click();return 1`); assert.equal(await ev('return S.strokes.length'), 2, '退掉自己那一筆'); assert.equal(await until(`q('[data-do=undo]').disabled`), true, '沒有自己的線就不能退');
     ok('畫線、選顏色、退自己的一筆');
     await ev(`const c=q('.cr-court');P(q('.cr-p[data-k="4"]'),'pointerdown',180,780);P(c,'pointermove',260,700);P(c,'pointermove',330,640);P(c,'pointerup',330,640);return 1`);
     const tk = await ev('return S.tokens[4]'); assert.ok(Math.abs(tk[0] - 330) < 3 && Math.abs(tk[1] - 640) < 3); assert.equal(await ev('return S.pos[4]'), null, '拖不是選'); assert.equal(await ev('return S.strokes.length'), 2, '拖球員不能畫出線');
@@ -85,7 +87,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     for (const [why, re] of [['not-member', /同隊/], ['ended', /結束/], ['offline', /重試/], ['old-server', /還不能用/]]) assert.match(await ev(`S.ok=false;S.why='${why}';await VBCupBoard.open(7);await tick(80);const t=q('.cr-why').textContent,h=getComputedStyle(q('.cr')).display;q('.k-x').click();return h==='none'?t:'還看得到'`), re);
     assert.deepEqual(await ev(`await VBCupBoard.mine({id:7});await VBCupBoard.open(7);S.ok=false;S.why='ended';VBCupRoom._fire('gone');await tick(80);const o=[!!document.querySelector('.cr-pill'),q('.cr-why').textContent];q('.k-x').click();return o`), [false, '比賽結束了']);
     for (const [W, H, ph] of [[1440, 810, false], [844, 390, true]]) {   // 12-26 看得到但按不到過（pointer-events 被關掉）：用真的位置問瀏覽器按到誰
-      await page(W, H, ph); await ev(`document.querySelector('#cup-room .k-x').click();await tick(400);return 1`);
+      await page(W, H, ph); await ev(`document.querySelector('#cup-room .k-x').click();return 1`); await until(`document.querySelector('.cr-pill')?.getBoundingClientRect().width>0`);
       assert.equal(await ev(`const p=document.querySelector('.cr-pill'),r=p.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return p.contains(h)&&r.width>0?'按得到':'按到 '+(h?.className||h?.tagName)`), '按得到', `${W}×${H} 大廳的戰術板按鈕`);
     }
     ok('大廳按鈕、紅點、用不了的時候說原因');
