@@ -722,7 +722,7 @@ function vmBlockTest(b, h) {
     vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
     vmOnTouch(b, a.id, 'block');
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
-    const mine = a.team !== 0; vmSay(word, kind === 'soft' || kind === 'pan' ? '' : (mine ? kind !== 'stuff' : kind === 'stuff') ? 'gold' : 'warn', 1400);
+    const mine = a.team !== 0; if (kind !== 'soft') vmSay(word, kind === 'pan' ? '' : (mine ? kind !== 'stuff' : kind === 'stuff') ? 'gold' : 'warn', 1400);   /* 12-26 使用者「撐起來了 那個提示的部分拿掉」：撐起來只留 One Touch */
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
     return;
   }
