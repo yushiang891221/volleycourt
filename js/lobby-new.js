@@ -245,7 +245,7 @@ function drawMe() {
 }
 me.dataset.g = 'profile'; me.onclick = flip(me, '#profile-panel', () => $('profile-open').click());
 
-// ── 右上一排：任務第一顆，其他有紅點的往前排；後面固定是個人檔案、關於遊戲、匿名建議、LINE、Threads、全螢幕 ──
+// ── 右上一排：任務第一顆，其他有紅點的往前排；再來全螢幕、個人檔案；一條線；關於遊戲、匿名建議、LINE、Threads ──
 const seenStory = () => read('po.seen.story', '') === '1';
 // 商店：資料庫開好了（supabase/087）、這一版也畫得出商品才出現；測試站先給看，買是假裝的
 const shopOn = () => (TEST_SITE || shopOpen()) && Object.values(SHOP).some(x => EQUIP[x.slot].items[x.n]);
@@ -265,13 +265,14 @@ const LINE_GROUP = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA
 const brief = phone || (window.VBI18n?.lang || 'zh') !== 'zh', icon = (e, k, name, short) => { e.dataset.l2 = k; e.innerHTML = svg(k); e.append(mk('span', '', brief ? short || name : name)); if (short) { e.title = name; e.setAttribute('aria-label', name); } return e; };
 const link = (k, name, url, title) => { const a = icon(mk('a', 'l2-ic'), k, name); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = title; return a; };
 const panel = (k, name, short, sel, id) => { const b = icon(btn('l2-ic'), k, name, short); b.onclick = flip(b, sel, () => $(id).click()); return b; };
-const mine = panel('me', '個人檔案', '檔案', '#profile-panel', 'profile-open'), about = panel('info', '關於遊戲', '關於', '#about-game', 'about-open'), pen = panel('pen', '匿名建議', '建議', '#feedback-panel', 'feedback-open'), X = [mine, about, pen];
+const mine = panel('me', '個人檔案', '檔案', '#profile-panel', 'profile-open'), about = panel('info', '關於遊戲', '關於', '#about-game', 'about-open'), pen = panel('pen', '匿名建議', '建議', '#feedback-panel', 'feedback-open'), X = [about, pen];   // 12-26 使用者「中間用一條線切開來」「跟遊戲本身有關的一邊 跟social media或是其他東西有關的一邊」：X＝線右邊
+about.classList.add('l2-cut'); const game = [mine];
 mine.dataset.g = 'profile'; pen.dataset.g = 'feedback';   // 訪客鎖住的
 const aboutDot = mk('i', 'l2-dot'); about.append(aboutDot);   // 還沒看過創作想法
 X.push(link('line', 'LINE', LINE_GROUP, 'LINE 社群'));
 { const a = link('threads', 'Threads', THREADS_URL, '追蹤送「問號」噴漆，到系統郵件領'); a.addEventListener('click', () => goFollow()); X.push(a); }   // 點了再回到遊戲，郵件裡的噴漆才能領（js/follow-gift.js）
-if (de.requestFullscreen) { const b = icon(btn('l2-ic'), 'full', '全螢幕'); b.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : de.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(none); X.push(b); }   // iPhone 不能全螢幕，沒有這顆
-top.append(...T.map(t => t.b), ...X);
+if (de.requestFullscreen) { const b = icon(btn('l2-ic'), 'full', '全螢幕'); b.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : de.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(none); game.unshift(b); }   // iPhone 不能全螢幕，沒有這顆
+top.append(...T.map(t => t.b), ...game, ...X);
 { const p = $('server-pick'); if (p) live.append(p); }   // 換伺服器：兩台以上才出現（js/servers.js）
 document.addEventListener('pointerdown', e => {
   if (mate && !e.target.closest('.l2-mate')) closeMate(e.target.closest('.l2-m'));
