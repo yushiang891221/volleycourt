@@ -1021,8 +1021,8 @@ function realHitAim(av) {
   const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; } return A; };
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.9, 4.5); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; A.out.set(Math.sin(av.g.rotation.y), -0.35, Math.cos(av.g.rotation.y)).normalize(); } } return stay(); }
   const g = av.g.position, ry = av.g.rotation.y, k = VB.ts || 1, G2 = 4.9 * k * k, hx = g.x + Math.sin(ry) * 0.35, hy = own ? (TP.saved ? TP.saved.p.y : camera.position.y) - (walk.blApp ? walk.blApp.y : 0) + 0.75 /* 11-volley-control.js vbHand */ : g.y + y0 + 2.3, hz = g.z + Math.cos(ry) * 0.35; let bc = 0.75;
-  for (const m of LIVE_BALLS) {
-    const U = m.userData, hv = U.hv; if (!m.parent || !ballShown(m) || U.held || !hv || hv.lengthSq() < 0.2) continue;
+  for (const it of own ? balls : LIVE_BALLS) {   // 自己的用遊戲裡的真球速：低頭時球在畫面外，畫面上的球速（hv）沒有值，手就不會提早伸出去
+    const m = own ? it.m : it, U = m.userData, hv = own ? RB_P.copy(it.v).multiplyScalar(k) : U.hv; if (!m.parent || U.held || !hv || hv.lengthSq() < 0.2 || (own ? it.rest > 0.3 : !ballShown(m))) continue;
     m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
     for (let t = 0; t <= 0.3; t += 0.015) { const x = B.x + hv.x * t, y = B.y + hv.y * t - G2 * t * t, z = B.z + hv.z * t, c = Math.hypot(x - hx, y - hy, z - hz); if (c < bc) { bc = c; A.p.set(x, y, z); A.t = t; A.on = true; A.at = now; A.m = m; A.out.set(Math.sin(ry), -0.35, Math.cos(ry)).normalize(); } }
   }
