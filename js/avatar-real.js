@@ -15,9 +15,10 @@ import { paintShoe } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
 import { faceMark } from './face-mark.js';
 import { hairDye } from './hair-dye.js';
-import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
+import { makeToyAvatar, kitOf, KITS, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
+import { neckIn, drawKitShorts, looseTop, looseHem, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
 import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
@@ -212,19 +213,18 @@ function drawDesign(J, L) {
   const { g, c } = J, W = c.width, H = c.height, o = document.createElement('canvas'); o.width = W; o.height = H;
   drawJerseyTorso(o.getContext('2d'), W, H, L.design, L.no, { frontNumSize: 0.115, backNumSize: 0.17, backNumT: 0.585 });   // 新角色的球衣比較寬短，號碼縮小一點，才不會碰到上面的字、名字
   g.drawImage(o, W / 4, 0); g.drawImage(o, W / 4 - W, 0);
-  g.fillStyle = L.trim; g.fillRect(0, 0, W, H * 0.035);   // 領口
   J.t.needsUpdate = true;
 }
 // 畫球衣貼圖；回傳 Promise：字型都好了、最後一次畫完（拍縮圖要等它）
 function paintJersey(R, L) {
   drawJersey(R.jer, L);
   if (L.tee != null) {   // 12-07 限量黑 T：不畫側邊線、袖子跟身體同色、領口深灰
-    R.jU.uSide.value = -1; R.jU.uSlvOn.value = 1; R.jU.uSlv.value.set(LIMITED_BODY); R.jU.uTrim.value.set('#222222');
+    R.jU.uSide.value = -1; R.jU.uSlv.value.set(LIMITED_BODY); R.jU.uTrim.value.set('#222222'); setKitUniforms(R.jU, L);
     if (limitedFontsReady()) return Promise.resolve();
     return ensureLimitedFonts().then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
   }
   R.jU.uSide.value = L.design ? -1 : 0.07;   // 有設計的球衣不畫固定的側邊線，免得蓋住花紋
-  R.jU.uSlvOn.value = L.design ? 1 : 0; R.jU.uSlv.value.set(L.sleeve || L.jersey);
+  R.jU.uSlv.value.set(L.sleeve || L.jersey); setKitUniforms(R.jU, L);
   if (!L.design || jerseyFontsReady(L.design)) return Promise.resolve();
   return ensureJerseyFonts(L.design).then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
 }
@@ -236,8 +236,8 @@ function drawJersey(J, L) {
   }
   if (L.design) return drawDesign(J, L);
   const { g, c } = J, W = c.width, H = c.height;
+  if (L.kit) { drawKit(g, W, H, L); J.t.needsUpdate = true; return; }
   g.fillStyle = L.jersey; g.fillRect(0, 0, W, H);
-  g.fillStyle = L.trim; g.fillRect(0, 0, W, H * 0.035);   // 領口（側邊線由材質畫）
   g.fillStyle = L.num; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = `900 ${H * 0.35}px "Arial Black",Impact,sans-serif`; g.fillText(String(L.no), W * 0.75, H * 0.38);
   g.font = `900 ${H * 0.4}px "Arial Black",Impact,sans-serif`; g.fillText(String(L.no), W * 0.25, H * 0.42);
@@ -245,6 +245,7 @@ function drawJersey(J, L) {
 }
 function drawShorts(S, L) {
   const { g, c } = S, W = c.width, H = c.height;
+  if (L.kit) { drawKitShorts(g, W, H, L); S.t.needsUpdate = true; return; }
   g.fillStyle = L.shorts; g.fillRect(0, 0, W, H);
   g.fillStyle = L.trim; g.fillRect(0, 0, W, H * 0.06);
   for (const u of [0.5, 1.0, 0.0]) g.fillRect(u * W - W * 0.015, 0, W * 0.03, H);
@@ -257,10 +258,12 @@ function sharpen(x, W, H, k = 0.125) {
   x.putImageData(d, 0, 0);
 }
 // 球褲只看兩個顏色，同色的人共用一張（6 對 6 省掉十來張重複圖）
+//   12-26 橘隊、白隊的球褲有號碼：同隊同號共用；電腦的號碼每場不一樣，留最近用過的 24 張，再多就先從顯示卡放掉（還有人穿會自己再送）
 const SHORTS_TEX = new Map();
 function shortsTex(L) {
-  const key = L.shorts + '|' + L.trim; let S = SHORTS_TEX.get(key);
-  if (!S) { SHORTS_TEX.set(key, S = canvasTex(512, 256)); drawShorts(S, L); }
+  const key = L.shorts + '|' + L.trim + (L.kit ? '|' + L.kit + '|' + L.no : ''); let S = SHORTS_TEX.get(key);
+  if (S) SHORTS_TEX.delete(key); else drawShorts(S = L.kit && SMALL_GPU ? canvasTex(1024, 512) : canvasTex(512, 256), L);   // 有號碼的手機不減半（字才看得清楚）
+  SHORTS_TEX.set(key, S); if (SHORTS_TEX.size > 24) { const [k, o] = SHORTS_TEX.entries().next().value; o.t.dispose(); SHORTS_TEX.delete(k); }
   return S;
 }
 // 鞋子貼圖右下角是鞋子附的短襪 → 換成襪子顏色（sRGB 值寫進貼圖）；不穿襪子＝膚色（隱形襪）。同一種顏色共用一張
@@ -676,7 +679,7 @@ async function loadTpl(s) {
   T.legLen = wpos(B.thigh_l).distanceTo(wpos(B.calf_l)) + wpos(B.calf_l).distanceTo(wpos(B.foot_l));   // 大腿根到腳踝（動捕步幅換算用）
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
-  clothFit(T); for (const o of [parts.jersey, parts.jerseyLong]) if (o) swayNormals(T, o);
+  looseShorts(T, parts.shorts); neckIn(T, parts.Human); clothFit(T); for (const o of [parts.jersey, parts.jerseyLong]) if (o) swayNormals(T, o);
   hipPrep(T); shoulderPrep(T); buildCuts(T);
   return T;
 }
@@ -806,13 +809,14 @@ function jerseyPrep(T, o) {
   }
   cz /= Math.max(1, cn);
   // 布不貼身（12-13）；胸口上緣以下才拉平
-  const my = wpos(T.B.upperarm_l).applyMatrix4(o.matrixWorld.clone().invert()).y;
-  drapeJersey(g, arm, { cz, y0, yT: y1 - 0.05 * perM, yA: my - 0.1 * perM, k: 1 / perM, waist: T.parts.jersey.userData.waist ? WAIST : null });
+  const sh0 = wpos(T.B.upperarm_l).applyMatrix4(o.matrixWorld.clone().invert()), my = sh0.y; looseTop(T, g, arm, sh0);
+  drapeJersey(g, arm, { cz, y0, yT: y1 - 0.05 * perM, yA: my - 0.1 * perM, k: 1 / perM, waist: T.parts.jersey.userData.waist ? WAIST : null }); looseHem(T, g, arm, y0, cz);
   // 貼圖一圈在模型上多寬：畫布寬是高的兩倍 → 兩倍高（字的寬高比例才會跟設計的一樣）
   const vh = flatV(g, arm, y1 - 0.1 * perM, y1 - 0.03 * perM); if (o === T.parts.jersey) T.jerseyW = 2 * vh;
   const tp = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { tp[i * 3] = pos.getX(i); tp[i * 3 + 1] = pos.getY(i); tp[i * 3 + 2] = pos.getZ(i) - cz; }
   pos.needsUpdate = true; g.computeBoundingSphere();
+  clothAttrs(T, g, wpos(T.B.upperarm_l).applyMatrix4(o.matrixWorld.clone().invert()), cz);
   g.setAttribute('sway', new THREE.BufferAttribute(sway, 1)); g.setAttribute('tp', new THREE.BufferAttribute(tp, 3)); g.setAttribute('tt', new THREE.BufferAttribute(tt, 1));
 }
 // 球衣材質：側邊線（照繞身體的角度畫）＋下擺位移（uSway）
@@ -835,28 +839,26 @@ function swayNormals(T, o) {
   g.setAttribute('swn', new THREE.BufferAttribute(out, 3));
 }
 function jerseyMats(R) {
-  const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, uSway: { value: new THREE.Vector3() }, uSlv: { value: new THREE.Color() }, uSlvOn: { value: 0 }, uFlat: { value: R.T.jerseyW || 1 } };
+  const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, uSway: { value: new THREE.Vector3() }, uSlv: { value: new THREE.Color() }, uFlat: { value: R.T.jerseyW || 1 }, ...clothUniforms(R.T) };
   const patch = (sh, frag) => {
     sh.uniforms.uSway = U.uSway;
     sh.vertexShader = 'attribute float sway;\nattribute vec3 swn;\nuniform vec3 uSway;\n' + sh.vertexShader.replace('#include <skinning_vertex>', SWAY_GLSL);
     if (!frag) return;
-    Object.assign(sh.uniforms, { uTrim: U.uTrim, uSide: U.uSide, uSlv: U.uSlv, uSlvOn: U.uSlvOn, uFlat: U.uFlat });
-    sh.vertexShader = 'attribute vec3 tp;\nattribute float tt;\nattribute float edge;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt; vEdge = edge;');
-    sh.fragmentShader = 'uniform vec3 uTrim, uSlv;\nuniform float uSide, uSlvOn, uFlat;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    Object.assign(sh.uniforms, { uTrim: U.uTrim, uSide: U.uSide, uSlv: U.uSlv, uFlat: U.uFlat }); for (const k of ['uFoldT', 'uFold', 'uSh', 'uAx', 'uPit', 'uCk', 'uKit', 'uCuffC', 'uFoldV']) sh.uniforms[k] = U[k];
+    sh.vertexShader = 'attribute vec3 tp, cl;\nattribute float tt;\nattribute float edge;\nvarying vec3 vCl;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt; vEdge = edge; vCl = cl;');
+    sh.fragmentShader = 'uniform vec3 uTrim, uSlv;\nuniform float uSide, uFlat;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + CLOTH_HEAD + sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + CLOTH_NORMAL).replace('#include <map_fragment>', `
       #ifdef USE_MAP
-      {   /* 模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面照真正的寬度平平貼上去，越靠近側邊越接回角度，前後才接得起來（12-13 基本球衣也一樣，以前只有球隊設計）；袖子照原本 */
+        /* 模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面照真正的寬度平平貼上去，越靠近側邊越接回角度，前後才接得起來（12-13 基本球衣也一樣，以前只有球隊設計）；袖子照原本 */
         float aF = atan(abs(vTp.x), abs(vTp.z)) / 1.570796, off = mix(abs(vTp.x) / uFlat, 0.25 * aF, smoothstep(0.6, 1.0, aF)) * sign(vTp.x);
-        vec2 dUv = vec2(vTp.z >= 0.0 ? 0.75 + off : 0.25 - off, vMapUv.y), gx = dFdx(dUv), gy = dFdy(dUv), sx = dFdx(vMapUv), sy = dFdy(vMapUv);
+        vec2 dUv = vec2(vTp.z >= 0.0 ? 0.75 + off : 0.25 - off, vMapUv.y), gx = dFdx(dUv), gy = dFdy(dUv);
         gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);   /* 左右接起來的地方會跳一整圈，扣掉才不會出現一條線 */
-        bool slv = uSlvOn < 0.5 && vTt < 0.5;
-        diffuseColor *= textureGrad(map, slv ? vMapUv : dUv, slv ? sx : gx, slv ? sy : gy);
-      }
+        diffuseColor *= textureGrad(map, dUv, gx, gy);
       #endif
-      diffuseColor.rgb = mix(diffuseColor.rgb, uSlv, uSlvOn * (1.0 - smoothstep(0.46, 0.54, vTt)));   /* 有設計的球衣：袖子單色，花紋和字不會畫到袖子上 */
       float sideD = abs(abs(atan(vTp.x, vTp.z)) - 1.5708);
-      float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt);
+      float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt) * (1.0 - smoothstep(uPit.y - 0.03, uPit.y, vTp.y));   /* 側邊線只到腋下，不畫到肩膀上 */
       side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));   /* 無袖的袖洞滾邊 */
-      diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);
+${CLOTH_COLOR}`);
   };
   const m = toon({ map: R.jer.t, side: THREE.DoubleSide }); m.onBeforeCompile = sh => patch(sh, true); m.customProgramCacheKey = () => 'realJersey';
   const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
@@ -2704,14 +2706,15 @@ export const ARM_KIT = { wearCut, paintJersey, TPL, BUMP_POSE, boneMap, wpos, se
 
 // ---------- 給大廳、建角色畫面、遊戲用：做一個人物（看不見的公仔骨架＋新角色跟著它） ----------
 // look＝decodeLook() 的結果（有 look.real＝新代碼；舊 t2 代碼照髮型、眼睛款式對應過去）；kitArg＝隊服（'orange'、球隊球衣物件…）
+const kitName = (k) => (k === KITS.orange ? 'orange' : k === KITS.blue ? 'blue' : null);   // 橘隊、白隊的預設球衣
 export function realLookOf(look, kitArg) {
   const k = kitOf(kitArg) || {};
   const top = k.tee != null ? 1 : k.design ? CUT_TOP[k.design.cut] : look && look.top != null ? look.top : 1;   // 球隊球衣自己帶袖型、限量 T 恤是短袖；其他（基本球衣、比賽隊服）照自己選的袖型
   const tee = k.tee != null ? k.tee : null;
-  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, knee: look.knee != null ? TOY_KNEE_TO_REAL[look.knee] : look.real.knee, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve, tee };
+  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, knee: look.knee != null ? TOY_KNEE_TO_REAL[look.knee] : look.real.knee, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve, tee, kit: kitName(k) };
   const L = look || {}, f = L.sex === 1, h = L.hair | 0;
   return { sx: f ? 'f' : 'm', skin: TOY_OPTIONS.skin[L.skin] || '#F7D2B4', hairC: TOY_OPTIONS.hairColor[L.hairColor] || '#2A2321', eyeC: '#6B4A30',
-    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top, design: k.design || null, sleeve: k.sleeve, tee,
+    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top, design: k.design || null, sleeve: k.sleeve, tee, kit: kitName(k),
     jersey: k.body || '#F4F4F4', trim: k.trim || '#1F3F8F', num: k.num || '#1F3F8F', shorts: k.shorts || '#1F2A44',
     knee: L.knee !== 2, kneeC: L.knee === 1 ? '#F2F2EE' : '#26262B', sock: 1, sockC: '#F4F4F4', eq: L.eq || {} };
 }

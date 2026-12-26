@@ -100,7 +100,8 @@ export function buildCuts(T) {
     for (let i = 0; i < jp.count; i++) f[i] = mainArm(i) ? 1 : (jp.getY(i) - hem) * k;
     const sg = shorts.geometry.clone(), sp = sg.attributes.position, back = shorts.geometry.userData.shrunk;
     if (back) for (let i = 0; i < sp.count; i++) sp.setXYZ(i, sp.getX(i) + back[i * 3], sp.getY(i) + back[i * 3 + 1], sp.getZ(i) + back[i * 3 + 2]);
-    T.cuts[3] = { jersey: clipGeo(J, f), human: skin((i) => (pos.getY(i) - hem) * k, 0.05), shorts: sg }; }
+    const cg = clipGeo(J, f), cl = cg.attributes.cl; if (cl) for (let i = 0; i < cl.count; i++) cl.setZ(i, cl.getZ(i) - CROP_HEM);   // 離下擺多遠：下擺變高了（車線才畫得對）
+    T.cuts[3] = { jersey: cg, human: skin((i) => (pos.getY(i) - hem) * k, 0.05), shorts: sg }; }
 
   // 長袖：蓋在袖子底下的手臂不畫（手肘彎的時候才不會刺出來）
   { const si = H.attributes.skinIndex, sw = H.attributes.skinWeight, seg = Object.fromEntries(['l', 'r'].map((s) => { const E = joint('lowerarm_' + s), d = joint('hand_' + s).sub(E); return [s, { E, d: d.clone().divideScalar(d.lengthSq()) }]; }));

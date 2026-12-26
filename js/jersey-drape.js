@@ -76,8 +76,30 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     }
     keep.push(a, b, c);
   }
+  patchHoles(p, keep, arm, inn, cz, y0, k);
   g.setIndex(keep);
   softBend(g, W, cz, y0, k);
+}
+// 拿掉翻面的那幾片之後，有的地方底下沒有布（12-26 男生左側腋下到下擺一條 18 公分的縫，從背後看像破掉）→ 找出外層上的小洞補起來
+function patchHoles(p, keep, arm, inn, cz, y0, k) {
+  const id = new Map(), at = (i) => { const k = [0, 1, 2].map((c) => Math.round(p.getComponent(i, c) * 1e4)).join(); if (!id.has(k)) id.set(k, i); return id.get(k); }, E = new Map();
+  for (let t = 0; t < keep.length; t += 3) { if (inn[keep[t]] || inn[keep[t + 1]] || inn[keep[t + 2]]) continue; const w = [at(keep[t]), at(keep[t + 1]), at(keep[t + 2])]; for (let c = 0; c < 3; c++) { const a = w[c], b = w[(c + 1) % 3]; if (a === b) continue; const q = a + '_' + b, r = b + '_' + a; if (E.has(r)) E.delete(r); else E.set(q, [a, b]); } }
+  const next = new Map(); for (const [a, b] of E.values()) next.has(a) ? next.get(a).push(b) : next.set(a, [b]);
+  for (const s of [...next.keys()]) {
+    const L = [s]; let x = s; while (next.get(x)?.length) { x = next.get(x).pop(); if (x === s) break; L.push(x); if (L.length > 400) break; }
+    if (x !== s || L.length < 3 || L.some((i) => arm[i] > 0.3)) continue;
+    if (L.length <= 34) { fill(L); continue; }
+    const n = L.length, mid = L.map((i) => p.getY(i)).sort((a, b) => a - b)[n >> 1]; if (mid > y0 + 0.1 / k) continue; const up = L.map((i) => p.getY(i) > mid + 0.01 / k);   // 領口不是洞；下擺那一圈：從下擺往上開的叉
+    for (let q = 0; q < n; q++) if (up[q] && !up[(q + n - 1) % n]) { const run = [L[(q + n - 1) % n]]; let m = q; while (up[m % n]) run.push(L[m++ % n]); run.push(L[m % n]); fill(run); }
+  }
+  function fill(L) {
+    const pts = L.map((i) => new THREE.Vector2(Math.atan2(p.getX(i), p.getZ(i) - cz), p.getY(i)));
+    if (L.length < 3 || pts.some((q) => Math.abs(q.x - pts[0].x) > 1)) return;
+    for (const f of THREE.ShapeUtils.triangulateShape(THREE.ShapeUtils.isClockWise(pts) ? (L.reverse(), pts.reverse()) : pts, [])) {
+      const [a, b, c] = f.map((i) => L[i]), ux = p.getX(b) - p.getX(a), uy = p.getY(b) - p.getY(a), uz = p.getZ(b) - p.getZ(a), vx = p.getX(c) - p.getX(a), vy = p.getY(c) - p.getY(a), vz = p.getZ(c) - p.getZ(a);
+      const out = (uy * vz - uz * vy) * p.getX(a) + (ux * vy - uy * vx) * (p.getZ(a) - cz); out < 0 ? keep.push(a, c, b) : keep.push(a, b, c);
+    }
+  }
 }
 // 彎腰、蹲下時布是一整片慢慢彎：原本胸口、肚子各跟一節脊椎，中間會折出一道溝（字的下緣被吃掉）→ 上下 ±12 公分的骨頭比重混勻。下擺那一段照原本（要跟著腿）
 function softBend(g, W, cz, y0, k) {
