@@ -72,7 +72,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       return;
     }
-    // ---- 1. 大廳：練習 → 跟電腦打 → 選強度
+    // ---- 1. 大廳：練習 → 跟電腦打 → 選強度（大廳用正常的電腦大小看放不放得下；進球館再縮小，沒有顯示卡也跑得動）
+    if (!MOBILE) await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 640, deviceScaleFactor: 1, mobile: false });
     const LOBBY = `location.pathname.endsWith('/index.html') && window.VBIntro?.entered === true && !!document.querySelector('.l2-card[data-k=free]')`;
     await go('index.html?x=1' + PWA + '#lobby'); await sl(1500);
     if (!await ev(LOBBY).catch(() => false)) { await until('開始畫面', `document.getElementById('start') && window.VBIntro`); await sl(500); await ev(`document.getElementById('start').click()`); }
@@ -87,6 +88,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev(`document.querySelector('.l2-card[data-k=free]').click()`); await sl(500); assert.equal(await ev(`document.querySelector('.l2-prac').hidden`), true, '再按一次：回到大廳四條');
     await ev(`document.querySelector('.l2-card[data-k=free]').click()`); await sl(300); await ev(`document.querySelector('.l2-card[data-k=p-ai]').click()`); await sl(300); await ev(`document.querySelector('.l2-card[data-lv="2"]').click()`);
     await until('按強度直接進場', `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&practice=1&vsai=2v2&lv=2'`);
+    if (!MOBILE) await send('Emulation.clearDeviceMetricsOverride');
     ok('大廳：練習多一條「跟電腦打」，選強度直接進場，返回一層一層退');
 
     // ---- 2. 進場直接開打、打完、再打一場
