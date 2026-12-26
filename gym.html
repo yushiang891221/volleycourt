@@ -4466,6 +4466,7 @@ function computeChecks() {
   return { warns, area, courtArea, rest, courts };
 }
 // ---------------------------------------------------------------- 體育館的光、地板、倒影（2026-12-26 使用者看過新舊對照圖「照新的做」，地板再調暗一點，橘色球衣才不會融進去）
+//   場外：看過深藍和藍綠兩種，使用者選「B 藍綠」（原本的顏色壓暗一點）
 // 省效能：地板不吃燈光，亮度直接算好（中間亮、外圍暗）；四周的倒影進場時拍一張很小的環境圖（128），之後每一點只查一次；人腳邊的倒影全部的人一起只多畫 1 次。
 // 關燈模式要靠燈光和自發光（球照亮地板、發光的球場線）→ 那時候換回會吃燈光的地板（arenaDark）。
 const ARENA_SUN = [-23.4, 39, -20.8];   // 主光：從場邊斜後方照下來，人才有亮面、暗面
@@ -4484,7 +4485,7 @@ function arenaFloorMat(map) {
       float om = max(smoothstep(8.99, 9.01, abs(vWp.x)), smoothstep(4.49, 4.51, abs(vWp.z)));
       vec3 cin = diffuseColor.rgb * vec3(0.543, 0.60, 0.205); cin = mix(vec3(dot(cin, vec3(0.3, 0.59, 0.11))), cin, 0.86) * 0.62;   /* 場內：陶紅壓成偏橘的深色，跟橘色、紅色球衣分得開 */
       cin = mix(cin, diffuseColor.rgb * 0.86, smoothstep(0.35, 0.6, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))));   /* 白線照樣白 */
-      outgoingLight = mix(cin, vec3(0.024, 0.032, 0.050) + (dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) - 0.18) * 0.12, om) * li * (1.0 - fr) + min(env, vec3(0.30)) * fr * 1.6;
+      outgoingLight = mix(cin, diffuseColor.rgb * 0.62 + vec3(0.0, 0.004, 0.012), om) * li * (1.0 - fr) + min(env, vec3(0.30)) * fr * 1.6;
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'arenaFloor'; return m;
