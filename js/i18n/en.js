@@ -2434,7 +2434,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "拍手":"Clap",
 "歡呼":"Cheer",
 "火力全開":"Full power",
-"推牆":"Push the wall",
+"掛電話":"Hang up",
 "王者":"King",
 "我的我的":"Mine, mine",
 "對面好菜":"Too easy",

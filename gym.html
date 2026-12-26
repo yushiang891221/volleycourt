@@ -13262,7 +13262,8 @@ const AVP = {
   // 12-26 使用者「拍手 比讚的動作都不對」「他們做的都是擊掌的動作」：以前借用 hi5Up（雙手舉高）。手確實的位置、手指在 js/avatar-real.js gesOnHand
   thumb: { sh: [[-1.55, 0.5], [0.02, 0.12]], el: [0.9, 0.25], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: -0.04, tw: 0, arm: 0, gait: 1 },
   clap: { sh: [[-0.95, 0.25], [-0.95, 0.25]], el: [1.5, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: 0.03, tw: 0, arm: 0, gait: 1 },
-  taunt: { sh: [[-1.25, 0.55], [-1.25, 0.55]], el: [1.3, 1.3], hip: [0.1, 0.1], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: -0.22, tw: 0, arm: 0, gait: 0.5 },
+  wall: { sh: [[-1.9, 0.35], [0.35, 0.75]], el: [2.2, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.1, 0.1], sp: -0.04, tw: 0, arm: 0, gait: 1 },   // 掛電話（12-27 使用者，以前叫推牆）
+  taunt: { sh: [[-0.8, 0.2], [-1.6, 0]], el: [1.6, 2.2], hip: [0.12, 0.12], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: 0, tw: 0, arm: 0, gait: 0.5 },   // 12-27 使用者：一手遮鼻子嘴巴、一手在胸前左右搧、身體左右搖、腳左右踩
   // 球拍：準備（拍頭在前上方）、上手（拉拍→擊球→收拍）、側身抽球
   rkReady: { sh: [[-1.2, 0.6], [-0.8, 0.25]], el: [1.5, 0.9], hip: [0.55, 0.55], kn: [0.95, 0.95], sp: 0.35, tw: 0, arm: 0 },
   rkOverCock: { sh: [[-2.6, 0.75], [-2.7, 0.1]], el: [2.1, 0.2], hip: [0.2, 0.4], kn: [0.3, 0.6], sp: -0.25, tw: 0.5, arm: 0 },
@@ -13429,15 +13430,15 @@ function avGroundPts(av) {
 }
 const avTree = (av) => (av.g.treeLite ? av.g.treeLite() : av.g.updateMatrixWorld(true));   // 只重算公仔的關節（js/fast-tree.js）
 // 比讚、拍手：手漸漸伸過去、做完漸漸放下（av._ges＝{ k, t 做了幾秒, w 0～1 }，js/avatar-real.js gesOnHand 用）
-function gesStep(av, P) {
+function gesStep(av, P, sp = 0) {
   const now = performance.now(), G = av._ges; if (!P.ges && !G) return;
   const w0 = G && (!P.ges || G.k === P.ges) ? G.w : 0, dt = G ? Math.min(0.1, (now - G.at) / 1000) : 0.016;
-  if (P.ges) av._ges = { k: P.ges, t: P.gt || 0, w: Math.min(1, w0 + dt / 0.13), at: now };
+  if (P.ges) av._ges = { k: P.ges, t: P.gt || 0, w: Math.min(1, w0 + dt / 0.13), at: now, mv: clamp(sp / 0.8, 0, 1) };   // mv＝正在走：腳不要自己踩
   else { G.w -= dt / 0.2; G.t += dt; G.at = now; if (G.w <= 0) av._ges = null; }
 }
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
-  gesStep(av, P);
+  gesStep(av, P, sp);
   P = spkPose(av, P, air); if (P.bow && !av._fpv) P = avBow(P); P = blkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   av._lowK = air ? 0 : P.low || 0;   // 蹲著舉球：真人模型不要為了搆球把人往上抬（js/avatar-real.js）
@@ -13746,7 +13747,7 @@ function avPoseOf(code, t = 0.5, ready = false) {
     case 15: return AVP.hi5Hit;
     case 17: return AVP.hi5Two;
     case 16: return emoPose('taunt', t * 0.45);
-    case 31: return emoPose('thumb', t * 0.45); case 32: return emoPose('clap', t * 0.45);
+    case 31: return emoPose('thumb', t * 0.45); case 32: return emoPose('clap', t * 0.45); case 33: return emoPose('wall', t * 0.45);
     default: return ready ? AVP.ready : AVP.idle;
   }
 }
@@ -14144,9 +14145,9 @@ function emoDo(k) {
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (emoKeyBlocked(me, k)) { toast('發球後到死球前不能用'); return; }   /* 12-23 使用者：所有動作球拋出去就停 */
-  if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
+  if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + GES_SEC.taunt * 1000 }; toast('嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
   if (k === 'bonk') { bonkDo(); return; }   // 12-16 巴隊友頭（07-z-bonk.js）
-  if (k !== 'hi5' && EMOTES[k]) { if (emoLive() && emoHot(me)) return; walk.emote = { k: k === 'thumb' || k === 'clap' ? k : 'up', hi5: 0, t0: now, until: now + 1100, live: emoLive() }; toast(EMOTES[k].name, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
+  if (k !== 'hi5' && EMOTES[k]) { if (emoLive() && emoHot(me)) return; walk.emote = { k: GES_SEC[k] ? k : 'up', hi5: 0, t0: now, until: now + (GES_SEC[k] || 1.1) * 1000, live: emoLive() }; toast(EMOTES[k].name, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
   if (walk.hold) { toast('手上有球，先發球或放下球才能擊掌', 1400); return; }
   // 旁邊（3.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
   const mp = emoPos(me); let sid = me;
@@ -14387,11 +14388,11 @@ function emoOnNet(d, from) {
   if (d.e === 'taunt') { emoBubble(d.id, 'taunt'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們`, 1400); }
   else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, d.k);   // WEB-010
 }
+const GES_SEC = { thumb: 1.1, clap: 1.1, wall: 1.7, taunt: 2 };   // 有自己手勢的表情做幾秒（手在 js/avatar-real.js gesOnHand；大廳 js/lobby-court.js 也用這份）
 function emoPose(k, t) {
   if (k === 'slap') return AVP.hi5Hit;
   if (k === 'gather') return AVP.hi5Two;
-  if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
-  if (k === 'thumb' || k === 'clap') return { ...AVP[k], ges: k, gt: t };
+  if (GES_SEC[k]) return { ...AVP[k], ges: k, gt: t };
   return AVP.hi5Up;
 }
 // 蹲著舉球（12-25 使用者「第三人稱看是沒有蹲下舉球的」）：蹲多低 0～1 跟著姿勢一起送（舉球時借用接球角度的 rt 欄位，伺服器不用改）、錄進重播第 10 欄
@@ -14399,7 +14400,7 @@ const SET_CODE = new Set([2, 20, 22, 23]);
 function setLowK() { return walk.air || walk.dive || walk.down > 0 ? 0 : clamp((walk.low || 0) / 0.45, 0, 1); }
 function avSetLow(P, k, push) { k = clamp(k || 0, 0, 1) * (push ? 0.75 : 1); const C = AVP.crouch; return k < 0.02 ? P : { ...avMix(P, { ...P, hip: C.hip, kn: C.kn, hab: C.hab, sp: P.sp + 0.25, gait: C.gait }, k), low: k }; }   /* 腿蹲低、背稍微前傾，手照舊；推出去時腿往上送 */
 const avSetPose = (code, t, low) => { const P = avPoseOf(code, t); return P && low > 0 && SET_CODE.has(code) ? avSetLow(P, low, P === AVP.setPush || P === AVP.setBack) : P; };
-function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17, thumb: 31, clap: 32 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? (walk.air.plain ? 30 : 5) : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air && !vbAirSet()) return walk.air.swung && !walk.charge ? 4 : walk.air.plain ? (walk.charge ? 30 : 29) : 5; /* 空中舉球（跳舉）：照舉球的手送 */ if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
+function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17, thumb: 31, clap: 32, wall: 33 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? (walk.air.plain ? 30 : 5) : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air && !vbAirSet()) return walk.air.swung && !walk.charge ? 4 : walk.air.plain ? (walk.charge ? 30 : 29) : 5; /* 空中舉球（跳舉）：照舉球的手送 */ if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
 // WEB-018 network correction only.
 function netSmoothBall(b, dt, courts) {
   const p = b.m.position, before = p.clone();

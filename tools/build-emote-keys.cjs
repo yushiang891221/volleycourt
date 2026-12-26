@@ -13,8 +13,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 ${cut('const AVP = {', '\n// 會碰到球的姿勢')}
 ${fn('avMix')}
 ${cut('const langziArmsDown', '\nfunction emoKeyPosition')}
+${cut('const GES_SEC = ', ';')};
 ${fn('emoPose')}
-export { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose };
+export { AVP, EMO_KEYS, GES_SEC, avMix, emoKeyDuration, emoKeySample, emoPose };
 `;
 const file = path.join(root, 'js/emote-keys.js');
 if (process.argv.includes('--check')) {

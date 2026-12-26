@@ -2457,6 +2457,7 @@ function hi5OnHand(av, R, ds) {
 }
 // 12-26 使用者「拍手 比讚的動作都不對」：av._ges＝07-net.js gesStep。方向都照胸口現在朝哪邊；手放在從背後也看得到的地方（不要整隻被身體擋住）。只動畫面
 //   比讚：慣用手握拳、大拇指朝上，往前上方推出去、停住；拍手：兩手在胸口前，張到比身體寬再合起來，掌心真的碰到
+export const CALL = { go: 0.72, hang: 1.0 };   // 掛電話：第幾秒手從耳朵伸出去、第幾秒往下掛（全部 1.7 秒，07-net.js emoDo）
 export const GES = { beat: 0.26, first: 0.2 };   // 拍手：第一下在第幾秒、每幾秒一下
 export const clapGap = (t) => { const c = Math.abs(Math.sin(Math.PI * (t - GES.first) / GES.beat)); return t < GES.first - GES.beat / 2 ? 1 : Math.max(0, (c - 0.28) / 0.72); };   // 0＝合起來（停約 0.05 秒，看得到碰在一起）、1＝張開
 function gesOnHand(av, R, ds) {
@@ -2477,6 +2478,33 @@ function gesOnHand(av, R, ds) {
     fing(x, 'fist', /^(index|middle|ring|pinky)/); fing(x, 'hi5', /^thumb/); B['hand_' + x].updateMatrixWorld(true);
     { const b = B['thumb_01_' + x], q = b.quaternion.clone(); aimBone(B, 'thumb_01_' + x, 'thumb_02_' + x, cu.clone().addScaledVector(cf, -0.08)); b.quaternion.slerpQuaternions(q, b.quaternion.clone(), w); b.updateMatrixWorld(true); }
     return;
+  }
+  if (G.k === 'taunt') {   // 嘲諷（12-27 使用者）：一手遮住鼻子嘴巴、另一手在胸前左右搧（好臭），身體左右搖、腳左右踩；正在走的時候只動上半身
+    const x = av.left ? 'l' : 'r', y = av.left ? 'r' : 'l', t = G.t, sw = Math.sin(2 * Math.PI * t / 0.9) * w * (av._fpv ? 0 : 1), st = sw * (1 - (G.mv || 0)), F = chestAxes(B, 'l');
+    const L = F.ci.clone().setY(0).normalize(), lift = Math.max(0, Math.abs(st) - 0.15) / 0.85;
+    plantMove(R, L.clone().multiplyScalar(0.085 * st * ds).add(V(0, -0.07 * w * (1 - 0.6 * (G.mv || 0)) * ds, 0)), st > 0 ? 'r' : 'l', L.clone().multiplyScalar((st > 0 ? 1 : -1) * 0.02 * lift * ds), 0.06 * lift * ds);
+    for (const n of ['spine_01', 'spine_02', 'spine_03']) rotWorld(B[n], F.cf, (n === 'spine_01' ? -0.04 : -0.1) * sw);
+    if (!av._fpv) { const fx = V(0, 0, 0).crossVectors(F.cu, F.cf).normalize(); for (const [n, a] of [['spine_02', 0.12], ['spine_03', 0.24], ['neck_01', 0.02], ['head', -0.24]]) rotWorld(B[n], fx, a * w); }   // 微微蹲、一點點駝背，頭抬著看前面
+    rotWorld(B.neck_01, F.cf, 0.1 * sw); R.root.updateMatrixWorld(true);
+    const { cu, ci, cf } = chestAxes(B, x), H = wpos(B.head), S = wpos(B['upperarm_' + x]), So = wpos(B['upperarm_' + y]), C = S.clone().add(So).multiplyScalar(0.5), q = Math.sin(2 * Math.PI * t * 2.8), q1 = Math.sin(2 * Math.PI * t * 2.8 - 0.7);   // 手掌比手腕晚一點點（搧的感覺）
+    arm(x, C.clone().addScaledVector(ci, (0.07 + 0.09 * q) * ds).addScaledVector(cf, 0.31 * ds).addScaledVector(cu, (av._fpv ? 0.02 : -0.12) * ds), S.clone().addScaledVector(ci, 0.35).addScaledVector(cu, -0.6), cu.clone().multiplyScalar(0.8).addScaledVector(cf, 0.35).addScaledVector(ci, 0.55 * q1), ci.clone().negate());
+    fing(x, 'spike'); B['hand_' + x].updateMatrixWorld(true);
+    const f = ci.clone().multiplyScalar(0.92).addScaledVector(cu, 0.34).normalize(), M = H.clone().addScaledVector(cf.clone().setY(0).normalize(), 0.135 * ds).add(V(0, (av._fpv ? -0.12 : -0.068) * ds, 0));   // M＝鼻子嘴巴前面
+    arm(y, M.addScaledVector(f, -0.09 * ds), So.clone().addScaledVector(ci, -0.35).addScaledVector(cu, -0.6).addScaledVector(cf, 0.1), f, cf.clone().setY(0).negate()); fing(y, 'hi5'); B['hand_' + y].updateMatrixWorld(true); return;
+  }
+  if (G.k === 'wall') {   // 掛電話（12-27 使用者照片）：一手插腰，另一手比 6 放在耳朵旁邊，再伸出去、手腕往下折把電話掛掉
+    const x = av.left ? 'l' : 'r', y = av.left ? 'r' : 'l', { cu, ci, cf } = chestAxes(B, x), t = G.t, s = (a, b) => { const v = Math.max(0, Math.min(1, (t - a) / (b - a))); return v * v * (3 - 2 * v); };
+    const up = s(0, 0.22), out = s(CALL.go, CALL.go + 0.26), hang = s(CALL.hang, CALL.hang + 0.13), dip = hang - 0.35 * Math.sin(Math.PI * s(CALL.hang + 0.1, CALL.hang + 0.32));
+    rotWorld(B.head, cf, (av._fpv ? 0 : 0.16) * (x === 'r' ? 1 : -1) * up * (1 - out) * w);   // 頭往電話那邊靠一點
+    const S = wpos(B['upperarm_' + x]), H = wpos(B.head), at = (a, b, c, o) => o.clone().addScaledVector(ci, a * ds).addScaledVector(cf, b * ds).addScaledVector(cu, c * ds);
+    const ear = at(av._fpv ? 0.2 : 0.165, 0.11, av._fpv ? -0.24 : -0.12, H), far = at(0.17, 0.42, av._fpv ? 0.1 : 0.03, S), W = at(av._fpv ? 0.25 : 0.12, 0.16, av._fpv ? -0.42 : -0.14, S).lerp(ear, up).lerp(far, out).addScaledVector(cu, -0.08 * dip * ds);
+    const a = 1.05 - 0.97 * out - 1.3 * hang, dir = (q, i = 0) => cf.clone().multiplyScalar(Math.cos(q)).addScaledVector(cu, Math.sin(q)).addScaledVector(ci, i);   // a＝手往上抬幾度（弧度）；掌心一直朝內
+    arm(x, W, at(0.3 + 0.2 * (1 - out), 0.05 * (1 - out), -0.6, S), dir(a), ci.clone().negate());
+    fing(x, 'fist', /^(index|middle|ring)/); fing(x, 'hi5', /^(thumb|pinky)/); B['hand_' + x].updateMatrixWorld(true);
+    for (const [n, q] of [['thumb', 1.1 - 0.15 * out], ['pinky', -0.9 + 0.3 * out]]) { const b = B[n + '_01_' + x], q0 = b.quaternion.clone(); aimBone(B, n + '_01_' + x, n + '_02_' + x, dir(a + q)); b.quaternion.slerpQuaternions(q0, b.quaternion.clone(), w); b.updateMatrixWorld(true); }
+    const co = ci.clone().negate(), P = wpos(B.pelvis), So = wpos(B['upperarm_' + y]);   // 插腰：手掌貼在腰側、手肘往外
+    arm(y, P.clone().addScaledVector(co, 0.2 * ds).addScaledVector(cu, 0.1 * ds).addScaledVector(cf, -0.02 * ds), So.clone().addScaledVector(co, 0.6).addScaledVector(cf, -0.2).addScaledVector(cu, -0.1), cf.clone().multiplyScalar(0.75).addScaledVector(cu, -0.55).addScaledVector(co, -0.15), co.clone().negate());
+    fing(y, 'natural'); B['hand_' + y].updateMatrixWorld(true); return;
   }
   const { cu, ci: L, cf } = chestAxes(B, 'l'), C = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), g = clapGap(G.t), f = cu.clone().multiplyScalar(0.85).addScaledVector(cf, 0.55).normalize();
   const P = C.clone().addScaledVector(cf, 0.3 * ds).addScaledVector(cu, (av._fpv ? 0.13 : 0.05) * ds);   // 兩手碰在一起的地方（第一人稱高一點才看得到）

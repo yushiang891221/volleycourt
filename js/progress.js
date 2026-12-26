@@ -134,7 +134,7 @@ export const EMOTES = {   // 圖示在 js/emote-icons.js
   clap: { name: '拍手' },
   cheer: { name: '歡呼', lv: 5 },
   fire: { name: '火力全開', ach: 'cannon1' },
-  wall: { name: '推牆', ach: 'wall' },
+  wall: { name: '掛電話', ach: 'wall' },   // 12-27 使用者「推牆是什麼？改叫掛電話」；代號不改，已經放進輪盤的人照樣有
   crown: { name: '王者', ach: 'pro1' },
 };
 export const DEFAULT_WHEEL = ['taunt', 'thumb', 'clap', 'hi5'];

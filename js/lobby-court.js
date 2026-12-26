@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { decodeLook } from './avatar-toy.js';
 import { makePlayer, syncReal, realReadyOf, preloadReal, halfHips } from './avatar-real.js';
 import { myLookCode, lobbyKit, wornFromNet } from './appearance.js';
-import { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
+import { AVP, EMO_KEYS, GES_SEC, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
 import { SHOT, SIT_TYPES, coverView } from './lobby-spots.js';
 import { loadBallTextures, makeBallMaterial } from './ball-look.js';
 
@@ -272,10 +272,11 @@ export function lobbyCourt(old) {
     at.yaw = at.yaw == null || st.mate == null || turned ? yaw : at.yaw + (yaw - at.yaw) * move;
     a.g.position.set(at.x, 0, at.z); a.g.rotation.set(0, at.yaw, 0);
     // 這一格要擺的姿勢
+    let ges = null;   // 比讚、拍手、掛電話、嘲諷的手（avatar-real.js gesOnHand）
     const t = act ? (now - act.t0) / 1000 : -1, rest = still.matches ? AVP.idle : idlePose(i, now / 1000);
     if (t >= 0 && EMO_KEYS[act.key]) emoteDrive(a, emoKeySample(act.key, t, act.dir).pose);   // 有關鍵影格的（浪子、狗熊、搖頭晃腦、閃身）照影格播；只播姿勢，人留在站位上
-    else if (t >= 0) emoteDrive(a, avMix(rest, act.key === 'taunt' ? emoPose('taunt', t) : AVP.hi5Up, Math.max(0, Math.min(1, t / 0.15, (act.dur - t) / 0.25))));
-    else emoteDrive(a, rest);
+    else if (t >= 0) { const w = Math.max(0, Math.min(1, t / 0.15, (act.dur - t) / 0.25)); emoteDrive(a, avMix(rest, emoPose(act.key, t), w)); if (GES_SEC[act.key]) ges = { k: act.key, t, w, mv: 0 }; }
+    else emoteDrive(a, rest); a._ges = ges;
     if (type !== 'stand') stancePose(a, type, mate, ms ? Math.sign((ms.z - s.z) * -Math.sin(at.yaw)) || 1 : 0, (type === 'wide') === (s.z > 0) ? 1 : -1);
     a._handW = (a._handW || 0) + ((type !== 'stand' && type !== 'ball' ? 1 : 0) - (a._handW || 0)) * (1 - Math.exp(-dt * 9));
     // 換動作（坐下、站起來、炫技完回到原本的姿勢）平滑接過去；接好之後完全照目標，炫技才不會糊掉
@@ -343,7 +344,7 @@ export function lobbyCourt(old) {
   return Object.assign(api, {
     setSpots(list, poses = []) { spots = list; stances = poses; changed(); },
     setYaw(i, v) { if (!Number.isFinite(v)) return; yaws[i] = v; changed(); },
-    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : key === 'taunt' ? 1.6 : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; lobbyEmoVoice(key, acts[i].t0 - performance.now(), acts[i].dur); },
+    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : GES_SEC[key] ? GES_SEC[key] : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; lobbyEmoVoice(key, acts[i].t0 - performance.now(), acts[i].dur); },
     setParty(members) {   // 新角色模型、頭都載好才換上（換之前先留著上一組，不會閃）
       const seq = ++gen;
       preloadReal().catch(() => {}).then(() => {

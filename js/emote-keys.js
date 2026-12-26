@@ -80,7 +80,8 @@ const AVP = {
   // 12-26 使用者「拍手 比讚的動作都不對」「他們做的都是擊掌的動作」：以前借用 hi5Up（雙手舉高）。手確實的位置、手指在 js/avatar-real.js gesOnHand
   thumb: { sh: [[-1.55, 0.5], [0.02, 0.12]], el: [0.9, 0.25], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: -0.04, tw: 0, arm: 0, gait: 1 },
   clap: { sh: [[-0.95, 0.25], [-0.95, 0.25]], el: [1.5, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: 0.03, tw: 0, arm: 0, gait: 1 },
-  taunt: { sh: [[-1.25, 0.55], [-1.25, 0.55]], el: [1.3, 1.3], hip: [0.1, 0.1], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: -0.22, tw: 0, arm: 0, gait: 0.5 },
+  wall: { sh: [[-1.9, 0.35], [0.35, 0.75]], el: [2.2, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.1, 0.1], sp: -0.04, tw: 0, arm: 0, gait: 1 },   // 掛電話（12-27 使用者，以前叫推牆）
+  taunt: { sh: [[-0.8, 0.2], [-1.6, 0]], el: [1.6, 2.2], hip: [0.12, 0.12], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: 0, tw: 0, arm: 0, gait: 0.5 },   // 12-27 使用者：一手遮鼻子嘴巴、一手在胸前左右搧、身體左右搖、腳左右踩
   // 球拍：準備（拍頭在前上方）、上手（拉拍→擊球→收拍）、側身抽球
   rkReady: { sh: [[-1.2, 0.6], [-0.8, 0.25]], el: [1.5, 0.9], hip: [0.55, 0.55], kn: [0.95, 0.95], sp: 0.35, tw: 0, arm: 0 },
   rkOverCock: { sh: [[-2.6, 0.75], [-2.7, 0.1]], el: [2.1, 0.2], hip: [0.2, 0.4], kn: [0.3, 0.6], sp: -0.25, tw: 0.5, arm: 0 },
@@ -225,11 +226,11 @@ function emoKeySample(key, time, dir = 1) {
   pose = { ...pose, emo: key };   /* 標記炫技：新角色看到就把手推出身體外（js/avatar-real.js armClear） */
   return { pose, move: [dir * (a.move[0] + (b.move[0] - a.move[0]) * ease), a.move[1] + (b.move[1] - a.move[1]) * ease], done: time >= emoKeyDuration(key) };
 }
+const GES_SEC = { thumb: 1.1, clap: 1.1, wall: 1.7, taunt: 2 };
 function emoPose(k, t) {
   if (k === 'slap') return AVP.hi5Hit;
   if (k === 'gather') return AVP.hi5Two;
-  if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
-  if (k === 'thumb' || k === 'clap') return { ...AVP[k], ges: k, gt: t };
+  if (GES_SEC[k]) return { ...AVP[k], ges: k, gt: t };
   return AVP.hi5Up;
 }
-export { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose };
+export { AVP, EMO_KEYS, GES_SEC, avMix, emoKeyDuration, emoKeySample, emoPose };
