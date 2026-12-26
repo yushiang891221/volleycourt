@@ -2025,6 +2025,7 @@ import { preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRea
 import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
+import { setShade } from './js/look-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
 import { uiIcon } from './js/ui-icons.js';   // 其他線條圖示（遊戲裡不准用 emoji）
@@ -4881,7 +4882,7 @@ function arenaTick(dt) {
 function arenaLight() {
   scene.background = new THREE.Color('#0A1530'); scene.fog = ARENA.fog = new THREE.Fog('#142447', 20, 92);
   hemi.color.set('#B9CCFF'); hemi.groundColor.set('#8C5B45'); hemi.intensity = 0.62;
-  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true;
+  sun.color.set('#FFEAD0'); sun.intensity = 3.0; sun.position.set(...ARENA_SUN); fill.intensity = 0.3; ground.visible = false; ARENA_LK.dirty = true; hallShade(true);   /* 人、球的受光和人形影子一起換（07-z-foot-shadow.js） */
   BALL_OPEN.on = true; BALL_OPEN.sand = false;
 }
 function arenaAfterBuild() {
@@ -6187,7 +6188,7 @@ function mapLight(on) {
     BALL_OPEN.on = BALL_OPEN.sand = true;
     sun.color.set('#FFD9AE'); sun.intensity = 3.0;   // 下午偏晚：白光帶一點點暖（夕陽那版太黃） sun.position.copy(MAP_SUN).multiplyScalar(70);
     fill.intensity = 0.3; ground.visible = false;
-  } else if (MAPX.save) {
+  } else if (MAPX.save) { hallShade(false);   /* 人、球的新受光先只有體育館用 */
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
     sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = false;
@@ -15464,6 +15465,44 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
   F.q.setFromAxisAngle(F.up, Math.atan2(dx, dz)); F.m4.compose(F.c.set(x, 0.0155, z), F.q, F.s.set((r + e) * 2, 1, (L + r + e) * 2));
   F.mesh.setMatrixAt(F.n, F.m4); F.p.setXYZW(F.n, L, r, e, k); F.n++;
 }
+// 2026-12-26 使用者「就是不夠精緻不夠好看」、站在地上像貼上去的 → 身體下面那塊圓圓的暗影，換成照燈光方向投下來的人形（頭、身體、手、腳各一段，離地越高越糊）。
+//   一個人一塊，全部的人還是只多畫 1 次；重疊的地方取最深的，不會越疊越黑。燈再斜，影子也不會拉太長（看得清楚地板）。球的影子不變，照樣在球的正下方（要靠它判斷落點）
+// 2026-12-26 使用者「照新的做」（體育館）：人和球的新受光＋人形影子，一個開關一起切。進體育館 hallShade(true)、離開 hallShade(false)；娛樂模式關燈時自動收掉（那時候球自己發光）
+//   沒開的時候（其他場地、大廳、練球室）跟以前一模一樣。第一人稱的手有自己的受光，不受影響
+const HALL_SH = { on: false, dark: false };
+function hallShade(on) { HALL_SH.on = !!on; hallShadeSet(); }
+function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark; setShade(k); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); }   /* 影子先做好，開局預先編譯才編得到 */
+const BODY_SH = { on: false, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
+  B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
+function bodyShMesh() {
+  const F = BODY_SH, geo = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = F.B.length, f = (v) => v.toFixed(3); q.rotateX(-Math.PI / 2); geo.index = q.index; geo.setAttribute('position', q.attributes.position);
+  F.buf = new THREE.InstancedInterleavedBuffer(new Float32Array(F.N * (6 + n * 4)), 6 + n * 4).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('aR', new THREE.InterleavedBufferAttribute(F.buf, 4, 0)); geo.setAttribute('aK', new THREE.InterleavedBufferAttribute(F.buf, 2, 4)); for (let i = 0; i < n; i++) geo.setAttribute('c' + i, new THREE.InterleavedBufferAttribute(F.buf, 4, 6 + i * 4));
+  const ids = F.B.map((_, i) => i), mat = new THREE.ShaderMaterial({
+    vertexShader: `attribute vec4 aR; attribute vec2 aK; varying vec2 vM, vK; ${ids.map((i) => `attribute vec4 c${i}; varying vec4 v${i};`).join(' ')}
+void main(){ vM = position.xz * aR.zw; vK = aK; ${ids.map((i) => `v${i} = c${i};`).join(' ')} gl_Position = projectionMatrix * modelViewMatrix * vec4(aR.x + vM.x, 0.0145, aR.y + vM.y, 1.0); }`,
+    fragmentShader: `varying vec2 vM, vK; ${ids.map((i) => `varying vec4 v${i};`).join(' ')}
+float cap(vec4 c, float r, float e){ vec2 a = vM - c.xy, b = c.zw - c.xy; float t = clamp(dot(a, b) / max(dot(b, b), 1e-5), 0.0, 1.0); float k = 1.0 - clamp((length(a - b * t) - r) / (e + vK.y) + 0.35, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
+void main(){ float k = 0.0; ${ids.map((i) => `k = max(k, cap(v${i}, ${f(F.R[i])}, ${f(F.E[i])}) * ${f(i < 4 ? 1 : i === 4 ? 0.92 : i === 5 ? 0.8 : 0.72)});`).join(' ')} float a = vK.x * k;
+#ifndef TONE_MAPPING
+ a = 1.0 - pow(1.0 - a, 1.8);   // 電腦先畫到後製的暫存畫面（線性亮度）：同樣的濃度看起來會淡很多，這裡補回來，跟手機一樣深
+#endif
+gl_FragColor = vec4(0.02, 0.013, 0.012, a); }`,
+    transparent: true, depthWrite: false, ...FLOOR_PO });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; m.userData.noInk = m.userData.noPick = true; geo.instanceCount = 0; scene.add(m); return (F.mesh = m);
+}
+function bodyShAdd(B) {
+  const F = BODY_SH; if (F.n >= F.N) return; if (!F.mesh) bodyShMesh();
+  if (!F.n) { const x = sun.position.x - sun.target.position.x, y = Math.max(1, sun.position.y - sun.target.position.y), z = sun.position.z - sun.target.position.z, h = Math.hypot(x, z) / y, k = h > 1e-4 ? Math.min(h, 0.5) / h / y : 0; F.sx = -x * k; F.sz = -z * k; }
+  const C = F.p, V = FOOT_SH.a; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, low = 1e9, i = 0;
+  for (const pair of F.B) for (const b of pair) { const o = B[b]; if (!o) return; V.setFromMatrixPosition(o.matrixWorld); if (b === 'head') V.y += 0.09; const y = Math.max(0, V.y); if (V.y < low) low = V.y; const x = V.x + F.sx * y, z = V.z + F.sz * y; C[i++] = x; C[i++] = z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const lift = Math.max(0, low - 0.11), pad = 0.3 + lift * 0.25, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, A = F.buf.array; let o = F.n * F.buf.stride;
+  A[o++] = cx; A[o++] = cz; A[o++] = x1 - x0 + pad * 2; A[o++] = z1 - z0 + pad * 2; A[o++] = 0.46 * Math.max(0.35, 1 - lift * 0.55); A[o++] = lift * 0.22;
+  for (let j = 0; j < i; j += 2) { A[o++] = C[j] - cx; A[o++] = C[j + 1] - cz; } F.n++;
+}
+function bodyShDone() {
+  const F = BODY_SH; if (!F.mesh) return; F.mesh.position.y = FOOT_SH.mesh ? FOOT_SH.mesh.position.y : 0; F.mesh.geometry.instanceCount = F.n; F.mesh.visible = F.n > 0; if (F.n) F.buf.needsUpdate = true; F.n = 0;
+}
 function footShAdd(av) {
   const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && renderer.shadowMap.enabled && MAPX.kind !== 'paddy' /* 水面不接即時陰影，一律畫 */ || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
   if (av.g.matrixWorld.elements[13] < -5) return;   /* 12-18 使用者「每次開局都會有隱形人的腳步在網子前面走來走去」：開局前在地板下 50 公尺預先準備的球員（vbWarmMatch／vbWarmPeople／vbWarmMe）影子高度寫死在地面，畫在場中間（0,0）＝網子前 → 人在地板下就不畫 */
@@ -15474,13 +15513,13 @@ function footShAdd(av) {
     const dx = C.x - A.x, dz = C.z - A.z, n = Math.hypot(dx, dz) || 1, h = Math.max(0, Math.min(C.y - 0.046, A.y - 0.1));   // h＝鞋底離地多高
     footShPut(A.x + dx * 0.5 + dx / n * 0.02, A.z + dz * 0.5 + dz / n * 0.02, dx, dz, Math.min(n, 0.2) * 0.5 + 0.04, 0.03, 0.055 + h * 0.5, 0.72 * Math.exp(-h * 9));
   }
+  if (BODY_SH.on) { bodyShAdd(B); return; }
   A.setFromMatrixPosition(B.pelvis.matrixWorld); C.setFromMatrixPosition(B.spine_03.matrixWorld);
   const dx = C.x - A.x, dz = C.z - A.z, L = Math.hypot(dx, dz), low = clamp((0.7 - A.y) / 0.45, 0, 1);   // 趴下、倒地：身體離地近，影子變濃
   footShPut(A.x + dx * 0.5, A.z + dz * 0.5, dx, dz, L * 0.5 + low * 0.15, 0.06, 0.5 - low * 0.2, (0.3 + low * 0.3) * clamp(1 - (A.y - 1.15) / 1.1, 0.25, 1));
 }
 function footShDone() {
-  arenaReflDone();
-  const F = FOOT_SH; if (!F.mesh) return;
+  arenaReflDone(); bodyShDone(); const F = FOOT_SH; if (!F.mesh) return;
   F.mesh.position.y = MAPX.kind === 'paddy' ? PADDY_WY : 0;   /* 水田：影子在水面上 */
   F.mesh.count = F.n; F.mesh.visible = F.n > 0; if (F.n) { F.mesh.instanceMatrix.needsUpdate = true; F.p.needsUpdate = true; } F.n = 0;
 }
@@ -17164,7 +17203,7 @@ const funDimPass = { enabled: false, uniforms: { k: { value: 1 } } };   // 12-24
 function funDark(on) {
   if (on) {
     FUN.save = { bg: scene.background, ball: { e: ballMat.emissive.getHex(), map: ballMat.emissiveMap, i: ballMat.emissiveIntensity }, hot: { e: ballHot.emissive.getHex(), map: ballHot.emissiveMap, i: ballHot.emissiveIntensity } };
-    funDimPass.uniforms.k.value = DARK.k; funDimPass.enabled = true; scene.background = new THREE.Color('#000000');
+    HALL_SH.dark = true; hallShadeSet(); funDimPass.uniforms.k.value = DARK.k; funDimPass.enabled = true; scene.background = new THREE.Color('#000000');
     ballMat.emissive.set('#C8FF2E'); ballMat.emissiveMap = BALL_TEX.map; ballMat.emissiveIntensity = DARK.glow; ballMat.needsUpdate = true;
     /* 可以打的時候球換成 ballHot（發亮提示）：也要一起變螢光，不然一進到手邊就變暗、離開又亮＝一直閃（2026-12-07 使用者：球在空中打的過程一直閃）；提示版再亮一點、偏白 */
     ballHot.emissive.set('#E6FF8A'); ballHot.emissiveMap = BALL_TEX.map; ballHot.emissiveIntensity = DARK.glow * 1.35; ballHot.needsUpdate = true;
@@ -17177,7 +17216,7 @@ function funDark(on) {
     funCourtLines(true);
   } else {
     const s = FUN.save; if (!s) return;
-    funDimPass.enabled = false; scene.background = s.bg;
+    HALL_SH.dark = false; hallShadeSet(); funDimPass.enabled = false; scene.background = s.bg;
     ballMat.emissive.setHex(s.ball.e); ballMat.emissiveMap = s.ball.map; ballMat.emissiveIntensity = s.ball.i; ballMat.needsUpdate = true;
     ballHot.emissive.setHex(s.hot.e); ballHot.emissiveMap = s.hot.map; ballHot.emissiveIntensity = s.hot.i; ballHot.needsUpdate = true;
     if (FUN.light) scene.remove(FUN.light);
@@ -20705,7 +20744,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     if (!mePos) return null;
     // 場上真的東西先藏起來（場館、燈光、地圖不動）；做好的人先拿出來，不然整組被當成人藏掉
     scene.remove(tmp);
-    hide(ballsGroup); hide(TP.av && TP.av.g); hide(TP.ball); hide(hands); hide(typeof FOOT_SH !== 'undefined' && FOOT_SH.mesh);
+    hide(ballsGroup); hide(TP.av && TP.av.g); hide(TP.ball); hide(hands); hide(typeof FOOT_SH !== 'undefined' && FOOT_SH.mesh); hide(typeof BODY_SH !== 'undefined' && BODY_SH.mesh);
     for (const a of VM.ai.values()) { hide(a.av && a.av.g); hide(a._toss); }
     for (const p2 of NET.peers.values()) { hide(p2.av && p2.av.g); hide(p2.ball); }
     const isFx = (o) => o.isSprite || o.isLine || o.isPoints || o.renderOrder > 0 || (o.isMesh && o.material && [].concat(o.material).some((m) => m.transparent && (m.depthWrite === false || m.blending !== THREE.NormalBlending)));   // 透明但會寫深度的（記分板螢幕）不算特效，藏了會變一塊黑框
@@ -30206,6 +30245,7 @@ function start(hot) {
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
 if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, RSH, realMerge: setRealLod.merge, get batch() { return BATCH; }, get rp() { return RP; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
+if (window.__gym) Object.assign(window.__gym, { hallShade, HALL_SH, BODY_SH, lookNew: hallShade });   /* 12-26 偵錯：人、球、腳下影子的新舊畫法對照 */
 if (window.__gym) Object.assign(window.__gym, { composer, smaa, lensPass, LENS, gtao, funDimPass, buildingGroup, get phoneView() { return PHONE_VIEW; } });   /* 12-24 偵錯：量顯示晶片每一段花多少 */
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get VB() { return VB; }, get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */

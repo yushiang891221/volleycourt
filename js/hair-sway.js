@@ -4,6 +4,7 @@
 //   每個人每格只算幾個數字，頂點都在顯示卡上動，手機、12 人場也不會變慢。
 // 頭髮座標：VRoid 頭朝 -Z，所以 +Z＝往後、+Y＝上。只動畫面
 import * as THREE from 'three';
+import { SHADE, olMat } from './look-shade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rad = (d) => d * Math.PI / 180;
 // k 彈力、c 跟著頭一起慢下來的阻力、air 空氣阻力（跑步時往後飄）；len 小球離綁點多遠（頭髮座標，公尺）
@@ -38,10 +39,10 @@ function patchHair(m, U) {
 }
 // 外框線要跟著同樣甩：外框材質原本是大家共用的，會動的頭髮各自一份（著色程式還是共用同一個）
 function outline(U, w) {
-  const m = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
+  const m = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, { uOl: { value: w } });
-    sh.vertexShader = 'uniform float uOl;\n' + GLSL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uOl;' + END);
+    Object.assign(sh.uniforms, U, { uOl: { value: w }, uOlK: SHADE.uOlK });
+    sh.vertexShader = 'uniform float uOl, uOlK;\n' + GLSL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uOl * uOlK;' + END);
   };
   m.customProgramCacheKey = () => 'hairOl'; return m;
 }
