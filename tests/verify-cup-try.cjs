@@ -26,7 +26,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
   if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
   await new Promise((r) => web.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${web.address().port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cup-try-'));
   const ch = spawn(exe, ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', ...(GAME ? [] : ['--disable-gpu']), '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--window-size=1440,810', 'about:blank'], { stdio: 'ignore' });
-  if (process.platform === 'win32') try { execFileSync('powershell', ['-NoProfile', '-Command', `$p=Get-Process -Id ${ch.pid};$p.PriorityClass='BelowNormal';$p.ProcessorAffinity=15`], { stdio: 'ignore' }); } catch (_) { /* 降不了優先權就算了 */ }
+  if (process.platform === 'win32') try { execFileSync('powershell', ['-NoProfile', '-Command', `$p=Get-Process -Id ${ch.pid};$p.PriorityClass='BelowNormal';$p.ProcessorAffinity=3`], { stdio: 'ignore' }); } catch (_) { /* 降不了優先權就算了 */ }
   let code = 1;
   try {
     const pf = path.join(dir, 'DevToolsActivePort'); for (const t = Date.now(); !fs.existsSync(pf) || !fs.readFileSync(pf, 'utf8').includes('\n');) { assert(Date.now() - t < 20000, '瀏覽器沒開'); await sl(100); }
@@ -42,8 +42,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     const lobby = async (phone) => {   // 沒登入會被訪客鎖擋住：放一個假的登入紀錄
       await cdp('Emulation.setDeviceMetricsOverride', { width: phone ? 844 : 1440, height: phone ? 390 : 810, deviceScaleFactor: 1, mobile: !!phone }); await cdp('Emulation.setTouchEmulationEnabled', { enabled: !!phone });
       await cdp('Page.navigate', { url: `${base}/index.html?dev&pwa=skip${phone ? '&touchsim' : ''}#lobby` }); await until('大廳的試看鈕', `document.getElementById('cup-try')&&window.VBPartyBridge&&window.VBCup`, 30000);
-      await ev(`window.OUT=[];const s=VBPartyBridge.send;VBPartyBridge.send=(m)=>{OUT.push(m);return s.call(VBPartyBridge,m);};return 1`); await sl(1500); };
-    const clean = async (n) => { assert.deepEqual(await ev(`return OUT.filter(m=>/^c(up|r)/.test(m.k))`), [], n + '：不能送去台北'); assert.equal(await ev(`return (localStorage.getItem('vb.cups')||'').includes('試看')||!!sessionStorage.getItem('vb.cup.run')`), false, n + '：不能存本機'); };
+      await ev(`window.OUT=[];window.NETS=[];const f0=window.fetch;window.fetch=(u,o)=>{NETS.push(String(u?.url||u));return f0.call(window,u,o);};const s=VBPartyBridge.send;VBPartyBridge.send=(m)=>{OUT.push(m);return s.call(VBPartyBridge,m);};return 1`); await sl(1500); };
+    const clean = async (n) => { assert.deepEqual(await ev(`return NETS.filter(u=>/rpc\\/|rest\\/v1/.test(u)&&/cup|coin|credit|notice/i.test(u))`), [], n + '：不能碰資料庫的盃賽、金幣、信譽、公告'); assert.deepEqual(await ev(`return OUT.filter(m=>/^c(up|r)/.test(m.k))`), [], n + '：不能送去台北'); assert.equal(await ev(`return (localStorage.getItem('vb.cups')||'').includes('試看')||!!sessionStorage.getItem('vb.cup.run')`), false, n + '：不能存本機'); };
     for (const phone of [false, true]) {
       const P = phone ? 'phone-' : 'pc-'; await lobby(phone); await shot(P + '0-lobby'); const seen = () => ev(`return document.getElementById('cup-try').getBoundingClientRect().height>0`); await ev(`document.documentElement.classList.add('l2-teaming');return 1`); assert.equal(await seen(), false, '組隊時藏起來'); await ev(`document.documentElement.classList.remove('l2-teaming');return 1`); assert.equal(await seen(), true);
       await tap('#cup-try > button'); await shot(P + '1-four');
@@ -56,7 +56,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       assert.equal(await ev(`return VBCupRoom.state.strokes.length`), 2, '畫得上去'); await ev(`VBCupRoom.pick(1);VBCupRoom.token(3,300,400);VBCupRoom.say('收到');return 1`); await sl(1800);
       assert.deepEqual(await ev(`const s=VBCupRoom.state;return [s.pos[1],s.tokens[3],s.chat.at(-1).t]`), ['a', [300, 400], '收到'], '選位置、拖球員、打字都留得住'); await shot(P + '2-board-draw');
       await tap('#cup-room [data-do=clear]'); await tap('#cup-room [data-do=clear]'); await sl(300); assert.equal(await ev(`return VBCupRoom.state.strokes.length`), 0, '清空'); await clean('戰術板');
-      await ev(`document.getElementById('cup-room').close();return 1`); await sl(300); assert.equal(await ev(`VBPartyBridge.send({k:'cr',e:'x'});return OUT.at(-1).k`), 'cr', '關掉就接回真的連線'); assert.equal(await ev(`return document.getElementById('cup-try').hidden`), false, '關掉再出現'); await ev(`OUT.length=0;return 1`);
+      await ev(`document.getElementById('cup-room').close();return 1`); await sl(300); assert.equal(await ev(`VBPartyBridge.send({k:'cr',e:'x'});return OUT.at(-1).k`), 'cr', '關掉就接回真的連線'); assert.equal(await ev(`return document.getElementById('cup-try').hidden`), false, '關掉再出現'); await ev(`OUT.length=NETS.length=0;return 1`);
       // 選場次：真的觀眾席，列出 3 場
       await tap('[data-try=pick]'); await until('選場次', `document.querySelectorAll('#cup-panel [data-go-watch]').length===3`); await shot(P + '3-pick'); assert.match(await text('#cup-panel'), /觀眾席.*比賽進行中.*海風|觀眾席.*比賽進行中.*山頂/); await clean('選場次');
       await ev(`document.getElementById('cup-panel').close();return 1`); await sl(300);
