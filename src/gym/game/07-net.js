@@ -1435,7 +1435,8 @@ function avDrive(av, P, k, sp = 0, air = false) {
   //   接球這一類（姿勢是墊球、或剛離開墊球 0.7 秒內）手臂和腿改成先加速再減速（臨界阻尼，約 0.25 秒到位、速度最快約每秒 400 度）；自己、電腦、別人、重播都走這裡
   if (P.touch === 'bump') av._bmT = now;
   const soft = av._bmT && now - av._bmT < 700 && (!P.touch || P.touch === 'bump') && !air && !F, SV = soft ? (av._sv || (av._sv = new Float32Array(16))) : null; if (!soft) av._sv = null;
-  const S = (x, y, j) => { const w = 17, h = Math.min(dt, 0.05), a = w * w * (y - x) - 2 * w * SV[j]; SV[j] += a * h; return x + SV[j] * h; };
+  const S = (x, y, j) => { const w = av._quick && P.touch === 'bump' ? (j % 5 > 2 || j === 10 ? 27 : 21) : 17 /* 12-26 自己第三人稱按接球：腿和身體 27、手 21（一樣先加速再減速），約 0.15 秒蹲到 */, T = Math.min(dt, 0.05), n = Math.ceil(w * T / 0.35), h = T / n;   /* 分小步算：張數低（30 張）時一大步算會越甩越大，人整個掉到地上 */
+    for (let i = 0; i < n; i++) { SV[j] += (w * w * (y - x) - 2 * w * SV[j]) * h; x += SV[j] * h; } return x; };
   if (soft) for (let i = 0; i < 2; i++) { B.sh[i][0] = S(B.sh[i][0], P.sh[i][0], i * 5); B.sh[i][1] = S(B.sh[i][1], P.sh[i][1], i * 5 + 1); B.el[i] = S(B.el[i], P.el[i], i * 5 + 2); B.hip[i] = S(B.hip[i], P.hip[i], i * 5 + 3); B.kn[i] = S(B.kn[i], P.kn[i], i * 5 + 4); }
   for (let i = 0; i < 2; i++) { if (!soft) { B.sh[i][0] = L(B.sh[i][0], P.sh[i][0]); B.sh[i][1] = L(B.sh[i][1], P.sh[i][1]); B.el[i] = L(B.el[i], P.el[i]); B.hip[i] = Lg(B.hip[i], P.hip[i]); B.kn[i] = Lg(B.kn[i], P.kn[i]); } B.hab[i] = L(B.hab[i], (P.hab || [0, 0])[i]); B.shy[i] = L(B.shy[i], (P.shy || [0, 0])[i]); B.shr[i] = L(B.shr[i], (P.shr || [0, 0])[i]); }
   B.sp = soft ? S(B.sp, P.sp, 10) : L(B.sp, P.sp); B.tw = soft ? S(B.tw, P.tw || 0, 11) : L(B.tw, P.tw || 0); B.arm = L(B.arm, P.arm ?? 1); B.gait = L(B.gait, P.gait ?? 1);
