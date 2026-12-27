@@ -77,12 +77,18 @@
     const was = holds.size; if (on) holds.add(name); else holds.delete(name);
     if (!was && holds.size) layer?.video?.pause(); else if (was && !holds.size && ready) play(layer);
   }
+  // 12-27 使用者「先改這個」：手機離開大廳（進球館）時把影片真的放掉，不只暫停——iPhone 進球館頭幾秒常整頁關掉，可能是大廳的記憶體還沒還。底下的靜止圖留著；按上一頁回來再載同一段
+  function free() {
+    if (coming) { drop(coming); coming = null; at = (at + order.length - 1) % order.length; }
+    if (layer) { clearTimeout(layer.t); layer.back = !!layer.video; layer.video = null; }   // 先清掉：放掉時跳的錯不算「這台播不了」
+    for (const v of root.querySelectorAll('video')) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
+  }
   window.VBLobbyBg = { hold, get clip() { return layer?.clip[0]; } };
 
   function mount() {
     document.body.prepend(root); show(make(order[0]));
     document.addEventListener('visibilitychange', () => hold('hidden', document.hidden)); hold('hidden', document.hidden);
-    addEventListener('pagehide', () => hold('leave', true)); addEventListener('pageshow', () => hold('leave', false));
+    addEventListener('pagehide', () => { hold('leave', true); if (phone) free(); }); addEventListener('pageshow', () => { if (layer.back) { layer.back = false; load(layer); } hold('leave', false); });
     // 手機：面板打開就停住（手機一邊模糊一邊播影片會很燙）
     if (phone) new MutationObserver(() => hold('panel', !!document.querySelector('dialog[open]:not(#intro)'))).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
     // 程式都到了就抓影片，不等圖片（12-24 使用者「影片好像沒有一進去就開始播欸都等很久」）。第一次來還沒有存檔程式（sw.js）：等整頁好、它接手後再抓，才會存起來、不用再下載一次

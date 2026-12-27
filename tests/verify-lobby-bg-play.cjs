@@ -71,7 +71,15 @@ const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkil
     await visit('假裝 iPhone'); const s1 = await ev(`(() => { const v = document.querySelector('#lb-bg video'); window.__old = v; v.dispatchEvent(new Event('error')); return v.currentSrc; })()`); let s2 = '';
     for (let i = 0; i < 150 && !s2; i++) { await sl(100); s2 = await ev(`(() => { const v = document.querySelector('#lb-bg video'); return v && v !== __old && v.currentTime > 0 ? v.currentSrc : ''; })()`); }
     assert.equal(s2, s1, 'iPhone 重試沒有播同一部');
-    console.log('PASS 背景影片一邊下載一邊播、只下載一次');
+    // 4. 手機離開大廳（進球館）：影片要真的放掉、不只暫停；底圖留著；按上一頁回來同一段接著播、不用再下載
+    await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await visit('手機'); assert(await ev(`matchMedia('(pointer: coarse)').matches`), '沒有變成手機模式'); assert(await saved(), '手機的影片沒有存起來');
+    const c1 = await ev('VBLobbyBg.clip'), left = await ev(`(() => { const v = document.querySelector('#lb-bg video'); window.__old = v; dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); return [document.querySelectorAll('#lb-bg video').length, v.paused, v.getAttribute('src'), !!document.querySelector('#lb-bg .lb-l').style.backgroundImage]; })()`);
+    assert.deepEqual(left, [0, true, null, true], '離開大廳沒有把影片放掉'); await sl(1500); assert.deepEqual(await ev(`[document.querySelectorAll('#lb-bg video').length, __old.networkState, __old.readyState]`), [0, 0, 0], '離開後又自己載影片，或影片沒有清空');
+    vids = []; await ev(`dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`); let on = false;
+    for (let i = 0; i < 100 && !on; i++) { await sl(100); on = await ev(`(() => { const v = document.querySelector('#lb-bg video'); return !!v && v !== __old && v.currentTime > 0; })()`); }
+    assert(on, '按上一頁回來影片沒有接著播'); assert.equal(await ev('VBLobbyBg.clip'), c1, '回來換成別段'); assert.equal(vids.length, 0, '回來又下載一次');
+    console.log('PASS 背景影片一邊下載一邊播、只下載一次；手機離開大廳會放掉');
   } catch (e) { bad = e; } finally { try { ws?.close(); } catch {} kill(br); server.closeAllConnections(); server.close(); await sl(400); try { fs.rmSync(prof, { recursive: true, force: true }); } catch {} }
   if (bad) { console.error('FAIL', bad.message); process.exit(1); }
 })();
