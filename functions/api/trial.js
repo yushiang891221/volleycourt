@@ -16,11 +16,12 @@ export async function onRequest({ request, env }) {
   const site = siteOf(request.headers.get('origin')); if (!site) return done(403);
   const raw = await request.text(); if (raw.length > 200) return done(413);
   let b; try { b = JSON.parse(raw); } catch { return done(400); }
-  if (!b || !STEPS.has(b.s) || !DEVS.has(b.d)) return done(400);
+  const steps = [...new Set([].concat(b?.s))];   // 12-28 一包可以有好幾步（省後台次數），一次最多 8 步
+  if (!b || !steps.length || steps.length > 8 || !steps.every((s) => STEPS.has(s)) || !DEVS.has(b.d)) return done(400);
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/trial_step`, { method: 'POST', signal: AbortSignal.timeout(6000),
+    const r = await Promise.all(steps.map((s) => fetch(`${SUPABASE_URL}/rest/v1/rpc/trial_step`, { method: 'POST', signal: AbortSignal.timeout(6000),
       headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_step: b.s, p_dev: b.d, p_env: site }) });
-    return done(r.ok ? 204 : 502);
+      body: JSON.stringify({ p_step: s, p_dev: b.d, p_env: site }) })));
+    return done(r.every((x) => x.ok) ? 204 : 502);
   } catch { return done(502); }
 }

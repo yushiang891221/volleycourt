@@ -468,7 +468,7 @@ async function rtConfig() {
   if (RT_CFG !== undefined) return RT_CFG;
   const devCf = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL && new URLSearchParams(location.search).get('cf');   /* 本機開發：&cf=ws://localhost:8787 直接連本機房間伺服器 */
   if (devCf && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(devCf)) return (RT_CFG = { cf: devCf, prefer: 'cf' });
-  try { const r = await fetch('api/rt-config');   /* 12-07 省 Cloudflare 函式次數：讓瀏覽器照 max-age=300 存 5 分鐘 */ RT_CFG = r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : { cf: null }; } catch (e) { RT_CFG = { cf: null }; }
+  RT_CFG = { ...await rtSettings() };   // 12-28 js/servers.js：這台裝置記 6 小時、問不到就用記住的或寫好的台北（網站後台一天 10 萬次用完也進得了房間）
   /* 選伺服器：網址的 server（球隊戰）＞這台電腦選過的＞清單第一台 */
   if (Array.isArray(RT_CFG.servers) && RT_CFG.servers.length) { const s = pickServer(RT_CFG.servers); if (s && s.url) RT_CFG = { ...RT_CFG, cf: s.url, server: s }; }
   return RT_CFG;
@@ -479,7 +479,7 @@ async function rtTransport(room, cid) {
   if (new URLSearchParams(location.search).has('localnet')) return localTransport(room, cid);
   const { cf, prefer } = await rtConfig();
   const tryCf = async () => cfTransport(room, cid, cf);
-  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */ console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
+  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */ console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); rtSettings(true).then(() => { RT_CFG = undefined; });   /* 12-28 網址可能換了：重新問（5 分鐘最多一次），自動再試時用新的 */ } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
   try { const tx = await ablyTransport(room, cid); tx.kind = 'ably'; return tx; }
   catch (e) { if (!cf) throw e; console.info('[即時] Ably 連不上，改用房間伺服器', e && e.message); const tx = await tryCf(); tx.kind = 'cf-backup'; return tx; }
 }
