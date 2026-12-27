@@ -8,7 +8,7 @@
 //   攔網（12-23 使用者「攔網沒有暫停讓人知道要按的時機欸」）：放最後教。對面舉球時自動帶到網前對準攻擊手，他一跳起來就停，按了跳起來把球攔回對面落地
 //   發球（總機加的）：輪到你發球時亮發球鍵，按一下就過網，不算在「都學過」裡；還在教的期間每次都亮（12-23：第二次沒亮，發不過去就丟一分、攔網晚半分鐘才教到）
 var TEACH = null;
-const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', end: 'spike' };
+const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', end: 'spike', setL: 'set', setR: 'set' };
 function teachClock() {
   const P = performance, real = P.now.bind(P); let off = 0, at = null;
   P.now = () => (at != null ? at : real() - off);
@@ -33,7 +33,7 @@ function teachUi(k, hold = false) {
   const card = T.el.querySelector('.tc-card'); card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = '<kbd class="long">滑鼠左鍵</kbd>';
   const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', recv: key('v') + '接球', set: key('sf') + '舉球', spike: mouse + '扣球', block: '對面跳起來，按' + key('b') + '攔網', serve: mouse + '發球', end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球' };
-  const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', set: '按亮的鍵　舉球', spike: '按亮的鍵　扣球', block: '對面跳起來，按亮的鍵　攔網', serve: '按亮的鍵　發球', end: '換你自己打　按住扣球起跳，放開打出去' };
+  const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', set: '按亮的鍵　舉球', spike: '按亮的鍵　扣球', block: '對面跳起來，按亮的鍵　攔網', serve: '按亮的鍵　發球', end: '換你自己打　按住扣球起跳，放開打出去', setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' };
   card.innerHTML = `<b>${(ph ? tp : pc)[k]}</b>`;
 }
 function teachRing(show) {
@@ -58,6 +58,7 @@ function teachTick(dt) {
   const T = TEACH; if (!T) return false;
   if (!T.on) {
     if (!T.skip && !T.served && VM.phase === 'serve' && !RP.on && vmServer() === vmMe()) { T.endAt = 0; teachServe(dt); return false; }   // 四個動作先教完、還沒輪過發球：第一次發球還是亮一次
+    teachSet();
     if (T.endAt && (performance.now() > T.endAt || VM.phase === 'over')) { T.endAt = 0; teachUi(''); }
     return false;
   }
@@ -70,6 +71,15 @@ function teachTick(dt) {
   STA.v = Math.max(STA.v, 0.9);
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
+}
+// 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候舉球按一下就好，放手以後才是真的操作（手機新版按「舉」先面向 4 號位）
+//   → 放手後前三次隊友傳給你舉時，看隊友在哪一邊講怎麼舉；球舉出去就收
+function teachSet() {
+  const T = TEACH, tc = VM.touch, mine = T.learned && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof pfCam === 'function' && pfCam();
+  if (!mine) { if (T.setOn) { T.setOn = false; if (T.prompt === 'setL' || T.prompt === 'setR') { T.endAt = 0; teachUi(''); } } return; }
+  if (T.setOn || (T.setN || 0) >= 3) return;
+  const a = vmPos(tc.last), me = vmPos(vmMe()); if (!a || !me) return;
+  T.setOn = true; T.setN = (T.setN || 0) + 1; T.endAt = performance.now() + 5000; teachUi((a.z - me.z) * vmSide(0) >= 0 ? 'setL' : 'setR');
 }
 function teachServe(dt) {
   const T = TEACH, now = performance.now(); T.plan = null;

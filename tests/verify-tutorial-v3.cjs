@@ -83,3 +83,12 @@ console.log('PASS tutorial v3: start position, stamina stage, landing-gated targ
  assert(b.v.y>8);assert(b.m.position.y+b.v.y*b.v.y/19.6>3.5,'rescue has height for the next player');f.api.stop();
 }
 console.log('PASS heavy standing reception misses the target; dive has no target and rises above 3.5m');
+{ // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」先面向 4 號位 → 舉球三步教 4 直接舉、3 往右拖、2 用背舉；舊版、電腦照舊的說法
+ const {create}=require('../js/tutorial.js'),old=globalThis.document;let touch=true,neu=true;
+ globalThis.document={body:{classList:{contains:()=>touch}}};
+ const run=()=>{let now=0;const t=create({storage:null,now:()=>now,settings:()=>null,coach:{step:()=>null,start:()=>true,pv:{set4:()=>neu}}}),r=[];t.start('set');for(let i=0;i<3;i++){r.push(t.view().instruction);t.skip();now+=900;t.frame({});}return r;};
+ const a=run();assert.match(a[0],/面向 4 號位/);assert.match(a[1],/往右拖一點 舉給 3 號位/);assert.match(a[2],/點「背舉」 舉給 2 號位/);
+ neu=false;for(const x of run())assert.match(x,/力道到亮色區/);
+ neu=true;touch=false;for(const x of run())assert.doesNotMatch(x,/往右拖一點|另一指點|「舉球」/);
+ globalThis.document=old;console.log('PASS 舉球課：手機新版教先面向 4 號位、右拖、背舉；舊版和電腦照舊');
+}

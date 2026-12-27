@@ -436,3 +436,8 @@ Esc 返回 | Esc to go back | Escで戻る
 最高打點 | Highest contact | 最高打点
 最佳 {} | Best {0} | ベスト {0}
 未設定 | Not set | 未設定
+按住「舉球」面向 4 號位|球到手上放開 | Hold Set to face the left side|Let go when the ball reaches your hands | 「トス」長押しでレフトを向く|ボールが手に来たら離す
+按住「舉球」往右拖一點|舉給 3 號位 | Hold Set and drag a little right|Set to middle | 「トス」長押しで少し右へ|センターにトス
+按住「舉球」，另一指點「背舉」|舉給 2 號位 | Hold Set, tap Back set with another finger|Set to right | 「トス」長押し＋別の指で「バックトス」|ライトにトス
+按住舉球面向左邊 球到手上放開 | Hold Set to face left, let go when the ball arrives | トス長押しで左を向く ボールが来たら離す
+隊友在右邊 按住舉球，再點「背舉」 | Teammate on your right: hold Set, then tap Back set | 味方は右 トス長押し＋「バックトス」

@@ -61,7 +61,10 @@
       atk:{0:kn('shift')+' 助跑|'+kn(' ')+' 起跳',1:'空中按住左鍵|放開＝扣球',2:'蓄力條變金色|放開左鍵',3:'空中按右鍵|吊球'},
       serve:{0:'滾輪＝遠近|落點圈移進藍圈',1:'點一下左鍵原地拋|發亮再按左鍵',2:'按住過一半＝高拋|起跳空中打',3:'按住不到一半＝矮拋|起跳空中打'},
       block:{0:'對面扣球時|按 '+kn('b'),1:'起跳後|左右移滑鼠封線'}})[section?.id]?.[step];
-    const cueOf=()=>{ if(!touch()){const c=section?.id==='set'&&!!routes[step]?'按住 '+kn('sf')+' 瞄準|'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+    // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」一律先面向 4 號位 → 4 直接舉、3 往右拖一點、2 用背舉（實測 2 號位用拖的來不及，背舉 4 球都到）；舊版、電腦照舊
+    const neu=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.set4?.();
+    const SET4=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'];
+    const cueOf=()=>{ if(neu())return ['set',SET4[step]]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'按住 '+kn('sf')+' 瞄準|'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
       return section?.id==='set'&&!!routes[step]?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){
@@ -200,7 +203,7 @@
         block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
-      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+T(routeHow());
+      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()?T(SET4[step]).replace('|',' '):T(routeHow()));
       if (touch() && touchTexts[section.id]?.[step]) return T(touchTexts[section.id][step]) + (goal && ' ' + T(goal.trim()));
       return T(texts[section.id]?.[step] || '') + (goal && ' ' + T(goal.trim()));
     }
@@ -384,7 +387,7 @@
         // 2026-12-02 使用者：中間快攻舉進去了沒算——快攻只看號位（2 號、不是 3 號位高球），球種代號不一定是 wheelQuick
         const hit=w=>w && data.n===w[0];   /* 12-16 只剩前排三個號位：舉到那個號位就算（高球、平球、快攻都算） */   /* 12-09 使用者：舉進圈了但抬頭角度不同（平／高）就不算 → 電腦也只看號位 */
         if(hit(wanted))succeed();
-        else hint='這顆要舉到「'+(wanted?.[2]||'')+'」，請照提示再試一次。';
+        else { hint='這顆要舉到「'+(wanted?.[2]||'')+'」，請照提示再試一次。'; if(neu()){ const [ic,t]=cueOf(); showCue(t,ic); } }   /* 手機看不到這行字：舉錯地方就把大字再秀一次 */
       }
       if (section.id === 'atk') {
         if (name === 'whiff') hint = '等球發亮、掉到身前上方再放開左鍵，太早揮會打不到。';

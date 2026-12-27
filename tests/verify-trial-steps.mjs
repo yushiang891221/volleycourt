@@ -38,6 +38,13 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
   assert.equal(run((f) => { f.teachDone('recv'); f.teachEnd(false); f.hit('me', 'bump'); f.teachOver(); }), 'recv', '沒教完也沒按跳過就打完：不算哪一種');
   const m2 = read('src/gym/game/12-match-2v2.js'); assert.match(m2, /VM\.freeHit\?\.\(id, kind\);/); assert.match(m2, /markTrialDone\(\); teachOver\(\);/);
 }
+{ // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：放手後隊友傳給你舉 → 看隊友在哪一邊講怎麼舉，最多三次；舊版、沒教完、不是你舉的不出現
+  const teach = read('src/gym/game/13-z-trial-teach.js').replace(/\r/g, ''), i = teach.indexOf('function teachSet('), src = teach.slice(i, teach.indexOf('\n}', i) + 2);
+  const make = () => { const E = { T: { learned: true, prompt: '' }, VM: { phase: 'rally', touch: null }, P: { me: { x: 2, z: 0 }, aiT: { x: 5, z: 2 } }, s: 1, pf: true, t: 0 }; E.go = new Function('E', `const TEACH = E.T, VM = E.VM, RP = { on: false }, vmMe = () => 'me', vmPos = (id) => E.P[id], vmSide = () => E.s, pfCam = () => E.pf, performance = { now: () => E.t }, teachUi = (k) => { TEACH.prompt = k; };\n${src}\nreturn teachSet;`)(E); E.pass = (o = {}) => { E.VM.touch = { team: 0, n: 1, last: 'aiT', ...o }; E.go(); const r = E.T.prompt; E.VM.touch = { team: 0, n: 2, last: 'me' }; E.go(); assert.equal(E.T.prompt, '', '舉出去就收'); return r; }; return E; };
+  { const E = make(); assert.equal(E.pass(), 'setL'); E.P.aiT.z = -2; assert.equal(E.pass(), 'setR'); E.s = -1; assert.equal(E.pass(), 'setL', '換邊時左右也對'); assert.equal(E.pass(), '', '最多三次'); }
+  { const E = make(); E.pf = false; assert.equal(E.pass(), '', '舊版不出現'); E.pf = true; assert.equal(E.pass({ last: 'me' }), ''); assert.equal(E.pass({ team: 1 }), ''); assert.equal(E.pass({ serve: true }), ''); E.T.learned = false; assert.equal(E.pass(), ''); }
+  { const E = make(); E.T.prompt = 'end'; E.VM.touch = { team: 1, n: 1, last: 'x' }; E.go(); assert.equal(E.T.prompt, 'end', '別的提示不動'); }
+}
 console.log('PASS 網頁：每台每步一次、沒體驗過的登入不算、測試和爬蟲不送、壞掉不影響遊戲');
 
 // ---- 2. 接口
