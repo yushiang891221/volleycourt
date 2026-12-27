@@ -46,7 +46,7 @@
         const d = gone.get(c.identifier);
         // 按了多久：照手指真的按下、放開的時間。畫面卡的時候「放開」會晚很多才輪到這裡，照現在的時間算會變成按太久
         const held = d ? Math.min(now - d.t, e.timeStamp > d.ts ? e.timeStamp - d.ts : Infinity) : 0;
-        if (!d || held > 1000 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;   // 按太久、滑開了＝不是點
+        if (!d || held > 3000 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;   // 按很久、滑開了＝不是點（12-28 以前 1 秒就不算：畫面卡的時候隨便一點就超過，線上慢機器時好時壞）
         if (d.s) { if (shown(d.s)) { tbAdd('tapE'); fire(d.s); } continue; }
         if (!d.b) { if (!d.other) covered(d.el, c.clientX, c.clientY); continue; }
         if (!live(d.b, c.clientX, c.clientY)) continue;
