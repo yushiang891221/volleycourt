@@ -650,7 +650,11 @@ async function loadTpl(s) {
     for (let i = 0; i < si.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === hb) w += sw.getComponent(i, j); if (w > 0.5) idx.push(i); }
     for (const i of idx) { H.getVertexPosition(i, v); hbox.expandByPoint(v.applyMatrix4(H.matrixWorld)); const y = pos.getY(i), z = pos.getZ(i); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); cx += pos.getX(i); }
     T.headBox = hbox; cx /= idx.length;
-    const c = V(cx, y0 + (y1 - y0) * 0.12, z0 + (z1 - z0) * 0.4); for (const i of idx) pos.setXYZ(i, c.x, c.y, c.z); pos.needsUpdate = true; }
+    const c = V(cx, y0 + (y1 - y0) * 0.12, z0 + (z1 - z0) * 0.4); for (const i of idx) pos.setXYZ(i, c.x, c.y, c.z); pos.needsUpdate = true;
+    // 12-28 省計算：三個點都縮進去的三角形（約 1.1 萬個、身體的一半）看不到，以前每個人每張都還是送去畫，手機簡化也被它們卡住 → 拿掉。脖子開口那一圈留著
+    const gone = new Uint8Array(pos.count); for (const i of idx) gone[i] = 1;
+    const ia = Hg.index.array, keep = []; for (let i = 0; i < ia.length; i += 3) if (!(gone[ia[i]] && gone[ia[i + 1]] && gone[ia[i + 2]])) keep.push(ia[i], ia[i + 1], ia[i + 2]);
+    Hg.setIndex(new THREE.BufferAttribute(new ia.constructor(keep), 1)); }
   if (extra.under && extra.jerseyLong) addLong(T, extra.jerseyLong);
   jerseyPrep(T, parts.jersey); if (parts.jerseyLong) jerseyPrep(T, parts.jerseyLong);
   gearPrep(T);
