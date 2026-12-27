@@ -676,6 +676,8 @@ OK 繃 | Bandage | ばんそうこう
 練習按鍵面板 | Practice key panel | 練習の操作パネル
 陀螺儀靈敏度 | Gyro sensitivity | ジャイロ感度
 陀螺儀 | Gyro | ジャイロ
+這支手機抓不到陀螺儀 | No gyro found on this phone | このスマホではジャイロを検出できません
+瀏覽器關掉了動作感應器，到網站設定裡打開 | Motion sensors are blocked. Turn them on in your browser's site settings | モーションセンサーがブロックされています。ブラウザのサイト設定でオンにしてください
 之前按了「不允許」。把遊戲整個關掉重開，再按「允許」。 | You tapped Don't Allow. Fully close the game, reopen it, then tap Allow. | 「許可しない」が選ばれています。ゲームを完全に閉じて開き直し、「許可」を押してください。
 開啟 | Turn on | オンにする
 iPhone 還沒允許 | Not allowed on iPhone yet | iPhoneでまだ許可されていません
