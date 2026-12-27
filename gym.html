@@ -12461,7 +12461,10 @@ async function rtTransport(room, cid) {
   if (new URLSearchParams(location.search).has('localnet')) return localTransport(room, cid);
   const { cf, prefer } = await rtConfig();
   const tryCf = async () => cfTransport(room, cid, cf);
-  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */ console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); rtSettings(true).then(() => { RT_CFG = undefined; });   /* 12-28 網址可能換了：重新問（5 分鐘最多一次），自動再試時用新的 */ } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
+  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */
+      /* 12-28 記住的網址可能是舊的（換主機）：重新問（5 分鐘最多一次），真的換了就先試新的，再不行才走 Ably */
+      await rtSettings(true); RT_CFG = undefined; const now = (await rtConfig()).cf; if (now && now !== cf) { try { return await cfTransport(room, cid, now); } catch (e2) { NET.cfErr = String(e2 && e2.message || e2).slice(0, 40); } }
+      console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
   try { const tx = await ablyTransport(room, cid); tx.kind = 'ably'; return tx; }
   catch (e) { if (!cf) throw e; console.info('[即時] Ably 連不上，改用房間伺服器', e && e.message); const tx = await tryCf(); tx.kind = 'cf-backup'; return tx; }
 }
