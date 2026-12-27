@@ -2,13 +2,34 @@
 // 選好的存在這台電腦（vb.server）；大廳（js/lobby-client.js）和遊戲房間（src/gym/game/07-net.js）都連這一台。
 // 每台伺服器的 /status 回傳目前人數、房間數；ping＝從這台電腦問 /status 來回要幾毫秒（取幾次裡最快的）。
 export const SERVER_KEY = 'vb.server';
-let listPromise = null;
-export function serverList() {
-  // 12-07 省 Cloudflare 函式次數（免費每天 10 萬次）：不再 no-store，照伺服器給的 max-age=300 讓瀏覽器存 5 分鐘，大廳↔比賽換頁不用每次重叫
-  if (!listPromise) { const p = listPromise = fetch('/api/rt-config', { signal: AbortSignal.timeout(8000) })
-    .then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-    .then((c) => { const s = Array.isArray(c.servers) && c.servers.length ? c.servers : c.cf ? [{ id: 'tw1', name: '台北', region: '台灣', url: c.cf }] : []; if (!s.length && listPromise === p) listPromise = null;   /* 沒讀到（斷線）：下次再問，不要整頁都當成沒有伺服器 */ return s; }); }
-  return listPromise;
+// 12-28 流量：/api/rt-config 吃網站後台一天 10 萬次的免費額度，用完就問不到台北網址，大廳和連線比賽會全部連不上 →
+//   ① 問到的記在這台裝置 6 小時，不用每次開頁都問 ② 問不到（額度用完、斷線、網站壞掉）就用記住的，沒有就用寫在這裡的台北
+//   ③ 連不上時（again）才提早重新問，離上次問要超過 5 分鐘：伺服器搬家也跟得到，台北重開時不會大家一起狂問
+//   只在正式站、測試站這樣做；本機開發照舊（問不到就當沒有伺服器，不會誤連到台北）
+export const RT_HOME = { cf: 'wss://130-94-37-34.sslip.io', prefer: 'cf', servers: [{ id: 'tw1', name: '台北', region: '台灣・LightNode', url: 'wss://130-94-37-34.sslip.io' }] };   // 跟 functions/api/rt-config.js 的預設一樣（tests/verify-rt-config.mjs 會比）
+const RT_SAVE = 'vb.rt', RT_KEEP = 6 * 3600e3, RT_OLD = 7 * 86400e3, RT_AGAIN = 5 * 60e3;
+const rtLive = () => typeof location !== 'undefined' && /(^|\.)playone\.fyi$|(^|\.)volleycourt-static\.pages\.dev$/.test(location.hostname);
+const rtGood = (c) => !!c && Array.isArray(c.servers) && c.servers.length > 0 && c.servers.every((s) => s && typeof s.id === 'string' && /^wss:\/\/[\w.-]+(\/[\w./-]*)?$/.test(s.url || ''));
+function rtSaved() { try { const o = JSON.parse(localStorage.getItem(RT_SAVE) || 'null'), age = Date.now() - o?.at; return age >= 0 && age < RT_OLD && rtGood(o.c) ? { age, c: o.c } : null; } catch { return null; } }
+let rtP = null, rtAt = 0;
+export function rtSettings(again = false) {
+  if (rtP && !(again && Date.now() - rtAt > RT_AGAIN)) return rtP;
+  rtAt = Date.now(); const p = rtP = (async () => {
+    const live = rtLive(), old = live ? rtSaved() : null;
+    if (old && old.age < (again ? RT_AGAIN : RT_KEEP)) return old.c;
+    try {
+      const r = await fetch('/api/rt-config', { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error('config ' + r.status);
+      const c = await r.json(); if (!c || typeof c !== 'object') throw new Error('config');
+      if (live && rtGood(c)) try { localStorage.setItem(RT_SAVE, JSON.stringify({ at: Date.now(), c })); } catch { /* 不能存：這一頁記得就好 */ }
+      return c;
+    } catch { if (live) return old?.c || RT_HOME; if (rtP === p) rtP = null;   /* 本機沒讀到：下次再問 */ return { cf: null }; }
+  })();
+  return p;
+}
+export async function serverList(again = false) {
+  const c = await rtSettings(again);
+  return Array.isArray(c.servers) && c.servers.length ? c.servers : c.cf ? [{ id: 'tw1', name: '台北', region: '台灣', url: c.cf }] : [];
 }
 export function savedServerId() { try { return localStorage.getItem(SERVER_KEY) || ''; } catch { return ''; } }
 export function saveServer(id) { try { localStorage.setItem(SERVER_KEY, id); } catch {} }

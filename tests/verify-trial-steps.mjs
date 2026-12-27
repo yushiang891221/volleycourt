@@ -13,7 +13,7 @@ async function open(ls, { host = 'playone.fyi', ua = 'Mozilla/5.0 (iPhone) Safar
   set('location', { hostname: host }); set('navigator', { userAgent: ua }); set('screen', { width: w, height: h }); set('matchMedia', () => ({ matches: coarse }));
   set('localStorage', store(ls, broken)); set('sessionStorage', store(ss)); set('fetch', async (url, o) => { sent.push([url, JSON.parse(o.body), o]); if (!net) throw Error('斷線'); });
   const m = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src + '\n//' + ++page));
-  return { go: m.trialStep, sent, steps: () => sent.map((x) => x[1].s).join() };
+  return { go: (x) => { const r = m.trialStep(x); m.flushSteps(); return r; }, m, sent, steps: () => sent.map((x) => x[1].s).join() };
 }
 { // 一路玩到登入：每步一次，換頁也不重複
   const ls = {}, a = await open(ls); for (const s of ['open', 'open', 'start', 'taught', 'login', 'real']) a.go(s);
@@ -45,6 +45,15 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
   { const E = make(); E.pf = false; assert.equal(E.pass(), '', '舊版不出現'); E.pf = true; assert.equal(E.pass({ last: 'me' }), ''); assert.equal(E.pass({ team: 1 }), ''); assert.equal(E.pass({ serve: true }), ''); E.T.learned = false; assert.equal(E.pass(), ''); }
   { const E = make(); E.T.prompt = 'end'; E.VM.touch = { team: 1, n: 1, last: 'x' }; E.go(); assert.equal(E.T.prompt, 'end', '別的提示不動'); }
 }
+{ // 12-28 省後台次數：open 馬上送，其他合成一包；當掉來不及送的下次補送；測試站（正式站接口可能還是舊的）照舊一步一包
+  const ls = {}, a = await open(ls), T = globalThis.setTimeout; let t = []; globalThis.setTimeout = (fn, ms) => (t.push([fn, ms]), 1);
+  a.m.trialStep('open'); assert.equal(a.sent.length, 1, 'open 馬上送'); for (const x of ['start', 'move', 'recv']) a.m.trialStep(x);
+  assert.equal(a.sent.length, 1); assert.deepEqual(t.map((x) => x[1]), [20000], '只排一個計時器'); t[0][0](); assert.deepEqual(a.sent[1][1], { s: ['start', 'move', 'recv'], d: 'phone' }); a.m.flushSteps(); assert.equal(a.sent.length, 2, '送過的不再送');
+  a.m.trialStep('set'); a.m.trialStep('spike'); const b = await open(ls); b.m.flushSteps(); assert.deepEqual(b.sent.map((x) => x[1].s), [['set', 'spike']], '當掉的下次補送'); a.m.flushSteps(); assert.equal(a.sent.length, 2, '別頁送過的不重複');
+  const c = await open({}); for (const x of ['start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done']) c.m.trialStep(x); c.m.flushSteps(); assert.deepEqual(c.sent.map((x) => x[1].s.length), [8, 2], '一包最多 8 步'); assert.ok(c.sent.every((x) => x[2].body.length <= 200));
+  const e = await open({}, { host: 'private-test.volleycourt-static.pages.dev' }); e.m.trialStep('start'); e.m.trialStep('move'); e.m.flushSteps(); assert.equal(e.steps(), 'start,move');
+  globalThis.setTimeout = T;
+}
 console.log('PASS 網頁：每台每步一次、沒體驗過的登入不算、測試和爬蟲不送、壞掉不影響遊戲');
 
 // ---- 2. 接口
@@ -54,9 +63,11 @@ const post = async (body, { origin = 'https://playone.fyi', method = 'POST', e =
 assert.equal(await post({ s: 'open', d: 'phone', env: 'test', who: 'abc' }), 204);
 assert.ok(rpc[0][0].endsWith('/rpc/trial_step')); assert.deepEqual(rpc[0][1], { p_step: 'open', p_dev: 'phone', p_env: 'prod' }, '只存三樣，多送的（who、env）和 IP、國家都不存');
 for (const s of ['move', 'recv', 'set', 'spike', 'block', 'free', 'doneT', 'doneS']) assert.equal(await post({ s, d: 'pc' }), 204, s + ' 要收'); rpc.splice(1);
+assert.equal(await post({ s: ['set', 'spike', 'set'], d: 'pad' }), 204); assert.deepEqual(rpc.splice(1).map((x) => x[1].p_step), ['set', 'spike'], '一包好幾步：每步各加一次、重複的只算一次');
 assert.equal(await post({ s: 'open', d: 'pc' }, { origin: 'https://private-test.volleycourt-static.pages.dev' }), 204); assert.equal(rpc[1][1].p_env, 'test');
 rpc = [];
-for (const [want, ...a] of [[405, {}, { method: 'GET' }], [503, {}, { e: {} }], [403, { s: 'open', d: 'pc' }, { origin: '' }], [403, { s: 'open', d: 'pc' }, { origin: 'https://playone.fyi.evil.com' }], [403, { s: 'open', d: 'pc' }, { origin: 'null' }], [400, '壞掉'], [400, 'null'], [400, { s: 'x', d: 'pc' }], [400, { s: 'open', d: 'tv' }], [400, { s: ['open'], d: 'pc' }], [413, { s: 'open', d: 'pc', x: 'a'.repeat(300) }]]) assert.equal(await post(...a), want, JSON.stringify(a).slice(0, 80));
+for (const [want, ...a] of [[405, {}, { method: 'GET' }], [503, {}, { e: {} }], [403, { s: 'open', d: 'pc' }, { origin: '' }], [403, { s: 'open', d: 'pc' }, { origin: 'https://playone.fyi.evil.com' }], [403, { s: 'open', d: 'pc' }, { origin: 'null' }], [400, '壞掉'], [400, 'null'], [400, { s: 'x', d: 'pc' }], [400, { s: 'open', d: 'tv' }], [400, { s: ['亂寫'], d: 'pc' }], [413, { s: 'open', d: 'pc', x: 'a'.repeat(300) }]]) assert.equal(await post(...a), want, JSON.stringify(a).slice(0, 80));
+for (const s of [[], ['open', '亂寫'], [['open']], ['open', 'start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip'], {}]) assert.equal(await post({ s, d: 'pc' }), 400, JSON.stringify(s));
 assert.equal(rpc.length, 0, '不合格的都沒進資料庫'); dbOk = false; assert.equal(await post({ s: 'open', d: 'pc' }), 502);
 console.log('PASS 接口：只收十五步、只收自己網站、只存三樣');
 
