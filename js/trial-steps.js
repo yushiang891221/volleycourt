@@ -7,6 +7,29 @@
 //   不送：本機、爬蟲、測試站的「用訪客身分測試」（可以一直重來）
 const SENT = 'vb.trial.steps', STEPS = ['open', 'start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done', 'doneT', 'doneS', 'login', 'real'];
 let here = [];   // 不能存檔的瀏覽器：至少這一頁不重複送
+//   12-28 省網站後台次數（一天 10 萬次，試玩佔四成）：open 馬上送，其他的先排著，20 秒或離開頁面時合成一包；當掉來不及送的存在 WAIT，下次開頁補送
+const WAIT = 'vb.trial.wait', PACK = 8;   // 測試站送到正式站的接口，那邊可能還是舊版（只收一步）→ 一步一包
+let mem = [], timer = 0;
+const waiting = () => { let w = mem; try { w = [...(localStorage.getItem(WAIT) || '').split(','), ...mem]; } catch { /* 用這一頁記得的 */ } return STEPS.filter((s) => w.includes(s)); };
+export function flushSteps() {
+  try {
+    clearTimeout(timer); timer = 0; const w = waiting(); mem = []; try { localStorage.setItem(WAIT, ''); } catch { /* 不能存 */ }
+    if (!w.length) return;
+    const test = /(^|\.)volleycourt-static\.pages\.dev$/.test(location.hostname), d = !matchMedia('(pointer: coarse)').matches ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
+    for (let i = 0, k = test ? 1 : PACK; i < w.length; i += k) { const p = w.slice(i, i + k);
+      // 測試站自己沒有資料庫金鑰 → 送正式站的接口（那邊看來源記成測試站）
+      fetch((test ? 'https://playone.fyi' : '') + '/api/trial', { method: 'POST', mode: test ? 'no-cors' : 'same-origin', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ s: p.length > 1 ? p : p[0], d }) }).catch(() => {});
+    }
+  } catch { /* 不影響遊戲 */ }
+}
+function queue(step) {
+  try { localStorage.setItem(WAIT, [...waiting(), step].join(',')); } catch { mem.push(step); }
+  if (step === 'open') flushSteps(); else if (!timer) timer = setTimeout(flushSteps, 20000);
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSteps(); }); addEventListener('pagehide', flushSteps);
+  if (waiting().length) timer = setTimeout(flushSteps, 5000);
+}
 
 export function trialStep(step) {
   try {
@@ -22,9 +45,7 @@ export function trialStep(step) {
     if (step === 'real' && !sent.includes('login')) return false;             // 只算體驗完才登入的人
     here.push(step); sent = STEPS.filter((s) => sent.includes(s) || here.includes(s));
     try { localStorage.setItem(SENT, sent.join(',')); } catch { /* 不能存：這一頁記得就好 */ }
-    const d = !matchMedia('(pointer: coarse)').matches ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
-    // 測試站自己沒有資料庫金鑰 → 送正式站的接口（那邊看來源記成測試站）
-    fetch((test ? 'https://playone.fyi' : '') + '/api/trial', { method: 'POST', mode: test ? 'no-cors' : 'same-origin', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ s: step, d }) }).catch(() => {});
+    queue(step);
     return true;
   } catch { return false; }
 }

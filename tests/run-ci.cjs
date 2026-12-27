@@ -111,6 +111,7 @@ const LIST = [
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D
   'verify-play-stats-db',   // 12-23 玩家統計（supabase/075）：每天人數、回頭率、只打一場
   'verify-trial-steps',   // 12-23 訪客試玩走到哪一步（supabase/076、/api/trial、js/trial-steps.js）
+  'verify-rt-config',   // 12-28 網站後台一天 10 萬次用完時，大廳和比賽照樣拿得到台北網址；平常 6 小時才問一次
   'verify-entry-fail-page',   // 12-27 真的開球館：無害錯誤照常進場；主程式載不到、3D 開不起來照樣說失敗、記下原因
   'verify-tap-multi',   // 12-27 手機另一指按著時，右上角、結算的鍵點得到
   'verify-entry-not-ours',   // 12-24 手機瀏覽器自動填入的錯不能當成進場失敗
