@@ -65,12 +65,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 陀螺儀：只在按住「扣」時把手機的轉動加到視角上（平常不動，避免拿著手機晃來晃去畫面亂轉）
   //   rotationRate（每秒幾度）依螢幕方向換成「左右轉」和「上下傾」：橫拿（90／270 度）時手機的長邊是左右
   const gyroLive = () => performance.now() - GYRO.ok < 1000;
+  const gyroWant = () => VBSettings.values.gyroLook !== false;   // 設定有沒有關。12-27 玩家回報「陀螺儀關不了」：以前按住「扣」只看有沒有感應器、沒看設定，關了還是跟著手機轉
   // iPhone 要先問「允許動作感應」才收得到資料：問和記結果都在 js/settings.js 的 VBSettings.gyro（設定裡也能開）。只有自己按「開啟陀螺儀」才問，不再碰一下螢幕就跳出來
   const GP = VBSettings.gyro;
   // 平常也用陀螺儀轉視角的時機：設定有開、在遊戲裡、沒暫停、沒開選單／舉球轉盤／表情選單／重播／排行榜、扣球最後那一下不轉（跟手指拖曳一樣）
   // 12-27 使用者「手機版攔網的時候就要鎖著陀螺儀 跟電腦攔網起跳後就不能轉視角是一樣的概念」：按下攔網到落地，轉手機不動畫面
   const gyroBlk = () => !!((walk.air && walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind === 'block'));
-  const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
+  const gyroFree = () => gyroWant() && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
     && !(walk.spike && walk.spike.t > 0.98) && !document.body.classList.contains('touch-more') && !document.querySelector('dialog[open]');
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
   gbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -145,7 +146,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
-    const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GP.state === 'ask' || (GP.state === 'no' && !GYRO.noHide)) && !gyroLive();
+    const show = on && gyroWant() && !document.body.classList.contains('touch-more') && (GP.state === 'ask' || (GP.state === 'no' && !GYRO.noHide)) && !gyroLive();
     if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GP.state === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '開啟陀螺儀'; if (gbtn.textContent !== uiT(t)) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   };
   addEventListener('pointerdown', () => { GYRO.tap = performance.now(); }, true);
@@ -153,7 +154,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const r = e.rotationRate; if (!r || r.alpha == null || r.beta == null) return;
     const now = performance.now(), dt = clamp((now - (GYRO.t || now)) / 1000, 0, 0.05); GYRO.t = now;
     if (Math.abs(r.beta) + Math.abs(r.gamma) + Math.abs(r.alpha || 0) > 0) GYRO.ok = now;
-    if (gyroBlk()) { GYRO.sy = GYRO.sp = 0; return; }
+    if (gyroBlk() || !gyroWant()) { GYRO.sy = GYRO.sp = 0; return; }   // 關掉＝什麼時候轉手機畫面都不動（平常、扣球、發球、簡單操作），比賽中關掉馬上有效
     const free = !GYRO.on && gyroFree(), oka = okAiming();
     if (!GYRO.on && !free && !oka) { GYRO.sy = GYRO.sp = 0; return; }
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) % 360, a = (ang + 360) % 360;
@@ -255,7 +256,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     spike: {
       down(p) {
         p.hold = !!walk.hold; p.yaw = walk.yaw; p.pitch = walk.pitch; p.depth = VB.aimDepth ?? 6; walk.touchAim = null;
-        p.gyro = gyroLive(); GYRO.on = p.gyro;   // 有陀螺儀：轉手機瞄準；沒有：拖曳瞄準
+        p.gyro = gyroWant() && gyroLive(); GYRO.on = p.gyro;   // 有陀螺儀：轉手機瞄準；沒有、或在設定關掉：拖曳瞄準
         if (p.hold) { if (vbAtServeLine()) vbTossStart('touch'); return; }   // 拿著球：按住蓄力拋球（可以同時拖曳瞄準），放開才拋
         p.pf = typeof pfCam === 'function' && pfCam();   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */
         TOUCH.aim = p.gyro || p.pf ? { view: true } : touchAimOf(0, 0);
@@ -266,9 +267,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       },
       move(p, dx, dy, e) {
         // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
-        if (p.hold) { if (!p.gyro) walk.yaw = p.yaw - dx * 0.005; VB.aimDepth = clamp(p.depth - dy * 0.02, 2.5, 9.6); return; }
-        if (p.pf && !(p.gyro && VBSettings.values.gyroLook !== false)) { if (p.mx == null) { if (Math.hypot(dx, dy) < 14) return; p.mx = e.clientX; p.my = e.clientY; } const k = 0.008 * VBSettings.values.sensitivity; walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.6, -1.2, 1.1); walk.lookT = performance.now(); p.mx = e.clientX; p.my = e.clientY; return; }
-        if (p.gyro) return;   // 轉手機瞄準時，手指不小心滑動不算
+        const gy = p.gyro && gyroWant();   // 按著的時候才關掉：這一下就改回拖曳
+        if (p.hold) { if (!gy) walk.yaw = p.yaw - dx * 0.005; VB.aimDepth = clamp(p.depth - dy * 0.02, 2.5, 9.6); return; }
+        if (p.pf && !gy) { if (p.mx == null) { if (Math.hypot(dx, dy) < 14) return; p.mx = e.clientX; p.my = e.clientY; } const k = 0.008 * VBSettings.values.sensitivity; walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.6, -1.2, 1.1); walk.lookT = performance.now(); p.mx = e.clientX; p.my = e.clientY; return; }
+        if (gy) return;   // 轉手機瞄準時，手指不小心滑動不算
         TOUCH.aim = touchAimOf(dx, dy);
       },
       up(p, dx, dy, dur) {
