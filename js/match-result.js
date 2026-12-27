@@ -239,6 +239,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     <div class="mr-foot"><div class="mr-btns"><button type="button" data-close>確定</button></div></div></div><button type="button" class="mr-unpeek" data-unpeek>看結算</button>`;
   d.classList?.remove('peek');   // （自動檢查用的假頁面沒有 classList）
   renderRanked();
+  globalThis.window?.VBTouchRelease?.();   // 12-27 結算出來：手機還按著的搖桿、按鍵全部當放開（src/gym/game/17-touch.js）
   d.hidden = false;
   // 12-16 使用者「已經是好友就不要再顯示加好友」「好友默契值，一起玩就累積」：先藏＋好友，讀到好友名單後：好友換成「默契 +3／+1」（同隊 3、對手 1，見 supabase/052），不是好友才露出＋好友；沒登入就都不露
   (guest() ? Promise.resolve([]) : window.__mrFriends ? Promise.resolve(window.__mrFriends) : import('./friends.js').then((m) => m.friendNames())).then((fr) => {   /* __mrFriends：只給測試塞假好友名單 */ if (!d.isConnected) return; const F = new Map(fr.map((x) => [x.n, x.aff]));
