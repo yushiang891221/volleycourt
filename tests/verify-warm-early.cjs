@@ -20,4 +20,15 @@ ok(JSON.stringify(seats(null, [], {})) === '[["aiT",0],["ai1",1],["ai2",1]]' && 
 ok(seats({ size: '6v6' }, ['a', 'b', 'c', 'd', 'e', 'f'], { role: 'c' }).length === 11, '6 對 6：11 個電腦');
 ok(/function footShAdd\(av\) \{[\s\S]*?if \(!av\.real\.root\.visible\) return;[\s\S]*?arenaReflAdd/.test(src('07-z-foot-shadow.js')), '人還沒顯示：影子和倒影不畫');
 ok(/const B = av\.real && av\.real\.root\.visible && av\.real\.B/.test(src('07-z-move-fx.js')) && /av\.realSoon && !av\.real\?\.root\.visible/.test(src('07-z-fun-mode.js')), '人還沒顯示：落地灰塵、關燈腳印不出來');
-process.exit(bad ? 1 : 0);
+// 12-28 比賽中補拍隊友頭像會停 1 秒 → 比賽中先在背景編譯、貼圖分開送，好了才畫；大廳（排行榜一次很多張）照舊直接畫
+const cpj = fs.readFileSync(path.join(__dirname, '..', 'js/character-panel.js'), 'utf8'), wd = cpj.match(/async function warmDraw\([\s\S]*?\n\}/);
+ok(/soft: \(\) => VM\.on/.test(src('07-z-team-map.js')) && g.includes('soft: () => VM.on') && /if \(opt\.soft\?\.\(\)\) await warmDraw\(previewR, scene, camera\);\r?\n\s*previewR\.render/.test(cpj), '比賽中拍頭像：先在背景準備好才畫');
+ok(/previewR\.render\(scene, camera\); if \(opt\.soft\?\.\(\)\) await drawn\(previewR\); img\.src = previewR\.domElement\.toDataURL\(\)/.test(cpj), '比賽中拍頭像：等顯示卡畫好才取圖');
+(async () => {
+  const run = async (r) => { const t = Date.now(); await new Function('return ' + wd[0])()(r, { traverseVisible: (f) => f({ material: { map: { isTexture: true, image: {} } } }) }, {}); return Date.now() - t; };
+  let n = 0, up = 0, got = 0; await run({ compile() {}, initTexture() { up++; }, info: { programs: [{ isReady: () => ++n > 3, getUniforms() { got = n; }, getAttributes() {} }] } });
+  ok(up === 1 && got > 3, '頭像：貼圖先送、編譯好了才往下');
+  ok(await run({ compile() { throw new Error('x'); }, info: { programs: [] } }) < 1000, '頭像：準備失敗就照以前直接畫');
+  const ms = await run({ compile() {}, initTexture() {}, info: { programs: [{ isReady: () => null }] } }); ok(ms >= 3900 && ms < 6000, '頭像：畫面被收回也不會一直等（' + ms + ' 毫秒）');
+  process.exit(bad ? 1 : 0);
+})();
