@@ -4,7 +4,7 @@
 <script>if (!location.search) location.replace("index.html#lobby");</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
-<script src="js/err-report.js?v=1223"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
+<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -1667,14 +1667,14 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
 </div>
 <script>
 // 出錯時直接顯示在畫面左下角（方便截圖回報；同一個錯誤只列一次）
-(() => { window.__notOurs = (e) => /_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test((e && e.message || '') + ' ' + (e && e.error && e.error.stack || ''));   /* 12-24 錯誤紀錄：手機瀏覽器（自動填入、FB／IG 內建）塞進頁面的程式自己出錯，不是遊戲的 → 不當成進場失敗，也不顯示紅字 */ const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
+(() => { window.__notOurs = (e) => { const m = e && e.message || '', f = e && e.filename || ''; return /^Script error\.?$|ResizeObserver loop/i.test(m) || (/^http/.test(location.origin) && !!f && !f.startsWith(location.origin)) || /_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(m + ' ' + (e && e.error && e.error.stack || '')); };   /* 12-27 使用者「改」：別的網站的程式、瀏覽器外掛、排版警告也不算（跟 js/err-report.js 略過的一樣）；12-24 錯誤紀錄：手機瀏覽器（自動填入、FB／IG 內建）塞進頁面的程式自己出錯，不是遊戲的 → 不當成進場失敗，也不顯示紅字 */ const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
   addEventListener('error', (e) => { if (e.message && !window.__notOurs(e)) show(e.message + '  @行 ' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? NL + String(e.error.stack).split(NL).slice(1, 4).join(NL) : '')); });
   addEventListener('unhandledrejection', (e) => show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason))); })();
 </script>
 <script>
 (() => {
   const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), watchEntry = params.get('watch') === '1', ranked = params.get('ranked') === '1' && !watchEntry, roomEntry = !ranked && params.has('room');
-  let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [], entryFinishPromise = null;
+  let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [], entryFinishPromise = null, lastStep = Date.now(), skipped = null;
   const minimumAfterCompleteMs = ranked || roomEntry ? 5000 : params.get('practice') === '1' || params.get('trial') === '1' ? 2500 : 0;   // 練習也停一下，看得到新載入畫面的進場動畫
   if (roomEntry && !document.documentElement.classList.contains('ml-entry')) {
     const video = document.querySelector('.room-loading-video');
@@ -1736,7 +1736,7 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
   showRankedRoster();
   window.entryProgress = (n, label) => {
     const value = Math.max(0, Math.min(100, Number(n) || 0)), stage = label || '準備球館';
-    $('entry-fail').hidden = true;   // 還在往下載入＝剛剛的錯不影響
+    lastStep = Date.now(); $('entry-fail').hidden = true;   // 還在往下載入＝剛剛的錯不影響
     $('entry-progress').value = value; $('entry-stage').textContent = `${value}% · ${stage}`;
     if (!ranked) { window.__mlState = { value, stage }; window.__ml?.progress(value, stage); }
     if (roomEntry) { $('room-load-percent').textContent = String(Math.floor(value)); const track = $('room-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(Math.floor(value))); $('room-load-fill').style.width = `${value}%`; }
@@ -1766,9 +1766,18 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
     let why = ''; try { const c = document.createElement('canvas'); c.addEventListener('webglcontextcreationerror', (ev) => { why = String(ev.statusMessage || '').slice(0, 200); }); if (c.getContext('webgl2')) why = 'retry-ok'; } catch (er) { /* 查不到就算了 */ }
     window.entryFail('3D 畫面開不起來：請把瀏覽器整個關掉，再重新打開', { why });
   };
+  /* 12-27 失敗的原因一起記：以前只記「球館載入失敗」，34 次裡 24 次查不出為什麼 */
+  const errWhy = (e) => ({ err: String(e && e.message || '沒有訊息').slice(0, 160), at: e && e.filename ? `${String(e.filename).replace(location.origin, '').replace(/[?#].*$/, '').slice(0, 60)}:${e.lineno || 0}` : '' });
+  /* 略過的錯誤：記一筆；萬一真的因此停住（60 秒沒有進度，不算等隊友），還是要說失敗，不能一直停在載入畫面 */
+  const skipErr = (e) => {
+    if (skipped || $('game-loading').hidden) return; skipped = errWhy(e); window.errReport?.note('game', '載入時略過無害的錯誤', skipped);
+    const iv = setInterval(() => { if ($('game-loading').hidden || entryFinishPromise) { clearInterval(iv); return; } if (document.hidden) { lastStep = Date.now(); return; }
+      const v = Number($('entry-progress').value) || 0; if (v < 90 && Date.now() - lastStep > 60000) { clearInterval(iv); window.entryFail('', { ...skipped, stuck: v }); } }, 2000);
+  };
   addEventListener('error', (e) => { if (/Importing module .* is not found/.test(e && e.message || '')) try { sessionStorage.setItem('vb.noML', '1'); } catch (er) { /* 記不住就算了 */ }   /* 12-17：模組同時載入出錯，重試時不用新載入畫面（見下面 match-loading） */
-    if (window.__notOurs(e) || /請先登入。$/.test(e && e.message || '')) return;   /* 沒登入：已經在跳去登入畫面，不是載入失敗 */
-    if (!$('game-loading').hidden && !window.__glTrouble?.()) { if (/creating WebGL context/i.test(e && e.message || '')) noGlFail(); else window.entryFail(); } });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
+    if (/請先登入。$/.test(e && e.message || '') || entryFinishPromise) return;   /* 沒登入：已經在跳去登入畫面，不是載入失敗；都載好、正要收畫面：不再說失敗 */
+    if (window.__notOurs(e)) { skipErr(e); return; }
+    if (!$('game-loading').hidden && !window.__glTrouble?.()) { if (/creating WebGL context/i.test(e && e.message || '')) noGlFail(); else window.entryFail('', errWhy(e)); } });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
 })();
 </script>
 <header class="sitebar"><a id="goback" href="index.html#lobby">回大廳</a></header>

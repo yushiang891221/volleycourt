@@ -78,6 +78,9 @@
   addEventListener('error', (e) => {
     const el = e.target;
     if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
+      if (el.id === 'app-script') {   /* 12-27 遊戲本體寫在網頁裡，它要的檔載不到時沒有網址可認：以前就一直停在載入畫面。先自動重新整理一次，還是不行就說失敗 */
+        const at = Date.now(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden' && !retryOnce()) window.entryFail?.('', { err: '遊戲程式載不到', retried: retried() }); }, 1500); return;
+      }
       const url = el.currentSrc || el.src || el.href || '';
       if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } const at = Date.now(), tag = el.tagName.toLowerCase(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden' && !(tag === 'script' && retryOnce())) add('res', '載不到 ' + u, '', { tag, retried: retried() }); }, 1500); }   /* 12-10：切走、離開頁面時載到一半被瀏覽器中斷的不算（等 1.5 秒，這段時間有離開就丟掉） */
       return;
