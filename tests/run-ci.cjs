@@ -74,7 +74,7 @@ const LIST = [
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
-  'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
+  'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-spike-teach', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
   'verify-manual-controls', 'verify-srv-host', 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
@@ -134,7 +134,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-guest-teach': 360000 /* 沒有顯示卡時真的打三球 */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
+const SLOW = { 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。

@@ -37,7 +37,7 @@ function fixture(id,step=0){
  const sprint=fixture('move',4);sprint.tick({x:4,sprint:true,stamina:1});assert.equal(sprint.api.view().reps,0);
  sprint.tick({stamina:.5});assert.equal(sprint.api.view().fraction,.5);sprint.tick({stamina:0});assert.equal(sprint.api.view().reps,1);
 }
-for(const [id,step,event,data] of [['recv',1,'recv',{}],['recv',2,'recv',{crouch:true}],['recv',3,'recv',{dive:true}],['atk',0,'jump',{block:false,speed:3}],['atk',1,'atk',{air:true,chg:.5}],['atk',2,'atk',{zone:'sweet'}],['atk',3,'atk',{tip:true}],['serve',0,'aim',{}],['serve',1,'serve',{type:'std'}],['serve',1,'serve',{type:'float'}],['serve',2,'serve',{type:'jump'}],['serve',3,'serve',{type:'jfloat'}]]){
+for(const [id,step,event,data] of [['recv',1,'recv',{}],['recv',2,'recv',{crouch:true}],['recv',3,'recv',{dive:true}],['atk',0,'spike',{}],['atk',1,'spike',{}],['atk',2,'spike',{}],['atk',3,'atk',{tip:true}],['serve',0,'aim',{}],['serve',1,'serve',{type:'std'}],['serve',1,'serve',{type:'float'}],['serve',2,'serve',{type:'jump'}],['serve',3,'serve',{type:'jfloat'}]]){
  const f=fixture(id,step),count=f.api.view().required;
  for(let r=0;r<count;r++){
   if(id==='recv'&&step===3){for(let n=0;n<3;n++)f.api.emit('recvMiss');f.api.emit('dive');assert.equal(f.api.view().reps,r,'dive alone never counts');}

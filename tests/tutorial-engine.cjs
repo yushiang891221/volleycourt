@@ -51,7 +51,7 @@ function fakeDocument() {
     return el;
   };
   const body = element('body');
-  return { body, createElement: element, getElementById: (id) => byId.get(id) || null, querySelector: () => null, querySelectorAll: () => [] };
+  return { body, documentElement: element('html') /* 助跑扣球教學會在 html 上掛記號（13-z-spike-teach.js） */, createElement: element, getElementById: (id) => byId.get(id) || null, querySelector: () => null, querySelectorAll: () => [] };
 }
 class Vector {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
@@ -127,7 +127,8 @@ function engine() {
     vbHitStop: noop,   // 擊中停頓（只有測試站能開的畫面效果）
     coarse: () => false,   // 電腦（不是觸控螢幕）
     myLeft: () => false,   // 右撇子
-    vbSpikeShow: noop   // 扣球時速字卡（只畫面）
+    vbSpikeShow: noop,   // 扣球時速字卡（只畫面）
+    vbMarkSet: noop, vbFramePitch: () => 0.2, vbManualSetCancel: noop   // 舉球的標記、取消抬手（只畫面）
   };
   c.vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
   vm.createContext(c);
@@ -144,6 +145,7 @@ function engine() {
     vm.runInContext(source(name), c);
   }
   vm.runInContext(withoutTabBoard(gym.slice(gym.indexOf('function tutEv('), gym.indexOf('// ---------------------------------------------------------------- loop', gym.indexOf('function tutEv(')))) + '\nthis.coach = TUT_COACH;', c);
+  c.spkEl = () => null; c.spkWord = noop;   // 助跑扣球教學的字卡：只畫面
   /* 12-09 起每一步先播示範員：照時間播的動畫、跟物理無關 → 播出來就馬上收掉（tests/tut-lowfps.js 也是直接 demoEnd），
      下一球也不用等示範的時間（示範會把 next 往後延） */
   const realDemo = c.coach.demo;
@@ -151,7 +153,8 @@ function engine() {
   c.window.VBTutorial = create({ now: () => time, storage: null, coach: c.coach });
   const api = c.window.VBTutorial;
   function tick(dt = 1 / 60, input = noop) {
-    time += dt * 1000; c.staTick(dt);
+    time += dt * 1000; if (c.spkTick(dt)) { input(); return; }   /* 助跑扣球教學停住：這一格什麼都不更新（跟 14-loop.js 一樣） */
+    c.staTick(dt);
     if (walk.serve) c.updateServe(dt);
     if (walk.jserve) c.updateJumpServe(dt);
     if (walk.dive) {
