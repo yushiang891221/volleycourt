@@ -34,6 +34,18 @@ console.log('PASS 問不到（額度用完、壞掉、斷線）：照樣拿得�
 { const ls = {}, a = await open(ls, ok(api)); await a.url(); now += 60e3; const b = await open(ls, ok(NEW)); await b.url();
   for (let i = 0; i < 20; i++) await b.url(true); assert.equal(b.asks(), 0, '台北重開：剛問過 1 分鐘，連不上也不狂問');
   now += 6 * 60e3; assert.equal(await b.url(true), 'wss://new.example', '伺服器搬家：連不上就提早問到新的'); for (let i = 0; i < 20; i++) await b.url(true); assert.equal(b.asks(), 1); }
+{ const ls = { [KEY]: JSON.stringify({ at: now - 5 * H, c: NEW }) }, p = await open(ls, ok(api)); assert.equal(await p.url(), 'wss://new.example'); assert.equal(p.asks(), 0);
+  assert.equal(await p.url(true), TW, '剛開頁、記住的已經失效：馬上問到新的，不用等 5 分鐘'); for (let i = 0; i < 20; i++) await p.url(true); assert.equal(p.asks(), 1); }
+{ const ls = { [KEY]: JSON.stringify({ at: now - 5 * H, c: NEW }) }, p = await open(ls, bad.額度用完); for (let i = 0; i < 20; i++) assert.equal(await p.url(true), 'wss://new.example'); assert.equal(p.asks(), 1, '後台滿了也不狂問'); }
+{ // 比賽頁的 rtConfig／rtTransport 真的跑：舊網址連不上 → 問新的再試台北 → 最後才 Ably
+  const t = read('src/gym/game/07-net.js'), cut = (h) => { const i = t.indexOf(h), j = t.indexOf('\n}', i); assert.ok(i >= 0 && j > i, h); return t.slice(i, j + 2); };
+  const race = async (old, reply, alive) => { const p = await open(old ? { [KEY]: JSON.stringify({ at: now - 5 * H, c: old }) } : {}, reply), log = [], conn = async (_r, _c, u) => { log.push(u); if (u !== alive) throw Error('連不上'); return { kind: 'cf' }; };
+    const f = new Function('rtSettings', 'pickServer', 'cfTransport', 'ablyTransport', 'NET', 'location', 'console', 'let RT_CFG;' + cut('async function rtConfig()') + cut('async function rtTransport(') + ';return rtTransport;')(p.m.rtSettings, p.m.pickServer, conn, async () => { log.push('ably'); throw Error('停用'); }, {}, { search: '', hostname: 'playone.fyi' }, { info() {} });
+    let tx = null; try { tx = await f('r', 'c'); } catch { /* 真的連不上 */ } return { log, tx, asks: p.asks() }; };
+  let r = await race(NEW, ok(api), TW); assert.deepEqual(r.log, ['wss://new.example', TW]); assert.ok(r.tx, '換主機：同一次進場就連到新的'); assert.equal(r.asks, 1);
+  r = await race(null, bad.額度用完, TW); assert.deepEqual(r.log, [TW]); assert.ok(r.tx, '後台滿了照樣進得了房間');
+  r = await race(api, ok(api), '都不通'); assert.deepEqual(r.log, [TW, 'ably'], '網址沒換：不重複試同一台'); assert.equal(r.tx, null);
+}
 { const p = await open({}, ok(api), { broken: true }); assert.equal(await p.url(), TW, '不能存檔的瀏覽器照樣連'); }
 { const p = await open({}, ok({ cf: null, prefer: 'ably', servers: [] })); assert.equal(await p.url(), null, '後台自己說沒有伺服器：照後台的'); }
 console.log('PASS 平常 6 小時問一次；連不上才提早問，5 分鐘最多一次');

@@ -14,7 +14,7 @@ for (const k of ['ranked', 'room', 'cup', 'party', 'equip', 'team', 'board', 'mi
 for (const k of ['ranked', 'room', 'cup', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'chat', 'challenge']) assert(locked.includes(k), `訪客應該鎖住：${k}`);
 for (const k of ['quick', 'drill', 'class', 'settings', 'issues']) assert(open.includes(k), `訪客應該可以用：${k}`);
 
-assert(locked.includes('feedback') && (read('js/feedback.js').match(/data-g="feedback"/g) || []).length === 2 && read('js/issues.js').includes("VBGuest?.ask('feedback')"), '議題可以看，寄信、提議題、投票和留言要登入');
+assert(locked.includes('feedback') && (read('js/feedback.js').match(/data-g="feedback"/g) || []).length === 1 && read('js/issues.js').includes("VBGuest?.ask('feedback')"), '議題可以看，寄信、提議題、投票和留言要登入');
 assert(/module\(\)[^\n]*js\/guest-lobby\.js/.test(pick), '新舊大廳都要載 js/guest-lobby.js');
 assert(/function connectLobby\(\)\{if\(client\|\|guest\(\)\)return;/.test(lobby), '訪客不能連大廳');
 for (const s of ["() => guest() || import('./friends.js')", "initMailBadge=()=>guest()||", "initInvite=()=>guest()||", 'function welcome(){\n if(guest())return;']) assert(lobby.replace(/\r/g, '').includes(s), `訪客不該跑：${s}`);

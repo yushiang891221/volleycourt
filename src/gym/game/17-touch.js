@@ -40,7 +40,7 @@ function tbLate(e, k, multi) {
   if (typeof ft === 'number') tbAdd(now - ft < 50 ? 'lIdle' : 'lBusy');
   if (multi) tbAdd('lMulti');
 }
-globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; return Object.keys(s).length ? s : null; };
+globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; if (/Android/.test(navigator.userAgent)) s.gy = GYRO.ok ? 1 : 0;   /* 12-28 安卓有沒有收到過陀螺儀的資料：跟著原本那筆一起送，看有多少手機沒有 */ return Object.keys(s).length ? s : null; };
 const GYRO = { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
 function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
   const down = clamp(0.3 + dy / 120, 0, 1);

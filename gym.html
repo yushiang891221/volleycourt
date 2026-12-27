@@ -12461,7 +12461,10 @@ async function rtTransport(room, cid) {
   if (new URLSearchParams(location.search).has('localnet')) return localTransport(room, cid);
   const { cf, prefer } = await rtConfig();
   const tryCf = async () => cfTransport(room, cid, cf);
-  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */ console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); rtSettings(true).then(() => { RT_CFG = undefined; });   /* 12-28 網址可能換了：重新問（5 分鐘最多一次），自動再試時用新的 */ } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
+  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */
+      /* 12-28 記住的網址可能是舊的（換主機）：重新問（5 分鐘最多一次），真的換了就先試新的，再不行才走 Ably */
+      await rtSettings(true); RT_CFG = undefined; const now = (await rtConfig()).cf; if (now && now !== cf) { try { return await cfTransport(room, cid, now); } catch (e2) { NET.cfErr = String(e2 && e2.message || e2).slice(0, 40); } }
+      console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
   try { const tx = await ablyTransport(room, cid); tx.kind = 'ably'; return tx; }
   catch (e) { if (!cf) throw e; console.info('[即時] Ably 連不上，改用房間伺服器', e && e.message); const tx = await tryCf(); tx.kind = 'cf-backup'; return tx; }
 }
@@ -31470,7 +31473,7 @@ function tbLate(e, k, multi) {
   if (typeof ft === 'number') tbAdd(now - ft < 50 ? 'lIdle' : 'lBusy');
   if (multi) tbAdd('lMulti');
 }
-globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; return Object.keys(s).length ? s : null; };
+globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; if (/Android/.test(navigator.userAgent)) s.gy = GYRO.ok ? 1 : 0;   /* 12-28 安卓有沒有收到過陀螺儀的資料：跟著原本那筆一起送，看有多少手機沒有 */ return Object.keys(s).length ? s : null; };
 const GYRO = { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
 function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
   const down = clamp(0.3 + dy / 120, 0, 1);

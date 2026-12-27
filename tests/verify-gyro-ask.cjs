@@ -32,7 +32,21 @@ const rest = () => new Promise((r) => setTimeout(r, 0));
   assert.match(src, /hasAttribute\('data-gyro'\)\) gyro\.ask\(\)/, '按鈕要接上'); assert.match(src, /k==='gyroLook'\) \{ if\(el\.checked\) gyro\.ask\(\); render\(\); \}/, '打開開關的當下就問');
   { const a = src.indexOf("{ const r=dialog.querySelector('[data-gyro-row]')"), code = src.slice(a, src.indexOf('/*', a)).trim(), row = {}, no = {}, dialog = { querySelector: (q) => (q === '[data-gyro-row]' ? row : no) }; const f = new Function('dialog', 'values', 'gyro', code);
     for (const [on, state, r, n] of [[true, 'ok', false, false], [false, 'ok', false, false], [true, 'ask', true, false], [false, 'ask', false, false], [true, 'no', true, true], [false, 'no', false, false], [true, 'busy', false, false]]) { f(dialog, { gyroLook: on }, { state }); assert.deepEqual([!row.hidden, !no.hidden], [r, n], `開關 ${on}、${state}`); } }
+  // 12-28 玩家「安卓怎麼還不支援陀螺儀」：開著、允許了，1.5 秒收不到轉動資料才說抓不到；一收到就收掉、設定關掉就不聽
+  { const a = src.indexOf('  let gyEar=0'), code = src.slice(a, src.indexOf('  const code = e =>', a)), z = src.indexOf('    gyroWatch(); for(const p of'), draw = src.slice(z, src.indexOf('\n', z));
+    const open = ({ state = 'ok', look = true, touch = true, perm = 'granted' } = {}) => { const E = { ear: null, wait: null, adds: 0 }, none = { hidden: true, dataset: { gyroMiss: 'none' } }, off = { hidden: true, dataset: { gyroMiss: 'off' } }, dialog = { open: true, querySelectorAll: () => [none, off] }, values = { gyroLook: look }, gyro = { state, miss: '' };
+      E.go = new Function('dialog', 'values', 'gyro', 'matchMedia', 'navigator', 'addEventListener', 'removeEventListener', 'setTimeout', 'clearTimeout', code + 'function render(){' + draw + '}\nreturn render;')(dialog, values, gyro, () => ({ matches: touch }), perm ? { permissions: { query: async () => ({ state: perm }) } } : {}, (k, f) => { assert.equal(k, 'devicemotion'); E.ear = f; E.adds++; }, (k, f) => { assert.equal(f, E.ear); E.ear = null; }, (f, ms) => { assert.equal(ms, 1500); E.wait = f; return 7; }, () => { E.wait = null; });
+      Object.assign(E, { dialog, values, gyro, data: (r) => E.ear?.({ rotationRate: r }), late: async () => { await E.wait?.(); }, said: () => (none.hidden ? '' : '抓不到') + (off.hidden ? '' : '被關掉') }); E.go(); return E; };
+    { const E = open(); assert.equal(E.said(), '', '剛打開先不說'); E.data(null); E.data({ alpha: null, beta: null, gamma: null }); await E.late(); assert.equal(E.said(), '抓不到', '空的資料不算有'); assert(E.ear, '之後還要繼續聽'); E.data({ alpha: 0, beta: 0, gamma: 0 }); assert.equal(E.said(), '', '一收到就收掉（平放不動＝0 也算有）'); assert.equal(E.ear, null, '收到就不聽了'); E.go(); assert.equal(E.adds, 1, '不重複聽'); }
+    { const E = open(); E.data({ alpha: 0, beta: 0, gamma: 0 }); await E.late(); assert.equal(E.said(), '', '有陀螺儀的手機不能誤報'); }
+    { const E = open({ perm: 'denied' }); await E.late(); assert.equal(E.said(), '被關掉', '只出現一句'); }
+    { const E = open({ perm: null }); await E.late(); assert.equal(E.said(), '抓不到', '問不到權限的瀏覽器'); }
+    { const E = open(); await E.late(); E.values.gyroLook = false; E.go(); assert.deepEqual([E.said(), E.ear], ['', null], '關掉開關'); E.values.gyroLook = true; E.go(); assert(E.ear); E.dialog.open = false; E.go(); assert.equal(E.ear, null, '關掉設定就不聽'); }
+    { const E = open(); const w = E.wait; E.dialog.open = false; E.go(); await w(); assert.equal(E.said(), '', '先關掉設定的不算'); }
+    for (const o of [{ look: false }, { touch: false }, { state: 'ask' }, { state: 'no' }, { state: 'busy' }]) { const E = open(o); await E.late(); assert.deepEqual([E.ear, E.said()], [null, ''], JSON.stringify(o)); }
+    { const E = open({ state: 'ask' }); E.gyro.state = 'ok'; E.go(); await E.late(); assert.equal(E.said(), '抓不到', 'iPhone 允許了還是沒資料'); }
+    assert.match(src, /dialog\.addEventListener\('close',gyroWatch\)/); assert.match(src, /dialog\.showModal\(\);gyroWatch\(\);/); for (const w of ['none', 'off']) assert(src.includes(`data-gyro-miss="${w}" hidden`)); }
   const touch = read('src/gym/game/17-touch.js'); assert.ok(!/requestPermission/.test(touch), '比賽裡不另外問'); assert.equal((touch.match(/GP\.ask\(\)/g) || []).length, 1, '比賽裡只有「開啟陀螺儀」那顆會問，碰螢幕不跳');
   assert.match(read('gym.html'), /GP = VBSettings\.gyro/, 'gym.html 已重新打包');
-  console.log('PASS 陀螺儀：自己按才問、設定裡能開、允許過直接能用、被拒絕能再按；設定只有一個開關');
+  console.log('PASS 陀螺儀：自己按才問、設定裡能開、允許過直接能用、被拒絕能再按；設定只有一個開關；抓不到陀螺儀會說');
 })().catch((e) => { console.error(e); process.exit(1); });
