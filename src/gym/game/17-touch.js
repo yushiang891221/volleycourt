@@ -83,6 +83,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_VIEW, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
       PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
+      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
       addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
       // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click

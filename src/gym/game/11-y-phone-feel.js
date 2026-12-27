@@ -21,6 +21,7 @@ function pfPrac() {
 }
 // 手機練習以前一律先給第一人稱（只有比賽先給第三人稱）→ 用新手感的人練習也先給第三人稱；看教練示範時照舊第一人稱，自己才不會擋住
 function pfPracT() { return PF.on && !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
+const pfPep = () => !VM.on && !!(VB.npc && vbPep());   // 陪練對碰：對象不一定在網子那邊，照畫面的方向
 const pfSolo = () => !VM.on && !TUT_COACH.id;   // 自己練球：沒有教練、沒有隊伍
 function pfCt() { return VM.on ? { c: VM.c, sg: vmSide(vmTeamOf(vmMe())) } : pfPrac() || PF.ct; }
 const pfNet = () => { PF.ct = pfCt(); return okNetYaw(PF.ct); };   // 面向網子是哪個方向
@@ -66,7 +67,8 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
     else if (was && !is) { if (!walk.hold) { walk.yaw = PF.yaw; walk.pitch = 0.05; } walk.lookT = performance.now(); PF.live = false; pfSnap(); }   // 拿著球：瞄好的方向留著
   }
   if (!pfCam()) {
-    const out = PF.on && walk.on && pfSolo() && !pfMatch() && !RP.on && tpActive(), fp = out || (PF.on && walk.on && pfMatch() && !RP.on && !pfThird());
+    if (walk.paused && PF.on && PF.live && !VM.on && pfMatch()) { PF.v = [0, 0]; PF.raw = PF.cmd = null; return; }   // 練習中開設定：關掉後還是看同一邊
+    const out = PF.on && walk.on && typeof practiceRoom !== 'undefined' && practiceRoom && !NET.on && pfSolo() && !pfMatch() && !RP.on && tpActive(), fp = out || (PF.on && walk.on && pfMatch() && !RP.on && !pfThird());
     if (out && PF.live && !pfBusy()) { walk.lookT = performance.now(); pfSnap(); }   // 自己練球走出球場：接回原本的鏡頭，看同一邊、慢慢過去
     if (fp && PF.live && !pfBusy() && !walk.hold) { walk.yaw = PF.yaw; walk.pitch = 0.05; }   // 按「視角」換回第一人稱：看同一邊，不會突然轉頭
     PF.fp = fp; PF.live = false; PF.cam = null; PF.raw = PF.cmd = PF.last = PF.wall = PF.to = null; PF.air = PF.jp = null; return;
@@ -82,9 +84,10 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
   if (PF.gy && pfPh() === 'serve' && !walk.hold && !walk.jserve) { const g = Math.abs(PF.gy) < 0.002 ? PF.gy : PF.gy * (1 - Math.exp(-4 * dt)); PF.off -= g; PF.gy -= g; }   // 轉手機轉歪的：每一分發球前慢慢擺正，不會越打越歪；手指拖的不動
   PF.net = pfNet(); PF.px = walk.x; PF.pz = walk.z; PF.dt = dt; PF.ran = false; PF.raw = null;
   if (pfBlk()) { const e = Math.exp(-16 * dt); PF.off *= e; PF.tilt *= e; PF.gy = 0; }   // 12-27 使用者「視角會偏掉要對好 不然會很難看有沒有攔好」：按下攔網就把畫面轉正、對著網子，落地後也留在正的
+  if (walk.hold && !VM.on) { const d = okAng(walk.yaw - PF.net - PF.off); PF.off = okAng(PF.off + (d - clamp(d, -1, 1)) * (1 - Math.exp(-10 * dt))); }   // 自己練球轉到背後再撿球：拿著球轉身，畫面要跟過去
   PF.yaw = PF.net + PF.off;   // 不會自己轉回網子（使用者不要視角自己轉）：拖到哪就停在哪，換邊、被排位置才擺正
   if (walk.air && walk.air !== PF.air) walk.air.camK = 0;   // 空中自動低頭是給舊鏡頭用的，會偷改落點
-  const jp = walk.jumpPrep, aim = !!(jp || walk.chargeArm) && !walk.air && pfPh() === 'rally' && !pfKeep(), to = PF.net + clamp(PF.off, -PF_C.wide, PF_C.wide);
+  const jp = walk.jumpPrep, aim = !!(jp || walk.chargeArm) && !walk.air && pfPh() === 'rally' && !pfKeep(), to = PF.net + (pfPep() ? PF.off : clamp(PF.off, -PF_C.wide, PF_C.wide));
   if (aim) {   // 按下「扣」「跳」：身體轉到畫面前方，離地前剛好轉完（張數多少都一樣）；一開始就算好要轉多少（by、bp＝上一格最後的方向），之後自己轉手機瞄的全部加上去
     if (PF.to == null) { PF.tw = okAng(to - (PF.by ?? walk.yaw)); PF.p0 = PF.by == null ? walk.pitch : PF.bp; } else PF.tw += okAng(to - PF.to);
     const d = PF.tw * (jp ? Math.min(1, dt / Math.max(1e-6, 0.1 - jp.t)) : 1 - Math.exp(-25 * dt)); walk.yaw += d; PF.tw -= d; PF.to = to;
@@ -112,12 +115,12 @@ function pfHelp(st, b) {
   st.run = Math.max(RCV_RUN, s); return true;
 }
 function pfLook(d) { const m = pfSolo() || (!VM.on && TUT_COACH.id === 'move') ? 9 : Math.max(1.2, Math.abs(PF.off)); PF.off = m === 9 ? okAng(PF.off - d) : clamp(PF.off - d, -m, m);   /* 自己練球、走位課：可以轉一整圈 */ PF.offT = performance.now(); }   // 右半邊拖＝看旁邊；剛換過來時可能背對網子，不能一拖就跳回 1.2
-function pfSetStart() { if (!pfCam() || !PF.live) return; const m = vmThird() ? 0.7 : 1.4; walk.yaw = PF.net + clamp(okAng(walk.yaw - PF.net), -m, m); walk.pitch = PF_C.set; }   // 按下「舉」：從一般高球開始
+function pfSetStart() { if (!pfCam() || !PF.live) return; const n = PF.net + (pfPep() ? PF.off : 0), m = vmThird() ? 0.7 : 1.4; walk.yaw = n + clamp(okAng(walk.yaw - n), -m, m); walk.pitch = PF_C.set; }   // 按下「舉」：從一般高球開始
 function pfBody(dt) { pfTurn(dt); PF.by = walk.yaw; PF.bp = walk.pitch; }
 function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身，不移動、不動畫面）
   if (pfKeep() || BONK.on.has(vmMe())) return;   // 揮拳那一下：面向打的人，不轉走
   if ((walk.air && !walk.air.block) || ((walk.jumpPrep || walk.chargeArm) && (GYRO.on || pfPh() === 'rally'))) return;   // 要扣球：pfStep 已經在轉；正在轉手機瞄準：不搶
-  const now = performance.now(), n = PF.net, ease = (to, r) => { const m = 7 * dt; walk.yaw += clamp(okAng(to - walk.yaw) * (1 - Math.exp(-r * dt)), -m, m); };
+  const now = performance.now(), n = PF.net + (pfPep() && !walk.air ? PF.off : 0), ease = (to, r) => { const m = 7 * dt; walk.yaw += clamp(okAng(to - walk.yaw) * (1 - Math.exp(-r * dt)), -m, m); };
   if (walk.air) return ease(n, 12);   // 攔網：正對網子
   walk.pitch += (PF_C.hit + PF.tilt - walk.pitch) * (1 - Math.exp(-6 * dt));
   if (pfPh() !== 'rally') {   // 死球：往哪跑臉就朝哪；拖畫面＝看那邊；等發球＝面向網子

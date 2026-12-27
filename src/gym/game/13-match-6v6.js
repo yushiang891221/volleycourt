@@ -862,7 +862,7 @@ function tutSnapshot() {
 // 2026-12-09 使用者：舉球教學沒對準舉球點時，畫面邊緣出現箭頭指「視角要轉去哪」，看到黃圈就收起來
 function tutAimArrow(c) {
   let el = document.getElementById('tut-aim');
-  const on = c.id === 'set' && c.aim && !c.paused && !c.drill && walk.on;
+  const on = c.id === 'set' && c.aim && !c.paused && !c.drill && walk.on && !c.pv?.noArrow();   /* 新視角：按住「舉」才是在瞄準 */
   if (!on) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'tut-aim'; el.textContent = '➜'; el.style.cssText = 'position:fixed;left:50%;top:50%;z-index:160;pointer-events:none;font:900 15vh/1 sans-serif;color:#ffd34e;text-shadow:0 0 1.5vh #000,0 0 .4vh #000'; document.body.append(el); }
   const v = c.aim.clone().project(camera), behind = v.z > 1;
@@ -1061,7 +1061,7 @@ const TUT_COACH = {
     const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : mode === 'fset' ? 7.5 : 1, (mode === 'atk' ? -2.3 : mode === 'fset' ? 0.6 : 1.2) * this.sg);
     if (mode !== 'defense') this.coach = this.avatar(setter);
     if (mode === 'atk' && !opts.noFeeder) {
-      d.feeder = this.avatar(this.world(6, typeof pfPracT === 'function' && pfPracT() ? -2.2 * this.sg : 0));   /* 手機第三人稱：站旁邊，才不會擋在鏡頭前面 */
+      d.feeder = this.avatar(this.world(6, this.pv?.third() ? -2.2 * this.sg : 0));   /* 手機第三人稱：站旁邊，才不會擋在鏡頭前面 */
       d.feeder.g.rotation.y = Math.atan2(setter.x - d.feeder.g.position.x, setter.z - d.feeder.g.position.z);
     }
     if (mode === 'block' || mode === 'defense') {
@@ -1993,7 +1993,7 @@ const TUT_COACH = {
     this.feed();
   },
   pause() { this.paused = true; this.next = Infinity; },
-  stop() { if (!this.id) return; this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
+  stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
   release() { unlockMouse(); walk.keys.clear(); }
 };
 
