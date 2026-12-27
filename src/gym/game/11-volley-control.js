@@ -1928,8 +1928,9 @@ function vbManualSetTap(p) {
   const ct = vbCourt(); if (!ct || !VM.on) return null; let best = null;
   for (const s of vbManualSetJumpers(ct)) {
     if (VM.six && !vmSmallCount() && VM.role[s.id] !== 'MB') continue;
-    const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz); if (d > 3.5) continue;
-    for (let a = 40; a <= 78; a += 2) { const n = vbManualSetNeed(d, s.y - p.y, a * Math.PI / 180); if (!n || !n.rising || n.speed > 11) continue; const c = Math.abs(n.T - 0.28) + d * 0.1; if (!best || c < best.c) best = { c, s, a: a * Math.PI / 180, speed: n.speed, yaw: Math.atan2(-dx, -dz) }; }   // 又低又快：0.28 秒送到他手上，正好在最高點
+    const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), h = s.y - p.y; if (d > 3.5) continue;
+    for (let a = 40; a <= 78; a += 2) { const n = vbManualSetNeed(d, h, a * Math.PI / 180); if (!n || !n.rising || n.speed > 11) continue; const c = Math.abs(n.T - 0.28) + d * 0.1; if (!best || c < best.c) best = { c, s, a: a * Math.PI / 180, speed: n.speed, yaw: Math.atan2(-dx, -dz) }; }   // 又低又快：0.28 秒送到他手上，正好在最高點
+    if (!best) { const vh = d / 0.28, vy = h / 0.28 + 4.9 * 0.28; best = { c: 1 + d, s, a: Math.atan2(vy, vh), speed: Math.hypot(vh, vy), yaw: Math.atan2(-dx, -dz) }; }   // 自己也跳起來舉（貼網、球高會自動跳）：手已經很高，往上舉的角度都不行 → 平平的推過去，一樣 0.28 秒到
   }
   return best && { yaw: best.yaw, speed: best.speed, angle: best.a, spot: best.s, dy: 0, dv: 0, low: false, lv: 0.25, hit: true, tap: true, bands: [{ name: best.s.name, speed: best.speed }] };
 }

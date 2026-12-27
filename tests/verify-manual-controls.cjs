@@ -246,10 +246,11 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   const {c}=fixture(),ct={c:COURT,lx:1.5,lz:0};c.vbCourt=()=>ct;c.vmSmallCount=()=>0;c.vmPos=()=>ai;
   const ai={x:1.2,z:.9,y:.5,vy:1,pose:5};Object.assign(c.VM,{on:true,phase:'rally',host:true,six:true,role:{ai1:'MB'},team:[['me','ai1'],[]],ai:new Map([['ai1',ai]])});
   const p=new Vector(1.5,1.95,-.1),J=s=>JSON.stringify(s),shot=(yaw,tap,sec=.1)=>({...c.vbManualSetShot(false,sec,yaw,.42),tap});
-  for(const z of [-1.8,-.9,.9,1.8])for(const y of [.05,.5,.9])for(const yaw of [0,1.5,-1.5,3]){ai.z=z;ai.y=y;const m=c.vbManualSetJumpers(ct)[0],f=c.vbManualSetAssist(p,shot(yaw,true));assert(f.hit&&f.spot.id==='ai1','看哪裡都給中間手');
+  for(const hy of [1.6,1.95,2.5,2.67,2.85,3])for(const z of [-1.8,-.9,.9,1.8])for(const y of [.05,.5,.9])for(const yaw of [0,1.5,-1.5,3]){p.y=hy;   // 2.5 以上＝自己也跳起來舉（貼網、球高會自動跳）
+    ai.z=z;ai.y=y;const m=c.vbManualSetJumpers(ct)[0],f=c.vbManualSetAssist(p,shot(yaw,true));assert(f.hit&&f.spot.id==='ai1','看哪裡都給中間手');
     const T=Math.hypot(m.x-p.x,m.z-p.z)/(f.speed*Math.cos(f.angle)),h=p.y+f.speed*Math.sin(f.angle)*T-4.9*T*T,ex=p.x-Math.sin(f.yaw)*f.speed*Math.cos(f.angle)*T,ez=p.z-Math.cos(f.yaw)*f.speed*Math.cos(f.angle)*T;
     assert(T<.5&&Math.abs(h-m.y)<.05&&Math.hypot(ex-m.x,ez-m.z)<.02,`球要真的到他手上：${T.toFixed(2)} 秒、高差 ${(h-m.y).toFixed(2)}`);}
-  ai.z=.9;ai.y=.5;const same=(why)=>{for(const yaw of [0,1.5,-1.5])assert.equal(J(c.vbManualSetAssist(p,shot(yaw,true))),J(c.vbManualSetAssist(p,shot(yaw,undefined))),why);};
+  p.y=1.95;ai.z=.9;ai.y=.5;const same=(why)=>{for(const yaw of [0,1.5,-1.5])assert.equal(J(c.vbManualSetAssist(p,shot(yaw,true))),J(c.vbManualSetAssist(p,shot(yaw,undefined))),why);};
   assert.equal(J(c.vbManualSetAssist(p,shot(1.5,true),true)),J(c.vbManualSetAssist(p,shot(1.5,undefined),true)),'接發球照舊');
   c.VM.role.ai1='OH';same('主攻跳起來不算');c.VM.role.ai1='MB';Object.assign(ai,{y:0,vy:0,pose:0});same('沒有人跳照舊');Object.assign(ai,{y:.5,vy:1,pose:9,blk:{}});same('攔網不算');
   const press=(sec,{phone=true,cam=true,back=false}={})=>{const f=fixture(),c=f.c;c.coarse=()=>phone;c.vbSetPhone=()=>phone;c.pfCam=()=>cam;c.vbManualSetSnap=()=>0;c.VM.on=true;c.VM.phase='rally';ballAt(c,0,.5);c.vbManualSetPrepare(back);const a=c.walk.setAim;a.snap=0;a.chargingAt=c.performance.now()-sec*1000;c.vbManualSetRelease();assert(c.walk.setQ,'有舉出去');return !!c.walk.setQ.manual.tap;};

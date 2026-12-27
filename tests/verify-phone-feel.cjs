@@ -53,6 +53,7 @@ const HOOKS = [
   for (const k of ['vb.unmute', 'vb.settings', 'vb.mp.name', 'vb.account.owner', 'vb.tutorial', 'sb-abc-auth-token']) assert.equal(open({ [k]: '1' })[0], null, `以前開過（${k}）：照舊先試再問`);
   assert.equal(open({ 'vb.trial.done': '1' })[0], null); assert.equal(open({ 'vb.trial.done': '1' }, { search: '?played=1' })[0], true, 'iPhone 體驗完加到主畫面，那份也算新的');
   [v, S] = open({}, { gate: false }); assert.equal(v, null, '還沒開放：不給'); assert.equal(S['vb.feelNew'], undefined, '還沒開放：也不先記');
+  assert(st.includes("el.dataset.pref==='feel'?val!==false:val") && !/data-pref="feel"\]'\); if\(b\) b\.closest/.test(st), '還沒選過＝正在用新版：設定裡要顯示成開（12-27 公告請大家到設定關）');
   pass('新手機玩家直接用新版、不問；以前開過的照舊先試再問');
 }
 const plain = { ...files }; delete plain[PF_FILE];

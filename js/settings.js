@@ -111,7 +111,7 @@
   function bind(action,c) { if (c === 'Enter' || !validCode(c) || !Object.hasOwn(values.keys,action)) return false; const keys={...values.keys}, other=bindings.find(([a])=>a!==action && keys[a]===c)?.[0]; if(other) keys[other]=keys[action]; keys[action]=c; update({keys}); return true; }
   const fill = el => el.style.setProperty('--p', ((el.value - el.min) / ((el.max - el.min) || 1) * 100) + '%');
   function render() {
-    for(const el of dialog.querySelectorAll('[data-pref]')) { const val=values[el.dataset.pref]; if(el.type==='checkbox') el.checked=val; else el.value=val; if(el.type==='range') { el.nextElementSibling.textContent=val; fill(el); } }
+    for(const el of dialog.querySelectorAll('[data-pref]')) { const val=values[el.dataset.pref]; if(el.type==='checkbox') el.checked=el.dataset.pref==='feel'?val!==false:val; else el.value=val; if(el.type==='range') { el.nextElementSibling.textContent=val; fill(el); } }
     for(const b of dialog.querySelectorAll('[data-bind]')) b.textContent=capture===b.dataset.bind?'按下新按鍵…':keyName(values.keys[b.dataset.bind]);
     for(const b of dialog.querySelectorAll('[data-map-key]')) b.textContent=keyName(values.keys[b.dataset.mapKey]);
     for(const b of dialog.querySelectorAll('[data-physical]')) {
@@ -122,7 +122,6 @@
       b.title=binding?binding[1]:'';
     }
     for(const b of dialog.querySelectorAll('[data-swap]')) { const i=+b.dataset.swap; b.textContent=values.swap[i]?'已左右對調':'原本左右順序'; b.setAttribute('aria-pressed',String(values.swap[i])); }
-    { const b=dialog.querySelector('[data-pref="feel"]'); if(b) b.closest('.settings-row').hidden=values.feel===null; }   // 還在試用：等回大廳再問
     { const b=dialog.querySelector('[data-gyro]'); if(b) { const no=gyro.state==='no'; b.textContent=gyro.state==='ok'?'已開啟':no?'被拒絕':'開啟'; b.disabled=gyro.state==='ok'; dialog.querySelector('[data-gyro-no]').hidden=!no; } }
     dialog.querySelector('[data-fullscreen]').textContent=document.fullscreenElement?'切回視窗':'進入全螢幕';
   }
