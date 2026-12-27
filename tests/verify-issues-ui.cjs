@@ -156,6 +156,16 @@ async function api(q, r) {
     // 手機＋訪客：看得到、要投票才登入
     await size(844, 390); await enter(''); await pen(); await at('list'); await seen(T[0]); await sl(400); await fits('手機清單'); await b.shot('手機_清單'); await hit('.iq-r'); await at('one'); await seen('先在新手場試'); await fits('手機議題'); await b.shot('手機_議題');
     await b.ev(`window.VBGuest.ask = (k) => { (window.__ask ||= []).push(k); return true; }`); const n0 = await sql('select count(*)::int v from public.issue_votes'); await hit('.iq-two .y'); await hit('.iq-two .n'); await hit('.iq-fl'); await sl(200); assert.deepEqual(await b.ev('window.__ask'), ['feedback', 'feedback', 'feedback']); assert.equal(await sql('select count(*)::int v from public.issue_votes'), n0); log('訪客看得到，按投票、檢舉請他登入');
+    // 鍵盤（橫著拿大約 210 高）：①新手機＝蓋住下半部，瀏覽器會把畫面往上推 → 輸入框和送出鍵要能一起待在剩下的高度裡；②舊安卓＝畫面變矮 → 輸入框要還看得到、還在打字
+    await enter('我我'); await pen(); await at('list'); await b.until('讀好', `document.querySelectorAll('#feedback-panel .iq-r').length > 5`);
+    const typing = async (what, sel, ok) => {
+      await b.ev(`document.querySelector('${P}${sel}').focus()`); const box = (x) => b.ev(`(() => { const r = document.querySelector(${JSON.stringify(P)} + ${JSON.stringify(x)}).getBoundingClientRect(); return [r.top, r.bottom, r.height]; })()`);
+      const f = await box(sel), k = await box(ok); if (what !== '內容') assert(Math.max(f[1], k[1]) - f[0] <= 180, `${what}：鍵盤開著時輸入框和送出鍵擠不進剩下的 180（要 ${Math.round(Math.max(f[1], k[1]) - f[0])}）`); assert(f[2] <= 180, what + '：輸入框比剩下的高度還高');
+      await size(844, 180); await sl(700); const g = await box(sel); assert(g[0] >= 0 && g[1] <= 181 && g[2] >= 14, `${what}：畫面變矮後輸入框跑掉 ${g}`); assert.equal(await b.ev(`document.activeElement === document.querySelector('${P}${sel}')`), true, what + '：畫面變矮後不能打字了');
+      await b.shot('鍵盤_' + what); await size(844, 390); await sl(500);
+    };
+    await hit('.iq-r'); await at('one'); await seen('先在新手場試'); await typing('留言', '.iq-in input', '.iq-in .k-bt'); await hit('.iq-two .n'); await at('why'); await typing('異議', '.why textarea', '.iq-wf .k-bt:not(.gy)');
+    await hit('.iq-back'); await hit('.iq-back'); await hit('.iq-new'); await at('new'); await typing('標題', '.iq-form input', '.iq-form input'); await typing('內容', '.iq-form textarea', '.iq-wf .k-bt:not(.gy)'); log('手機打字：鍵盤開著時輸入框看得到');
     for (const [w, h, lang] of [[844, 390, 'zh'], [667, 375, 'zh'], [844, 390, 'en'], [667, 375, 'ja']]) {
       const k = `手機${w}_${lang}`; await size(w, h); await enter('我我', lang); await pen(); await at('list'); await b.until('讀好', `document.querySelectorAll('#feedback-panel .iq-r').length > 5`); await sl(400); await b.shot(k + '_清單'); if (lang === 'zh') await fits(k + ' 清單');
       await hit('.iq-r'); await at('one'); await seen('先在新手場試'); await b.shot(k + '_議題'); if (lang === 'zh') await fits(k + ' 議題'); await hit('.iq-two .n'); await at('why'); await b.shot(k + '_寫理由'); if (lang === 'zh') await fits(k + ' 寫理由'); await hit('.iq-back'); await hit('.iq-back'); await hit('.iq-new'); await at('new'); if (lang === 'zh') await fits(k + ' 提議題'); await b.shot(k + '_提議題');

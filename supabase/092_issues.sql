@@ -88,8 +88,8 @@ end $$;
 create or replace function public.issue_can_write(p_user uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform 1 from auth.users where id = p_user for update;   -- 同一個人同時送好幾則：排隊一則一則算
-  if not found then raise exception 'login required'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('issue:' || p_user, 0));   -- 同一個人同時送好幾則：排隊一則一則算（跟 057、091 一樣，不鎖帳號那張表）
+  if not exists (select 1 from auth.users where id = p_user) then raise exception 'login required'; end if;
   if public.issue_is_maker(p_user) then return; end if;
   if exists (select 1 from public.issue_mutes where user_id = p_user) then raise exception 'muted'; end if;
   if not exists (select 1 from public.match_records where user_id = p_user) then raise exception 'play first'; end if;
@@ -143,13 +143,14 @@ end $$;
 -- p_side：1 附議（不用理由）、-1 異議（一定要有理由）、0 收回。改掉異議時，那則理由一起拿掉
 create or replace function public.issue_vote(p_user uuid, p_id bigint, p_side integer, p_text text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare old public.issue_votes; v_post bigint;
+declare old public.issue_votes; v_post bigint; i public.issues;
 begin
   if p_side is null or p_side not in (1, -1, 0) then raise exception 'bad side'; end if;
-  perform 1 from public.issues where id = p_id and not hidden for update;
+  select * into i from public.issues where id = p_id and not hidden for update;
   if not found then raise exception 'not found'; end if;
   if not exists (select 1 from public.match_records where user_id = p_user) and not public.issue_is_maker(p_user) then raise exception 'play first'; end if;
   select * into old from public.issue_votes where issue_id = p_id and user_id = p_user;
+  if p_side >= 0 and p_side = coalesce(old.side, 0) then return public.issue_json(i) || jsonb_build_object('v', p_side, 'post', null); end if;   -- 沒有變：不用再寫一次
   if p_side = -1 then
     if old.side = -1 and old.post_id is not null then raise exception 'already'; end if;
     if p_text is null or char_length(p_text) not between 2 and 100 then raise exception 'reason required'; end if;
@@ -183,6 +184,21 @@ begin
   return public.issue_count(p_id) || jsonb_build_object('post', public.issue_post_json(v_post));
 end $$;
 
+-- 票不見的時候（收回、刪帳號）：理由一起拿掉、票數重算
+create or replace function public.issue_vote_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.post_id is not null then
+    if exists (select 1 from public.issue_posts p where p.id = old.post_id and (p.hidden or exists (select 1 from public.issue_reports r where r.kind = 'post' and r.ref = p.id))) then
+      update public.issue_posts set hidden = true where id = old.post_id;
+    else delete from public.issue_posts where id = old.post_id; end if;
+  end if;
+  perform public.issue_count(old.issue_id);
+  return null;
+end $$;
+drop trigger if exists issue_vote_gone on public.issue_votes;
+create trigger issue_vote_gone after delete on public.issue_votes for each row execute function public.issue_vote_gone();
+
 -- 收回自己的留言（異議的理由要改票才會不見）
 create or replace function public.issue_unsay(p_user uuid, p_post bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -202,12 +218,13 @@ create or replace function public.issue_report(p_user uuid, p_kind text, p_ref b
 language plpgsql security definer set search_path = '' as $$
 declare v_issue bigint; ok boolean;
 begin
-  if p_kind = 'issue' then select id, not cleared into v_issue, ok from public.issues where id = p_ref and not hidden;
-  elsif p_kind = 'post' then select issue_id, not cleared into v_issue, ok from public.issue_posts where id = p_ref and not hidden and kind <> 'maker'; end if;
+  if p_kind = 'issue' then select id into v_issue from public.issues where id = p_ref and not hidden;
+  elsif p_kind = 'post' then select issue_id into v_issue from public.issue_posts where id = p_ref and not hidden and kind <> 'maker'; end if;
   if v_issue is null then raise exception 'not found'; end if;
   if not exists (select 1 from public.match_records where user_id = p_user) then raise exception 'play first'; end if;
   if (select count(*) from public.issue_reports where user_id = p_user and created_at > now() - interval '1 day') >= 20 then raise exception 'too many'; end if;
   perform 1 from public.issues where id = v_issue for update;
+  if p_kind = 'issue' then select not cleared into ok from public.issues where id = p_ref; else select not cleared into ok from public.issue_posts where id = p_ref; end if;   -- 排到了才看：作者可能剛按過「沒問題」
   insert into public.issue_reports(kind, ref, user_id) values (p_kind, p_ref, p_user) on conflict do nothing;
   if ok and (select count(*) from public.issue_reports where kind = p_kind and ref = p_ref) >= 3 then
     if p_kind = 'issue' then update public.issues set hidden = true where id = p_ref; else update public.issue_posts set hidden = true where id = p_ref; perform public.issue_count(v_issue); end if;
@@ -251,7 +268,7 @@ end $$;
 
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in
-    ('issue_is_maker', 'issue_json', 'issue_post_json', 'issue_count', 'issue_can_write', 'issue_list', 'issue_get', 'issue_me', 'issue_new', 'issue_vote', 'issue_say', 'issue_unsay', 'issue_report', 'issue_flags', 'issue_manage') loop
+    ('issue_is_maker', 'issue_json', 'issue_post_json', 'issue_count', 'issue_vote_gone', 'issue_can_write', 'issue_list', 'issue_get', 'issue_me', 'issue_new', 'issue_vote', 'issue_say', 'issue_unsay', 'issue_report', 'issue_flags', 'issue_manage') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to service_role', f.sig);
   end loop;

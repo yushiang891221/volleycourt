@@ -69,7 +69,12 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 
   // 傳出去的東西都沒有帳號
   const ids = (await q('select id from auth.users')).map((r) => r.id); assert(!seen.some((s) => ids.some((id) => (s || '').includes(id))), '不能把帳號傳出去');
-  // 刪帳號：票和誰寫的一起不見
-  await q('delete from public.issue_votes where user_id = $1', [a]); await q('delete from auth.users where id = $1', [a]); assert.equal((await q('select count(*)::int n from public.issue_who where user_id = $1', [a]))[0].n, 0);
+  // 刪帳號：票數馬上重算、異議的理由一起不見（被檢舉過的藏著留給作者）、整個議題刪掉也不會壞
+  { const u = []; for (const n of ['刪一', '刪二', '刪三', '刪四']) u.push(await pl(n)); const it = await add(u[0], '刪帳號之後票要對'); await vote(u[1], it.id, 1); const w = await vote(u[2], it.id, -1, '沒被檢舉的理由'), z = await vote(u[3], it.id, -1, '被檢舉的理由'); await rep(b, 'post', z.post);
+    await vote(u[1], it.id, 1); await vote(b, it.id, 0); g = await get(it.id); assert.deepEqual([g.y, g.n, g.r], [2, 2, 2], '重按同一邊、沒投過就收回：都沒有變');
+    for (const x of u.slice(1)) await q('delete from auth.users where id = $1', [x]); g = await get(it.id); assert.deepEqual([g.y, g.n, g.r, g.posts.length], [1, 0, 0, 0], '刪帳號後票數和理由');
+    assert.equal((await q('select count(*)::int n from public.issue_posts where id = $1', [w.post]))[0].n, 0); assert.equal((await q('select hidden from public.issue_posts where id = $1', [z.post]))[0].hidden, true);
+    await q('delete from public.issues where id = $1', [it.id]); assert.equal(await get(it.id), null); }
+  await q('delete from auth.users where id = $1', [a]); assert.equal((await q('select count(*)::int n from public.issue_who where user_id = $1', [a]))[0].n, 0);
   console.log('PASS 公開議題（資料庫）：一人一票、異議要理由、改票、洗版上限、檢舉先藏、作者權限、帳號不外流');
 })().catch((e) => { console.error(e); process.exit(1); });
