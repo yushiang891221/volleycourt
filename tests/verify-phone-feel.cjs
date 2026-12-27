@@ -37,6 +37,10 @@ const HOOKS = [
   ['07-z-bonk.js', `yw = ${GUARD} ? PF.yaw : walk.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), tp`, 'fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp'],
   ['07-z-bonk.js', `  if (${GUARD}) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */\n`, ''],
   ['07-z-spray.js', `${GUARD} ? pfDir(PF_C.spray) : camera`, 'camera'], ['07-z-fun-items3.js', `${GUARD} ? pfDir(0) : camera`, 'camera'],
+  ['11-volley-control.js', " || (typeof pfPracT === 'function' && pfPracT())", ''],
+  ['13-match-6v6.js', "typeof pfPracT === 'function' && pfPracT() ? -2.2 * this.sg : 0", '0'],
+  ['15-boot.js', "get PF() { return typeof PF === 'undefined' ? null : PF; }, pfCam: () => typeof pfCam === 'function' && pfCam(), ", ''],
+  ['13-match-6v6.js', "typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw /* 新視角：看的是畫面，不是身體 */", 'walk.yaw'],
   ['06-interact.js', " && !(typeof pfGate === 'function' && pfGate(location.hostname, location.search, true, null) != null)", ''],   // 12-26 有新手感的手機球不再放大（鏡頭會推近）
   ['07-z-bonk.js', `((typeof okCam === 'function' && okCam()) || (${GUARD}))`, "typeof okCam === 'function' && okCam()"],
 ];
@@ -72,7 +76,7 @@ function world(src, over = {}) {
     VB: { shake: 0, ts: 0.8, dt: 1 / 60, assist: true, assistM: 5, setSpot: null, target: null, npc: null }, VBSettings: { values: { cameraAssist: true, gyroLook: true, sensitivity: 1, third: true, lens: true } },
     TP: { manual: true, av: null }, TUT_COACH: {}, RP: { on: false }, SETM: {}, CW: { on: false }, CLS: { on: false }, NET: { on: false, peers: new Map() }, RH: { on: false }, RoomChat: { isOpen: false }, LENS: { base: 95, k: 0 }, FP_HIT: { pitch: 0, roll: 0 }, FPBODY: { act: false },
     TOUCH: { aim: null }, GYRO: { on: false }, EMO: {}, ROOM_VIEW: { rule: 'free' }, STA: { v: 1 }, STATS: {}, MREC: { local: {} }, BALL_OPEN: {}, MAPX: {}, ROLE: {}, SFX: { on: false }, NETS: { m: { h: 2.43 } },
-    JS_REL: 0.42, LOBBY_MODE: false, TRIAL: false, TEACH: null, PHONE_VIEW: true, PHONE_DIRECT: true, draggedCart: null, reachState: null, balls: [], pose: 'hold', targetMark: { visible: false }, hands: { visible: false, position: new THREE.Vector3() }, skill: {},
+    JS_REL: 0.42, practiceRoom: false, LOBBY_MODE: false, TRIAL: false, TEACH: null, PHONE_VIEW: true, PHONE_DIRECT: true, draggedCart: null, reachState: null, balls: [], pose: 'hold', targetMark: { visible: false }, hands: { visible: false, position: new THREE.Vector3() }, skill: {},
     camera: new THREE.PerspectiveCamera(75, 2.16, 0.05, 500), VIEW_SNAP: { inv: new THREE.Matrix4(), pm: new THREE.Matrix4(), pos: new THREE.Vector3(), f: -1 }, state: { building: { H: 9 }, net: 'm', items: [] },
     sfx: (...a) => log.push(['sfx', a[0], a[1]]), toast: (t) => log.push(['toast', t]), $: () => null,
     staGame: () => true, staUse: () => true, staCost: () => 0.1, staPay: () => 1, staSprint: (w) => w, collide: (x, z) => [Math.max(0.3, Math.min(14, x)), Math.max(-8, Math.min(8, z))],
@@ -253,6 +257,27 @@ function same(a, b, name) {
     assert.equal(launches, 160); pass('同一球：站的位置、方向、高低一樣時，扣、吊、接、撲、舉打出去的球新舊完全一樣（各 80 球）');
   }
 
+  { // 12-27 使用者「手機在各項練習模式下沒有套用新的第三人稱」：同一球、同樣的動作，練習的鏡頭和身體跟比賽每個數字一樣；自己練球、走位課、示範照各自的規則
+    const mk = (kind, sg = 1) => { const w = newOn(), { E } = w; E.VM.sg = sg; E.collide = (x, z) => [sg * Math.max(0.3, Math.min(14, x * sg)), Math.max(-8, Math.min(8, z))]; if (kind !== '比賽') { E.VM.on = false; E.VM.phase = 'idle'; E.VM.c = null; E.VM.ball = null; const c = { id: 'c', x: 0, z: 0, rot: 0 }; if (kind === '自己練') { E.practiceRoom = true; } else Object.assign(E.TUT_COACH, { id: kind === '課' ? 'atk' : 'drill', court: c, sg, drill: kind === '課' ? null : { mode: 'atk' }, ball: null }); } return w; };
+    const go = (kind, act, sg) => { const { E, T } = mk(kind, sg), b = ballAt(E, [5 * sg, 3, -1], [-1 * sg, 5, 0.5]), out = []; if (kind !== '比賽') { E.VM.ball = null; if (kind !== '自己練') E.TUT_COACH.ball = b; } Object.assign(E.walk, { x: 2.5 * sg, z: 0, yaw: sg * Math.PI / 2 });
+      for (let i = 0; i < 100; i++) { T.t += 1000 / 60; b.v.y -= 9.8 * 0.8 / 60; b.m.position.addScaledVector(b.v, 0.8 / 60); if (i === 30) act(E, T, b); if (i > 30 && E.walk.air) E.walk.air.y = Math.max(0, 0.8 - ((i - 48) / 20) ** 2 * 0.8); E.updateWalk(1 / 60); E.pfPlace(1 / 60, id, id); const c = E.camera; out.push([c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.w, c.fov, E.walk.yaw, E.walk.pitch, E.walk.x, E.walk.z]); assert(out.at(-1).every(Number.isFinite), kind); }
+      return out; };
+    const acts = { 跑: (E) => { E.walk.joy = { x: 0.7, y: -0.5 }; }, 接: (E, T, b) => { E.walk.recv = { hold: true, t0: T.t }; E.VB.target = { b, x: 4, z: 0, t: 1, d: 2 }; }, 攔: (E) => { E.walk.air = { block: true, y: 0, vx: 0, vz: 0, vy: 0 }; }, 等著打: (E, T, b) => { b.lk = 'set'; E.VB.setSpot = { x: 2 * Math.sign(E.walk.x), z: 1, y: 3, until: T.t + 1500, b }; }, 舉: (E) => { E.walk.setAim = { shot: false }; } };
+    for (const [m, act] of Object.entries(acts)) for (const sg of [1, -1]) { const ref = go('比賽', act, sg); for (const kind of ['專項', '課', '自己練']) { const r = go(kind, act, sg); r.forEach((v, i) => v.forEach((q, j) => near(q, ref[i][j], 1e-9, `${kind}／${m}／第 ${i} 格第 ${j} 個`))); } }
+    { const { E } = mk('專項'); E.TP.manual = null; assert(E.tpActive() && E.pfCam(), '練習也先給第三人稱'); E.TUT_COACH.demoS = {}; assert(!E.tpActive(), '看示範：第一人稱'); E.TUT_COACH.demoS = null; E.TP.manual = false; assert(!E.tpActive(), '自己按「視角」換第一人稱照玩家的'); E.TP.manual = null; E.PF.on = false; assert(!E.tpActive(), '選舊手感：練習照舊第一人稱'); }
+    { const { E } = mk('專項'); assert(E.pfCam() && E.pfShow()); E.TUT_COACH.demoS = {}; assert(!E.pfCam(), '教練示範：人站在旁邊看，照舊鏡頭'); }
+    { const { E, T } = mk('自己練'); E.pfStep(1 / 60); for (let i = 0; i < 60; i++) E.pfLook(0.1); near(Math.abs(E.okAng(E.PF.off + 6)), 0, 1e-9, '自己練：可以轉一整圈'); E.pfLook(-6); const y = E.PF.yaw; assert(E.pfCam()); E.walk.x = -5; E.PF.px = -5; T.t += 16; E.pfStep(1 / 60); near(E.okAng(E.PF.yaw - y), E.okAng(E.PF.net + E.PF.off - y), 1e-9, ''); near(E.okAng(E.PF.yaw - E.PF.net - Math.PI), E.okAng(E.PF.off - Math.PI), 1e-9, ''); assert(Math.abs(E.okAng(E.PF.yaw - y)) < 1e-6, '繞到對面：畫面不轉');
+      E.vbCourt = () => null; assert(!E.pfCam(), '走出球場：照舊鏡頭'); E.pfStep(1 / 60); near(E.okAng(E.walk.yaw - y), 0, 1e-6, '走出球場：看同一邊'); }
+    { const { E } = mk('課'); E.pfStep(1 / 60); for (let i = 0; i < 60; i++) E.pfLook(0.1); assert(Math.abs(E.PF.off) <= 1.2, '一般課：跟比賽一樣最多轉 1.2'); E.TUT_COACH.id = 'move'; for (let i = 0; i < 60; i++) E.pfLook(0.1); assert(Math.abs(E.PF.off) <= Math.PI && E.PF.off !== -1.2, '走位課要轉一圈 360 度'); }
+    pass('練習也用新的第三人稱：專項、課程、自己練，鏡頭和身體跟比賽一模一樣；示範、走出球場照舊');
+  }
+  { // 12-27 使用者「而且視角會偏掉要對好 不然會很難看有沒有攔好」：看著旁邊、往旁邊飄著跳起來攔，畫面都要轉正，手在正中間
+    for (const off of [-1.1, -0.4, 0.4, 1.1]) for (const vz of [-2, 0, 2]) { const { E, T } = newOn(), b = ballAt(E, [-1, 3.3, 0]); Object.assign(E.walk, { x: 0.8, z: 0 }); E.pfStep(1 / 60); E.PF.off = -off; for (let i = 0; i < 30; i++) { T.t += 1000 / 60; E.pfStep(1 / 60); E.pfPlace(1 / 60, id, id); }
+      E.walk.jumpPrep = { t: 0, kind: 'block' }; for (let i = 0; i < 34; i++) { T.t += 1000 / 60; if (i === 6) { E.walk.jumpPrep = null; E.walk.air = { block: true, y: 0, vx: 0, vz, vy: 0 }; } if (E.walk.air) { E.walk.air.y = 0.75 * Math.sin(Math.min(1, (i - 5) / 38) * Math.PI); E.walk.z += vz / 60; } b.m.position.z = E.walk.z; E.pfStep(1 / 60); E.pfBody(1 / 60); E.pfPlace(1 / 60, id, id); }
+      const cam = E.camera; cam.aspect = 2.16; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); const f = new THREE.Vector3(); cam.getWorldDirection(f); assert(Math.abs(E.okAng(Math.atan2(-f.x, -f.z) - E.PF.net)) < 0.03, `攔網：畫面正對網子（原本看旁邊 ${off}）`); near(E.okAng(E.walk.yaw - E.PF.net), 0, 0.05, '身體也正對網子');
+      const v = new THREE.Vector3(E.walk.x, 2.3 + E.walk.air.y, E.walk.z).project(cam); assert(Math.abs(v.x) < 0.08, `手在畫面正中間（飄 ${vz}）：${v.x.toFixed(3)}`); }
+    pass('攔網時畫面轉正對網子、雙手在正中間');
+  }
   { // 12-27 使用者「手機版攔網的時候就要鎖著陀螺儀 跟電腦攔網起跳後就不能轉視角是一樣的概念」：真的跑收陀螺儀那一段，攔網從按下到落地都不動，落地就恢復；扣球、舉球照舊能轉
     const src = files['17-touch.js'].replaceAll('\r\n', '\n'), blk = src.match(/  const gyroBlk = [^\n]*\n/)[0], fi = src.indexOf('  const gyroFree = () =>'), free = src.slice(fi, src.indexOf(';\n', fi) + 2), k = src.indexOf("  addEventListener('devicemotion', "), body = src.slice(k + "  addEventListener('devicemotion', ".length, src.indexOf('\n  });', k) + 4);
     const { E, run, T } = newOn(); E.document = { body: { classList: { contains: () => false } }, querySelector: () => null }; E.screen = { orientation: { angle: 90 } }; Object.assign(E.GYRO, { ok: 0, on: false, t: 0, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: -1e9 }); E.VBSettings.values.gyroSens = 1; E.okAiming = () => false;
@@ -262,7 +287,7 @@ function same(a, b, name) {
     assert(turn({}) > 0.2, '落地就恢復'); assert(turn({ air: {} }) > 0.2, '扣球空中照舊能轉'); assert(turn({ setAim: { shot: false } }) > 0.2, '舉球照舊能轉');
     const rp = files['09-replay.js'], d = rp.indexOf("if (e.pointerType === 'touch' && walk.air && walk.air.block) { walk.blkAim"); assert(d > 0 && d < rp.indexOf('pfLook(dx * sens)') && d < rp.indexOf('walk.lookT = performance.now(); walk.yaw -= dx * sens'), '攔網中右半邊拖＝移動雙手，不轉畫面');
     // 「攔網跟打攻擊視角聚焦縮小個5%」：畫面上的大小＝1／tan(視野一半)，比 12-27 早上那版（50、44 度）小 5%
-    const big = (a, b) => Math.tan(b * Math.PI / 360) / Math.tan(a * Math.PI / 360); near(big(E.PF_C.bFov, 50), 0.95, 0.003, '攔網小 5%'); near(big(E.PF_C.sFov, 44), 0.95, 0.003, '扣球小 5%');
+    const big = (a, b) => Math.tan(b * Math.PI / 360) / Math.tan(a * Math.PI / 360); const kb = big(E.PF_C.bFov, 52.3), ks = big(E.PF_C.sFov, 46.1); assert(ks > 0.86 && ks < 0.9, '同一天再改：扣球 51.5% → 45%'); near(kb, ks, 0.01, '攔網跟著小一樣多');
     pass('攔網時鎖住陀螺儀、落地恢復；攔網和扣球的鏡頭小 5%');
   }
 
@@ -387,7 +412,7 @@ function same(a, b, name) {
     };
     const out = []; for (const sg of [1, -1]) for (const turn of [[0, 0], [25, -14], [-25, -20], [0, 8]]) {
       const { rows, hit } = run1(60, sg, { turn }); assert(hit); const h = rows.find((q) => q.hit >= 0), top = Math.max(...rows.map((q) => q.y)), before = rows.find((q) => q.t > 0.1); if (process.env.SHOW) console.log('扣球', sg, turn, '推近', (1 - h.far / before.far).toFixed(2), '高', top.toFixed(1), '往下', h.p.toFixed(0), '落點', JSON.stringify(rows[rows.indexOf(h) - 1].aim), '看不到', rows.filter((q) => q.t < h.t + 0.5 && !(q.ball && q.me)).length);
-      assert(top > 4.9 && top - before.y > 1.8, '有拉高：' + before.y + ' → ' + top); assert(h.y > 4.7 && h.p < -28, '打到時由上往下看：' + h.y + '／' + h.p); assert(h.aim === null); assert(1 - h.far / before.far > 0.5, '扣球跟跳發差不多近（12-27，後來「縮小個5%」所以 52% → 50%）：' + (1 - h.far / before.far)); const q0 = rows[rows.indexOf(h) - 1]; assert(q0.aim && Math.abs(q0.aim[1]) < 0.25 && Math.abs(q0.aim[2]) < 0.6, '落點在畫面中間：' + JSON.stringify(q0.aim));
+      assert(top > 4.9 && top - before.y > 1.8, '有拉高：' + before.y + ' → ' + top); assert(h.y > 4.7 && h.p < -28, '打到時由上往下看：' + h.y + '／' + h.p); assert(h.aim === null); near(1 - h.far / before.far, 0.45, 0.02, '扣球推近 45%（12-27 使用者指定）'); const q0 = rows[rows.indexOf(h) - 1]; assert(q0.aim && Math.abs(q0.aim[1]) < 0.25 && Math.abs(q0.aim[2]) < 0.6, '落點在畫面中間：' + JSON.stringify(q0.aim));
       const low = Math.min(...rows.filter((q) => q.hit >= 0 && q.hit < 0.2).map((q) => q.p)); assert(low < h.p - 3, '打到後再往下壓：' + h.p + ' → ' + low);
       for (const q of rows) { if (q.t < h.t + 0.5) assert(q.ball && q.me, `t=${q.t.toFixed(2)} 看得到球和自己 ${q.ball} ${q.me}`); }
       const end = rows.find((q) => q.hit > 1.5); assert(Math.abs(end.y - before.y) < 0.35, '1.5 秒內放回來：' + end.y + '／' + before.y);

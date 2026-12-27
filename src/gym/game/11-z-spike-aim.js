@@ -20,7 +20,7 @@ function vbDumpAimCalc() {
   const D = vbDumpSpot(ct, b.m.position), [tx, tz] = toWorldOf(ct.c, -D.sg * D.dep, D.lz); return { tx, tz, inside: true };
 }
 function vbSpikeAimCalc() {
-  const gd = !walk.air && typeof pfCam === 'function' && pfCam() && VM.phase === 'rally' && !walk.recv && pfMine();   // 手感試玩版：舉給我的球，助跑時就先畫，起跳前就能瞄好
+  const gd = !walk.air && typeof pfCam === 'function' && pfCam() && pfPh() === 'rally' && !walk.recv && pfMine();   // 手感試玩版：舉給我的球，助跑時就先畫，起跳前就能瞄好
   if ((!walk.air && !gd) || (walk.air && walk.air.block) || walk.setAim || walk.hold || walk.jserve || walk.serve || RP.on) return null;   // 只有起跳攻擊：攔網、舉球、發球不畫
   if (walk.swing && walk.swing.done) return null;   // 打出去了就收掉
   const ct = vbCourt(); if (!ct) return null;

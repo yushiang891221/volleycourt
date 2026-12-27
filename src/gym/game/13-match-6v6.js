@@ -852,7 +852,7 @@ function tutEv(name, data, ball) {
 }
 function tutSnapshot() {
   const ct = vbCourt(), velocity = walk.vel || [0, 0];
-  return { x: walk.x, z: walk.z, yaw: walk.yaw, pitch: walk.pitch,
+  return { x: walk.x, z: walk.z, yaw: typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw /* 新視角：看的是畫面，不是身體 */, pitch: walk.pitch,
     speed: Math.hypot(...velocity), sprint: (walk.keys.has('shift') || walk.joyRun) && Math.hypot(...velocity) > 0.1,
     focused:!globalThis.document?.hidden && (locked() || !!walk.noLock || coarse()), stamina: STA.v, crouch: !!walk.crouch, air: !!walk.air, airBlock: !!walk.air?.block,
     blkAim: walk.blkAim || 0, locked: locked(), tp: tpActive(), hold: !!walk.hold,
@@ -1061,7 +1061,7 @@ const TUT_COACH = {
     const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : mode === 'fset' ? 7.5 : 1, (mode === 'atk' ? -2.3 : mode === 'fset' ? 0.6 : 1.2) * this.sg);
     if (mode !== 'defense') this.coach = this.avatar(setter);
     if (mode === 'atk' && !opts.noFeeder) {
-      d.feeder = this.avatar(this.world(6, 0));
+      d.feeder = this.avatar(this.world(6, typeof pfPracT === 'function' && pfPracT() ? -2.2 * this.sg : 0));   /* 手機第三人稱：站旁邊，才不會擋在鏡頭前面 */
       d.feeder.g.rotation.y = Math.atan2(setter.x - d.feeder.g.position.x, setter.z - d.feeder.g.position.z);
     }
     if (mode === 'block' || mode === 'defense') {

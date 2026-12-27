@@ -44,7 +44,7 @@ function okRecvAt(b) {   // 接球：身體站在球後面，球落在前臂平�
   const y = okRecvYaw(b), fx = -Math.sin(y), fz = -Math.cos(y);
   return { t: pr.t - (b.v.length() > 12 ? 0.1 : OK_LEAD), tc: pr.t, go: [pr.x - fx * RECV_PLAT.fwd, pr.z - fz * RECV_PLAT.fwd], x: pr.x, z: pr.z };
 }
-function okRecvYaw(b) { const C = okCourt(), n = okNetYaw(C), h = Math.hypot(b.v.x, b.v.z); return h < 1.5 ? n : n + clamp(okAng(Math.atan2(b.v.x, b.v.z) - n), -1.3, 1.3); }   // 面向來球（最多偏離網子 75 度）
+function okRecvYaw(b, n = okNetYaw(okCourt())) { const h = Math.hypot(b.v.x, b.v.z); return h < 1.5 ? n : n + clamp(okAng(Math.atan2(b.v.x, b.v.z) - n), -1.3, 1.3); }   // 面向來球（最多偏離網子 75 度）
 // 現在該按什麼：{ act, sub, t（還有幾秒該按，null＝還不用按）, b, go（放開搖桿要跑去哪）, my }
 function okPhase() {
   const C = okCourt(), none = { act: 'recv', sub: null, t: null, b: null, go: null };

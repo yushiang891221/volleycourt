@@ -160,6 +160,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       if (k === 'spike') assert(S.me[2] > 0.3, '扣球要停在空中：' + S.me[2]);
       const under = await ev(`(() => { const e = document.elementFromPoint(innerWidth * .6, innerHeight * .55); return e ? e.tagName + '#' + e.id + '.' + e.className : '無'; })()`);
       if (!MOBILE) assert.doesNotMatch(under, /^(BUTTON|A|INPUT|DIALOG)#/, '點球場的位置被按鈕蓋住：' + under);
+      if (process.env.LATE && k === 'block') await ev(`__gym.teach.served = false`);   // 當成還沒輪過自己發球
       await press(k); await until(`按了「${k}」放開`, `!__gym.teach.clock.held`, 5000); const S3 = await st(); holds[k] = (holds[k] || 0) + 1;
       if (k === 'block') {   // 攔網：按了先跳起來，對面扣下來才攔回去，球要落在對面、我們得分
         const jump = await ev(`!!__gym.walk.air || __gym.teach.done.block`); assert(jump, '按了攔網要跳起來'); await sl(120); await shot('教-按了-block');
@@ -169,6 +170,12 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       assert(!S3.held && S3.done.includes(k), `按了「${k}」要接著走`);
       const mv = Math.hypot(S3.ball[0] - S.ball[0], S3.ball[1] - S.ball[1], S3.ball[2] - S.ball[2]), went = S3.t - S.t; assert(mv < 0.3 + went * 25, `恢復時球不能跳一格：${mv.toFixed(2)} 公尺、${went.toFixed(2)} 秒`);
       await sl(150); await shot('教-按了-' + k);
+    }
+    // 12-27：還沒輪到自己發球就把四個動作教完（看誰得分，偶爾會發生）→ 遊戲會在第一次輪到自己發球時補亮一次；以前這裡不等，GitHub 上偶爾沒過。LATE=1＝故意走這條
+    if (TEACH && !S.on && !S.served) for (const T1 = Date.now(); Date.now() - T1 < 60000 && !S.served; await sl(100)) {
+      S = await st(); if (S.p !== lastP) { teachLog.push(`（補）${S.p || '（沒有提示）'}　${S.sc}`); lastP = S.p; }
+      if (S.p === 'serve') { await press('serve'); await sl(300); S = await st(); continue; }
+      await ev(`(() => { const V = __gym.vm; if (V.phase === 'rally' && V.ball) { V.ball.v.x *= 0.2; V.ball.v.z *= 0.2; } if (V.phase === 'dead') { V.srvTeam = 0; V.srvIdx[0] = 0; if (V.next && !V.next.fast) { V.next.fast = 1; V.next.at = Math.min(V.next.at, V.t + 0.5); } } if (V.phase === 'serve') { V.whT = Math.min(V.whT, performance.now() + 150); if (V.serveAt < 1e8) V.serveAt = Math.min(V.serveAt, V.t + 0.3); } })()`);   // 讓這球快點落地、下一球換自己發
     }
     if (TEACH) {
       console.log('教學過程：\n  ' + teachLog.join('\n  '));
