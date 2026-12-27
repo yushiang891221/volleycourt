@@ -7,7 +7,7 @@ import { LIMIT, STATUS, clean } from './issue-rules.js';
 
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, go) => { const b = mk('button', cls, text); b.type = 'button'; if (go) b.onclick = go; return b; };
-const IC = { rep: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', ar: '<path d="M9 5l7 7-7 7"/>', bk: '<path d="M15 5l-7 7 7 7"/>', fl: '<path d="M6 21V4h12l-3 4.5 3 4.5H6"/>', ck: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>' };
+const IC = { rep: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', ar: '<path d="M9 5l7 7-7 7"/>', bk: '<path d="M15 5l-7 7 7 7"/>', fl: '<path d="M6 21V4h12l-3 4.5 3 4.5H6"/>', ck: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>', lk: '<path d="M5 11h14v9H5zM8 11V7.5a4 4 0 0 1 8 0V11"/>' };
 const ic = (k) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'iq-i ' + k); s.setAttribute('aria-hidden', 'true'); s.innerHTML = IC[k]; return s; };
 const said = (tag, cls, text) => { const e = mk(tag, cls, text); e.dataset.raw = ''; return e; };   // 玩家打的字：不翻譯
 const toast = (t) => window.VBPartyBridge?.notify(t);
@@ -15,7 +15,7 @@ const guest = () => !!window.VBGuest?.on;
 const ago = (ms) => { const m = Math.max(0, Date.now() - ms) / 60e3; return m < 1 ? '剛剛' : m < 60 ? `${Math.floor(m)} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : m < 43200 ? `${Math.floor(m / 1440)} 天前` : new Date(ms).toLocaleDateString('en-CA').replaceAll('-', '/'); };
 
 let d, wrap, back, view = 'list', sort = 'top', rows = [], page = 0, more = false, cur = null, seq = 0, listAt = 0, stale = false, busy = false, kept = 0;
-const me = { v: {}, mine: new Set(), maker: false, flags: 0 }, draft = { title: '', text: '', why: {}, say: {} };
+const me = { v: {}, mine: new Set(), maker: false, flags: 0 }, draft = { title: '', text: '', moved: '', why: {}, say: {} };
 
 // ---------- 連線 ----------
 const token = async () => { try { return guest() ? '' : await (await getAccountService()).accessToken(); } catch { return ''; } };
@@ -46,8 +46,10 @@ const wait = (text) => mk('p', 'iq-wait', text);
 const again = (go) => { const w = mk('div', 'iq-wait'); w.append(mk('b', '', '連不上，請再試一次'), btn('k-bt', '再試一次', go)); return w; };
 function show(...nodes) { wrap.replaceChildren(...nodes); }
 function go(v) {
-  view = v; seq++; d.dataset.iq = v;
-  back.hidden = v === 'list' || v === 'flags'; d.querySelector('.iq-tabs').hidden = !back.hidden; d.querySelector('.iq-new').hidden = v !== 'list';
+  if (!pick(v !== 'box')) return;   // 信正在寄：先不換
+  view = v; seq++; d.dataset.iq = v; const write = v === 'new' || v === 'box', P = d.querySelector('.iq-pick');
+  back.hidden = v === 'list' || v === 'flags'; d.querySelector('.iq-tabs').hidden = !back.hidden || !me.maker; d.querySelector('.iq-new').hidden = v !== 'list'; P.hidden = !write;
+  for (const b of P.children) b.setAttribute('aria-checked', String((b.dataset.to === 'box') === (v === 'box')));
   for (const b of d.querySelectorAll('.iq-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === (v === 'flags' ? 'flags' : 'pub')));
 }
 // 按一下先問（檢舉、收回、藏起來）：蓋在那一則上面，不跳視窗
@@ -63,8 +65,8 @@ function row(x) {
   const r = mk('span', 'iq-rp'); r.append(ic('rep'), mk('span', '', x.r)); b.append(state(x.s), said('b', '', x.t), V, r, ic('ar')); return b;
 }
 function drawList(loading = false) {
-  if (!rows.length && !loading) {   // 一個都沒有：中間一顆大的「提議題」，右上那顆和排序先收起來
-    const w = mk('div', 'iq-wait iq-none'); w.append(ic('rep'), mk('b', '', '還沒有議題'), btn('k-bt', '提議題', propose)); d.querySelector('.iq-new').hidden = true; show(w); return;
+  if (!rows.length && !loading) {   // 一個都沒有：中間一顆大的「寫建議」，右上那顆和排序先收起來
+    const w = mk('div', 'iq-wait iq-none'); w.append(ic('rep'), mk('b', '', '還沒有議題'), btn('k-bt', '寫建議', propose)); d.querySelector('.iq-new').hidden = true; show(w); return;
   }
   const top = mk('div', 'iq-tool'), seg = mk('div', 'k-seg'), list = mk('div', 'iq-list'); seg.setAttribute('role', 'radiogroup');
   for (const [k, t] of [['top', '最多附議'], ['new', '最新']]) { const b = btn('', t, () => { if (k !== sort) { sort = k; load(); } }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === sort)); seg.append(b); }
@@ -152,7 +154,7 @@ async function manage(op, kind, ref, val) {
 // ---------- 寫字 ----------
 function field(name, [min, max], value, keep, lines) {
   const l = mk('label', 'iq-f'), h = mk('span', 'iq-fh'), i = mk(lines ? 'textarea' : 'input'), c = mk('small'); i.maxLength = max * 2; i.value = value; i.autocomplete = 'off';
-  const draw = () => { const n = [...clean(i.value, lines)].length; c.textContent = `${n} / ${max}`; c.classList.toggle('bad', n > max); l.ok = n >= min && n <= max; };
+  const draw = () => { const n = [...clean(i.value, lines)].length; c.textContent = n > max ? `多了 ${n - max} 字` : `${n} / ${max}`; c.classList.toggle('bad', n > max); l.ok = n >= min && n <= max; };
   i.oninput = () => { keep(i.value); draw(); l._on?.(); }; draw(); h.append(mk('b', '', name), c); l.append(h, i); l.input = i; return l;
 }
 function acts(text, fields, submit, cancel) {
@@ -163,10 +165,21 @@ function objection() {
   const one = mk('div', 'iq-one'), R = mk('div', 'iq-R why'), f = field('為什麼異議', LIMIT.say, draft.why[id] || '', (v) => { draft.why[id] = v; }, true);
   R.append(f, acts('送出異議', [f], async () => { if (await vote(-1, f.input.value)) delete draft.why[id]; }, drawOne)); one.append(left(), R); show(one); f.input.focus({ preventScroll: true });
 }
-function propose() {
-  if (needLogin()) return; go('new');
+// 12-28 使用者「要變成議題嗎還是要匿名寄給作者的選項 可以去點選」：最上面兩顆選要給誰看，打好的字帶著走
+//   寄給作者那邊只有一格：標題放第一行，換回來再拆開。寫到一半的私訊離開再回來，還是停在寄給作者，不會變成公開
+const note = () => d.querySelector('#feedback-body');
+const fill = (v) => { const n = note(); n.value = v; n.dispatchEvent(new Event('input')); };
+function turn(to) {
+  if (busy || (to === 'box') === (view === 'box')) return;
+  if (to === 'box') { draft.moved = draft.title.trim(); fill([draft.moved, draft.text.trim() ? draft.text : ''].filter(Boolean).join('\n')); draft.title = draft.text = ''; go('box'); show(); return; }
+  if (!pick(true)) return; const v = note().value, m = draft.moved, own = m && (v === m || v.startsWith(m + '\n'));
+  draft.title = own ? m : ''; draft.text = own ? v.slice(m.length + 1) : v; draft.moved = ''; fill(''); write();
+}
+const propose = () => { if (needLogin()) return; if (note().value.trim()) { go('box'); show(); } else write(); };
+function write() {
+  go('new');
   const w = mk('div', 'iq-form'), t = field('標題', LIMIT.title, draft.title, (v) => { draft.title = v; }), b = field('內容', LIMIT.body, draft.text, (v) => { draft.text = v; }, true);
-  w.append(t, b, acts('送出', [t, b], async () => {
+  w.append(t, b, acts('公開送出', [t, b], async () => {
     const title = clean(draft.title), text = clean(draft.text, true), r = await send('new', { title, text }); if (!r) return;
     draft.title = draft.text = ''; me.v[r.id] = 1; rows.unshift(r); listAt = 0; cur = { ...r, b: text, maker: [], posts: [] }; if (view === 'new') drawOne();
   }, home)); show(w); t.input.focus({ preventScroll: true });
@@ -174,11 +187,11 @@ function propose() {
 
 // ---------- 作者：被檢舉的 ----------
 function flagTab() {
-  const nav = d.querySelector('.iq-tabs'); let b = nav.querySelector('[data-tab=flags]'); if (!me.maker) { b?.remove(); return; }
-  if (!b) { b = btn('', '檢舉', () => flags()); b.dataset.tab = 'flags'; b.setAttribute('aria-pressed', 'false'); b.append(mk('span', 'k-n')); nav.append(b); } b.querySelector('.k-n').textContent = me.flags || '';
+  const nav = d.querySelector('.iq-tabs'); let b = nav.querySelector('[data-tab=flags]'); if (!me.maker) { b?.remove(); nav.hidden = true; return; }
+  if (!b) { b = btn('', '檢舉', () => flags()); b.dataset.tab = 'flags'; b.setAttribute('aria-pressed', 'false'); b.append(mk('span', 'k-n')); nav.append(b); } nav.hidden = !back.hidden; b.querySelector('.k-n').textContent = me.flags || '';
 }
 async function flags() {
-  pick(true); go('flags'); const n = seq; show(wait('讀取中…'));
+  go('flags'); const n = seq; show(wait('讀取中…'));
   try {
     const r = await post('flags'); if (n !== seq) return; me.flags = r.length; flagTab(); const l = mk('div', 'iq-list'); if (!r.length) l.append(wait('沒有被檢舉的'));
     for (const x of r) {
@@ -191,15 +204,16 @@ async function flags() {
 
 // ---------- 開關 ----------
 const home = () => { if (!rows.length || !listAt) load().catch(() => {}); else { go('list'); drawList(); } };
-let pick = () => {};
-// panel＝匿名建議那個視窗、box(on)＝切到公開議題（true）或信箱（false）。回傳 false＝還沒開放，照舊只有信箱
+let pick = () => true;
+// panel＝匿名建議那個視窗、box(on)＝顯示議題（true）或信箱（false），正在寄信時回 false。回傳 false＝還沒開放，照舊只有信箱
 export async function openIssues(panel, box) {
   if (!d) {
     d = panel; pick = box; wrap = d.querySelector('.iq-wrap');
-    if (!document.getElementById('iq-css')) await new Promise((r) => { const l = mk('link'); l.id = 'iq-css'; l.rel = 'stylesheet'; l.href = 'css/issues.css?v=1228'; l.onload = l.onerror = r; document.head.append(l); setTimeout(r, 3000); });
+    if (!document.getElementById('iq-css')) await new Promise((r) => { const l = mk('link'); l.id = 'iq-css'; l.rel = 'stylesheet'; l.href = 'css/issues.css?v=1228b'; l.onload = l.onerror = r; document.head.append(l); setTimeout(r, 3000); });
     back = btn('iq-back', null, () => (view === 'why' ? drawOne() : home())); back.setAttribute('aria-label', '返回'); back.append(ic('bk')); back.hidden = true; d.querySelector('.k-h h2').before(back);
-    d.querySelector('.iq-tabs [data-tab=pub]').onclick = () => { pick(true); home(); }; d.querySelector('.iq-new').onclick = propose;
+    for (const [to, k, t, s] of [['pub', 'rep', '公開成議題', '大家可以附議'], ['box', 'lk', '只寄給作者', '別人看不到']]) { const b = btn('', null, () => turn(to)); b.dataset.to = to; b.setAttribute('role', 'radio'); b.append(ic(k), mk('b', '', t), mk('small', '', s)); d.querySelector('.iq-pick').append(b); }
+    d.querySelector('.iq-tabs [data-tab=pub]').onclick = () => home(); d.querySelector('.iq-new').onclick = propose;
   }
-  pick(true); if (Date.now() - listAt < 60e3 && rows.length) { home(); return true; }
+  if (Date.now() - listAt < 60e3 && rows.length) { home(); return true; }
   try { await load(); return true; } catch { listAt = 0; return false; }
 }
