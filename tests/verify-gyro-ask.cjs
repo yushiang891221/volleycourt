@@ -27,8 +27,12 @@ const rest = () => new Promise((r) => setTimeout(r, 0));
   { const p = phone({ ans: 'denied' }); await rest(); await p.press(); assert.equal(p.gyro.state, 'no', '按了不允許'); p.saved = null; p.ans = 'granted'; await p.press(); assert.equal(p.gyro.state, 'ok', '被拒絕後按鈕還要能再問'); }
   { const p = phone({ stored: { gyroLook: false } }); await rest(); assert.equal(p.values().gyroLook, false); await p.press(); assert.equal(p.values().gyroLook, true, '關著的按開啟＝一起打開'); assert.equal(p.gyro.state, 'ok'); }
   { const p = phone({ need: false }); await rest(); assert.equal(p.gyro.state, 'ok', '安卓不用問'); assert.equal(p.gyro.need, false); }
-  assert.match(src, /gyro\.need\?'[^']*data-gyro>/, '設定「遊戲」頁要有開啟的按鈕'); assert.match(src, /hasAttribute\('data-gyro'\)\) gyro\.ask\(\)/, '按鈕要接上');
+  // 12-27 玩家「陀螺儀關不了」：設定裡以前有兩行，下面那顆「已開啟」按不動 → 只留一個「陀螺儀」開關（安卓、iPhone 同名），還沒允許或被拒絕才多一行
+  assert.match(src, /check\('gyroLook','陀螺儀'\)\+\(gyro\.need\?/); for (const w of ['轉動手機轉視角', '已開啟']) assert(!src.replace(/\/\*.*?\*\//g, '').includes(w), '不能再有：' + w);
+  assert.match(src, /hasAttribute\('data-gyro'\)\) gyro\.ask\(\)/, '按鈕要接上'); assert.match(src, /k==='gyroLook'\) \{ if\(el\.checked\) gyro\.ask\(\); render\(\); \}/, '打開開關的當下就問');
+  { const a = src.indexOf("{ const r=dialog.querySelector('[data-gyro-row]')"), code = src.slice(a, src.indexOf('/*', a)).trim(), row = {}, no = {}, dialog = { querySelector: (q) => (q === '[data-gyro-row]' ? row : no) }; const f = new Function('dialog', 'values', 'gyro', code);
+    for (const [on, state, r, n] of [[true, 'ok', false, false], [false, 'ok', false, false], [true, 'ask', true, false], [false, 'ask', false, false], [true, 'no', true, true], [false, 'no', false, false], [true, 'busy', false, false]]) { f(dialog, { gyroLook: on }, { state }); assert.deepEqual([!row.hidden, !no.hidden], [r, n], `開關 ${on}、${state}`); } }
   const touch = read('src/gym/game/17-touch.js'); assert.ok(!/requestPermission/.test(touch), '比賽裡不另外問'); assert.equal((touch.match(/GP\.ask\(\)/g) || []).length, 1, '比賽裡只有「開啟陀螺儀」那顆會問，碰螢幕不跳');
   assert.match(read('gym.html'), /GP = VBSettings\.gyro/, 'gym.html 已重新打包');
-  console.log('PASS 陀螺儀：自己按才問、設定裡能開、允許過直接能用、被拒絕能再按');
+  console.log('PASS 陀螺儀：自己按才問、設定裡能開、允許過直接能用、被拒絕能再按；設定只有一個開關');
 })().catch((e) => { console.error(e); process.exit(1); });

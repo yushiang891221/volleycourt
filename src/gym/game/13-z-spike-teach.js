@@ -109,7 +109,7 @@ function spkDid() {   // 停住時：做對了沒
 }
 // ---- 第二顆：不停，到該做的時候亮一下（早 0.27 秒亮：看到之後 0.1～0.4 秒按都打得到）
 function spkSignal(t) {
-  const S = SPK; if (S.ph === 'watch' && S.glide && t <= SPK_C.jump + SPK_C.run + SPK_C.react) S.ph = 'go';
+  const S = SPK; if (S.ph === 'watch' && S.glide && t <= SPK_C.jump + SPK_C.run + SPK_C.react) { S.ph = 'go'; S.far = spkL()[0] > SPK_C.x0 + 0.8; }   // 該跑了還沒走回來：這顆沒打好不怪他、不算
   if (S.stage !== 1) return;
   const run = SPK_RUN ? SPK_C.dash : SPK_C.run;
   spkUi(S.hit || walk.swing ? '' : walk.air || walk.jumpPrep ? 'rel' : S.jump || t < 0.3 ? '' : t <= SPK_C.jump + SPK_C.react ? 'jump' : t <= SPK_C.jump + run + SPK_C.react ? 'run' : '');
@@ -131,7 +131,7 @@ function spkOver(t) {
   if (!H) why = !J ? (S.tRun == null ? '沒助跑' : '跳太晚') : J.t > 0.85 ? '跳太早' : J.t < 0.42 ? '跳太晚' : early ? '太早跑' : !ran ? '沒助跑' : !S.swung ? (S.chg ? '太晚放開' : '要按住') : Math.abs(S.swung[1]) > 0.6 ? '沒對準球' : S.swung[0] < 0 ? '太早跑' : S.swung[0] > 1.1 ? '沒助跑' : '太晚放開';
   else if (H.tip) why = '要按住'; else if (!H.air || !J) why = '沒助跑'; else if (!ran) why = early ? '太早跑' : '沒助跑';
   else if (H.hh < SPK_C.minH) why = J.t > 0.7 ? '跳太早' : '跳太晚'; else if (!S.over) why = '掛網'; else if (!inside) why = '出界';
-  const r = { stage: S.stage, void: !!S.void, ok: S.stage ? !why : !!(H && S.over), why: S.void || (!S.stage && H && S.over) ? '' : why, J, H, sw: S.swung }, done = S.done; spkStop();
+  const r = { stage: S.stage, void: !!S.void || (!!S.far && !!why), ok: S.stage ? !why : !!(H && S.over), why: S.void || S.far || (!S.stage && H && S.over) ? '' : why, J, H, sw: S.swung }, done = S.done; spkStop();
   if (window.__gym) window.__gym.spk = r; if (r.why) spkWord(r.why); done?.(r); return true;
 }
 // ---- 畫面：一句短話。停住時整個變暗；第二顆只剩信號
