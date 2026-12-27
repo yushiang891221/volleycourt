@@ -7,7 +7,7 @@ import { guestReady, isGuest, blocked, ask, TRIAL_URL, LOCK_ICON, LOCK_TEXT, gue
 const $ = (id) => document.getElementById(id), de = document.documentElement, isNew = de.classList.contains('lb2');
 const MAP = [   // [按鈕, 功能代號]；兩種大廳都有的原本按鈕＋舊大廳自己的
   ['[data-gquick]', 'quick'], ['#rank-open', 'board'], ['#profile-open, #my-summary', 'profile'], ['#equip-open', 'equip'], ['#friends-open', 'friends'],
-  ['.players.panel, :is(.hud-btn, .m-tb-btn):has([data-icon="users"])', 'friends'], ['#team-open, #tab-team', 'team'], ['#tab-cup', 'cup'], ['#mail-open', 'mail'], ['#feedback-open', 'feedback'],
+  ['.players.panel, :is(.hud-btn, .m-tb-btn):has([data-icon="users"])', 'friends'], ['#team-open, #tab-team', 'team'], ['#tab-cup', 'cup'], ['#mail-open', 'mail'], ['#feedback-open', isNew ? 'issues' : 'feedback'],
   ['#login-week-open', 'missions'], ['.lobby-tabs [data-page="custom"], #create, #quick, .hud-fun', 'room'], ['#start-match, .match-card [data-mode]', 'ranked'],
   ['#m-invite, .empty-slot button', 'party'], ['#lobby-shell .chat, .hud-chat-fold, :is(.hud-btn, .m-tb-btn):has([data-icon="chat"])', 'chat'],
 ];

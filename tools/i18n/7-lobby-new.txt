@@ -293,3 +293,41 @@ T 換頁 | T: next page | Tで次へ
 建議 | Ideas | ご意見
 追蹤送「問號」噴漆，到系統郵件領 | Follow us for a free spray. Claim it in Mail | フォローでスプレーをプレゼント。メールで受け取れます
 追蹤 Threads，到系統郵件領 | Follow us on Threads, then claim it in Mail | Threadsをフォローしてメールで受け取る
+## 公開議題（匿名建議）
+公開議題 | Topics | みんなの議題
+只給作者 | Private note | 作者だけに送る
+提議題 | New topic | 議題を出す
+最多附議 | Most backed | 賛成順
+最新 | Newest | 新着順
+附議 | Agree | 賛成
+異議 | Disagree | 反対
+討論中 | Open | 議論中
+要做 | Planned | 対応予定
+做好了 | Done | 完了
+先不做 | Not now | 見送り
+還沒有議題 | No topics yet | 議題はまだありません
+還沒有人留言 | No comments yet | コメントはまだありません
+匿名 | Anonymous | 匿名
+作者 | Maker | 作者
+為什麼異議 | Why do you disagree? | 反対の理由
+送出異議 | Send | 反対を送る
+收回異議 | Take it back | 反対を取り消す
+收回 | Take back | 取り消す
+檢舉 | Report | 通報
+已檢舉 | Reported | 通報しました
+標題 | Title | タイトル
+內容 | Details | 内容
+再試一次 | Try again | もう一度
+連不上，請再試一次 | Can't connect. Please try again | 接続できません。もう一度お試しください
+先打完一場比賽 | Finish one match first | 先に1試合プレイしてください
+等 30 秒再送 | Wait 30 seconds, then send again | 30秒待ってから送ってください
+今天的次數用完了 | You have reached today's limit | 今日の上限に達しました
+一天只能提一個議題 | One new topic per day | 議題は1日1つまでです
+你不能在這裡發言 | You can't post here | ここには投稿できません
+這則已經不在了 | This post is gone | この投稿はもうありません
+你已經異議過了 | You already disagreed | すでに反対しています
+請寫異議的理由 | Please write why you disagree | 反対の理由を書いてください
+有不能用的字，換個說法 | Some words aren't allowed. Please rephrase | 使えない言葉があります。言い換えてください
+不能放網址 | Links aren't allowed | URLは使えません
+{}要 {n}～{n} 字 | {0*}: {1} to {2} characters | {0*}は{1}〜{2}文字です
+理由 | Reason | 理由

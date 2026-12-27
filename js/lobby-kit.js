@@ -12,7 +12,7 @@ const K = {
   '.vb-settings': ['設定', 'ink', 'set', '[data-close]', ':scope > nav', '', 'clay'],
   '#profile-panel': ['個人檔案', 'blue', 'fr', '.pf-x', '.pf-tabs', '[data-action]', 'clay'],
   '#about-game': ['關於遊戲', 'teal', 'info', '.ag-close', '', '', 'clay'],
-  '#feedback-panel': ['匿名建議', 'clay', 'pen', '[data-close]', '', '', 'blue'],
+  '#feedback-panel': ['匿名建議', 'clay', 'pen', '[data-close]', '.iq-tabs', '.iq-new', 'blue'],
   '#cup-panel': ['', 'sun', 'cup', '.cup-x', '', '.cup-back,h2', ''],
   '#equip-panel': ['造型', 'clay', 'jersey', '.lr-x', '', '.lr-tools', ''],
   '#shop-panel': ['商店', 'sun', 'shop', '', '', '.sp-coins', 'clay'],

@@ -267,7 +267,7 @@ const link = (k, name, url, title) => { const a = icon(mk('a', 'l2-ic'), k, name
 const panel = (k, name, short, sel, id) => { const b = icon(btn('l2-ic'), k, name, short); b.onclick = flip(b, sel, () => $(id).click()); return b; };
 const mine = panel('me', '個人檔案', '檔案', '#profile-panel', 'profile-open'), about = panel('info', '關於遊戲', '關於', '#about-game', 'about-open'), pen = panel('pen', '匿名建議', '建議', '#feedback-panel', 'feedback-open'), X = [about, pen];   // 12-26 使用者「中間用一條線切開來」「跟遊戲本身有關的一邊 跟social media或是其他東西有關的一邊」：X＝線右邊
 about.classList.add('l2-cut'); const game = [mine];
-mine.dataset.g = 'profile'; pen.dataset.g = 'feedback';   // 訪客鎖住的
+mine.dataset.g = 'profile'; pen.dataset.g = 'issues';   // 訪客鎖住的；議題可以看，信箱在裡面自己鎖（js/feedback.js）
 const aboutDot = mk('i', 'l2-dot'); about.append(aboutDot);   // 還沒看過創作想法
 X.push(link('line', 'LINE', LINE_GROUP, 'LINE 社群'));
 { const a = link('threads', 'Threads', THREADS_URL, '追蹤送「問號」噴漆，到系統郵件領'); a.addEventListener('click', () => goFollow()); X.push(a); }   // 點了再回到遊戲，郵件裡的噴漆才能領（js/follow-gift.js）
