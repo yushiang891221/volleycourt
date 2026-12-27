@@ -740,7 +740,7 @@ function vmSayFmt(t) {
 // 12-07 使用者：放中間上面還是擋視野 → 裁判訊息直接寫在計分板裡（隊名右邊），得分那隊的分數閃一下；手機打球中計分板收起來，只有 2 秒以上的重要訊息才讓它掉下來
 function vmSay(t, kind = '', ms = 1600) {
   const m = $('vm-call'), f = vmSayFmt(t), sc = $('vm-sc');
-  m.textContent = f.word; m.dataset.k = kind; m.hidden = !f.word; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
+  m.textContent = uiAtk(f.word); m.dataset.k = kind; m.hidden = !f.word; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
   $('vm-hud').classList.add('saying'); document.body.classList.toggle('vm-say', ms >= 2000);
   sc.classList.remove('fa', 'fb'); void sc.offsetWidth; if (f.side >= 0) sc.classList.add(f.side ? 'fb' : 'fa');
   clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);

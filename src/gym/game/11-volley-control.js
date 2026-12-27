@@ -3056,7 +3056,7 @@ function vbKeyCue(cue, touch) {
     const ct = vbCourt(), net = ct && Math.abs(ct.lx) < 4.5 && vbIsSetter();   // 舉球員：右鍵＝貼網吊到對面三米線中間
     if (VB.target && !walk.hold && !walk.recv && !walk.ohQ) rows.push([kn('v'), VB.assistM > 0 ? '按住接球（會自己跑過去）' : '按住接球（滑鼠左右＝換左右手高低）'], ...(second ? [[kn('sf'), '按住正舉'], [kn('oh'), '按住背舉']] : [[kn('sf'), '按住上手接球']]));
     if (k === 'jump') rows.push([kn(' '), '跳']);
-    else if (k === 'hit') rows.push(['Left', '攻擊'], ['Right', '吊球']);
+    else if (k === 'hit') rows.push([K.atk ? kn('atk') : 'Left', '攻擊'], ['Right', '吊球']);
     else if (k === 'set') { if (!rows.length) rows.push([kn('sf'), vmThird() ? '按住送過網' : '按住正舉'], ...(vmThird() ? [] : [[kn('oh'), '按住背舉']])); if (net) rows.push(['Right', '吊球']); }
     else if (k === 'block') rows.push([kn('b'), '攔網']);
   }

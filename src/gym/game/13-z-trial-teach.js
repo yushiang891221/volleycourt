@@ -31,7 +31,7 @@ function teachUi(k, hold = false) {
   const T = TEACH, id = k ? k + (hold ? '!' : '') : ''; if (!T || T.prompt === id) return; T.prompt = id;
   const root = document.documentElement; root.classList.toggle('tc-hold', hold); if (k) root.dataset.tc = TEACH_BTN[k] || k; else delete root.dataset.tc;
   const card = T.el.querySelector('.tc-card'); card.hidden = !k; if (!k) return;
-  const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = '<kbd class="long">滑鼠左鍵</kbd>';
+  const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = K.atk ? key('atk') : '<kbd class="long">滑鼠左鍵</kbd>';
   const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', recv: key('v') + '接球', set: key('sf') + '舉球', spike: mouse + '扣球', block: '對面跳起來，按' + key('b') + '攔網', serve: mouse + '發球', end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球' };
   const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', set: '按亮的鍵　舉球', spike: '按亮的鍵　扣球', block: '對面跳起來，按亮的鍵　攔網', serve: '按亮的鍵　發球', end: '換你自己打　按住扣球起跳，放開打出去', setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' };
   card.innerHTML = `<b>${(ph ? tp : pc)[k]}</b>`;
@@ -216,7 +216,7 @@ function teachHit() {
   T.plan = null; teachDone(k);
 }
 // ---- 按鍵：只有「輪到教的那一下」和暫停時才攔（00-imports-setup.js 最早掛上，比遊戲自己的按鍵先收到）；移動、選單、其他時候照舊
-const TEACH_KEY = { v: 'recv', sf: 'set', oh: 'set', ' ': 'jump', b: 'block' }, TEACH_ACT = { bump: 'recv', set: 'set', spike: 'spike', block: 'block' };
+const TEACH_KEY = { v: 'recv', sf: 'set', oh: 'set', ' ': 'jump', b: 'block', atk: 'spike' }, TEACH_ACT = { bump: 'recv', set: 'set', spike: 'spike', block: 'block' };
 function teachInput(e) {
   const T = TEACH; if (!T || !(T.on || T.prompt === 'serve') || !walk.on || VBSettings.isOpen) return;
   const tg = e.target && e.target.closest ? e.target : null; let act = '';

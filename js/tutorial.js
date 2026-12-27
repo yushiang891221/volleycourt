@@ -11,7 +11,7 @@
   ];
   const empty = () => ({ v: 3, done: {}, at: {}, updated: 0 });
   const copy = value => JSON.parse(JSON.stringify(value));
-  const T = s => root.VBI18n ? root.VBI18n.t(s) : s;   // 12-23 日文、英文：句子中間夾著按鍵標籤，整句先翻好再放上畫面（中文原樣）
+  const T = s => { const t = root.VBI18n ? root.VBI18n.t(s) : s; return root.VBSettings?.atkSwap ? root.VBSettings.atkSwap(t) : t; };   /* atkSwap：自己設了攻擊鍵，「左鍵」換成那顆 */   // 12-23 日文、英文：句子中間夾著按鍵標籤，整句先翻好再放上畫面（中文原樣）
   const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function create(options = {}) {

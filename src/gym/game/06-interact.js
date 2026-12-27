@@ -113,7 +113,7 @@ function updateFocus() {
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
   else if (!window.VBTutorial?.active) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
   else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
-  const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = t;
+  const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = uiAtk(t);
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
   { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== uiT(t)) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */

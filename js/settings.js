@@ -5,7 +5,8 @@
     ['w','前進','KeyW'],['s','後退','KeyS'],['a','左移','KeyA'],['d','右移','KeyD'],
     ['arrowup','前進（別名）','ArrowUp'],['arrowdown','後退（別名）','ArrowDown'],['arrowleft','左移（別名）','ArrowLeft'],['arrowright','右移（別名）','ArrowRight'],
     ['shift','衝刺／撲救修飾鍵','Shift'],['crouch','蹲下（按住；接重扣比較穩）','Control'],['v','接球','KeyV'],['sf','上手：正舉／上手接球（按住集氣，放開推出去）','KeyQ'],['oh','背舉（按住集氣，放開推出去）','KeyE'],['interact','場景互動','KeyF'],
-    [' ','跳／跳發','Space'],['b','攔網','KeyB'],['t','擊掌／嘲諷選單','KeyT'],['p','切換視角','KeyP'],['f','拋給隊友','KeyX'],['item','道具（娛樂模式：拿出來／用／收回）','KeyR'],   /* 12-12 玩家：道具鍵 R 也要能自己換 */
+    [' ','跳／跳發','Space'],['atk','攻擊（滑鼠左鍵也能打）',''],   /* 12-27 玩家「攻擊鍵只能在滑鼠左右鍵，想改還改不了」→ 使用者「加」：預設不綁，滑鼠照舊 */
+   ['b','攔網','KeyB'],['t','擊掌／嘲諷選單','KeyT'],['p','切換視角','KeyP'],['f','拋給隊友','KeyX'],['item','道具（娛樂模式：拿出來／用／收回）','KeyR'],   /* 12-12 玩家：道具鍵 R 也要能自己換 */
     // 2026-12-02 使用者：1／2／3（後排直接舉）、C（舉球輪盤）、J／K／L（羽球、匹克球）都用不到了，拿掉；以前存的這幾個鍵讀進來時會自動丟掉，其他自己改過的鍵不動
     ['ready','準備／取消準備','KeyH'],['start','房主開始遊戲','KeyG'],
     ['talk','語音：按住講話／自動感應時開關麥克風（只有隊友聽得到）','KeyZ']   /* 12-21 比賽語音 */
@@ -69,11 +70,11 @@
       if (displaced) v.keys[displaced] = 'Enter';
     }
     for (const [action] of bindings) if (v.keys[action] === 'Enter') {
-      v.keys[action] = [...bindings.map(b => b[2]), 'KeyZ','KeyX','KeyC','KeyH','KeyU','KeyI','KeyO'].find(k => !Object.values(v.keys).includes(k));
+      v.keys[action] = [...bindings.map(b => b[2]), 'KeyZ','KeyX','KeyC','KeyH','KeyU','KeyI','KeyO'].find(k => k && !Object.values(v.keys).includes(k));
     }
     return v;
   }
-  function validCode(c) { return typeof c==='string' && /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift|Control|Space|Bracket(Left|Right)|Backquote|Minus|Equal|Backslash|Semicolon|Quote|Comma|Period|Slash|Tab|Enter|Backspace|Delete|Home|End|PageUp|PageDown|Numpad[0-9])$/.test(c); }
+  function validCode(c) { return typeof c==='string' && /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift|Control|Space|Bracket(Left|Right)|Backquote|Minus|Equal|Backslash|Semicolon|Quote|Comma|Period|Slash|Tab|Enter|Backspace|Delete|Home|End|PageUp|PageDown|Numpad[0-9]|Mouse[134])$/.test(c); }
   function nicknameError(n, max=8) {   /* 2026-12-06 使用者：新取、改名最多 8 字；以前取的 9～12 字照用（讀取時放寬到 12） */ return /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(n) ? '暱稱不能包含控制字元' : [...n.trim()].length<2 || [...n.trim()].length>max ? `暱稱需要 2～${max} 字` : max<=8 && window.VBProfanity?.badNickChars(n.trim()) ? window.VBProfanity.NICK_MSG : max<=8 && window.VBProfanity?.badName(n.trim()) ? window.VBProfanity.NAME_MSG : ''; }   /* 12-11 髒話、12-24 符號擋下（讀舊名字傳 12，不擋） */
   let raw; try { raw=JSON.parse(read('vb.settings')); } catch (_) {}
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) raw={ quality:read('vb.quality'), fov:Number(read('vb.fov'))||80, mute:read('vb.sfx')==='0' };
@@ -107,17 +108,25 @@
   if(gyro.need) { gyro.state='ask'; gyroReq(); }   // 沒按就問不會跳視窗，只會回之前的答案：換頁、重新整理後，允許過的直接能用
   const code = e => /^Shift/.test(e.code) ? 'Shift' : /^Control/.test(e.code) ? 'Control' : e.code || bindings.find(([a])=>a===e.key.toLowerCase())?.[2];
   const key = e => e.key==='Escape' ? 'escape' : bindings.find(([a])=>values.keys[a] && values.keys[a]===code(e))?.[0] || '';
-  const keyName = c => ({Space:'空白鍵',Shift:'Shift',Control:'Ctrl',BracketLeft:'[',BracketRight:']',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}[c] || (c || '未綁定').replace(/^Key|^Digit/,''));
-  function bind(action,c) { if (c === 'Enter' || !validCode(c) || !Object.hasOwn(values.keys,action)) return false; const keys={...values.keys}, other=bindings.find(([a])=>a!==action && keys[a]===c)?.[0]; if(other) keys[other]=keys[action]; keys[action]=c; update({keys}); return true; }
+  const keyName = c => ({Space:'空白鍵',Shift:'Shift',Control:'Ctrl',BracketLeft:'[',BracketRight:']',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Mouse1:'滑鼠中鍵',Mouse3:'側鍵 1',Mouse4:'側鍵 2'}[c] || (c || '未綁定').replace(/^Key|^Digit/,''));
+  let bindNo='';   // 為什麼沒綁成
+  function bind(action,c) { bindNo=''; if (c === 'Enter' || !validCode(c) || !Object.hasOwn(values.keys,action)) return false; const keys={...values.keys}, other=bindings.find(([a])=>a!==action && keys[a]===c)?.[0]; if(other && !keys[action]) { bindNo=`這個鍵已經是「${other===' '?'跳躍':bindings.find(([a])=>a===other)[1].split(/[（：]/)[0]}」，請換一個`; return false; }   /* 自己還沒有鍵：沒得互換，不能把別人的搶走 */ if(other) keys[other]=keys[action]; keys[action]=c; update({keys}); return true; }
+  // 提示裡的「左鍵」換成玩家自己設的攻擊鍵（沒設、手機＝原樣）。放在翻譯之後做，中英日都認得
+  function atkSwap(s) {
+    const c=values.keys.atk; if(!c || !s || matchMedia('(pointer: coarse)').matches) return s; const n=window.VBI18n?.t(keyName(c)) ?? keyName(c);
+    return String(s).replace(/滑鼠左鍵|左鍵|左クリック/g,()=>n).replace(/(hold |of |\()?(left |right )?click(:)?/gi,(m,a,b,d)=>/right/i.test(b||'')?m:a?a+n+(d||''):d?n+d:(/^[A-Z]/.test(m)?'Press ':'press ')+n);
+  }
   const fill = el => el.style.setProperty('--p', ((el.value - el.min) / ((el.max - el.min) || 1) * 100) + '%');
   function render() {
     for(const el of dialog.querySelectorAll('[data-pref]')) { const val=values[el.dataset.pref]; if(el.type==='checkbox') el.checked=el.dataset.pref==='feel'?val!==false:val; else el.value=val; if(el.type==='range') { el.nextElementSibling.textContent=val; fill(el); } }
     for(const b of dialog.querySelectorAll('[data-bind]')) b.textContent=capture===b.dataset.bind?'按下新按鍵…':keyName(values.keys[b.dataset.bind]);
+    for(const b of dialog.querySelectorAll('[data-unbind]')) b.hidden=!values.keys[b.dataset.unbind];
+    for(const b of dialog.querySelectorAll('[data-atk]')) { b.hidden=!values.keys.atk; b.querySelector('b').textContent=keyName(values.keys.atk); }
     for(const b of dialog.querySelectorAll('[data-map-key]')) b.textContent=keyName(values.keys[b.dataset.mapKey]);
     for(const b of dialog.querySelectorAll('[data-physical]')) {
       const c=b.dataset.physical, normalized=/^Shift/.test(c)?'Shift':/^Control/.test(c)?'Control':c;
       const binding=bindings.find(([a])=>a!=='e' && values.keys[a]===normalized);
-      const short={w:'前進',s:'後退',a:'左移',d:'右移',shift:'衝刺',crouch:'蹲下',v:'接球',sf:'正舉／上手',oh:'背舉',b:'攔網',' ':'跳躍',interact:'互動',ready:'準備',start:'開始',t:'表情',p:'切換視角',f:'拋給隊友',item:'道具',arrowup:'前進',arrowdown:'後退',arrowleft:'左移',arrowright:'右移','[':'縮小視野',']':'加大視野'};
+      const short={w:'前進',s:'後退',a:'左移',d:'右移',shift:'衝刺',crouch:'蹲下',v:'接球',sf:'正舉／上手',oh:'背舉',b:'攔網',' ':'跳躍',atk:'攻擊',interact:'互動',ready:'準備',start:'開始',t:'表情',p:'切換視角',f:'拋給隊友',item:'道具',arrowup:'前進',arrowdown:'後退',arrowleft:'左移',arrowright:'右移','[':'縮小視野',']':'加大視野'};
       b.classList.toggle('assigned',!!binding);b.classList.toggle('capturing',!!binding && capture===binding[0]);b.querySelector('small').textContent=binding?(short[binding[0]] || binding[1].split('：')[0]):c==='Enter'?'聊天':'';
       b.title=binding?binding[1]:'';
     }
@@ -145,13 +154,13 @@
     ];
     const nav=[['PrintScreen','PrtSc'],['ScrollLock','ScrLk'],['Pause','Pause'],['Insert','Ins'],['Home','Home'],['PageUp','PgUp'],['Delete','Del'],['End','End'],['PageDown','PgDn'],['ArrowUp','↑'],['ArrowLeft','←'],['ArrowDown','↓'],['ArrowRight','→']];
     const num=[['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','×'],['NumpadSubtract','−'],['Numpad7','7'],['Numpad8','8'],['Numpad9','9'],['NumpadAdd','+'],['Numpad4','4'],['Numpad5','5'],['Numpad6','6'],['Numpad1','1'],['Numpad2','2'],['Numpad3','3'],['NumpadEnter','Enter'],['Numpad0','0'],['NumpadDecimal','.']];
-    const keyboard='<div class="control-keyboard" aria-label="完整鍵盤配置"><div class="keyboard-full"><div class="keyboard-main">'+main.map(row).join('')+'</div><div class="keyboard-nav">'+nav.map(k=>cap(...k)).join('')+'</div><div class="keyboard-num">'+num.map(k=>cap(...k)).join('')+'</div></div><p>亮色鍵顯示目前配置，其他鍵保留完整鍵盤位置。<br>左鍵：空手拿球／攻擊來球；持球扣出；發球區發球。<br>V 接球；按住 Q 正舉（上手接球同一鍵）或 E 背舉：左右看選方向、抬頭越高球越高，按越久越大力，球到手上時放開就推出去；第三球會往看的方向送過網。</p></div>';
+    const keyboard='<div class="control-keyboard" aria-label="完整鍵盤配置"><div class="keyboard-full"><div class="keyboard-main">'+main.map(row).join('')+'</div><div class="keyboard-nav">'+nav.map(k=>cap(...k)).join('')+'</div><div class="keyboard-num">'+num.map(k=>cap(...k)).join('')+'</div></div><p>亮色鍵顯示目前配置，其他鍵保留完整鍵盤位置。<br><span data-atk hidden><b></b>／</span>左鍵：空手拿球／攻擊來球；持球扣出；發球區發球。<br>V 接球；按住 Q 正舉（上手接球同一鍵）或 E 背舉：左右看選方向、抬頭越高球越高，按越久越大力，球到手上時放開就推出去；第三球會往看的方向送過網。</p></div>';
     /* 12-23 日文、英文介面：先只有大廳這頁載 js/i18n.js，比賽頁翻好之前不出現 */
     const I=window.VBI18n, langRow=I?'<label class="settings-row"><span>語言</span><select data-lang data-raw>'+Object.entries(I.LANGS).map(([k,n])=>`<option value="${k}"${k===I.lang?' selected':''}>${n}</option>`).join('')+'</select></label>':'';
     const pages=[
       ['遊戲',langRow+(matchMedia('(pointer: coarse)').matches?'':check('assistPc','接球輔助'))+check('cameraAssist','視角輔助')+check('setLook','背舉視角轉移')+check('landing','落點圈')+check('cues','按鍵提示')+check('third','比賽／陪練預設第三人稱')+(feelGate()?check('feel','新版第三人稱'):'')+(matchMedia('(pointer: coarse)').matches?'':check('focusPc','第三人稱動作時推近'))+check('lens','第一人稱廣角鏡頭')+check('rings','顯示隊友耐力圈')+check('nameTags','顯示球員名牌')+check('keyPanel','練習按鍵面板')+(matchMedia('(pointer: coarse)').matches?check('gyroLook','轉動手機轉視角')+(gyro.need?'<div class="settings-row"><span>陀螺儀</span><button type="button" data-gyro>開啟</button></div><p data-gyro-no hidden>之前按了「不允許」。把遊戲整個關掉重開，再按「開啟」。</p>':'')+slider('gyroSens','陀螺儀靈敏度',.3,3,.1):'')],
       ['畫面','<div class="settings-row"><span>顯示模式</span><button data-fullscreen>進入全螢幕</button></div><label class="settings-row"><span>畫質</span><select data-pref="quality"><option value="high">高</option><option value="low">省電</option></select></label>'+slider('mapSize','小地圖大小',60,150,10)+slider('boardSize','記分板大小',60,150,10)+check('trailInk','新版球軌跡')+check('showFps','顯示 FPS（畫面右上角）')+'<p>視野固定 85°；蹲下時平滑擴大到 100°。</p>'],
-      ['控制',(matchMedia('(pointer: coarse)').matches?'<div class="settings-row"><span>手機按鍵位置與大小</span><button type="button" data-touch-layout>調整按鍵</button></div><label class="settings-row"><span>按鍵文字</span><select data-pref="btnLang"><option value="zh">中文</option><option value="en">英文</option></select></label>'+(OK_OPEN?check('oneKey','簡單操作（四顆鍵）'):'')+'<div class="settings-row"><span>按鍵位置回到預設</span><button type="button" data-touch-reset>重設</button></div><p>按「調整按鍵位置」後拖曳每顆鍵到順手的位置，按「完成」存起來（只存在這支手機）。要在球館裡才能調。</p>':'')+keyboard+'<div class="hotkey-editor"><strong>熱鍵設置</strong><p>點已配置的鍵後，直接按新鍵；或點鍵盤上的按鍵，選擇動作後套用。重複鍵位會互換。</p><span data-hotkey-target>尚未選擇按鍵</span> <select data-hotkey-action>'+bindings.filter(([a])=>a!=='e').map(([a,label])=>'<option value="'+a+'">'+label+'</option>').join('')+'</select> <button type="button" data-hotkey-apply>套用到選取鍵</button></div>'+slider('sensitivity','滑鼠靈敏度',.1,5,.05)+'<details><summary>進階改鍵</summary><p>點按鍵，再按新鍵；重複時互換。Esc 取消。</p><div class="settings-bindings">'+bindings.map(([a,t])=>`<div class="settings-row"><span>${t}</span><button data-bind="${a}"></button></div>`).join('')+'<div class="settings-row"><span>聊天（房間中，固定按鍵）</span><span>Enter</span></div></div></details><button data-reset-keys>全部還原預設按鍵</button>'],
+      ['控制',(matchMedia('(pointer: coarse)').matches?'<div class="settings-row"><span>手機按鍵位置與大小</span><button type="button" data-touch-layout>調整按鍵</button></div><label class="settings-row"><span>按鍵文字</span><select data-pref="btnLang"><option value="zh">中文</option><option value="en">英文</option></select></label>'+(OK_OPEN?check('oneKey','簡單操作（四顆鍵）'):'')+'<div class="settings-row"><span>按鍵位置回到預設</span><button type="button" data-touch-reset>重設</button></div><p>按「調整按鍵位置」後拖曳每顆鍵到順手的位置，按「完成」存起來（只存在這支手機）。要在球館裡才能調。</p>':'')+keyboard+'<div class="hotkey-editor"><strong>熱鍵設置</strong><p>點已配置的鍵後，直接按新鍵；或點鍵盤上的按鍵，選擇動作後套用。重複鍵位會互換。</p><span data-hotkey-target>尚未選擇按鍵</span> <select data-hotkey-action>'+bindings.filter(([a])=>a!=='e').map(([a,label])=>'<option value="'+a+'">'+label+'</option>').join('')+'</select> <button type="button" data-hotkey-apply>套用到選取鍵</button></div>'+slider('sensitivity','滑鼠靈敏度',.1,5,.05)+'<details><summary>進階改鍵</summary><p>點按鍵，再按新鍵；重複時互換。Esc 取消。</p><div class="settings-bindings">'+bindings.map(([a,t])=>`<div class="settings-row"><span>${t}</span>${a==='atk'?'<button data-unbind="atk" hidden>清除</button>':''}<button data-bind="${a}"></button></div>`).join('')+'<div class="settings-row"><span>聊天（房間中，固定按鍵）</span><span>Enter</span></div></div></details><button data-reset-keys>全部還原預設按鍵</button>'],
       ['音效',slider('volume','主音量',0,100,1)+slider('sfx','擊球等音效',0,100,1)+slider('crowd','觀眾與球館環境',0,100,1)+slider('music','音樂（大廳、比賽 DJ、練習）',0,100,1)+check('mute','靜音')+'<label class="settings-row"><span>比賽語音講話方式</span><select data-pref="talkMode"><option value="key">按鍵（按住講話）</option><option value="auto">自動感應（有聲音就送）</option></select></label>'],
       ['其他','<button data-reset>還原所有設定</button><div class="settings-account" data-account hidden><h3>帳號</h3><div class="settings-row"><span data-who>目前登入：—</span><button data-switch>切換帳號</button></div><div class="settings-row"><span>登出這個 Google 帳號</span><button data-logout>登出</button></div><div class="settings-row"><span>永久刪除帳號、暱稱和角色外觀（無法復原）・<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span><button data-delete-account class="settings-danger">刪除帳號</button></div><p class="settings-account-err" role="status"></p></div>']
     ];
@@ -181,8 +190,9 @@
         if(action)dialog.querySelector('[data-hotkey-action]').value=action;
         dialog.querySelector('[data-hotkey-target]').textContent='選取：'+keyName(selectedPhysical)+(action?'（可直接按新鍵）':'');
       }
-      if(b.hasAttribute('data-hotkey-apply')){const action=dialog.querySelector('[data-hotkey-action]').value;if(!selectedPhysical || !bind(action,selectedPhysical))dialog.querySelector('.settings-note').textContent='請選擇可用按鍵；Esc、Enter、功能鍵與系統鍵保留。';capture='';}
+      if(b.hasAttribute('data-hotkey-apply')){const action=dialog.querySelector('[data-hotkey-action]').value;if(!selectedPhysical || !bind(action,selectedPhysical))dialog.querySelector('.settings-note').textContent=bindNo||'請選擇可用按鍵；Esc、Enter、功能鍵與系統鍵保留。';capture='';}
       if(b.dataset.bind!==undefined)capture=b.dataset.bind;
+      if(b.dataset.unbind!==undefined){capture='';update({keys:{...values.keys,[b.dataset.unbind]:''}});}
       if(b.dataset.swap!==undefined) { const swap=[...values.swap]; swap[+b.dataset.swap]=!swap[+b.dataset.swap]; update({swap}); }
       if(b.hasAttribute('data-gyro')) gyro.ask();
       if(b.hasAttribute('data-touch-layout')){if(window.vbTouchLayoutEdit){close();window.vbTouchLayoutEdit();}else b.textContent='進球館後才能調';}
@@ -196,11 +206,13 @@
       update({[k]:el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value}); if(el.type==='range'){el.nextElementSibling.textContent=values[k];fill(el);}};
     dialog.addEventListener('change',change); dialog.addEventListener('input',e=>{if(e.target.type==='range')change(e);});
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
-    dialog.addEventListener('keydown',e=>{if(capture && !/SELECT|INPUT/.test(e.target.tagName)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')capture='';else if(bind(capture,code(e)))capture='';else dialog.querySelector('.settings-note').textContent='此鍵保留給瀏覽器，請選其他鍵';render();}});
+    dialog.addEventListener('keydown',e=>{if(capture && !/SELECT|INPUT/.test(e.target.tagName)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')capture='';else if(bind(capture,code(e)))capture='';else dialog.querySelector('.settings-note').textContent=bindNo||'此鍵保留給瀏覽器，請選其他鍵';render();}});
+    // 滑鼠中鍵、側鍵也能設（按了不要回上一頁）
+    for(const t of ['mousedown','mouseup','auxclick']) dialog.addEventListener(t,e=>{ if(![1,3,4].includes(e.button)) return; e.preventDefault(); if(t!=='mousedown' || !capture) return; if(bind(capture,'Mouse'+e.button)) capture=''; else dialog.querySelector('.settings-note').textContent=bindNo; render(); });
     document.addEventListener('fullscreenchange',render);
   }
   function open(){if(!dialog)build();previousFocus=document.activeElement;capture='';dispatchEvent(new Event('vb-settings-open'));render();dialog.showModal();}
   function close(){capture='';dialog.close();dispatchEvent(new Event('vb-settings-close'));previousFocus?.focus();}
-  window.VBSettings={get values(){return values;},feelLive:FEEL_LIVE,feelAsk:()=>feelGate() && values.feel===null && read('vb.feelTried')==='1',gyro,audioMic,bindings,defaults,update,session,bind,key,keyName,open,close,nicknameError,get isOpen(){return !!dialog?.open;}};
+  window.VBSettings={get values(){return values;},feelLive:FEEL_LIVE,feelAsk:()=>feelGate() && values.feel===null && read('vb.feelTried')==='1',gyro,audioMic,bindings,defaults,update,session,bind,key,keyName,atkSwap,open,close,nicknameError,get isOpen(){return !!dialog?.open;}};
   // Personal preferences are intentionally tab-local until reload; room rules never use storage events.
 })();

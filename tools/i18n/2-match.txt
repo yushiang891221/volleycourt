@@ -112,6 +112,7 @@ Play One｜球館 | Play One | Play One
 開啟陀螺儀後，轉手機就能轉視角 | With gyro on, turn your phone to look around | ジャイロをオンにすると、スマホの傾きで見回せます
 按住 {} 集氣，放開把球推出去 | Hold {0} to charge, let go to push the ball | {0} を長押しでため、離してボールを送る
 按住 {} 是背舉，往身後推 | Hold {0} for a back set | {0} 長押しでバックトス
+空中按住 {}，停在金色放開 | In the air, hold {0*} and let go on gold | 空中で{0*}を長押しし、金色で離す
 空中按住左鍵，停在金色放開 | In the air, hold left click and let go on gold | 空中で左クリックを長押しし、金色で離す
 發球按久一點拋得高，適合跳發 | Hold longer when serving for a higher toss, good for jump serves | サーブは長く押すほど高いトス。ジャンプサーブ向き
 拿著球轉滾輪，調發球遠近 | Scroll while holding the ball to set the serve distance | ボールを持ってホイールを回すとサーブの距離を調整

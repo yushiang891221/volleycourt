@@ -56,6 +56,7 @@ function applyPersonalSettings() {
   $('walk-ui').classList.toggle('settings-no-cues', !p.cues);
   const keys = JSON.stringify(p.keys); if (applyPersonalSettings.keys !== keys) { walk.keys.clear(); applyPersonalSettings.keys = keys; }
   for (const el of document.querySelectorAll('kbd[data-key]')) el.textContent = VBSettings.keyName(p.keys[el.dataset.key]);
+  for (const el of document.querySelectorAll('#walk-ui [data-atk]')) el.hidden = !p.keys.atk;   // 自己設的攻擊鍵：有設才寫在「左鍵」前面
   window.wakeRender && window.wakeRender(800);
 }
 function startWalk() {

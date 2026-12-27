@@ -743,6 +743,11 @@ Google 帳號 | Google account | Googleアカウント
 完整鍵盤配置 | Full keyboard | キーボード配置
 空白鍵 | Space | スペース
 未綁定 | Not set | 未設定
+攻擊（滑鼠左鍵也能打） | Attack (left click still works) | 攻撃（左クリックも使えます）
+滑鼠中鍵 | Middle click | 中クリック
+側鍵 1 | Side button 1 | サイドボタン1
+側鍵 2 | Side button 2 | サイドボタン2
+這個鍵已經是「{}」，請換一個 | That key is already used for {0*}. Choose another | そのキーは「{0*}」で使用中です。別のキーを選んでください
 按下新按鍵… | Press a new key… | 新しいキーを押してください…
 已左右對調 | Swapped | 左右入れ替え中
 原本左右順序 | Original order | 元の並び

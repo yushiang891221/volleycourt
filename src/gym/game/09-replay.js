@@ -1251,6 +1251,7 @@ addEventListener('keydown', (e) => {
   if (k === 'oh' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbOverheadReceive(); return; }
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) vbTossStart('space'); else vbJump('attack', true); } return; }
+  if (k === 'atk') { e.preventDefault(); if (!e.repeat) atkKeyDown(e.code); return; }   // 玩家自己設的攻擊鍵
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
   if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T 指一格、放開確定；開著再按 T＝換頁
   if (k === 'p' && !e.repeat) { e.preventDefault(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
@@ -1336,7 +1337,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   if (RP.hl && e.button === 0) { e.preventDefault(); if (e.pointerType === 'touch') HL.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; else hlSkip(false); return; }   // 得分精華：點一下跳過（手機：手指按著拖是在轉視角，不算；短短點一下才算，看下面放開）
   if (EMO.menu) { e.preventDefault(); emoMenuClose(e.button !== 2); return; }   // 互動選單：左鍵確定、右鍵取消
   if (SETM.m) { e.preventDefault(); setMenuClose(true); return; }   // 舉球轉盤：點一下＝選亮著的（沒亮＝預設）
-  if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); vbPrimaryDown(e.button === 2); return; }
+  if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); if (ATK_KEY.code && e.button === 0) return;   /* 攻擊鍵正按著：左鍵不重來一次 */ vbPrimaryDown(e.button === 2); return; }
   if (!walk.on || e.button !== 0 || window.__rkOn) return;
   if (locked()) { walk.look = { id: e.pointerId, locked: true, t: performance.now() }; return; }
   walk.look = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
@@ -1376,10 +1377,37 @@ function endLook(e) {
   // 2026-12-02 使用者：拿掉「點地板自動走過去」（舊的網頁球館功能）
 }
 renderer.domElement.addEventListener('pointerup', endLook);
+// ---- 玩家自己設的攻擊鍵（設定→進階改鍵「攻擊」；2026-12-27 玩家「想改還改不了」→ 使用者「加」）：按下、按住、放開走的路跟滑鼠左鍵一樣。預設沒設，滑鼠照舊
+//   code＝現在按著的是哪顆（放開照它認，按住時改鍵也放得開）；切視窗、換分頁收不到放開 → 當作沒按過
+const ATK_KEY = { code: '' };
+function atkKeyDown(code) {
+  if (ATK_KEY.code) { if (ATK_KEY.code !== code) return; atkKeyDrop(); }   // 又收到按下＝上次的放開漏掉了
+  if (walk.charge || walk.chargeArm || walk.tossChg) return;   // 滑鼠正按著
+  if (IT.hold) { itThrow(); return; }
+  if (EMO.menu) { emoMenuClose(true); return; }
+  if (SETM.m) { setMenuClose(true); return; }
+  if (!vbClickOK() || walk.sit) return;
+  ATK_KEY.code = code; vbPrimaryDown(false);
+}
+function atkKeyUp() { if (walk.paused) { atkKeyDrop(); return; } ATK_KEY.code = ''; vbPointerRelease(); }
+function atkKeyDrop() { if (!ATK_KEY.code) return; ATK_KEY.code = ''; walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; vbChgHud(); if (walk.tossChg?.src === 'mouse') { walk.tossChg = null; vbTossHud(true); } }
+addEventListener('keyup', (e) => { if (ATK_KEY.code && e.code === ATK_KEY.code) atkKeyUp(); });
+addEventListener('blur', atkKeyDrop); document.addEventListener('visibilitychange', () => { if (document.hidden) atkKeyDrop(); });
+// 滑鼠中鍵、側鍵：有設成某個動作才管，當成鍵盤的按下／放開送出去。看 buttons 而不是哪一顆觸發的：同時按兩顆時瀏覽器只送移動
+const SIDE_BTN = [[4, 'Mouse1'], [8, 'Mouse3'], [16, 'Mouse4']], SIDE_ON = new Set(), sideBound = (c) => Object.values(VBSettings.values.keys).includes(c);
+for (const t of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(t, (e) => {
+  if (e.pointerType !== 'mouse') return;
+  for (const [bit, code] of SIDE_BTN) {
+    const on = !!(e.buttons & bit); if (on === SIDE_ON.has(code)) continue;
+    if (on) { if (!walk.on || VBSettings.isOpen || !sideBound(code)) continue; SIDE_ON.add(code); } else SIDE_ON.delete(code);
+    document.body.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code, bubbles: true, cancelable: true }));
+  }
+}, true);
+for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, (e) => { if (walk.on && [1, 3, 4].includes(e.button) && sideBound('Mouse' + e.button)) e.preventDefault(); }, true);   // 側鍵不要回上一頁、中鍵不要變捲動
 function vbPointerRelease() { if (vbTossRelease('mouse')) return; const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); }   // 地上按、地上放＝站著打
-addEventListener('pointerup', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && TOUCH.aim) return;   /* 新手感：按著「扣」時別根手指放開不算放開扣球 */ if (e.button === 0 || e.button === 2) vbPointerRelease(); });
+addEventListener('pointerup', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && TOUCH.aim) return;   /* 新手感：按著「扣」時別根手指放開不算放開扣球 */ if (ATK_KEY.code && e.pointerType === 'mouse') return;   /* 攻擊鍵還按著：放開滑鼠不算 */ if (e.button === 0 || e.button === 2) vbPointerRelease(); });
 // 左右鍵一起按時瀏覽器只送一次放開（另一鍵的放開收不到）：滑鼠一動就照「現在真的按著哪些鍵」對一次；Ctrl 也一樣
-addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (walk.chargeArm || walk.charge || walk.tossChg?.src === 'mouse') && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !ATK_KEY.code && (walk.chargeArm || walk.charge || walk.tossChg?.src === 'mouse') && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
 addEventListener('pointercancel', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && (TOUCH.aim || TOUCH.setId != null)) return; vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
 addEventListener('blur', () => { walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; vbChgHud(); });
 renderer.domElement.addEventListener('pointercancel', (e) => { if (walk.look && walk.look.id === e.pointerId) walk.look = null; });

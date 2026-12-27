@@ -67,6 +67,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 const $ = (id) => document.getElementById(id);
 // 12-23 日文、英文介面：畫在畫布上的字、每一格要比對的字，自己先翻好（其他的字 js/i18n.js 會自動換）；中文和伺服器原樣
 function uiT(s) { const L = globalThis.VBI18n; return L ? L.t(s) : s; }
+function uiAtk(s) { const S = globalThis.VBSettings; return S?.atkSwap && S.values.keys.atk ? S.atkSwap(uiT(s)) : s; }   // 12-27 提示寫「左鍵」的地方：自己設了攻擊鍵就顯示那顆
 // Page sources, captured before anything changes the DOM, so a save can rebuild the page.
 const SRC = {
   app: $('app').outerHTML,
