@@ -355,8 +355,8 @@ function aiJoin(sec) {
   if (n !== aiCount || on !== aiJoin.on) { aiCount = n; aiJoin.on = on; drawParty(); }
 }
 // 半身照：先放剪影；進大廳幾秒、電腦閒下來才用 3D 畫一次，畫好存在這台（不拖慢進大廳）。手機上電腦隊友只放剪影：快開打了，別再多載五個人的模型
-const BODIES = 'po.bodies.v1', PX = phone ? 340 : 480; let bodies = {}, bodyReady = false; const waiting = new Map(), WHO = '<svg viewBox="0 0 100 100"><path d="M50 14c12 0 19 9 19 21 0 9-4 17-10 21 0 5 3 7 10 9 14 4 21 12 21 35H10c0-23 7-31 21-35 7-2 10-4 10-9-6-4-10-12-10-21 0-12 7-21 19-21z"/></svg>';
-try { bodies = JSON.parse(localStorage.getItem(BODIES) || '{}') || {}; localStorage.removeItem('po.heads'); } catch { bodies = {}; }
+const BODIES = 'po.bodies.v2', PX = phone ? 340 : 480; let bodies = {}, bodyReady = false; const waiting = new Map(), WHO = '<svg viewBox="0 0 100 100"><path d="M50 14c12 0 19 9 19 21 0 9-4 17-10 21 0 5 3 7 10 9 14 4 21 12 21 35H10c0-23 7-31 21-35 7-2 10-4 10-9-6-4-10-12-10-21 0-12 7-21 19-21z"/></svg>';
+try { bodies = JSON.parse(localStorage.getItem(BODIES) || '{}') || {}; localStorage.removeItem('po.heads'); localStorage.removeItem('po.bodies.v1'); } catch { bodies = {}; }
 function body3(bd, look, tj, mine, bot) {
   bd.innerHTML = WHO; if (!look || (bot && phone)) return; const key = look + '|' + JSON.stringify(mine ? wornForNet() : tj || 0), put = src => { const im = new Image(); im.alt = ''; im.src = src; bd.replaceChildren(im); };
   if (bodies[key]) return put(bodies[key]);

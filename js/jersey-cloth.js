@@ -76,11 +76,52 @@ export function neckIn(T, o) {
 // 改過形狀之後重算布的方向（同一個位置拆成好幾點的算在一起；裡外兩層分開），亮面、暗面才會照新的形狀
 export function reNormal(g, want) {
   const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array, half = p.count >> 1, id = new Map(), rep = new Int32Array(p.count), S = new Float32Array(p.count * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  let pair = 0, all = 0; for (let i = 0; i < half; i += 7) { all++; if (n.getX(i) * n.getX(i + half) + n.getY(i) * n.getY(i + half) + n.getZ(i) * n.getZ(i + half) < -0.8) pair++; } const twin = p.count % 2 === 0 && pair > all * 0.8;
-  for (let i = 0; i < p.count; i++) { const q = (twin && i >= half ? 'i' : 'o') + [0, 1, 2].map((e) => Math.round(p.getComponent(i, e) * 1e4)).join(); if (!id.has(q)) id.set(q, i); rep[i] = id.get(q); }
-  for (let t = 0; t < ix.length; t += 3) { const v = [ix[t], ix[t + 1], ix[t + 2]]; if (twin && (v[0] < half) !== (v[1] < half) || twin && (v[1] < half) !== (v[2] < half)) continue; a.fromBufferAttribute(p, v[0]); b.fromBufferAttribute(p, v[1]).sub(a); c.fromBufferAttribute(p, v[2]).sub(a); b.cross(c); for (const e of v) { const r = rep[e] * 3; S[r] += b.x; S[r + 1] += b.y; S[r + 2] += b.z; } }
-  for (let i = 0; i < p.count; i++) { const w = want(i); if (w <= 0) continue; const r = rep[i] * 3; a.set(S[r], S[r + 1], S[r + 2]); const L = a.length(); if (L < 1e-12) continue; a.divideScalar(L); b.fromBufferAttribute(n, i); if (a.dot(b) < 0) continue; b.lerp(a, w).normalize(); n.setXYZ(i, b.x, b.y, b.z); }
+  let pair = 0, all = 0; for (let i = 0; i < half; i += 7) { all++; if (n.getX(i) * n.getX(i + half) + n.getY(i) * n.getY(i + half) + n.getZ(i) * n.getZ(i + half) < -0.8) pair++; } const twin = p.count % 2 === 0 && pair > all * 0.8, wt = new Float32Array(p.count);   /* 只整理要改的點，其他的不花時間 */
+  for (let i = 0; i < p.count; i++) { wt[i] = want(i); if (wt[i] <= 0) continue; const q = (twin && i >= half ? 'i' : 'o') + [0, 1, 2].map((e) => Math.round(p.getComponent(i, e) * 1e4)).join(); if (!id.has(q)) id.set(q, i); rep[i] = id.get(q); }
+  for (let t = 0; t < ix.length; t += 3) { const v = [ix[t], ix[t + 1], ix[t + 2]]; if (wt[v[0]] <= 0 && wt[v[1]] <= 0 && wt[v[2]] <= 0) continue; if (twin && (v[0] < half) !== (v[1] < half) || twin && (v[1] < half) !== (v[2] < half)) continue; a.fromBufferAttribute(p, v[0]); b.fromBufferAttribute(p, v[1]).sub(a); c.fromBufferAttribute(p, v[2]).sub(a); b.cross(c); for (const e of v) { if (wt[e] <= 0) continue; const r = rep[e] * 3; S[r] += b.x; S[r + 1] += b.y; S[r + 2] += b.z; } }
+  for (let i = 0; i < p.count; i++) { const w = wt[i]; if (w <= 0) continue; const r = rep[i] * 3; a.set(S[r], S[r + 1], S[r + 2]); const L = a.length(); if (L < 1e-12) continue; a.divideScalar(L); b.fromBufferAttribute(n, i); if (a.dot(b) < 0) continue; b.lerp(a, w).normalize(); n.setXYZ(i, b.x, b.y, b.z); }
   n.needsUpdate = true; return twin;
+}
+// 手放下來時的肩膀和腋下（12-27 使用者看大廳卡片：「這個角度看胸的地方看起來好怪」）：
+//   模型是手張開的樣子做的，手放下來腋下前面的布會折進去、下面的衣身又往外撐，看起來像胸部往兩邊擠；肩膀的布又高又寬，像墊肩
+//   → 在「手放下」的樣子裡把腋下前後的折痕抹平、肩膀順著斜下去，再換算回模型原本的樣子。每個性別載入時算一次，之後不花時間
+export const REST = { drop: { m: 0.02, f: 0.014 }, tuck: 0.012, side: { m: 0.015, f: 0.004 }, ball: 0.3 };
+export function settleRest(T, pose) {
+  pose(); const S = {}, vA = new THREE.Vector3(); for (const s of ['l', 'r']) { const w = T.B['upperarm_' + s].getWorldPosition(new THREE.Vector3()); S[w.x < 0 ? -1 : 1] = w; }
+  const drop = REST.drop[T.s], sx = Math.abs(S[1].x), M = new THREE.Matrix4(), acc = new Float32Array(16);
+  for (const o of [T.parts.jersey, T.parts.jerseyLong, T.parts.Human]) { if (!o) continue;
+    const g = o.geometry, p = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = p.count, cloth = o !== T.parts.Human, half = n >> 1, nm = o.skeleton.bones.map((b) => /^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(b.name));
+    o.skeleton.update(); const bm = o.skeleton.boneMatrices, P = new Float32Array(n * 3), D = new Float32Array(n * 3), arm = new Float32Array(n), m3 = new THREE.Matrix3(), post = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse), e13 = o.matrixWorld.elements[13], ky = o.matrixWorld.elements[5];
+    const mat = (i) => {   // 手放下時這一點從模型搬到畫面的方法
+      acc.fill(0); for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c), b = si.getComponent(i, c); if (!w) continue; for (let e = 0; e < 16; e++) acc[e] += bm[b * 16 + e] * w; }
+      return M.fromArray(acc).multiply(o.bindMatrix).premultiply(post); };
+    for (let i = 0; i < n; i++) {
+      if (!cloth && p.getY(i) * ky + e13 < S[1].y - 0.22) { P[i * 3 + 1] = -9; continue; }   // 身體：肩膀以下不用算
+      vA.fromBufferAttribute(p, i).applyMatrix4(mat(i)); for (let c = 0; c < 4; c++) if (nm[si.getComponent(i, c)]) arm[i] += sw.getComponent(i, c); P[i * 3] = vA.x; P[i * 3 + 1] = vA.y; P[i * 3 + 2] = vA.z;
+    }
+    const Q = P.slice();
+    for (let i = 0; i < n; i++) {   // 肩膀：越靠外越往下斜；袖子上半往身體收一點；腋下以下的衣身兩側不往外撐
+      const s = P[i * 3] < 0 ? -1 : 1, u = Math.abs(P[i * 3]), h = P[i * 3 + 1] - S[s].y;
+      Q[i * 3 + 1] -= cloth ? drop * st(0.4 * sx, 1.05 * sx, u) * st(-0.09, 0.03, h) : drop * 0.6 * st(0.4 * sx, 1.05 * sx, u) * st(-0.16, 0.05, h);   /* 皮膚少降一點、範圍長一點：無袖舉手時肩頭才不會折一個角 */
+      if (cloth) { Q[i * 3] -= s * REST.tuck * st(sx * 0.9, sx + 0.05, u) * (0.5 + 0.5 * st(-0.2, -0.05, h)) * arm[i]; Q[i * 3] -= s * REST.side[T.s] * st(0.6, 0.95, u / sx) * Math.max(0, Math.min(1, (h + 0.47) / 0.3)) * (1 - st(-0.13, -0.05, h)) * (1 - arm[i]); }
+    }
+    if (cloth) {   // 腋下前後的折痕：從正面（背面）看，每一格量布最前面在哪，凹下去的地方往前補平；左右上下都不移，袖口和字不會歪
+      const ix = g.index.array, C = 0.01, NX = 72, NY = 46, bx = -NX * C / 2, by = S[1].y - 0.36, info = [];
+      for (const f of [1, -1]) {
+        const Z = new Float32Array(NX * NY).fill(-9), put = (x, y, z) => { const a = Math.round((x - bx) / C), b = Math.round((y - by) / C); if (a >= 0 && a < NX && b >= 0 && b < NY) Z[b * NX + a] = Math.max(Z[b * NX + a], z); };
+        for (let t = 0; t < ix.length; t += 3) { if (ix[t] >= half) continue; const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3; for (let u = 0; u <= 5; u++) for (let v = 0; u + v <= 5; v++) { const e = 5 - u - v; put((Q[a] * u + Q[b] * v + Q[c] * e) / 5, (Q[a + 1] * u + Q[b + 1] * v + Q[c + 1] * e) / 5, f * (Q[a + 2] * u + Q[b + 2] * v + Q[c + 2] * e) / 5); } }
+        const blur = (A) => { const O = A.slice(); for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { if (Z[y * NX + x] < -8) continue; let q = 0, w = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= NX || Y >= NY || Z[Y * NX + X] < -8) continue; const k = (2 - Math.abs(i)) * (2 - Math.abs(j)); q += A[Y * NX + X] * k; w += k; } O[y * NX + x] = q / w; } return O; };
+        const pass = (A, g, sx1, sy1) => { const O = new Float32Array(A.length); for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { let m = g * 9; for (let j = -7; j <= 7; j++) { const X = x + j * sx1, Y = y + j * sy1; if (X < 0 || Y < 0 || X >= NX || Y >= NY) continue; const v = A[Y * NX + X] + g * j * j * C * C / (2 * REST.ball); if (g < 0 ? v > m : v < m) m = v; } O[y * NX + x] = m; } return O; }, roll = (A, g) => pass(pass(A, g, 1, 0), g, 0, 1);
+        const F = roll(roll(Z, -1), 1);   // 像一顆球在布上面滾：球碰不到的凹處補到球面，外緣和凸的地方不變
+        const E = blur(blur(F.map((v, k) => Z[k] < -8 ? 0 : Math.min(f > 0 ? 0.035 : 0.012, Math.max(0, v - Z[k]))))), rd = (A, x, y) => { const u = Math.max(0, Math.min(NX - 1.01, (x - bx) / C)), v = Math.max(0, Math.min(NY - 1.01, (y - by) / C)), a = Math.floor(u), b = Math.floor(v), s = u - a, t = v - b, k = b * NX + a; let q = 0, w = 0; for (const [m, e] of [[k, (1 - s) * (1 - t)], [k + 1, s * (1 - t)], [k + NX, (1 - s) * t], [k + NX + 1, s * t]]) if (Z[m] > -8) { q += A[m] * e; w += e; } return w > 0 ? q / w : -9; };
+        info.push(Math.round(Math.max(...E) * 1000));
+        for (let i = 0; i < n; i++) { const s = P[i * 3] < 0 ? -1 : 1, dx = Math.abs(Q[i * 3]) - (sx - 0.02), dy = Q[i * 3 + 1] - (S[s].y - 0.1), w = 1 - st(0.6, 1, Math.hypot(dx / 0.13, dy / 0.2)); if (w <= 0) continue; const z = rd(Z, Q[i * 3], Q[i * 3 + 1]); if (z < -8) continue; Q[i * 3 + 2] += f * rd(E, Q[i * 3], Q[i * 3 + 1]) * w * (1 - st(0.01, 0.07, z - f * Q[i * 3 + 2])); }
+      }
+      g.userData.rest = info;
+    }
+    for (let i = 0; i < n; i++) { const x = Q[i * 3] - P[i * 3], y = Q[i * 3 + 1] - P[i * 3 + 1], z = Q[i * 3 + 2] - P[i * 3 + 2]; if (!x && !y && !z) continue; vA.set(x, y, z).applyMatrix3(m3.setFromMatrix4(mat(i)).invert()); D[i] = st(0.001, 0.008, Math.hypot(x, y, z)); p.setXYZ(i, p.getX(i) + vA.x, p.getY(i) + vA.y, p.getZ(i) + vA.z); }
+    p.needsUpdate = true; if (cloth) reNormal(g, (i) => D[i]); g.computeBoundingSphere();
+  }
 }
 // 是不是裡外兩層的殼（前一半外層、後一半裡層，方向相反）
 function twinShell(g) { const n = g.attributes.normal, h = n.count >> 1; let two = 0, all = 0; if (n.count % 2) return false; for (let i = 0; i < h; i += 7) { all++; if (n.getX(i) * n.getX(i + h) + n.getY(i) * n.getY(i + h) + n.getZ(i) * n.getZ(i + h) < -0.8) two++; } return two > all * 0.7; }
