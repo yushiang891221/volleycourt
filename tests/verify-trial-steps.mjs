@@ -53,6 +53,13 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
   const c = await open({}); for (const x of ['start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done']) c.m.trialStep(x); c.m.flushSteps(); assert.deepEqual(c.sent.map((x) => x[1].s.length), [8, 2], '一包最多 8 步'); assert.ok(c.sent.every((x) => x[2].body.length <= 200));
   { const ls2 = {}, q = await open(ls2); q.m.flushSteps(); assert.deepEqual(ls2, {}, '沒有東西要送就不能寫存檔（測試站「重新測」剛清空）'); }
   const e = await open({}, { host: 'private-test.volleycourt-static.pages.dev' }); e.m.trialStep('start'); e.m.trialStep('move'); e.m.flushSteps(); assert.equal(e.steps(), 'start,move');
+  // 20 秒還沒到就走：切到背景、關掉分頁都要馬上送，而且只送一次
+  for (const how of ['切到背景', '關掉分頁']) {
+    const L = {}, on = (k, f) => { (L[k] ||= []).push(f); }; Object.assign(globalThis, { document: { visibilityState: 'visible', addEventListener: on }, addEventListener: on });
+    const p = await open({}); p.m.trialStep('open'); p.m.trialStep('start'); p.m.trialStep('move'); assert.equal(p.sent.length, 1, '還在等');
+    if (how === '切到背景') { document.visibilityState = 'hidden'; L.visibilitychange.forEach((f) => f()); } L.pagehide.forEach((f) => f());
+    assert.deepEqual(p.sent.map((x) => x[1].s), ['open', ['start', 'move']], how + '：不能漏記'); assert.equal(p.sent[1][2].keepalive, true, '頁面關了也要送完'); delete globalThis.document; delete globalThis.addEventListener;
+  }
   globalThis.setTimeout = T;
 }
 console.log('PASS 網頁：每台每步一次、沒體驗過的登入不算、測試和爬蟲不送、壞掉不影響遊戲');
