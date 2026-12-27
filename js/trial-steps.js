@@ -9,13 +9,14 @@ const SENT = 'vb.trial.steps', STEPS = ['open', 'start', 'move', 'recv', 'set', 
 let here = [];   // 不能存檔的瀏覽器：至少這一頁不重複送
 //   12-28 省網站後台次數（一天 10 萬次，試玩佔四成）：open 馬上送，其他的先排著，20 秒或離開頁面時合成一包；當掉來不及送的存在 WAIT，下次開頁補送
 const WAIT = 'vb.trial.wait', PACK = 8;   // 測試站送到正式站的接口，那邊可能還是舊版（只收一步）→ 一步一包
+const site = () => { const host = location.hostname; return /(^|\.)volleycourt-static\.pages\.dev$/.test(host) ? 'test' : /(^|\.)playone\.fyi$/.test(host) ? 'real' : ''; };
 let mem = [], timer = 0;
 const waiting = () => { let w = mem; try { w = [...(localStorage.getItem(WAIT) || '').split(','), ...mem]; } catch { /* 用這一頁記得的 */ } return STEPS.filter((s) => w.includes(s)); };
 export function flushSteps() {
   try {
-    clearTimeout(timer); timer = 0; const w = waiting(); mem = []; try { localStorage.setItem(WAIT, ''); } catch { /* 不能存 */ }
-    if (!w.length) return;
-    const test = /(^|\.)volleycourt-static\.pages\.dev$/.test(location.hostname), d = !matchMedia('(pointer: coarse)').matches ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
+    clearTimeout(timer); timer = 0; const w = waiting(); if (!w.length) return;   // 沒東西就不寫：離開頁面時亂寫，會把測試站「重新測」剛清空的存檔蓋回去
+    mem = []; try { localStorage.setItem(WAIT, ''); } catch { /* 不能存 */ }
+    const test = site() === 'test', d = !matchMedia('(pointer: coarse)').matches ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
     for (let i = 0, k = test ? 1 : PACK; i < w.length; i += k) { const p = w.slice(i, i + k);
       // 測試站自己沒有資料庫金鑰 → 送正式站的接口（那邊看來源記成測試站）
       fetch((test ? 'https://playone.fyi' : '') + '/api/trial', { method: 'POST', mode: test ? 'no-cors' : 'same-origin', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ s: p.length > 1 ? p : p[0], d }) }).catch(() => {});
@@ -34,8 +35,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 export function trialStep(step) {
   try {
     if (!STEPS.includes(step)) return false;
-    const host = location.hostname, test = /(^|\.)volleycourt-static\.pages\.dev$/.test(host);
-    if (!test && !/(^|\.)playone\.fyi$/.test(host)) return false;
+    if (!site()) return false;
     if (/bot\b|bot\/|crawl|spider|Google-InspectionTool|GoogleOther|Lighthouse|HeadlessChrome/i.test(navigator.userAgent)) return false;   // 跟 js/err-report.js 同一條
     try { if (sessionStorage.getItem('vb.guest.test')) return false; } catch { /* 讀不到就當沒開 */ }
     let sent = here, tried = false;

@@ -51,6 +51,7 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
   assert.equal(a.sent.length, 1); assert.deepEqual(t.map((x) => x[1]), [20000], '只排一個計時器'); t[0][0](); assert.deepEqual(a.sent[1][1], { s: ['start', 'move', 'recv'], d: 'phone' }); a.m.flushSteps(); assert.equal(a.sent.length, 2, '送過的不再送');
   a.m.trialStep('set'); a.m.trialStep('spike'); const b = await open(ls); b.m.flushSteps(); assert.deepEqual(b.sent.map((x) => x[1].s), [['set', 'spike']], '當掉的下次補送'); a.m.flushSteps(); assert.equal(a.sent.length, 2, '別頁送過的不重複');
   const c = await open({}); for (const x of ['start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done']) c.m.trialStep(x); c.m.flushSteps(); assert.deepEqual(c.sent.map((x) => x[1].s.length), [8, 2], '一包最多 8 步'); assert.ok(c.sent.every((x) => x[2].body.length <= 200));
+  { const ls2 = {}, q = await open(ls2); q.m.flushSteps(); assert.deepEqual(ls2, {}, '沒有東西要送就不能寫存檔（測試站「重新測」剛清空）'); }
   const e = await open({}, { host: 'private-test.volleycourt-static.pages.dev' }); e.m.trialStep('start'); e.m.trialStep('move'); e.m.flushSteps(); assert.equal(e.steps(), 'start,move');
   globalThis.setTimeout = T;
 }
