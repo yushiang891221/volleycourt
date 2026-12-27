@@ -22,7 +22,18 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   // 提議題：打過比賽才行；自己算一票；一天一個；太短擋
   await assert.rejects(add(e), /play first/); await assert.rejects(add(a, '太短'), /check/);
   const one = await add(a); assert.deepEqual([one.y, one.n, one.r, one.s], [1, 0, 0, 'talk']);
-  await assert.rejects(add(a), /too fast/); await later(); await assert.rejects(add(a), /one a day/);
+  await assert.rejects(add(a), /too fast/);
+  // 一天一個（台灣半夜 12 點換日）：時間由檢查自己指定，不看電腦時鐘 → 剛好在半夜跑也一樣（12-27 GitHub 23:52～00:02 那次誤報：把紀錄往前調 31 秒，剛好調到昨天）
+  { const f = await pl('換日的'), raw = []; await add(f, '這個人今天的第一個');
+    for (const n of ['issue_new(uuid,text,text)', 'issue_can_write(uuid)']) { const t = (await q('select pg_get_functiondef($1::regprocedure) t', ['public.' + n]))[0].t; assert(t.includes('now()'), n); raw.push(t); await db.exec(t.replaceAll('now()', "current_setting('test.now')::timestamptz")); }
+    for (const [last, now, want] of [
+      ['2026-12-27 12:00:00', '2026-12-27 12:00:31', /one a day/], ['2026-12-27 00:00:00', '2026-12-27 23:59:59', /one a day/], ['2026-12-27 07:59:00', '2026-12-27 08:01:00', /one a day/],   // 早上 8 點是格林威治換日，不能算新的一天
+      ['2026-12-27 23:59:50', '2026-12-28 00:00:10', /too fast/], ['2026-12-27 23:59:39', '2026-12-28 00:00:10', null], ['2026-12-27 23:59:59', '2026-12-28 00:00:40', null]]) {
+      await q('update public.issue_who set created_at = $2::timestamptz where user_id = $1', [f, last + '+08']); await q("select set_config('test.now', $1, false)", [now + '+08']);
+      if (want) await assert.rejects(add(f), want, `${last} 提過，${now} 再提`);
+      else { const r = await add(f, '隔天可以再提一個'); await q("delete from public.issue_who where kind = 'issue' and ref = $1", [r.id]); }
+    }
+    for (const t of raw) await db.exec(t); await q('delete from public.issues where id <> $1', [one.id]); await later(); }
 
   // 附議不用理由；連按不會多一票；收回
   assert.equal((await vote(b, one.id, 1)).y, 2); assert.equal((await vote(b, one.id, 1)).y, 2); assert.equal((await vote(b, one.id, 0)).y, 1); await vote(b, one.id, 1);
