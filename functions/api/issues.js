@@ -54,10 +54,9 @@ export async function onRequest({ request, env, waitUntil }) {
       // 共用的那份用整理過的網址當鑰匙：亂加參數也不會每次都去問資料庫
       const key = new Request(`https://issues.cache/${fn}?${new URLSearchParams(Object.entries(args).map(([k, v]) => [k, String(v)]))}`), store = globalThis.caches?.default;
       const fresh = q.has('fresh') && !!(await verifiedPlayer(token).catch(() => null)), hit = !fresh && await store?.match(key).catch(() => null);
-      if (hit) return reply(200, await hit.json());
-      const data = await rpc(env, fn, args); if (!data) return reply(404, { error: SAY['not found'] });
+      const data = hit ? await hit.json() : await rpc(env, fn, args), send = () => (data ? reply(200, data) : reply(404, { error: SAY['not found'] })); if (hit) return send();   // 找不到的也記著，一直問同一個號碼不會每次都去問資料庫
       const put = store?.put(key, reply(200, data, `public, max-age=${sec}`)).catch(() => {}); if (put) waitUntil?.(put);
-      return reply(200, data);
+      return send();
     }
     const user = await verifiedPlayer(token); if (!user) return reply(401, { error: '請重新登入' });
     const raw = await request.text(); if (raw.length > 6000) return reply(413, { error: '太長了' });

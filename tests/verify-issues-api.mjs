@@ -26,7 +26,7 @@ await call('GET', '?sort=top&x=1', undefined, ''); await call('GET', '?sort=亂�
 await call('GET', '?sort=top&fresh=1', undefined, ''); assert.equal(calls.length, 1, '沒登入不能跳過共用的那份'); await call('GET', '?sort=top&fresh=1'); assert.equal(calls.length, 2);
 await call('GET', '?sort=new&page=99999', undefined, ''); assert.deepEqual(last()[1], { p_sort: 'new', p_page: 50 });
 assert.equal((await call('GET', '?id=abc', undefined, '')).code, 400);
-answer = () => ({ ok: true, json: async () => null }); assert.equal((await call('GET', '?id=7', undefined, '')).code, 404); assert.deepEqual(last(), ['issue_get', { p_id: 7, p_before: null }]);
+answer = () => ({ ok: true, json: async () => null }); assert.equal((await call('GET', '?id=7', undefined, '')).code, 404); { const k = JSON.stringify(last()); answer = () => { throw new Error('不該再問'); }; assert.equal((await call('GET', '?id=7', undefined, '')).code, 404, '找不到的短時間不再問'); assert.equal(JSON.stringify(last()), k); answer = () => ({ ok: true, json: async () => null }); } assert.deepEqual(last(), ['issue_get', { p_id: 7, p_before: null }]);
 answer = () => ({ ok: true, json: async () => ({ id: 7 }) }); assert.equal((await call('GET', '?id=7&before=5', undefined, '')).code, 200); assert.deepEqual(last()[1], { p_id: 7, p_before: 5 });
 
 // 寫：要登入；帳號只看憑證，網頁自己說的不算
