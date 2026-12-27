@@ -295,8 +295,15 @@ T 換頁 | T: next page | Tで次へ
 追蹤 Threads，到系統郵件領 | Follow us on Threads, then claim it in Mail | Threadsをフォローしてメールで受け取る
 ## 公開議題（匿名建議）
 公開議題 | Topics | みんなの議題
-只給作者 | Private note | 作者だけに送る
-提議題 | New topic | 議題を出す
+寫建議 | Share an idea | 意見を書く
+要給誰看 | Who can see it | だれに見せる？
+公開成議題 | Post it publicly | みんなの議題にする
+大家可以附議 | Everyone can agree | みんなが賛成できます
+只寄給作者 | Send to the maker only | 作者だけに送る
+別人看不到 | No one else sees it | ほかの人には見えません
+公開送出 | Post publicly | 公開して送る
+寄給作者 | Send to maker | 作者に送る
+多了 {n} 字 | {0} over the limit | {0}文字オーバー
 最多附議 | Most backed | 賛成順
 最新 | Newest | 新着順
 附議 | Agree | 賛成

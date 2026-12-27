@@ -18,6 +18,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = http.createServer(async (q, r) => {
   if (q.url.startsWith('/api/issues')) return api(q, r);
+  if (q.url.startsWith('/api/feedback')) return post(q, r);
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
   let d; try { if (!f.startsWith(root)) throw 0; d = fs.readFileSync(f); } catch (_) { r.writeHead(404); r.end(); return; }
@@ -78,6 +79,11 @@ globalThis.fetch = async (url, init = {}) => {   // 接口問的 Supabase 換成
   const a = Object.entries(JSON.parse(init.body));
   try { return J(200, (await db.query(`select public.${fn}(${a.map(([k], i) => `${k} => $${i + 1}`).join(', ')}) as v`, a.map(([, v]) => v))).rows[0].v); } catch (e) { return J(400, { code: 'P0001', message: e.message }); }
 };
+const mails = []; let mailBad = false;   // 寄給作者的信：只記下收到什麼
+async function post(q, r) {
+  const chunks = []; for await (const c of q) chunks.push(c); const b = JSON.parse(Buffer.concat(chunks).toString('utf8')); await sl(300);
+  if (!mailBad) mails.push(b); r.writeHead(mailBad ? 500 : 200, { 'content-type': 'application/json' }); r.end(JSON.stringify(mailBad ? { error: '送出失敗，請稍後再試。' } : { submitted: true, reward: 500 }));
+}
 async function api(q, r) {
   const chunks = []; for await (const c of q) chunks.push(c);
   const res = await handler({ env: { SUPABASE_SERVICE_ROLE_KEY: 'svc' }, waitUntil() {}, request: new Request('http://x' + q.url, { method: q.method, headers: q.headers.authorization ? { authorization: q.headers.authorization } : {}, body: q.method === 'POST' ? Buffer.concat(chunks) : undefined }) });
@@ -97,6 +103,7 @@ async function api(q, r) {
   await sql("select public.issue_vote($1, $2, -1, '一場會變長，打得順的時候會被打斷。') v", [users['四四'], one]); const say = await sql("select public.issue_say($1, $2, '手機要先看小地圖再移動，現在真的太趕。') v", [users['三三'], one]); await later();
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/`;
   await browser('no-user-gesture-required', async (b) => {
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const f = window.fetch; window.fetch = (u, i) => String(u?.url || u).includes('/rpc/feedback_status') ? Promise.resolve(new Response(JSON.stringify({ submitted: localStorage.getItem('test.sent') === '1' }), { status: 200, headers: { 'content-type': 'application/json' } })) : f(u, i); }` });
     const size = async (width, height) => { const phone = width < 1000; await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone, ...(phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: phone }); };
     const enter = async (who, lang = 'zh') => {
       await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`, 60000);
@@ -109,12 +116,13 @@ async function api(q, r) {
     const pen = () => b.ev(`document.querySelector('.l2-ic[data-l2=pen]').click()`), P = '#feedback-panel ', hit = (s, i = 0) => b.ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(P + s)})].filter((x) => x.getClientRects().length)[${i}]; if (!e) throw new Error('沒有這顆：${s.replace(/'/g, '')}'); e.click(); })()`);
     const txt = (s) => b.ev(`[...document.querySelectorAll(${JSON.stringify(P + s)})].filter((x) => x.getClientRects().length).map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`);
     const type = (s, v) => b.ev(`(() => { const e = document.querySelector(${JSON.stringify(P + s)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const choose = async (i, send) => { assert.deepEqual(await b.ev(`[...document.querySelectorAll('#feedback-panel .iq-pick button')].map((e) => e.getAttribute('aria-checked'))`), [String(i === 0), String(i === 1)], '選到哪一顆'); assert.deepEqual((await txt(i ? '[data-submit]' : '.iq-wf .k-bt:not(.gy)')), [send]); };
     const calm = () => b.until('送完', `!document.querySelector('#feedback-panel.iq-busy')`), at = (v) => b.until('到 ' + v, `document.querySelector('#feedback-panel')?.dataset.iq === '${v}'`), seen = (t) => b.until('看到 ' + t, `document.querySelector('#feedback-panel .iq-wrap').innerText.includes(${JSON.stringify(t)})`);
     const fits = async (what) => {   // 沒有超出、沒有被切掉、按鈕夠大
       const r = await b.ev(`(() => { const d = document.querySelector('#feedback-panel'), D = d.getBoundingClientRect(), vis = (e) => e.getClientRects().length, bad = [];
         if (D.left < -1 || D.right > innerWidth + 1 || D.bottom > innerHeight + 1) bad.push('視窗超出畫面');
-        for (const e of d.querySelectorAll('.iq-two button, .iq-in, .iq-wf button, .iq-tool, .iq-vote, .iq-f, .k-x, .iq-new, .iq-tabs button')) if (vis(e)) { const r = e.getBoundingClientRect(); if (r.left < D.left - 1 || r.right > D.right + 1 || r.bottom > D.bottom + 1) bad.push('超出：' + (e.className || e.innerText)); }
-        for (const e of d.querySelectorAll('.iq-st, .iq-two button, .k-seg button, .k-bt, .iq-v > *, .iq-tabs button, .k-h h2')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) bad.push('字切到：' + e.innerText);
+        for (const e of d.querySelectorAll('.iq-two button, .iq-in, .iq-pick button, .iq-wf button, .iq-tool, .iq-vote, .iq-f, .k-x, .iq-new, .iq-tabs button')) if (vis(e)) { const r = e.getBoundingClientRect(); if (r.left < D.left - 1 || r.right > D.right + 1 || r.bottom > D.bottom + 1) bad.push('超出：' + (e.className || e.innerText)); }
+        for (const e of d.querySelectorAll('.iq-st, .iq-pick button, .iq-pick b, .iq-pick small, .iq-two button, .k-seg button, .k-bt, .iq-v > *, .iq-tabs button, .k-h h2')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) bad.push('字切到：' + e.innerText);
         const b = d.querySelector('.iq-b'); if (b && vis(b) && b.clientHeight < 40) bad.push('內容只剩 ' + b.clientHeight);
         for (const e of d.querySelectorAll('.iq-c > .iq-fl')) if (vis(e) && e.getBoundingClientRect().top > e.parentNode.getBoundingClientRect().top + 12) bad.push('檢舉鍵把留言撐高');
         for (const r of d.querySelectorAll('.iq-r')) [...r.querySelectorAll('.iq-n')].forEach((n, i) => { if ((n.textContent === '0') !== !vis(r.querySelectorAll('.iq-bar i')[i])) bad.push('比例條跟票數不合：' + r.innerText); }); return bad; })()`); assert.deepEqual(r, [], what);
@@ -122,7 +130,7 @@ async function api(q, r) {
 
     if (PART !== 'phone') {
     await size(1280, 720); await enter('我我'); await pen(); await at('list'); await seen(T[0]); await b.until('自己投的讀回來', `document.querySelectorAll('#feedback-panel .iq-r').length === 8`);
-    let rows = await txt('.iq-r > b'); assert.deepEqual(rows.slice(0, 2), [T[0], T[1]], '最多附議的在最上面'); assert.deepEqual(await txt('.iq-tabs button'), ['公開議題', '只給作者'], '一般玩家沒有檢舉那一頁'); await sl(400); await fits('電腦清單'); await b.shot('電腦_清單');
+    let rows = await txt('.iq-r > b'); assert.deepEqual(rows.slice(0, 2), [T[0], T[1]], '最多附議的在最上面'); assert.deepEqual(await txt('.iq-tabs button'), [], '一般玩家沒有分頁'); assert.deepEqual(await txt('.iq-new'), ['寫建議']); await sl(400); await fits('電腦清單'); await b.shot('電腦_清單');
     await hit('.k-seg button', 1); await b.until('換成最新', `document.querySelector('#feedback-panel .iq-r > b')?.textContent === ${JSON.stringify(T[7])}`); log('清單：最多附議、最新');
     await hit('.k-seg button', 0); await seen(T[0]); await hit('.iq-r'); await at('one'); await seen('手機要先看小地圖'); assert.deepEqual((await txt('.iq-c small b')), ['留言', '異議']); assert.deepEqual(await txt('.iq-sc .iq-n'), ['2', '1']);
 
@@ -140,10 +148,31 @@ async function api(q, r) {
     // 檢舉別人的
     await hit('.iq-c .iq-fl'); await hit('.iq-ask .k-bt'); await calm(); assert.equal(await sql('select count(*)::int v from public.issue_reports where ref = $1', [say.post.id]), 1);
     // 返回清單：自己投的有打勾、數字跟著變；提議題
-    await hit('.iq-two .y'); await calm(); await hit('.iq-back'); await at('list'); assert.match((await txt('.iq-v .me'))[0], /附議 ?3/); await hit('.iq-new'); await at('new'); await type('.iq-form input', '太短'); await type('.iq-form textarea', '十個字以上的內容放在這裡就可以了。'); assert.equal(await b.ev(`document.querySelector('#feedback-panel .iq-wf .k-bt:not(.gy)').disabled`), true);
-    await type('.iq-form input', '發球時間可以長一點'); await fits('電腦提議題'); await b.shot('電腦_提議題'); await hit('.iq-wf .k-bt:not(.gy)'); await at('one'); await seen('發球時間可以長一點'); assert.deepEqual(await txt('.iq-sc .iq-n'), ['1', '0']); await hit('.iq-back'); await seen('發球時間可以長一點'); log('提議題：字數不夠不能送，送出直接看到自己的議題');
-    // 信箱照舊
-    await hit('.iq-tabs [data-tab=box]'); await b.until('信箱', `document.querySelector('#feedback-panel > form').getClientRects().length > 0 && !document.querySelector('#feedback-panel .iq-wrap').getClientRects().length`); assert(await b.ev(`!!document.querySelector('#feedback-panel [data-star]') && !document.querySelector('#feedback-panel .iq-new').getClientRects().length`)); await b.shot('電腦_信箱'); await hit('.iq-tabs [data-tab=pub]'); await at('list'); await seen(T[0]); log('只給作者的信箱照舊，兩頁來回切');
+    await hit('.iq-two .y'); await calm(); await hit('.iq-back'); await at('list'); assert.match((await txt('.iq-v .me'))[0], /附議 ?3/); await hit('.iq-new'); await at('new'); await choose(0, '公開送出'); await type('.iq-form input', '太短'); await type('.iq-form textarea', '十個字以上的內容放在這裡就可以了。'); assert.equal(await b.ev(`document.querySelector('#feedback-panel .iq-wf .k-bt:not(.gy)').disabled`), true);
+    await type('.iq-form input', '發球時間可以長一點'); await fits('電腦提議題'); await b.shot('電腦_提議題');
+    // 換給誰看：字帶著走、換回來一樣；太長會說多幾個字、不能公開
+    const mail = () => b.ev(`document.querySelector('#feedback-body').value`), pub = () => b.ev(`[...document.querySelectorAll('#feedback-panel .iq-form :is(input, textarea)')].map((e) => e.value)`), body = '十個字以上的內容放在這裡就可以了。';
+    await hit('.iq-pick button', 1); await at('box'); await choose(1, '寄給作者'); assert.equal(await mail(), '發球時間可以長一點\n' + body); assert.equal((await txt('.iq-wrap')).length, 0, '公開那格收起來');
+    await b.until('可以寄', `!document.querySelector('#feedback-panel [data-submit]').disabled`); await fits('電腦寄給作者'); assert(await b.ev(`document.querySelector('#feedback-panel [data-submit]').getBoundingClientRect().bottom <= document.querySelector('#feedback-panel').getBoundingClientRect().bottom && document.querySelector('#feedback-body').clientHeight >= 50`), '寄給作者的送出鈕不用捲就看得到'); await b.shot('電腦_寄給作者');
+    await hit('.iq-pick button', 0); await at('new'); await choose(0, '公開送出'); assert.deepEqual(await pub(), ['發球時間可以長一點', body]); assert.equal(await mail(), '', '字只留在一邊');
+    await hit('.iq-pick button', 1); await at('box'); await type('#feedback-body', '長'.repeat(320)); await hit('.iq-pick button', 0); await at('new'); assert.deepEqual(await pub(), ['', '長'.repeat(320)]); assert.equal((await txt('.iq-fh small'))[1], '多了 20 字'); assert.equal(await b.ev(`document.querySelector('#feedback-panel .iq-wf .k-bt:not(.gy)').disabled`), true);
+    // 寫到一半的私訊：離開再按「寫建議」還是停在寄給作者，不會跑到公開
+    await hit('.iq-pick button', 1); await at('box'); await type('#feedback-body', '這個只想跟你說'); await hit('.iq-back'); await at('list'); await hit('.iq-new'); await at('box'); await choose(1, '寄給作者'); assert.equal(await mail(), '這個只想跟你說'); await type('#feedback-body', '');
+    // 真的寄一次：先在公開打、換過去改字、寄失敗、關掉再開、換過去又換回來 → 只有信箱收到，而且是最後改的那份
+    const secret = '這是只給作者看的內容，不能公開。', many = () => sql('select count(*)::int v from public.issues'), n1 = await many(), shut = () => b.ev(`document.querySelector('#feedback-panel').close()`);
+    await hit('.iq-pick button', 0); await at('new'); await type('.iq-form input', '公開那邊的標題'); await type('.iq-form textarea', '公開那邊原本打的內容，後來不要了。'); await hit('.iq-pick button', 1); await at('box'); await type('#feedback-body', secret);
+    await hit('[data-star="5"]'); await hit('[data-k="device"]'); mailBad = true; await hit('[data-submit]'); await hit('.iq-pick button', 0); await hit('.iq-back'); assert.equal(await b.ev(`document.querySelector('#feedback-panel').dataset.iq`), 'box', '正在寄的時候不能換走');
+    await b.until('寄失敗', `document.querySelector('#feedback-panel [data-status]').textContent.includes('送出失敗')`); await choose(1, '寄給作者'); assert.equal(await mail(), secret, '失敗了字還在'); await shut(); await pen(); await at('list'); await hit('.iq-new'); await at('box'); await choose(1, '寄給作者'); assert.equal(await mail(), secret, '關掉再開還是停在寄給作者');
+    await hit('.iq-pick button', 0); await at('new'); await hit('.iq-pick button', 1); await at('box'); assert.equal(await mail(), secret); mailBad = false; await b.until('可以寄', `!document.querySelector('#feedback-panel [data-submit]').disabled`); await hit('[data-submit]'); await b.until('寄出去', `document.querySelector('#feedback-body').value === '' && document.querySelector('#feedback-panel [data-submit]').disabled`);
+    assert.deepEqual(mails.map((m) => m.body), [secret]); assert.equal(await many(), n1, '私訊沒有變成議題'); assert.equal(await sql("select count(*)::int v from public.issues where body like '%只給作者看%' or title like '%只給作者看%'"), 0); await b.ev(`localStorage.setItem('test.sent', '1')`);
+    // 這週寄過了：信箱鎖著，公開照樣能寫；公開被擋下來（髒話）字還在，還是公開
+    await b.until('寄完', `!document.querySelector('#feedback-panel [data-close]').disabled`); await shut(); await pen(); await at('list'); await hit('.iq-new'); await at('new'); await hit('.iq-pick button', 1); await at('box'); await b.until('這週寄過了', `document.querySelector('#feedback-panel [data-status]').textContent.includes('本週已送出')`); assert.equal(await b.ev(`document.querySelector('#feedback-body').disabled && document.querySelector('#feedback-panel [data-submit]').disabled`), true);
+    await hit('.iq-pick button', 0); await at('new'); assert.equal(await b.ev(`[...document.querySelectorAll('#feedback-panel .iq-form :is(input, textarea)')].some((e) => e.disabled)`), false, '這週寄過信還是能公開提');
+    await type('.iq-form input', '發球時間可以長一點'); await type('.iq-form textarea', '你去死啦你去死啦你去死啦'); await hit('.iq-wf .k-bt:not(.gy)'); await calm(); await at('new'); await choose(0, '公開送出'); assert.equal((await pub())[1], '你去死啦你去死啦你去死啦'); assert.equal(await many(), n1);
+    await type('.iq-form textarea', body); log('兩顆選給誰看：字帶著走、太長會說；私訊換來換去、寄失敗、關掉再開都不會變公開；這週寄過信還是能公開提');
+    await hit('.iq-wf .k-bt:not(.gy)'); await at('one'); assert.equal(await many(), n1 + 1); assert.equal(mails.length, 1); await seen('發球時間可以長一點'); assert.deepEqual(await txt('.iq-sc .iq-n'), ['1', '0']); await hit('.iq-back'); await seen('發球時間可以長一點'); log('提議題：字數不夠不能送，送出直接看到自己的議題');
+    // 信箱照舊，按返回回到清單
+    await hit('.iq-new'); await at('new'); await hit('.iq-pick button', 1); await b.until('信箱', `document.querySelector('#feedback-panel > form').getClientRects().length > 0 && !document.querySelector('#feedback-panel .iq-wrap').getClientRects().length`); assert(await b.ev(`!!document.querySelector('#feedback-panel [data-star]') && !document.querySelector('#feedback-panel .iq-new').getClientRects().length`)); await hit('.iq-back'); await at('list'); await seen(T[0]); log('寄給作者的信箱照舊');
 
     // 作者
     await later(); await enter('作者'); await pen(); await seen(T[0]); await b.until('檢舉那一頁', `document.querySelector('#feedback-panel [data-tab=flags]')?.innerText.includes('1')`); await hit('.iq-r'); await at('one'); await seen('手機要先看小地圖');
@@ -168,7 +197,7 @@ async function api(q, r) {
     await hit('.iq-back'); await hit('.iq-back'); await hit('.iq-new'); await at('new'); await typing('標題', '.iq-form input', '.iq-form input'); await typing('內容', '.iq-form textarea', '.iq-wf .k-bt:not(.gy)'); log('手機打字：鍵盤開著時輸入框看得到');
     for (const [w, h, lang] of [[844, 390, 'zh'], [667, 375, 'zh'], [844, 390, 'en'], [667, 375, 'ja']]) {
       const k = `手機${w}_${lang}`; await size(w, h); await enter('我我', lang); await pen(); await at('list'); await b.until('讀好', `document.querySelectorAll('#feedback-panel .iq-r').length > 5`); await sl(400); await b.shot(k + '_清單'); if (lang === 'zh') await fits(k + ' 清單');
-      await hit('.iq-r'); await at('one'); await seen('先在新手場試'); await b.shot(k + '_議題'); if (lang === 'zh') await fits(k + ' 議題'); await hit('.iq-two .n'); await at('why'); await b.shot(k + '_寫理由'); if (lang === 'zh') await fits(k + ' 寫理由'); await hit('.iq-back'); await hit('.iq-back'); await hit('.iq-new'); await at('new'); if (lang === 'zh') await fits(k + ' 提議題'); await b.shot(k + '_提議題');
+      await hit('.iq-r'); await at('one'); await seen('先在新手場試'); await b.shot(k + '_議題'); if (lang === 'zh') await fits(k + ' 議題'); await hit('.iq-two .n'); await at('why'); await b.shot(k + '_寫理由'); if (lang === 'zh') await fits(k + ' 寫理由'); await hit('.iq-back'); await hit('.iq-back'); await hit('.iq-new'); await at('new'); await fits(k + ' 提議題'); await b.shot(k + '_提議題'); await hit('.iq-pick button', 1); await at('box'); await sl(300); await fits(k + ' 寄給作者'); await b.shot(k + '_寄給作者');
       if (lang !== 'zh') assert.deepEqual(await b.ev(`[...document.querySelectorAll('#feedback-panel .k-h *, #feedback-panel .iq-wrap *')].filter((e) => !e.children.length && !e.closest('[data-raw]') && /${lang === 'en' ? '[\\u3400-\\u9fff]' : '議題を.*提|附議|異議'}/.test(e.textContent)).map((e) => e.textContent)`), [], k + ' 還有中文');
     }
     log('手機兩種大小、英日文');
@@ -181,7 +210,7 @@ async function api(q, r) {
     }
     log('一個議題都沒有的樣子');
     // 還沒貼資料庫：照舊只有信箱
-    off = true; await size(1280, 720); await enter('我我'); await pen(); await b.until('退回信箱', `document.querySelector('#feedback-panel.iq-off > form')?.getClientRects().length > 0`); assert.equal((await txt('.iq-tabs button')).length, 0); await b.shot('電腦_還沒開放'); log('議題還沒開放：只看到原本的信箱');
+    off = true; await size(1280, 720); await enter('我我'); await pen(); await b.until('退回信箱', `document.querySelector('#feedback-panel.iq-off > form')?.getClientRects().length > 0`); assert.equal((await txt('.iq-tabs button, .iq-pick button, .iq-new')).length, 0); assert.match((await txt('[data-submit]'))[0], /領取 500 金幣/); await b.shot('電腦_還沒開放'); log('議題還沒開放：只看到原本的信箱');
     assert.deepEqual(b.errs.filter((e) => /issue|feedback|iq/i.test(e)), []);
   });
   server.close(); console.log('PASS 公開議題（畫面）'); process.exit(0);
