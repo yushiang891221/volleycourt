@@ -14,6 +14,7 @@ import { authMode, getAccountService } from './auth.js';
 // 訪客可以用的功能。不在這裡的一律鎖住：之後新增功能忘了登記，也是鎖著，不會開錯
 export const GUEST_OPEN = {
   quick: '快速 2 對 2', drill: '自由練習', tutorial: '新手教學', class: '排球小教室', vsai: '跟電腦打', settings: '設定', news: '公告', about: '關於遊戲',
+  issues: '公開議題',   // 12-27 匿名建議裡的議題：看可以，要投票、留言、寄信（feedback）才登入
 };
 export const GUEST_LOCKED = {
   ranked: '積分賽', board: '排行榜', record: '戰績', profile: '個人檔案', challenge: '挑戰模式',

@@ -5,15 +5,16 @@ const guest = read('js/guest.js'), gl = read('js/guest-lobby.js'), nw = read('js
 const keys = (name) => { const m = guest.match(new RegExp(`${name} = \\{([\\s\\S]*?)\\n\\};`)); assert(m, `js/guest.js 找不到 ${name}`); return [...m[1].matchAll(/(\w+): '/g)].map((x) => x[1]); };
 const open = keys('GUEST_OPEN'), locked = keys('GUEST_LOCKED'), known = new Set([...open, ...locked]);
 
-const map = [...gl.slice(gl.indexOf('const MAP'), gl.indexOf('const ALL')).matchAll(/', '(\w+)'\]/g)].map((m) => m[1]);
+const map = [...gl.slice(gl.indexOf('const MAP'), gl.indexOf('const ALL')).matchAll(/', (?:isNew \? '(\w+)' : )?'(\w+)'\]/g)].flatMap((m) => [m[1], m[2]].filter(Boolean));
 const used = [...nw.matchAll(/dataset\.g = '(\w+)'/g)].map((m) => m[1]);
 for (const re of [/\[\['rank', '(\w+)'\], \['room', '(\w+)'\], \['cup', '(\w+)'\]\]/, /'equip-open', -6, '(\w+)'\], \[openTeam, '球隊', 'team-open', 5, '(\w+)'\], \[openRank, '排行', '', 4, '(\w+)'\]/, /dataset\.g = \{ task: '(\w+)', shop: '(\w+)', mail: '(\w+)', fr: '(\w+)', news: '(\w+)', set: '(\w+)' \}/]) { const m = nw.match(re); assert(m, `新大廳的按鈕沒有寫功能代號：${re}`); used.push(...m.slice(1)); }
 for (const k of [...map, ...used]) assert(known.has(k), `大廳用了沒登記的功能代號：${k}`);
-for (const k of ['ranked', 'room', 'cup', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'feedback', 'chat', 'challenge']) assert(used.includes(k), `新大廳這個功能沒有標：${k}`);
+for (const k of ['ranked', 'room', 'cup', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'issues', 'chat', 'challenge']) assert(used.includes(k), `新大廳這個功能沒有標：${k}`);
 for (const k of ['ranked', 'room', 'cup', 'party', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'feedback', 'chat']) assert(map.includes(k), `舊大廳這個功能沒有標：${k}`);
 for (const k of ['ranked', 'room', 'cup', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'chat', 'challenge']) assert(locked.includes(k), `訪客應該鎖住：${k}`);
-for (const k of ['quick', 'drill', 'class', 'settings']) assert(open.includes(k), `訪客應該可以用：${k}`);
+for (const k of ['quick', 'drill', 'class', 'settings', 'issues']) assert(open.includes(k), `訪客應該可以用：${k}`);
 
+assert(locked.includes('feedback') && (read('js/feedback.js').match(/data-g="feedback"/g) || []).length === 2 && read('js/issues.js').includes("VBGuest?.ask('feedback')"), '議題可以看，寄信、提議題、投票和留言要登入');
 assert(/module\(\)[^\n]*js\/guest-lobby\.js/.test(pick), '新舊大廳都要載 js/guest-lobby.js');
 assert(/function connectLobby\(\)\{if\(client\|\|guest\(\)\)return;/.test(lobby), '訪客不能連大廳');
 for (const s of ["() => guest() || import('./friends.js')", "initMailBadge=()=>guest()||", "initInvite=()=>guest()||", 'function welcome(){\n if(guest())return;']) assert(lobby.replace(/\r/g, '').includes(s), `訪客不該跑：${s}`);

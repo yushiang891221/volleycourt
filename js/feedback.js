@@ -3,7 +3,9 @@ import { loadProgress } from './progress.js';
 import { DEVICES, MODES, SCREENS, STARS, MAX_TEXT as MAX } from './feedback-options.js';
 // 12-10 使用者：最上面點星星給遊戲評分 1～5（必選）；再選 1 遊玩裝置（必填）2 遊玩模式（可複選、可不選）3 哪個介面有問題（可複選、可不選）→ 4 描述
 //   樣式照開房面板（css/room-options.css 的 .ro-row／.seg：深藍按鈕、選到變黃）
+// 12-27 使用者「像是公投議題的感覺」：新大廳打開先看「公開議題」（js/issues.js），這個信箱變成第二頁「只給作者」，內容和獎勵照舊；議題還沒開放、讀不到就只有信箱
 let dialog, busy = false;
+const isNew = document.documentElement.classList.contains('lb2');
 const ROWS = [['device', '遊玩裝置', DEVICES, 'radio', '必選'], ['mode', '遊玩模式', MODES, 'checkbox', '可複選'], ['screen', '介面有問題', SCREENS, 'checkbox', '可複選']];
 const row = ([k, t, list, role, note]) => `<div class="ro-row" data-for="${k}"><b>${t}<small>${note}</small></b><div class="seg" role="${role === 'radio' ? 'radiogroup' : 'group'}" aria-label="${t}">${list.map(v => `<button type="button" role="${role}" aria-checked="false" data-k="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`;
 export async function openFeedback() {
@@ -11,7 +13,9 @@ export async function openFeedback() {
     dialog = document.createElement('dialog');
     dialog.id = 'feedback-panel';
     dialog.setAttribute('aria-labelledby','feedback-title');
+    if (isNew) dialog.classList.add('iq-on');
     dialog.innerHTML = `<style>
+      @layer kit{#feedback-panel.iq-on>form,#feedback-panel .iq-tabs[hidden],#feedback-panel .iq-new[hidden]{display:none!important}}
       html #feedback-panel{width:min(640px,94vw);max-height:calc((100dvh - 24px) / var(--z,1));overflow-y:auto;box-sizing:border-box;padding:18px 22px;scrollbar-width:thin}
       #feedback-panel h2{margin:4px 0 6px}
       #feedback-panel>form>p{margin:0 0 8px}
@@ -32,7 +36,7 @@ export async function openFeedback() {
       html.m-touch #feedback-panel .seg,body.touch-ui #feedback-panel .seg{flex-wrap:wrap;gap:4px}
       html.m-touch #feedback-panel .seg button,body.touch-ui #feedback-panel .seg button{flex:0 1 auto;padding:5px 8px;font-size:12px}
       html.m-touch #feedback-panel textarea{height:80px}
-    </style><form>
+    </style>${isNew ? '<nav class="iq-tabs"><button type="button" data-tab="pub" aria-pressed="true">公開議題</button><button type="button" data-tab="box" data-g="feedback" aria-pressed="false">只給作者</button></nav><button type="button" class="k-bt iq-new" data-g="feedback">提議題</button><section class="iq-wrap"></section>' : ''}<form>
       <span class="eyebrow">YOUR VOICE MATTERS</span>
       <h2 id="feedback-title">匿名建議信箱</h2>
       <p><b>成功送出 +500 金幣，每週一次</b>（台灣時間週一 00:00 重置）</p>
@@ -59,6 +63,20 @@ export async function openFeedback() {
   }
   if (dialog.open) return;
   dialog.showModal();
+  if (isNew) {
+    dialog.querySelector('[data-tab=box]').onclick = () => { pick(false); mailbox(); };
+    const ok = await import('./issues.js?v=1227').then((m) => m.openIssues(dialog, pick)).catch(() => false);
+    dialog.classList.toggle('iq-off', !ok); if (ok) return;
+    pick(false); if (window.VBGuest?.on) { dialog.close(); window.VBGuest.ask('feedback'); return; }
+  }
+  return mailbox();
+}
+// 新大廳的兩頁：true＝公開議題、false＝只給作者
+function pick(pub) {
+  dialog.classList.toggle('iq-on', pub); if (pub) return;
+  dialog.querySelector('.iq-new').hidden = true; for (const b of dialog.querySelectorAll('.iq-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === 'box'));
+}
+async function mailbox() {
   const status = dialog.querySelector('[data-status]');
   dialog.querySelector('[data-submit]').disabled=true;status.textContent='正在確認本週資格…';
   try {
