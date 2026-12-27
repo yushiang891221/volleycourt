@@ -19168,7 +19168,7 @@ function tmapHead(look) {
   TMAP_HEADS.set(look, null);
   const img = new Image();
   img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };
-  import('./js/character-panel.js').then(({ preview }) => preview(img, look, { w: 64, h: 64, head: true, jersey: 'orange', offscreen: true })).catch(() => {});
+  import('./js/character-panel.js').then(({ preview }) => preview(img, look, { w: 64, h: 64, head: true, jersey: 'orange', offscreen: true, soft: () => VM.on /* 輪到它拍的時候已經開賽：慢慢準備，畫面不要停（12-28） */ })).catch(() => {});
   return null;
 }
 // 12-07 使用者：AI 在小地圖上不會動 → 用畫面上 3D 人物的位置（伺服器裁判時 AI 的 a.x／a.z 不會在本機更新，只有人物模型在動）

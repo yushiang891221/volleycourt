@@ -29,6 +29,28 @@ function previewLights(scene) {
   const fill = new THREE.DirectionalLight('#FFE6CC', 0.8); fill.position.set(-3, 2, 3); scene.add(fill);
 }
 const previewNow = (img, code, opt) => PREVIEW_R.use((getR) => previewDraw(img, code, opt, getR));
+/* 12-28 比賽中補拍隊友頭像（小地圖、Tab 看板）會停一下：新開的畫面第一次畫要編譯著色程式、送貼圖，直接畫的話整個遊戲停著等（慢 4 倍模擬停 1.1 秒）
+   → 先交給顯示卡在背景編譯，貼圖一張一張送，都好了才畫。最多等 4 秒（畫面被收回時永遠不會好），等不到就照以前直接畫。
+   每張會晚約 1 秒才好，所以只有比賽中（opt.soft）這樣做；大廳、排行榜照舊 */
+async function warmDraw(r, scene, camera) {
+  const t0 = performance.now(), rest = () => new Promise((ok) => setTimeout(ok, 16)), tex = new Set();
+  try {
+    const L = []; scene.traverseVisible((o) => { if (o.material) L.push(o); });   // 只準備看得到的
+    for (const o of L) { const t = performance.now(); r.compile({ traverse: (f) => f(o), traverseVisible() {} }, camera, scene); if (performance.now() - t > 3) await rest(); }   // 一件一件交出去，中間讓遊戲先畫
+    L.forEach((o) => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && m[k].image) tex.add(m[k]); });
+    for (const x of tex) { await rest(); r.initTexture(x); }
+    while (performance.now() - t0 < 4000 && !r.info.programs.every((p) => p.isReady())) await rest();
+    for (const p of r.info.programs) { if (!p.isReady()) break; const t = performance.now(); p.getUniforms(); p.getAttributes(); if (performance.now() - t > 4) await rest(); }
+  } catch (e) { /* 照以前直接畫 */ }
+}
+// 畫完馬上取圖，程式會停著等顯示卡畫好（上面那種模擬 0.2 秒）→ 先等顯示卡說好了再取；最多等 1 秒
+async function drawn(r) {
+  try {
+    const gl = r.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    for (const t = performance.now(); performance.now() - t < 1000 && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED;) await new Promise((ok) => setTimeout(ok, 16));
+    gl.deleteSync(s);
+  } catch (e) { /* 照以前直接取 */ }
+}
 async function previewDraw(img, code, opt, getR) {
   if (!img.isConnected && !opt.offscreen) return;
   await Promise.all([preloadAvatars(), preloadReal()]).catch(() => {});
@@ -50,7 +72,8 @@ async function previewDraw(img, code, opt, getR) {
     const y = (av.real?.B?.head?.getWorldPosition(new THREE.Vector3()).y || 1.3) - .2; camera.position.set(.3, y + .03, 1.5); camera.lookAt(0, y, 0);
   }
   else if (opt.tight) { camera.position.set(.25, 1.0, 2.65); camera.lookAt(0, .8, 0); } else { camera.position.set(.35, 1.0, 2.95); camera.lookAt(0, .78, 0); }   // tight＝裝備面板的大預覽；head＝天梯用大頭照
-  previewR.render(scene, camera); img.src = previewR.domElement.toDataURL(); previewR._note(av.g); dropPlayer(av);
+  if (opt.soft?.()) await warmDraw(previewR, scene, camera);
+  previewR.render(scene, camera); if (opt.soft?.()) await drawn(previewR); img.src = previewR.domElement.toDataURL(); previewR._note(av.g); dropPlayer(av);
 }
 
 // 12-07 七天任務第 7 天領完跳出的「選一款限量 T 恤」：自己的角色穿上那一款，正面、背面各拍一張
