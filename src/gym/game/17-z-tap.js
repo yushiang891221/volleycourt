@@ -26,24 +26,26 @@
   if (TOUCH.on) {
     addEventListener('click', (e) => {
       if (!e.isTrusted) return;
-      if (performance.now() - made < 800) { made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了
+      if (performance.now() - made < 1500) { made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了（中間沒有再按新的一下，見下面 touchstart）
       real = performance.now(); saw = true;
     }, true);
     addEventListener('scroll', () => { scrolled = performance.now(); }, O);
     addEventListener('touchstart', (e) => {
       sync(e); made = -1e9;   // 又按了新的一下：後面的 click 是新的，不能吞
-      for (const c of e.changedTouches) { const el = c.target, b = el.closest?.(SEL) || null; D.set(c.identifier, { el, b: b && !b.closest(SKIP) ? b : null, other: !!el.closest?.(SKIP), x: c.clientX, y: c.clientY, t: performance.now() }); }
+      for (const c of e.changedTouches) { const el = c.target, b = el.closest?.(SEL) || null; D.set(c.identifier, { el, b: b && !b.closest(SKIP) ? b : null, other: !!el.closest?.(SKIP), x: c.clientX, y: c.clientY, t: performance.now(), ts: e.timeStamp }); }
     }, O);
     addEventListener('touchcancel', (e) => { for (const c of e.changedTouches) D.delete(c.identifier); }, O);
     addEventListener('touchend', (e) => {
       const now = performance.now(), gone = new Map([...e.changedTouches].map((c) => [c.identifier, D.get(c.identifier)])); sync(e);
       for (const c of e.changedTouches) {
         const d = gone.get(c.identifier);
-        if (!d || now - d.t > 1000 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;   // 按太久、滑開了＝不是點
+        // 按了多久：照手指真的按下、放開的時間。畫面卡的時候「放開」會晚很多才輪到這裡，照現在的時間算會變成按太久
+        const held = d ? Math.min(now - d.t, e.timeStamp > d.ts ? e.timeStamp - d.ts : Infinity) : 0;
+        if (!d || held > 1000 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;   // 按太久、滑開了＝不是點
         if (!d.b) { if (!d.other) covered(d.el, c.clientX, c.clientY); continue; }
         if (!live(d.b, c.clientX, c.clientY)) continue;
         if (e.touches.length) { tbAdd('tapM'); fire(d.b); continue; }
-        if (now - d.t > 500 || d.t - scrolled < 300) continue;   // 長按、點一下停住捲動：瀏覽器本來就不算點
+        if (held > 500 || d.t - scrolled < 300) continue;   // 長按、點一下停住捲動：瀏覽器本來就不算點
         const b = d.b; setTimeout(() => {
           if (real >= now - 5 || scrolled >= d.t || D.size || e.defaultPrevented || !live(b, c.clientX, c.clientY)) return;
           tbAdd('tapS'); note('點了沒反應，已補上', { key: name(b), was: saw ? 1 : 0 }); fire(b);   // was＝這一頁之前點得到

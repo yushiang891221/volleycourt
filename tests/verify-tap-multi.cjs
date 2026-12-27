@@ -1,6 +1,6 @@
 'use strict';
 // 12-27 玩家回報「右上角的兩個按鍵都不能點，打完結算都不能點」：另一指還按著時瀏覽器不送 click（src/gym/game/17-z-tap.js 補上）
-//   無畫面瀏覽器真的開球館、送真的多指觸控。用法：node tests/verify-tap-multi.cjs   （SHOT=資料夾 順便拍照；GPU=1 用顯示卡）
+//   無畫面瀏覽器真的開球館、送真的多指觸控。用法：node tests/verify-tap-multi.cjs   （SHOT=資料夾 順便拍照；GPU=1 用顯示卡；SLOW=6 放慢幾倍）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '', MOBILE = true;
@@ -70,7 +70,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const F = new Map(), T = async (type, L) => { const r = await send('Input.dispatchTouchEvent', { type, touchPoints: L.map(([id, p]) => ({ id, x: p[0], y: p[1] })) }); if (r.error) throw new Error('送觸控失敗：' + r.error.message); };
     const down = async (id, p) => { F.set(id, p); await T('touchStart', [[id, p]]); }, up = async (id) => { const p = F.get(id); F.delete(id); await T('touchEnd', [[id, p]]); };   // 放開要送「放開的那一指」，送剩下的會放錯
     const at = (sel) => ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-    const tap = async (sel, wait = 600) => { const p = await at(sel); await ev('N = {}; void 0'); await down(9, p); await sl(70); await up(9); await sl(wait); return ev('N'); };
+    const tap = async (sel, wait = 600) => { const p = await at(sel); await ev('N = {}; void 0'); await down(9, p); await sl(70); await up(9); for (let i = 0; i < 25 && !Object.keys(await ev('N')).length; i++) await sl(200);   /* GitHub 很慢：先等到有反應，再等看會不會多一下 */ await sl(wait); return ev('N'); };
     const more = () => ev(`document.body.classList.contains('touch-more')`);
     const both = async (what) => {
       assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, what + '：☰ 要剛好動作一次'); assert.equal(await more(), true, what + '：選單要打開');
@@ -78,6 +78,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       assert.deepEqual(await tap('#tview'), { tview: 1 }, what + '：視角要剛好動作一次');
     };
     const START = [170, 270], hold = async (what, p) => { await down(1, p); await sl(200); await both(what); await up(1); await sl(250); };
+    if (process.env.SLOW) await send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW });   // 模擬慢手機、慢機器
     await both('沒按別的'); await hold('按著搖桿', START); await hold('按著「接」', await at('[data-act=bump]')); await hold('拖著右半邊', [600, 120]);
     ok('☰、視角：沒按別的、按著搖桿、按著接、拖著右半邊，都剛好動作一次');
 
@@ -85,8 +86,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     logs = [];
     const fake = (late) => ev(`(async () => { const b = document.getElementById('tmenu'), r = b.getBoundingClientRect(), x = r.left + 10, y = r.top + 10, t = new Touch({ identifier: 77, target: b, clientX: x, clientY: y }); N = {};
       b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] })); await new Promise((r) => setTimeout(r, 60)); b.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t] })); await new Promise((r) => setTimeout(r, ${late})); return N; })()`);   // 只有觸控、沒有 click
-    assert.deepEqual(await fake(500), { tmenu: 1 }, '沒送 click 要補一下');
-    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: (await at('#tmenu'))[0], y: (await at('#tmenu'))[1], button: 'left', clickCount: 1 });
+    const M = await at('#tmenu'); assert.deepEqual(await fake(500), { tmenu: 1 }, '沒送 click 要補一下');
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: M[0], y: M[1], button: 'left', clickCount: 1 });
     await sl(200); assert.deepEqual(await ev('N'), { tmenu: 1 }, '補過以後遲到的 click 要吞掉'); assert.equal(await more(), true); assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, '下一下照常'); assert.equal(await more(), false);
     ok('瀏覽器沒送 click：自己補一下，遲到的不會變成按兩下');
 
