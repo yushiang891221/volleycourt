@@ -20,7 +20,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const steps = [];   // 試玩紀錄（js/trial-steps.js）送到這台假伺服器的步驟；playone.fyi 在這個瀏覽器裡指回本機、別的網址都連不出去，不會混進正式站的數字
 const server = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
-  if (u === '/api/trial') { let b = ''; q.on('data', (c) => b += c); q.on('end', () => { try { const j = JSON.parse(b); assert.deepEqual(Object.keys(j), ['s', 'd']); steps.push(j.s + ':' + j.d); } catch (e) { steps.push('壞掉 ' + b); } r.writeHead(204); r.end(); }); return; }   // 試玩紀錄：假裝收下、記著等一下核對
+  if (u === '/api/trial') { let b = ''; q.on('data', (c) => b += c); q.on('end', () => { try { const j = JSON.parse(b); assert.deepEqual(Object.keys(j), ['s', 'd']); for (const s of [].concat(j.s)) steps.push(s + ':' + j.d);   /* 12-28 一包可以有好幾步 */ } catch (e) { steps.push('壞掉 ' + b); } r.writeHead(204); r.end(); }); return; }   // 試玩紀錄：假裝收下、記著等一下核對
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
   if (!f.startsWith(root)) { r.writeHead(403); r.end(); return; }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
@@ -166,7 +166,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     }
 
     if (run(5)) {
-    const walked = async (want, what) => { for (const t0 = Date.now(); steps.length < want.length && Date.now() - t0 < 15000;) await sl(200); await sl(500);   /* 沒有顯示卡時一格要好幾百毫秒；等夠了再多等半秒，看有沒有多送 */ assert.deepEqual(steps, want.map((s) => s + ':phone'), '試玩紀錄：' + what); };
+    const walked = async (want, what) => { for (const t0 = Date.now(); steps.length < want.length && Date.now() - t0 < 35000;) await sl(200); await sl(500);   /* 12-28 除了 open 都是 20 秒合成一包才送，這支跑的是原本的程式，真的等它； 沒有顯示卡時一格要好幾百毫秒；等夠了再多等半秒，看有沒有多送 */ assert.deepEqual(steps, want.map((s) => s + ':phone'), '試玩紀錄：' + what); };
     // ---- 5. 真的在手機瀏覽器裡進比賽頁：有網址列時每顆鍵都要在畫面裡、按得到；打完請他加到主畫面
     await phone('iphone', 844, 330); await fresh({}, prod); await go('index.html', prod); await until('開始畫面', INTRO); errs = []; steps.length = 0; await press('#start'); await until('進體驗場', TRIALPAGE);   // 用正式站網域走，順便看試玩紀錄
     await until('手機瀏覽器開賽', `document.getElementById('vpad') && document.getElementById('game-loading').hidden && !document.getElementById('vm-hud')?.hidden`, 200000); await walked(['open', 'start'], '打開、可以動了'); assert.equal(await ev(`['.tgyro', '#temo'].map((s) => getComputedStyle(document.querySelector(s)).visibility).join()`), 'hidden,hidden', '教學時先藏陀螺儀和炫技鍵'); await press('.tc-skip'); await until('跳過教學', `!document.documentElement.classList.contains('tc-on')`); assert.equal(await ev(`['.tgyro', '#temo'].map((s) => getComputedStyle(document.querySelector(s)).visibility).join()`), 'visible,visible', '跳過後陀螺儀和炫技鍵要回來'); await walked(['open', 'start', 'skip'], '按了跳過'); assert.equal(await ev(`${GATE} || ${ROT}`), false, '跳過教學後不該蓋東西');
