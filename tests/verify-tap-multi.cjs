@@ -91,12 +91,19 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await sl(200); assert.deepEqual(await ev('N'), { tmenu: 1 }, '補過以後遲到的 click 要吞掉'); assert.equal(await more(), true); assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, '下一下照常'); assert.equal(await more(), false);
     ok('瀏覽器沒送 click：自己補一下，遲到的不會變成按兩下');
 
+    // 斜角被切掉的左上、右下：以前穿到球場，現在算點到鍵；球場不會收到
+    await ev(`window.PD = 0; document.elementFromPoint(document.getElementById('tmenu').getBoundingClientRect().left + 2, document.getElementById('tmenu').getBoundingClientRect().top + 2).addEventListener('pointerdown', () => { PD++; }); void 0`);
+    for (const [w, cx, cy] of [['左上角', 0.04, 0.06], ['右下角', 0.96, 0.94]]) { const p = await ev(`(() => { const r = document.getElementById('tmenu').getBoundingClientRect(), x = r.left + r.width * ${cx}, y = r.top + r.height * ${cy}; return [x, y, document.elementFromPoint(x, y).tagName]; })()`); assert.equal(p[2], 'CANVAS', w + '：這裡本來會點到球場');
+      const was = await more(); await ev('N = {}; void 0'); await down(9, p); await sl(70); await up(9); for (let i = 0; i < 25 && !(await ev('N')).tmenu; i++) await sl(200); await sl(500); assert.equal((await ev('N')).tmenu, 1, w + '：要剛好動作一次'); assert.equal(await more(), !was, w); }
+    assert.equal(await ev('PD'), 0, '球場不能同時收到');
+    ok('斜角鍵的四個角都點得到，球場不會一起收到');
+
     // 滑開、按太久都不算點
     { const p = await at('#tmenu'); await ev('N = {}; void 0'); await down(1, START); await down(9, p); F.set(9, [p[0] - 60, p[1] + 60]); await T('touchMove', [[9, F.get(9)]]); await up(9); await sl(500); assert.deepEqual(await ev('N'), {}, '滑開不算'); await down(9, p); await sl(1200); await up(9); await sl(500); assert.deepEqual(await ev('N'), {}, '按太久不算'); await up(1); await sl(200); }
     // 被看不見的東西蓋住：不硬點，記下是誰蓋住
     await ev(`{ const d = document.createElement('div'); d.id = 'cover-test'; d.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(d); }`); assert.deepEqual(await tap('#tmenu'), {}, '蓋住時不能穿過去點');
-    await ev(`document.getElementById('cover-test').remove(); window.errReport.flush(); void 0`); await sl(400);
-    { const a = logs.find((x) => /點了沒反應/.test(x.msg)), b = logs.find((x) => /被蓋住/.test(x.msg)); assert.deepEqual([a?.ctx?.key, a?.ctx?.was], ['#tmenu', 1], JSON.stringify(logs).slice(0, 500)); assert.deepEqual([b?.ctx?.key, b?.ctx?.top], ['#tmenu', '#cover-test']); }
+    await sl(1800); await ev(`document.getElementById('cover-test').remove(); window.errReport.flush(); void 0`); await sl(400);
+    { const a = logs.find((x) => /點了沒反應/.test(x.msg)), b = logs.find((x) => /被蓋住/.test(x.msg)); assert(/^#t(menu|view)$/.test(a?.ctx?.key) && a.ctx.was === 1 && typeof a.ctx.late === 'number', JSON.stringify(logs).slice(0, 500)); assert.deepEqual([b?.ctx?.key, b?.ctx?.top], ['#tmenu', '#cover-test']); }
     ok('滑開、按太久不算；被蓋住不會穿過去點，紀錄寫得出最上層是什麼');
 
     // 按著搖桿一路到結算：手指沒放，結算的鍵也要點得到
