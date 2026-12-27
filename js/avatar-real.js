@@ -19,7 +19,7 @@ import { makeToyAvatar, kitOf, KITS, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } 
 import { CUT_TOP, jerseyColors, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, clothMove } from './cloth-move.js';
-import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
+import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, settleRest, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat } from './far-merge.js';
 import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
@@ -688,7 +688,10 @@ async function loadTpl(s) {
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
   looseShorts(T, parts.shorts); neckIn(T, parts.Human); clothFit(T); for (const o of [parts.jersey, parts.jerseyLong]) if (o) swayNormals(T, o); limbPrep(T);
-  hipPrep(T); shoulderPrep(T); buildCuts(T);
+  hipPrep(T); shoulderPrep(T);
+  settleRest(T, () => { for (const sd of ['l', 'r']) { aimBone(B, 'upperarm_' + sd, 'lowerarm_' + sd, down); aimBone(B, 'lowerarm_' + sd, 'hand_' + sd, down); } root.updateMatrixWorld(true); });   // 12-27 手放下時肩膀、腋下的布
+  for (const b of skel.bones) if (b.userData.rest) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
+  buildCuts(T);
   return T;
 }
 // 衣服貼合（2026-12-01 使用者：坐下時屁股破圖）：被短褲蓋住的皮膚、被球衣蓋住的短褲往裡縮，彎身或坐下時才不會刺穿；
