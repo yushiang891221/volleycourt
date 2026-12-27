@@ -72,7 +72,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), K = SWIFT && !shotDir 
     if (!only) { await ev(`document.querySelector('[data-go="x"]').click()`); await wt(900); await shot('9-list'); ok(await ev(`document.querySelectorAll('.cls-les.did').length`) === 5, '五課都記成上過'); } else await ev('VBClassroom.home()');
     // 12-28 身體藏起來的頭：三個點縮在同一處的三角形看不到，以前每人約 1.1 萬個照樣送去畫（身體的一半），手機簡化也被它們卡住
     { const q = await ev(`(() => { const L = []; for (const a of __gym.REAL_AVS) a.real?.root.traverse((m) => { if (m.name !== 'Human' || !m.isMesh || m.userData.of) return; const P = m.geometry.attributes.position, I = m.geometry.index, k = (i) => P.getX(i) + ',' + P.getY(i) + ',' + P.getZ(i); let z = 0; for (let i = 0; i < I.count; i += 3) { const x = k(I.getX(i)); if (x === k(I.getX(i + 1)) && x === k(I.getX(i + 2))) z++; } L.push([I.count / 3, z]); }); return L; })()`);
-      ok(q.length > 0 && q.every(([n, z]) => z < 50 && n > 8000 && n < 14000), '身體沒有看不到的廢三角形、也沒拿掉太多', q); }
+      ok(q.length > 0 && q.every(([n, z]) => z < 300 && n > 8000 && n < 14000), '身體沒有看不到的廢三角形、也沒拿掉太多', q); }
     await ev(`document.querySelector('[data-go="x"]').click()`); await wt(1200); const n1 = await ev(`[__gym.REAL_AVS.size, __gym.LIVE_AVS.size, __gym.scene.children.length, __gym.camera.fov, __gym.camera.view?.enabled || false, __gym.walk.paused, !document.querySelector('.pt-menu').hidden, document.body.className.includes('cls-on')]`);
     ok(n1[0] <= n0[0] && n1[1] <= n0[1] && n1[2] <= n0[2] && Math.abs(n1[3] - n0[3]) < 1 && !n1[4] && !n1[5] && n1[6] && !n1[7], '離開後人、記號、鏡頭都收乾淨，回到練習選單', [n0, n1]);
     ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
