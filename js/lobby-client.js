@@ -42,9 +42,9 @@
   }
   const user=identity();
   function override() { return local ? new URLSearchParams(location.search).get('lobby') : null; }
-  async function endpoint() {
+  async function endpoint(again=false) {   /* again：連三次都連不上 → 重新問網址（12-28 平常用這台記住的） */
     let base=null;
-    try{const S=await import('./servers.js');base=S.pickServer(await S.serverList())?.url||null;}catch(_){base=null;}   /* 選伺服器：連使用者選的那台 */
+    try{const S=await import('./servers.js');base=S.pickServer(await S.serverList(again))?.url||null;}catch(_){base=null;}   /* 選伺服器：連使用者選的那台 */
     if(!base) {
       const response=await fetch('/api/rt-config',{signal:AbortSignal.timeout(8000)});
       if(!response.ok)throw new Error('config');base=(await response.json()).cf;
@@ -78,7 +78,7 @@
       if(stopped||nap)return;const g=++gen;onstate('connecting');
       try{
         await window.VBGuest?.ready;if(window.VBGuest?.on){stopped=true;onstate('guest');return;}   /* 12-24 訪客不連有帳號的人的大廳（在線名單、聊天、房間） */
-        const url=await endpoint();const {getAccountService}=await import('./auth.js');
+        const url=await endpoint(attempt>2);const {getAccountService}=await import('./auth.js');
         const token=await (await getAccountService()).accessToken();
         if(stopped||nap||g!==gen)return;ws=new WebSocket(url, ['volleycourt', token]);
         timeout=setTimeout(()=>ws.close(),10000);
