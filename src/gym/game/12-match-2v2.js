@@ -471,7 +471,7 @@ function vmJudge() {
 // 攔網碰到球：手的位置閃一圈白光、跳出 TOUCH（打手出界時特別標出來，裁判也是看這個判）
 function vbTouchFx(pos, word) {
   const out = /出界/.test(word || ''), g = new THREE.Group(); g.position.copy(pos);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.17, 28), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide })); ring.lookAt(camera.position.clone().sub(pos).add(pos)); g.add(ring);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.17, 28), fxFlat({ color: '#FFFFFF', opacity: 0.95 })); ring.lookAt(camera.position.clone().sub(pos).add(pos)); g.add(ring);
   const sp = labelSprite(out ? 'TOUCH・出界' : 'TOUCH', out ? '#E5484D' : '#FFFFFF', 0.65); sp.position.y = 0.45; g.add(sp); scene.add(g);
   vbBurst(pos, '#FFFFFF', 10, 1.2);
   const t0 = performance.now(); (function anim() { const k = (performance.now() - t0) / 900; if (k >= 1 || !g.parent) { vmFxDrop(g); return; } ring.scale.setScalar(1 + k * 2.2); ring.material.opacity = 0.95 * (1 - k); sp.position.y = 0.45 + k * 0.35; requestAnimationFrame(anim); })();
@@ -483,7 +483,7 @@ const BLOCK_FX = { stuff: ['攔死！BLOCK', '#F2B705', 30, 1.15], out: ['TOUCH 
    → 拿掉 3D 灰底字框；別人（電腦、隊友）攔到也跳「Monster Block !／Touch !」（vbPop 同一種粗體描邊字）；自己攔到原本就跳（帶球速），這裡不再跳一次 */
 function vbBlockFx(pos, type, mine = false, foe = false) {   // foe＝對面攔到我們的球：12-26 使用者「為什麼我打攻擊會出現monster block的黃字?」→ 寫「被攔下來」，自己或隊友攔到才寫 Monster Block
   const [txt, col, n, big] = BLOCK_FX[type] || BLOCK_FX.touch, g = new THREE.Group(); g.position.copy(pos);
-  const M = (o) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+  const M = (o) => fxFlat({ color: col, opacity: o, depthTest: false, toneMapped: false });
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 36), M(0.95)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 36), M(0.8)), flash = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), M(0.9));
   for (const m of [r1, r2, flash]) { m.renderOrder = 22; g.add(m); }
   scene.add(g);
@@ -535,7 +535,7 @@ function vbWallFx() {
     x.globalAlpha = 1; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 2.4; for (const [cx, cy] of cells) { hex(cx, cy); x.stroke(); }
     const tx = new THREE.CanvasTexture(cv);
     const wallGeo = new THREE.PlaneGeometry(cw / PX, H); wallGeo.translate(0, H / 2, 0);   // 從網子上緣往上長
-    const wall = new THREE.Mesh(wallGeo, new THREE.MeshBasicMaterial({ map: tx, color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    const wall = new THREE.Mesh(wallGeo, fxFlat({ map: tx, color: col, opacity: 0, toneMapped: false }));
     wall.renderOrder = 19; g.add(wall);   /* 12-17 使用者：上面白色那條不要了（白亮邊、往上掃的光都拿掉） */
     const sp = vbPopSprite(L.length >= 3 ? '三摳' : '雙摳', 1.05); sp.position.y = H + 0.4; g.add(sp); scene.add(g);   /* 12-17 使用者：字跟跳字一樣、沒有底框；「三摳！ 雙摳！」；12-23「不要驚嘆號」 */
     const t0 = performance.now(), base = sp.scale.clone();

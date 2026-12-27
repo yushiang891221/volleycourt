@@ -37,5 +37,11 @@ E.VM.phase = 'rally'; run(0.3); E.roomSpectator = () => true; run(0.05); ok(!lit
 ok(F.edgeNotch(-1, 0, 390, 47, 90) === 35 && F.edgeNotch(1, 0, 390, 47, 90) === 0 && F.edgeNotch(1, 0, 390, 59, 270) === 47 && F.edgeNotch(-1, 150, 390, 47, 90) === 0 && F.edgeNotch(-1, 0, 390, 0, 90) === 0, 'iPhone 瀏海那一邊中間往裡面讓開，其他地方都貼著邊');
 { const sb = { x: 0, w: 336, h: 34 }; ok(F.edgeUnder(0, 190, sb) === 34 && F.edgeUnder(150, 190, sb) === 34 && F.edgeUnder(400, 190, sb) === 0 && F.edgeUnder(0, 190, null) === 0, '球在頭頂：光貼在計分板下緣；離開計分板就貼最上面'); }
 { const css = fs.readFileSync(path.join(__dirname, '../src/gym/style.css'), 'utf8'), w = +css.match(/#edge-ball i:nth-child\(1\)[^}]*?width: (\d+)px/)[1]; at(8, 0.2, -2); E.VM.phase = 'rally'; E.roomSpectator = () => false; ball.v.set(-14, 3, 3); run(1); const b = pos()[3]; ok(w * Math.abs(b.sx) >= 40 && w * Math.abs(b.sx) <= 60 && 200 * b.sy >= 140 && 200 * b.sy <= 215, `最亮的時候看得清楚、又不佔畫面： ${(w * Math.abs(b.sx)).toFixed(0)} 寬（連光暈）、${(200 * b.sy).toFixed(0)} 長`); }
+{ let asked = 0; Object.defineProperty(E.host, 'clientWidth', { get() { asked++; return 800; } }); Object.defineProperty(E.host, 'clientHeight', { get() { asked++; return 400; } });
+  vm.runInContext('HOST_BOX.w = 800; HOST_BOX.h = 400;', E); run(1); ok(asked === 0, '畫面大小沒變時不重問：每張都問會逼網頁當場重算樣式，慢手機一張多 1.2 毫秒');
+  const G = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game/' + f), 'utf8'), cut = (s, a) => { const i = s.indexOf('function ' + a + '('); return s.slice(i, s.indexOf('\n}', i)); };
+  ok(/HOST_BOX\.w = host\.clientWidth/.test(cut(G('14-loop.js'), 'resize')) && /HOST_BOX\.cv = null/.test(cut(G('14-loop.js'), 'resize')), '大小變了（轉方向）會更新');
+  ok(![cut(G('13-match-6v6.js'), 'vmTouchNum'), cut(G('11-volley-control.js'), 'vbScreen')].some((s) => !/viewBox\(\)/.test(s) || /getBoundingClientRect|innerWidth\b(?!.*也會)/.test(s)), '碰球數字、時機圈用共用的畫布位置');
+  ok(![cut(G('12-match-2v2.js'), 'vbTouchFx'), cut(G('12-match-2v2.js'), 'vbBlockFx'), cut(G('12-match-2v2.js'), 'vbWallFx'), cut(G('11-volley-control.js'), 'fpHitFx')].some((s) => !/fxFlat\(/.test(s) || /DoubleSide/.test(s)) && /fxFlatWarm\(\)\]/.test(G('11-volley-control.js')), '攔網、碰球的平面特效一次畫完，進場先備好（以前第一次出現會頓一下）'); }
 ok(!/blur|filter:|backdrop/.test(src), '沒有用模糊和濾鏡');
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); } console.log('PASS 四周的緊張感和找球的光');
