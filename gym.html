@@ -2686,7 +2686,9 @@ const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHON
    三張地圖逐點比過 0 差別（場地維持原本的順序，地上的線、色塊疊法不變） */
 {
   const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => { const m = r.material, f = renderer.info.render.frame; if (m._sortF !== f) { m._sortF = f; m._sortP = props.get(m).currentProgram?.id ?? 0; } return m._sortP; };   // 一張只查一次（排序會問上千次）
-  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
+  // 12-28 手機降溫：體育館的地板、觀眾、看台（userData.last＝1、2、3、4）最後才畫，被人、球場地板擋住的地方就不用算顏色（內建顯示晶片每張省約一成，畫面不變）。不用 renderOrder：分享圖把 renderOrder > 0 當特效
+  const last = (r) => r.object.userData.last || 0;
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || last(a) - last(b) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 }
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
@@ -4719,13 +4721,13 @@ function arenaFloorMat(map) {
 }
 function arenaFloor() {
   const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d), U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * w / ARENA_MAT, U.getY(i) * d / ARENA_MAT);
-  const m = new THREE.Mesh(geo, arenaFloorMat(arenaMatTex())); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.raycast = () => {}; m.userData.arenaNew = m.material; m.userData.arenaLit = null; ARENA_LK.floor = m; if (ARENA_LK.dark) arenaFloorPick(m); return m;
+  const m = new THREE.Mesh(geo, arenaFloorMat(arenaMatTex())); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.raycast = () => {}; m.userData.arenaNew = m.material; m.userData.arenaLit = null; m.userData.last = 2; ARENA_LK.floor = m; if (ARENA_LK.dark) arenaFloorPick(m); return m;
 }
 // 球場那塊地板：館每次重建都是新的一塊，換上新畫法；原本會吃燈光的那份留著給關燈模式
 function arenaCourtFloor(o) {
   const L = o.material; if (o.userData.arenaNew || !L.map) return;
   const m = arenaFloorMat(L.map); for (const k of ['transparent', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits']) m[k] = L[k];
-  o.userData.arenaLit = L; o.userData.arenaNew = m; arenaFloorPick(o);
+  o.userData.arenaLit = L; o.userData.arenaNew = m; o.userData.last = 1;   /* 先畫球場這塊，再畫外圈：外圈被它蓋住的地方就不用算 */ arenaFloorPick(o);
 }
 function arenaFloorPick(o) {
   const u = o.userData; if (ARENA_LK.dark && !u.arenaLit) u.arenaLit = new THREE.MeshStandardMaterial({ map: u.arenaNew.map, color: '#555555', roughness: 0.5, envMapIntensity: 0.12 });
@@ -5044,7 +5046,8 @@ function arenaStands() {
   const n0 = S.p.length / 3; for (const k of ['p', 'c', 'u']) for (const v of st[k]) S[k].push(v); for (const v of st.i) S.i.push(v + n0);
   const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
   const front = arenaFrontCrowd(path, rows3d); for (const o of front) o.userData.noEnv = true; if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
-  g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: arenaLedTex() })));
+  const seat = arenaMesh(S, V()), crowd = arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })); crowd.userData.last = 3; seat.userData.last = 4;
+  g.add(seat, crowd, arenaMesh(L, V({ map: arenaLedTex() })));
   if (NY) { ARENA.ribbon = arenaNyLed(80, false); g.add(arenaMesh(rb, V({ map: ARENA.ribbon }))); }
   return g;
 }
