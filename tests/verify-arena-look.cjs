@@ -19,5 +19,11 @@ const root = path.join(__dirname, '..'), G = path.join(root, 'src/gym/game'), re
   K.arenaReflAdd(av, man(0.09)); K.arenaReflAdd(av, man(0.7)); K.arenaReflDone(); assert.equal(K.ARENA_LK.geo.instanceCount, 1, '跳起來的人不畫倒影');
   for (let i = 0; i < 40; i++) K.arenaReflAdd(av, man(0.09)); K.arenaReflDone(); assert.equal(K.ARENA_LK.geo.instanceCount, 24, '人太多不會寫爆'); MAPX.kind = 'beach'; K.arenaReflAdd(av, man(0.09)); K.arenaReflDone(); assert.equal(K.ARENA_LK.geo.instanceCount, 0, '別的場地不畫');
   console.log('PASS 人的倒影：站在地上才有');
+  // 12-28 手機降溫：地板、觀眾、看台最後才畫（先人、再球場、再外圈……），被擋住的地方顯示晶片不用算。順序跑掉畫面看不出來、只會變燙 → 在這裡擋
+  assert.equal(court.userData.last, 1, '先畫球場這塊'); assert.equal(fl.userData.last, 2, '再畫外圈地板'); assert(/crowd\.userData\.last = 3; seat\.userData\.last = 4/.test(read('03-z-map-arena.js')), '觀眾、看台最後');
+  { const s = read('02-render-setup.js'), i = s.indexOf('const props = renderer.properties, who'), j = s.indexOf('\n}', i); let f; new Function('renderer', s.slice(i, j))({ properties: { get: () => ({}) }, info: { render: { frame: 1 } }, setOpaqueSort: (x) => { f = x; } });
+    const it = (n, last, o = {}) => ({ n, groupOrder: 0, renderOrder: 0, z: 0, id: 0, object: { userData: last ? { last } : {}, isSkinnedMesh: !!o.man }, material: { id: o.mat || 5 } }), L = [it('看台', 4, { mat: 1 }), it('觀眾', 3, { mat: 2 }), it('外圈', 2, { mat: 3 }), it('網柱', 0, { mat: 9 }), it('球場', 1, { mat: 8 }), it('人', 0, { mat: 10, man: 1 })];
+    assert.equal(L.sort(f).map((x) => x.n).join(), '人,網柱,球場,外圈,觀眾,看台', '畫的先後順序'); }
+  console.log('PASS 地板、看台最後畫');
   assert(/arenaDark\(true\);[^\n]*\n\s*funFloorBlack\(true\)/.test(read('07-z-fun-mode.js')) && /funFloorBlack\(false\); arenaDark\(false\)/.test(read('07-z-fun-mode.js')), '關燈模式要先換地板再塗黑，收掉時反過來');
 })().catch((e) => { console.error(e); process.exit(1); });

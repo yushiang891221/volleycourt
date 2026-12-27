@@ -181,7 +181,8 @@ function arenaStands() {
   const n0 = S.p.length / 3; for (const k of ['p', 'c', 'u']) for (const v of st[k]) S[k].push(v); for (const v of st.i) S.i.push(v + n0);
   const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
   const front = arenaFrontCrowd(path, rows3d); for (const o of front) o.userData.noEnv = true; if (front.length) g.add(...front);   // 手機沒有立體觀眾（空的）：不要加空的東西，後台會印錯誤
-  g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: arenaLedTex() })));
+  const seat = arenaMesh(S, V()), crowd = arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })); crowd.userData.last = 3; seat.userData.last = 4;
+  g.add(seat, crowd, arenaMesh(L, V({ map: arenaLedTex() })));
   if (NY) { ARENA.ribbon = arenaNyLed(80, false); g.add(arenaMesh(rb, V({ map: ARENA.ribbon }))); }
   return g;
 }

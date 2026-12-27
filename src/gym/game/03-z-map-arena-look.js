@@ -25,13 +25,13 @@ function arenaFloorMat(map) {
 }
 function arenaFloor() {
   const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d), U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * w / ARENA_MAT, U.getY(i) * d / ARENA_MAT);
-  const m = new THREE.Mesh(geo, arenaFloorMat(arenaMatTex())); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.raycast = () => {}; m.userData.arenaNew = m.material; m.userData.arenaLit = null; ARENA_LK.floor = m; if (ARENA_LK.dark) arenaFloorPick(m); return m;
+  const m = new THREE.Mesh(geo, arenaFloorMat(arenaMatTex())); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.raycast = () => {}; m.userData.arenaNew = m.material; m.userData.arenaLit = null; m.userData.last = 2; ARENA_LK.floor = m; if (ARENA_LK.dark) arenaFloorPick(m); return m;
 }
 // 球場那塊地板：館每次重建都是新的一塊，換上新畫法；原本會吃燈光的那份留著給關燈模式
 function arenaCourtFloor(o) {
   const L = o.material; if (o.userData.arenaNew || !L.map) return;
   const m = arenaFloorMat(L.map); for (const k of ['transparent', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits']) m[k] = L[k];
-  o.userData.arenaLit = L; o.userData.arenaNew = m; arenaFloorPick(o);
+  o.userData.arenaLit = L; o.userData.arenaNew = m; o.userData.last = 1;   /* 先畫球場這塊，再畫外圈：外圈被它蓋住的地方就不用算 */ arenaFloorPick(o);
 }
 function arenaFloorPick(o) {
   const u = o.userData; if (ARENA_LK.dark && !u.arenaLit) u.arenaLit = new THREE.MeshStandardMaterial({ map: u.arenaNew.map, color: '#555555', roughness: 0.5, envMapIntensity: 0.12 });
