@@ -69,13 +69,17 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev(`window.N = {}; document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { const k = b.id || b.className.replace(' tap-on', ''); N[k] = (N[k] || 0) + 1; } }, true); void 0`);
     const F = new Map(), T = async (type, L) => { const r = await send('Input.dispatchTouchEvent', { type, touchPoints: L.map(([id, p]) => ({ id, x: p[0], y: p[1] })) }); if (r.error) throw new Error('送觸控失敗：' + r.error.message); };
     const down = async (id, p) => { F.set(id, p); await T('touchStart', [[id, p]]); }, up = async (id) => { const p = F.get(id); F.delete(id); await T('touchEnd', [[id, p]]); };   // 放開要送「放開的那一指」，送剩下的會放錯
+    // 手指的紀錄：沒過時印出來，看得出是沒送到、被瀏覽器取消、還是按太久。時間：真的發生／輪到網頁處理
+    await ev(`window.TR = []; for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointercancel', 'click']) window.addEventListener(t, (e) => { TR.push([t, e.target.id || e.target.tagName, Math.round(e.timeStamp), Math.round(performance.now()), e.touches ? e.touches.length : '']); }, true); void 0`);
+    let miss = '', held = 0;   // held＝整支檢查裡，按下到放開最久隔多久（線上機器有多慢）
+    const trace = () => ev('JSON.stringify(TR.slice(-12))');
     const at = (sel) => ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-    const tap = async (sel, wait = 600) => { const p = await at(sel); await ev('N = {}; void 0'); await down(9, p); await sl(70); await up(9); for (let i = 0; i < 25 && !Object.keys(await ev('N')).length; i++) await sl(200);   /* GitHub 很慢：先等到有反應，再等看會不會多一下 */ await sl(wait); return ev('N'); };
+    const tap = async (sel, wait = 600) => { const p = await at(sel); await ev('N = {}; TR = []; void 0'); await down(9, p); await sl(70); await up(9); for (let i = 0; i < 25 && !Object.keys(await ev('N')).length; i++) await sl(200); if (!Object.keys(await ev('N')).length) miss = '　' + await trace(); const L = await ev(`(() => { const a = TR.find((x) => x[0] === 'touchstart'), b = TR.find((x) => x[0] === 'touchend'); return a && b ? Math.min(b[2] - a[2], b[3] - a[3]) : 0; })()`); held = Math.max(held, L);   /* GitHub 很慢：先等到有反應，再等看會不會多一下 */ await sl(wait); return ev('N'); };
     const more = () => ev(`document.body.classList.contains('touch-more')`);
     const both = async (what) => {
-      assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, what + '：☰ 要剛好動作一次'); assert.equal(await more(), true, what + '：選單要打開');
-      assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, what + '：☰ 再按要剛好一次'); assert.equal(await more(), false, what + '：選單要關上');
-      assert.deepEqual(await tap('#tview'), { tview: 1 }, what + '：視角要剛好動作一次');
+      assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, what + '：☰ 要剛好動作一次' + miss); assert.equal(await more(), true, what + '：選單要打開');
+      assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, what + '：☰ 再按要剛好一次' + miss); assert.equal(await more(), false, what + '：選單要關上');
+      assert.deepEqual(await tap('#tview'), { tview: 1 }, what + '：視角要剛好動作一次' + miss);
     };
     const START = [170, 270], hold = async (what, p) => { await down(1, p); await sl(200); await both(what); await up(1); await sl(250); };
     if (process.env.SLOW) await send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW });   // 模擬慢手機、慢機器
@@ -99,7 +103,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('斜角鍵的四個角都點得到，球場不會一起收到');
 
     // 滑開、按太久都不算點
-    { const p = await at('#tmenu'); await ev('N = {}; void 0'); await down(1, START); await down(9, p); F.set(9, [p[0] - 60, p[1] + 60]); await T('touchMove', [[9, F.get(9)]]); await up(9); await sl(500); assert.deepEqual(await ev('N'), {}, '滑開不算'); await down(9, p); await sl(1200); await up(9); await sl(500); assert.deepEqual(await ev('N'), {}, '按太久不算'); await up(1); await sl(200); }
+    { const p = await at('#tmenu'); await ev('N = {}; void 0'); await down(1, START); await down(9, p); F.set(9, [p[0] - 60, p[1] + 60]); await T('touchMove', [[9, F.get(9)]]); await up(9); await sl(500); assert.deepEqual(await ev('N'), {}, '滑開不算'); await down(9, p); await sl(3300); await up(9); await sl(500); assert.deepEqual(await ev('N'), {}, '按太久不算'); await up(1); await sl(200); }
     // 被看不見的東西蓋住：不硬點，記下是誰蓋住
     await ev(`{ const d = document.createElement('div'); d.id = 'cover-test'; d.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(d); }`); assert.deepEqual(await tap('#tmenu'), {}, '蓋住時不能穿過去點');
     await sl(1800); await ev(`document.getElementById('cover-test').remove(); window.errReport.flush(); void 0`); await sl(400);
@@ -114,6 +118,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await tap('#mr-panel .mr-go', 1200); assert.equal(await ev(`document.getElementById('mr-panel').hidden && __gym.vm.on`), true, '再打一場'); await up(1);
     ok('結算：手指還按著搖桿，看球場、再打一場都點得到');
     assert.deepEqual(errs, [], '網頁錯誤');
+    console.log(`NOTE 一般點一下，按下到放開最久隔 ${held} 毫秒（以前超過 1000 就不算點）`);
     console.log('PASS 手機另一指按著時，右上角和結算的鍵都點得到');
   } finally { try { ws?.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(500); for (const p of profs) try { fs.rmSync(p, { recursive: true, force: true }); } catch (_) { /* 之後系統會清 */ } }
 })().then(() => process.exit(0), (e) => { console.error('FAIL', e.message || e); process.exit(1); });
