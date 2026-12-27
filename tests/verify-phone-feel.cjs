@@ -38,6 +38,7 @@ const HOOKS = [
   ['07-z-bonk.js', `  if (${GUARD}) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */\n`, ''],
   ['07-z-spray.js', `${GUARD} ? pfDir(PF_C.spray) : camera`, 'camera'], ['07-z-fun-items3.js', `${GUARD} ? pfDir(0) : camera`, 'camera'],
   ['11-volley-control.js', " || (typeof pfPracT === 'function' && pfPracT())", ''],
+  ['11-volley-control.js', ` if (vbSetPhone() && !a.back && manual.seconds < 0.22 && ${GUARD}) manual.tap = true;`, ''],   // 12-27 點一下「舉」＝給跳快攻的中間手
   ['15-boot.js', "get PF() { return typeof PF === 'undefined' ? null : PF; }, pfCam: () => typeof pfCam === 'function' && pfCam(), ", ''],
   ['13-match-6v6.js', "typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw /* 新視角：看的是畫面，不是身體 */", 'walk.yaw'],
   ['06-interact.js', " && !(typeof pfGate === 'function' && pfGate(location.hostname, location.search, true, null) != null)", ''],   // 12-26 有新手感的手機球不再放大（鏡頭會推近）

@@ -41,7 +41,7 @@ function fixture() {
   c.tutEv=(type,data)=>events.push({type,data});c.NET.on=false;
   c.walk.x=0;c.walk.z=0;c.walk.yaw=0;c.walk.pitch=.5;c.camera.position.set(0,1.62,0);
   c.coarse=()=>false;c.LOBBY_MODE=false;c.TOUCH={setId:null};c.vbTruePos=b=>b.m.position;c.vbOwnSide=()=>true;c.vmTeamOf=()=>0;c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.NET.peers=new Map();c.VM.team=[['me'],[]];c.VM.ai=new Map();c.thirdTouch=false;c.secondTouch=true;c.vmThird=()=>c.thirdTouch;c.vmSecond=()=>c.secondTouch;c.gameRandom=()=>.99;c.VB_REACH={atk:.5,recv:.95,set:.45};c.VB.setPath=null;c.toastLog=[];c.toast=t=>c.toastLog.push(t);
-  for(const name of ['vbSetLowStep','vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbSetTight','vbTightUp','vbTightCap','vbTightLean','vbTightHop','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  for(const name of ['vbSetLowStep','vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetTap','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbSetTight','vbTightUp','vbTightCap','vbTightLean','vbTightHop','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
   vm.runInContext(constSource('OH_ATK_PERFECT'),c);   // 上手接扣球「超級準」的時間（遊戲裡的定義）
   c.vbManualSetPath=()=>{};
   c.sprayDo=()=>{};   // 噴漆（Z）：這裡只測舉球鍵，不畫噴漆
@@ -240,6 +240,21 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   assert.equal(route('2 號位','set',70),'3,high');assert.equal(route('後排 5 號位','set',60),'7,line3');assert.equal(route('快攻','quick',60),'2,wheelQuick');
   assert.equal([...c.vbManualSetRoute(null,1)].join(),'0,');
   console.log('PASS quick set follows the jumping teammate; same route codes as the wheel');
+}
+{
+  // 12-27 使用者「現在這樣要舉快攻要怎麼舉」「好，改」：手機新版點一下「舉」＝給跳起來的中間手；按住、沒人跳、接發球、舊版、電腦都照舊
+  const {c}=fixture(),ct={c:COURT,lx:1.5,lz:0};c.vbCourt=()=>ct;c.vmSmallCount=()=>0;c.vmPos=()=>ai;
+  const ai={x:1.2,z:.9,y:.5,vy:1,pose:5};Object.assign(c.VM,{on:true,phase:'rally',host:true,six:true,role:{ai1:'MB'},team:[['me','ai1'],[]],ai:new Map([['ai1',ai]])});
+  const p=new Vector(1.5,1.95,-.1),J=s=>JSON.stringify(s),shot=(yaw,tap,sec=.1)=>({...c.vbManualSetShot(false,sec,yaw,.42),tap});
+  for(const z of [-1.8,-.9,.9,1.8])for(const y of [.05,.5,.9])for(const yaw of [0,1.5,-1.5,3]){ai.z=z;ai.y=y;const m=c.vbManualSetJumpers(ct)[0],f=c.vbManualSetAssist(p,shot(yaw,true));assert(f.hit&&f.spot.id==='ai1','看哪裡都給中間手');
+    const T=Math.hypot(m.x-p.x,m.z-p.z)/(f.speed*Math.cos(f.angle)),h=p.y+f.speed*Math.sin(f.angle)*T-4.9*T*T,ex=p.x-Math.sin(f.yaw)*f.speed*Math.cos(f.angle)*T,ez=p.z-Math.cos(f.yaw)*f.speed*Math.cos(f.angle)*T;
+    assert(T<.5&&Math.abs(h-m.y)<.05&&Math.hypot(ex-m.x,ez-m.z)<.02,`球要真的到他手上：${T.toFixed(2)} 秒、高差 ${(h-m.y).toFixed(2)}`);}
+  ai.z=.9;ai.y=.5;const same=(why)=>{for(const yaw of [0,1.5,-1.5])assert.equal(J(c.vbManualSetAssist(p,shot(yaw,true))),J(c.vbManualSetAssist(p,shot(yaw,undefined))),why);};
+  assert.equal(J(c.vbManualSetAssist(p,shot(1.5,true),true)),J(c.vbManualSetAssist(p,shot(1.5,undefined),true)),'接發球照舊');
+  c.VM.role.ai1='OH';same('主攻跳起來不算');c.VM.role.ai1='MB';Object.assign(ai,{y:0,vy:0,pose:0});same('沒有人跳照舊');Object.assign(ai,{y:.5,vy:1,pose:9,blk:{}});same('攔網不算');
+  const press=(sec,{phone=true,cam=true,back=false}={})=>{const f=fixture(),c=f.c;c.coarse=()=>phone;c.vbSetPhone=()=>phone;c.pfCam=()=>cam;c.vbManualSetSnap=()=>0;c.VM.on=true;c.VM.phase='rally';ballAt(c,0,.5);c.vbManualSetPrepare(back);const a=c.walk.setAim;a.snap=0;a.chargingAt=c.performance.now()-sec*1000;c.vbManualSetRelease();assert(c.walk.setQ,'有舉出去');return !!c.walk.setQ.manual.tap;};
+  assert.equal(press(.12),true);assert.equal(press(.35),false,'按住放開照舊');assert.equal(press(.12,{phone:false}),false,'電腦照舊');assert.equal(press(.12,{cam:false}),false,'舊版照舊');assert.equal(press(.12,{back:true}),false,'背舉照舊');
+  console.log('PASS 手機新版點一下「舉」就給跳起來的中間手，其他情況照舊');
 }
 {
   // 背舉仰頭：只疊在畫面上，不改瞄準；0.9 秒內回正；按別的動作更快收回
