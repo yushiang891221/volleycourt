@@ -112,6 +112,7 @@ const LIST = [
   'verify-play-stats-db',   // 12-23 玩家統計（supabase/075）：每天人數、回頭率、只打一場
   'verify-trial-steps',   // 12-23 訪客試玩走到哪一步（supabase/076、/api/trial、js/trial-steps.js）
   'verify-entry-fail-page',   // 12-27 真的開球館：無害錯誤照常進場；主程式載不到、3D 開不起來照樣說失敗、記下原因
+  'verify-tap-multi',   // 12-27 手機另一指按著時，右上角、結算的鍵點得到
   'verify-entry-not-ours',   // 12-24 手機瀏覽器自動填入的錯不能當成進場失敗
   'verify-stall-note',   // 12-25 比賽中停住 2 秒以上、整房暫停都要記一筆
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
@@ -148,7 +149,7 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-tap-multi': 70, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7, 'verify-third-over': 13 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

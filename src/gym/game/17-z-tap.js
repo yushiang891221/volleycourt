@@ -1,0 +1,54 @@
+// ---------------------------------------------------------------- 手機：另一指還按著時，一般按鍵也點得到（12-27）
+// 12-27 玩家回報「右上角的兩個按鍵都不能點，打完結算都不能點」。實測：螢幕上只要還有別根手指（搖桿、接、右半邊轉視角），瀏覽器就不送 click，
+//   ☰、視角、設定、結算的鍵全部沒反應 → 手指在鍵上放開時：
+//   ・還有別指按著＝不會有 click，當場補一下
+//   ・只有這一指＝等 0.35 秒，真的沒來才補（iPhone 常漏報手指放開，可能以為還有手指在），並記一筆
+//   補過以後遲到的那個 click 吞掉，不會變成按兩下。搖桿、接舉扣攔、炫技自己收手指，不經過這裡
+{
+  const SEL = 'button, a[href], [role=button], [data-who], [data-mine]', SKIP = '#vpad, #joy, .joy-zone, #temo, #tfeel';
+  const D = new Map(), noted = new Set(); let real = -1e9, made = -1e9, scrolled = -1e9, saw = false;
+  const name = (el) => !el ? '沒有' : (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).slice(0, 60);
+  const panel = () => { const p = $('mr-panel'); return p && !p.hidden ? p : null; };
+  const note = (msg, x) => { if (noted.has(msg)) return; noted.add(msg); window.errReport?.note('game', msg, { ...x, res: panel() ? 1 : 0, ph: VM.on ? VM.phase : '' }); };   // 同一種一頁只記一次
+  const fire = (b) => { made = performance.now(); b.click(); };
+  // 點得到嗎：鍵還在、沒鎖住、放開的地方最上層還是它
+  const live = (b, x, y) => b.isConnected && !b.disabled && b.contains(document.elementFromPoint(x, y));
+  // 沒點到鍵，但那個位置有看得到的鍵＝被別的東西蓋住：記下最上層是什麼（只看玩家回報的那幾顆，開著視窗時不算）
+  const covered = (el, x, y) => {
+    if (noted.has('按鍵被蓋住點不到') || document.querySelector('dialog[open]')) return;
+    const p = panel(); if (p && p.classList.contains('peek')) return;
+    for (const b of p ? p.querySelectorAll('.mr-btns button, .mr-peek') : [$('tmenu'), $('tview')]) {
+      if (!b || b.disabled || getComputedStyle(b).visibility === 'hidden') continue;
+      const r = b.getBoundingClientRect(); if (r.width && x > r.left && x < r.right && y > r.top && y < r.bottom) { note('按鍵被蓋住點不到', { key: name(b), top: name(el) }); return; }
+    }
+  };
+  const O = { capture: true, passive: true }, sync = (e) => { const on = new Set([...e.touches].map((q) => q.identifier)); for (const k of D.keys()) if (!on.has(k)) D.delete(k); };   // 漏報放開的手指清掉
+  if (TOUCH.on) {
+    addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      if (performance.now() - made < 800) { made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了
+      real = performance.now(); saw = true;
+    }, true);
+    addEventListener('scroll', () => { scrolled = performance.now(); }, O);
+    addEventListener('touchstart', (e) => {
+      sync(e); made = -1e9;   // 又按了新的一下：後面的 click 是新的，不能吞
+      for (const c of e.changedTouches) { const el = c.target, b = el.closest?.(SEL) || null; D.set(c.identifier, { el, b: b && !b.closest(SKIP) ? b : null, other: !!el.closest?.(SKIP), x: c.clientX, y: c.clientY, t: performance.now() }); }
+    }, O);
+    addEventListener('touchcancel', (e) => { for (const c of e.changedTouches) D.delete(c.identifier); }, O);
+    addEventListener('touchend', (e) => {
+      const now = performance.now(), gone = new Map([...e.changedTouches].map((c) => [c.identifier, D.get(c.identifier)])); sync(e);
+      for (const c of e.changedTouches) {
+        const d = gone.get(c.identifier);
+        if (!d || now - d.t > 1000 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;   // 按太久、滑開了＝不是點
+        if (!d.b) { if (!d.other) covered(d.el, c.clientX, c.clientY); continue; }
+        if (!live(d.b, c.clientX, c.clientY)) continue;
+        if (e.touches.length) { tbAdd('tapM'); fire(d.b); continue; }
+        if (now - d.t > 500 || d.t - scrolled < 300) continue;   // 長按、點一下停住捲動：瀏覽器本來就不算點
+        const b = d.b; setTimeout(() => {
+          if (real >= now - 5 || scrolled >= d.t || D.size || e.defaultPrevented || !live(b, c.clientX, c.clientY)) return;
+          tbAdd('tapS'); note('點了沒反應，已補上', { key: name(b), was: saw ? 1 : 0 }); fire(b);   // was＝這一頁之前點得到
+        }, 350);
+      }
+    }, O);
+  }
+}
