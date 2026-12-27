@@ -665,6 +665,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "練習按鍵面板":"Practice key panel",
 "陀螺儀靈敏度":"Gyro sensitivity",
 "陀螺儀":"Gyro",
+"這支手機抓不到陀螺儀":"No gyro found on this phone",
+"瀏覽器關掉了動作感應器，到網站設定裡打開":"Motion sensors are blocked. Turn them on in your browser's site settings",
 "之前按了「不允許」。把遊戲整個關掉重開，再按「允許」。":"You tapped Don't Allow. Fully close the game, reopen it, then tap Allow.",
 "開啟":"Turn on",
 "iPhone 還沒允許":"Not allowed on iPhone yet",
