@@ -6,7 +6,7 @@ const pass = (t) => console.log('PASS ' + t);
   const THREE = await import('three');
   const make = (coarse) => {
     const W = { x: 3, z: 0, yaw: Math.PI / 2, pitch: 0.05 }, T = { t: 1e5 }, ball = { m: { position: new THREE.Vector3(0, 2, 0) }, rest: 0, mine: false, mineT: 0 }, vals = { focusPc: true }, TP = {}, E = {
-      THREE, walk: W, VM: { on: true, c: { id: 'c' }, phase: 'rally', ball }, TUT_COACH: {}, TP, balls: [ball], JS_REL: 0.42, VBSettings: { values: vals }, performance: { now: () => T.t }, matchMedia: () => ({ matches: coarse }), camera: new THREE.PerspectiveCamera(85, 16 / 9, 0.05, 100),
+      THREE, walk: W, VM: { on: true, c: { id: 'c' }, phase: 'rally', ball }, TUT_COACH: {}, TP, balls: [ball], VBSettings: { values: vals }, performance: { now: () => T.t }, matchMedia: () => ({ matches: coarse }), camera: new THREE.PerspectiveCamera(85, 16 / 9, 0.05, 100),
       clamp: (v, a, b) => Math.min(b, Math.max(a, v)), roomSpectator: () => false, vmTeamOf: () => 0, vmMe: () => 'me', pfPrac: () => null, pfBall: () => E.VM.ball, pfPh: () => E.VM.phase, pfCt: () => ({ c: 'c', sg: 1 }), toLocalOf: (c, x, z) => [x, z] };
     const F = new Function(...Object.keys(E), src + '\nreturn { PCF, PCF_C, pcFocus, pcfWant };')(...Object.values(E));
     const draw = (dt = 1 / 60) => {   // 跟 tpBegin 一樣擺，回傳擺好前後差多少
@@ -31,8 +31,15 @@ const pass = (t) => console.log('PASS ' + t);
   { const w = make(false); w.vals.focusPc = false; w.W.recv = { hold: true }; for (let i = 0; i < 60; i++) { const r = w.draw(); assert(r.k === 0 && r.move === 0 && r.fov === 85 && r.saved === undefined); } }
   { const w = make(true); w.W.recv = { hold: true }; for (let i = 0; i < 60; i++) { const r = w.draw(); assert(r.move === 0 && r.fov === 85); } }
   { const w = make(false); for (const s of [{}, { hold: {} }, { dive: {}, recv: { hold: true } }, { down: 1 }]) { for (const k of ['hold', 'dive', 'recv', 'down']) delete w.W[k]; Object.assign(w.W, s); for (let i = 0; i < 40; i++) assert.equal(w.draw().k, 0, '平常、拿球、撲救不推：' + JSON.stringify(s)); } w.W.recv = { hold: true }; delete w.W.down; w.E.VM.phase = 'dead'; for (let i = 0; i < 40; i++) assert.equal(w.draw().k, 0, '死球不推'); }
-  { const w = make(false); w.W.jserve = { ball: { position: new THREE.Vector3(2.6, 3, 0) }, v0: { y: 8 }, t: 0.6 }; w.E.VM.phase = 'serve'; let r; for (let i = 0; i < 30; i++) r = w.draw(); assert.equal(r.k, 0, '拋上去時先看球'); w.W.jserve.t = 1.4; for (let i = 0; i < 60; i++) r = w.draw(); assert(r.k > 0.6, '往下掉才推'); }
-  pass('設定關掉、手機平板、平常走動、死球：跟原本一模一樣');
+  // 跳發（使用者 12-27「電腦跳發不用聚焦」）：拋起、起跳、打到、落地全程 0；接著馬上接球、扣球要從 0 慢慢推，不能跳一下
+  for (const [n, a] of [['接球', { recv: { hold: true } }], ['扣球', { air: { block: false } }]]) for (const phase of ['serve', 'rally']) {
+    const w = make(false), b = { position: new THREE.Vector3(2.4, 3, 0) }; let r; const same = (t) => assert(r.k === 0 && r.move === 0 && r.fov === 85 && r.saved === undefined, `跳發${t}：鏡頭要跟平常一樣（${phase}）`);
+    w.E.VM.phase = phase; w.W.jserve = { ball: b, v0: { y: 8 }, t: 0 }; for (let i = 0; i < 110; i++) { w.W.jserve.t = i / 60; if (i === 70) w.W.air = { block: false, serve: true }; r = w.draw(); same(i < 70 ? '拋球' : '起跳'); }
+    w.W.jserve.hit = true; w.ball.mine = true; w.ball.mineT = w.T.t; w.ball.m.position.set(1.5, 3, 0); w.E.VM.phase = 'rally'; for (let i = 0; i < 20; i++) { r = w.draw(); same('打出去'); }
+    w.W.jserve = null; for (let i = 0; i < 20; i++) { r = w.draw(); same('還在空中'); } w.W.air = null; for (let i = 0; i < 5; i++) { r = w.draw(); same('落地'); }
+    w.ball.mine = false; w.ball.m.position.set(0.8, 2.2, 0.3); Object.assign(w.W, a); let last = 0; for (let i = 0; i < 90; i++) { r = w.draw(); assert(Math.abs(r.k - last) < 0.09, `跳發完馬上${n}：一格跳 ${r.k - last}`); last = r.k; } assert(last > 0.6, `跳發完${n}照樣要推近`);
+  }
+  pass('設定關掉、手機平板、平常走動、死球、跳發全程：跟原本一模一樣');
   assert.match(vc, /if \(S0\.fov\) \{ camera\.fov = S0\.fov; camera\.updateProjectionMatrix\(\); \}/); assert.match(vc, /camera\.lookAt\(to\); if \(typeof pcFocus === 'function'\) pcFocus\(dt, to\);/);
   assert.match(st, /focusPc:true/); assert.match(st, /'focusPc'[^\]]*\]\) if \(typeof raw\[k\]==='boolean'\)/); assert.match(st, /matches\?'':check\('focusPc'/); assert(read('gym.html').includes('function pcFocus('));
   pass('畫完還原視野；設定有開關、存得住、手機不顯示；gym.html 有打包進去');
