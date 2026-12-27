@@ -31,7 +31,8 @@
   const page = /gym\.html$/.test(location.pathname) ? 'gym' + (q.get('ranked') === '1' ? '-ranked' : q.has('room') ? '-room' : q.get('practice') === '1' ? '-practice' : q.has('tutorial') ? '-tutorial' : '') : (location.pathname.replace(/^\/|\.html$/g, '') || 'index');
   const t0 = Date.now(), seen = new Map(), MAX = 20;
   let queue = [], timer = 0;
-  const api = window.errReport = { ctx: null, note: (kind, msg, extra) => add(kind, msg, '', extra), flush: () => flush(false) };
+  const api = window.errReport = { ctx: null, note: (kind, msg, extra, later) => add(kind, msg, '', extra, later),   // later＝不急：跟下一包或離開頁面時一起送（12-28 省後台次數）
+    flush: () => flush(false) };
 
   // 12-15 使用者「把這些問題都解決不要再發生」：大廳的 lobby-ranked.js／account-line.js 每天幾十人載不到（網路一時斷、剛部署新舊檔混到），
   //   載不到大廳就整個不能用 → 網頁打開 1 分鐘內有程式檔沒載到：先自動重新整理一次（同一頁 3 分鐘內最多一次），不回報；重新整理後還是載不到才回報（retried:1）
@@ -51,7 +52,7 @@
     if (extra && typeof extra === 'object') Object.assign(c, extra);
     return c;
   }
-  function add(kind, msg, stack, extra) {
+  function add(kind, msg, stack, extra, later) {
     msg = String(msg == null ? '' : msg).trim().replace(/^Uncaught /, ''); stack = String(stack || '');   // Chrome 多加的 Uncaught 拿掉，跟 Safari 的同一個錯誤才會合併
     if (!msg) return;
     const key = kind + '|' + msg.slice(0, 200) + '|' + (stack.split('\n').find((l) => /\d+:\d+/.test(l)) || '');
@@ -61,11 +62,11 @@
     const item = { kind, msg: msg.slice(0, 500), stack: stack.slice(0, 1500), page, n: 1, ctx: ctxNow(extra) };
     seen.set(key, { item, more: 0 });
     queue.push(item);
-    if (!timer) timer = setTimeout(() => flush(false), 3000);
+    if (!timer && !later) timer = setTimeout(() => flush(false), 3000);
   }
   function flush(leaving) {
     clearTimeout(timer); timer = 0;
-    if (leaving) for (const s of seen.values()) if (s.more) { queue.push({ kind: s.item.kind, msg: s.item.msg, stack: s.item.stack, page, n: s.more, ctx: { again: 1, t: Math.round((Date.now() - t0) / 1000) } }); s.more = 0; }
+    if (leaving) for (const s of seen.values()) if (s.more && s.item.msg !== '比賽順暢度') {   /* 12-28 比賽順暢度的重複次數沒人用，不送 */ queue.push({ kind: s.item.kind, msg: s.item.msg, stack: s.item.stack, page, n: s.more, ctx: { again: 1, t: Math.round((Date.now() - t0) / 1000) } }); s.more = 0; }
     if (!on) { queue = []; return; }
     while (queue.length) {
       const body = JSON.stringify({ ver: VER, dev, env, who, items: queue.splice(0, 8) });
