@@ -23873,6 +23873,7 @@ function vbManualSetPrepare(back = false) {
 function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近的前排攻擊點（12-16 使用者：面向 4 號位換背舉，球跑去 1 號位，本來要 2 號位）
   const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b); if (kind === 'over') return 0;
   const p = vbManualSetHand(); let best = null;
+  if (!back && kind !== 'recv' && typeof pfCam === 'function' && pfCam()) { const s = vbManualSetSpots(false).find((k) => k.name === '4 號位'), y = s && Math.hypot(s.x - p.x, s.z - p.z) >= 0.5 ? Math.atan2(-(s.x - p.x), -(s.z - p.z)) - walk.yaw : null; if (y != null) return Math.atan2(Math.sin(y), Math.cos(y)); }   // 12-27 使用者「按下去後都先面4號位」：手機新版不管幾對幾，按「舉」先轉到正對 4 號位（畫面不跟著轉，所以整個轉過去）；要給別人再轉手機。背舉、接發球、舊版照舊
   for (const s of vbManualSetSpots(kind === 'recv')) {
     if ((s.kind === 'quick' && !s.id) || s.name.startsWith('後排')) continue;   // 只轉向前排：快攻點要有隊友起跳才算；後排不自動轉（等球時鏡頭朝後場，後排常在正前方，會一直被轉去後排），要後排自己拖
     const dx = s.x - p.x, dz = s.z - p.z; if (Math.hypot(dx, dz) < 0.5) continue;

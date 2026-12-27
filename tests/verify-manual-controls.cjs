@@ -258,6 +258,14 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   console.log('PASS 手機新版點一下「舉」就給跳起來的中間手，其他情況照舊');
 }
 {
+  // 12-27 使用者「按下去後都先面4號位」：手機新版按「舉」轉到正對 4 號位，站哪裡、身體本來朝哪裡、2 對 2 或 6 對 6 都一樣；背舉、接發球、舊版照舊
+  const go=({x=1.8,z=0,yaw=0,cam=true,back=false,second=true,six=false}={})=>{const f=fixture(),c=f.c;vm.runInContext(source('vbManualSetSnap'),c);c.vbSetPhone=()=>true;c.coarse=()=>true;c.pfCam=()=>cam;c.secondTouch=second;c.vbCourt=()=>({c:COURT,lx:1.8,lz:0});c.vmSmallCount=()=>0;Object.assign(c.VM,{on:true,phase:'rally',six,role:{}});Object.assign(c.walk,{x,z,yaw});ballAt(c,0,.5);
+    const S=c.vbManualSetSpots(false).find(s=>s.name==='4 號位'),H=c.vbManualSetHand(),want=Math.atan2(-(S.x-H.x),-(S.z-H.z)),snap=c.vbManualSetSnap(back),d=yaw+snap-want;return {off:Math.abs(Math.atan2(Math.sin(d),Math.cos(d))),snap};};
+  for(const six of [false,true])for(const x of [.4,1.8,3.2])for(const z of [-3,0,2])for(const yaw of [0,1.5,-1.5,3])assert(go({x,z,yaw,six}).off<1e-6,'按「舉」先正對 4 號位');
+  for(const o of [{cam:false},{back:true},{second:false}])assert([0,1.5,-1.5,3].every(yaw=>Math.abs(go({...o,yaw}).snap)<=35*Math.PI/180+1e-9),'背舉、接發球、舊版：照舊最多轉 35 度');
+  console.log('PASS 手機新版按「舉」先面向 4 號位，背舉、接發球、舊版照舊');
+}
+{
   // 背舉仰頭：只疊在畫面上，不改瞄準；0.9 秒內回正；按別的動作更快收回
   const {c}=fixture();c.walk.setAim=null;c.walk.pitch=.5;c.walk.backLook={t:0};let top=0,n=0,r;
   while((r=c.vbBackLook(1/60))&&n++<100)top=Math.max(top,r.pitch);assert(Math.abs(top-.55)<1e-9);assert.equal(c.walk.pitch,.5);assert(n>66&&n<=70);assert.equal(r?r.roll:0,0);assert.equal(c.walk.backLook,null);
