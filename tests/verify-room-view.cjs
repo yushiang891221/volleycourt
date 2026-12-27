@@ -47,7 +47,7 @@ function network() {
 const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert(a >= 0 && b > a, '找不到 ' + from); return html.slice(a, b); };
 function game({ ranked = false, team = 0, third = true } = {}) {
   const toasts = [], timers = [], listeners = {};
-  const c = { VM: { on: false }, walk: { on: true, keys: new Set(), paused: false, sit: null }, RP: { on: false }, LOBBY_MODE: false, VB: { npc: null }, TP: { manual: null }, SETM: {}, ROOM: null,
+  const c = { VM: { on: false }, walk: { on: true, keys: new Set(), paused: false, sit: null }, RP: { on: false }, LOBBY_MODE: false, VB: { npc: null }, TUT_COACH: {}, TP: { manual: null }, SETM: {}, ROOM: null,
     window: { __rkOn: false }, netRanked: () => ranked, vmMe: () => 'me', vmTeamOf: () => team, coarse: () => false, toast: (t) => toasts.push(t), setTimeout: (f) => timers.push(f), roomSpectator: () => team < 0, funModeChanged: () => {}, performance: { now: () => 0 },
     VBSettings: { values: { third }, isOpen: false, key: (e) => e.key }, addEventListener: (n, f) => (listeners[n] ??= []).push(f), $: () => ({ hidden: true }), document: {} };
   vm.createContext(c);
