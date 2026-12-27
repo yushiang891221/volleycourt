@@ -11,14 +11,15 @@ const RT_SAVE = 'vb.rt', RT_KEEP = 6 * 3600e3, RT_OLD = 7 * 86400e3, RT_AGAIN = 
 const rtLive = () => typeof location !== 'undefined' && /(^|\.)playone\.fyi$|(^|\.)volleycourt-static\.pages\.dev$/.test(location.hostname);
 const rtGood = (c) => !!c && Array.isArray(c.servers) && c.servers.length > 0 && c.servers.every((s) => s && typeof s.id === 'string' && /^wss:\/\/[\w.-]+(\/[\w./-]*)?$/.test(s.url || ''));
 function rtSaved() { try { const o = JSON.parse(localStorage.getItem(RT_SAVE) || 'null'), age = Date.now() - o?.at; return age >= 0 && age < RT_OLD && rtGood(o.c) ? { age, c: o.c } : null; } catch { return null; } }
-let rtP = null, rtAt = 0;
+let rtP = null, rtAt = 0;   // rtAt＝這一頁上次真的去問後台的時間（用記住的不算，不然剛開頁就連不上時會卡在舊網址）
 export function rtSettings(again = false) {
   if (rtP && !(again && Date.now() - rtAt > RT_AGAIN)) return rtP;
-  rtAt = Date.now(); const p = rtP = (async () => {
+  const p = rtP = (async () => {
     const live = rtLive(), old = live ? rtSaved() : null;
     if (old && old.age < (again ? RT_AGAIN : RT_KEEP)) return old.c;
+    rtAt = Date.now();
     try {
-      const r = await fetch('/api/rt-config', { signal: AbortSignal.timeout(8000) });
+      const r = await fetch('/api/rt-config', { signal: AbortSignal.timeout(8000), cache: again ? 'no-cache' : 'default' });   // 重新問：跳過瀏覽器存的 5 分鐘
       if (!r.ok) throw new Error('config ' + r.status);
       const c = await r.json(); if (!c || typeof c !== 'object') throw new Error('config');
       if (live && rtGood(c)) try { localStorage.setItem(RT_SAVE, JSON.stringify({ at: Date.now(), c })); } catch { /* 不能存：這一頁記得就好 */ }
