@@ -34,7 +34,7 @@
     } catch (_) { /* 壞資料當成空進度。 */ }
     let section = null, step = 0, phase = 'closed', since = 0, successAt = 0;
     let snapshot = null, previous = null, target = null, turn = 0, crouchTime = 0;
-    let seen = new Set(), failures = 0, dived = false, hint = '', skipped = false;
+    let misses = 0, seen = new Set(), failures = 0, dived = false, hint = '', skipped = false;
     let menu, panel, button, dots, hud, lastMarkup = '';
     let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0, landedSinceRep=true;
     // 12-16 使用者「把新手教學舉後排的教學拿掉 然後前排就是234位置各舉一個成功這樣就好 後面就讓大家自己摸索了」：只剩 4、3、2 號位各一顆（快攻、後排、快球、第二球吊球都拿掉）
@@ -51,14 +51,14 @@
     // 2026-12-09 使用者：手機教學字太小 → 每一步開始時畫面中間大字＋按鍵圖示（2.6 秒），練習時收起來不擋畫面；💡 可以再看一次
     const CUE={move:{1:['','走進黃圈|各站 1 秒'],2:['','右半邊滑動|轉一圈'],3:['','看向黃圈|走進去'],4:['','搖桿推到底|衝刺'],6:['','點「視角」|切換']},
       recv:{0:['','走到球的|落點圈'],1:['bump','一顆按「接」|一顆按「舉」上手接'],2:['bump','按住「接」|接扣球'],3:['dive','搖桿推向球|按「撲」']},
-      atk:{0:['spike','按住「扣」|助跑起跳'],1:['spike','空中按住「扣」|放開＝扣球'],2:['spike','蓄力到金色|放開「扣」'],3:['spike','點「扣」起跳|空中再點＝吊球']},
+      atk:{0:['','先看球上去|停住再動'],1:['','這次不停|看提示做'],2:['','自己來|3 顆中 2 顆'],3:['spike','點「扣」起跳|空中再點＝吊球']},
       serve:{0:['','右半邊上下拖＝遠近|落點圈移進藍圈'],1:['spike','點一下「扣」原地拋|發亮再按「扣」'],2:['spike','按住過一半＝高拋|自動跳發'],3:['spike','按住不到一半＝矮拋|自動跳飄']},
       block:{0:['block','對面扣球時|按「攔」'],1:['block','起跳後|左右拖曳封線']}};
     // 12-16 電腦版也在每一步開始時閃大字（以前只有手機）；按鍵照玩家設定
     const kn=a=>String(key(a)).replace(/<[^>]+>/g,'');
     const PC_CUE=()=>({move:{0:'點畫面|鎖定滑鼠',1:'走進黃圈|各站 1 秒',2:'移動滑鼠|轉一圈',3:'看向黃圈|走進去',4:'按住 '+kn('shift')+'|衝刺跑光體力',5:'黃圈裡|按住 '+kn('crouch')+' 蹲',6:'按 '+kn('p')+'|切換視角'},
       recv:{0:'走到球的|落點圈',1:'一顆 '+kn('v')+'|一顆 '+kn('sf')+' 上手接',2:'按住 '+kn('crouch')+'＋'+kn('v')+'|接扣球',3:kn('shift')+'＋'+kn('v')+'|撲救'},
-      atk:{0:kn('shift')+' 助跑|'+kn(' ')+' 起跳',1:'空中按住左鍵|放開＝扣球',2:'蓄力條變金色|放開左鍵',3:'空中按右鍵|吊球'},
+      atk:{0:'先看球上去|停住再動',1:'這次不停|看提示做',2:'自己來|3 顆中 2 顆',3:'空中按右鍵|吊球'},
       serve:{0:'滾輪＝遠近|落點圈移進藍圈',1:'點一下左鍵原地拋|發亮再按左鍵',2:'按住過一半＝高拋|起跳空中打',3:'按住不到一半＝矮拋|起跳空中打'},
       block:{0:'對面扣球時|按 '+kn('b'),1:'起跳後|左右移滑鼠封線'}})[section?.id]?.[step];
     // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」一律先面向 4 號位 → 4 直接舉、3 往右拖一點、2 用背舉（實測 2 號位用拖的來不及，背舉 4 球都到）；舊版、電腦照舊
@@ -75,7 +75,7 @@
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
-    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
+    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) || section?.id==='atk' && step===2 ? 2 : 1;   /* 12-27 助跑扣球最後一步：3 顆中 2 顆 */
     // 12-19 使用者「專項練習改成挑戰模式」：四種一分鐘挑戰＋排行榜（代號 defense 沿用，送伺服器時叫 recv）
     const drills = { atk: '攻擊', block: '攔網', set: '舉球', defense: '接球' };
     const CHG = { atk: ['atk', '扣倒寶特瓶', '支'], block: ['block', 'Monster Block', '顆'], set: ['set', '舉進籃框', '顆'], defense: ['recv', '接起來', '顆'] };
@@ -179,9 +179,9 @@
         ],
         set: [],
         atk: [
-          `按住 ${key('shift')} 助跑到網前，按 ${key(' ')} 起跳。`,
-          '球到身前上方時，空中按住左鍵、放開扣球。',
-          '蓄力條到金色時放開左鍵。',
+          `球會停三次：按住左鍵往前跑、按 ${key(' ')} 跳、變金色放開。`,
+          `不停了，看提示：按住左鍵往前跑、按 ${key(' ')} 跳、變金色放開。`,
+          '沒有提示，自己跑、跳、扣。3 顆中 2 顆。',
           '起跳後空中按右鍵吊球。'
         ],
         serve: [   // 12-16 玩家回報教學沒教發球距離 → 第一步先教瞄準（轉頭＝方向、滾輪＝遠近），之後每一步藍圈換位置
@@ -198,11 +198,11 @@
       const touchTexts = {
         move: { 1: '用搖桿走進黃圈：發球線 → 六米 → 三米線，各站 1 秒。', 2: '右半邊拖曳手指，轉一圈 360°。', 4: '手指拖出搖桿圈外衝刺，把體力跑光。', 6: '按右上「視角」切換。' },
         recv: { 1: '接 2 顆球：一顆按住「接」（會自己跑過去），另一顆按住「舉」上手接，球到時放開。', 2: '教練扣球：按住「接」，接起 2 顆。', 3: '接一顆快落地的球：搖桿往球那邊推一點，按「撲」撲過去。' },
-        atk: { 0: '搖桿推出圈外助跑到網前，按住「扣」就會起跳。', 1: '球到身前上方時，空中按住「扣」、放開扣球。', 2: '蓄力條到金色時放開「扣」。', 3: '點一下「扣」起跳，空中再點一下「扣」吊球。' },
+        atk: { 0: '球會停三次：搖桿往前推、按住「扣球」跳、變金色放開。', 1: '不停了，看提示：跑、按住「扣球」跳、變金色放開。', 3: '點一下「扣」起跳，空中再點一下「扣」吊球。' },
         serve: { 0: '拿著球，右半邊左右拖＝方向、上下拖＝遠近，把落點圈移進藍圈（先近、再遠）。', 1: '點一下「扣」＝原地拋，球發亮再按「扣」站著打。', 2: '按住「扣」過一半放開＝高拋，會自動助跑起跳，空中按住「扣」、放開＝跳發。', 3: '按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。' },
         block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
       };
-      const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
+      const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step<3) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
       if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()?T(SET4[step]).replace('|',' '):T(routeHow()));
       if (touch() && touchTexts[section.id]?.[step]) return T(touchTexts[section.id][step]) + (goal && ' ' + T(goal.trim()));
       return T(texts[section.id]?.[step] || '') + (goal && ' ' + T(goal.trim()));
@@ -307,7 +307,7 @@
     }
     function enter() {
       phase = 'running'; since = now(); previous = null; turn = 0; crouchTime = 0;
-      seen = new Set(); failures = 0; dived = false; hint = ''; skipped = false;
+      misses = 0; seen = new Set(); failures = 0; dived = false; hint = ''; skipped = false;
       reps=0;fraction=0;holdTime=0;turnMin=0;turnMax=0;looked=false;sprintSeen=false;repeatAt=0;landedSinceRep=true;
       if (touchSkip()) { advance(); return; }
       target = coach.step?.(section.id, step, snapshot) || null;
@@ -390,11 +390,11 @@
         else { hint='這顆要舉到「'+(wanted?.[2]||'')+'」，請照提示再試一次。'; if(neu()){ const [ic,t]=cueOf(); showCue(t,ic); } }   /* 手機看不到這行字：舉錯地方就把大字再秀一次 */
       }
       if (section.id === 'atk') {
-        if (name === 'whiff') hint = '等球發亮、掉到身前上方再放開左鍵，太早揮會打不到。';
-        if (step === 0 && name === 'jump' && data.block === false && data.speed >= 2) succeed();
-        const gold = data.zone === 'sweet' || data.zone === 'super';
-        if (name === 'atk' && (step === 1 && data.air && Number.isFinite(data.chg) || step === 2 && gold || step === 3 && data.tip)) succeed();
-        else if (name === 'atk' && step === 2 && !data.tip) hint = '這球放開時是' + ({ light: '白色（太早）', mid: '白色（再晚一點）', late: '橘色（蓄過頭一點，橘色在金色上面）', over: '紅色（蓄太久）' }[data.zone] || '不是金色') + '，要在蓄力條變金色時放開。';   // 2026-12-02：橘色跟金色很像，以前放在橘色沒有任何提示，看起來像沒算
+        if (name === 'whiff' && step === 3) hint = '等球發亮、掉到身前上方再放開左鍵，太早揮會打不到。';
+        // 12-27 前三步＝助跑扣球（自己跑、自己跳、自己放開，13-z-spike-teach.js 判好才送 spike）；第三步 3 顆中 2 顆：做到一顆後連兩顆沒做到就重算
+        if (step < 3 && name === 'spike') { misses = 0; succeed(); }
+        else if (step < 3 && name === 'spikeMiss') { hint = data.reason || ''; if (++misses >= 2) reps = 0; }
+        if (name === 'atk' && step === 3 && data.tip) succeed();
       }
       if (section.id === 'serve' && (step === 0 ? name === 'aim' : name === 'serve' && [null, ['std', 'float'], ['jump'], ['jfloat']][step].includes(data.type))) succeed();   // 12-16：①瞄準 ②站著打（原地拋或高拋都算）③跳發 ④跳飄
       if (section.id === 'block') {

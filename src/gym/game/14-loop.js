@@ -272,7 +272,7 @@ function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
-  const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
+  const held = TRIAL ? teachTick(dt) : spkTick(dt);   /* 體驗場、新手教學的攻擊段暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js、13-z-spike-teach.js） */
   if (RP.on) updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt);   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
   else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;

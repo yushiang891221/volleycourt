@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["guestJudgeFailed","vsAiStart","vsAiAgain","vmAwayNote","vmAwayLeft","toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vbTrailStart","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","emoBubble","brkUi","toBtn","cupSeatMsg","cupGoBtn","cupGoMsg","cupCanRun","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","netDiveD","netDiveAt","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
+export const STUBS = ["guestJudgeFailed","vsAiStart","vsAiAgain","vmAwayNote","vmAwayLeft","toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vbTrailStart","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","emoBubble","brkUi","toBtn","cupSeatMsg","cupGoBtn","cupGoMsg","cupCanRun","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","spkStart","spkStop","spkEvent","spkTick","spkMv","spkBall","spkEl","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","netDiveD","netDiveAt","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -3494,9 +3494,9 @@ export function createGameCore(S = {}) {
     el.hidden = false;
     el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
   }
-  const TUT_ATK_START = 3.2;
+  const TUT_ATK_START = 4, TUT_ATK_Z = 1.8;
   const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump', 3: 'dive' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set', 4: 'dump' },   // 12-16 補撲救、第二球吊過網的示範
-    atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 1: 'serve', 2: 'serve', 3: 'serve' }, block: { 0: 'block', 1: 'block' } };
+    atk: { 0: 'atk', 3: 'atk' }, serve: { 1: 'serve', 2: 'serve', 3: 'serve' }, block: { 0: 'block', 1: 'block' } };
   const TUT_GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x7FE8FF, transparent: true, opacity: 0.45, depthWrite: false });
   function tutGhost(av) { av.g.traverse((m) => { if (m.isMesh && m.material !== TUT_GHOST_MAT) { m.material = TUT_GHOST_MAT; m.castShadow = false; } }); }
   function tutPressBtn(act) {
@@ -3580,6 +3580,14 @@ export function createGameCore(S = {}) {
       if(index===5)return this.world([5,6,4][rep],[-1.8,1.8,0][rep]*this.sg);
       return new THREE.Vector3(walk.x,0,walk.z);
     },
+    atkZ() { return ((this.atkN || 0) % 2 ? -1 : 1) * TUT_ATK_Z * this.sg; },
+    // 助跑扣球一顆打完（13-z-spike-teach.js）：做到了＝算一次；沒做到＝回起點再來，連兩顆沒打好就再停一次教他
+    atkDone(r) {
+      if (this.id !== 'atk' || this.drill) return; const now = performance.now(), help = r.stage !== this.index;
+      this.settled = true; this.next = now + 1700; this.back = now + 1100;
+      if (r.void) return; if (help) { if (r.ok) this.atkHelp = 0; return; }
+      this.atkHelp = r.ok ? 0 : (this.atkHelp || 0) + 1; window.VBTutorial.emit(r.ok ? 'spike' : 'spikeMiss', { reason: r.why });
+    },
     // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
     route(r){
       if(this.guide){for(const o of this.guide)tutGlowDrop(o);this.objects=this.objects.filter(o=>!this.guide.includes(o));}
@@ -3597,12 +3605,12 @@ export function createGameCore(S = {}) {
     roundComplete(){if(this.id!=='move'){this.settled=true;this.next=performance.now()+1800;}},
     repeat(id,index,rep){
       this.rep=rep;
-      if(id==='atk')this.place(TUT_ATK_START,0);   // 每一顆都從三米線助跑
+      if(id==='atk'){this.atkN=(this.atkN||0)+1;this.back=0;this.place(TUT_ATK_START,this.atkZ());}   // 每一顆都從起點助跑，左右輪流
       if(id==='move'){if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}const p=this.moveTarget(index,rep);if(this.ring)this.ring.position.set(p.x,.035,p.z);return {x:p.x,z:p.z};}
       this.updateZone();this.next=Math.max(this.next===Infinity?0:this.next,performance.now()+900);return null;
     },
     updateZone(){
-      const needed=this.id==='recv' && [1,2].includes(this.index) || this.id==='atk' && this.index>0 || this.id==='serve';
+      const needed=this.id==='recv' && [1,2].includes(this.index) || this.id==='atk' && this.index===3 || this.id==='serve';
       if(!needed)return;
       const recv=this.id==='recv',z=recv?-1.2*this.sg:[-2.4,0,2.4][(this.rep||0)%3]*this.sg;
       this.zone={p:this.world(recv?1.8:this.id==='atk' && this.index===3?-2:-6,z),r:recv?1.8:2};
@@ -4316,15 +4324,14 @@ export function createGameCore(S = {}) {
         P.jump = [tc - 0.3, tc + 0.3, 0.35];   // 球在 2.6 m（跟黃線起點一樣）：站著手搆不到，輕跳舉
         P.poses = [[0, 'ready'], [tc - 0.65, 'setReady'], [tc - 0.1, back ? 'setBack' : 'setPush'], [tc + 0.5, 'idle']];
         P.press = [[tc - 0.65, tc, 'set']]; P.dur = tc + sp.T / ts + 0.4;
-      } else if (key === 'atk') {   // 攻擊：教練舉到網前 1.45 m、3.05 m（跟實際餵的一樣）；從三米線助跑、起跳、在最高點扣進藍區（第 4 步輕吊）
-        const f0 = W(0.9, -1.5 * sg, 1.6), S = W(1.45, 0, 3.05), tc = arcTo(t + 0.3, f0, aim(f0, S, 1.1), 1.1);
-        P.face = toNet; const hit = flat(S.clone().addScaledVector(fwdNet, -0.35)), take = hit.clone().addScaledVector(fwdNet, -0.3), st0 = W(TUT_ATK_START, 0);
-        const tTake = tc - 0.42, tRun = tTake - 0.8;
-        P.path = [[0, st0], [tRun, st0], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(fwdNet, 0.15)]]; P.jump = [tTake, tc + 0.42, 1.15];   /* 跳到最高點時手掌剛好在 3.05 m 的球上 */
-        const tip = index === 3, zone = tip ? W(-2, -2.4 * sg, BALL_R) : W(-6, index ? -2.4 * sg : 0, BALL_R), T = tip ? 0.9 : 0.5;
+      } else if (key === 'atk') {   // 攻擊：跟實際餵的同一種高球；等球上去 → 跑 0.8 秒 → 起跳 → 最高點扣（第 4 步輕吊）。時間是在遊戲裡量的（13-z-spike-teach.js）
+        const lz = this.atkZ(), f0 = W(0.9, 0, 1.6), S = W(1.05, lz, 3.4), tc = arcTo(t + 0.3, f0, aim(f0, S, 1.43), 1.43);
+        P.face = toNet; const hit = flat(S.clone().addScaledVector(fwdNet, -0.35)), take = W(SPK_C.take, lz), st0 = W(TUT_ATK_START, lz), tTake = tc - SPK_C.jump + 0.1, tRun = tTake - 0.1 - SPK_C.run, land = tTake + 1.04; P.at = st0;
+        P.path = [[0, st0], [tRun, st0], [tTake, take], [tc, hit], [land, hit.clone().addScaledVector(fwdNet, 0.15)]]; P.jump = [tTake, land, 1.2];
+        const tip = index === 3, zone = tip ? W(-2, -2.4 * sg, BALL_R) : W(-6.6, lz, BALL_R), T = tip ? 0.9 : 0.5;
         arcTo(tc, S, aim(S, zone, T), T);
         P.poses = [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'swUp'], [tTake + 0.05, 'bowOpen'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];   /* 提早揮：手要先舉到最高 */
-        P.press = [[tRun, tTake, 'spike'], [tTake + 0.2, tc, 'spike']]; P.dur = tc + T / ts + 0.5;
+        P.press = tip ? [[tTake - 0.1, tTake - 0.02, 'spike'], [tc - 0.12, tc, 'spike']] : [[tTake - 0.1, tc - 0.05, 'spike']]; P.dur = tc + T / ts + 0.5;   /* 手機：到要跳的時候才按「扣」，一路按到金色放開 */
       } else if (key === 'serve') {   // 發球：端線後；站發拋到 3.3 m 落到頭上前方擊球，跳發往前高拋、助跑起跳在空中打；球過網落進藍區
         const zone = this.zone ? V3(this.zone.p.x, BALL_R, this.zone.p.z) : W(-6, -2.4 * sg, BALL_R), jump = index >= 2,   /* 12-16：打進這一步的藍圈；跳飄也示範跳起來打 */ st0 = W(jump ? 11.3 : 10, 0); P.face = toNet; P.at = st0;
         const h0 = st0.clone().addScaledVector(fwdNet, 0.42); h0.y = jump ? 1.3 : 1.55;
@@ -4405,7 +4412,7 @@ export function createGameCore(S = {}) {
       if (back && this.home && this.court) this.place(...this.home);   // 示範完回練習位置
     },
     clearStep() {
-      this.demoEnd();
+      this.demoEnd(); spkStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
       if (this.held?.userData.ball) this.owned.add(this.held.userData.ball);
       for (const ball of this.owned) {
         const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -4439,7 +4446,7 @@ export function createGameCore(S = {}) {
       if (VB.npc) vbNpcToggle();
       if (walk.hold) { walk.hold.removeFromParent(); walk.hold = null; }
       skill.mode = null; walk.sit = null; walk.spike = null; walk.keys.clear();
-      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
+      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, id === 'atk' ? this.atkZ() : 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
       return true;
     },
     step(id, index) {
@@ -4450,14 +4457,14 @@ export function createGameCore(S = {}) {
         const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
       }
       const setZ = this.setZ = id === 'set' && index < 4 ? -1.2 * this.sg : 0;   // 舉球四步：跟比賽的舉球員站同一個位置（站正中間離 3 號位太近，舉不了高球），教練在後面傳過來
-      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, setZ);
-      this.updateZone();
+      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, id === 'atk' ? this.atkZ() : setZ);
+      this.updateZone(); if (id === 'atk' && index < 3) document.documentElement.classList.add('tc-spk');
       if (id === 'serve') {
         this.next = Math.max(performance.now(), this.lastServe + 1500);
         if (performance.now() >= this.next) this.give();
         return null;
       }
-      this.coach = this.avatar(setZ ? this.world(5.2, 0.6 * this.sg) : this.world(id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0));
+      this.coach = this.avatar(setZ ? this.world(5.2, 0.6 * this.sg) : this.world(id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' ? -1.5*this.sg : 0));
       if(id==='recv' && index>=2){
         const base=this.world(-1.25,0);const stool=new THREE.Mesh(new THREE.BoxGeometry(.85,.85,.85),new THREE.MeshStandardMaterial({color:0x876849}));
         stool.position.copy(base);stool.position.y=.425;scene.add(stool);this.objects.push(stool);base.y=.85;this.coach.g.position.copy(base);
@@ -4470,7 +4477,7 @@ export function createGameCore(S = {}) {
           box.position.copy(base);box.position.y=.425;scene.add(box);this.objects.push(box);base.y=.85;this.hitters.push(this.avatar(base));
         }
         if(index===3)for(const z of [-3.25,3.25]){const av=this.avatar(this.world(.7,z));av.g.rotation.y=walk.yaw+Math.PI;this.blockers.push({av,jumping:false});}
-      } else this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, setZ));
+      } else if (id !== 'atk') this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, setZ));   // 攻擊段不畫圈：以前圈在球掉下來的地方，會學成先走過去站著等
       this.throwBy(this.coach);
       return null;
     },
@@ -4487,7 +4494,7 @@ export function createGameCore(S = {}) {
     feed() {
       const id = this.id;
       const hard=id==='recv' && this.index>=2;
-      let from = id === 'set' && this.setZ ? this.world(5.2, 0.6 * this.sg, 2.2) : this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
+      let from = id === 'set' && this.setZ ? this.world(5.2, 0.6 * this.sg, 2.2) : this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
       from = this.throwRelease(performance.now(), from);
       const mesh = newBallMesh(); mesh.position.copy(from);
       const ball = { m: mesh, v: new THREE.Vector3(), rest: 0 };
@@ -4512,8 +4519,9 @@ export function createGameCore(S = {}) {
         this.mate=this.blockers.find(m=>Math.abs(toLocalOf(this.court,m.av.g.position.x,m.av.g.position.z)[1]-lane)<.1)||null;
         const attackV=target.clone().sub(cp).multiplyScalar(1/.55);attackV.y+=4.9*.55;this.trajectory(cp,attackV);
       } else if (id === 'atk') {
-        const target = this.world(1.45, 0);
-        vbSendSet(ball, target.x, target.z, 3.05, 1.1, 2, '教練', from);this.trajectory(ball.m.position,ball.v);
+        const lz = this.atkZ(), v = spkBall(ball, this.court, this.sg, lz, SPK_C.T).clone(); ball.setT = performance.now(); vbLaunch(ball, from, v, 'set', 0.9, true); vbMarkSet(ball);
+        if (this.index < 3) spkStart(ball, { stage: this.atkHelp >= 2 ? (SPK_RUN && this.index === 2 ? 1 : 0) /* 上一顆用衝刺：看信號（會晚一點亮）比停住走一次有用 */ : this.index, c: this.court, sg: this.sg, lz, el: spkEl(), tut: true, done: (r) => this.atkDone(r) });
+        else this.trajectory(ball.m.position, ball.v);
       } else {
         const target = id === 'recv' ? this.recvTarget(this.index) : new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 0.3, 0, walk.z - Math.cos(walk.yaw) * 0.3);
         const velocity = id === 'recv' ? solveShot(from, target.x, target.z, this.court, -this.sg, this.index === 2 ? 1.25 : 1.65)
@@ -4532,6 +4540,7 @@ export function createGameCore(S = {}) {
         Math.hypot(mate.av.g.position.x - walk.x, mate.av.g.position.z - walk.z) <= 1.5);
     },
     event(name, data, ball) {
+      if (this.id === 'atk' && this.index < 3 && !this.drill) return false;   // 助跑扣球自己判（atkDone）
       if (this.drill?.ch) { this.chEvent(name, data, ball); return false; }
       if (this.drill) {
         if (this.drill.mode === 'serve') { if (name === 'serve' && ball) { this.owned.add(ball); this.ball = ball; this.settled = false; this.next = Infinity; this.held = null; } return false; }
@@ -4583,7 +4592,8 @@ export function createGameCore(S = {}) {
         const p=this.ball.m.position;
         if(p.y>=1.5 && p.y<=3.2 && this.ball.v.y<0 && Math.hypot(p.x-this.zone.p.x,p.z-this.zone.p.z)<=this.zone.r)this.pending.zoneReached=true;
       }
-      if (this.ball && !this.settled && (this.ball.floorHit || this.ball.rest > 0.3 || !balls.includes(this.ball))) {
+      if (this.back && now >= this.back) { this.back = 0; this.atkN = (this.atkN || 0) + 1; this.place(TUT_ATK_START, this.atkZ()); }   // 攻擊段：回起點，換另一邊
+      if (this.ball && !this.settled && !SPK && !(this.id === 'atk' && this.index < 3) && (this.ball.floorHit || this.ball.rest > 0.3 || !balls.includes(this.ball))) {
         this.settled=true;this.next=now+2000;
         const pending=this.pending;this.pending=null;
         const floor=this.ball.floorHit;
@@ -4607,7 +4617,7 @@ export function createGameCore(S = {}) {
       const inRing = this.id !== 'block' || this.index===3 || Math.hypot(walk.x - this.ring.position.x, walk.z - this.ring.position.z) <= 0.8;
       if (!this.feedReady(now, (locked() || coarse()) && inRing)) return;
       if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
-      this.feed();
+      this.back = 0; this.feed();
     },
     pause() { this.paused = true; this.next = Infinity; },
     stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
@@ -4718,6 +4728,12 @@ export function createGameCore(S = {}) {
     toBtn();
   }
   function toBtn(...a) { return S.toBtn ? S.toBtn(...a) : undefined; }
+  var SPK = null, SPK_RUN = false;
+  const SPK_C = { x0: 4, take: 1.8, tx: 1, ty: 2.95, y: 3.4, T: 1.5, jump: 0.58, run: 0.8, dash: 0.42, gold: 0.312 /* 剛變金色；再晚一點主攻、接應會變紫色，字就對不上 */, react: 0.27, minRun: 1.5, minV: 1.8, minH: 3.4 };
+  function spkBall(...a) { return S.spkBall ? S.spkBall(...a) : undefined; }
+  function spkStart(...a) { return S.spkStart ? S.spkStart(...a) : undefined; }
+  function spkStop(...a) { return S.spkStop ? S.spkStop(...a) : undefined; }
+  function spkEl(...a) { return S.spkEl ? S.spkEl(...a) : undefined; }
   var TEACH = null;
   function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
   function trialHome() { window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); }
