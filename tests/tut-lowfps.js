@@ -216,12 +216,6 @@
         const b = T.ball; if (!b || b.floorHit || T.toss) { if (st === 2 && !walk.dive && !(walk.down > 0)) { P('ShiftLeft', false); st = 0; } return; }
         if (st === 0 && b.v.length() > 1) { const at = whenAt(b, 0.3); if (at && at.t <= 0.42) { st = 1; P('ShiftLeft', true); key('KeyV'); setTimeout(() => key('KeyV', false), 0); st = 2; } }
       }
-      if (id === 'atk' && step === 0) {   // 助跑：按住 Shift＋W 往網跑，離網 1.6 m 起跳
-        const [lx] = g.toLocalOf(T.court, walk.x, walk.z);
-        if (st === 0) { const N = T.world(0, 0); walk.yaw = Math.atan2(walk.x - N.x, walk.z - N.z); st = 1; P('ShiftLeft', true); P('KeyW', true); }
-        if (st === 1 && Math.abs(lx) <= 1.6) { st = 2; key('Space', true, { key: ' ' }); }
-        if (st === 2 && walk.air) { st = 3; P('ShiftLeft', false); P('KeyW', false); key('Space', false, { key: ' ' }); }
-      }
     };
   }
   // 教練拋球的路線（玩家不動）：球出手後每 0.1 秒記一次位置，記到落地或 3 秒
@@ -239,7 +233,7 @@
   function autoBot(id, i, o) {
     if (id === 'recv') return [1, 2].includes(i) ? recvBot({ crouch: i === 2, alt: i === 1, ...o }) : miscBot(id, i);
     if (id === 'move') return miscBot(id, i);
-    if (id === 'atk') return i === 0 ? miscBot(id, i) : spikeBot({ tip: i === 3, ...o });
+    if (id === 'atk') return i < 3 ? null : spikeBot({ tip: true, ...o });   // 12-27 前三步＝助跑扣球（自己跑、跳、放開），用 tests/spike-bot.cjs、verify-spike-teach.cjs
     if (id === 'serve') return serveBot(i, o);
     if (id === 'block') return blockBot(i);
     if (id === 'set') return setBot(i, o);
