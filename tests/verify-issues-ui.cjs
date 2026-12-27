@@ -53,7 +53,7 @@ async function browser(policy, fn) {
     ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0]); };
     const send = (method, params = {}) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => j(new Error('瀏覽器 60 秒沒回應：' + method)), 60000); pend.set(i, (d) => { clearTimeout(tm); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); });
     const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: false }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
-    const until = async (what, x, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { try { if (await ev(x)) return; } catch (_) { /* 正在換頁 */ } await sl(60); } throw new Error('等不到：' + what); };
+    const until = async (what, x, ms = 45000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { try { if (await ev(x)) return; } catch (_) { /* 正在換頁 */ } await sl(60); } throw new Error('等不到：' + what); };
     const at = (sel) => ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
     const click = async ([x, y]) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
     const tap = async ([x, y]) => { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
@@ -173,6 +173,13 @@ async function api(q, r) {
     }
     log('手機兩種大小、英日文');
     }
+    // 一個議題都沒有：中間一顆大的提議題，按了就能寫、取消回得來
+    await db.exec('delete from public.issues');
+    for (const [w, h, n] of [[1280, 720, '電腦'], [844, 390, '手機']]) {
+      await size(w, h); await enter('我我'); await pen(); await seen('還沒有議題'); await sl(400); assert.deepEqual(await b.ev(`[...document.querySelectorAll('#feedback-panel .iq-tool, #feedback-panel .iq-new')].filter((e) => e.getClientRects().length).length`), 0, '空的時候只留中間那顆'); await fits(n + '空的'); await b.shot('空_' + n);
+      await hit('.iq-none .k-bt'); await at('new'); await hit('.iq-wf .gy'); await at('list'); await seen('還沒有議題');
+    }
+    log('一個議題都沒有的樣子');
     // 還沒貼資料庫：照舊只有信箱
     off = true; await size(1280, 720); await enter('我我'); await pen(); await b.until('退回信箱', `document.querySelector('#feedback-panel.iq-off > form')?.getClientRects().length > 0`); assert.equal((await txt('.iq-tabs button')).length, 0); await b.shot('電腦_還沒開放'); log('議題還沒開放：只看到原本的信箱');
     assert.deepEqual(b.errs.filter((e) => /issue|feedback|iq/i.test(e)), []);

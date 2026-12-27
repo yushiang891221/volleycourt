@@ -62,15 +62,18 @@ function row(x) {
   const V = mk('span', 'iq-v'); V.append(side('y', '附議', x.y, v > 0), side('n', '異議', x.n, v < 0), bar(x.y, x.n));
   const r = mk('span', 'iq-rp'); r.append(ic('rep'), mk('span', '', x.r)); b.append(state(x.s), said('b', '', x.t), V, r, ic('ar')); return b;
 }
-function drawList() {
+function drawList(loading = false) {
+  if (!rows.length && !loading) {   // 一個都沒有：中間一顆大的「提議題」，右上那顆和排序先收起來
+    const w = mk('div', 'iq-wait iq-none'); w.append(ic('rep'), mk('b', '', '還沒有議題'), btn('k-bt', '提議題', propose)); d.querySelector('.iq-new').hidden = true; show(w); return;
+  }
   const top = mk('div', 'iq-tool'), seg = mk('div', 'k-seg'), list = mk('div', 'iq-list'); seg.setAttribute('role', 'radiogroup');
   for (const [k, t] of [['top', '最多附議'], ['new', '最新']]) { const b = btn('', t, () => { if (k !== sort) { sort = k; load(); } }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === sort)); seg.append(b); }
-  top.append(seg); list.append(...rows.map(row)); if (!rows.length) list.append(wait('還沒有議題'));
+  top.append(seg); list.append(...(loading ? [wait('讀取中…')] : rows.map(row)));
   list.onscroll = () => { kept = list.scrollTop; if (more && list.scrollHeight - list.scrollTop - list.clientHeight < 200) next(); };
   show(top, list); list.scrollTop = kept;
 }
 async function load() {
-  go('list'); const n = seq; rows = []; page = 0; more = false; kept = 0; drawList(); wrap.lastChild.replaceChildren(wait('讀取中…'));
+  go('list'); const n = seq; rows = []; page = 0; more = false; kept = 0; drawList(true);
   try {
     const r = await look(`sort=${sort}&page=0`); if (n !== seq) return; rows = r.list; more = r.more; listAt = Date.now(); drawList();
     if (!guest()) mine(rows.map((x) => x.id)).then(() => { if (n === seq) drawList(); });
@@ -193,7 +196,7 @@ let pick = () => {};
 export async function openIssues(panel, box) {
   if (!d) {
     d = panel; pick = box; wrap = d.querySelector('.iq-wrap');
-    if (!document.getElementById('iq-css')) await new Promise((r) => { const l = mk('link'); l.id = 'iq-css'; l.rel = 'stylesheet'; l.href = 'css/issues.css?v=1227'; l.onload = l.onerror = r; document.head.append(l); setTimeout(r, 3000); });
+    if (!document.getElementById('iq-css')) await new Promise((r) => { const l = mk('link'); l.id = 'iq-css'; l.rel = 'stylesheet'; l.href = 'css/issues.css?v=1228'; l.onload = l.onerror = r; document.head.append(l); setTimeout(r, 3000); });
     back = btn('iq-back', null, () => (view === 'why' ? drawOne() : home())); back.setAttribute('aria-label', '返回'); back.append(ic('bk')); back.hidden = true; d.querySelector('.k-h h2').before(back);
     d.querySelector('.iq-tabs [data-tab=pub]').onclick = () => { pick(true); home(); }; d.querySelector('.iq-new').onclick = propose;
   }

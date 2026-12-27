@@ -65,7 +65,7 @@ export async function openFeedback() {
   dialog.showModal();
   if (isNew) {
     dialog.querySelector('[data-tab=box]').onclick = () => { pick(false); mailbox(); };
-    const ok = await import('./issues.js?v=1227').then((m) => m.openIssues(dialog, pick)).catch(() => false);
+    const ok = await import('./issues.js?v=1228').then((m) => m.openIssues(dialog, pick)).catch(() => false);
     dialog.classList.toggle('iq-off', !ok); if (ok) return;
     pick(false); if (window.VBGuest?.on) { dialog.close(); window.VBGuest.ask('feedback'); return; }
   }
