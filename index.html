@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>/* 本機調整手機按鍵用（tools/touch-tune.html、管理平台介面調整）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
   <script src="js/mobile-gate.js" data-fit="820" data-fit-h="360"></script>
-  <script src="js/lobby-pick.js?v=1226a"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
+  <script src="js/lobby-pick.js?v=1227a"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
   <script>VBLobbyPick.head()</script>
   <title>Play One｜遊戲大廳</title>
   <!-- 12-09 貼網址時的預覽（LINE、Discord、FB、IG 等）：圖要 1200×630、網址要完整 https -->
@@ -153,6 +153,11 @@
 </dialog>
 <dialog id="lobby-news" aria-labelledby="lobby-news-title">
   <h2 id="lobby-news-title">大廳公告</h2>
+  <h3 data-cover="assets/img/news/phone-1227.webp" data-tt="手機操作換新|12/27 更新">手機操作換新 12/27 更新</h3>
+  <p><b>為什麼有新版</b>：很多玩家跟我們說，手機打球時轉視角比較困難。所以新版的畫面會一直朝著網子，不用自己一直轉。</p>
+  <p><b>舊版也留著</b>：到「設定 → 遊戲」把「新版第三人稱」關掉，就會換回原本的操作。大家可以自己調成喜歡的方式。</p>
+  <p><b>「跳」為什麼不見了</b>：按「扣球」「攔網」本來就會跳，球太高時按「舉球」也會自己跳，單獨的「跳」很少用到，所以換成「撲救」。想自己跳，點一下「扣球」就可以。</p>
+  <p><b>舉球看得到隊友</b>：舉球時鏡頭不再拉那麼近。</p>
   <h3 data-cover="assets/img/news/paddy-snow-1225.webp" data-tt="稻田、雪地登場|12/25 更新">稻田、雪地登場 12/25 更新</h3>
   <p><b>兩張新場地</b>：稻田踩在水裡打，雪地有極光和聖誕樹。自訂房間都能選，積分賽也會抽到雪地。</p>
   <p><b>大型盃賽</b>：在大廳點「大型盃賽」，可以看賽程、報名，也可以進場觀賽。</p>
