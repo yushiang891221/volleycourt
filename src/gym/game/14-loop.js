@@ -25,6 +25,7 @@ function lensLabels() {
 }
 const GLC = renderer.getContext();
 function resize() {
+  HOST_BOX.w = host.clientWidth; HOST_BOX.h = host.clientHeight; HOST_BOX.cv = null;
   const w = CREATOR_SHOT ? innerWidth : host.clientWidth || 1, h = CREATOR_SHOT ? innerHeight : host.clientHeight || 1;
   renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   labelRenderer.setSize(w, h);

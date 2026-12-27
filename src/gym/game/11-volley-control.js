@@ -230,6 +230,9 @@ function fpHit(b, kind, d) {
   else { F.v.add(FP_HV.set(0, -1, 0.35).multiplyScalar(2.6 + 3.4 * k)); F.rv += 2 + 5 * k; F.pv -= 0.25 + 0.6 * k; }
   if (!reduceMotion && kind !== 'tip') fpHitFx(b.m.position, kind, k, d);
 }
+// 平的特效（光圈、護盾）共用的材質：雙面一次畫完。分兩次畫的話樣子一樣，但是出現的時候每張都要重新核對畫法，第一次還要當場編譯兩種（慢手機頓 0.1 秒）
+const fxFlat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...o });
+function fxFlatWarm() { const g = new THREE.PlaneGeometry(0.1, 0.1), c = document.createElement('canvas'); c.width = c.height = 4; return [{ toneMapped: false }, {}, { toneMapped: false, map: new THREE.CanvasTexture(c) }].map((o) => new THREE.Mesh(g, fxFlat(o))); }   // 進場時先備好這三種畫法（vbWarmFx）
 // 衝擊線：10 幾根尖尖的三角形往外射，中間閃一下；固定在碰球的地方、永遠正對鏡頭（離鏡頭近就縮小，不會蓋住整個畫面）
 function fpHitFx(pos, kind, k, d) {
   const n = 9 + Math.round(7 * k), P = new Float32Array(n * 9), g = new THREE.Group(), col = kind === 'spike' ? '#FFD75A' : kind === 'block' ? '#BFE9FF' : '#FFFFFF';
@@ -237,7 +240,7 @@ function fpHitFx(pos, kind, k, d) {
     const a = ((i + 0.6 * fxRandom()) / n) * Math.PI * 2, r0 = 0.62 + 0.2 * fxRandom(), r1 = r0 + (0.35 + 0.75 * fxRandom()) * (0.7 + 0.6 * k), w = 0.035 + 0.03 * fxRandom(), c = Math.cos(a), s = Math.sin(a);
     P.set([c * r0 - s * w, s * r0 + c * w, 0, c * r0 + s * w, s * r0 - c * w, 0, c * r1, s * r1, 0], i * 9);
   }
-  const M = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+  const M = (color, opacity) => fxFlat({ color, opacity, depthTest: false, toneMapped: false });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
   const rays = new THREE.Mesh(geo, M(col, 0.95)), ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 40), M('#FFFFFF', 0.8)), core = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), M('#FFFFFF', 0.55 + 0.3 * k));
   for (const m of [core, ring, rays]) { m.renderOrder = 21; m.frustumCulled = false; m.userData.noPick = true; g.add(m); }
@@ -475,7 +478,7 @@ function vbWarmFx() {
   const hv = hands.visible;
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
-  const aim = vbAimMake(), sand = [...mapWarmList(), staRingMesh()];   // 體力圈一起準備
+  const aim = vbAimMake(), sand = [...mapWarmList(), staRingMesh(), ...fxFlatWarm()];   // 體力圈、平的特效一起準備
   aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
   const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ink, ...sand, ...ballW]); };
   try {
@@ -2328,7 +2331,7 @@ function vbSet(n, v = null, menu = false) {
 function vbSetTimeRing() {
   let m = vbSetTimeRing.m;
   if (!m) {
-    m = vbSetTimeRing.m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    m = vbSetTimeRing.m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), fxFlat({ color: '#ffffff', opacity: 0.9, depthTest: false }));
     m.renderOrder = 999; m.frustumCulled = false; m.userData.noInk = true; m.raycast = () => {}; scene.add(m);
     m.onBeforeRender = (r, sc, cam) => { let k = 1; if (m.userData.b) { const bm = m.userData.b.m, u = bm.userData; if (u.drawAt && u.drawF === frameNo) { m.position.copy(u.drawAt); k = u.drawK || 1; } else m.position.copy(bm.position); }   /* 12-17 使用者「時機圈沒有跟著球的光圈」：照這一格球畫的位置（連線平滑、拉到手上、貼地抬高），跟光圈同一個點 */ m.quaternion.copy(cam.quaternion); const d = m.position.distanceTo(cam.position), px = (2 * d * Math.tan((cam.fov || 60) * Math.PI / 360)) / Math.max(1, r.domElement.clientHeight || innerHeight); m.scale.setScalar(Math.max(TRAIL.haloR * 1.15 * k, 9 * px) + m.userData.r * px); m.updateMatrixWorld(true); };
   }
@@ -3084,7 +3087,7 @@ function vbUpcoming() {
 function vbScreen(p) {
   const S = typeof VIEW_SNAP !== 'undefined' && VIEW_SNAP.f === frameNo ? VIEW_SNAP : null;   /* 這一格已經畫過：照畫的那一下的鏡頭（第一人稱前傾、跟頭會移鏡頭，畫完才移回來；02-render-setup） */
   const v = lensNdc(S ? p.clone().applyMatrix4(S.inv).applyMatrix4(S.pm) : p.clone().project(camera)); if (v.z > 1 || v.z < -1) return null;
-  const cv = renderer.domElement.getBoundingClientRect(), ui = $('walk-ui').getBoundingClientRect();
+  const { cv, ui } = viewBox();
   const d = Math.max(0.3, (S ? S.pos : camera.position).distanceTo(p)), r = (BALL_R / d) * (cv.height / 2) / Math.tan(((S ? S.fov : camera.fov) * Math.PI) / 360) * (1 + LENS.k);   /* 廣角鏡頭：畫面中間放大 1+k 倍 */
   return { x: ((v.x + 1) / 2) * cv.width + cv.left - ui.left, y: ((1 - v.y) / 2) * cv.height + cv.top - ui.top, r };
 }

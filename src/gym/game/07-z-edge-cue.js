@@ -45,6 +45,10 @@ function edgeBall(match) {
 }
 const EDGE_V = new THREE.Vector3(), EDGE_N = new THREE.Vector3();
 function edgeOff() { if (EDGE.tn) EDGE.tn.hidden = true; if (EDGE.el) EDGE.el.hidden = true; EDGE.lv = EDGE.op = EDGE.k = 0; }
+// 球場畫面多大：真的變了才量（14-loop.js resize 填）。每張都問 clientWidth 會逼網頁當場重算一次樣式，慢手機一張多 1.2 毫秒（12-28 量的）
+const HOST_BOX = { w: 0, h: 0, cv: null, ui: null, f: 0 };
+// 畫布、介面層在螢幕上的位置：大小變了或過一秒才重量（時機圈、碰球數字每張都要用）
+function viewBox() { const B = HOST_BOX; if (!B.cv || Math.abs(frameNo - B.f) > 60) { B.cv = renderer.domElement.getBoundingClientRect(); B.ui = $('walk-ui').getBoundingClientRect(); B.f = frameNo; } return B; }
 function edgeStep(now) {
   const dt = Math.min(0.1, Math.max(0, (now - EDGE.t) / 1000)); EDGE.t = now;
   const play = walk.on && !RP.on && !CLS.on && !window.__rkOn && !LOBBY_MODE && !roomSpectator();
@@ -53,7 +57,7 @@ function edgeStep(now) {
   if (!play) { edgeOff(); return; }   // 重播、大廳、小教室、觀眾席：馬上收掉
   const lesson = !!window.VBTutorial?.active || !!TUT_COACH.id, want = rally && !lesson ? edgeLevel(EDGE.n) : 0;
   EDGE.lv = want > EDGE.lv ? Math.min(want, EDGE.lv + dt * 0.35) : Math.max(want, EDGE.lv - dt / EDGE_C.out);
-  const b = edgeBall(rally), W = host.clientWidth, H = host.clientHeight; let on = null, hide = null;
+  const b = edgeBall(rally), W = HOST_BOX.w || host.clientWidth, H = HOST_BOX.h || host.clientHeight; let on = null, hide = null;
   if (b && W && H) {
     const S = VIEW_SNAP.f === frameNo, p = vbDrawnAt(b.m), v = EDGE_V.copy(p).applyMatrix4(S ? VIEW_SNAP.inv : camera.matrixWorldInverse), d = Math.max(0.3, v.length());
     if (v.z < -0.05) {
