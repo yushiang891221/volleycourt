@@ -10315,7 +10315,7 @@ function updateWalk(dt) {
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
-  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0, pr = typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null; if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
+  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null; if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
   if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
@@ -30407,7 +30407,7 @@ function spkDid() {   // 停住時：做對了沒
 }
 // ---- 第二顆：不停，到該做的時候亮一下（早 0.27 秒亮：看到之後 0.1～0.4 秒按都打得到）
 function spkSignal(t) {
-  const S = SPK; if (S.ph === 'watch' && S.glide && t <= SPK_C.jump + SPK_C.run + SPK_C.react) S.ph = 'go';
+  const S = SPK; if (S.ph === 'watch' && S.glide && t <= SPK_C.jump + SPK_C.run + SPK_C.react) { S.ph = 'go'; S.far = spkL()[0] > SPK_C.x0 + 0.8; }   // 該跑了還沒走回來：這顆沒打好不怪他、不算
   if (S.stage !== 1) return;
   const run = SPK_RUN ? SPK_C.dash : SPK_C.run;
   spkUi(S.hit || walk.swing ? '' : walk.air || walk.jumpPrep ? 'rel' : S.jump || t < 0.3 ? '' : t <= SPK_C.jump + SPK_C.react ? 'jump' : t <= SPK_C.jump + run + SPK_C.react ? 'run' : '');
@@ -30429,7 +30429,7 @@ function spkOver(t) {
   if (!H) why = !J ? (S.tRun == null ? '沒助跑' : '跳太晚') : J.t > 0.85 ? '跳太早' : J.t < 0.42 ? '跳太晚' : early ? '太早跑' : !ran ? '沒助跑' : !S.swung ? (S.chg ? '太晚放開' : '要按住') : Math.abs(S.swung[1]) > 0.6 ? '沒對準球' : S.swung[0] < 0 ? '太早跑' : S.swung[0] > 1.1 ? '沒助跑' : '太晚放開';
   else if (H.tip) why = '要按住'; else if (!H.air || !J) why = '沒助跑'; else if (!ran) why = early ? '太早跑' : '沒助跑';
   else if (H.hh < SPK_C.minH) why = J.t > 0.7 ? '跳太早' : '跳太晚'; else if (!S.over) why = '掛網'; else if (!inside) why = '出界';
-  const r = { stage: S.stage, void: !!S.void, ok: S.stage ? !why : !!(H && S.over), why: S.void || (!S.stage && H && S.over) ? '' : why, J, H, sw: S.swung }, done = S.done; spkStop();
+  const r = { stage: S.stage, void: !!S.void || (!!S.far && !!why), ok: S.stage ? !why : !!(H && S.over), why: S.void || S.far || (!S.stage && H && S.over) ? '' : why, J, H, sw: S.swung }, done = S.done; spkStop();
   if (window.__gym) window.__gym.spk = r; if (r.why) spkWord(r.why); done?.(r); return true;
 }
 // ---- 畫面：一句短話。停住時整個變暗；第二顆只剩信號
@@ -30707,7 +30707,11 @@ function teachFace(yaw, pitch, dt) { let d = yaw - walk.yaw; d = Math.atan2(Math
 function teachRally(dt) {
   const T = TEACH, P = T.plan;
   if (T.ace > VM.t) teachAce();
-  if (!P) { T.v = [0, 0]; teachUi(''); return; }
+  if (!P) {
+    teachUi(''); const D = T.done, q = vmPos(vmMe()), x = q.x * vmSide(0), k = walk.keys;   // 等著教扣球：剛發完球還在底線外，球在對面時先幫他走回來（自己有推就聽他的），不然舉起來才走一定來不及
+    if (D.recv && D.set && !D.spike && !walk.air && x > SPK_C.x0 + 0.5 && vmL(VM.ball?.m.position.x ?? 0, VM.ball?.m.position.z ?? 0)[0] * vmSide(0) < 0 && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((c) => k.has(c)) && Math.hypot(walk.joy.x, walk.joy.y) < 0.3) { const [gx, gz] = vmW(vmSide(0) * SPK_C.x0, clamp(q.z, -2.8, 2.8)); teachGo(gx, gz, 1, dt); } else T.v = [0, 0];
+    return;
+  }
   const b = P.b; if (b !== VM.ball || !balls.includes(b) || b.floorHit) { T.plan = null; return; }
   if (P.kind === 'block') { teachBlock(dt); return; }
   if (P.kind === 'spike') return;   // 助跑扣球自己管（spkTick）
