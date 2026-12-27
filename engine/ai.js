@@ -128,11 +128,15 @@ export function createAi(G) {
   /* 12-25 使用者「2 對 2 也蠻會搶的」：以前球一過來就照「誰離落點近」分好，分給電腦以後真人跑過去也不讓（量過：真人跑去接的 84 球被搶 35 球，都是真人已經到球旁邊）
      → 對面過來的球，真人正朝著落點跑、而且跑得到，或已經站在球旁邊（不比電腦遠）→ 換成他的，不用按住接球；他停下來、跑開，vmBackup 會再派電腦補。
      電腦已經快碰到球（0.25 秒內）就不換，免得兩個人都不接 */
+  /* 12-27 玩家回報（積分賽 2 對 2）「人已經站在落點上，但ai隊友還是會跑來接球」，使用者「兩個都改」：
+     一、球要落在前臂上，人本來就站在落點後面 0.8 m；以前停在 1 m 外就當他不接、把球要回去（量過：站 1 m 左右的球被搶 17～23%）→ 2 對 2 放寬到 1.25 m（2～4%，他真的不接時補位一樣多）
+     二、電腦要去網前等舉球，常從他身邊 0.9 m 穿過去，看起來像要搶 → vmWide 繞開 */
+  const HUM_NEAR = 1.25;
   const vmHumTake = function (team, B, P, setterFor) {
     const V = G.VM, T = V.touch; if (!P || P.stage !== 0 || T.team === team) return P;
     const give = (id) => { P.passer = id; P.setter = setterFor(id); if (P.attacker != null) P.attacker = id; return P; };
     const p = G.vmPredL(B, 0.9), key = V.srvSeq + '|' + T.team + '|' + T.n + '|' + T.last, S = V._ht || (V._ht = [null, null]); if (!p) return P;
-    const still = (id) => { const q = G.vmPos(id); if (!q) return false; const v = vmHumVel(id, q), d = Math.hypot(p.x - q.x, p.z - q.z); return vmHumGoing(id, p, P) && (d < 1 || Math.hypot(v.vx, v.vz) > 0.6); };   // 站在 1 m 外不動＝沒有要接
+    const still = (id) => { const q = G.vmPos(id); if (!q) return false; const v = vmHumVel(id, q), d = Math.hypot(p.x - q.x, p.z - q.z); return vmHumGoing(id, p, P) && (d < (V.six ? 1 : HUM_NEAR) || Math.hypot(v.vx, v.vz) > 0.6); };   // 站在這個距離外不動＝沒有要接
     if (!V.ai.has(P.passer)) {   // 讓給他了、他卻停下來或跑開 → 馬上還給原本要接的電腦
       if (P.ht && S[team] && S[team].id === P.passer && !still(P.passer) && !(typeof G.vmClaim === 'function' && G.vmClaim(P.passer))) { const id = P.ht; P.ht = null; S[team] = { key, id: null, t: V.t }; return give(id); }
       return P;
@@ -143,7 +147,7 @@ export function createAi(G) {
     for (const id of V.team[team]) {
       if (V.ai.has(id)) continue; const q = G.vmPos(id); if (!q) continue;
       const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 0.01, v = vmHumVel(id, q), sp = Math.hypot(v.vx, v.vz), to = (v.vx * dx + v.vz * dz) / d, miss = sp > 0.1 ? Math.abs(v.vx * dz - v.vz * dx) / sp : 99;   // miss＝照這個方向一直跑，會從落點旁邊幾公尺過去
-      const ok = w === id ? still(id) : (d < 1.1 && d < da + 0.3) || (to > 1.8 && miss < 1 && d - 0.9 <= Math.max(3.4, to) * p.t);
+      const ok = w === id ? still(id) : (d < (V.six ? 1.1 : HUM_NEAR) && d < da + 0.3) || (to > 1.8 && miss < 1 && d - 0.9 <= Math.max(3.4, to) * p.t);
       if (ok && (!best || d < best.d)) best = { id, d };
     }
     if (!best) return P;
@@ -201,6 +205,13 @@ export function createAi(G) {
     const d = Math.hypot(a.x - p.x, a.z - p.z);
     for (const id of G.VM.team[a.team]) { if (G.VM.ai.has(id) || G.VM.touch.last === id) continue; const q = G.vmPos(id), e = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99; if (e < 0.65 && e < d) return q; }
     return null;
+  };
+  const vmWide = function (a, id) {   // 真人站好要接（沒在跑）：去網前的路離他 2 m，繞著走；他還在跑就照直線去，繞也沒差、只會慢到
+    const q = G.vmPos(id); if (!q) return; const v = vmHumVel(id, q); if (Math.hypot(v.vx, v.vz) > 1) return;
+    const R = 2, gx = a.tx - a.x, gz = a.tz - a.z, k = G.clamp(((q.x - a.x) * gx + (q.z - a.z) * gz) / (gx * gx + gz * gz || 1), 0, 1);
+    if (Math.hypot(a.x + gx * k - q.x, a.z + gz * k - q.z) >= R - 0.15) return;
+    const t0 = Math.atan2(a.z - q.z, a.x - q.x), t1 = Math.atan2(a.tz - q.z, a.tx - q.x), h = t0 + G.clamp(Math.atan2(Math.sin(t1 - t0), Math.cos(t1 - t0)), -0.7, 0.7);
+    a.tx = q.x + Math.cos(h) * (R + 0.15); a.tz = G.clamp(q.z + Math.sin(h) * (R + 0.15), -5.5, 5.5);
   };
   const CLEAR_R = 1.25;
   const vmClearBall = function (a, nav) {
@@ -843,7 +854,7 @@ export function createAi(G) {
         a.pose = 21; a.swingT = 0.7; AI_RCV.set(a, { go, t0: G.VM.t, dq: null, b: G.VM.touch.n + ':' + G.VM.touch.team });   // 先擺好墊球平台等球（跟玩家按住 V 一樣）；放在旁邊的表（不放進電腦球員資料：那份會被傳到網路上）
       } else if (dh >= 1.05 && aiRescue(a, B, sd, P)) return;   // 12-12：搆不到又快落地 → 撲
     } else if (P.setter === a.id && st <= 1) {      // 舉球：先到網前，球傳過來就跑到它下面
-      if (st === 0) { a.tx = sd * (G.VM.six ? 1.1 : 1.4); a.tz = G.VM.six ? -sd * 1.0 : 0; return; }
+      if (st === 0) { a.tx = sd * (G.VM.six ? 1.1 : 1.4); a.tz = G.VM.six ? -sd * 1.0 : 0; if (!G.VM.six && !G.VM.ai.has(P.passer) && G.VM.touch.team !== a.team) vmWide(a, P.passer); return; }
       const pHi = G.vmPredL(B, 2.2), pLo = pHi ? null : G.vmPredL(B, 1.0), p = pHi || pLo; if (p) { a.tx = p.x + sd * 0.25; a.tz = p.z; }
       { const h = p && vmHumUnder(a, p); if (h && !(B.y < 1.1 && B.vy < 0)) { let ex = a.x - p.x, ez = a.z - p.z, e = Math.hypot(ex, ez); if (e < 0.3) { ex = p.x - h.x || sd; ez = p.z - h.z; e = Math.hypot(ex, ez); } a.tx = p.x + ex / e * 1.2; a.tz = p.z + ez / e * 1.2; a.run = false; return; } }   // 12-24：真人已經站在球下面＝他要舉，電腦退到旁邊；球掉到 1.1 m 還沒人碰才去救（擠在一起伸手，球會噴掉）
       const dh = Math.hypot(B.x - a.x, B.z - a.z);
