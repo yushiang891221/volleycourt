@@ -40,13 +40,13 @@
     }
     rules.sort((a, b) => b[2] - a[2]); cache.clear();
   };
-  // 英文：1 aces → 1 ace
-  const one = s => lang !== 'en' ? s : s.replace(/、/g, ', ').replace(/(^|[^\d.,:–/])1 ((?:pass|touch)es|(?:ace|error|dig|kill|serve|assist|point|player|team|title|shield|coin|attack|set|day|co-host|achievement)s)\b/g, (_, a, w) => a + '1 ' + w.replace(/(?<=pass|touch)es$|s$/, ''));
+  // 英文：1 aces → 1 ace（12-27 不用「往前看」的比對寫法：iOS 16.4 以前的 Safari 看不懂，整支檔都載不進來）
+  const one = s => lang !== 'en' ? s : s.replace(/、/g, ', ').replace(/(^|[^\d.,:–/])1 ((?:pass|touch)es|(?:ace|error|dig|kill|serve|assist|point|player|team|title|shield|coin|attack|set|day|co-host|achievement)s)\b/g, (_, a, w) => a + '1 ' + w.replace(/(pass|touch)es$|s$/, '$1'));
   function look(s) {
     const flat = s.replace(/\s+/g, ' ');
     if (exact.has(flat)) return exact.get(flat);
     for (const [re, out] of rules) {   // 空格裡還有「・」＝好幾段接在一起，不算對到，留給 part 拆開
-      const m = re.exec(s); if (!m || m.slice(1).some(v => /(?<!AI)[・　]/.test(v))) continue;
+      const m = re.exec(s); if (!m || m.slice(1).some(v => /[・　]/.test(v.replace(/AI[・　]/g, '')))) continue;
       return one(out.replace(/\{(\d)(\*?)\}/g, (_, i, tr) => { const v = m[+i + 1]; return tr && HAN.test(v) ? part(norm(v)) ?? v : raw(v); }));
     }
     return null;
