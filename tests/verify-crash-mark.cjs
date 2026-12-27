@@ -32,6 +32,13 @@ function open(ls, ss, { coarse = true, app = false, video = false, ready = 'comp
   ok(JSON.stringify(c[0]?.ctx || {}).length < 1200, '這一筆很小（上限 3000 字）');
   const n = Object.keys(ls).filter((k) => k.startsWith('vb.alive.')).length; ok(n === 1, '舊記號清掉、只剩現在這頁');
 }
+{ // 12-28 省後台次數：不急的先放著，跟下一包或離開時一起送；比賽順暢度的重複次數不送
+  const packs = (p) => { let n = 0; const f = p.ctx.fetch, b = p.ctx.navigator.sendBeacon; p.ctx.fetch = (...x) => { n++; return f(...x); }; p.ctx.navigator.sendBeacon = (...x) => { n++; return b(...x); }; return () => n; };
+  const a = open({}, {}), na = packs(a); a.ctx.errReport.note('game', '開局卡頓', { worst: 300 }, true); a.crash(); ok(a.sent.length === 0 && na() === 0, '不急的紀錄：先不送');
+  a.ctx.errReport.note('game', '比賽順暢度', { fps: 50 }); a.crash(); ok(na() === 1 && a.sent.map((i) => i.msg).join() === '開局卡頓,比賽順暢度' && a.sent[0].ctx.worst === 300, '打完：兩筆合成一包，內容都在');
+  a.ctx.errReport.note('game', '比賽順暢度', { fps: 50 }); a.ctx.errReport.note('game', '別的', {}); a.crash(); a.ctx.errReport.note('game', '別的', {}); a.leave(); const g = a.sent.filter((i) => i.ctx.again); ok(g.length === 1 && g[0].msg === '別的', '離開時：比賽順暢度的重複次數不送，其他照送');
+  const b = open({}, {}); b.ctx.errReport.note('game', '開局卡頓', {}, true); b.leave(); ok(b.sent.length === 1, '沒打完就離開：離開時送出，不會漏'); b.hide(); ok(b.sent.length === 1, '不會重複送');
+}
 { // 閃退後換一個新分頁打開
   const ls = {}, a = open(ls, {}); a.run(30); T.now += 60000; ok(open(ls, {}).crash().length === 1, '閃退後從新分頁打開：也送');
 }
