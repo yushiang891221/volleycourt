@@ -3264,12 +3264,13 @@ function tpBegin(dt) {
     const c = okCamPlace(dt); camera.position.set(inX(c.x), Math.min(c.y, state.building.H - 0.3), inZ(c.z)); camera.lookAt(c.lx, c.ly, c.lz); camera.updateMatrixWorld(true); return true;
   }
   pos.x = inX(pos.x); pos.z = inZ(pos.z); pos.y = clamp(pos.y, mapCamLow(pos.x, pos.z), state.building.H - 0.3);
-  camera.position.copy(pos); camera.lookAt(E.clone().addScaledVector(f, 2.5)); if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt); camera.updateMatrixWorld(true);
+  camera.position.copy(pos); const to = E.clone().addScaledVector(f, 2.5); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
+  if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt); camera.updateMatrixWorld(true);
   return true;
 }
 function tpEnd() {
   const S0 = TP.saved; if (!S0) return;
-  camera.position.copy(S0.p); camera.quaternion.copy(S0.q); hands.visible = S0.hv; if (walk.hold) walk.hold.visible = true; camera.updateMatrixWorld(true); TP.saved = null;
+  camera.position.copy(S0.p); camera.quaternion.copy(S0.q); if (S0.fov) { camera.fov = S0.fov; camera.updateProjectionMatrix(); } hands.visible = S0.hv; if (walk.hold) walk.hold.visible = true; camera.updateMatrixWorld(true); TP.saved = null;
 }
 function vbStop() { VB.land = null; vbManualSetCancel(); if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } TP.manual = null; vbClearAir(); walk.swing = null; walk.recv = null; walk.jumpPrep = null; walk.ohQ = null; walk.setQ = null; VB.setSpot = null; VB.target = null; if (VB.ringLand) { VB.ringLand.visible = false; VB.ringSet.visible = false; } if (VB.npc) vbNpcToggle(); }
 // ---- 旁觀：別人的羽球／匹克球對戰，球照同一套物理飛給大家看

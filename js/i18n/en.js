@@ -654,6 +654,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "落點圈":"Landing marker",
 "按鍵提示":"Key hints",
 "比賽／陪練預設第三人稱":"Third person by default",
+"第三人稱動作時推近":"Zoom in on actions (third person)",
 "第一人稱廣角鏡頭":"Wide first-person lens",
 "新版球軌跡":"New ball trail",
 "顯示隊友耐力圈":"Show teammate stamina",
