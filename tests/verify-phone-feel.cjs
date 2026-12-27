@@ -253,6 +253,19 @@ function same(a, b, name) {
     assert.equal(launches, 160); pass('同一球：站的位置、方向、高低一樣時，扣、吊、接、撲、舉打出去的球新舊完全一樣（各 80 球）');
   }
 
+  { // 12-27 使用者「手機版攔網的時候就要鎖著陀螺儀 跟電腦攔網起跳後就不能轉視角是一樣的概念」：真的跑收陀螺儀那一段，攔網從按下到落地都不動，落地就恢復；扣球、舉球照舊能轉
+    const src = files['17-touch.js'].replaceAll('\r\n', '\n'), blk = src.match(/  const gyroBlk = [^\n]*\n/)[0], fi = src.indexOf('  const gyroFree = () =>'), free = src.slice(fi, src.indexOf(';\n', fi) + 2), k = src.indexOf("  addEventListener('devicemotion', "), body = src.slice(k + "  addEventListener('devicemotion', ".length, src.indexOf('\n  });', k) + 4);
+    const { E, run, T } = newOn(); E.document = { body: { classList: { contains: () => false } }, querySelector: () => null }; E.screen = { orientation: { angle: 90 } }; Object.assign(E.GYRO, { ok: 0, on: false, t: 0, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: -1e9 }); E.VBSettings.values.gyroSens = 1; E.okAiming = () => false;
+    const on = run(`${blk}${free}return ${body};`); E.pfStep(1 / 60);
+    const turn = (s, gy = false) => { Object.assign(E.walk, { recv: null, air: null, swing: null, dive: null, setAim: null, jumpPrep: null, hold: null, yaw: 1.5, pitch: 0 }, s); E.PF.off = E.PF.tilt = E.PF.gy = 0; E.GYRO.on = gy; for (let i = 0; i < 20; i++) { T.t += 1000 / 60; on({ rotationRate: { alpha: 60, beta: 40, gamma: 1 } }); } E.GYRO.on = false; return Math.abs(E.PF.off) + Math.abs(E.PF.tilt) + Math.abs(E.walk.yaw - 1.5) + Math.abs(E.walk.pitch); };
+    for (const s of [{ air: { block: true } }, { jumpPrep: { t: 0, kind: 'block' } }]) for (const gy of [false, true]) assert.equal(turn(s, gy), 0, '攔網中轉手機不能動畫面');
+    assert(turn({}) > 0.2, '落地就恢復'); assert(turn({ air: {} }) > 0.2, '扣球空中照舊能轉'); assert(turn({ setAim: { shot: false } }) > 0.2, '舉球照舊能轉');
+    const rp = files['09-replay.js'], d = rp.indexOf("if (e.pointerType === 'touch' && walk.air && walk.air.block) { walk.blkAim"); assert(d > 0 && d < rp.indexOf('pfLook(dx * sens)') && d < rp.indexOf('walk.lookT = performance.now(); walk.yaw -= dx * sens'), '攔網中右半邊拖＝移動雙手，不轉畫面');
+    // 「攔網跟打攻擊視角聚焦縮小個5%」：畫面上的大小＝1／tan(視野一半)，比 12-27 早上那版（50、44 度）小 5%
+    const big = (a, b) => Math.tan(b * Math.PI / 360) / Math.tan(a * Math.PI / 360); near(big(E.PF_C.bFov, 50), 0.95, 0.003, '攔網小 5%'); near(big(E.PF_C.sFov, 44), 0.95, 0.003, '扣球小 5%');
+    pass('攔網時鎖住陀螺儀、落地恢復；攔網和扣球的鏡頭小 5%');
+  }
+
   { // 陀螺儀（12-26 使用者「新版把陀螺儀拿掉後就不太靈活」「拿掉之後我就不能打定的角度了」）：新手感跟舊的一樣整段都有
     const src = files['17-touch.js'], i = src.indexOf('  const gyroFree = () =>'), body = src.slice(i, src.indexOf(';\n', i) + 1);
     const { E, run, T } = newOn(); E.document = { body: { classList: { contains: () => false } }, querySelector: () => null }; const free = run(body.replace('const gyroFree =', 'return') + ''); E.pfStep(1 / 60);
@@ -374,7 +387,7 @@ function same(a, b, name) {
     };
     const out = []; for (const sg of [1, -1]) for (const turn of [[0, 0], [25, -14], [-25, -20], [0, 8]]) {
       const { rows, hit } = run1(60, sg, { turn }); assert(hit); const h = rows.find((q) => q.hit >= 0), top = Math.max(...rows.map((q) => q.y)), before = rows.find((q) => q.t > 0.1); if (process.env.SHOW) console.log('扣球', sg, turn, '推近', (1 - h.far / before.far).toFixed(2), '高', top.toFixed(1), '往下', h.p.toFixed(0), '落點', JSON.stringify(rows[rows.indexOf(h) - 1].aim), '看不到', rows.filter((q) => q.t < h.t + 0.5 && !(q.ball && q.me)).length);
-      assert(top > 4.9 && top - before.y > 1.8, '有拉高：' + before.y + ' → ' + top); assert(h.y > 4.7 && h.p < -28, '打到時由上往下看：' + h.y + '／' + h.p); assert(h.aim === null); assert(1 - h.far / before.far > 0.52, '扣球跟跳發差不多近（12-27）：' + (1 - h.far / before.far)); const q0 = rows[rows.indexOf(h) - 1]; assert(q0.aim && Math.abs(q0.aim[1]) < 0.25 && Math.abs(q0.aim[2]) < 0.6, '落點在畫面中間：' + JSON.stringify(q0.aim));
+      assert(top > 4.9 && top - before.y > 1.8, '有拉高：' + before.y + ' → ' + top); assert(h.y > 4.7 && h.p < -28, '打到時由上往下看：' + h.y + '／' + h.p); assert(h.aim === null); assert(1 - h.far / before.far > 0.5, '扣球跟跳發差不多近（12-27，後來「縮小個5%」所以 52% → 50%）：' + (1 - h.far / before.far)); const q0 = rows[rows.indexOf(h) - 1]; assert(q0.aim && Math.abs(q0.aim[1]) < 0.25 && Math.abs(q0.aim[2]) < 0.6, '落點在畫面中間：' + JSON.stringify(q0.aim));
       const low = Math.min(...rows.filter((q) => q.hit >= 0 && q.hit < 0.2).map((q) => q.p)); assert(low < h.p - 3, '打到後再往下壓：' + h.p + ' → ' + low);
       for (const q of rows) { if (q.t < h.t + 0.5) assert(q.ball && q.me, `t=${q.t.toFixed(2)} 看得到球和自己 ${q.ball} ${q.me}`); }
       const end = rows.find((q) => q.hit > 1.5); assert(Math.abs(end.y - before.y) < 0.35, '1.5 秒內放回來：' + end.y + '／' + before.y);

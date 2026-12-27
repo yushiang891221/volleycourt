@@ -1349,6 +1349,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const sens = (e.pointerType === 'touch' ? 0.006 : 0.0042) * VBSettings.values.sensitivity;
   if (okAiming()) { okAimAdd(dx, dy); return; }   /* 輪到自己扣、舉、發：拖右半邊＝移動落點圈 */
   if (e.pointerType === 'touch' && walk.hold && !walk.air && (VM.on || vbCourt())) { walk.yaw -= dx * sens; VB.aimDepth = clamp((VB.aimDepth ?? 6) - dy * 0.02, 2.5, 9.6); return; }   /* 12-16 手機拿著球：右半邊左右拖＝方向、上下拖＝發多遠（鏡頭不抬頭，落點圈才不會被手上的球擋住） */
+  if (e.pointerType === 'touch' && walk.air && walk.air.block) { walk.blkAim = clamp((walk.blkAim || 0) + dx * 0.004, -0.5, 0.5); return; }   /* 12-27 手機攔網中也不能轉視角：右半邊拖＝左右移動雙手，跟電腦一樣 */
   if (typeof pfCam === 'function' && pfCam() && !walk.hold && !walk.setAim && !walk.air) { pfLook(dx * sens); return; }   /* 手感試玩版：拖＝畫面左右看；瞄準、空中照舊 */
   if (okCam() && !walk.hold) { OK1.off = clamp(OK1.off - dx * sens, -1.2, 1.2); OK1.offT = performance.now(); return; }   /* 遠鏡頭：拖右半邊＝左右看，放開慢慢轉回來 */
   walk.lookT = performance.now(); walk.yaw -= dx * sens; walk.pitch = clamp(walk.pitch - dy * sens * 0.85, -1.2, 1.1);
