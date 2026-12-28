@@ -109,7 +109,10 @@ let base = '';
     await b.until('回大廳', `/index/.test(location.pathname) && document.readyState === 'complete'`, 40000); const F = JSON.parse(await b.ev(`sessionStorage.getItem('left')`));
     assert(F.lost && F.b.px === 0 && F.a.px > 1e6 && F.b.textures < F.a.textures * 0.3 && F.b.geometries < F.a.geometries * 0.5, '離開球館要把記憶體還掉：' + JSON.stringify(F)); assert(!F.N.some((m) => /WebGL|Error/.test(m)), '自己還的不能記成錯誤：' + JSON.stringify(F.N));
     await b.ev('setTimeout(() => history.back(), 0); 1'); await b.until('回球館', `/gym/.test(location.pathname) && !window.__old`, 60000); await ready(); assert.equal(await b.ev('__gym.renderer.getContext().isContextLost()'), false, '按上一頁回來要能玩');
-    console.log('過：離開球館記憶體還掉了，按上一頁回來能玩', JSON.stringify([F.a, F.b]));
+    // 有的手機切走再回來會送「離開」，回來沒有 pageshow：不能留一片黑，要自己重新載入、不跳確認視窗，並記一筆
+    await b.ev(`(() => { window.__old = 1; const er = window.errReport; er.note = (k, m, x) => sessionStorage.setItem('again', JSON.stringify([m, x])); window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })); return 1; })()`);
+    await b.until('自己重新載入', `/gym/.test(location.pathname) && !window.__old`, 30000); await ready(); assert.equal(await b.ev('__gym.renderer.getContext().isContextLost()'), false); const G = JSON.parse(await b.ev(`sessionStorage.getItem('again')`)); assert(/重新載入/.test(G[0]) && G[1].how === 'timer', JSON.stringify(G));
+    console.log('過：離開球館記憶體還掉了，按上一頁、切走再回來都能玩', JSON.stringify([F.a, F.b]));
   });
   console.log('PASS 按鍵和進球館'); server.close(); process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message || e); process.exit(1); });
