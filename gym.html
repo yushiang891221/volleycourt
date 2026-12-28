@@ -19085,7 +19085,10 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
     else if (VM.phase === 'serve') lo = emoTossed() ? 0.8 : 0.42;
     else b = null;
     if (!LIFE.rS.has(av)) { lo = 0; b = null; }
-  } else if (P === AVP.ready) { let m = 14; for (const q of balls) { const r = q.m.visible ? Math.hypot(q.m.position.x - av.g.position.x, q.m.position.z - av.g.position.z) : 99; if (r < m) { m = r; b = q.m.position; } } }
+  } else if (P === AVP.ready || P === AVP.idle) {   // 練習：最近的那顆球；球正朝這個人飛過來就先壓低
+    let m = 14, n = null; for (const q of balls) { const r = q.m.visible ? Math.hypot(q.m.position.x - av.g.position.x, q.m.position.z - av.g.position.z) : 99; if (r < m) { m = r; n = q; } }
+    if (n) { const h = Math.hypot(n.v.x, n.v.z), to = (av.g.position.x - n.m.position.x) * n.v.x + (av.g.position.z - n.m.position.z) * n.v.z; if (P === AVP.ready) b = n.m.position; else if (h > 2.5 && n.m.position.y > 0.4 && to > 0.7 * m * h) { b = n.m.position; lo = 0.84; } }
+  }
   if (av._held && av._held.visible || av.fall || av.realSeat != null) lo = 0;   // 拿著球要發球的人照舊
   X.look = b;
   lo *= (0.93 + 0.14 * X.r) * (1 - lifeEase((sp - 1) / 1.2));   // 跑起來就放開，照原本的跑步

@@ -24,6 +24,8 @@ const other = { n: 'spike' }; assert.equal(run(W, a, 0.2, other), other); assert
 a = av(); run(W, a, 1); W.VM.phase = 'dead'; P = run(W, a, 1); assert(!(P.mix > 0.05)); W.VM.phase = 'serve'; P = run(W, av({ _held: { visible: true } }), 1); assert.equal(P, W.AVP.idle); W.VM.phase = 'rally';
 // 落地：跳一次算一次，跳越久越重；撲救不算
 a = av(); run(W, a, 0.3, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 1); const k1 = a._rd.k; run(W, a, 0.7, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 2); assert(a._rd.k > k1); a.fall = {}; run(W, a, 0.5, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 2);
+// 練習（沒開比賽）：球朝我飛來才壓低，飛走、在地上就站著
+W.VM.on = false; ball.m.position.x = 10; ball.v = { x: -8, z: 0 }; P = run(W, av(), 1); assert(P.mix > 0.7, '練習：球飛過來要壓低'); ball.v.x = 8; assert.equal(run(W, av(), 1), W.AVP.idle); ball.v.x = -8; ball.m.position.y = 0.1; assert.equal(run(W, av(), 1), W.AVP.idle); ball.m.position.y = 4; ball.m.position.x = 3; W.VM.on = true;
 // 第一人稱看自己：不動
 a = av({ _fpv: true }); assert.equal(run(W, a, 1), W.AVP.idle); assert.equal(a._rd, null);
 // 重播：慢動作跟著慢、暫停就停
