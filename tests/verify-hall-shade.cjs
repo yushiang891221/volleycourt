@@ -13,7 +13,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
     };
     assert.equal(S.SHADE.uLk.value, 1, '預設就是開的（大廳、造型間、載入畫面都不用自己開）'); S.setShade(false); old('關掉');
     const gym = rd('src/gym/game/07-z-foot-shadow.js'), cut = gym.slice(gym.indexOf('const HALL_SH'), gym.indexOf('const BODY_SH'));
-    const B = { on: false, mesh: 1 }, { hallShade, hallShadeSet, hallSlow, HALL_SH, HALL_TUNE } = new Function('setShade', 'BODY_SH', 'bodyShMesh', cut + '; return { hallShade, hallShadeSet, hallSlow, HALL_SH, HALL_TUNE };')(S.setShade, B, () => {});
+    const B = { on: false, mesh: 1 }, { hallShade, hallShadeSet, hallSlow, HALL_SH, HALL_TUNE } = new Function('setShade', 'BODY_SH', 'bodyShMesh', 'propShShow', cut + '; return { hallShade, hallShadeSet, hallSlow, HALL_SH, HALL_TUNE };')(S.setShade, B, () => {}, () => {});
     const lit = (why, k) => { const t = { ...S.TUNE_BASE, ...HALL_TUNE[k] }, d = S.RAMP.image.data; assert.equal(S.SHADE.uLk.value, 1, why); assert.equal(B.on, true, why); assert(S.SHADE.uOlK.value < 1); assert.equal(S.RAMP.magFilter, T.LinearFilter); assert.notEqual(m.color.getHex(), 0x2A1E1C);
       assert.equal(d[0], Math.round(255 * t.lo), why + '：背光多亮要照這個場地'); assert.deepEqual(S.SHADE.uLkA.value.toArray(), t.a, why); assert.deepEqual(S.SHADE.uLkK.value.toArray(), [t.rim, t.sp], why); };
     for (const k of ['arena', 'beach', 'snow', 'paddy', '']) { hallShade(k); lit('換到 ' + (k || '練球室'), k); }

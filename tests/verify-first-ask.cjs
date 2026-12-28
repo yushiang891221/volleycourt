@@ -3,7 +3,7 @@
 //   1. 積分賽 0 場、還沒自己扣到過球：先練一下／直接打；第一次 6 對 6：先看站位／直接打。「直接打」馬上配對，之後不再問
 //   2. 打過的人、戰績還沒讀到、扣到過球、有隊友、4 對 4 都不問
 //   3. 小教室看完站位按「去配對」（vb.next）：回大廳停在 6 對 6，用完就刪
-//   用法：node tests/verify-first-ask.cjs   （SHOT=資料夾 順便拍照；PART 只跑一段：pc、phone、gym＝真的進球館走一次「先看站位」）
+//   用法：node tests/verify-first-ask.cjs   （SHOT=資料夾 順便拍照；PART 只跑一段：pc、phone、slow＝很慢的手機、gym＝真的進球館走一次「先看站位」）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
@@ -18,10 +18,12 @@ if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const swap = (d, a, b) => { const t = d.toString('utf8'); assert.equal(t.split(a).length, 2, '找不到要換的：' + a); return Buffer.from(t.replace(a, b.replace('$&', () => a))); };
+let hang = false;
 const server = http.createServer(async (q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
   let d; try { if (!f.startsWith(root)) throw 0; d = fs.readFileSync(f); } catch (_) { r.writeHead(404); r.end(); return; }
+  if (u === '/js/first-ask.js' && hang) return;   // 假裝手機網路卡住：一直沒有回應
   const h = { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
   if (path.extname(f) === '.mp3') h['content-type'] = 'audio/mpeg';
   // 假裝有登入的人：不連帳號，只跳過開始畫面的登入和捏臉
@@ -112,6 +114,14 @@ let base = '';
         assert.deepEqual(await b.ev(`[document.querySelector('.l2-rank').dataset.f, sessionStorage.getItem('vb.next'), document.querySelector('.l2-go').checkVisibility()]`), ['6v6', null, true], '停在 6 對 6');
       }
       assert.deepEqual(b.errs, [], at + ' 畫面有錯誤'); log(at);
+    }
+    if (!PART || PART === 'slow') {   // 12-29 GitHub 兩次沒過：很慢的手機按「直接打」，也要按下去那一刻就開始配對（不能等瀏覽器有空）；小視窗下載卡住也要能打
+      await size(667, 375); await enter('zh'); await ready(none); await b.send('Emulation.setCPUThrottlingRate', { rate: 12 });
+      const press = (v) => b.ev(`(async () => { const t = performance.now(), had = () => __m.length || __go; document.querySelector('#first-ask [value=${v}]').click(); for (let i = 0; i < 9; i++) await null; const now = !!had(); while (!had() && performance.now() - t < 15000) await new Promise((r) => setTimeout(r, 10)); return [now, Math.round(performance.now() - t)]; })()`);
+      const bad = [];
+      for (const [k, v] of [['2v2', 'play'], ['6v6', 'learn'], ['2v2', 'play'], ['6v6', 'play']]) { await b.ev(`['vb.ask.atk', 'vb.ask.six'].forEach((x) => localStorage.removeItem(x)); __go = ''; __m.length = 0`); await pickGo(k); const [now, ms] = await press(v); console.log(`  很慢的手機 ${k} ${v}：${now ? '按下去就開始' : '沒有馬上開始'}（${ms} 毫秒）`); if (!now) bad.push(k + ' ' + v + ' ' + ms); await b.until('關掉', `!document.querySelector('#first-ask')`); }
+      await b.send('Emulation.setCPUThrottlingRate', { rate: 1 }); hang = true; await enter('zh'); await ready(none); await b.ev(`document.querySelector('[data-k=rank]').click()`); await sl(150); await click('#l2 [data-k="2v2"]'); await sl(150); await click('.l2-go');
+      const t0 = Date.now(); let m = ''; while (!(m = await got()) && Date.now() - t0 < 8000) await sl(100); console.log(`  下載卡住：${m ? (Date.now() - t0) + ' 毫秒後開始配對' : '8 秒還沒開始配對'}`); hang = false; if (!m) bad.push('下載卡住就不能配對'); assert.deepEqual(bad, []); log('很慢的手機、網路卡住');
     }
     if (!PART || PART === 'gym') {   // 真的進球館：先看站位 → 輪轉 → 位置 → 去配對
       await size(844, 390); await enter('zh'); await b.send('Page.navigate', { url: base + 'gym.html?site=bs-shenjing&practice=1&tutorial=six' });
