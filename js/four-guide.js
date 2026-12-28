@@ -14,6 +14,7 @@ const PAGES = [
   { t: '對面進攻', say: ['守右半邊', '守左半邊', '攔網', '攔網'], lines: ['前排兩個到網前，跟著對面扣球的人攔', '後排兩個一人守一半，不能攔網', '對面吊球，離球近的後排往前補'] },
 ];
 const lang = () => window.VBI18n?.lang || 'zh';   // 「你」放在圓圈裡，英文、日文要短、要小一點
+const JA = { 後排右: '後衛右', 後排左: '後衛左', 前排左: '前衛左', 前排右: '前衛右' };   // 圖上放不下「フロントレフト」
 const C = () => globalThis.CourtFormations, P = (d, L) => [(4.5 - L) * M, (d + OPP) * M];   // 網子在上面、面向網子的左邊就在左邊
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const line = (a, b, cls, bend = 0) => { const [x0, y0] = a, [x1, y1] = b, mx = (x0 + x1) / 2 - (y1 - y0) * bend, my = (y0 + y1) / 2 + (x1 - x0) * bend; return `<path class="${cls}" d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}" marker-end="url(#fg-${cls})"/>`; };
@@ -26,12 +27,12 @@ function art(i) {
   const at = i === 0 ? home.map(([d, L]) => [d, L]) : i === 1 ? [[6.3, home[0][1]], [6.3, home[1][1]], [2.8, 2.7], [.9, -1.95]] : [home[0], home[1], [.95, 2.5], [.95, 1.3]];
   const zone = Z.map((z, k) => { const [x0, y0] = P(z.d0, z.l1), [x1, y1] = P(z.d1, z.l0); return `<rect data-k="${k}" class="z ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" x="${x0 + 3}" y="${y0 + 3}" width="${x1 - x0 - 6}" height="${y1 - y0 - 6}" rx="8"/>`; }).join('');
   const who = Z.map((z, k) => { const [x, y] = P(...at[k]), tight = i === 2 && z.front, up = i === 1 && k === 3;
-    const top = i === 0 && z.front, t = tight ? '' : `<text class="nm" x="${x}" y="${y + (top ? -55 : 43)}">${z.name}</text><text class="sy" x="${x}" y="${y + (top ? -31 : 67)}">${pg.say[k]}</text>`;
+    const top = i === 0 && z.front, t = tight ? '' : `<text class="nm" x="${x}" y="${y + (top ? -55 : 43)}"${lang() === 'ja' ? ' data-raw' : ''}>${lang() === 'ja' ? JA[z.name] || z.name : z.name}</text><text class="sy" x="${x}" y="${y + (top ? -31 : 67)}">${pg.say[k]}</text>`;
     return `<g class="p ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" data-k="${k}"><circle cx="${x}" cy="${y}" r="${up ? 21 : 23}"/><text class="no${me === k ? ' u-' + lang() : ''}" x="${x}" y="${y + 9}" data-raw>${me === k ? { en: 'You', ja: '自分' }[lang()] || '你' : k + 1}</text>${t}</g>`; }).join('');
   let over = '', under = '';
   if (i === 0) { const o = 1.05, c = home.map(([d, L]) => P(d - .1, L)), go = (a, b, dx, dy) => line([c[a][0] + dx * o * M, c[a][1] + dy * o * M], [c[b][0] - dx * o * M, c[b][1] - dy * o * M], 'turn'); over = go(0, 1, -1, 0) + line([c[1][0] - 73, c[1][1] - 20], [c[2][0] - 73, c[2][1] + 40], 'turn') + go(2, 3, 1, 0) + line([c[3][0] + 73, c[3][1] + 40], [c[0][0] + 73, c[0][1] - 20], 'turn'); }
   // 球路都走字和人的旁邊：①對面打來 ②接給網前 ③舉到左邊
-  if (i === 1) over = via(P(-1.7, .2), P(2.6, .55), P(5.75, 1.7), 'ball') + via(P(5.95, 1.45), P(1.7, .35), P(1.05, -1), 'ball') + via(P(.55, -1.42), P(.1, .8), P(.6, 3), 'ball') + line(P(2.05, 2.75), P(1.15, 3.2), 'run') + step(1, P(5.55, 2.9)) + step(2, P(.9, -3)) + step(3, P(.6, 3.75));
+  if (i === 1) over = via(P(-1.7, .2), P(2.6, .55), P(5.75, 1.7), 'ball') + via(P(5.95, 1.45), P(1.5, .35), P(1, -1), 'ball') + via(P(.55, -1.42), P(.1, .8), P(.6, 3), 'ball') + line(P(2.05, 2.75), P(1.15, 3.2), 'run') + step(1, P(5.55, 2.9)) + step(2, P(.9, -3)) + step(3, P(.6, 3.75));
   if (i === 2) { const h = P(-1.15, 1.9); over = `<g class="op"><circle cx="${h[0]}" cy="${h[1]}" r="23"/></g><text class="sy l" x="${h[0] + 31}" y="${h[1] + 3}">對手</text>` + via(P(-.75, 2.55), P(1.2, 4.3), P(5.75, 3), 'hit') + via(P(-.75, 1.25), P(1.2, -.7), P(5.75, -1.7), 'hit');
     under = `<g class="wall"><rect x="${P(0, 3.2)[0]}" y="${P(.12, 0)[1]}" width="${2.6 * M}" height="10" rx="5"/></g><text class="sy" x="${P(0, 1.9)[0]}" y="${P(2.2, 0)[1]}">一起攔網</text>`; }
   const [n0, ny] = P(0, 4.5), y3 = P(3, 0)[1];
@@ -53,7 +54,7 @@ const CSS = `#four-guide{position:fixed;inset:0;z-index:2147482500;display:grid;
 #four-guide .fg-x{position:absolute;top:12px;right:12px;width:44px;height:44px;color:#FFF4DF;font-size:22px;line-height:44px}#four-guide button:focus-visible{outline:3px solid #FFF4DF;outline-offset:2px}
 #four-guide .far{fill:#22345E}#four-guide .near{fill:#C24E33}#four-guide .z{fill:rgba(255,184,28,.2)}#four-guide .z.b{fill:rgba(16,31,63,.28)}#four-guide .z.me{fill:rgba(255,184,28,.5)}
 #four-guide .m3{stroke:#FFF4DF;stroke-width:3;opacity:.75}#four-guide .net{stroke:#fff;stroke-width:8}#four-guide svg text{font-weight:900;fill:#FFF4DF}#four-guide .side{font-size:19px;opacity:.75}#four-guide .m3t{font-size:16px;text-anchor:end;opacity:.9}
-#four-guide .p circle{fill:#FFF4DF}#four-guide .p.b circle{fill:#8FD8CF}#four-guide .p.me circle{fill:#FFB81C;stroke:#101723;stroke-width:4}#four-guide .no{font-size:24px;text-anchor:middle;fill:#101723!important}#four-guide .no.u-en{font-size:19px}#four-guide .no.u-ja{font-size:19px}#four-guide .nm{font-size:21px;text-anchor:middle}#four-guide .sy{font-size:22px;text-anchor:middle;fill:#FFD977!important}#four-guide .sy.l{text-anchor:start}
+#four-guide .p circle{fill:#FFF4DF}#four-guide .p.b circle{fill:#8FD8CF}#four-guide .p.me circle{fill:#FFB81C;stroke:#101723;stroke-width:4}#four-guide .no{font-size:24px;text-anchor:middle;fill:#101723!important}html[lang=en] #four-guide .nm{font-size:19px}html[lang=en] #four-guide .sy{font-size:19px}#four-guide .no.u-en{font-size:19px}#four-guide .no.u-ja{font-size:19px}#four-guide .nm{font-size:21px;text-anchor:middle}#four-guide .sy{font-size:22px;text-anchor:middle;fill:#FFD977!important}#four-guide .sy.l{text-anchor:start}
 #four-guide .op circle{fill:#E5484D}#four-guide .op .no{font-size:19px;fill:#fff!important}#four-guide .wall rect{fill:#FFB81C}
 #four-guide path.turn,#four-guide path.ball,#four-guide path.run,#four-guide path.hit{fill:none;stroke-width:6;stroke-linecap:round}#four-guide path.turn{stroke:#fff}#four-guide path.ball{stroke:#FFD94A;stroke-dasharray:2 11}#four-guide path.run{stroke:#fff}#four-guide path.hit{stroke:#FF8A8D;stroke-dasharray:2 11}
 #four-guide path.mk{stroke:none}#four-guide .mk.turn,#four-guide .mk.run{fill:#fff}#four-guide .mk.ball{fill:#FFD94A}#four-guide .mk.hit{fill:#FF8A8D}
