@@ -19132,11 +19132,13 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
     if (n) { const h = Math.hypot(n.v.x, n.v.z), to = (av.g.position.x - n.m.position.x) * n.v.x + (av.g.position.z - n.m.position.z) * n.v.z; if (P === AVP.ready) b = n.m.position; else if (h > 2.5 && n.m.position.y > 0.4 && to > 0.7 * m * h) { b = n.m.position; lo = 0.84; } }
   }
   if (av._held && av._held.visible || av.fall || av.realSeat != null) lo = 0;   // 拿著球要發球的人照舊
-  X.look = b;
+  // 裝置已經慢到自動降畫質：離鏡頭 8 公尺外、離球又遠的人只蹲低，不擺真人動作、頭不追球（落地照舊）；進出差 1 公尺，不會閃來閃去
+  if (typeof gameLite === 'number' && gameLite >= 1) { const g = av.g.position, m = X.far ? 0 : 1, dc = Math.hypot(camera.position.x - g.x, camera.position.z - g.z), db = b ? Math.hypot(b.x - g.x, b.z - g.z) : 99; X.far = dc > 7 + m && db > 4 + m; } else X.far = false;
+  X.look = X.far ? null : b;
   lo *= (0.93 + 0.14 * X.r) * (1 - lifeEase((sp - 1) / 1.2));   // 跑起來就放開，照原本的跑步
   X.lo += (lo - X.lo) * Math.min(1, dt * (lo > X.lo ? 5 : 8));
   const idle = !air && !av.fall && (P === AVP.idle || P.rest);
-  X.w = P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
+  X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
   return idle && X.lo > 0.02 ? { ...avMix(AVP.idle, AVP.ready, X.lo), rest: true } : P;
 };
 // ---------------------------------------------------------------- 結算時全部的人圍圈一直擊掌（12-18）
