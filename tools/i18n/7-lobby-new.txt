@@ -22,6 +22,7 @@
 站位表 | Positions | 並び方
 4 對 4 站位表 | 4v4 positions | 4対4 並び方
 站哪裡 | Positions | 立ち位置
+對面 | Other side | 相手コート
 我們進攻 | Attack | 攻撃
 對面進攻 | Defense | 守備
 上一張 | Back | 戻る
