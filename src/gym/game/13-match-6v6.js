@@ -1843,7 +1843,7 @@ const TUT_COACH = {
       if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}
       const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
     }
-    const setZ = this.setZ = id === 'set' && index < 4 ? -1.2 * this.sg : 0;   // 舉球四步：跟比賽的舉球員站同一個位置（站正中間離 3 號位太近，舉不了高球），教練在後面傳過來
+    const setZ = this.setZ = id === 'set' && index < 4 ? -1.6 * this.sg : 0;   // 舉球：靠近比賽舉球員站的位置（12-28 1.2 → 1.6：離 3 號位 1.3 公尺太近，球還在往上就到了、照著拖也舉不過去），教練在後面傳過來
     this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' && index < 3 ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : setZ);
     this.updateZone(); if (id === 'atk' && index < 3) document.documentElement.classList.add('tc-spk');
     if (id === 'serve') {
