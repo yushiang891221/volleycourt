@@ -845,7 +845,7 @@ function tutAutoOpen() {   // 進練習模式：等「進入球館中…」載�
   else window.VBTutorial.go(tut);
 }
 function tutEv(name, data, ball) {
-  spkEvent(name, data, ball);   /* 助跑扣球教學：第一場也要聽 */
+  spkEvent(name, data, ball); settEvent(name, data, ball);   /* 助跑扣球、舉球教學：第一場也要聽 */
   const tutorial = window.VBTutorial;
   if (!tutorial?.active) return;
   if (!TUT_COACH.event(name, data, ball)) return;

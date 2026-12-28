@@ -2067,6 +2067,13 @@ function vbSetRun(L, vx, vz) {
   if (am > lim) { st.v[0] += (ax / am) * lim; st.v[1] += (az / am) * lim; } else st.v = [tx, tz];
   return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
 }
+// 12-28 手機新版：按「舉」先面向 4 號位，可是人還在自動跑過去——跑了三公尺，4 號位的方向差到 60 度以上，球就往別的地方飛五、六公尺（一接起來就按的人每次都這樣）
+//   → 自動跑的路上 4 號位的方向變多少，就跟著多轉多少；玩家自己拖的角度照舊留著。站定後、自己推搖桿、背舉、電腦、舊版都不變
+function vbSetRun4(o, add) {
+  const r = VB.srun; if (!r || !r.go || r.own || o.back || !vmSecond() || !(typeof pfCam === 'function' && pfCam())) { o.b4 = null; return; }
+  const p = vbManualSetHand(), s = vbManualSetSpots(false).find((k) => k.name === '4 號位'); if (!s || Math.hypot(s.x - p.x, s.z - p.z) < 0.5) return;
+  const y = Math.atan2(-(s.x - p.x), -(s.z - p.z)), d = o.b4 == null ? 0 : y - o.b4; o.b4 = y; if (d) add(Math.atan2(Math.sin(d), Math.cos(d)));
+}
 // 放開 Q／E＝推球：球還很遠（超過 1 秒）或沒有球＝只是收手；早太多（超過 0.3 秒）手就空推了；剛過去、手還碰得到就馬上碰；其他等球到最靠近手的那一刻碰
 function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
@@ -2121,6 +2128,7 @@ function vbManualSetMiss(back, note) {
 function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
   const b = s.b, shot = s.manual, R = vbSetReach(b);
+  if (s.wait && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
   if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || performance.now() - s.t0 > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (shot.tap && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
@@ -2344,7 +2352,8 @@ function vbSetTimeRing() {
 function vbSetStep() {
   vbSetLowStep();
   if (vbSetPhone()) { vbTightHop(); vbSetTimeRing(); }
-  const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
+  const sa = walk.setAim; if (sa && !sa.shot && typeof vbSetRun4 === 'function') vbSetRun4(sa, (d) => { sa.snap = (sa.snap || 0) + d; });
+  if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
   if (walk.setQ?.manual) { vbManualSetStep(); return; }

@@ -258,6 +258,23 @@ Esc 返回 | Esc to go back | Escで戻る
 太晚放開 | Let go too late | 離すのが遅い
 沒對準球 | Not lined up | ボールとずれた
 要按住 | Hold it | 長押しする
+隊友接到了，你去舉　{}{}{}{}跑到黃圈 | Your teammate got it, you set　{0}{1}{2}{3} to the yellow ring | 味方が拾った、トスは君　{0}{1}{2}{3} で黄色い輪へ
+球到手上　放開{} | Ball at your hands　Let go of {0} | 手に来た　{0} を離す
+再按一次{}　放開 | Press {0} again　Let go | もう一度 {0}　離す
+按住{} | Hold {0} | {0} 長押し
+你去舉　跑到黃圈 | You set　Run to the yellow ring | トスは君　黄色い輪へ
+看隊友那邊　按住{} | Look toward your teammate　Hold {0} | 味方の方を見て　{0} 長押し
+球到手上放開 | Let go when it reaches your hands | 手に来たら離す
+隊友接到了，你去舉　按住「舉球」 | Your teammate got it, you set　Hold Set | 味方が拾った、トスは君　「トス」長押し
+球到手上　放開 | Ball at your hands　Let go | 手に来た　離す
+再按一次「舉球」　放開 | Press Set again　Let go | もう一度「トス」　離す
+你去舉　按住「舉球」 | You set　Hold Set | トスは君　「トス」長押し
+隊友打不到 | Teammate couldn't reach it | 味方が打てない
+要按舉球 | Use Set | トスを使う
+太慢去 | Too slow to get there | 行くのが遅い
+沒放開 | Didn't let go | 離していない
+沒站到圈裡 | Not in the ring | 輪に入っていない
+太早放開 | Let go too early | 離すのが早い
 點「扣」起跳|空中再點＝吊球 | Tap Spike to jump|tap again to tip | 「スパイク」でジャンプ|空中でもう一度＝フェイント
 搖桿推向球|按「撲」 | Push toward the ball|tap Dive | ボールの方へ倒して|「フライング」
 右半邊上下拖＝遠近|落點圈移進藍圈 | Drag up/down for distance|Move the target into the blue circle | 右側を上下＝距離|落下点を青い円へ
