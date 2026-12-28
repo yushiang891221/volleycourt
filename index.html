@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>/* 本機調整手機按鍵用（tools/touch-tune.html、管理平台介面調整）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
   <script src="js/mobile-gate.js" data-fit="820" data-fit-h="360"></script>
-  <script src="js/lobby-pick.js?v=1228e"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
+  <script src="js/lobby-pick.js?v=1228f"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
   <script>VBLobbyPick.head()</script>
   <title>Play One｜遊戲大廳</title>
   <!-- 12-09 貼網址時的預覽（LINE、Discord、FB、IG 等）：圖要 1200×630、網址要完整 https -->
@@ -154,93 +154,75 @@
 </dialog>
 <dialog id="lobby-news" aria-labelledby="lobby-news-title">
   <h2 id="lobby-news-title">大廳公告</h2>
-  <h3 data-cover="assets/img/news/phone-1227.webp" data-tt="手機操作換新|12/27 更新">手機操作換新 12/27 更新</h3>
-  <p><b>為什麼有新版</b>：很多玩家跟我們說，手機打球時轉視角比較困難。所以新版的畫面會一直朝著網子，不用自己一直轉。</p>
-  <p><b>舊版也留著</b>：到「設定 → 遊戲」把「新版第三人稱」關掉，就會換回原本的操作。大家可以自己調成喜歡的方式。</p>
-  <p><b>「跳」為什麼不見了</b>：按「扣球」「攔網」本來就會跳，球太高時按「舉球」也會自己跳，單獨的「跳」很少用到，所以換成「撲救」。想自己跳，點一下「扣球」就可以。</p>
-  <p><b>舉球看得到隊友</b>：舉球時鏡頭不再拉那麼近。</p>
-  <p><b>快攻更好舉</b>：6 對 6 中間的隊友跳起來時，點一下「舉球」就會舉給他。按住會先面向 4 號位，放開就照你瞄的方向舉；要給 2 號位，再點「背舉」。</p>
-  <h3 data-cover="assets/img/news/paddy-snow-1225.webp" data-tt="稻田、雪地登場|12/25 更新">稻田、雪地登場 12/25 更新</h3>
-  <p><b>兩張新場地</b>：稻田踩在水裡打，雪地有極光和聖誕樹。自訂房間都能選，積分賽也會抽到雪地。</p>
-  <p><b>大型盃賽</b>：在大廳點「大型盃賽」，可以看賽程、報名，也可以進場觀賽。</p>
-  <p><b>造型間和商店</b>：臉、頭髮、衣服、配件在同一個畫面換。打球拿到的金幣可以買新配件和染髮。</p>
-  <p><b>每日任務</b>：每天三個小任務，做完就領金幣。</p>
-  <p><b>不登入也能玩</b>：把連結傳給朋友，點開就能打 2 對 2。</p>
-  <p><b>玩起來更順</b>：電腦和手機都更順，斷線再進來會回到自己的位置。</p>
-  <p class="news-more-t"><b>其他更新</b></p>
-  <ul class="news-more">
-    <li>練習新增排球小教室、一分鐘挑戰、跑動舉球</li>
-    <li>比賽中可以跟隊友語音</li>
-    <li>自訂房間打到一半也能進去觀戰</li>
-    <li>電腦版也能開接球輔助，在設定裡</li>
-    <li>電腦隊友不再跟你搶球，也會補你沒去的球</li>
-    <li>得分精華可以挑哪一球看、下載想要的那幾球</li>
-    <li>大廳可以換成日文或英文</li>
-  </ul>
-  <h3 data-cover="assets/img/news/block3-1218.webp" data-tt="計分板換新、三摳！|12/18 更新">計分板換新、三摳！12/18 更新</h3>
-  <p><b>積分賽改版</b>：一場最多加減 35 分，打得好加更多；先幫你找真人、分數接近的同場；打完可以幫隊友、對手點讚。</p>
-  <p><b>比賽更有感</b>：新計分板（左橘隊、右白隊、有局數燈）；攔網、接球、舉球會跳字，扣球顯示時速和打點；雙人、三人攔網出現蜂巢護盾和「雙摳！」「三摳！」。</p>
-  <p><b>存成績圖</b>：比賽打完可以存五張碰球瞬間的照片，手機直接分享。</p>
-  <p><b>2 對 2 打到 Deuce</b>：要贏 2 分才拿下一局，不會再 17:16 就結束。</p>
-  <p><b>新裝備</b>：新髮型、頭帶、袖套、護肘和十款球鞋。</p>
-  <p class="news-more-t"><b>其他更新</b></p>
-  <ul class="news-more">
-    <li>比賽中可以只跟隊友聊天</li>
-    <li>排行榜分成三個分頁</li>
-    <li>手機舉球可以直接點「背舉」，新增炫技鍵</li>
-    <li>隊友同時碰球只算一下</li>
-    <li>組隊時看得到隊友用什麼裝置</li>
-    <li>界內界外的旗子換新樣子</li>
-    <li>伺服器維修前會先暫停排位，讓打到一半的比賽打完</li>
-  </ul>
-  <h3 data-cover="assets/img/news/arena-1215.webp" data-tt="體育館登場！|12/15 更新">體育館登場！12/15 更新</h3>
-  <p><b>大型體育館</b>：室內比賽搬進全新的大場館，燈光打在球場上，四周坐滿觀眾。練習也換到木地板練球室。</p>
-  <p><b>扣球更有感</b>：助跑起跳會在空中拉弓，重扣有新的特效、鏡頭和重擊聲，室內和沙灘的擊球聲也不一樣。</p>
-  <p><b>左撇子來了</b>：到捏臉的「慣用手」就能換成左手扣球、發球。</p>
-  <p><b>落點看得更清楚</b>：攔網碰到的球、對面扣過來的球，地上都會出現落點圈。</p>
-  <p><b>真人對戰更順</b>：改善隊友和對手跑跳時卡住、瞬移的情況。</p>
-  <p class="news-more-t"><b>其他更新</b></p>
-  <ul class="news-more">
-    <li>擊掌會真的拍到對方的手，三個人以上圍成一圈</li>
-    <li>原地跳不拉弓，更適合跳舉</li>
-    <li>2 對 2 每球結束會自動回到位置</li>
-    <li>沙灘撲救會噴沙，身上也會沾到沙</li>
-    <li>修正精華播完隊友飄在空中、場上多出一顆球</li>
-    <li>修正 iPhone 轉橫時下方空一條</li>
-  </ul>
-  <h3 data-cover="assets/img/news/beach-1214.webp" data-tt="沙灘開打！|12 月更新">沙灘開打！12 月更新</h3>
-  <div class="news-hot"><i aria-hidden="true"></i><div>
-    <p><b>手機：「接」變成最大顆</b></p>
-    <p>接球換到右下角最大的位置，更好按。扣在中間、舉在上面、攔在最左邊；自己發球時，最大顆還是「發」。</p>
-    <p><small>自己調過按鍵位置的人不會變，想換新的：設定 → 控制 → 重設。</small></p>
-  </div></div>
-  <p><b>夕陽沙灘</b>：全新場地，打赤腳上場，把球釘進沙灘中！自訂房間可以自己選，積分賽隨機抽。</p>
-  <p><b>積分賽更公平</b>：優先配到分數相近的對手，人不夠時由實力相近的電腦補上。每場加減分會看對手強度和你的表現。</p>
-  <p><b>斷線接回來</b>：斷線時電腦用你的角色先代打，回來直接接手。</p>
-  <p><b>評分更準</b>：隊友失誤不再算到你頭上，每個動作加減幾分都看得到。結算時點名字，還能看每個人的五項分數。</p>
-  <p><b>大廳換新</b>：新的開始畫面，大廳可以換姿勢、換背景場地。</p>
-  <p class="news-more-t"><b>其他更新</b></p>
-  <ul class="news-more">
-    <li>1 打 1 可以自己連碰 3 下</li>
-    <li>撲救、攔網、接球動作更順，攔網範圍變大</li>
-    <li>體力恢復變快</li>
-    <li>球隊頁重做，可以看所有隊伍</li>
-    <li>道具鍵可以自己換</li>
-    <li>改善開局卡頓、看別人扣球瞬移、發球沒球</li>
-    <li>頭髮會甩動，球衣更自然</li>
-  </ul>
-  <h3 data-cover="assets/img/news/fun-modes.webp">娛樂模式上線</h3>
-  <p>開房間時，房主可以選擇娛樂模式，跟朋友打一場不一樣的排球！</p>
-  <p><b>關燈</b>：球場全暗，只剩發光的球和地板燈光。</p>
-  <p><b>黑布</b>：網子蓋上黑布，看不到對面，只能用第一人稱。</p>
-  <p><b>道具</b>：香蕉、水球、平底鍋、護盾，邊打球邊整對手。</p>
-  <h3>網址更新</h3>
-  <p>遊戲正式網址已更新為 <a href="https://playone.fyi">PLAYONE.FYI</a>。請更新書籤，之後都從新網址進入遊戲。</p>
-  <h3>維護公告</h3>
-  <p>近期遊玩人數增加，為提升服務穩定度與遊戲體驗，遊戲將於今天（12/3）19:00 起暫停服務並進行部分功能維護與伺服器效能提升。維護期間將無法登入或遊玩，恢復時間另行公告。造成大家不便，真的很抱歉。</p>
-  <h3>作者想跟大家說的話</h3>
-  <p>感謝大家進來遊玩這個遊戲!有任何建議或是發現的蟲子都非常期望大家能給予回饋</p>
-  <p>目前遊玩伺服器是屬於測試性質的還未上架到功能健全的伺服器，期望大家給予更多支持以向前邁進！</p>
+  <!-- 12-28 使用者「公告是不是可以做得更好閱讀」：一則＝一個 section。最新的放最上面；data-lead 一句話講重點；一件事一個 p（小標 b＋內文，內文 30 字內），最多 5 個；其他放 ul（收在「看更多」）。
+       data-id 是記「看過沒」用的，改標題時不要動；data-go 是按鈕去哪裡（js/lobby-news.js 的 GO），沒有就不要寫 -->
+  <section data-id="4 對 4、定級賽 12/28 更新" data-tt="4 對 4 開打" data-when="12/28 更新" data-cover="assets/img/news/four-1228.webp" data-lead="新的一般模式，定級賽也只要打 5 場。" data-go="four" data-gt="去打 4 對 4">
+    <p data-i="ball"><b>按一下就配對</b>15 分一局。沒人的時候，由電腦補上。</p>
+    <p data-i="coin"><b>輸贏不影響積分</b>一般模式不加減積分，經驗和金幣照樣拿。</p>
+    <p data-i="net"><b>不會站也沒關係</b>第一次玩會先看站位表，看懂再上場。</p>
+    <p data-i="task"><b>定級賽改成 5 場</b>贏一場加 100 分，輸一場扣 40 分。</p>
+    <p data-i="fr"><b>定級賽的對手</b>只會遇到比較弱的對手。</p>
+  </section>
+  <section data-id="手機操作換新 12/27 更新" data-tt="手機操作換新" data-when="12/27 更新" data-cover="assets/img/news/phone-1227.webp" data-lead="畫面會一直朝著網子，不用自己轉視角。" data-go="set" data-gt="去設定">
+    <p data-i="eye"><b>為什麼有新版</b>很多玩家說，手機打球時轉視角比較困難。</p>
+    <p data-i="ref"><b>舊版也留著</b>到「設定 → 遊戲」關掉「新版第三人稱」就換回來。</p>
+    <p data-i="jump"><b>「跳」換成「撲救」</b>扣球、攔網本來就會跳。想自己跳，點一下「扣球」。</p>
+    <p data-i="me"><b>舉球看得到隊友</b>舉球時，鏡頭不再拉那麼近。</p>
+    <p data-i="bolt"><b>快攻更好舉</b>6 對 6 中間的隊友跳起來時，點一下「舉球」就給他。</p>
+    <ul><li>球太高時按「舉球」，會自己跳起來舉</li><li>按住「舉球」會先面向 4 號位，放開就照你瞄的方向舉</li><li>要舉給 2 號位，再點「背舉」</li></ul>
+  </section>
+  <section data-id="稻田、雪地登場 12/25 更新" data-tt="稻田、雪地登場" data-when="12/25 更新" data-cover="assets/img/news/paddy-snow-1225.webp" data-lead="兩張新場地，還有大型盃賽和造型間。" data-go="look" data-gt="去造型間">
+    <p data-i="net"><b>兩張新場地</b>稻田踩在水裡打，雪地有極光和聖誕樹。</p>
+    <p data-i="crown"><b>大型盃賽</b>在大廳看賽程、報名，也可以進場觀賽。</p>
+    <p data-i="shop"><b>造型間和商店</b>用打球拿到的金幣，買新配件和染髮。</p>
+    <p data-i="task"><b>每日任務</b>每天三個小任務，做完就領金幣。</p>
+    <p data-i="fr"><b>不登入也能玩</b>把連結傳給朋友，點開就能打 2 對 2。</p>
+    <ul><li>新場地自訂房間都能選，積分賽也會抽到雪地</li><li>臉、頭髮、衣服、配件在同一個畫面換</li><li>電腦和手機都更順，斷線再進來會回到自己的位置</li><li>練習新增排球小教室、一分鐘挑戰、跑動舉球</li><li>比賽中可以跟隊友語音</li><li>自訂房間打到一半也能進去觀戰</li><li>電腦版也能開接球輔助，在設定裡</li><li>電腦隊友不再跟你搶球，也會補你沒去的球</li><li>得分精華可以挑哪一球看、下載想要的那幾球</li><li>大廳可以換成日文或英文</li></ul>
+  </section>
+  <section data-id="計分板換新、三摳！12/18 更新" data-tt="計分板換新、三摳！" data-when="12/18 更新" data-cover="assets/img/news/block3-1218.webp" data-lead="新計分板，攔網、接球、舉球都會跳字。" data-go="rank" data-gt="去打積分賽">
+    <p data-i="shield"><b>雙摳！三摳！</b>雙人、三人攔網會出現蜂巢護盾和大字。</p>
+    <p data-i="task"><b>新計分板</b>左橘隊、右白隊，還有局數燈。</p>
+    <p data-i="ball"><b>積分賽改版</b>一場最多加減 35 分，打得好加更多。</p>
+    <p data-i="cam"><b>存成績圖</b>打完可以存五張碰球瞬間，手機直接分享。</p>
+    <p data-i="shop"><b>新裝備</b>新髮型、頭帶、袖套、護肘和十款球鞋。</p>
+    <ul><li>積分賽先幫你找真人、分數接近的同場</li><li>打完可以幫隊友、對手點讚</li><li>扣球會顯示時速和打點</li><li>2 對 2 打到 Deuce，要贏 2 分才拿下一局</li><li>比賽中可以只跟隊友聊天</li><li>排行榜分成三個分頁</li><li>手機舉球可以直接點「背舉」，新增炫技鍵</li><li>隊友同時碰球只算一下</li><li>組隊時看得到隊友用什麼裝置</li><li>界內界外的旗子換新樣子</li><li>伺服器維修前會先暫停排位，讓打到一半的比賽打完</li></ul>
+  </section>
+  <section data-id="體育館登場！12/15 更新" data-tt="體育館登場！" data-when="12/15 更新" data-cover="assets/img/news/arena-1215.webp" data-lead="室內比賽搬進全新的大場館。" data-go="look" data-gt="去造型間">
+    <p data-i="net"><b>大型體育館</b>燈光打在球場上，四周坐滿觀眾。</p>
+    <p data-i="bolt"><b>扣球更有感</b>空中會拉弓，重扣有新的特效、鏡頭和重擊聲。</p>
+    <p data-i="hand"><b>左撇子來了</b>捏臉的「慣用手」可以換成左手扣球、發球。</p>
+    <p data-i="eye"><b>落點看得更清楚</b>攔網碰到的、對面扣過來的球，地上都有落點圈。</p>
+    <p data-i="fr"><b>真人對戰更順</b>改善隊友和對手跑跳時卡住、瞬移的情況。</p>
+    <ul><li>練習也換到木地板練球室</li><li>室內和沙灘的擊球聲不一樣</li><li>擊掌會真的拍到對方的手，三個人以上圍成一圈</li><li>原地跳不拉弓，更適合跳舉</li><li>2 對 2 每球結束會自動回到位置</li><li>沙灘撲救會噴沙，身上也會沾到沙</li><li>修正精華播完隊友飄在空中、場上多出一顆球</li><li>修正 iPhone 轉橫時下方空一條</li></ul>
+  </section>
+  <section data-id="沙灘開打！12 月更新" data-tt="沙灘開打！" data-when="12 月更新" data-cover="assets/img/news/beach-1214.webp" data-lead="全新場地，打赤腳上場，把球釘進沙灘中！" data-go="room" data-gt="去開房間">
+    <p data-i="sun"><b>夕陽沙灘</b>自訂房間可以自己選，積分賽隨機抽。</p>
+    <p data-i="hand"><b>手機「接」變最大顆</b>接球換到右下角最大的位置，更好按。</p>
+    <p data-i="ball"><b>積分賽更公平</b>優先配到分數相近的對手，人不夠由電腦補上。</p>
+    <p data-i="ref"><b>斷線接回來</b>電腦先用你的角色代打，回來直接接手。</p>
+    <p data-i="like"><b>評分更準</b>隊友失誤不再算到你頭上。</p>
+    <ul><li>手機按鍵：扣在中間、舉在上面、攔在最左邊；自己發球時，最大顆還是「發」</li><li>自己調過按鍵位置的人不會變，想換新的：設定 → 控制 → 重設</li><li>每場加減分會看對手強度和你的表現</li><li>每個動作加減幾分都看得到，結算時點名字還能看五項分數</li><li>新的開始畫面，大廳可以換姿勢、換背景場地</li><li>1 打 1 可以自己連碰 3 下</li><li>撲救、攔網、接球動作更順，攔網範圍變大</li><li>體力恢復變快</li><li>球隊頁重做，可以看所有隊伍</li><li>道具鍵可以自己換</li><li>改善開局卡頓、看別人扣球瞬移、發球沒球</li><li>頭髮會甩動，球衣更自然</li></ul>
+  </section>
+  <section data-id="娛樂模式上線" data-tt="娛樂模式上線" data-when="" data-cover="assets/img/news/fun-modes.webp" data-lead="開房間時可以選，跟朋友打一場不一樣的排球！" data-go="room" data-gt="去開房間">
+    <p data-i="eye"><b>關燈</b>球場全暗，只剩發光的球和地板燈光。</p>
+    <p data-i="lock"><b>黑布</b>網子蓋上黑布，看不到對面，只能用第一人稱。</p>
+    <p data-i="bolt"><b>道具</b>香蕉、水球、平底鍋、護盾，邊打球邊整對手。</p>
+  </section>
+  <section data-id="新手七天禮物" data-tt="新手七天禮物" data-when="" data-cover="sun" data-lead="送給每一位來打球的你，謝謝大家遊玩 Play One！" data-go="task" data-gt="去領禮物">
+    <p data-i="coin"><b>沒有期限</b>之後加入的人也拿得到。</p>
+    <p data-i="like"><b>謝謝大家</b>謝謝你願意給這個排球遊戲一個機會，希望你玩得開心！</p>
+  </section>
+  <section data-id="網址更新" data-tt="網址更新" data-when="" data-cover="teal" data-lead="遊戲正式網址換成 PLAYONE.FYI。">
+    <p data-i="ref"><b>更新書籤</b>之後都從 <a href="https://playone.fyi">PLAYONE.FYI</a> 進入遊戲。</p>
+  </section>
+  <section data-id="維護公告" data-tt="維護公告" data-when="12/3" data-cover="navy" data-lead="12/3 晚上 7 點起暫停服務，做維護和伺服器升級。">
+    <p data-i="set"><b>為什麼要維護</b>玩的人變多了，要讓伺服器更穩、更順。</p>
+    <p data-i="info"><b>不能玩的時候</b>維護時不能登入和遊玩。造成大家不便，真的很抱歉。</p>
+  </section>
+  <section data-id="作者想跟大家說的話" data-tt="作者想跟大家說的話" data-when="" data-cover="clay" data-lead="感謝大家進來遊玩這個遊戲！" data-go="pen" data-gt="去寫建議">
+    <p data-i="pen"><b>歡迎回饋</b>有任何建議，或是發現蟲子，都非常期望你告訴我。</p>
+    <p data-i="like"><b>還在往前走</b>現在的伺服器還是測試性質，期望大家多多支持！</p>
+  </section>
   <form method="dialog" class="buttons"><button class="orange" autofocus>知道了，進入大廳</button></form>
 </dialog>
 </body>
