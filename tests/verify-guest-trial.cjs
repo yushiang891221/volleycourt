@@ -128,6 +128,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await sl(1500); await shot('3-開賽');
     assert.equal(await ev(`localStorage.getItem('vb.trial.done')`), null, '還沒打完不能算用掉'); }
     // 12-28 使用者「為什麼落點跟打的人位置不一樣」：對面每次扣，地上的黃圈（VB.setSpot）離球多遠
+    if (TEACH) await ev(`(() => { window.__sb = () => { dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' })); const e = document.getElementById('tab-board'), t = e.querySelector('.tb-to').textContent, n = [...e.querySelectorAll('.tb-v')].map((b) => +b.textContent); dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' })); return { t, n, sc: __gym.vm.sc.join(':'), no: !!__gym.vm.noScore }; }; let was = false; setInterval(() => { const no = !!__gym.vm.noScore; if (was && !no && !window.__cnt) window.__cnt = __sb(); was = no; }, 30); })()`);   // 記分板現在寫什麼；開始計分那一刻記一次（之後的球就會算分了）
     if (TEACH) await ev(`(() => { window.__off = []; const V = __gym.vm, wrap = () => { const f = V.steer; if (!f || f.wrap) return; V.steer = (b, id, kind) => { const s = __gym.VB.setSpot; if ((kind === 'spike' || kind === 'tip') && /^ai[12]$/.test(id) && s && s.b === b /* 不看過期時間：那是真的時間，沒有顯示卡的機器遊戲慢好幾倍，還沒扣就過期了 */) __off.push(+Math.hypot(s.x - b.m.position.x, s.z - b.m.position.z).toFixed(2)); return f(b, id, kind); }; V.steer.wrap = 1; }; wrap(); setInterval(wrap, 50); })()`);
     const rings = async (min) => { const o = await ev(`window.__off`); console.log('對面扣球時黃圈離球（公尺）：' + o.join('、')); assert(o.length >= min && o.every((d) => d < 0.8), '對面的黃圈要在扣球的人那裡：' + o); };
     // ---- 邊打邊教（12-23 使用者）：走位 → 接、舉、扣各暫停一次 → 都會了就不再停
@@ -275,9 +276,9 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const learnt = ['open', 'start', ...(HAS('move') ? ['move'] : []), ...(S?.order || []).filter(HAS), 'taught']; if (TEACH) await walked(learnt, '教完');   // order＝真的學會的順序（扣球要自己做到一次才算，可能排在舉球後面）
     if (TEACH && !AGAIN && !process.env.FULL && TEACH !== 'learn') { await again(); await walked([...learnt, 'skip'], '再進來：打開、可以動不重複算'); }
     if (TEACH && !ONE) {   // 12-28 使用者「前面分數沒記這樣 分數跟記分板不合理」：教的時候比分、個人數據都不記，教完下一次發球一起從 0 開始
-      const sb = () => ev(`(() => { dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' })); const e = document.getElementById('tab-board'), t = e.querySelector('.tb-to').textContent, n = [...e.querySelectorAll('.tb-v')].map((b) => +b.textContent); dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' })); return { t, n, sc: __gym.vm.sc.join(':'), no: !!__gym.vm.noScore }; })()`), b = await sb();
+      const sb = () => ev(`__sb()`), b = await sb();
       if (b.no) assert.deepEqual([b.t, b.sc, b.n.every((v) => !v)], ['教學中，不計分', '0:0', true], '教的時候都是 0：' + JSON.stringify(b));
-      await until('下一次發球開始計分', `!__gym.vm.noScore`, 90000); const c = await sb(); assert.deepEqual([c.t, c.sc, c.n.every((v) => !v)], ['先到 3 分', '0:0', true], '開始計分時都從 0 開始：' + JSON.stringify(c)); await sl(300); await shot('教-開始計分');
+      const c = await until('下一次發球開始計分', `window.__cnt`, 90000); assert.deepEqual([c.t, c.sc, c.n.every((v) => !v)], ['先到 3 分', '0:0', true], '開始計分時都從 0 開始：' + JSON.stringify(c)); await sl(300); await shot('教-開始計分');
     }
     if (TEACH === 'only' || TEACH === 'learn') { assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], '教學有網頁錯誤'); console.log('PASS 體驗場邊打邊教'); return; }
     // 直接跳到最後一分（FULL=1：真的從 0：0 打到完，玩家站著不動，約 2～5 分鐘）
