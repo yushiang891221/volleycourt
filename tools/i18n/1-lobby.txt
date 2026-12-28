@@ -160,6 +160,15 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 好友 | Friends | フレンド
 天梯排行榜 | Leaderboard | ランキング
 關於遊戲 | About | ゲーム紹介
+創作想法 | The idea | 制作の思い
+宣傳影片 | Videos | ムービー
+更新紀錄 | Updates | 更新履歴
+PlayOne 差你一個 | PlayOne: All We Need Is You | PlayOne あと一人
+PlayOne 宣傳片 | PlayOne trailer | PlayOne トレーラー
+PlayOne 新模式 | PlayOne new modes | PlayOne 新モード
+排球要六個人，我們總是差一個。最後那個位置，留給你。 | Volleyball takes six. We were always one short. The last spot is yours. | バレーは六人。いつも一人足りない。最後の場所は、きみのために。
+第一部宣傳片。用自己的眼睛，看一球怎麼接、舉、扣、攔。 | Our first trailer. See a pass, set, spike and block through your own eyes. | 最初のトレーラー。レシーブ、トス、スパイク、ブロックを自分の目線で。
+約不到人，就自己走進球館。關燈、黑布、道具，三種新玩法。 | No one free to play? Walk into the gym anyway. Lights out, blackout net and items: three new modes. | 誰も来られないなら、一人で体育館へ。消灯、暗幕、アイテムの三つの新モード。
 準備上場 | Get ready | 準備しよう
 先取一個暱稱，讓球友認識你。 | Choose a nickname so other players know you. | みんなに覚えてもらうニックネームを決めよう。
 你的暱稱 | Your nickname | ニックネーム
