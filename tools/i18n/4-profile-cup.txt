@@ -727,6 +727,9 @@ Lv{n} 以下 | Up to Lv{0} | Lv{0}以下
 距離下一場 | Next match in | 次の試合まで
 等主辦繼續 | Waiting for the host | 主催の再開待ち
 快開打了 | Starting soon | もうすぐ開始
+盃賽報名 | Cup entry | 大会参加
+幫你報名了 | entered you | があなたを登録しました
+{} 開打，沒報到會扣信譽分數 | Starts {0}. Miss check-in and you lose trust | {0} 開始。チェックインしないと信用が下がります
 賽程暫停中，先按繼續 | Paused. Press Resume first | 停止中です。先に再開を押してください
 要填比賽名稱 | Enter a cup name | 大会名を入力してください
 要再找兩位一起主辦 | You need two co-hosts | 共同主催があと2人必要です

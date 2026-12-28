@@ -317,6 +317,23 @@ export function createCups(deps) {
     }
     return e ? e.team : null;
   }
+  // 12-28 使用者「要」（隊長幫隊員報名盃賽，隊員要收到通知）：隊長報名、換人、退出後網頁送來盃賽編號 → 重讀名單，跟上次比，只叫有變的人重讀清單（js/cup.js signedCheck）
+  //   不看是誰送的：名單沒變就不會有人收到。同一場 3 秒內只讀一次（後面的合併），報名中的球隊賽才做；重開後第一次沒得比，就跟現在名單上的人都說
+  const teamAt = new Map(), teamSoon = new Map(), roll = new Map(); let newAt = 0;
+  function teamNews(id) {
+    if (!Number.isInteger(id) || id <= 0) return Promise.resolve(0);
+    if (teamSoon.has(id)) return teamSoon.get(id);
+    const p = (async () => {
+      const wait = (teamAt.get(id) || 0) + 3000 - now(); if (wait > 0) await (deps.sleep || (ms => new Promise(r => setTimeout(r, ms))))(wait);
+      teamSoon.delete(id); teamAt.set(id, now());
+      if (!list.some(x => x.id === id) && now() - newAt > 15e3) { newAt = now(); await tick(true); }   // 剛辦的盃賽：清單最久 5 分鐘才讀一次，先讀
+      const c = list.find(x => x.id === id); if (!c || c.mode !== 'team' || c.status !== 'open') { roll.delete(id); return 0; }
+      const cur = new Set(users(await entries(c, true))), old = roll.get(id) || new Set(); roll.set(id, cur);
+      const diff = [...cur].filter(u => !old.has(u)).concat([...old].filter(u => !cur.has(u)));
+      pushAll(diff, { k: 'cup', e: 'team', cup: info(c) }); return diff.length;
+    })().finally(() => { if (teamSoon.get(id) === p) teamSoon.delete(id); });
+    teamSoon.set(id, p); return p;
+  }
   // 12-24 主辦在大廳按的（server.mjs 已經用 cup_can_run 查過是主辦或測試員）。x：{ r, i } 哪一場、w 判誰贏、t 哪一隊、min／until 暫停到什麼時候、why
   //   回 { ok:1 } 或 { err:'…' }；伺服器是唯一會改賽程表的，所以都在這裡做，不走資料庫
   async function run(id, op, x = {}) {
@@ -391,5 +408,5 @@ export function createCups(deps) {
     else { if (r < R - 1) { const n = br.rounds[r + 1][i >> 1]; n[i & 1 ? 'b' : 'a'] = -1; delete n.go; } if (r === R - 2 && br.third) { const h = br.third; blank(h); } }
     return true;
   }
-  return { tick, finish, teamOf, run, get list() { return list; }, bracketOf: id => brk.get(id) };
+  return { tick, finish, teamOf, teamNews, run, get list() { return list; }, bracketOf: id => brk.get(id) };
 }

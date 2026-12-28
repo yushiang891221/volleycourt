@@ -246,7 +246,7 @@ function connectLobby(){if(client||guest())return;startPresence();client=VBLobby
   if(m.host)q.set('host','1');VBLobby.carry(q);{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;}
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
- if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;window.VBPartyBridge.cr=!!m.cr;lfgButton(!!m.lfg);}
+ if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;window.VBPartyBridge.cr=!!m.cr;window.VBPartyBridge.ct=!!m.ct;lfgButton(!!m.lfg);}
  if(m.k==='cr'){dispatchEvent(new CustomEvent('vb-cr',{detail:m}));return;}   // 12-25 盃賽隊伍空間（js/cup-room-net.js 收）
  if(m.k==='cup')dispatchEvent(new CustomEvent('vb-cup',{detail:m}));   // 12-17 盃賽提醒（報到開放、分隊好了；js/cup.js 收）
  if(m.k==='dm-new')dispatchEvent(new CustomEvent('vb-dm',{detail:m}));   // 12-16 好友傳私訊來了（台北通知，js/friends.js 收）
