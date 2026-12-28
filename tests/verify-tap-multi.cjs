@@ -59,7 +59,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const ok = (t) => console.log('過：' + t), PWA = MOBILE ? '&pwa=skip' : '';
     const quiet = (what) => { assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], what + '：不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], what + '：網頁錯誤'); };
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' }); await send('Emulation.setLocaleOverride', { locale: 'zh-TW' });
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (!localStorage.getItem('vb.trial.done')) { localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.lang', 'zh'); } } catch (e) {}` });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.addEventListener('pointerdown', (e) => { if (window.__late) e.stopImmediatePropagation(); }, true); try { if (!localStorage.getItem('vb.trial.done')) { localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.lang', 'zh'); } } catch (e) {}` });
     if (MOBILE) { await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
 
 
@@ -91,7 +91,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const fake = (late) => ev(`(async () => { const b = document.getElementById('tmenu'), r = b.getBoundingClientRect(), x = r.left + 10, y = r.top + 10, t = new Touch({ identifier: 77, target: b, clientX: x, clientY: y }); N = {};
       b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] })); await new Promise((r) => setTimeout(r, 60)); b.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t] })); await new Promise((r) => setTimeout(r, ${late})); return N; })()`);   // 只有觸控、沒有 click
     const M = await at('#tmenu'); assert.deepEqual(await fake(500), { tmenu: 1 }, '沒送 click 要補一下');
-    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: M[0], y: M[1], button: 'left', clickCount: 1 });
+    await ev('window.__late = 1; void 0'); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: M[0], y: M[1], button: 'left', clickCount: 1 }); await ev('window.__late = 0; void 0');
     await sl(200); assert.deepEqual(await ev('N'), { tmenu: 1 }, '補過以後遲到的 click 要吞掉'); assert.equal(await more(), true); assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, '下一下照常'); assert.equal(await more(), false);
     ok('瀏覽器沒送 click：自己補一下，遲到的不會變成按兩下');
 

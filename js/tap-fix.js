@@ -4,13 +4,14 @@
 //   後來才到的那個點擊吞掉，不會變成按兩下。滑動、捲動、長按不算點
 (() => {
   if (!matchMedia('(pointer: coarse)').matches) return;
-  const SEL = 'button, a[href], [role=button], [role=tab]', D = new Map(), O = { capture: true, passive: true }; let real = -1e9, made = -1e9, scrolled = -1e9, noted = false;
+  const SEL = 'button, a[href], [role=button], [role=tab]', D = new Map(), O = { capture: true, passive: true }; let real = -1e9, made = -1e9, mx = 0, my = 0, scrolled = -1e9, noted = false;
   const name = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className || '').trim().split(/\s+/).slice(0, 2).join('.')).slice(0, 60);
   addEventListener('click', (e) => {
     if (!e.isTrusted) return;
-    if (performance.now() - made < 6000) { made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了；中間有再按新的一下就不會走到這裡（touchstart 清掉）
+    if (performance.now() - made < 6000 && Math.hypot(e.clientX - mx, e.clientY - my) < 30) { made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了；中間有再按新的一下就不會走到這裡（touchstart 清掉；改用滑鼠、鍵盤按的也清掉，不會誤吞）
     real = performance.now();
   }, true);
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') made = -1e9; }, O); addEventListener('keydown', () => { made = -1e9; }, O);
   addEventListener('scroll', () => { scrolled = performance.now(); }, O);
   addEventListener('touchstart', (e) => {
     made = -1e9; const on = new Set([...e.touches].map((q) => q.identifier)); for (const k of D.keys()) if (!on.has(k)) D.delete(k);
@@ -25,7 +26,7 @@
       const b = d.b; setTimeout(() => {
         if (real >= now - 5 || scrolled >= d.t || e.defaultPrevented || d.e.defaultPrevented || !b.isConnected || b.disabled || !b.contains(document.elementFromPoint(c.clientX, c.clientY))) return;
         if (!noted) { noted = true; window.errReport?.note('game', '大廳點了沒反應，已補上', { key: name(b), multi: e.touches.length }); }
-        made = performance.now(); b.click();
+        made = performance.now(); mx = c.clientX; my = c.clientY; b.click();
       }, 120);
     }
   }, O);

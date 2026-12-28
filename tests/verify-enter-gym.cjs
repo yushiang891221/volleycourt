@@ -76,14 +76,19 @@ let base = '';
     await b.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
     await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', 'zh'); sessionStorage.setItem('vb.pwa.skip', '1')`);
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "window.addEventListener('pointerdown', (e) => { if (window.__late) e.stopImmediatePropagation(); }, true);" });   // 晚到的點擊沒有「按下」：用滑鼠模擬時把按下擋掉
     await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start') && !!window.VBGo`); await sl(500);
     await b.tap(await b.at('#start')); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me')`); await sl(900);
     // ① 假的手指（程式做的，瀏覽器不會送點擊）
     await b.ev(`(() => { const t = document.createElement('button'); t.id = 'tt'; t.style.cssText = 'position:fixed;left:300px;top:150px;width:90px;height:50px;z-index:2147483000'; document.body.append(t); window.N = 0; t.addEventListener('click', () => N++);
       window.finger = async (o = {}) => { const { hold = 60, dx = 0, late = 0, stop = false } = o; N = 0; const mk = (x) => new Touch({ identifier: 9, target: t, clientX: x, clientY: 175 }); if (stop) t.addEventListener('touchend', (e) => e.preventDefault(), { once: true });
         t.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [mk(345)], changedTouches: [mk(345)] })); await new Promise((r) => setTimeout(r, hold)); t.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [mk(345 + dx)] })); await new Promise((r) => setTimeout(r, 300)); return N; }; })()`);
-    assert.equal(await b.ev('finger()'), 1, '沒收到點擊要補一下'); await b.click([345, 175]); await sl(100); assert.equal(await b.ev('N'), 1, '補過以後晚到的點擊要吞掉');
+    assert.equal(await b.ev('finger()'), 1, '沒收到點擊要補一下'); await b.ev('window.__late = 1'); await b.click([345, 175]); await sl(100); assert.equal(await b.ev('N'), 1, '補過以後晚到的點擊要吞掉'); await b.ev('window.__late = 0');
     await b.click([345, 175]); await sl(100); assert.equal(await b.ev('N'), 2, '之後的點擊照常');
+    // 12-28 補過以後馬上改用滑鼠、外接鍵盤，或點擊落在別的地方：都是新的一下，不能吞
+    await b.ev('finger()'); await b.click([345, 175]); await sl(100); assert.equal(await b.ev('N'), 2, '改用滑鼠按的不能吞');
+    await b.ev('finger()'); await b.ev(`document.getElementById('tt').focus()`); for (const type of ['keyDown', 'keyUp']) await b.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined }); await sl(100); assert.equal(await b.ev('N'), 2, '改用鍵盤按的不能吞');
+    await b.ev('finger()'); await b.ev('window.__late = 1'); await b.click([305, 175]); await sl(100); assert.equal(await b.ev('N'), 2, '別的位置的點擊不能吞'); await b.ev('window.__late = 0');
     assert.equal(await b.ev('finger({ dx: 40 })'), 0, '滑開不算點'); assert.equal(await b.ev('finger({ hold: 700 })'), 0, '長按不算點'); assert.equal(await b.ev('finger({ stop: true })'), 0, '那顆鍵自己擋掉的不補');
     await b.ev('N = 0'); await b.tap([345, 175]); await sl(400); assert.equal(await b.ev('N'), 1, '正常點一下只算一次'); await b.ev(`document.getElementById('tt').remove()`);
     console.log('過：大廳點了沒收到會補、只算一次');
