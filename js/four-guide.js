@@ -10,7 +10,7 @@ function markSeen() { mem = true; try { localStorage.setItem(SEEN, '1'); } catch
 
 const PAGES = [
   { t: '站哪裡', say: ['發球、接球', '接球', '扣球、攔網', '舉球、攔網'], lines: ['前排兩人、後排兩人，一人一格', '拿回發球權，全隊照箭頭換一格', '換到後排右的人發球'] },
-  { t: '我們進攻', say: ['接球', '接球', '助跑扣球', '到網前舉球'], lines: ['球落在誰那格，誰接', '前排右舉球；他接了，就換前排左舉', '後排也能扣，要在三米線後面起跳'] },
+  { t: '我們進攻', say: ['接球', '接球', '助跑扣球', '網前舉球'], lines: ['球落在誰那格，誰接', '前排右舉球；他接了，就換前排左舉', '後排也能扣，要在三米線後面起跳'] },
   { t: '對面進攻', say: ['守右半邊', '守左半邊', '攔網', '攔網'], lines: ['前排兩個到網前，跟著對面扣球的人攔', '後排兩個一人守一半，不能攔網', '對面吊球，離球近的後排往前補'] },
 ];
 const C = () => globalThis.CourtFormations, P = (d, L) => [(4.5 - L) * M, (d + OPP) * M];   // 網子在上面、面向網子的左邊就在左邊
@@ -22,15 +22,15 @@ const step = (n, [x, y]) => `<g class="st"><circle cx="${x}" cy="${y}" r="14"/><
 function art(i) {
   const Z = C().get(4), home = Z.map((_, k) => C().home(4, k)), pg = PAGES[i];
   // 每一張大家站的地方：1 站位；2 舉球的到網前、沒舉的退開；3 前排到網前，靠對面扣球的那邊
-  const at = i === 0 ? home.map(([d, L]) => [d, L]) : i === 1 ? [[6.3, home[0][1]], [6.3, home[1][1]], [2.8, 2.6], [1.35, -1.7]] : [home[0], home[1], [.95, 2.5], [.95, 1.3]];
+  const at = i === 0 ? home.map(([d, L]) => [d, L]) : i === 1 ? [[6.3, home[0][1]], [6.3, home[1][1]], [2.8, 2.6], [1.35, -1.95]] : [home[0], home[1], [.95, 2.5], [.95, 1.3]];
   const zone = Z.map((z, k) => { const [x0, y0] = P(z.d0, z.l1), [x1, y1] = P(z.d1, z.l0); return `<rect data-k="${k}" class="z ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" x="${x0 + 3}" y="${y0 + 3}" width="${x1 - x0 - 6}" height="${y1 - y0 - 6}" rx="8"/>`; }).join('');
   const who = Z.map((z, k) => { const [x, y] = P(...at[k]), tight = i === 2 && z.front, up = i === 1 && k === 3;
     const t = tight ? '' : `<text class="nm" x="${x}" y="${y + 43}">${z.name}</text><text class="sy" x="${x}" y="${y + 67}">${pg.say[k]}</text>`;
     return `<g class="p ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" data-k="${k}"><circle cx="${x}" cy="${y}" r="${up ? 21 : 23}"/><text class="no" x="${x}" y="${y + 9}">${me === k ? '你' : k + 1}</text>${t}</g>`; }).join('');
   let over = '', under = '';
-  if (i === 0) { const o = 1.05, c = home.map(([d, L]) => P(d - .1, L)), go = (a, b, dx, dy) => line([c[a][0] + dx * o * M, c[a][1] + dy * o * M], [c[b][0] - dx * o * M, c[b][1] - dy * o * M], 'turn'); over = go(0, 1, -1, 0) + line([c[1][0] - 76, c[1][1] - 20], [c[2][0] - 76, c[2][1] + 40], 'turn') + go(2, 3, 1, 0) + line([c[3][0] + 76, c[3][1] + 40], [c[0][0] + 76, c[0][1] - 20], 'turn'); }
+  if (i === 0) { const o = 1.05, c = home.map(([d, L]) => P(d - .1, L)), go = (a, b, dx, dy) => line([c[a][0] + dx * o * M, c[a][1] + dy * o * M], [c[b][0] - dx * o * M, c[b][1] - dy * o * M], 'turn'); over = go(0, 1, -1, 0) + line([c[1][0] - 73, c[1][1] - 20], [c[2][0] - 73, c[2][1] + 40], 'turn') + go(2, 3, 1, 0) + line([c[3][0] + 73, c[3][1] + 40], [c[0][0] + 73, c[0][1] - 20], 'turn'); }
   // 球路都走字和人的旁邊：①對面打來 ②接給網前 ③舉到左邊
-  if (i === 1) over = via(P(-1.7, .2), P(2.6, .9), P(5.75, 1.75), 'ball') + via(P(5.95, 1.45), P(3.2, -.2), P(1.6, -.95), 'ball') + via(P(.85, -1.25), P(-.7, 1), P(.6, 3), 'ball') + line(P(2.05, 2.75), P(1.15, 3.2), 'run') + step(1, P(5.55, 2.9)) + step(2, P(1.35, -2.75)) + step(3, P(.6, 3.75));
+  if (i === 1) over = via(P(-1.7, .2), P(2.6, .55), P(5.75, 1.7), 'ball') + via(P(5.95, 1.45), P(3.2, -.15), P(1.65, -1.15), 'ball') + via(P(.85, -1.45), P(0, .8), P(.6, 3), 'ball') + line(P(2.05, 2.75), P(1.15, 3.2), 'run') + step(1, P(5.55, 2.9)) + step(2, P(1.35, -3)) + step(3, P(.6, 3.75));
   if (i === 2) { const h = P(-1.15, 1.9); over = `<g class="op"><circle cx="${h[0]}" cy="${h[1]}" r="23"/><text class="no" x="${h[0]}" y="${h[1] + 7}">對手</text></g>` + via(P(-.75, 2.55), P(1.2, 4.3), P(5.75, 3), 'hit') + via(P(-.75, 1.25), P(1.2, -.7), P(5.75, -1.7), 'hit');
     under = `<g class="wall"><rect x="${P(0, 3.2)[0]}" y="${P(.12, 0)[1]}" width="${2.6 * M}" height="10" rx="5"/></g><text class="sy" x="${P(0, 1.9)[0]}" y="${P(2.2, 0)[1]}">一起攔網</text>`; }
   const [n0, ny] = P(0, 4.5), y3 = P(3, 0)[1];
@@ -56,7 +56,7 @@ const CSS = `#four-guide{width:min(860px,calc(var(--m-w,100vw) - 24px));max-widt
 #four-guide path.mk{stroke:none}#four-guide .mk.turn,#four-guide .mk.run{fill:#fff}#four-guide .mk.ball{fill:#FFD94A}#four-guide .mk.hit{fill:#FF8A8D}
 #four-guide .st circle{fill:#FFD94A}#four-guide .st text{font-size:19px;text-anchor:middle;fill:#101723!important}
 @media(max-height:480px){#four-guide .fg-art{padding:8px 0 8px 8px}#four-guide .fg-tx{padding:12px 16px 12px 18px}#four-guide h2{font-size:26px;margin-bottom:8px}#four-guide ul{gap:9px;font-size:17px}}
-@media(max-aspect-ratio:1/1){#four-guide{height:auto;max-height:calc(100dvh - 16px)}#four-guide[open]{grid-template-columns:1fr}#four-guide .fg-art{height:52dvh;padding:56px 0 0}#four-guide svg{margin:0 auto}#four-guide h2{margin-top:14px}}`;
+@media(max-aspect-ratio:1/1){#four-guide{height:auto;max-height:calc(100dvh - 16px)}#four-guide[open]{grid-template-columns:1fr}#four-guide .fg-art{height:46dvh;padding:56px 0 0}#four-guide ul{gap:9px;font-size:18px}#four-guide h2{font-size:28px}#four-guide svg{margin:0 auto}#four-guide h2{margin-top:14px}}`;
 
 function draw() {
   const pg = PAGES[page]; dlg.querySelector('.fg-art').innerHTML = art(page); dlg.querySelector('h2').textContent = pg.t; dlg.dataset.page = page + 1;
