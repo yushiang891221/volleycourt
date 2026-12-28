@@ -16,7 +16,7 @@ if (GUEST_MATCH && !document.getElementById('guest-wait-css')) {
 }
 
 let dlg = null, q = null, leaving = false;
-const go = (url) => { leaving = true; location.href = url; };
+const go = (url) => { leaving = true; if (window.VBGo) VBGo(url); else location.href = url; };
 
 export function guestQuick({ start = startGuestQueue, leave = go } = {}) {
   if (dlg || leaving) return;

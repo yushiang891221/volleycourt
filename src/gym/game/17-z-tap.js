@@ -2,7 +2,7 @@
 // 12-27 玩家回報「右上角的兩個按鍵都不能點，打完結算都不能點」。實測：螢幕上只要還有別根手指（搖桿、接、右半邊轉視角），瀏覽器就不送 click，
 //   ☰、視角、設定、結算的鍵全部沒反應 → 手指在鍵上放開時：
 //   ・還有別指按著＝不會有 click，當場補一下
-//   ・只有這一指＝等 0.35 秒，真的沒來才補（iPhone 常漏報手指放開，可能以為還有手指在），並記一筆
+//   ・只有這一指＝等 0.12 秒（12-28 以前 0.35，使用者「手機很容易按鍵沒反應」），真的沒來才補（iPhone 常漏報手指放開，可能以為還有手指在），並記一筆
 //   ・☰、視角、陀螺儀畫成斜角，切掉的左上、右下角點下去會穿到球場（☰ 約 18% 的面積；12-28 正式站 15 分鐘就有 6 次）→ 點在整個方框裡都算
 //   補過以後遲到的那個 click 吞掉，不會變成按兩下。搖桿、接舉扣攔、炫技自己收手指，不經過這裡
 {
@@ -30,7 +30,7 @@
   if (TOUCH.on) {
     addEventListener('click', (e) => {
       if (!e.isTrusted) return;
-      if (performance.now() - made < 1500) { late = performance.now(); made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了（中間沒有再按新的一下，見下面 touchstart）
+      if (performance.now() - made < 6000) { late = performance.now(); made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了（中間沒有再按新的一下，見下面 touchstart）
       real = performance.now(); saw = true;
     }, true);
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && edge(e.target, e.clientX, e.clientY)) e.stopImmediatePropagation(); }, true);   // 點斜角：球場不要收到（會變成轉視角、丟球）
@@ -57,7 +57,7 @@
           tbAdd('tapS'); const x = { key: name(b), was: saw ? 1 : 0 }, t0 = performance.now(), say = () => note('點了沒反應，已補上', { ...x, late: late > t0 ? Math.round(late - now) : 0 });
           if (b.tagName === 'A') say(); else setTimeout(say, 1600);   // was＝這一頁之前點得到；late＝後來才到的 click 晚了幾毫秒，0＝一直沒來（連結會離開這頁，先記）
           fire(b);
-        }, 350);
+        }, 120);
       }
     }, O);
   }
