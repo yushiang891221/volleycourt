@@ -334,7 +334,7 @@ function buildItem(it, courtIndex) {
   if (def.court) {
     const gw = gymWoodOn() && def.court === 'vb', lines = gw || it.mode === 'lines';
     const tex = courtTexture(def.court, def.w, def.d, lines ? 'lines' : it.mode, state.floor, it.cc, it.extra, gw ? 'gymwood' : it.surf);
-    const cm = new THREE.MeshStandardMaterial({ map: tex, transparent: lines, roughness: 0.5, normalMap: phTex('smooth_concrete_floor', 'nor', def.w / 2, def.d / 2), normalScale: new THREE.Vector2(0.25, 0.25), polygonOffset: true, polygonOffsetFactor: -1 - courtIndex, polygonOffsetUnits: -1 - courtIndex });
+    const cm = new THREE.MeshStandardMaterial({ map: tex, transparent: lines, roughness: 0.5, normalMap: gw && GYM_LIT ? null : phTex('smooth_concrete_floor', 'nor', def.w / 2, def.d / 2), normalScale: new THREE.Vector2(0.25, 0.25), polygonOffset: true, polygonOffsetFactor: -1 - courtIndex, polygonOffsetUnits: -1 - courtIndex });
     cm.userData.env = cm.envMapIntensity = 0.12;
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(def.w, def.d), cm);
     plane.receiveShadow = true; plane.userData.noShadow = true;

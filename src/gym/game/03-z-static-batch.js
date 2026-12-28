@@ -57,7 +57,7 @@ function batchMerge(parent, lines, solids, inv) {
 }
 function batchOn() {
   BATCH.on = true;
-  scene.updateMatrixWorld(true);
+  scene.updateMatrixWorld(true); gymLightOn();   // 練球室的光（03-z-map-z-gym-light.js；樣板開關關著什麼都不做）
   const moving = batchMoving(), shadows = new Map(), inv = new THREE.Matrix4();
   const shared = new THREE.Group(); shared.matrixAutoUpdate = false; shared.userData.batch = true; scene.add(shared); BATCH.shared = shared;
   const sharedLines = new Map(), sharedSolids = new Map(), I = new THREE.Matrix4();
