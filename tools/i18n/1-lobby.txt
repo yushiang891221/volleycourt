@@ -476,7 +476,7 @@ AI 強度 | AI level | AI
 請把 iPhone 更新到 iOS 16.4 以上 | Please update your iPhone to iOS 16.4 or later | iPhoneをiOS 16.4以降に更新してください
 瀏覽器太舊，請更新後再開 | Your browser is too old. Please update it | ブラウザが古いため、更新してください
 為了更好的體驗，請將手機轉過來 | Please turn your phone sideways | スマホを横向きにしてください
-這台 iPad 的系統太舊，要 iPadOS 16.4 以上才能玩 | This iPad needs iPadOS 16.4 or later to play | このiPadはOSが古く、iPadOS 16.4以降でないと遊べません
+請把 iPad 更新到 iPadOS 16.4 以上。沒辦法更新的舊機型，請改用別的裝置玩 | Please update your iPad to iPadOS 16.4 or later. If it can't be updated, please play on another device | iPadをiPadOS 16.4以降に更新してください。更新できない機種の場合は、別の端末で遊んでください
 請把 iPad 橫著拿 | Please turn your iPad sideways | iPadを横向きにしてください
 請把遊戲視窗放到最大，iPad 橫著拿 | Make the game full screen and hold your iPad sideways | ゲームを全画面にして、iPadを横向きにしてください
 點右上角的 | Tap | 右上の

@@ -84,7 +84,7 @@ export const TRIAL_URL = 'gym.html?site=bs-shenjing&trial=1';
 const BACK = 'vb.guest.back', BACK_MS = 30 * 60e3;
 export function login(key = '') {
   try { sessionStorage.setItem(BACK, JSON.stringify({ key: String(key || ''), at: Date.now() })); } catch { /* 不能存：登入後到大廳 */ }
-  if (/\/gym(\.html)?$/.test(location.pathname)) { window.__leavingOk = true; location.href = 'index.html?login=1#lobby'; return; }
+  if (/\/gym(\.html)?$/.test(location.pathname)) { window.__leavingOk = true; if (window.VBExit) window.VBExit('index.html?login=1#lobby'); else location.href = 'index.html?login=1#lobby'; return; }
   if (window.__vbNeedApp) { window.__vbNeedApp(); return; }   // 手機瀏覽器：要登入先加到主畫面（js/mobile-gate.js）
   import('./account-flow.js').then((m) => m.askLogin(key)).catch(() => { location.href = 'index.html?login=1#lobby'; });
 }

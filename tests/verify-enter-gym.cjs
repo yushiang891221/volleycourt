@@ -115,6 +115,12 @@ let base = '';
     // 真的瀏覽器按上一頁回來：先送「看得到了」、後送 pageshow（12-28 量過）→ 要記成 back，不能當成誤觸發
     await b.ev(`(() => { window.__old = 1; sessionStorage.removeItem('again'); const er = window.errReport; er.note = (k, m, x) => sessionStorage.setItem('again', JSON.stringify([m, x])); window.__leavingOk = true; window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return 1; })()`);
     await b.until('按上一頁也重新載入', `/gym/.test(location.pathname) && !window.__old`, 30000); await ready(); const B = JSON.parse(await b.ev(`sessionStorage.getItem('again')`)); assert(B[1].how === 'back' && B[1].left === 1, JSON.stringify(B));
+    // 12-28 iPad 連進幾次球館就閃退：觸控裝置離開球館要用「取代」換頁，瀏覽器才不會把舊的球館整頁留著（遊戲自己離開、「回大廳」連結都要）
+    for (const [n, go] of [['遊戲自己離開', `VBExit('index.html?ui=new#lobby')`], ['回大廳連結', `document.querySelector('a.ml-back').click()`]]) {
+      if (/index/.test(await b.ev('location.pathname'))) { await b.ev(`setTimeout(() => { location.href = 'gym.html?site=bs-shenjing&dev&debug&map=arena'; }, 0); 1`); await b.until('再進球館', `/gym/.test(location.pathname)`, 60000); await ready(); }
+      const len = await b.ev('history.length'); await b.ev(`addEventListener('pagehide', (e) => sessionStorage.setItem('kept', e.persisted)); window.__leavingOk = true; setTimeout(() => { ${go}; }, 0); 1`);
+      await b.until(n, `/index/.test(location.pathname) && document.readyState === 'complete'`, 40000); assert.deepEqual([await b.ev(`sessionStorage.getItem('kept')`), await b.ev('history.length')], ['false', len], n + '：舊的球館不能留著');
+    }
     console.log('過：離開球館記憶體還掉了，按上一頁、切走再回來都能玩', JSON.stringify([F.a, F.b]));
   });
   console.log('PASS 按鍵和進球館'); server.close(); process.exit(0);

@@ -78,7 +78,7 @@
       let b = $('ts-login'); if (b) b.hidden = !o.guest;
       if (b || !o.guest) return;
       b = document.createElement('button'); b.type = 'button'; b.id = 'ts-login'; b.textContent = '使用 Google 登入';
-      b.addEventListener('click', () => enterLobby(false, true)); $('intro-content').append(b);
+      b.addEventListener('click', () => enterLobby(false, true)); $('intro-content')?.append(b);   // 瀏覽器太舊時整頁已經換成說明（js/mobile-gate.js），不在了
     });
   }
 

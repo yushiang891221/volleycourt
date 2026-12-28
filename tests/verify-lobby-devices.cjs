@@ -93,7 +93,7 @@ let base = '';
     assert.deepEqual(b.errs, [], '網頁錯誤');
     // 12-28 有人反映「iPad 沒辦法玩」：進不去的三種 iPad，畫面要寫對他有用的話（以前叫他轉「手機」、更新「iPhone」）
     const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'; let sid = 0;
-    if (!only.length) for (const [n, width, height, sw, sh, old, want] of [['iPad 直拿', 820, 1180, 820, 1180, 0, '請把 iPad 橫著拿'], ['iPad 分割畫面', 590, 820, 820, 1180, 0, '請把遊戲視窗放到最大，iPad 橫著拿'], ['iPhone 選電腦版網站', 393, 760, 393, 852, 0, '為了更好的體驗，請將手機轉過來'], ['iPadOS 15', 1180, 820, 820, 1180, 1, '這台 iPad 的系統太舊，要 iPadOS 16.4 以上才能玩']]) {
+    if (!only.length) for (const [n, width, height, sw, sh, old, want] of [['iPad 直拿', 820, 1180, 820, 1180, 0, '請把 iPad 橫著拿'], ['iPad 分割畫面', 590, 820, 820, 1180, 0, '請把遊戲視窗放到最大，iPad 橫著拿'], ['iPhone 選電腦版網站', 393, 760, 393, 852, 0, '為了更好的體驗，請將手機轉過來'], ['iPadOS 15', 1180, 820, 820, 1180, 1, '請把 iPad 更新到 iPadOS 16.4 以上。沒辦法更新的舊機型，請改用別的裝置玩']]) {
       if (sid) await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: sid });
       await b.send('Emulation.setUserAgentOverride', { userAgent: MAC, platform: 'MacIntel' }); await b.send('Emulation.setDeviceMetricsOverride', { width, height, screenWidth: sw, screenHeight: sh, deviceScaleFactor: 1, mobile: true, screenOrientation: width > height ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
       const r = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: old ? 'HTMLScriptElement.supports = () => false;' : ';' }); sid = r?.identifier ?? r?.result?.identifier;

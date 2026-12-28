@@ -26,5 +26,5 @@ assert.ok(src.includes('...(match.rematch ? { rematch: true } : {}) });'), '房�
 assert.ok(src.includes('if (rk.result || rk.cancelled || t - rk.at < NUDGE_WAIT'), '取消的不再補送進場通知');
 assert.ok(src.indexOf('if (rk && rk.cancelled) return;') < a && src.indexOf('if (rk && rk.cancelled) return;') > src.indexOf("if (m.t === 'srv-start')"), '取消後再請開賽也不開');
 const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
-assert.ok(/if \(t === 'rk-cancel'\) \{ if \(from === 'srv'\) \{ NET\.srvFailed = true; clearInterval\(NET\.rankedTimer\);[^\n]*__leavingOk = true; location\.href = window\.VBLobby\?\.home\(\)/.test(net), '網頁收到取消：顯示原因、回大廳（不跳確定離開）');
+assert.ok(/if \(t === 'rk-cancel'\) \{ if \(from === 'srv'\) \{ NET\.srvFailed = true; clearInterval\(NET\.rankedTimer\);[^\n]*__leavingOk = true; VBExit\(window\.VBLobby\?\.home\(\)/.test(net), '網頁收到取消：顯示原因、回大廳（不跳確定離開）');
 console.log('verify-rematch-cancel：通過');

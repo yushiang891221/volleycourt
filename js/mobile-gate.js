@@ -19,7 +19,7 @@
     return !!cr && +cr[1] >= 89 && !/iPhone|iPad|iPod/.test(navigator.userAgent);
   })();
   if (!okMap) {
-    const old = isPad ? '這台 iPad 的系統太舊，要 iPadOS 16.4 以上才能玩' : /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    const old = isPad ? '請把 iPad 更新到 iPadOS 16.4 以上。沒辦法更新的舊機型，請改用別的裝置玩' : /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
       ? '請把 iPhone 更新到 iOS 16.4 以上' : '瀏覽器太舊，請更新後再開';
     const show = () => {
       const d = document.createElement('div');
