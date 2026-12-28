@@ -2943,6 +2943,7 @@ export function createGameCore(S = {}) {
     if (VM.pointLog) vmPLogPoint(win, why, how, who, L, by);   // 12-22 詳細對戰紀錄（why＝一進來的原始說明，後面加的「拿下第幾局」不算）
     vmPerfPoint(win, how, who);   // WEB-010 戰績
     const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
+    if (TRIAL && TEACH?.on) VM.sc = [0, 0];   /* 第一場教的那幾球不算分（交接/新手教學重做_1227.md 第 2 項）；教完從 0：0 打，見 13-z-trial-teach.js teachEnd */
     vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
     if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉
     let fn = vmSetupServe;
@@ -2989,7 +2990,7 @@ export function createGameCore(S = {}) {
   }
   function vmMulti() { return !!VM.six || (VM.bestOf || 1) > 1; }
   function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
-  function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
+  function vmPointMsg(win, why) { if (TRIAL && TEACH?.on) return why; return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
   function vmOver() {
     if (TRIAL) { markTrialDone(); teachOver(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場起不教
     if (VS_AI) { VM.phase = 'over'; vmSendResult(); return; }   // 結算面板：再打一場／回大廳（13-z-vs-ai.js）
@@ -3494,6 +3495,7 @@ export function createGameCore(S = {}) {
     el.hidden = false;
     el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
   }
+  const TUT_SET_START = 4.4, TUT_SET_T = 1.6;
   const TUT_ATK_START = 4, TUT_ATK_Z = 1.8;
   const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump', 3: 'dive' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set', 4: 'dump' },   // 12-16 補撲救、第二球吊過網的示範
     atk: { 0: 'atk', 3: 'atk' }, serve: { 1: 'serve', 2: 'serve', 3: 'serve' }, block: { 0: 'block', 1: 'block' } };
@@ -3606,6 +3608,7 @@ export function createGameCore(S = {}) {
     repeat(id,index,rep){
       this.rep=rep;
       if(id==='atk'){this.atkN=(this.atkN||0)+1;this.back=0;this.place(TUT_ATK_START,this.atkZ());}   // 每一顆都從起點助跑，左右輪流
+      if(id==='set'&&index<3){this.back=0;this.place(TUT_SET_START,this.setZ);}   // 每一顆都從後面跑上來
       if(id==='move'){if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}const p=this.moveTarget(index,rep);if(this.ring)this.ring.position.set(p.x,.035,p.z);return {x:p.x,z:p.z};}
       this.updateZone();this.next=Math.max(this.next===Infinity?0:this.next,performance.now()+900);return null;
     },
@@ -4318,8 +4321,9 @@ export function createGameCore(S = {}) {
       } else if (key === 'set') {   // 舉球：教練傳到舉球位置 2.6 m 高 → 照黃色虛線舉到黃圈（背舉＝背對目標）
         const r = this.routeR || [1, 'high'], me = W(1.45, this.setZ || 0, 2.6), [flx, flz] = toLocalOf(this.court, me.x, me.z);
         const sp = vbSpot({ c: this.court, lx: sg }, r[0], flx, flz, r[1]), [tx, tz] = toWorldOf(this.court, sp.lx, sp.lz), Q = V3(tx, sp.y, tz), back = r[0] === 3;
-        P.face = faceTo(me, Q) + (back ? Math.PI : 0); P.at = flat(me.clone().addScaledVector(dirOf(P.face), -0.25));
-        const c0 = W(5.2, 0.6 * sg, 1.55), tc = arcTo(t, c0, aim(c0, me, 1.25), 1.25);
+        P.face = faceTo(me, Q) + (back ? Math.PI : 0); const S1 = flat(me.clone().addScaledVector(dirOf(P.face), -0.25)), S0 = W(TUT_SET_START, this.setZ || 0);
+        const c0 = W(5.2, 0.6 * sg, 1.55), tc = arcTo(t, c0, aim(c0, me, TUT_SET_T), TUT_SET_T);
+        P.at = S0; P.path = [[0, S0], [t + 0.15, S0], [tc - 0.75, S1], [tc + 5, S1]];   // 球一傳就跑到圈裡
         arcTo(tc, me, aim(me, Q, sp.T), sp.T);
         P.jump = [tc - 0.3, tc + 0.3, 0.35];   // 球在 2.6 m（跟黃線起點一樣）：站著手搆不到，輕跳舉
         P.poses = [[0, 'ready'], [tc - 0.65, 'setReady'], [tc - 0.1, back ? 'setBack' : 'setPush'], [tc + 0.5, 'idle']];
@@ -4446,7 +4450,7 @@ export function createGameCore(S = {}) {
       if (VB.npc) vbNpcToggle();
       if (walk.hold) { walk.hold.removeFromParent(); walk.hold = null; }
       skill.mode = null; walk.sit = null; walk.spike = null; walk.keys.clear();
-      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, id === 'atk' ? this.atkZ() : 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
+      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
       return true;
     },
     step(id, index) {
@@ -4457,7 +4461,7 @@ export function createGameCore(S = {}) {
         const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
       }
       const setZ = this.setZ = id === 'set' && index < 4 ? -1.2 * this.sg : 0;   // 舉球四步：跟比賽的舉球員站同一個位置（站正中間離 3 號位太近，舉不了高球），教練在後面傳過來
-      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, id === 'atk' ? this.atkZ() : setZ);
+      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' && index < 3 ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : setZ);
       this.updateZone(); if (id === 'atk' && index < 3) document.documentElement.classList.add('tc-spk');
       if (id === 'serve') {
         this.next = Math.max(performance.now(), this.lastServe + 1500);
@@ -4523,9 +4527,9 @@ export function createGameCore(S = {}) {
         if (this.index < 3) spkStart(ball, { stage: this.atkHelp >= 2 ? (SPK_RUN && this.index === 2 ? 1 : 0) /* 上一顆用衝刺：看信號（會晚一點亮）比停住走一次有用 */ : this.index, c: this.court, sg: this.sg, lz, el: spkEl(), tut: true, done: (r) => this.atkDone(r) });
         else this.trajectory(ball.m.position, ball.v);
       } else {
-        const target = id === 'recv' ? this.recvTarget(this.index) : new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 0.3, 0, walk.z - Math.cos(walk.yaw) * 0.3);
+        const run = id === 'set' && this.index < 3, T = run ? TUT_SET_T : 1.15, target = id === 'recv' ? this.recvTarget(this.index) : run ? this.world(1.45, this.setZ) : new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 0.3, 0, walk.z - Math.cos(walk.yaw) * 0.3);
         const velocity = id === 'recv' ? solveShot(from, target.x, target.z, this.court, -this.sg, this.index === 2 ? 1.25 : 1.65)
-          : new THREE.Vector3((target.x - from.x) / 1.15, (2.05 - from.y) / 1.15 + 4.9 * 1.15, (target.z - from.z) / 1.15);
+          : new THREE.Vector3((target.x - from.x) / T, (2.05 - from.y) / T + 4.9 * T, (target.z - from.z) / T);
         vbLaunch(ball, from, velocity, 'bump');this.trajectory(ball.m.position,ball.v);
       }
     },
@@ -4592,9 +4596,10 @@ export function createGameCore(S = {}) {
         const p=this.ball.m.position;
         if(p.y>=1.5 && p.y<=3.2 && this.ball.v.y<0 && Math.hypot(p.x-this.zone.p.x,p.z-this.zone.p.z)<=this.zone.r)this.pending.zoneReached=true;
       }
+      if (this.back && now >= this.back && this.id === 'set') { this.back = 0; this.place(TUT_SET_START, this.setZ); }
       if (this.back && now >= this.back) { this.back = 0; this.atkN = (this.atkN || 0) + 1; this.place(TUT_ATK_START, this.atkZ()); }   // 攻擊段：回起點，換另一邊
       if (this.ball && !this.settled && !SPK && !(this.id === 'atk' && this.index < 3) && (this.ball.floorHit || this.ball.rest > 0.3 || !balls.includes(this.ball))) {
-        this.settled=true;this.next=now+2000;
+        this.settled=true;this.next=now+2000;if(this.id==='set'&&this.index<3&&!this.drill)this.back=now+1100;
         const pending=this.pending;this.pending=null;
         const floor=this.ball.floorHit;
         const inside=!this.zone || (this.id==='recv'?pending?.zoneReached:floor && Math.hypot(floor[0]-this.zone.p.x,floor[1]-this.zone.p.z)<=this.zone.r);

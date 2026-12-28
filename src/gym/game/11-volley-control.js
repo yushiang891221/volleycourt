@@ -2070,7 +2070,7 @@ function vbSetRun(L, vx, vz) {
 // 12-28 手機新版：按「舉」先面向 4 號位，可是人還在自動跑過去——跑了三公尺，4 號位的方向差到 60 度以上，球就往別的地方飛五、六公尺（一接起來就按的人每次都這樣）
 //   → 自動跑的路上 4 號位的方向變多少，就跟著多轉多少；玩家自己拖的角度照舊留著。站定後、自己推搖桿、背舉、電腦、舊版都不變
 function vbSetRun4(o, add) {
-  const r = VB.srun; if (!r || !r.go || r.own || o.back || !vmSecond() || !(typeof pfCam === 'function' && pfCam())) { o.b4 = null; return; }
+  const r = VB.srun; if (!r || !r.go || r.own || o.back || (VM.on && !vmSecond()) || !(typeof pfCam === 'function' && pfCam())) { o.b4 = null; return; }
   const p = vbManualSetHand(), s = vbManualSetSpots(false).find((k) => k.name === '4 號位'); if (!s || Math.hypot(s.x - p.x, s.z - p.z) < 0.5) return;
   const y = Math.atan2(-(s.x - p.x), -(s.z - p.z)), d = o.b4 == null ? 0 : y - o.b4; o.b4 = y; if (d) add(Math.atan2(Math.sin(d), Math.cos(d)));
 }

@@ -302,6 +302,9 @@ Esc 返回 | Esc to go back | Escで戻る
 按住「舉」瞄準|{} | Hold Set to aim|{0*} | 「トス」長押しでねらう|{0*}
 按住 {}（背對用 {}），看{}、抬頭。力道到亮色區，球到手上放開。 | Hold {0} ({1} if your back is turned), look at {2*} and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | {0} を長押し（背を向けるなら {1}）。{2*}の上を見て、ゲージが明るい所でボールが手に来たら離す。
 按住「舉」拖曳瞄準，看{}、抬頭。力道到亮色區，球到手上放開。 | Hold Set and drag to aim. Look at {0*} and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | 「トス」を長押ししてねらう。{0*}の上を見て、ゲージが明るい所でボールが手に来たら離す。
+跑到黃圈，按住 {}（背對用 {}），看{}、抬頭。力道到亮色區，球到手上放開。 | Run to the yellow ring, hold {0} ({1} if your back is turned), look at {2*} and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | 黄色い輪へ走り、{0} を長押し（背を向けるなら {1}）。{2*}の上を見て、ゲージが明るい所でボールが手に来たら離す。
+跑到黃圈，面向 4 號位按住 {} 背舉、抬頭。力道到亮色區，球到手上放開。 | Run to the yellow ring, face the left side, hold {0} for a back set and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | 黄色い輪へ走り、レフトを向き {0} 長押しでバックトス、上を見る。ゲージが明るい所でボールが手に来たら離す。
+先跑到黃圈|按住 {} 看{} | Run to the yellow ring|Hold {0} and look at {1*} | 黄色い輪へ走る|{0} 長押しで{1*}を見る
 面向 4 號位按住 {} 背舉、抬頭。力道到亮色區，球到手上放開。 | Face the left side, hold {0} for a back set and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | レフトを向き {0} 長押しでバックトス、上を見る。ゲージが明るい所でボールが手に来たら離す。
 點畫面鎖定滑鼠。 | Click the screen to lock the mouse. | 画面をクリックしてマウスを固定。
 用 {} 走進黃圈：發球線 → 六米 → 三米線，各站 1 秒。 | Use {0} to walk into the yellow circles: end line, 6 m, then the 3 m line. Stay 1 second in each. | {0} で黄色い円へ：エンドライン → 6 m → アタックライン。1秒ずつ止まる。
