@@ -2,8 +2,10 @@
 const vm = require('node:vm'), { source, constSource } = require('./tutorial-engine.cjs');
 const RUN = 2.6, DASH = 4.9;
 function spikeBot(f, dt = 1 / 60) {
-  const c = f.c, W = c.walk; c.CHG.full = 0.42; c.vbChgHud = () => {}; c.VBSettings.values.keys ||= {}; c.VBSettings.keyName ||= (k) => String(k || ''); c.esc ||= (s) => s; c.vbManualSetCancel ||= () => {};
-  for (const n of ['vbChargeStart', 'vbChargeRelease', 'vbChargeStep', 'vbPrimaryDown']) vm.runInContext(source(n), c);
+  const c = f.c, W = c.walk, setDt = (v) => { dt = v; };
+  c.VB_REACH.atk = +/atk: ([\d.]+)/.exec(constSource('VB_REACH'))[1];   // 12-28 扣球碰得到的距離用遊戲裡的（引擎預設 1 公尺太寬，漏球都看不出來）
+  c.CHG.full = 0.42; c.vbChgHud = () => {}; c.VBSettings.values.keys ||= {}; c.VBSettings.keyName ||= (k) => String(k || ''); c.esc ||= (s) => s; c.vbManualSetCancel ||= () => {};
+  for (const n of ['vbMarkSet', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep', 'vbPrimaryDown']) vm.runInContext(source(n), c);
   W.joy ||= { x: 0, y: 0 }; let ball = null, t = 0, arm = false;
   const press = () => { arm = true; c.vbPrimaryDown(); }, let_ = () => { arm = false; const ground = W.chargeArmGround && W.chargeArm && !W.air; W.chargeArm = null; W.chargeArmGround = false; if (!ground) c.vbChargeRelease(); };
   const ui = () => vm.runInContext('SPK && SPK.ui || ""', c), spk = () => vm.runInContext('SPK', c);
@@ -21,9 +23,9 @@ function spikeBot(f, dt = 1 / 60) {
     if (!W.air) {   // 走路：平常 2.6、衝刺 4.9（公尺／秒），約 0.1 秒加速到
       const v = W.keys.has('w') ? (W.keys.has('shift') ? DASH : RUN) : 0, fx = -Math.sin(W.yaw) * v, fz = -Math.cos(W.yaw) * v, k = Math.min(1, dt * 12), o = W.vel || [0, 0];
       W.vel = [o[0] + (fx - o[0]) * k, o[1] + (fz - o[1]) * k]; const m = c.spkMv(); if (m) W.vel = [...m]; W.x += W.vel[0] * dt; W.z += W.vel[1] * dt;
-    } else W.keys.delete('w');
+    } else { const v = W.keys.has('w') ? RUN * 0.12 : 0; W.x += (W.air.vx - Math.sin(W.yaw) * v) * dt; W.z += (W.air.vz - Math.cos(W.yaw) * v) * dt; }   // 空中照遊戲往前飄（05-walk.js）
     c.vbChargeStep(dt);
   };
-  return { step, ui, spk };
+  return { step, ui, spk, setDt };
 }
 module.exports = { spikeBot };

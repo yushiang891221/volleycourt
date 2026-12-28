@@ -30384,7 +30384,8 @@ function spkMv() {
   const S = SPK; if (!S || walk.air) return null; const [lx, lz] = spkL(), t = spkLeft();
   if (S.ph === 'watch' && (S.glide || !S.stage) && (!S.stage || !spkFwd())) {   // 回起點（第一場接完球站的地方不一定）；第二顆起自己有推就聽他的
     const [x, z] = toWorldOf(S.c, S.sg * SPK_C.x0, S.lz), dx = x - walk.x, dz = z - walk.z, d = Math.hypot(dx, dz), v = d < 0.05 || !S.glide ? 0 : Math.min(5.5, d * 8);
-    S.mv = [S.mv[0] + ((d ? dx / d : 0) * v - S.mv[0]) * 0.25, S.mv[1] + ((d ? dz / d : 0) * v - S.mv[1]) * 0.25]; return v || !S.stage ? S.mv : null;
+    const k = 1 - 0.75 ** ((S.dt || 1 / 60) * 60); S.mv = [S.mv[0] + ((d ? dx / d : 0) * v - S.mv[0]) * k, S.mv[1] + ((d ? dz / d : 0) * v - S.mv[1]) * k];   // 12-28 照時間加速（60 張跟以前一樣）：以前每張加一次，掉到 20 張以下會衝過起點約四分之一，跑起來就太靠網、打不到
+    return v || !S.stage ? S.mv : null;
   }
   if (S.stage || (S.ph !== 'run' && S.ph !== 'up')) return null;
   if (S.ph === 'up') return S.mv;   // 起跳前搖那 0.1 秒
@@ -30392,21 +30393,23 @@ function spkMv() {
 }
 // ---- 每格一次（第一場：teachTick；練習：14-loop.js drawFrame 一開始）；回傳 true＝停住，這一格只畫圖
 function spkTick(dt) {
-  const S = SPK; if (!S) return false; const K = S.clock, b = S.b;
+  const S = SPK; if (!S) return false; const K = S.clock, b = S.b; S.dt = dt;
   if (!walk.on || NET.on || walk.sit) { spkStop(); return false; }
   if (K.held) {
     walk.yaw = S.yaw; walk.pitch = S.pitch; if (!spkDid()) return true;
     spkUi(''); K.rate(S.ph === 'up' || S.ph === 'air' ? 0.6 : 1); return false;
   }
   const [lx, lz] = spkL(), [bx] = toLocalOf(S.c, b.m.position.x, b.m.position.z), t = spkLeft() - dt / 2;
+  if (VB.setSpot && VB.setSpot.b === b && !S.hit) VB.setSpot.until = Math.max(VB.setSpot.until, performance.now() + 1500);   // 起跳時往球修正：機器慢時球飛比較久，不能先過期
   if (S.hit && bx * S.sg < 0) S.over = true;
   if (walk.charge) S.chg = true;
-  if (walk.swing && !S.swung) { const p = vbPredict(b.m.position, b.v, SPK_C.y) || b.m.position, q = toLocalOf(S.c, p.x, p.z); S.swung = [lx - q[0] * S.sg, lz - q[1]]; }   // 揮臂那一刻我離球：前後（正＝在球後面）、左右
+  if (walk.swing && !S.swung) { const p = vbPredict(b.m.position, b.v, SPK_C.y) || b.m.position, q = toLocalOf(S.c, p.x, p.z); S.swung = [lx - q[0] * S.sg, lz - q[1], t]; }   // 揮臂那一刻：我離球前後（正＝在球後面）、左右、球還有幾秒到
   if (spkOver(t) || RP.on) return false;   // 球落地那一刻就算，不等精華播完
   if (!S.hit && !coarse() && S.stage && S.tut && !locked() && !walk.noLock) S.void = true;   // 滑鼠跑出去了：這顆不算
   if (!walk.air && !walk.jumpPrep) {   // 自己跑了多遠：停下來就重新算
     const v = walk.vel ? walk.vel[0] * S.net[0] + walk.vel[1] * S.net[1] : 0;
-    if (v > 0.8) { if (S.from == null) { S.from = lx; S.tRun = t; } if (walk.keys.has('shift') || walk.joyRun) S.dash = true; } else if (v < 0.3) S.from = null;
+    if (S.stage && S.glide && S.ph === 'watch' && !spkFwd()) S.from = S.tRun = null;   // 遊戲幫忙走回起點：不算他自己跑（12-28 以前會怪他太早跑）
+    else if (v > 0.8) { if (S.from == null) { S.from = lx; S.tRun = t; } if (walk.keys.has('shift') || walk.joyRun) S.dash = true; } else if (v < 0.3) S.from = null;
   }
   if (S.stage) { if (S.glide && S.ph === 'watch' && !spkFwd()) teachFace(S.face, spkPitch(), dt);   /* 第一場：剛教完舉球還側著身，看球上去時轉回面向網子（自己一推就不轉） */ spkSignal(t); return false; }
   // 第一顆：停三次
@@ -30458,6 +30461,11 @@ function spkEvent(name, d, ball) {
   if (name === 'jump' && !d.block) { const v = walk.vel || [0, 0], [lx] = spkL(); S.jump = { t: spkLeft() + 0.1, v: v[0] * S.net[0] + v[1] * S.net[1], run: S.from == null ? 0 : S.from - lx, tRun: S.tRun }; if (S.from != null) SPK_RUN = S.dash; }
   else if (name === 'atk' && ball === S.b && !S.hit) { S.hit = { hh: d.hh || 0, tip: !!d.tip, air: !!d.air, zone: d.zone, km: d.km || 0 }; spkUi(''); S.clock.go(); S.onHit?.(ball); }
 }
+// ---- 有助跑、有跳、有放，還是沒打到：放得太晚才說太晚，不然就是站的地方不對（剛好的是在球後面約半公尺）
+function spkMiss([fb, lr, t]) {
+  if (Math.abs(lr) > 0.6) return '沒對準球'; if (fb >= 0 && fb <= 1.1 && t < 0.08) return '太晚放開';
+  return Math.abs(lr) > Math.abs(fb - 0.5) ? '沒對準球' : fb < 0.5 ? '太早跑' : '沒助跑';
+}
 // ---- 這顆結束了沒、有沒有做到
 function spkOver(t) {
   const S = SPK, b = S.b, f = b.floorHit, tc = VM.on ? VM.touch : null, other = VM.on && (tc.team === 1 || VM.phase !== 'rally' || VM.ball !== b);
@@ -30466,7 +30474,7 @@ function spkOver(t) {
   const inside = S.over && (p ? p[0] * S.sg < 0 && Math.abs(p[0]) <= 9.1 && Math.abs(p[1]) <= 4.6 : tc?.team === 1 || !b.floorHit);
   const early = J && J.tRun != null && J.tRun > SPK_C.jump + (S.dash ? SPK_C.dash : SPK_C.run) + 0.35, ran = J && J.run >= SPK_C.minRun && J.v >= SPK_C.minV;
   let why = '';
-  if (!H) why = !J ? (S.tRun == null ? '沒助跑' : '跳太晚') : J.t > 0.85 ? '跳太早' : J.t < 0.42 ? '跳太晚' : early ? '太早跑' : !ran ? '沒助跑' : !S.swung ? (S.chg ? '太晚放開' : '要按住') : Math.abs(S.swung[1]) > 0.6 ? '沒對準球' : S.swung[0] < 0 ? '太早跑' : S.swung[0] > 1.1 ? '沒助跑' : '太晚放開';
+  if (!H) why = !J ? (S.tRun == null ? '沒助跑' : '跳太晚') : J.t > 0.85 ? '跳太早' : J.t < 0.42 ? '跳太晚' : early ? '太早跑' : !ran ? '沒助跑' : !S.swung ? (S.chg ? '太晚放開' : '要按住') : spkMiss(S.swung);
   else if (H.tip) why = '要按住'; else if (!H.air || !J) why = '沒助跑'; else if (!ran) why = early ? '太早跑' : '沒助跑';
   else if (H.hh < SPK_C.minH) why = J.t > 0.7 ? '跳太早' : '跳太晚'; else if (!S.over) why = '掛網'; else if (!inside) why = '出界';
   const r = { stage: S.stage, void: !!S.void || (!!S.far && !!why), ok: S.stage ? !why : !!(H && S.over), why: S.void || S.far || (!S.stage && H && S.over) ? '' : why, J, H, sw: S.swung }, done = S.done; spkStop();
