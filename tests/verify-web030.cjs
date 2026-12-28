@@ -81,17 +81,17 @@ const { pathToFileURL } = require('node:url');
   // 打完結算（server/shared/ranked-result.mjs）：照伺服器裁判送的結果算每個人、寫進資料庫、回傳給畫面
   const { settleRanked } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'ranked-result.mjs')).href);
   const rk = { plan: { count: 2, lv: 3, picks: ['qa', 'qb', 'qc', null] }, byId: new Map([['qa', 'A'], ['qb', 'B'], ['qc', 'C']]) };
-  const ratingsOf = async (ps) => new Map(ps.map(x => [x, { rating: 1500, games: x === 'A' ? 12 : 0 }]));
+  const ratingsOf = async (ps) => new Map(ps.map(x => [x, { rating: 1500, games: x === 'A' ? 12 : 7 }]));
   let sent = null;
   const reportMatch = async (code, mode, ch) => { sent = { code, mode, ch }; return { ratings: Object.fromEntries(ch.map(x => [x.player, x.after])) }; };
   // 伺服器裡隊伍順序可能跟座位表不一樣：以 d.team 為準（qc 在第 0 隊）
   let r = await settleRanked({ code: 'ROOMX', rk, d: { sc: [25, 20], team: [['qc', 'ai1'], ['qa', 'qb']], six: false, bo: 1 }, present: new Set(['qa', 'qb', 'qc']), ratingsOf, reportMatch });
   assert.equal(sent.code, 'ROOMX'); assert.equal(sent.mode, '2v2');
   assert.equal(r.list.qc.won, true); assert.ok(r.list.qc.delta > 0); assert.equal(r.list.qa.won, false); assert.ok(r.list.qa.delta < 0);
-  assert.equal(r.list.qa.tier, '新手', '已打滿 10 場顯示段位'); assert.equal(r.list.qc.tier, null, '定級中'); assert.equal(r.saved, true);
+  assert.equal(r.list.qa.tier, '新手', '打滿 5 場顯示段位'); assert.equal(r.list.qc.tier, '新手'); assert.equal(r.saved, true);
   // 中途離開（打完時不在房間）：2026-12-10 使用者規則 A——隊伍贏了＝0 分（不加不扣、不寫進資料庫、場數不變）；隊伍輸了照中離扣
   r = await settleRanked({ code: 'ROOMY', rk, d: { sc: [25, 20], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
-  assert.equal(r.list.qa.won, true); assert.equal(r.list.qb.delta, 0, '斷線但隊伍贏：0 分'); assert.equal(r.list.qb.after, 1500); assert.equal(r.list.qb.placed, 0, '場數不加');
+  assert.equal(r.list.qa.won, true); assert.equal(r.list.qb.delta, 0, '斷線但隊伍贏：0 分'); assert.equal(r.list.qb.after, 1500); assert.equal(r.list.qb.placed, 7, '場數不加');
   assert.ok(!sent.ch.some(x => x.player === 'B'), '0 分的人不寫進資料庫'); assert.equal(r.changes.length, 2);
   // 電腦 1500 分、兩隊一樣強（弱隊輸給強隊本來就只扣下限 15，比不出差別）
   r = await settleRanked({ code: 'ROOMY2', rk, botRating: () => 1500, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
@@ -109,5 +109,21 @@ const { pathToFileURL } = require('node:url');
   // 資料庫寫不進去：saved 是 false，畫面會顯示「這場積分沒有記錄」
   r = await settleRanked({ code: 'ROOMV', rk, d: { sc: [25, 20], team: [['qa', 'qb'], ['qc']] }, present: new Set(['qa', 'qb', 'qc']), ratingsOf, reportMatch: async () => null });
   assert.equal(r.saved, false);
+  // 12-28 使用者：定級賽 5 場，贏 +100、輸 -40（「40」）；五場全贏進新手；不看對手和表現；定級完照舊 15～35
+  {
+    const DB = new Map(), of = async ps => new Map(ps.map(x => [x, DB.get(x) || { rating: 500, games: 0, wins: 0 }]));
+    const rk1 = { plan: { count: 2, lv: 1, picks: ['qa', null, null, null] }, byId: new Map([['qa', 'A']]) };
+    const play = async (won, o = {}) => { const r = await settleRanked({ code: 'ROOMPL', rk: rk1, botRating: () => 400, d: { sc: won ? [15, 3] : [13, 15], team: [['qa', 'ai1'], ['ai2', 'ai3']], rate: { qa: { rt: 95 }, ai1: { rt: 20 } } }, present: new Set(o.left ? [] : ['qa']), ratingsOf: o.of || of, reportMatch }); const c = r.changes[0]; if (c) DB.set('A', { rating: c.after, games: r.games('A'), wins: r.wins(c), shields: c.shields, floor: c.floor }); return r; };
+    for (const [w, end] of [[5, 1001], [4, 860], [3, 720], [2, 580], [1, 440], [0, 300]]) {
+      DB.clear(); let last; for (let i = 0; i < 5; i++) { last = (await play(i < w)).list.qa; assert.equal(last.tier, i < 4 ? null : R.tierOf(end)); if (i < 4) { assert.equal(last.delta, i < w ? 100 : -40); assert.equal(last.base, null); } }
+      assert.equal(last.after, end, `贏 ${w} 場`); assert.deepEqual([DB.get('A').games, DB.get('A').wins], [5, w]); assert.equal(last.shields, w === 5 ? 2 : 0);
+      const six = (await play(true)).list.qa; assert.ok(six.delta >= 15 && six.delta <= 35, '定級完照舊');
+    }
+    DB.clear(); let q = await play(false, { left: true }); assert.equal(q.list.qa.delta, -40, '中途離開算輸'); DB.clear(); q = await play(true, { left: true }); assert.equal(q.list.qa.delta, 0, '斷線但隊伍贏照舊 0 分');
+    DB.clear(); q = await play(true, { of: async ps => Object.assign(await of(ps), { failed: true }) }); assert.ok(q.list.qa.delta <= 35, '查不到場數時不當成新人');
+    for (const f of ['js/lobby-new.js', 'js/lobby-ranked.js']) assert.ok(!/placed\) >= 10|\/ ?10`/.test(require('node:fs').readFileSync(path.join(__dirname, '..', f), 'utf8')), f + ' 沒有寫死 10 場');
+    const sh = require('node:fs').readFileSync(path.join(__dirname, '..', 'src/gym/shell.html'), 'utf8'), res = require('node:fs').readFileSync(path.join(__dirname, '..', 'js/match-result.js'), 'utf8');
+    assert.equal(R.PLACEMENT_GAMES, 5); assert.ok(!sh.includes('placed >= 10') && sh.includes(`placed >= ${R.PLACEMENT_GAMES}`) && sh.includes('定級賽 ${placed}/5') && res.includes('/5`'));
+  }
   console.log('WEB-030 積分加減與段位檢查通過');
 })().catch(e => { console.error(e); process.exit(1); });

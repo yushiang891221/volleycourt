@@ -10,7 +10,7 @@ import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
 import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
-import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter } from '../shared/matchmaker.mjs';
+import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter, placementFoe } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
@@ -389,7 +389,7 @@ function againFinish(name, set, rk) {
   for (const t of [0, 1]) for (const id of againHumans(rk, t)) if (A.votes.get(id) === false) { const pl = rk.byId.get(id); if (pl) parties.drop(pl); }
   const teams = yes.map(ids => ids.map(id => {
     const player = rk.byId.get(id), ws = wsOf(id), was = rk.plan.roster?.[rk.plan.picks.indexOf(id)] || {}, rv = ratingOf(player, mode) || was;   // 積分用這場打完的（大廳連線記著）
-    return { player, name: rk.plan.names?.[id] || ws?.meta.name || '球友', title: was.title || '', rating: Number.isFinite(rv.rating) ? rv.rating : 500, placed: rv.placed || 0, tier: rv.tier || null };
+    return { player, name: rk.plan.names?.[id] || ws?.meta.name || '球友', title: was.title || '', rating: Number.isFinite(rv.rating) ? rv.rating : 500, placed: rv.placed || 0, wins: rv.wins || 0, tier: rv.tier || null };
   }));
   const all = teams.flat(), avg = all.reduce((v, p) => v + p.rating, 0) / all.length;
   let room = null;
@@ -836,7 +836,7 @@ L.weekly();   // 開機先照週界線清一次（重開不會留上週、也不
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); cupRooms.save(true); process.exit(0); });   // 12-07：存檔改成延後寫，重開（部署）前先把最後 2 秒的聊天、房間寫進去
 
 // WEB-030 每個連線記著自己兩個模式的分數（進大廳時查一次；打完積分賽會更新）
-const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? rankView(ws.meta.ratings[mode]) : null; };
+const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? { ...rankView(ws.meta.ratings[mode]), wins: ws.meta.ratings[mode]?.wins || 0 } : null; };   // wins：12-28 定級賽照勝敗配對手
 const likesNow = player => L.sockets().find(o => o.meta.player === player && Number.isFinite(o.meta.likes))?.meta.likes;   // 12-16 讚數：進大廳時查好記在連線上
 const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), ratingOf: (player, mode) => { const r = ratingOf(player, mode), lk = likesNow(player); return Number.isFinite(lk) ? { ...(r || { rating: null }), likes: lk } : r; } });
 // WEB-030 積分賽打完（伺服器裁判送出結果那一刻）：算加減分、寫進 Supabase、告訴房間裡每個人。一間積分賽房間只算一次
@@ -857,7 +857,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
     L.data.lossRun = lossRunAfter(L.data.lossRun || {}, r.changes, skip); L.save();   // 12-22 新手連輸 3 場配最弱電腦：記連輸幾場（存 lobby.json，重開不會歸零）
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list, forfeit: forfeit ? { id: forfeit.id, team: forfeit.team } : undefined }, f: HOST_ID });
     console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])), r.zero?.length ? `斷線但隊伍贏＝0 分 ${r.zero.length} 人` : '');
-    for (const c of r.changes) { const v = { rating: c.after, games: r.games(c.player), shields: c.shields, floor: c.floor }; for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { ...v }; const hc = RATING_CACHE.get(c.player); if (hc) hc.ratings[r.mode] = { ...v }; }   // 12-16：記憶裡的積分也跟著更新
+    for (const c of r.changes) { const v = { rating: c.after, games: r.games(c.player), wins: r.wins(c), shields: c.shields, floor: c.floor }; for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { ...v }; const hc = RATING_CACHE.get(c.player); if (hc) hc.ratings[r.mode] = { ...v }; }   // 12-16：記憶裡的積分也跟著更新
   } catch (e) { console.warn('[積分] 結算失敗', code, e && e.message); }
 }
 
@@ -871,13 +871,16 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   // 12-22 新手（1000 分以下）連輸 3 場：對面全是電腦時當作 0 分配（強度最弱、結算也當 0 分），規則在 matchmaker.mjs easyFoes
   const easy = extra?.cup ? [false, false] : easyFoes(match.teams, p => L.data.lossRun?.[p]);
   easy.forEach((on, t) => { if (on) tg[1 - t] = 0; });
+  // 12-28 定級賽：對手全是電腦時照勝敗給弱電腦（matchmaker.mjs placementFoe）；連輸 3 場的優先
+  const place = [0, 1].map(t => extra?.cup || easy[t] || match.teams[1 - t].length ? null : placementFoe(match.teams[t]));
+  place.forEach((x, t) => { if (x) tg[1 - t] = x.rating; });
   if (easy.some(Boolean)) console.log('[配對] 新手連輸，對面電腦用最弱', match.mode, JSON.stringify(match.teams.map(tm => tm.map(p => [p.name, p.rating, L.data.lossRun?.[p.player] || 0]))));
   // 2026-12-11 使用者：真人的電腦隊友高一階（新手以下／新手→球友、球友→高手、高手→校隊、校隊、企聯同級；表在 matchmaker.mjs 的 AI_MATE_UP），只限對手全是電腦；
   //   對手有真人：電腦隊友跟真人同強度（公平）。取代 12-10 的「1000 分以下＋300」。算分時隊友當作跟真人同分（12-13，以前照隊友實際強度算，贏 +4 輸 -95）
   // 2026-12-12 使用者「隊友都 2000 多分、對手 3000 多分」：實際強度本來就對，但隊友帳號是照真人分數挑的、名單顯示帳號自己的分數 → 隊友改挑接近高一階分數的帳號，名單顯示實際強度
   // 12-19 使用者（玩家匿名建議「AI 強度差很多」＝常配到很爛的電腦隊友）選「隊友最低球友＋一律高一階」：對面有真人也高一階（以前只限對手全是電腦），最低球友在 botSeats
   const mateUp = [0, 1].map(t => match.teams[t].length > 0);
-  const botRk = tg.map((r, t) => mateUp[t] || extra?.cup ? 0 : rookieFor(r, easy[1 - t])), botR = tg.map((r, t) => mateUp[t] ? aiRatingFor(mateLevelFor(r)) : Math.round(r));   // botR＝挑帳號時找幾分的；12-23 盃賽的電腦不變弱（使用者只說積分賽）
+  const botRk = tg.map((r, t) => mateUp[t] || extra?.cup ? 0 : place[1 - t]?.rk ?? rookieFor(r, easy[1 - t])), botR = tg.map((r, t) => mateUp[t] ? aiRatingFor(mateLevelFor(r)) : Math.round(r));   // botR＝挑帳號時找幾分的；12-23 盃賽的電腦不變弱（使用者只說積分賽）
   const bots = ladder.fill(match.mode, match.ai, botR, [0, 1].map(t => { for (const pl of match.teams[t]) { const ws = L.sockets().find(o => o.meta.player === pl.player && o.meta.mates?.mode === match.mode); if (ws) return ws.meta.mates.ids; } return []; }));   /* 排隊畫面上的電腦隊友優先 */   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
   if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');
   // 2026-12-13：名單上的分數＝實際強度＝結算用的分數（botSeats）；以前名單寫帳號自己的天梯分數，跟這場的強度沒關係

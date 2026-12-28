@@ -168,5 +168,45 @@ const { pathToFileURL } = require('node:url');
     assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 800 }], []], p => run[p]), [false, false]);
     assert.ok(M.botSeats(0, false, [100, 5000, 200]).every(x => x.lv < 1.1 && x.calc <= M.BOT_SPREAD), '最弱電腦：強度約 1 級、結算當 0 分附近');
   }
+  // 12-28 使用者「定級賽應該要只會遇到弱的電腦跟弱的玩家 5場就好 如果一直贏跟一直輸 遇到的對手也會逐步調整」
+  {
+    const np = (player, wins, losses, rating = 500 + 100 * wins - 40 * losses) => ({ player, name: player, rating, placed: wins + losses, wins });
+    const rkOf = (...ps) => M.placementFoe(ps)?.rk;
+    assert.equal(rkOf(np('a', 0, 0)), 0.35); assert.ok(rkOf(np('a', 0, 0)) > M.rookieFor(500), '第一場比照分數配的弱');
+    for (let k = 1; k < 5; k++) { assert.ok(rkOf(np('a', k, 0)) < rkOf(np('a', k - 1, 0)), '連贏慢慢變強'); assert.ok(rkOf(np('a', 0, k)) > rkOf(np('a', 0, k - 1)), '連輸慢慢變弱'); assert.ok(Math.abs(rkOf(np('a', k, 0)) - rkOf(np('a', k - 1, 0))) <= 0.1001 && Math.abs(rkOf(np('a', 0, k)) - rkOf(np('a', 0, k - 1))) <= 0.1001, '一次不超過一小階'); }
+    assert.equal(rkOf(np('a', 4, 0)), 0.07); assert.ok(M.placementFoe([np('a', 4, 0)]).rating > 850);
+    for (let w = 0; w < 5; w++) for (let l = 0; w + l < 5; l++) { const f = M.placementFoe([np('a', w, l)]); assert.ok(f.rk >= 0 && f.rk <= 1 && f.rating >= 0 && f.rating < 1000, '定級中對手都在 1000 分以下'); }
+    // 定級完：第 6～10 場慢慢接回照分數配，只會比較弱、不會更強；第 11 場起照舊；全贏的直接照舊
+    for (let w = 0; w <= 5; w++) for (let g = 5; g < 10; g++) { const r = 300 + 140 * w, f = M.placementFoe([{ player: 'a', rating: r, placed: g, wins: w }]); if (f) assert.ok(f.rk >= M.rookieFor(r) - 0.006, '不會比照分數配的強'); }
+    { const five = M.placementFoe([np('a', 2, 3, 580)]).rk, nine = M.placementFoe([{ player: 'a', rating: 580, placed: 9, wins: 4 }]).rk, base = M.rookieFor(580); assert.ok(five > nine && nine > base && nine - base < 0.06, '越來越接近照分數配'); }
+    assert.equal(M.placementFoe([{ player: 'a', rating: 580, placed: 10, wins: 4 }]), null); assert.equal(M.placementFoe([np('a', 5, 0, 1001)]), null);
+    assert.equal(M.placementFoe([np('a', 0, 0), { player: 'b', rating: 1800, placed: 60, wins: 30 }]), null, '有老手隊友照一般規則'); assert.equal(M.placementFoe([]), null); assert.equal(M.placementFoe([{ player: 'a', rating: 500 }]), null);
+    // 真人：第一場不會碰到 300 分以上的老手，時間到補電腦；一樣在定級的、分數低的可以；沒有定級的人照舊
+    const two = (p, q) => { t = T0; const m2 = mk(); m2.add({ key: 'p', mode: '2v2', players: [p] }); m2.add({ key: 'q', mode: '2v2', players: [q] }); return step(m2, 60); };
+    const old = r => ({ player: 'o', name: 'o', rating: r, placed: 80, wins: 30 });
+    assert.equal(two(np('n', 0, 0), old(500)).length, 2, '老手 500 分：各自打電腦、等的時間不變'); assert.equal(two(np('n', 0, 0), old(280)).length, 1); assert.equal(two(np('n', 0, 0), np('m', 1, 1)).length, 1);
+    assert.equal(two(np('n', 0, 0), np('m', 4, 0)).length, 2, '全贏的不跟第一場的打'); assert.equal(two(np('n', 4, 0), old(500)).length, 1, '連贏可以遇到強一點的'); assert.equal(two(old(500), { ...old(900), player: 'x' }).length, 1, '老手之間照舊');
+    // 三隊以上：中間的人不會把定級的人和強的拉進同一場
+    t = T0; mm = mk(); [np('n', 0, 0), old(290), { ...old(700), player: 'z' }].forEach((p, i) => mm.add({ key: 'k' + i, mode: '6v6', players: [p] }));
+    for (const g of step(mm, 60)) { const ps = g.teams.flat(); if (ps.some(p => p.placed < 5)) assert.ok(ps.every(p => p.placed < 5 || p.rating <= 300), '定級的人沒有跟 700 分同場'); }
+    const src = fs.readFileSync(path.join(__dirname, '../server/rt/server.mjs'), 'utf8');
+    assert.ok(/extra\?\.cup \|\| easy\[t\] \|\| match\.teams\[1 - t\]\.length \? null : placementFoe\(match\.teams\[t\]\)/.test(src), '盃賽、連輸 3 場、對面有真人都不走這條'); assert.ok(src.includes('place[1 - t]?.rk ?? rookieFor(r, easy[1 - t])'));
+  }
+  // 12-28 真的跑伺服器的開房那段（切出來、帳號用假的）：電腦的強弱、名單分數、結算分數三個一致
+  {
+    const src = fs.readFileSync(path.join(__dirname, '../server/rt/server.mjs'), 'utf8').replace(/\r\n/g, '\n'), i = src.indexOf('function openRankedRoom('), body = src.slice(i, src.indexOf('\n}\n', i) + 2), RK = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'ranks.js')).href), rooms = new Map(), L = { data: { lossRun: {}, rooms: [], next: 1 }, save() {}, sockets: () => [] };
+    const bot = k => ({ id: 'b' + k, name: 'b' + k, r: {} }), env = { ...M, ...RK, L, rankedRooms: rooms, crypto: require('node:crypto'), maint: { rankedLock: () => null }, ladder: { fill: (m, need) => need.map((n, t) => Array.from({ length: n }, (_, k) => bot(t + '-' + k))), ratingOf: () => 1000 }, STYLES: { x: { name: 'x' } }, cardFor: () => ({ style: 'x' }), voiceGroups: () => null, parties: { partyOf: () => null }, console: { log() {}, warn() {} } };
+    const open = new Function(...Object.keys(env), body + '; return openRankedRoom;')(...Object.values(env));
+    const go = (mode, a, b = [], extra = null) => { const n = M.TEAM_SIZE[mode], r = open({ mode, n, teams: [a, b], keys: [], lv: 1, ai: [n - a.length, n - b.length] }, extra), k = rooms.get(r.code), foe = k.plan.roster.slice(n).filter(x => x.bot), mate = k.plan.roster.slice(0, n).filter(x => x.bot); return { rk: k.botRk, foe, mate, calc: foe.map(x => k.botInfo.get(x.bid).calc) }; };
+    const np = (w, l) => ({ player: 'n', name: 'n', rating: 500 + 100 * w - 40 * l, placed: w + l, wins: w });
+    for (const mode of ['2v2', '6v6']) {
+      let x = go(mode, [np(0, 0)]); assert.deepEqual(x.rk, [0, 0.35], '只有對面變弱'); assert.ok(x.foe.every(f => Math.abs(f.rating - 417) <= 150)); assert.deepEqual(x.calc, x.foe.map(f => f.rating)); assert.ok(x.mate.every(f => M.aiLevelFor(f.rating) >= 2), '電腦隊友不變弱');
+      assert.deepEqual(go(mode, [np(4, 0)]).rk, [0, 0.07]); assert.deepEqual(go(mode, [np(0, 2)]).rk, [0, 0.55]);
+      L.data.lossRun = { n: 3 }; assert.deepEqual(go(mode, [np(0, 3)]).rk, [0, 1], '連輸 3 場照舊用最弱'); L.data.lossRun = {};
+      assert.deepEqual(go(mode, [{ player: 'v', name: 'v', rating: 500, placed: 40, wins: 10 }]).rk, [0, 0.3], '老玩家照舊');
+      assert.deepEqual(go(mode, [np(0, 0)], [np(0, 0)]).rk, [0, 0], '兩邊都有真人照舊');
+    }
+    assert.deepEqual(go('6v6', [np(0, 0)], [], { cup: { id: 1 } }).rk, [0, 0], '盃賽不變弱');
+  }
   console.log('WEB-029 配對規則檢查通過');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -2,7 +2,7 @@
 // createMatchmaker 只管「誰跟誰一場」（純邏輯，方便測試）；createRanked 接大廳連線：排隊訊息、每秒狀態、配到後開隱藏房間。
 // 規則見 docs/企劃-積分天梯與快速配對.md 第三節。
 import crypto from 'node:crypto';
-import { TIERS } from '../../js/ranks.js';
+import { TIERS, PLACEMENT_GAMES } from '../../js/ranks.js';
 
 export const TEAM_SIZE = { '2v2': 2, '6v6': 6 };
 export const RANKED_RULES = { to: 15, bestOf: 1 };            // 積分賽固定規則：一局、15 分（使用者 2026-11-19 定）
@@ -48,6 +48,30 @@ export function lossRunAfter(run, changes, skip = new Set()) {   // 打完一場
   }
   return run;
 }
+// 2026-12-28 使用者「定級賽應該要只會遇到弱的電腦跟弱的玩家 5場就好 如果一直贏跟一直輸 遇到的對手也會逐步調整」（數字跟電腦球員部門一起定）
+//   對手全是電腦：第 1 場變弱 0.35（500 分是 0.3），每贏一場 -0.07、每輸一場 +0.1；四連贏後第 5 場 0.07（約 880 分），接得上全贏的 1001 分
+//   定級完第 6～10 場慢慢接回照分數配，不會一下變難；只會比照分數弱、不會更強。連輸 3 場（easyFoes）照舊更優先
+//   隊上每個真人都要在定級（或剛定級完）才算；有老手隊友就照一般規則
+export const PLACE_RK = 0.35, PLACE_RK_WIN = 0.07, PLACE_RK_LOSS = 0.1, PLACE_EASE = 5;
+const isNew = p => Number.isFinite(p.placed) && p.placed < PLACEMENT_GAMES;
+const lossOfP = p => Math.max(0, (p.placed || 0) - (p.wins || 0));
+export const placementRk = p => Math.round(Math.max(0, Math.min(1, PLACE_RK - PLACE_RK_WIN * (p.wins || 0) + PLACE_RK_LOSS * lossOfP(p))) * 100) / 100;
+export function placementFoe(team) {   // 回 null（照一般規則）或 { rk, rating }：對面電腦變弱多少、名單和結算當作幾分
+  if (!team.length || !team.every(p => Number.isFinite(p.placed) && p.placed < PLACEMENT_GAMES + PLACE_EASE)) return null;
+  if (!team.some(p => isNew(p) || placementRk(p) > rookieFor(p.rating))) return null;   // 照分數配就夠弱了
+  const rk = Math.round(team.reduce((s, p) => { const base = rookieFor(p.rating), k = Math.max(0, p.placed - PLACEMENT_GAMES + 1) / (PLACE_EASE + 1), v = placementRk(p); return s + (isNew(p) ? v : Math.max(base, v + (base - v) * k)); }, 0) / team.length * 100) / 100;
+  return { rk, rating: Math.round(Math.max(0, 1 - rk / ROOKIE_MAX) * EASY_MAX) };
+}
+//   真人：定級的人只跟定級的人（勝敗差不多）或分數低的人同場；多贏幾場，可以遇到的分數高一點。等的時間不變，沒有就補弱電腦
+export const PLACE_CAPS = [300, 350, 400, 450, 500];
+const newLead = e => e.players.reduce((s, p) => s + (p.wins || 0) - lossOfP(p), 0) / e.players.length;
+export function placementFits(a, b) {   // 兩隊能不能同場（都不是定級的隊：永遠可以，照原本規則）
+  const x = a.players.every(isNew), y = b.players.every(isNew);
+  if (x && y) return Math.abs(newLead(a) - newLead(b)) <= 2;
+  if (!x && !y) return true;
+  const [n, o] = x ? [a, b] : [b, a];
+  return avg(o.players) <= PLACE_CAPS[Math.max(0, Math.min(PLACE_CAPS.length - 1, Math.floor(newLead(n))))];
+}
 export const BOT_SPREAD = 150;
 export const MATE_MIN_LV = 2;   // 12-19 使用者「隊友最低球友」：真人的電腦隊友至少球友（2 級）
 export function botSeats(target, boost, ladder) {
@@ -89,11 +113,14 @@ export function createMatchmaker({ now = Date.now } = {}) {
     const n = TEAM_SIZE[anchor.mode], full = !late(anchor);   // 還沒等夠：只要兩邊都坐滿真人的場
     const allowed = full ? 0 : anchor.mode === '6v6' ? 2 : 1;
     const cands = others.slice(0, 9); let best = null;
+    const all = [anchor, ...cands], clash = [];   // 12-28 定級的人不能跟太強的人同場：先記下哪兩隊不行
+    for (let i = 1; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (!placementFits(all[i], all[j])) clash.push([3 ** (i - 1), 3 ** (j - 1)]);
     const total = 3 ** cands.length;
     for (let code = 0; code < total; code++) {
       let hA = anchor.players.length, hB = 0, x = code, age = 0, lo = tierIdx(avg(anchor.players)), hi = lo; const A = [anchor], B = [];
       for (const c of cands) { const k = x % 3; x = (x - k) / 3; if (k) { const t = tierIdx(avg(c.players)); lo = Math.min(lo, t); hi = Math.max(hi, t); }
         if (k === 1) { A.push(c); hA += c.players.length; age += c.since; } else if (k === 2) { B.push(c); hB += c.players.length; age += c.since; } }
+      if (clash.some(([p, q]) => Math.floor(code / p) % 3 && Math.floor(code / q) % 3)) continue;
       if (!hB || hi - lo > 1 || hA > n || hB > n || Math.abs(hA - hB) > allowed || (full && hA + hB < 2 * n)) continue;
       const score = [Math.abs(hA - hB), -(hA + hB), age];
       if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2])))) best = { A, B, hA, hB, score };
@@ -124,7 +151,7 @@ export function createMatchmaker({ now = Date.now } = {}) {
       for (const anchor of [...queue.values()].sort((a, b) => a.since - b.since)) {
         if (!queue.has(anchor.key)) continue;
         const s = waited(anchor), win = windowFor(s, rule(anchor)), n = TEAM_SIZE[anchor.mode], r = avg(anchor.players);
-        const others = [...queue.values()].filter(e => e !== anchor && e.mode === anchor.mode && Math.abs(avg(e.players) - r) <= win && Math.abs(tierIdx(avg(e.players)) - tierIdx(r)) <= 1).sort((a, b) => a.since - b.since);
+        const others = [...queue.values()].filter(e => e !== anchor && e.mode === anchor.mode && Math.abs(avg(e.players) - r) <= win && Math.abs(tierIdx(avg(e.players)) - tierIdx(r)) <= 1 && placementFits(anchor, e)).sort((a, b) => a.since - b.since);
         const split = bestSplit(anchor, others);
         if (split) { matches.push(make(anchor.mode, split.A, split.B)); continue; }   // 等夠之前 bestSplit 只會給全真人的場
         if (late(anchor)) matches.push(make(anchor.mode, [anchor], []));   // 真的沒有別的真人才全 AI
@@ -168,7 +195,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
       const rv = players.map(x => ratingOf(x, m.mode) || { rating: 500, placed: 0, tier: null });
       const rs = rv.map(r => r.rating);
       if (Math.max(...rs) - Math.min(...rs) > 2000) return fail('隊員分數差超過 2000，不能一起排積分賽（可以去自訂房間一起打）');
-      mm.add({ key, mode: m.mode, players: players.map((x, i) => ({ player: x, name: names.get(x), title: profiles.get(x)?.title || '', rating: rs[i], placed: rv[i].placed || 0, tier: rv[i].tier || null })) });
+      mm.add({ key, mode: m.mode, players: players.map((x, i) => ({ player: x, name: names.get(x), title: profiles.get(x)?.title || '', rating: rs[i], placed: rv[i].placed || 0, wins: rv[i].wins || 0, tier: rv[i].tier || null })) });
       roster.set(key, players.slice().sort().join('|'));
       for (const x of players) toPlayer(x, { k: 'mm-status', state: 'searching', mode: m.mode, ...mm.status(key) });
       return true;

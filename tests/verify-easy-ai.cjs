@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
   const M = await load('server/shared/matchmaker.mjs'), { applyRookie } = await load('engine/ai-brain.js'), { createGameCore } = await load('server/match/game-core.mjs');
   for (let r = 0, last = 9; r <= 1000; r += 50) { const k = M.rookieFor(r); assert(k <= last); last = k; }
   assert(M.rookieFor(500) >= 0.2 && M.rookieFor(500) <= 0.4); assert.equal(M.rookieFor(1000), 0); assert.equal(M.rookieFor(6000), 0); assert.equal(M.rookieFor(NaN), M.rookieFor(500));
-  assert.equal(M.rookieFor(900, true), 1, '連輸 3 場用最弱'); assert(read('server/rt/server.mjs').includes('mateUp[t] || extra?.cup ? 0 : rookieFor(r, easy[1 - t])'), '連輸的那隊，對面用最弱；盃賽不變弱');
+  assert.equal(M.rookieFor(900, true), 1, '連輸 3 場用最弱'); assert(read('server/rt/server.mjs').includes('mateUp[t] || extra?.cup ? 0 : place[1 - t]?.rk ?? rookieFor(r, easy[1 - t])'), '連輸的那隊，對面用最弱；盃賽不變弱');
   { const L = { speed: 4.2, react: 0.3, passErr: 0.22, setErr: 0.11, spike: [12, 15], out: 0.03, net: 0.015, tip: 0.15, miss: 0.04, blockSkill: 0.4, judge: 0.75, aim: 0, serve: { float: 0.3 } }, W = applyRookie(L, 1);
     assert(W.speed < L.speed * 0.7 && W.react > 0.6 && W.spike[1] < 11, '弱在跑慢、反應慢、球輕'); assert(W.miss <= 0.12 && W.out + W.net < 0.1, '不靠一直失誤（使用者 12-13）'); }
   console.log('PASS 積分賽低分電腦變弱、連輸 3 場最弱');

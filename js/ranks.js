@@ -1,5 +1,13 @@
-// 積分段位（使用者 2026-11-18 定）：網頁和台北伺服器共用這一份。前 10 場是「開啟天梯模式」（2026-12-10 使用者：原本叫定級；新玩家從 500 分開始，才會先遇到比較弱的電腦），先不顯示段位。
-export const PLACEMENT_GAMES = 10;
+// 積分段位（使用者 2026-11-18 定）：網頁和台北伺服器共用這一份。前幾場是「定級賽」（新玩家從 500 分開始），先不顯示段位。
+// 2026-12-28 使用者「5場就好」「一場100」「五場全贏進階到1000」、輸一場扣「40」：10 場改 5 場；定級賽固定贏 +100、輸 -40（不看對手、不看表現），定級完照舊 15～35。
+//   五場全贏＝1000 分，補 1 分直接進「新手」（1001）。贏 5～0 場：1001／860／720／580／440／300
+export const PLACEMENT_GAMES = 5, PLACEMENT_WIN = 100, PLACEMENT_LOSS = 40;
+export function placementChange(c, games) {   // c：rankedChanges 的一筆；games：這場之前打過幾場。定級完的人原封不動
+  if (!(games < PLACEMENT_GAMES)) return c;
+  let after = Math.max(0, c.before + (c.won ? PLACEMENT_WIN : -PLACEMENT_LOSS));
+  if (c.won && games + 1 >= PLACEMENT_GAMES && after === TIERS[1].min - 1) after++;
+  return { ...c, delta: after - c.before, after, base: null, perf: 0, mb: 0 };   // base＝null：結算畫面不拆開寫「基本×表現」
+}
 export const TIERS = [
   { name: '菜雞', min: 0 },
   { name: '新手', min: 1001 },

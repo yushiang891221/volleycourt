@@ -8,7 +8,7 @@ import { decodeLook, EQUIP } from './avatar-toy.js';
 import * as P from './progress.js';
 import { devIcon, devKind } from './device-icon.js';
 import { installParty } from './lobby-party.js';
-import { tierOf, TIERS } from './ranks.js';
+import { tierOf, TIERS, PLACEMENT_GAMES } from './ranks.js';
 import './login-week.js';
 import './lobby-news.js?v=1227';
 import { svg, jersey, STICKERS } from './lobby-art.js';
@@ -51,7 +51,7 @@ let partyId = null, members = [], rating = { placed: 0 }, ratings = null, myLike
 let aiCount = 0, aiSeed = 0, aiOn = false, aiAsk = -1, aiReal = null;
 const searching = () => match.state === 'searching';
 const canLead = () => !partyId || !!members[0]?.isLeader;
-const placed = m => m.rating !== null && (Number(m.placed) >= 10 || m.placed === true);
+const placed = m => m.rating !== null && (Number(m.placed) >= PLACEMENT_GAMES || m.placed === true);
 const none = () => {};
 
 // js/lobby-party.js 會把 onStartMatch、openInvite… 換成真的；第一筆隊員是自己
@@ -239,7 +239,7 @@ function drawMe() {
   const a = mk('span', 'l2-r1'), b = mk('span', 'l2-r2'), nm = mk('b', 'l2-name', nick()); nm.dataset.raw = '';
   a.append(nm, badge('coin', p.coins || 0, 'coin'));
   if (placed(rating)) { b.append(mk('span', 'l2-tier', rating.tier || tierOf(rating.rating) || ''), mk('strong', '', `${num(rating.rating)} 分`)); if (rating.shields > 0) b.append(badge('shield', rating.shields, 'shield')); }
-  else b.append(mk('span', 'l2-tier', '定級賽'), mk('strong', '', `${Math.max(0, Math.min(9, Number(rating.placed) || 0))} / 10`));
+  else b.append(mk('span', 'l2-tier', '定級賽'), mk('strong', '', `${Math.max(0, Math.min(PLACEMENT_GAMES - 1, Number(rating.placed) || 0))} / ${PLACEMENT_GAMES}`));
   const lk = myLikes ?? 0; if (lk > 0) b.append(badge('like', lk, 'like'));
   const box = mk('span', 'l2-rows'); box.append(a, b); me.replaceChildren(lv, box);
 }
@@ -343,7 +343,7 @@ function openMate(b, m, i) {
 const BOT_NAMES = ['椅子', '小柚子', '排球菜鳥', '羅解', '晴天', '小胖', '摳PP', '米粒', '來一克', '咖啡', 'Jolin', '潔西卡', '布丁', 'Andy', '你多惠', '小雨', '熊大', '牛奶糖', '札克', 'Joe曼', '跳跳', '小魚', '來陰的', 'Thomas'];
 function aiMate(k) {
   const r = aiReal?.seed === aiSeed ? aiReal.list[k] : null;
-  if (r) return { id: `ai-${aiSeed}-${k}`, ai: true, name: r.name, look: aiLook(r.bid), rating: r.rating, tier: Number(r.placed) >= 10 ? tierOf(r.rating) : null };
+  if (r) return { id: `ai-${aiSeed}-${k}`, ai: true, name: r.name, look: aiLook(r.bid), rating: r.rating, tier: Number(r.placed) >= PLACEMENT_GAMES ? tierOf(r.rating) : null };
   const v = Math.max(0, Math.round((Number(rating.rating) || 500) + (((aiSeed * 9301 + k * 49297) % 233280) / 233280 - .5) * 600));
   return { id: `ai-${aiSeed}-${k}`, ai: true, name: BOT_NAMES[(aiSeed + k * 7) % BOT_NAMES.length], rating: v, tier: tierOf(v) };
 }
