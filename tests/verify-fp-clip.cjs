@@ -155,7 +155,7 @@ const PAGE = String.raw`(async () => {
     // 12-18 以前視窗 640×360 時網頁可視高度只剩約 265，遊戲畫面是空的 → 身體根本沒畫，往下看的數字一直是 0（量了個空）
     //   → 版面固定 1280×720、像素比 0.5（實際畫 640×360 個點，CPU 不會變重）
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 0.5, mobile: false });
-    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug&fpb=1` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug&fpb=1${process.env.FPCLIP_Q || ""}` });
     const r = await send('Runtime.evaluate', { expression: PAGE.replace('__LOOK0__', String(L0)).replace('__LOOK1__', String(L1)).replace('__FULL__', process.env.FPCLIP_FULL ? 'true' : 'false'), awaitPromise: true, returnByValue: true, timeout: 900000 });
     if (r.result?.exceptionDetails) throw new Error('網頁裡的量測程式出錯：' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
     res = r.result?.result?.value;
