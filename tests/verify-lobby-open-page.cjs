@@ -88,9 +88,9 @@ const FAKE = (has) => `(() => {
     const off = await run(false), on = await run(true), many = (l, n) => l.filter((x) => x === n).length;
     assert.equal(many(on, 'profiles') + many(on, 'my_looks') + many(on, 'my_team') + many(on, 'my_team_wear'), 0, '登入那四樣不再單獨讀');
     assert.equal(on.filter((x) => x.startsWith('lobby_open(')).length, 2, '登入一包、進大廳一包');
-    for (const k of ['heartbeat', 'my_progress', 'my_missions']) assert.ok(on.some((x) => x.startsWith('lobby_open(') && x.includes(k)), k + ' 要在進大廳那一包');
+    for (const k of ['heartbeat', 'my_progress', 'my_missions', 'cup_list']) assert.ok(on.some((x) => x.startsWith('lobby_open(') && x.includes(k)), k + ' 要在進大廳那一包');
     for (const l of [off, on]) for (const k of ['friend_badge', 'touch_seen_dev', 'touch_seen', 'active_sessions 查']) assert.equal(many(l, k), 0, k + '：心跳已經帶回來，不要另外查');
-    assert.equal(off.filter((x) => x.startsWith('lobby_open(')).length, 1, '沒貼：只試一次'); assert.ok(on.length <= 6, `貼了之後要 6 次以內，現在 ${on.length}`);
+    assert.equal(off.filter((x) => x.startsWith('lobby_open(')).length, 1, '沒貼：只試一次'); assert.equal(many(on, 'cup_list'), 0, '比賽清單也在那一包'); assert.ok(on.length <= 5, `貼了之後要 5 次以內，現在 ${on.length}`);
     assert.deepEqual(b.errs, []);
     console.log(`PASS 真的大廳：開一次從 ${off.length - 1} 次變 ${on.length} 次（資料庫有沒有貼都進得去，名字、金幣、紅點都對）`);
   });

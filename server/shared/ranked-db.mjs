@@ -94,6 +94,21 @@ export async function giveLikeDay(match, giver, receiver) {
   };
   return Promise.race([call(), new Promise(res => { const t = setTimeout(() => res(null), 5000); t.unref?.(); })]);
 }
+// 12-28 省資料庫（supabase/095）：進大廳要的兩種積分＋讚數一次讀回來。null＝還沒貼 095（10 分鐘內不再試），照舊分開讀；
+//   讀不到（斷線、太慢）→ failed，分數先當 500，跟 ratingsOf 一樣不能記進記憶
+let cardMissing = 0;
+export async function playerCard(player) {
+  if (!SERVICE || !UUID.test(player || '') || Date.now() - cardMissing < 10 * 60e3) return null;
+  const view = r => ({ rating: r?.rating ?? 500, games: r?.games ?? 0, wins: r?.wins ?? 0, shields: r?.shields ?? 0, floor: r?.shield_floor ?? 0 });
+  try {
+    const c = await rpc('player_card', { p_player: player }, SERVICE);
+    if (!c || !c['2v2'] || !c['6v6']) return null;
+    return { ratings: { '2v2': view(c['2v2']), '6v6': view(c['6v6']) }, likes: c.likes | 0 };
+  } catch (e) {
+    if (/PGRST202|Could not find the function/.test(e.message)) { cardMissing = Date.now(); return null; }
+    console.warn('[積分] 查分數失敗', e.message); return { failed: true, ratings: { '2v2': { rating: 500, games: 0, wins: 0 }, '6v6': { rating: 500, games: 0, wins: 0 } } };
+  }
+}
 export async function likesOf(players) {
   const out = new Map(), ids = players.filter(p => UUID.test(p || ''));
   if (!SERVICE || !ids.length) return out;

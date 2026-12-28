@@ -112,7 +112,7 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
       assert.deepEqual([await same(A), await same(B)], [true, true], '打到一半斷線，各自改跟電腦打了（要從頭到尾都是伺服器那一場，結算看得到對方）'); assert.equal(s[0], s[1], '兩邊比分一樣'); assert(Math.max(...s[0].split(':').map(Number)) >= 5, '先到 5 分（平手要贏 2 分）'); await sl(1500); await A.shot('5-甲結算'); await B.shot('5-乙結算');
       assert.deepEqual([...A.errs, ...B.errs], [], '網頁錯誤'); ok('兩個訪客從大廳排隊打到完：' + s[0]);
       // 結算按「再打一場」：在結算上開同一個等待畫面；返回＝回到結算；兩個都按＝再遇到對方，進新的一間
-      const again = `document.querySelector('#mr-panel .mr-go').click()`, room1 = a.room, base = await people(); A.errs.length = B.errs.length = 0;   // base：打完還連在剛剛那間的人
+      const again = `[...document.querySelectorAll('#mr-panel .mr-go, #mr-panel .mr-leave')].find((b) => b.textContent === '再打一場').click()`, room1 = a.room, base = await people(); A.errs.length = B.errs.length = 0;   // base：打完還連在剛剛那間的人
       await A.ev(again); await A.until('結算上的等待畫面', `${BOX}?.open && +document.querySelector('#guest-wait .gw-n').textContent < 15`); assert(await A.ev(fit), '結算上的等待畫面要整個看得到'); await A.shot('6-再打一場');
       await A.ev(`document.querySelector('#guest-wait .back').click()`); await A.until('返回後還在結算', `!${BOX} && !!document.querySelector('#mr-panel [data-close]')?.getClientRects().length`); for (let i = 0; i < 40 && await people() > base; i++) await sl(50); assert(await people() <= base, '返回後不再排隊');
       await A.ev(again); await A.until('甲又在排', `${BOX}?.open`); await B.ev(again); const NEW = `/gr=G/.test(location.search) && !location.search.includes('${room1}') && document.getElementById('game-loading')?.hidden && new URLSearchParams(location.search).get('gr')`;

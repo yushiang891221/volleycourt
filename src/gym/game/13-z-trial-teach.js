@@ -118,6 +118,7 @@ function teachServe(dt) {
 // ---- 球往哪裡飛：一律用算好的拋物線（T＝球飛幾秒；球的時間比真的慢，見 VB.ts）
 function teachFly(b, lx, lz, y, T) {
   const p = b.m.position, [x, z] = vmW(lx, lz); b.v.set((x - p.x) / T, (y - p.y) / T + 4.9 * T, (z - p.z) / T); b.acc = null; b.float = null; b.err = null;
+  if (b.lk === 'set') vbMarkSet(b);   // 舉球改了方向：地上的黃圈（扣的人會在那裡）跟著重算，不然留在原本要舉的地方（12-28 使用者「為什麼落點跟打的人位置不一樣」）
 }
 function teachPlan(kind, b) { TEACH.plan = { kind, b }; walk.recv = null; walk.ohQ = null; if (walk.setAim || walk.setQ) vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; }
 // 給玩家舉的球（12-28 第 3 項）：隊友一碰到球就出發。第一顆停三次，之後不停；自己舉出去、隊友打得到一次就算會，試三顆還沒做到就先往下教
