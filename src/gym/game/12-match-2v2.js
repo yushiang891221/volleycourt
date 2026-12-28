@@ -44,7 +44,8 @@ let VM_BOTS = {};   // AI 帳號：{ AI 代號: { name, lv } }（只有積分賽
 //   對面電腦跟積分賽 500 分一樣再弱 0.3（a.rk，engine/ai-brain.js applyRookie）
 let VM_NOVICE = false;
 function vmNoviceEase() {   // 每次擺發球位置重算一次：真人中途離開、連回來也對
-  if (!VM_NOVICE) return; const man = VM.team.map((T) => T.some((id) => !VM.ai.has(id)));
+  if (!VM_NOVICE || VM.steer) return;   /* 正在教（VM.steer）：電腦要接得到、打得到，強度由教學管，教完下一次發球再照新手調（12-28「打一球」隊友每次都追不到舉球） */
+  const man = VM.team.map((T) => T.some((id) => !VM.ai.has(id)));
   for (const a of VM.ai.values()) { const mine = man[a.team], foe = man[1 - a.team]; a.lv = mine && !foe ? 2 : 1; a.rk = foe && !mine ? 0.3 : 0; }
 }
 const vmLv = (a) => (a && a.lv != null && vmLevelAt(a.lv)) || VM_LEVELS[VM_OPT.lv] || VM_LEVELS[2];   // AI 帳號照自己的強度，其他 AI 隊友和對手同一級
