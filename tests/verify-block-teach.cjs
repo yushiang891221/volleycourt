@@ -38,7 +38,7 @@ for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of 
   if (process.env.SHOW) console.log(say, JSON.stringify(g.out[0]));
 }
 let n = 0, ok = 0; const bad = [];
-for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of Object.entries(FPS).slice(0, 2)) for (const late of [0.15, 0.25, 0.35]) {   // 第二顆：不停。看到字 late 秒後才動
+for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of Object.entries(FPS)) for (const late of [0.15, 0.25, 0.35]) {   // 第二顆：不停。看到字 late 秒後才動
   const g = game(phone, at, 1), { W } = g; let since = 0, u0 = '', go = false, jump = false;
   for (let i = 0; i < 6000 && !g.out.length; i++) g.tick(fr(i), (s, dt) => {
     if (!s) return; const u = s.ui || ''; assert(!u.endsWith('!'), '第二顆不能停'); if (u !== u0) { u0 = u; since = 0; } since += dt; if (u === 'go' && since >= late) go = true; walk(g, s, go);

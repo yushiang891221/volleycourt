@@ -152,7 +152,22 @@ function zoom(k) {
 const tooMany = () => { const n = members.length; return toast(`隊伍有 ${n} 人，請選 6 對 6`); };
 // 台北把 4 對 4 關掉：一個人的話換回 2 對 2（還在排隊的等取消了再換）
 const drop4 = () => { if (!has4() && casual() && !partyId && !searching()) { joined = false; setMode('2v2'); } };
+// 新手教學重做第 7、8 項：第一次按開始配對問一次（js/first-ask.js）。戰績還沒讀到、有隊友、打過的人都不問；問過就記住，不再問
+const flag = k => { try { return localStorage.getItem(k) === '1'; } catch { return true; } };   // 不能存的瀏覽器：不問，免得每次都問
+const games = k => Number(ratings?.[k]?.placed) || 0;
+function firstAsk(k) {
+  if (!ratings || members.length > 1 || partyId) return '';
+  if (k === '6v6' && !games('6v6') && !flag('vb.ask.six') && !flag('vb.class.position')) return 'six';
+  return casual() || k === '4v4' || games('2v2') + games('6v6') || flag('vb.spiked') || flag('vb.ask.atk') ? '' : 'atk';
+}
+let asking = false;
 function start(k) {
+  const q = searching() || asking || !canLead() ? '' : firstAsk(k); if (!q) return asking || begin(k);
+  asking = true; const F = import('./first-ask.js'); save('vb.ask.' + q, '1');
+  F.then(m => m.ask(q)).catch(() => 'play').then(r => { asking = false; if (r === 'play') begin(k); else if (r === 'learn') gym({ tutorial: q }); });
+}
+function gym(q) { const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }), u = () => 'gym.html?' + p; window.VBLobby?.carry?.(p); if (globalThis.VBGo) VBGo(u()); else location.href = u(); }
+function begin(k) {
   if (searching()) return;
   if (!canLead()) return toast('等隊長開始配對');
   if (members.length > SIZE[k]) return tooMany();
@@ -187,7 +202,7 @@ function drawPrac() {
   const ai = strip('p-ai', '跟電腦打', '#22345E', CR, .52); ai.style.setProperty('--n', PRAC.length); ai.dataset.g = 'vsai'; lockSub(ai, '2 對 2，選強度'); ai.onclick = () => { vsai = true; drawRank(true); };
   prac.replaceChildren(...PRAC.map(([im, t, s, cl, fg, q], i) => {
     const b = strip('p-' + im, t, cl, fg, .52); b.style.setProperty('--n', i); if (im === 'atk') b.dataset.g = 'challenge'; lockSub(b, im === 'tut' && done ? (done >= 6 ? '完成' : `${done} / 6`) : s);
-    b.onclick = () => { b.disabled = true; const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }); window.VBLobby?.carry?.(p); { const u = 'gym.html?' + p; if (globalThis.VBGo) VBGo(u); else location.href = u; } }; return b;
+    b.onclick = () => { b.disabled = true; gym(q); }; return b;
   }), ai);
 }
 addEventListener('pageshow', e => e.persisted && drawPrac());   // 從球館按上一頁回來，剛剛按的那條要能再按
@@ -493,3 +508,6 @@ function entered() {
 }
 if (globalThis.VBIntro?.entered) entered(); else addEventListener('vb-lobby-enter', entered, { once: true });
 installParty(api, { myLookCode, setMode });
+// 小教室看完站位按「去配對」回來（js/tutorial.js 寫的 vb.next）：停在 6 對 6 那張卡
+function nextUp() { let k; try { k = sessionStorage.getItem('vb.next'); sessionStorage.removeItem('vb.next'); } catch {} if (k !== '6v6' || guest() || searching() || partyId) return; setMode(k); pick = 'rank'; focus = k; joined = false; drawRank(true); }
+nextUp(); addEventListener('pageshow', e => e.persisted && nextUp());

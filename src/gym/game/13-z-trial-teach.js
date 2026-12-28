@@ -35,7 +35,8 @@ function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈�
 }
 // ---- 學完、跳過以後：下一次發球才開始計分，比分和每個人的數據一起從 0 開始（教到一半那球不算，不然兩邊會對不上）。12-28 使用者「分數跟記分板不合理」
 function teachCount() {
-  if (!VM.noScore || VM.phase !== 'serve') return; VM.noScore = false; VM.sc = [0, 0];
+  if (!VM.noScore || VM.phase !== 'serve' || !TEACH.skip && !TEACH.served && vmServer() === vmMe()) return;   /* 這一球還要補教發球：也不算 */
+  VM.noScore = false; VM.sc = [0, 0];
   Object.assign(MREC, { t0: Date.now(), pf: {}, blkR: {}, last: null, save: null, local: { p: 0, sets: {} }, spk: { k: 0, h: 0 } });
   if (!TEACH.one) vmSay('現在開始計分', 'srv', 2600);   // 「打一球」的字卡自己會說
 }
