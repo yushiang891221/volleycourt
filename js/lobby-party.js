@@ -158,7 +158,7 @@ export function installParty(api, { myLookCode, setMode }) {
     } else if (m.k === 'party-invited') {
       clearIncoming();
       incoming = { ...m, deadline:Date.now() + Math.min(30000, Math.max(0, Number(m.expiresIn) || 0)) };
-      $('party-incoming-title').textContent = `${m.from} 邀請你一起打 ${m.mode === '6v6' ? '6 對 6' : '2 對 2'}`;
+      $('party-incoming-title').textContent = `${m.from} 邀請你一起打 ${{ '4v4': '4 對 4', '6v6': '6 對 6' }[m.mode] || '2 對 2'}`;
       $('party-incoming').showModal();
       const tick = () => { if (!incoming) return; const seconds = Math.max(0, Math.ceil((incoming.deadline - Date.now()) / 1000)); $('party-countdown').textContent = `${seconds} 秒後邀請失效`; if (!seconds) clearIncoming(); };
       timer = setInterval(tick, 250); tick();
