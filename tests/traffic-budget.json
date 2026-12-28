@@ -3,7 +3,13 @@
  "程式上限KB": {
   "比賽頁": 760,
   "其他程式": 860,
-  "樣式": 155
+  "樣式": 155,
+  "非玩家程式": 20
+ },
+ "非玩家程式": {
+  "js/creator.js": "character-creator.html",
+  "js/ops.js": "ops.html",
+  "js/ops-cup.js": "ops.html"
  },
  "大檔": {
   "assets/bgm/lobby-theme.mp3": {
