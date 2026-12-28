@@ -112,6 +112,9 @@ let base = '';
     // 有的手機切走再回來會送「離開」，回來沒有 pageshow：不能留一片黑，要自己重新載入、不跳確認視窗，並記一筆
     await b.ev(`(() => { window.__old = 1; const er = window.errReport; er.note = (k, m, x) => sessionStorage.setItem('again', JSON.stringify([m, x])); window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })); return 1; })()`);
     await b.until('自己重新載入', `/gym/.test(location.pathname) && !window.__old`, 30000); await ready(); assert.equal(await b.ev('__gym.renderer.getContext().isContextLost()'), false); const G = JSON.parse(await b.ev(`sessionStorage.getItem('again')`)); assert(/重新載入/.test(G[0]) && G[1].how === 'timer', JSON.stringify(G));
+    // 真的瀏覽器按上一頁回來：先送「看得到了」、後送 pageshow（12-28 量過）→ 要記成 back，不能當成誤觸發
+    await b.ev(`(() => { window.__old = 1; sessionStorage.removeItem('again'); const er = window.errReport; er.note = (k, m, x) => sessionStorage.setItem('again', JSON.stringify([m, x])); window.__leavingOk = true; window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return 1; })()`);
+    await b.until('按上一頁也重新載入', `/gym/.test(location.pathname) && !window.__old`, 30000); await ready(); const B = JSON.parse(await b.ev(`sessionStorage.getItem('again')`)); assert(B[1].how === 'back' && B[1].left === 1, JSON.stringify(B));
     console.log('過：離開球館記憶體還掉了，按上一頁、切走再回來都能玩', JSON.stringify([F.a, F.b]));
   });
   console.log('PASS 按鍵和進球館'); server.close(); process.exit(0);
