@@ -141,7 +141,7 @@ const groundMat = new THREE.MeshStandardMaterial({ color: 0xece5d9, roughness: 1
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.03;
-ground.receiveShadow = true;
+ground.receiveShadow = true; ground.userData.last = 9;   /* 12-29 練球室的地板疊了好幾層，被蓋住的最後畫（說明在下面 setOpaqueSort） */
 scene.add(ground);
 
 // ---------------------------------------------------------------- post-processing：角落陰影（GTAO）→ 泛光 → AgX 色調 → SMAA
@@ -267,6 +267,7 @@ const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHON
 {
   const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => { const m = r.material, f = renderer.info.render.frame; if (m._sortF !== f) { m._sortF = f; m._sortP = props.get(m).currentProgram?.id ?? 0; } return m._sortP; };   // 一張只查一次（排序會問上千次）
   // 12-28 手機降溫：體育館的地板、觀眾、看台（userData.last＝1、2、3、4）最後才畫，被人、球場地板擋住的地方就不用算顏色（內建顯示晶片每張省約一成，畫面不變）。不用 renderOrder：分享圖把 renderOrder > 0 當特效
+  // 12-29 練球室也一樣：木地板 5 → 館的水泥地 8 → 館外的大地 9。以前從最底下畫上來，三層整片都算、只看得到最上面那層 → 手機每張省 1.7～3.4 毫秒（內建顯示晶片）。牆、屋頂不排：只多省 0.1 毫秒，牆角還會有幾十個點變色
   const last = (r) => r.object.userData.last || 0;
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || last(a) - last(b) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 }
