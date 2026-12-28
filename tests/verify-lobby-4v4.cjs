@@ -82,6 +82,7 @@ let base = '';
       if (login) await b.ev(`localStorage.setItem('test.in', '1'); localStorage.setItem('vb.account.owner', '${ME}'); localStorage.setItem('sb-${REF}-auth-token', ${JSON.stringify(session(ME))})`);
       await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(400);
       await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me .l2-name')`); await sl(600);
+      if (process.env.WIDE) await b.ev(`(async () => { const s = document.createElement('style'); s.textContent = "@font-face{font-family:'Noto Sans TC';src:local('Verdana Bold'),local('DejaVu Sans Bold');font-weight:100 900}"; document.head.append(s); await document.fonts.load("700 16px 'Noto Sans TC'"); })()`);   // WIDE=1 用比較寬的字量（GitHub 那台沒有 Noto Sans TC）
       await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
     };
     // 台北送來的 state：旗標先記下、再畫房間列表（跟 js/lobby.js 同樣的順序）

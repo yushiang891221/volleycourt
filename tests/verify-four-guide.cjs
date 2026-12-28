@@ -8,7 +8,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
 const F = require('../js/court-formations.js'), CF = F.get ? F : globalThis.CourtFormations;
 assert.deepEqual(CF.get(4).map((z) => z.name), ['後排右', '後排左', '前排左', '前排右']); assert.deepEqual(CF.get(4).map((z) => !!z.front), [false, false, true, true]);
 { const z = CF.get(4), first = z.map((q, k) => ({ q, k })).sort((a, b) => Number(b.q.front) - Number(a.q.front) || a.q.L - b.q.L || a.k - b.k).map((o) => o.k); assert.deepEqual(first.slice(0, 2), [3, 2]); ok('誰舉球跟遊戲一樣：前排右，再來前排左'); }
-const page = '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#33507A"><script src="/js/i18n.js"></script></body>';
+const page = '<!doctype html><meta charset="utf-8">'+(process.env.WIDE ? "<style>@font-face{font-family:\'Noto Sans TC\';src:local(\'Verdana Bold\'),local(\'DejaVu Sans Bold\');font-weight:100 900}</style>" : '')+'<body style="margin:0;background:#33507A"><script src="/js/i18n.js"></script></body>';
 const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return r.end(page); } const f = path.join(root, path.normalize(u)); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(fs.readFileSync(f)); });
 (async () => {
   if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
