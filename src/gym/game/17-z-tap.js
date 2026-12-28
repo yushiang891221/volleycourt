@@ -10,7 +10,7 @@
   const D = new Map(), noted = new Set(); let real = -1e9, made = -1e9, mx = 0, my = 0, late = 0, scrolled = -1e9, saw = false;
   const name = (el) => !el ? '沒有' : (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).slice(0, 60);
   const panel = () => { const p = $('mr-panel'); return p && !p.hidden ? p : null; };
-  const note = (msg, x) => { if (noted.has(msg)) return; noted.add(msg); window.errReport?.note('game', msg, { ...x, res: panel() ? 1 : 0, ph: VM.on ? VM.phase : '' }); };   // 同一種一頁只記一次
+  const note = (msg, x) => { if (noted.has(msg)) return; noted.add(msg); window.errReport?.note('game', msg, { ...x, res: panel() ? 1 : 0, ph: VM.on ? VM.phase : '' }, true); };   /* true＝跟打完那包或離開時一起送，不單獨寫一次資料庫 */   // 同一種一頁只記一次
   const fire = (b, c) => { made = performance.now(); mx = c.clientX; my = c.clientY; b.click(); };   // c＝手指放開的位置：晚到的點擊會在同一個地方
   const shown = (b) => b && !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden';
   const inBox = (b, x, y, m = 0) => { const r = b.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };

@@ -25,7 +25,7 @@
       if (!d?.b || e.timeStamp - d.ts > 500 || d.t - scrolled < 300 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;
       const b = d.b; setTimeout(() => {
         if (real >= now - 5 || scrolled >= d.t || e.defaultPrevented || d.e.defaultPrevented || !b.isConnected || b.disabled || !b.contains(document.elementFromPoint(c.clientX, c.clientY))) return;
-        if (!noted) { noted = true; window.errReport?.note('game', '大廳點了沒反應，已補上', { key: name(b), multi: e.touches.length }); }
+        if (!noted) { noted = true; if (Math.random() < 0.1 || /[?&]errlog\b/.test(location.search)) window.errReport?.note('game', '大廳點了沒反應，已補上', { key: name(b), multi: e.touches.length, k: 10 }); }   /* 12-28 補救已經證實有效：只抽 1／10（k＝一筆代表幾次） */
         made = performance.now(); mx = c.clientX; my = c.clientY; b.click();
       }, 120);
     }
