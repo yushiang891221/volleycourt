@@ -31889,8 +31889,11 @@ function touchHitFx(kind, q, dist) {
   const live = (b, x, y) => b.isConnected && !b.disabled && b.contains(document.elementFromPoint(x, y));
   // 沒點到鍵，但那個位置有看得到的鍵＝被別的東西蓋住：記下最上層是什麼（只看玩家回報的那幾顆，開著視窗時不算）
   const covered = (el, x, y) => {
-    if (noted.has('按鍵被蓋住點不到') || busy()) return;
+    if (busy()) return;
     const p = panel(); if (p && p.classList.contains('peek')) return;
+    // 結算的鍵也是斜角，手機上又小顆：點到切掉的角、或差 6 點以內，都算那顆（12-28 紀錄：「被蓋住」一半是點在結算鍵的角落，最上層是那排鍵的底）
+    if (p) { const d = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); }, b = [...p.querySelectorAll('.mr-btns button, .mr-peek')].filter((q) => shown(q) && el.contains(q) && inBox(q, x, y, 6)).sort((m, n) => d(m) - d(n))[0]; if (b) { tbAdd('tapE'); fire(b); return; } }
+    if (noted.has('按鍵被蓋住點不到')) return;
     for (const b of p ? p.querySelectorAll('.mr-btns button, .mr-peek') : [$('tmenu'), $('tview')]) {
       if (shown(b) && inBox(b, x, y)) { note('按鍵被蓋住點不到', { key: name(b), top: name(el) }); return; }
     }
