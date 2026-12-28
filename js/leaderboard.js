@@ -113,7 +113,7 @@ async function load(d) {
     const top = rows.filter(r => r.rank <= 3).slice(0, 3), rest = rows.filter(r => !top.includes(r));
     pod.innerHTML = top.map(r => podium(r, kind)).join('');
     const empty = scope === 'team' ? '加入球隊後，這裡會列出隊友的排名'
-      : tab === 'ladder' ? '還沒有人上榜：打滿 10 場積分賽就會出現在這裡'
+      : tab === 'ladder' ? '還沒有人上榜：打滿 5 場積分賽就會出現在這裡'
       : tab === 'chal' ? (per === 'week' ? '這週還沒有人挑戰：練習 → 挑戰模式' : '還沒有人挑戰：練習 → 挑戰模式')
       : (kind === 'km' || kind === 'hh') ? '準備中' : tab === 'week' ? '這週還沒有紀錄' : '還沒有人上榜';
     list.innerHTML = rest.map(r => row(r, false, kind)).join('') || (rows.length ? '' : `<li class="rb-empty">${empty}</li>`);

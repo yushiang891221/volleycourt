@@ -301,7 +301,7 @@
 {}後歸零 | Resets in {0*} | {0*}後にリセット
 要登入才能看排行榜 | Sign in to see the leaderboard | ランキングにはログインが必要です
 加入球隊後，這裡會列出隊友的排名 | Join a team to see your teammates' ranks | チームに入ると仲間の順位が見られます
-還沒有人上榜：打滿 10 場積分賽就會出現在這裡 | No one yet. Play 10 ranked matches to appear here | まだだれもいません。ランクマッチ10試合で載ります
+還沒有人上榜：打滿 5 場積分賽就會出現在這裡 | No one yet. Play 5 ranked matches to appear here | まだだれもいません。ランクマッチ5試合で載ります
 這週還沒有人挑戰：練習 → 挑戰模式 | No one this week. Go to Practice, then Challenge | 今週はまだ記録なし。練習 → チャレンジ
 還沒有人挑戰：練習 → 挑戰模式 | No one yet. Go to Practice, then Challenge | まだ記録なし。練習 → チャレンジ
 準備中 | Coming soon | 準備中

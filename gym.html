@@ -1694,7 +1694,7 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
   function playerCard(slot, i, n, plan) {
     const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
     const bot = !!info?.bot || !id, rating = Number(info?.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info?.placed) || 0;
-    const tier = info?.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`);
+    const tier = info?.tier || (bot || placed >= 5 ? rankFor(rating) : `開啟天梯模式 ${placed}/5`);
     const slotEl = document.createElement('div'); slotEl.className = `rl-slot${n === 6 ? ' rl-six-slot' : ''}`; slotEl.dataset.rosterSlot = String(slot);
     const card = document.createElement('div'); card.className = 'rl-player';
     const avatar = document.createElement('img'); avatar.className = 'rl-avatar'; avatar.alt = ''; avatar.decoding = 'async';
@@ -2020,7 +2020,7 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
         if (!look) wait.push([t, k, id]);
         if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `定級賽 ${placed}/10`), rating: !cupTeam && (bot || placed >= 10) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 5 ? rankFor(rating) : `定級賽 ${placed}/5`), rating: !cupTeam && (bot || placed >= 5) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
       const map = loadingMap(params);
       opts = { teams, map, tips: loadingTips('ranked'), ...(plan.cup ? { mode: '大型盃賽', title: String(plan.cup.round || '盃賽').slice(0, 16), line: [mapName(map)] } : { mode: '積分賽', title: n > 2 ? '6 對 6' : '2 對 2', line: [mapName(map), '一局 15 分'] }) };   /* 12-21 盃賽：中間寫場次（決賽、準決賽…） */

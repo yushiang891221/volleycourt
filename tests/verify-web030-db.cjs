@@ -38,5 +38,11 @@ const { makeDb } = require('./supabase-db.cjs');
   console.log('PASS 一場最多 ±100、分數最低 0、查別人分數');
 
   await assert.rejects(report('ROOM4-1-abcdef', '3v3', [{ player: a, delta: 1, won: true }]), /bad mode/);
+  // 12-28 定級賽 5 場（supabase/093_placement_5.sql）：五場全贏 500 → 1001；打滿 5 場就上天梯榜；平常一場還是最多 -100
+  const c = await db.player('全贏'), e = await db.player('四場'), board = async who => (await db.as(who, 'select public.ranked_leaderboard($1, $2) as r', ['2v2', 'all']))[0].r;
+  for (let i = 0; i < 5; i++) { r = await report(`ROOM5-${i}-abcdef`, '2v2', [{ player: c, delta: i < 4 ? 100 : 101, won: true, ...(i < 4 ? {} : { shields: 2, floor: 1001 }) }]); if (i < 4) await report(`ROOM6-${i}-abcdef`, '2v2', [{ player: e, delta: -40, won: false }]); }
+  assert.equal(r.ratings[c], 1001); let bd = await board(e); assert.ok(bd.rows.some(x => x.id === c), '5 場就上榜'); assert.ok(!bd.rows.some(x => x.id === e)); assert.equal(bd.me.need, 1); assert.equal(bd.me.rating, 340);
+  await report('ROOM6-9-abcdef', '2v2', [{ player: e, delta: -40, won: false }]); assert.equal((await board(e)).rows.find(x => x.id === e).rating, 300);
+  console.log('PASS 定級賽 5 場：全贏 1001、5 場上榜');
   console.log('WEB-030 積分資料庫檢查通過');
 })().catch(e => { console.error(e); process.exit(1); });

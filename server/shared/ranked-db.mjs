@@ -17,13 +17,13 @@ async function rpc(fn, args, key) {
   return txt ? JSON.parse(txt) : null;
 }
 
-// 回傳 Map(帳號 → { rating, games, shields, floor })；查不到（例如 SQL 還沒執行）就全部當 500、0 場（037 沒執行時沒有盾牌）
+// 回傳 Map(帳號 → { rating, games, wins, shields, floor })；查不到（例如 SQL 還沒執行）就全部當 500、0 場（037 沒執行時沒有盾牌）
 export async function ratingsOf(players, mode) {
-  const out = new Map(players.map(p => [p, { rating: 500, games: 0 }]));
+  const out = new Map(players.map(p => [p, { rating: 500, games: 0, wins: 0 }]));
   const ids = players.filter(p => /^[0-9a-f-]{36}$/i.test(p));
   if (!ids.length) return out;
   try {
-    for (const r of await rpc('ranked_ratings_of', { p_players: ids, p_mode: mode }, SERVICE || SUPABASE_ANON_KEY)) out.set(r.player, { rating: r.rating, games: r.games, shields: r.shields ?? 0, floor: r.shield_floor ?? 0 });
+    for (const r of await rpc('ranked_ratings_of', { p_players: ids, p_mode: mode }, SERVICE || SUPABASE_ANON_KEY)) out.set(r.player, { rating: r.rating, games: r.games, wins: r.wins ?? 0, shields: r.shields ?? 0, floor: r.shield_floor ?? 0 });
   } catch (e) { console.warn('[積分] 查分數失敗', e.message); out.failed = true; }   // 12-16：失敗的（暫當 500 分）server.mjs 不記進記憶
   return out;
 }
