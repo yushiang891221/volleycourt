@@ -38,10 +38,11 @@
   //   載不到大廳就整個不能用 → 網頁打開 1 分鐘內有程式檔沒載到：先自動重新整理一次（同一頁 3 分鐘內最多一次），不回報；重新整理後還是載不到才回報（retried:1）
   const RETRY_KEY = 'vb.loadRetry';
   function retried() { try { return Date.now() - (JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}')[location.pathname] || 0) < 180000 ? 1 : 0; } catch (e) { return 0; } }
-  function retryOnce() {
+  const MIXED = /Importing a module script failed|dynamically imported module|error loading dynamically|provide an export named|Importing binding name/i;   // 程式檔沒載到；或 12-28 換版那一刻新舊程式混到（新的檔要一個舊檔沒有的名字）：Chrome、Firefox、Safari 的說法
+  function retryOnce(wait) {
     if (Date.now() - t0 > 60000 || retried() || !navigator.onLine) return false;
     try { const o = JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}'); o[location.pathname] = Date.now(); sessionStorage.setItem(RETRY_KEY, JSON.stringify(o)); } catch (e) { return false; }   // 記不住就不重整（免得一直重整）
-    setTimeout(() => location.reload(), 200); return true;
+    setTimeout(() => location.reload(), wait || 200); return true;
   }
   function ctxNow(extra) {
     const c = { t: Math.round((Date.now() - t0) / 1000), ua, vis: document.visibilityState, online: navigator.onLine ? 1 : 0, w: innerWidth, h: innerHeight };
@@ -88,6 +89,7 @@
     }
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
     if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
+    if (MIXED.test(e.message) && retryOnce(1500)) { e.stopImmediatePropagation(); add('load', '新舊程式混到，自動重新載入一次', e.message); return; }   // 等 1.5 秒讓網站換完；球館那邊先不說失敗，重新載入後還是不行才說
     if (/ResizeObserver loop/.test(e.message)) return;   // 瀏覽器自己的警告，不影響畫面
     if (/_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;   // Threads／IG 內建瀏覽器塞進頁面的程式出錯，不是遊戲的
     add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));
@@ -95,7 +97,7 @@
   addEventListener('unhandledrejection', (e) => {
     const r = e.reason;
     if (r && r.name === 'AbortError') return;   // 自己取消的請求
-    if (/Importing a module script failed|dynamically imported module|error loading dynamically/i.test((r && r.message) || '') && retryOnce()) return;   // 程式檔沒載到：一樣先重新整理一次
+    if (MIXED.test((r && r.message) || '') && retryOnce(1500)) return;   // 程式檔沒載到：一樣先重新整理一次
     add('promise', (r && (r.message || r.name)) || String(r), r && r.stack);
   });
   // 12-23 使用者「手機版很容易當掉」「開始修」：網頁整個被手機關掉（閃退）時什麼都送不出來 → 手機、平板每 5 秒在自己手機裡記一次「還開著」，
