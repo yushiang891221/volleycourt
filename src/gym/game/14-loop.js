@@ -178,11 +178,12 @@ function matchPerfEnd(why = 'over') {
   const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || M.frz > 0 || tbBad;
   /* 12-17 使用者「你不能直接幫我測試嗎」：測試站的手機每場都送（不抽樣、不用按測效能），直接送到正式站的回報接口（測試站自己的沒存）；多記地圖、人數 */
   const testSite = /\.pages\.dev$/.test(location.hostname);
-  if (!bad && !testSite && Math.random() >= 0.1) return;
+  const h8 = (new Date().getUTCHours() + 8) % 24, k = !bad ? 10 : h8 >= 17 || h8 < 1 ? 3 : 1;   /* 12-28 流量：這種紀錄資料庫一小時只留 30 筆，傍晚到半夜一小時送上百次、多的白寫 → 那段時間不順的也只抽 1／3；k＝這一筆代表幾場，算比例時要乘 */
+  if (!testSite && Math.random() * k >= 1) return;
   const who = M.who || {}; M.who = null;
   const bat = batEnd(M, +(M.ms / 60000).toFixed(1));
   const info = {
-    bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst), ...(M.frz ? { frz: [M.frz, Math.round(M.frzMax)] } : {}),   /* frz＝停 1 秒以上 [幾次, 最久 ms] */
+    bad: bad ? 1 : 0, k, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst), ...(M.frz ? { frz: [M.frz, Math.round(M.frzMax)] } : {}),   /* frz＝停 1 秒以上 [幾次, 最久 ms] */
     dr: M.dms > 0 ? Math.round(1000 * M.dn / M.dms) : null, d20: Math.round(100 * M.d20 / Math.max(1, M.dn)),   /* 真的畫的張數；兩張隔超過 20 ms 的占幾 % */
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
     wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0,   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
