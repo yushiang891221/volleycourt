@@ -12,7 +12,7 @@ var TEACH = null;   // 時鐘 teachClock 在 13-z-spike-teach.js
 const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', end: 'spike', setL: 'set', setR: 'set' };
 function teachStart() {
   TEACH = { on: true, clock: teachClock(), done: {}, served: false, plan: null, mv: null, v: [0, 0], prompt: '', ace: -1, moveT: 0, moveSeq: -1, ring: null, lv: [...VM.ai.values()].map((a) => [a, a.lv]) };
-  VM.steer = trialSteer; for (const a of VM.ai.values()) a.lv = 4;   // 教的時候電腦要接得到、傳得到；學完換回原本的強度
+  VM.steer = trialSteer; VM.noScore = true; /* 教的球不算分 */ for (const a of VM.ai.values()) a.lv = 4;   // 教的時候電腦要接得到、傳得到；學完換回原本的強度
   const el = document.createElement('div'); el.id = 'teach'; el.className = 'teach'; el.innerHTML = '<div class="tc-dim"></div><div class="tc-joy"><i></i></div><div class="tc-card" role="status" aria-live="polite"></div><button type="button" class="tc-skip">跳過教學<kbd>Enter</kbd></button>';
   $('walk-ui').prepend(el); TEACH.el = el;
   const sk = el.querySelector('.tc-skip'); sk.addEventListener('pointerdown', (e) => e.stopPropagation()); sk.addEventListener('click', (e) => { e.stopPropagation(); teachSkip(); });
@@ -36,7 +36,7 @@ function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈�
 // ---- 學完、跳過
 function teachEnd(learned) {
   const T = TEACH; if (!T || !T.on) return;
-  T.on = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; spkStop(); settStop(); T.clock.go(); teachRing(false); teachUi('');
+  T.on = false; VM.noScore = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; spkStop(); settStop(); T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on'); if (learned || T.quit) VM.freeHit = teachFree;
   if (learned) { T.learned = true; VM.to = TRIAL_RULES.taught; trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }

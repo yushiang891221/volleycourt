@@ -67,8 +67,43 @@ export function teamError(error) {
   const hit = map.find(([k]) => m.includes(k));
   return hit ? hit[1] : `球隊操作失敗（${m.slice(0, 60)}）`;
 }
+// 12-28 省資料庫硬碟（使用者「開始做開大廳讀取合成一次」，supabase/094_lobby_open.sql）
+//   gate()：登入那一步要的四樣（名字外觀、男女外觀、球隊、穿第幾件）一次讀回來，15 秒內各用一次
+//   ask()：進大廳 6 秒內，0.12 秒裡面叫到的讀取包成一包；其他時候跟 client.rpc 一樣，馬上送
+//   還沒貼 094（找不到函式）：這個分頁都照舊一個一個讀。包裡少了哪一個（那個讀失敗），就單獨再讀那一個
+const PACK = new Set(['my_progress', 'my_missions', 'my_looks', 'my_team', 'my_team_wear', 'team_chat_since', 'cup_list', 'heartbeat']), PACK_OFF = 'vb.open.off';
+function lobbyReader(client) {
+  let until = 0, list = null, held = null;
+  const off = () => { try { return sessionStorage.getItem(PACK_OFF) === '1'; } catch { return false; } };
+  if (typeof addEventListener === 'function') addEventListener('vb-lobby-enter', () => { until = Date.now() + 6000; });
+  // 回 { data }；要各自再讀＝{}；網路斷了＝{ error }（不要再各讀一次，白等）
+  async function send(p) {
+    const { data, error } = await client.rpc('lobby_open', { p });
+    if (!error) return data && typeof data === 'object' ? { data } : {};
+    if (error.code === 'PGRST202') try { sessionStorage.setItem(PACK_OFF, '1'); } catch { /* 不能存：下次再試 */ }
+    return error.code ? {} : { error };
+  }
+  const pick = (r, name, alone) => (r.error ? { data: null, error: r.error } : r.data && Object.hasOwn(r.data, name) ? { data: r.data[name], error: null } : alone());
+  function flush() {
+    const now = list; list = null;
+    if (now.length === 1) { now[0].ok(client.rpc(now[0].name, now[0].args)); return; }
+    const sent = send(Object.fromEntries(now.map((x) => [x.name, x.args || {}])));
+    for (const x of now) x.ok(sent.then((r) => pick(r, x.name, () => client.rpc(x.name, x.args))));
+  }
+  return {
+    gate() { held = off() ? null : { at: Date.now(), left: new Set(['profile', 'my_looks', 'my_team', 'my_team_wear']), sent: send({ profile: {}, my_looks: {}, my_team: {}, my_team_wear: {} }) }; held?.sent.catch(() => {}); },
+    drop() { held = null; },
+    // 登入那一包有這一樣就用它；沒有（或太久了）回 null
+    held(name, alone) { const h = held; return h && h.left.delete(name) && Date.now() - h.at < 15000 ? h.sent.then((r) => pick(r, name, alone)) : null; },
+    ask(name, args) {
+      const alone = () => client.rpc(name, args), h = this.held(name, alone); if (h) return h;
+      if (!PACK.has(name) || Date.now() >= until || off() || list?.some((x) => x.name === name)) return alone();
+      return new Promise((ok) => { if (!list) { list = []; setTimeout(flush, 120); } list.push({ name, args, ok }); });
+    },
+  };
+}
 export function createAccountService(client) {
-  let profile = null;
+  let profile = null; const reader = lobbyReader(client);
   const columns = 'id,nickname,appearance';
   async function userId() {
     const { data, error } = await client.auth.getSession();
@@ -77,8 +112,9 @@ export function createAccountService(client) {
     return data.session.user.id;
   }
   async function read() {
-    const id = await userId();
-    const { data, error } = await client.from('profiles').select(columns).eq('id', id).single();
+    const id = await userId(), alone = () => client.from('profiles').select(columns).eq('id', id).single();
+    let got = await reader.held('profile', alone); if (!got || (!got.error && got.data?.id !== id)) got = await alone();
+    const { data, error } = got;
     if (error || !data) throw publicError(error);
     profile = data;
     return { ...profile };
@@ -108,6 +144,7 @@ export function createAccountService(client) {
   }
   return {
     read, save,
+    openGate() { reader.gate(); },   // 登入那一步開始時叫一次（js/account-flow.js）
     async accessToken() {
       const { data, error } = await client.auth.getSession();
       if (error || !data?.session?.access_token || !data.session.user?.identities?.some(i => i.provider === 'google')) throw new Error('請先登入 Google 帳號。');
@@ -161,7 +198,7 @@ export function createAccountService(client) {
     // WEB-010 玩家進度（server/supabase/004_progress.sql）：讀進度、記比賽、稱號、T 輪盤、球隊
     async progress() {
       await userId();
-      const { data, error } = await client.rpc('my_progress');
+      const { data, error } = await reader.ask('my_progress');
       if (error) throw new Error(error.code === 'PGRST202' ? '戰績功能還沒開通' : '讀取戰績失敗');
       return data;
     },
@@ -176,7 +213,7 @@ export function createAccountService(client) {
       await userId();
       const [fn, args] = op === 'claim' ? ['claim_week_day', { p_day: arg }] : op === 'ball' ? ['set_ball', { p_ball: arg }] : op === 'tee' ? ['pick_week_tee', { p_tee: arg ?? null }] : op === 'follow' ? ['claim_follow_spray', {}] : op === 'daily' ? ['claim_daily', {}] : ['login_week', { p_dry: !!arg }];   // week 的 arg＝true：只讀（測試站）；tee：選限量 T 恤（null＝只讀，supabase/044）；follow：點脆送噴漆（supabase/049）
       if (op === 'week' && !weekFlag.noDaily) {   // 12-24 每日任務（supabase/084）：七天＋每日一次讀回來；還沒貼 084 就照舊只讀七天，這次開網頁不再試
-        const r = await client.rpc('my_missions', { p_dry: !!arg }); if (!r.error) return r.data;
+        const r = await reader.ask('my_missions', { p_dry: !!arg }); if (!r.error) return r.data;
         if (r.error.code !== 'PGRST202') throw new Error('讀取任務失敗，請稍後再試'); weekFlag.noDaily = true;
       }
       const { data, error } = await client.rpc(fn, args);
@@ -198,7 +235,7 @@ export function createAccountService(client) {
         tpick: ['cup_team_pick', { p_id: id }], team: ['cup_team_join', { p_id: id, p_users: arg?.users ?? arg, ...(arg?.code ? { p_code: arg.code } : {}) }],
         plan: ['cup_plan', { p_id: id, p: arg }], stop: ['cup_stop', { p_id: id, p_why: arg || '' }], put: ['cup_put', { p_id: id, p_name: arg?.name, p_team: arg?.t ?? null }], drop: ['cup_drop_team', { p_id: id, p_team: arg }], delay: ['cup_delay', { p_id: id, p_min: arg }],   // 12-24 主辦工具（supabase/081）
         tleave: ['cup_team_leave', { p_id: id }] }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
-      const { data, error: er0 } = await client.rpc(R[0], R[1]), error = er0 || (data?.err ? { message: data.err } : null);   // data.err：邀請碼猜錯（資料庫要記次數，不能用丟錯誤的方式回，會連次數一起退掉）
+      const { data, error: er0 } = await reader.ask(R[0], R[1]), error = er0 || (data?.err ? { message: data.err } : null);   // data.err：邀請碼猜錯（資料庫要記次數，不能用丟錯誤的方式回，會連次數一起退掉）
       if (error) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';
         const cr = m.match(/^credit too low: (\d+)\/(\d+)/);   // 12-26 信譽分數（supabase/091）
@@ -297,7 +334,7 @@ export function createAccountService(client) {
     // 男生、女生各一套外觀（supabase/030_sex_looks.sql）：{ m: 代碼或 null, f: 代碼或 null }
     async myLooks() {
       await userId();
-      const { data, error } = await client.rpc('my_looks');
+      const { data, error } = await reader.ask('my_looks');
       if (error) throw Object.assign(new Error('讀取男女外觀失敗'), { notReady: error.code === 'PGRST202' });
       return data || {};
     },
@@ -320,7 +357,7 @@ export function createAccountService(client) {
       // 12-16 省 Supabase 流量：「我的球隊」「穿第幾件」換頁（大廳↔比賽）5 分鐘內用這個分頁存的；arg＝'fresh' 一定重讀（球隊頁打開時）；其他球隊操作都清掉
       const ck = `vb.c.team.${op}.${me}`, cacheable = op === 'mine' || op === 'myWear';
       if (cacheable && arg !== 'fresh') { try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.at < 300000) return c.v; } catch { /* 沒存或壞掉：重讀 */ } }
-      if (!cacheable && !['list', 'applications', 'history', 'chat', 'warStatus'].includes(op)) clearTeamCache();   // 只讀的不用清
+      if (!cacheable && !['list', 'applications', 'history', 'chat', 'warStatus'].includes(op)) { clearTeamCache(); reader.drop(); }   // 只讀的不用清
       if (cacheable) arg = undefined;
       const a = arg || {};
       const call = {
@@ -337,7 +374,7 @@ export function createAccountService(client) {
         warStatus: ['war_status'], warQueue: ['war_join_queue'], warLeave: ['war_leave_queue'], warReport: ['war_report', { p_won: !!arg }],
       }[op];
       if (!call) throw new Error('不認得的球隊操作：' + op);
-      const { data, error } = await client.rpc(...call);
+      const { data, error } = await reader.ask(...call);
       if (error) throw new Error(teamError(error));
       if (cacheable) { try { sessionStorage.setItem(ck, JSON.stringify({ at: Date.now(), v: data ?? null })); } catch { /* 存不下就算了 */ } }
       return data;
@@ -345,7 +382,7 @@ export function createAccountService(client) {
     // WEB-011 好友、私訊（server/supabase/005_friends.sql）：通用呼叫，錯誤轉成中文
     async rpc(name, args = {}) {
       await userId();
-      const { data, error } = await client.rpc(name, args);
+      const { data, error } = await reader.ask(name, args);
       if (error) {
         const m = error.message || '';
         if (name === 'public_profile') throw new Error(error.code === 'PGRST202' ? '個人檔案功能還沒開通' : '個人檔案暫時連不上，請稍後重試');

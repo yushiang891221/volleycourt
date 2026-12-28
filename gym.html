@@ -24031,6 +24031,7 @@ function vbManualSetSpots(recv) {
     q[1] = clamp(Math.max(0.95, Math.abs(hx) - 0.1) - 0.1, 0.7, 1.4); q[2] = clamp(hz * sg + 0.9, -4, 4);
   }
   const spots = L.map(([name, lx, lz, y, kind]) => { const [x, z] = toWorldOf(ct.c, sg * lx, sg * lz); return { name, x, z, y, kind: kind || 'set' }; }), J = recv ? [] : vbManualSetJumpers(ct);
+  if (!VM.on && typeof TUT_COACH === 'object' && TUT_COACH.id === 'set' && !TUT_COACH.drill) return spots.filter((s) => s.kind !== 'quick');   // 12-28 新手教學舉球課只教 4、3、2 號位：快攻點就在 3 號位旁邊，人站差 2 公分就被搶走、照著拖也不算
   if (vmRotSet()) return spots.filter((s) => s.kind !== 'quick');   // 輪轉模式沒有快攻點
   if (VM.on && !recv && !J.length) {   // 12-25：沒有人來打快攻（2～5 人的場沒有中間手、或中間手離快攻點 1.8 m 以上）就不瞄快攻點，不然球很快飛到沒有人的地方
     const q = spots.find((s) => s.kind === 'quick'), team = vmTeamOf(vmMe()), come = VM.team[team].some((id) => { if (id === vmMe() || (VM.six && (!vm6Front(id) || (!vmSmallCount() && VM.role[id] !== 'MB')))) return false; const p = vmPos(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(x - q.x, z - q.z) < (vmSmallCount() || !VM.six ? 1.2 : 1.8); });
@@ -27282,7 +27283,7 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   if (VM.pointLog) vmPLogPoint(win, why, how, who, L, by);   // 12-22 詳細對戰紀錄（why＝一進來的原始說明，後面加的「拿下第幾局」不算）
   vmPerfPoint(win, how, who);   // WEB-010 戰績
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
-  if (TRIAL && TEACH?.on) VM.sc = [0, 0];   /* 第一場教的那幾球不算分（交接/新手教學重做_1227.md 第 2 項）；教完從 0：0 打，見 13-z-trial-teach.js teachEnd */
+  if (VM.noScore) VM.sc = [0, 0];   /* 第一場教的那幾球不算分（交接/新手教學重做_1227.md 第 2 項）；教完從 0：0 打，見 13-z-trial-teach.js teachEnd */
   vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
   if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉
   let fn = vmSetupServe;
@@ -27337,7 +27338,7 @@ function vmMulti() { return !!VM.six || (VM.bestOf || 1) > 1; }
 /* 12-22 使用者看 TAB 戰績板「我不是說隊名不要顯示名字 那個要改掉嗎」（12-17 計分板已改「橘隊／白隊」、不要玩家名字、你們、＋AI）：
    以前這裡把玩家名字用＋串起來，戰績板上方一長串把整塊撐歪；得分訊息、球館大螢幕也一起改成隊色名字 */
 function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
-function vmPointMsg(win, why) { if (TRIAL && TEACH?.on) return why; return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
+function vmPointMsg(win, why) { if (VM.noScore) return why; return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
 function vmOver() {
   if (TRIAL) { markTrialDone(); teachOver(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場起不教
   if (VS_AI) { VM.phase = 'over'; vmSendResult(); return; }   // 結算面板：再打一場／回大廳（13-z-vs-ai.js）
@@ -30764,7 +30765,7 @@ var TEACH = null;   // 時鐘 teachClock 在 13-z-spike-teach.js
 const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', end: 'spike', setL: 'set', setR: 'set' };
 function teachStart() {
   TEACH = { on: true, clock: teachClock(), done: {}, served: false, plan: null, mv: null, v: [0, 0], prompt: '', ace: -1, moveT: 0, moveSeq: -1, ring: null, lv: [...VM.ai.values()].map((a) => [a, a.lv]) };
-  VM.steer = trialSteer; for (const a of VM.ai.values()) a.lv = 4;   // 教的時候電腦要接得到、傳得到；學完換回原本的強度
+  VM.steer = trialSteer; VM.noScore = true; /* 教的球不算分 */ for (const a of VM.ai.values()) a.lv = 4;   // 教的時候電腦要接得到、傳得到；學完換回原本的強度
   const el = document.createElement('div'); el.id = 'teach'; el.className = 'teach'; el.innerHTML = '<div class="tc-dim"></div><div class="tc-joy"><i></i></div><div class="tc-card" role="status" aria-live="polite"></div><button type="button" class="tc-skip">跳過教學<kbd>Enter</kbd></button>';
   $('walk-ui').prepend(el); TEACH.el = el;
   const sk = el.querySelector('.tc-skip'); sk.addEventListener('pointerdown', (e) => e.stopPropagation()); sk.addEventListener('click', (e) => { e.stopPropagation(); teachSkip(); });
@@ -30788,7 +30789,7 @@ function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈�
 // ---- 學完、跳過
 function teachEnd(learned) {
   const T = TEACH; if (!T || !T.on) return;
-  T.on = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; spkStop(); settStop(); T.clock.go(); teachRing(false); teachUi('');
+  T.on = false; VM.noScore = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; spkStop(); settStop(); T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on'); if (learned || T.quit) VM.freeHit = teachFree;
   if (learned) { T.learned = true; VM.to = TRIAL_RULES.taught; trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
