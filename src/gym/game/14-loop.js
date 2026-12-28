@@ -90,6 +90,7 @@ function vbPerfJob(name, ms) {
 }
 globalThis.vbPerfJob = vbPerfJob;
 const perfGpu = () => { try { return [renderer.info.programs?.length || 0, renderer.info.memory?.textures || 0]; } catch (e) { return [0, 0]; } };
+const perfProg = (n) => { try { return renderer.info.programs.slice(-n).map((p) => { const k = String(p.cacheKey).replace(/onBeforeCompile\([^)]*\)\s*\{\s*\}/g, ''); return k.split(',', 1)[0].slice(0, 9) + '~' + k.slice(-34).replace(/\s+/g, ' '); }).join(' ; '); } catch (e) { return ''; } };   /* 12-29 只多 1～3 種時記下是哪一種（正式站一半的開場停頓都是只多 1 種，不知道是誰） */
 function startPerfTick(now) {
   const S = START_PERF, live = !!(VM.on && walk.on && !RP.on);
   if (live && !S.was && !S.done) {
@@ -103,7 +104,7 @@ function startPerfTick(now) {
   if (dt > 5000) { startPerfEnd(false); return; }   /* 12-15：停了好幾分鐘（直拿、鎖畫面但沒切背景）＝不是卡，不算 */
   const [pg, tx] = perfGpu(), dpg = pg - S.pg, dtx = tx - S.tx; S.pg = pg; S.tx = tx;
   if (dt > 50) S.n50++;
-  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr), dpg, dtx]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
+  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr), dpg, dtx, ...(dpg > 0 && dpg < 4 ? [perfProg(dpg)] : [])]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
   S.worst = Math.max(S.worst, dt);
   const w = VM.wire; if (w) { if (w.rxAt && w.rxAt !== S.rx) { if (S.rx) S.gap = Math.max(S.gap, w.rxAt - S.rx); S.rx = w.rxAt; } if (w.offset != null && S.off != null && Math.abs(w.offset - S.off) > 100) S.offN++; if (w.offset != null) S.off = w.offset; }
   if (now - S.t0 >= 15000 || !live) startPerfEnd(live);
@@ -114,7 +115,7 @@ function startPerfEnd(send) {
   const lt = S.lt.slice().sort((x, y) => y[1] - x[1]), real = [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length;
   globalThis.errReport?.note('game', '開局卡頓', {
     worst: Math.round(S.worst), n50: S.n50, n100: S.n100, fps: Math.round(S.frames / Math.max(1, (S.last - S.t0) / 1000)),
-    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms, 這段新編譯幾個畫法, 多幾張貼圖]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
+    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms, 這段新編譯幾個畫法, 多幾張貼圖, 是哪幾種]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
     jobs: S.jobs.length ? S.jobs : null,   /* [開局第幾 ms 開始, 哪種工作, 花幾 ms] */
     lt: lt.length ? { n: lt.length, sum: lt.reduce((a, x) => a + x[1], 0), top: lt.slice(0, 5) } : null,
     real, ai: VM.ai?.size || 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, gap: Math.round(S.gap), offN: S.offN,
