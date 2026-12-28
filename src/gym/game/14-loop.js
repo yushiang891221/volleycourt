@@ -298,6 +298,7 @@ function drawFrame(force) {
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on && !held) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
   if (!held && !window.__rkOn) netGateStep(dt);   /* 12-25 人不能穿過網子：最後一關（07-z-net-gate.js） */
+  fpWarmTick();   /* 12-29 第一人稱自己的身體先準備好（11-z-fp-warm.js） */
   const tp = walk.on && !CLS.on && tpBegin(dt);
   if (CLS.on) { if (TP.av) TP.av.g.visible = TP.ball.visible = false; hands.visible = false; clsFrame(dt); }   /* 12-23 排球小教室：自己的鏡頭（13-z-classroom.js） */
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
