@@ -10393,7 +10393,7 @@ function updateWalk(dt) {
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
-  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null; if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
+  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : BLKT && !TRIAL ? blktMv(dt) : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
   if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
@@ -10412,7 +10412,7 @@ function updateWalk(dt) {
   }
   if (typeof funWalkVel === 'function') { const fv = typeof pfCam === 'function' && pfCam() ? pfIce(vx, vz, dt) : funWalkVel(vx, vz, dt); if (fv) { vx = fv[0]; vz = fv[1]; } }   // 道具模式：站在冰上滑（07-z-fun-items2）
   if (game && !walk.air && !walk.dive) {   // 急停、急轉（速度掉一半、或方向轉超過 60°）：球鞋「唧」
-    const [qx, qz] = typeof pfCam === 'function' && pfCam() ? pfRaw(vx, vz) : [vx, vz], pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(qx, qz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * qx + pv[1] * qz) / (ps * cs) : 1;
+    const [qx, qz] = typeof pfCam === 'function' && pfCam() ? pfRaw(vx, vz) : typeof pcRaw === 'function' ? pcRaw(vx, vz) : [vx, vz], pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(qx, qz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * qx + pv[1] * qz) / (ps * cs) : 1;
     // 急停、急轉、突然起跑都會「吱」（球場上最常聽到的聲音）
     if (((ps > 1.8 && (cs < ps * 0.6 || cosA < 0.7)) || (ps < 1 && cs > 3)) && performance.now() - (walk.sqT || 0) > 300) { walk.sqT = performance.now(); sfx('squeak', 0.7 + fxRandom() * 0.3, new THREE.Vector3(walk.x, 0.05, walk.z)); }
     walk.pv = [qx, qz];
@@ -19135,11 +19135,13 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
     if (n) { const h = Math.hypot(n.v.x, n.v.z), to = (av.g.position.x - n.m.position.x) * n.v.x + (av.g.position.z - n.m.position.z) * n.v.z; if (P === AVP.ready) b = n.m.position; else if (h > 2.5 && n.m.position.y > 0.4 && to > 0.7 * m * h) { b = n.m.position; lo = 0.84; } }
   }
   if (av._held && av._held.visible || av.fall || av.realSeat != null) lo = 0;   // 拿著球要發球的人照舊
-  X.look = b;
+  // 裝置已經慢到自動降畫質：離鏡頭 8 公尺外、離球又遠的人只蹲低，不擺真人動作、頭不追球（落地照舊）；進出差 1 公尺，不會閃來閃去
+  if (typeof gameLite === 'number' && gameLite >= 1) { const g = av.g.position, m = X.far ? 0 : 1, dc = Math.hypot(camera.position.x - g.x, camera.position.z - g.z), db = b ? Math.hypot(b.x - g.x, b.z - g.z) : 99; X.far = dc > 7 + m && db > 4 + m; } else X.far = false;
+  X.look = X.far ? null : b;
   lo *= (0.93 + 0.14 * X.r) * (1 - lifeEase((sp - 1) / 1.2));   // 跑起來就放開，照原本的跑步
   X.lo += (lo - X.lo) * Math.min(1, dt * (lo > X.lo ? 5 : 8));
   const idle = !air && !av.fall && (P === AVP.idle || P.rest);
-  X.w = P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
+  X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
   return idle && X.lo > 0.02 ? { ...avMix(AVP.idle, AVP.ready, X.lo), rest: true } : P;
 };
 // ---------------------------------------------------------------- 結算時全部的人圍圈一直擊掌（12-18）
@@ -26325,6 +26327,26 @@ function pcFocus(dt, to) {   // tpBegin 擺好鏡頭之後呼叫；to＝鏡頭�
   camera.position.lerp(to, PCF_C.push * PCF.k); TP.saved.fov = camera.fov;
   camera.fov = Math.atan(Math.tan(camera.fov * Math.PI / 360) * (1 - PCF_C.lens * PCF.k)) * 360 / Math.PI; camera.updateProjectionMatrix();
 }
+// ---------------------------------------------------------------- 電腦的起步、煞車（12-29，樣板一球「操作」）
+// 使用者 12-28「無論手機電腦的操作更流暢」。量到：電腦按下去瞬間全速、放開瞬間停，像棋子；手機新手感有起步煞車
+// 做法跟手機（11-y-phone-feel.js pfRun）一樣，但快一點：第一格就有一半多的速度，跑同一段路到停好慢不到 0.05 秒
+//   只改腳下移動的速度；walk.vel（起跳高度、接球算不算在跑、送出去的資料）照舊是按鍵的速度。手機、樣板開關關著（正式站）完全不動
+const PCR = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample && !matchMedia('(pointer: coarse)').matches, v: [0, 0], raw: null, at: -1e9, dt: 0, x: 0, z: 0, cmd: null };
+const PCR_C = { kick: 0.55, acc: 45, brk: 70, turn: 200, plant: 120 };   // 第一格幾成速度、起步、煞車、換方向、邊接邊舉時站住（公尺／秒²）
+function pcRun(vx, vz, dt) {   // 05-walk.js：站在地上走路時每格叫；回傳這一格真的速度，null＝照舊
+  PCR.raw = null; if (!PCR.on || !(dt > 0) || !staGame()) return null;
+  const now = performance.now(), P = PCR, C = PCR_C, s = Math.hypot(vx, vz); if (now - P.at > 250) { P.v = now - (walk.landT || -1e9) < 100 && s > 0.01 ? [vx, vz] : [0, 0]; P.cmd = null; } P.at = now;   // 剛從空中、撲救、暫停回來：不接著以前的速度；落地還按著方向＝直接跑，不多一段起步
+  if (P.cmd) {   // 上一格被網子、別人擋住：往那邊的速度收掉，離開時不會黏住
+    const l = Math.hypot(...P.cmd), g = l > 0.2 ? ((walk.x - P.x) * P.cmd[0] + (walk.z - P.z) * P.cmd[1]) / (l * l * P.dt) : 1; if (g < 0.5) { const k = Math.max(0, g); P.v = [P.v[0] * k, P.v[1] * k]; }
+  }
+  P.x = walk.x; P.z = walk.z; P.dt = dt; P.raw = [vx, vz];
+  const R = VB.rcv; let [a, b] = P.v;
+  if (s < 0.01 && R && R.go && !R.own) { P.v = [0, 0]; P.cmd = null; return null; }   // 接球輔助正在幫你走：不加煞車
+  if (s > 0.01) { const lo = s * C.kick, h = Math.hypot(a, b); if (h < lo && a * vx + b * vz >= 0) { a = vx / s * lo; b = vz / s * lo; } }
+  const dx = vx - a, dz = vz - b, d = Math.hypot(dx, dz), l = (s < 0.01 ? (walk.recv || walk.setAim ? C.plant : C.brk) : a * vx + b * vz < 0 ? C.turn : C.acc) * dt;
+  P.v = d <= l ? [vx, vz] : [a + dx / d * l, b + dz / d * l]; P.cmd = [...P.v]; return [...P.v];
+}
+function pcRaw(vx, vz) { return PCR.raw && (vx || vz) ? [vx - PCR.v[0] + PCR.raw[0], vz - PCR.v[1] + PCR.raw[1]] : [vx, vz]; }   // 鞋子「唧」照按鍵的速度算，跟以前一樣
 // ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi（音樂 12-06 改成真實曲子）
 //   全部在自己電腦用 WebAudio 合成（不下載音檔、不多傳任何連線訊息）：只靠現有的發球哨、得分事件、碰球聲觸發
 //   音量：主音量 ×「觀眾與環境」（觀眾、記分板）或 ×「音樂」（DJ、緊張鼓點、lo-fi），在設定的音效分頁調
