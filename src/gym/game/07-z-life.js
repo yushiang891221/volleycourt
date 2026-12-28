@@ -83,6 +83,7 @@ function lifeOnPoint(win, by) {
 function lifePose(av, P, sp, air) {
   av._hop = 0; const now = performance.now();
   if (av._lfp && VM.on) { const q = av._lfp, dt = Math.min(0.1, (now - (av._lft || now)) / 1000); av._lft = now; if (q.av === av) lifeFace(av, dt, q.vx || 0, q.vz || 0, !!q.keyPose || !!av.fall || air || q.pose !== 0, vmTeamOf(q.id)); }
+  if (LIFE.ready) P = LIFE.ready(av, P, sp, air);   // 12-29 樣板一球（07-z-ready.js）；開關關著＝沒有這個
   if (!av._spl && !av._rx) return P;
   const idle = (P === AVP.idle || P === AVP.ready || P.rest) && !air && !av.fall && av.realSeat == null && !(av === TP.av && FPBODY.act);
   if (av._rx) {
