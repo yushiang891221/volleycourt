@@ -42,6 +42,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   let lost = false, lostAt = 0;
   window.__glTrouble = () => lost || Date.now() - lostAt < 10000;   /* 12-16：收回中、剛收回／剛還回來 10 秒內畫圖丟的錯（three.js 讀不到程式）不算進場失敗（shell.html） */
   renderer.domElement.addEventListener('webglcontextlost', () => {
+    if (window.__pageFreed) return;   /* 離開球館時自己還的（18-z-leave-free.js） */
     lost = true; lostAt = Date.now(); let seen = 0;
     if (!document.hidden) { try { sessionStorage.setItem('vb.glLow', '1'); } catch (e) { /* ignore */ } }
     /* 12-10 錯誤紀錄：一半以上是切到背景時被收回（手機正常行為、回來會自己還）→ 分開記，才看得出真的記憶體不足有幾次 */

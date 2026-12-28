@@ -16,6 +16,8 @@ export function safeRenderer(THREE, opts = {}) {
 export function idleRenderer(make, idleMs = 8000) {
   let r = null, busy = 0, timer = 0;
   const free = () => { timer = 0; if (busy || !r) return; const old = r; r = null; try { old._forget?.(); old.dispose(); old.forceContextLoss(); } catch (e) { /* 已經被收回 */ } };
+  // 12-28 手機換頁：不等 8 秒，離開時馬上還（iPhone 會把上一頁留著，下一頁就不夠用）
+  globalThis.addEventListener?.('pagehide', () => { if (matchMedia('(pointer: coarse)').matches) { clearTimeout(timer); busy = 0; free(); } });
   return {
     async use(fn) {
       busy++; clearTimeout(timer);
