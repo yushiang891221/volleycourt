@@ -220,7 +220,7 @@ function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mo
 let client=null;
 const guest=()=>!!window.VBGuest?.on;   // 12-24 訪客（沒登入）：不連大廳、不讀寫帳號資料、不問暱稱（js/guest.js）
 window.VBPartyBridge = { ready:false, party:null, get online(){ return connected; }, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
-const lobbyHello = status => ({name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
+const lobbyHello = status => ({v4:1,name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
 function connectLobby(){if(client||guest())return;startPresence();client=VBLobby.connect({idle:5*60*1000,busy:()=>window.__mmShown==='匹配中'||!!window.__cupWait||!!window.VBCupRoom?.voice.listening,   /* 12-23 切到背景 5 分鐘就離線，配對中、盃賽等候室除外 */ hello:()=>lobbyHello('大廳中'),onstate:state=>{
  connected=state==='online';window.VBPartyBridge.ready=false;
  // socket 在 onstate 返回後送 hello；微任務確保 party-sync 排在 hello 後。
@@ -246,7 +246,7 @@ function connectLobby(){if(client||guest())return;startPresence();client=VBLobby
   if(m.host)q.set('host','1');VBLobby.carry(q);{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;}
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
- if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;window.VBPartyBridge.cr=!!m.cr;window.VBPartyBridge.ct=!!m.ct;lfgButton(!!m.lfg);}
+ if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;window.VBPartyBridge.cr=!!m.cr;window.VBPartyBridge.ct=!!m.ct;window.VBPartyBridge.c4=!!m.c4;lfgButton(!!m.lfg);}
  if(m.k==='cr'){dispatchEvent(new CustomEvent('vb-cr',{detail:m}));return;}   // 12-25 盃賽隊伍空間（js/cup-room-net.js 收）
  if(m.k==='cup')dispatchEvent(new CustomEvent('vb-cup',{detail:m}));   // 12-17 盃賽提醒（報到開放、分隊好了；js/cup.js 收）
  if(m.k==='dm-new')dispatchEvent(new CustomEvent('vb-dm',{detail:m}));   // 12-16 好友傳私訊來了（台北通知，js/friends.js 收）

@@ -361,6 +361,10 @@ AI 名單尚未完整載入，請稍後再配對 | AI players are still loading.
 隊伍已滿 | The party is full | パーティーは満員です
 隊伍已滿（{}） | The party is full ({0*}) | パーティーは満員です（{0*}）
 2 對 2 最多 2 人 | 2 v 2: up to 2 | 2対2は2人まで
+4 對 4 最多 4 人 | 4 v 4: up to 4 | 4対4は4人まで
+重新整理網頁後才能打 4 對 4 | Reload the page to play 4 v 4 | ページを再読み込みすると4対4で遊べます
+對方要重新整理網頁才能打 4 對 4 | They need to reload the page to play 4 v 4 | 相手がページを再読み込みすると4対4で遊べます
+有隊友要重新整理網頁才能打 4 對 4 | A teammate needs to reload the page to play 4 v 4 | チームメイトがページを再読み込みすると4対4で遊べます
 6 對 6 最多 6 人 | 6 v 6: up to 6 | 6対6は6人まで
 登入後才能組隊 | Sign in to join a party | パーティーにはログインが必要です
 對方已經不在大廳 | That player has left the lobby | 相手はロビーを離れました

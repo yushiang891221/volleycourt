@@ -9,7 +9,7 @@
     const next=JSON.stringify([s.name,status,s.code,s.count,s.isHost,s.mode]);
     const changed=next!==last;
     if(force || changed){
-      socket.send({k:'hello',name:s.name,status,...(s.active&&!s.practice?{code:s.code}:{})});
+      socket.send({k:'hello',v4:1,name:s.name,status,...(s.active&&!s.practice?{code:s.code}:{})});
       last=next;wasHost=s.isHost;
     }
     if(s.active && !s.practice && s.isHost && no && (force || changed || Date.now()-lastBeat>=10000)) {

@@ -49,8 +49,11 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
     if (party.leader === player) party.leader = party.members.slice().sort((a, b) => a.at - b.at)[0].player;   // 隊長走了交給最早加入的人
     publish(party);
   }
+  // 12-28 4 對 4：舊網頁不認得（會當成 2 對 2），打招呼沒帶 v4 的不能進 4 對 4 的隊伍
+  const old4 = player => { const l = live(player); return l.length > 0 && !l.some(o => o.meta.v4); };
   function enter(ws, party, look) {
     const p = ws.meta;
+    if (party.mode === '4v4' && old4(p.player)) return '重新整理網頁後才能打 4 對 4';
     if (party.members.some(m => m.player === p.player)) { publish(party); return null; }
     if (party.members.length >= PARTY_MAX[party.mode]) return '隊伍已滿';
     const old = partyOf(p.player); if (old) remove(old, p.player);   // 已經在別的隊伍：先離開
@@ -140,6 +143,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
         if (party && party.members.some(m => m.player === to)) return fail('對方已經在隊伍裡');
         const key = `${p.player}>${to}`, last = cooldown.get(key);
         if (last && now() - last < INVITE_MS) return fail('剛邀請過對方，請等 30 秒');
+        if ((party ? party.mode : msg.mode) === '4v4' && old4(to)) return fail('對方要重新整理網頁才能打 4 對 4');
         if (!party) party = create(ws, msg.mode);
         if (party.members.length >= PARTY_MAX[party.mode]) return fail(`隊伍已滿（${party.mode[0]} 對 ${party.mode[0]} 最多 ${PARTY_MAX[party.mode]} 人）`);
         const me = party.members.find(m => m.player === p.player); if (me && msg.look !== undefined) me.look = lookOf(msg.look);
@@ -174,6 +178,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
         if (!party) return true;   // 還沒組隊：模式只存在網頁那邊
         if (!leader) return fail('只有隊長可以切換模式');
         if (party.members.length > PARTY_MAX[msg.mode]) return fail(`隊伍超過 ${PARTY_MAX[msg.mode]} 人`);
+        if (msg.mode === '4v4' && party.members.some(m => old4(m.player))) return fail('有隊友要重新整理網頁才能打 4 對 4');
         party.mode = msg.mode; publish(party); return true;
       }
       case 'party-link': {

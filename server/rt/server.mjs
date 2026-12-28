@@ -354,7 +354,7 @@ function partialFromResult(name, d, id, player, done, why) {
 //   結算面板按「跟隊友繼續」／「離開隊伍」送 team-again { go }；同隊還在房間的真人都選好（或結算後 30 秒）就決定：
 //   選繼續的 2 人以上組成一隊（隊長是原本的隊長或第一個按的），通知他們回大廳（隊長那邊自動開始配對）；按離開的移出隊伍
 const AGAIN_MS = 30000;
-const modeOf = rk => `${rk.plan.count}v${rk.plan.count}`;   // '2v2'／'4v4'／'6v6'
+const modeOf = rk => rk.plan.casual ? '4v4' : rk.plan.count === 2 ? '2v2' : '6v6';   // 盃賽的 3、4 人制照舊用 6 對 6 的隊伍
 function againTeam(rk, id) { const i = rk.plan.picks.indexOf(id); return i < 0 ? -1 : i < rk.plan.count ? 0 : 1; }
 function againHumans(rk, t) { return rk.plan.picks.slice(t * rk.plan.count, (t + 1) * rk.plan.count).filter(Boolean); }
 function againVote(name, set, ws, d) {
@@ -698,7 +698,7 @@ const L = {
     this.expire();
     if (m.k === 'hello') {
       const name = clean(m.name); if (!name || [...name].length > 12) return fail('暱稱需為 1～12 字');
-      p.name = name; p.title = clean(m.title).slice(0, 24); loadRatings(ws).catch(() => {});
+      p.name = name; if (m.v4) p.v4 = 1; p.title = clean(m.title).slice(0, 24); loadRatings(ws).catch(() => {});
       if (!p.rkAsked) { p.rkAsked = true; rankedActiveFor(ws); cupOverFor(ws); }   // 積分賽還在打、他不在場上（關掉網頁、當機）→ 叫大廳帶他回比賽
     } else if (!p.name) return fail('請先設定暱稱');
     if (m.k === 'mm-mates') {   /* 2026-12-09 使用者：排隊時看到的電腦隊友，進場卻是別人 → 排隊畫面要顯示誰由伺服器先挑好、記在這個連線上，配到時同一隊優先用這幾個 */

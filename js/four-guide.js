@@ -1,0 +1,80 @@
+// 12-28 使用者「第一次玩一般模式4VS4時要有一個站位表」「跟大家介紹要怎麼打前2後2 後2要做什麼事情 怎麼防守」：三張，可以翻頁、可以跳過、之後能再打開
+//   位置直接讀 js/court-formations.js（遊戲真的用的那份）；誰接、誰舉、誰攔照 engine/ai.js 的 vmSmallPossession、vmPositionSetters、vmSmallBlockers
+//   openFourGuide({ k })：k＝我現在站第幾格（0 後排右、1 後排左、2 前排左、3 前排右），知道才標「你」；大廳還沒選位就不標
+import './court-formations.js';
+const SEEN = 'vb.guide4', M = 40, OPP = 2.3, W = 9 * M, H = (9 + OPP) * M;
+let mem = false, dlg = null, page = 0, me = null, onDone = null;
+export const seenFourGuide = () => { if (mem) return true; try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
+function markSeen() { mem = true; try { localStorage.setItem(SEEN, '1'); } catch { /* 存不了：這次開著的時候不再跳 */ } }
+
+const PAGES = [
+  { t: '站哪裡', say: ['發球、接球', '接球', '扣球、攔網', '舉球、攔網'], lines: ['前排兩人、後排兩人，一人一格', '拿回發球權，全隊照箭頭換一格', '換到後排右的人發球'] },
+  { t: '我們進攻', say: ['接球', '接球', '助跑扣球', '到網前舉球'], lines: ['球落在誰那格，誰接', '前排右舉球；他接了，就換前排左舉', '後排也能扣，要在三米線後面起跳'] },
+  { t: '對面進攻', say: ['守右半邊', '守左半邊', '攔網', '攔網'], lines: ['前排兩個到網前，跟著對面扣球的人攔', '後排兩個一人守一半，接扣球和吊球', '後排不能攔網'] },
+];
+const C = () => globalThis.CourtFormations, P = (d, L) => [(4.5 - L) * M, (d + OPP) * M];   // 網子在上面、面向網子的左邊就在左邊
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const line = (a, b, cls, bend = 0) => { const [x0, y0] = a, [x1, y1] = b, mx = (x0 + x1) / 2 - (y1 - y0) * bend, my = (y0 + y1) / 2 + (x1 - x0) * bend; return `<path class="${cls}" d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}" marker-end="url(#fg-${cls})"/>`; };
+const step = (n, [x, y]) => `<g class="st"><circle cx="${x}" cy="${y}" r="14"/><text x="${x}" y="${y + 7}">${n}</text></g>`;
+
+function art(i) {
+  const Z = C().get(4), home = Z.map((_, k) => C().home(4, k)), pg = PAGES[i];
+  // 每一張大家站的地方：1 站位；2 舉球的到網前、沒舉的退開；3 前排到網前，靠對面扣球的那邊
+  const at = i === 0 ? home.map(([d, L]) => [d, L]) : i === 1 ? [[6.3, home[0][1]], [6.3, home[1][1]], [3.3, home[2][1] + .5], [1.35, -1]] : [home[0], home[1], [.95, 2.7], [.95, 1.1]];
+  const zone = Z.map((z, k) => { const [x0, y0] = P(z.d0, z.l1), [x1, y1] = P(z.d1, z.l0); return `<rect class="z ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" x="${x0 + 3}" y="${y0 + 3}" width="${x1 - x0 - 6}" height="${y1 - y0 - 6}" rx="8"/>`; }).join('');
+  const who = Z.map((z, k) => { const [x, y] = P(...at[k]), tight = i === 2 && z.front, up = i === 1 && k === 3;
+    const t = tight ? '' : `<text class="nm" x="${x}" y="${y + 46}">${z.name}</text><text class="sy" x="${x}" y="${y + 71}">${pg.say[k]}</text>`;
+    return `<g class="p ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}"><circle cx="${x}" cy="${y}" r="${up ? 21 : 23}"/><text class="no" x="${x}" y="${y + 9}">${me === k ? '你' : k + 1}</text>${t}</g>`; }).join('');
+  let over = '', under = '';
+  if (i === 0) { const o = 1.05, c = home.map(([d, L]) => P(d - .1, L)), go = (a, b, dx, dy) => line([c[a][0] + dx * o * M, c[a][1] + dy * o * M], [c[b][0] - dx * o * M, c[b][1] - dy * o * M], 'turn'); over = go(0, 1, -1, 0) + line([c[1][0] - 62, c[1][1] - 20], [c[2][0] - 62, c[2][1] + 40], 'turn') + go(2, 3, 1, 0) + line([c[3][0] + 62, c[3][1] + 40], [c[0][0] + 62, c[0][1] - 20], 'turn'); }
+  if (i === 1) { const a = P(-1.6, -2.6), r = P(5.6, 2.25), s = P(.75, -.75), h = P(.7, 3.2); over = line(a, r, 'ball', -.08) + line(r, s, 'ball', -.16) + line(s, h, 'ball', .22) + line(P(2.6, home[2][1] + .8), P(1.25, 3.2), 'run') + step(1, P(5.1, 3.1)) + step(2, P(2.15, -2.2)) + step(3, P(.75, 4)); }
+  if (i === 2) { const h = P(-1.1, 1.9); over = `<g class="op"><circle cx="${h[0]}" cy="${h[1]}" r="23"/><text class="no" x="${h[0]}" y="${h[1] + 8}">對手</text></g>` + line([h[0] + 24, h[1] + 14], P(6, -1.6), 'hit', 0) + line([h[0] - 14, h[1] + 24], P(5.9, 2.9), 'hit', 0);
+    under = `<g class="wall"><rect x="${P(0, 3.4)[0]}" y="${P(.15, 0)[1]}" width="${3 * M}" height="13" rx="6"/></g><text class="sy l" x="${P(0, .35)[0]}" y="${P(1.35, 0)[1]}">前排兩個一起攔</text>`; }
+  const [n0, ny] = P(0, 4.5), y3 = P(3, 0)[1];
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${pg.t}"><defs>${['turn', 'ball', 'run', 'hit'].map((k) => `<marker id="fg-${k}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path class="mk ${k}" d="M0 0 10 5 0 10z"/></marker>`).join('')}</defs>
+    <rect class="far" width="${W}" height="${ny}"/><rect class="near" y="${ny}" width="${W}" height="${9 * M}"/><text class="side" x="${i === 2 ? W - 12 : 12}" y="26" ${i === 2 ? 'text-anchor="end"' : ''}>對面</text>${zone}
+    <path class="m3" d="M0 ${y3}H${W}"/>${i === 1 ? `<text class="m3t" x="${W - 8}" y="${y3 + 22}">三米線</text>` : ''}<path class="net" d="M${n0} ${ny}H${W}"/>${under}${who}${over}</svg>`;
+}
+
+const CSS = `#four-guide{width:min(860px,calc(var(--m-w,100vw) - 24px));max-width:none;height:min(540px,calc(var(--m-h,100dvh) - 16px));max-height:none;margin:auto;padding:0;border:0;border-radius:10px;overflow:hidden;background:#101F3F;color:#FFF4DF;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+#four-guide[open]{display:grid;grid-template-columns:auto minmax(0,1fr)}#four-guide::backdrop{background:rgba(5,10,20,.62)}
+#four-guide .fg-art{height:min(540px,calc(var(--m-h,100dvh) - 16px));padding:12px 0 12px 12px;box-sizing:border-box}#four-guide svg{display:block;height:100%;width:auto;border-radius:6px}
+#four-guide .fg-tx{display:flex;flex-direction:column;min-width:0;padding:18px 22px 16px 24px}
+#four-guide .fg-tabs{display:flex;gap:6px;margin-right:44px}#four-guide .fg-tabs button{flex:1;min-height:36px;padding:0 4px;border:0;border-radius:6px;background:rgba(255,244,223,.12);color:#FFF4DF;font:900 15px/1.2 inherit;font-family:inherit;cursor:pointer}#four-guide .fg-tabs [aria-current]{background:#FFB81C;color:#101723}
+#four-guide h2{margin:auto 0 10px;font-size:32px;font-weight:900;line-height:1.2}
+#four-guide ul{margin:0 0 auto;padding:0;list-style:none;display:grid;gap:12px;font-size:19px;font-weight:700;line-height:1.45}#four-guide li{padding-left:14px;border-left:5px solid #FFB81C}
+#four-guide .fg-b{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}#four-guide .fg-b button{min-height:46px;padding:0 26px;border:0;border-radius:6px;font:900 18px/1 inherit;font-family:inherit;cursor:pointer;background:rgba(255,244,223,.16);color:#FFF4DF}#four-guide .fg-b .go{background:#FFB81C;color:#101723}
+#four-guide .fg-x{position:absolute;top:12px;right:12px;width:44px;height:44px;border:0;background:none;color:#FFF4DF;font-size:22px;cursor:pointer}#four-guide button:focus-visible{outline:3px solid #FFB81C;outline-offset:2px}
+#four-guide .far{fill:#22345E}#four-guide .near{fill:#C24E33}#four-guide .z{fill:rgba(255,184,28,.2)}#four-guide .z.b{fill:rgba(16,31,63,.28)}#four-guide .z.me{fill:rgba(255,184,28,.5)}
+#four-guide .m3{stroke:#FFF4DF;stroke-width:3;opacity:.75}#four-guide .net{stroke:#fff;stroke-width:8}#four-guide svg text{font-weight:900;fill:#FFF4DF}#four-guide .side{font-size:19px;opacity:.75}#four-guide .m3t{font-size:16px;text-anchor:end;opacity:.9}
+#four-guide .p circle{fill:#FFF4DF}#four-guide .p.b circle{fill:#8FD8CF}#four-guide .p.me circle{fill:#FFB81C;stroke:#101723;stroke-width:4}#four-guide .no{font-size:24px;text-anchor:middle;fill:#101723!important}#four-guide .nm{font-size:21px;text-anchor:middle}#four-guide .sy{font-size:22px;text-anchor:middle;fill:#FFD977!important}#four-guide .sy.l{text-anchor:start}
+#four-guide .op circle{fill:#E5484D}#four-guide .op .no{font-size:19px;fill:#fff!important}#four-guide .wall rect{fill:#FFB81C}
+#four-guide path.turn,#four-guide path.ball,#four-guide path.run,#four-guide path.hit{fill:none;stroke-width:6;stroke-linecap:round}#four-guide path.turn{stroke:#fff}#four-guide path.ball{stroke:#FFD94A;stroke-dasharray:2 11}#four-guide path.run{stroke:#fff}#four-guide path.hit{stroke:#FF8A8D;stroke-dasharray:2 11}
+#four-guide path.mk{stroke:none}#four-guide .mk.turn,#four-guide .mk.run{fill:#fff}#four-guide .mk.ball{fill:#FFD94A}#four-guide .mk.hit{fill:#FF8A8D}
+#four-guide .st circle{fill:#FFD94A}#four-guide .st text{font-size:19px;text-anchor:middle;fill:#101723!important}
+@media(max-height:480px){#four-guide .fg-art{padding:8px 0 8px 8px}#four-guide .fg-tx{padding:12px 16px 12px 18px}#four-guide h2{font-size:26px;margin-bottom:8px}#four-guide ul{gap:9px;font-size:17px}}
+@media(max-aspect-ratio:1/1){#four-guide{height:auto;max-height:calc(100dvh - 16px)}#four-guide[open]{grid-template-columns:1fr}#four-guide .fg-art{height:52dvh;padding:56px 0 0}#four-guide svg{margin:0 auto}#four-guide h2{margin-top:14px}}`;
+
+function draw() {
+  const pg = PAGES[page]; dlg.querySelector('.fg-art').innerHTML = art(page); dlg.querySelector('h2').textContent = pg.t; dlg.dataset.page = page + 1;
+  dlg.querySelector('ul').replaceChildren(...pg.lines.map((t) => el('li', '', t)));
+  dlg.querySelectorAll('.fg-tabs button').forEach((b, i) => (i === page ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  const [back, next] = dlg.querySelectorAll('.fg-b button'); back.hidden = page === 0; next.textContent = page === PAGES.length - 1 ? '知道了' : '下一張';
+}
+export function closeFourGuide(seen = false) { if (seen) markSeen(); if (dlg?.open) dlg.close(); }
+export function openFourGuide({ k = null, at = 0, done = null } = {}) {
+  me = Number.isInteger(k) && k >= 0 && k < 4 ? k : null; page = at; onDone = done;
+  if (!dlg) {
+    const st = el('style'); st.textContent = CSS; document.head.append(st);
+    dlg = el('dialog'); dlg.id = 'four-guide'; dlg.setAttribute('aria-label', '4 對 4 站位表');
+    const tx = el('div', 'fg-tx'), tabs = el('div', 'fg-tabs'), b = el('div', 'fg-b'), back = el('button', '', '上一張'), next = el('button', 'go', '下一張'), x = el('button', 'fg-x', '✕'); x.setAttribute('aria-label', '關閉');
+    PAGES.forEach((p, i) => { const t = el('button', '', p.t); t.onclick = () => { page = i; draw(); }; tabs.append(t); });
+    back.onclick = () => { page--; draw(); }; next.onclick = () => { if (page === PAGES.length - 1) closeFourGuide(true); else { page++; draw(); } }; x.onclick = () => closeFourGuide(true);
+    b.append(back, next); tx.append(tabs, el('h2'), el('ul'), b); dlg.append(el('div', 'fg-art'), tx, x); for (const e of dlg.querySelectorAll('button')) e.type = 'button';
+    dlg.addEventListener('cancel', markSeen); dlg.addEventListener('close', () => { const f = onDone; onDone = null; f?.(); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) closeFourGuide(true); });
+    for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'keyup']) dlg.addEventListener(t, (e) => e.stopPropagation());   // 比賽中打開：不要穿過去轉鏡頭、走路
+    document.body.append(dlg);
+  }
+  draw(); if (!dlg.open) dlg.showModal(); dlg.querySelector('.go').focus({ preventScroll: true }); return dlg;
+}
