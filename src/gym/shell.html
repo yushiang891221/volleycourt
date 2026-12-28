@@ -505,6 +505,9 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
     window.__ml = ml; const st = window.__mlState; if (st) ml.progress(st.value, st.stage);
+    if (ranked && JSON.parse(sessionStorage.getItem('vb.ranked') || 'null')?.plan?.casual) import('./js/four-guide.js').then((G) => {   /* 12-28 使用者「第一次玩一般模式4VS4時要有一個站位表」：排隊時沒看完，載入時再放一次；載入好就收掉，不擋選位和開賽 */
+      if (G.seenFourGuide() || window.__ml !== ml) return; G.openFourGuide(); const iv = setInterval(() => { if (window.__ml !== ml) { clearInterval(iv); G.closeFourGuide(); } }, 200);
+    }).catch(() => { /* 沒載到就不放 */ });
     if (!ranked && params.has('room')) (async () => {   /* 12-23 自訂房間：標題下面那一行只給沒登入的人（提醒註冊）；操作提示在進度條下面，大家都有 */
       let uid = null; try { const { authMode, getAccountService } = await import('./js/auth.js'); if (authMode() === 'account') uid = await (await getAccountService()).signedIn(); } catch (e) { /* 查不到就當沒登入 */ }
       if (!uid && window.__ml === ml) ml.note('現在註冊／登入送炫技動作，記得前往系統郵件領取！');

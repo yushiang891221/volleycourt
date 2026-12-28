@@ -40,6 +40,7 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
         await ev(`document.querySelector('#four-guide .go').click();return 1`);
       }
       assert(await ev(`return !document.getElementById('four-guide').open&&G.seenFourGuide()`), '最後一張按知道了：收掉、記得看過');
+      if (name === 'tall') assert(await ev(`const tipOf=()=>document.querySelector('.fg-tip');G.openFourGuide();if(tipOf().hidden)return false;document.querySelector('#four-guide .z[data-k="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));const m=document.querySelectorAll('#four-guide .p.me');return m.length===1&&m[0].dataset.k==='1'&&m[0].textContent.startsWith('你')&&tipOf().hidden`), '點一格就標成你');
     }
     ok('四種畫面、三張都放得下、沒有字疊字'); console.log('PASS four-guide'); code = 0;
   } catch (e) { console.log(e.stack || e); } finally { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(ch.pid), '/T', '/F'], { stdio: 'ignore' }) : ch.kill('SIGKILL'); } catch (_) { /* 已關 */ } web.close(); process.exit(code); }

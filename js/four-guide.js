@@ -1,6 +1,7 @@
 // 12-28 使用者「第一次玩一般模式4VS4時要有一個站位表」「跟大家介紹要怎麼打前2後2 後2要做什麼事情 怎麼防守」：三張，可以翻頁、可以跳過、之後能再打開
 //   位置直接讀 js/court-formations.js（遊戲真的用的那份）；誰接、誰舉、誰攔照 engine/ai.js 的 vmSmallPossession、vmPositionSetters、vmSmallBlockers
-//   openFourGuide({ k })：k＝我現在站第幾格（0 後排右、1 後排左、2 前排左、3 前排右），知道才標「你」；大廳還沒選位就不標
+//   12-28 跟電腦球員部門對過；吊球那句是給真人的打法建議（電腦照格子派人，前半場的吊球是前排接），遊戲裡沒有「這球誰接」的提示，不會打架
+//   openFourGuide({ k })：k＝我站第幾格（0 後排右、1 後排左、2 前排左、3 前排右）。大廳、載入畫面都還沒選位 → 點哪一格就把那格標成「你」
 import './court-formations.js';
 const SEEN = 'vb.guide4', M = 40, OPP = 2.3, W = 9 * M, H = (9 + OPP) * M;
 let mem = false, dlg = null, page = 0, me = null, onDone = null;
@@ -10,7 +11,7 @@ function markSeen() { mem = true; try { localStorage.setItem(SEEN, '1'); } catch
 const PAGES = [
   { t: '站哪裡', say: ['發球、接球', '接球', '扣球、攔網', '舉球、攔網'], lines: ['前排兩人、後排兩人，一人一格', '拿回發球權，全隊照箭頭換一格', '換到後排右的人發球'] },
   { t: '我們進攻', say: ['接球', '接球', '助跑扣球', '到網前舉球'], lines: ['球落在誰那格，誰接', '前排右舉球；他接了，就換前排左舉', '後排也能扣，要在三米線後面起跳'] },
-  { t: '對面進攻', say: ['守右半邊', '守左半邊', '攔網', '攔網'], lines: ['前排兩個到網前，跟著對面扣球的人攔', '後排兩個一人守一半，接扣球和吊球', '後排不能攔網'] },
+  { t: '對面進攻', say: ['守右半邊', '守左半邊', '攔網', '攔網'], lines: ['前排兩個到網前，跟著對面扣球的人攔', '後排兩個一人守一半，不能攔網', '對面吊球，離球近的後排往前補'] },
 ];
 const C = () => globalThis.CourtFormations, P = (d, L) => [(4.5 - L) * M, (d + OPP) * M];   // 網子在上面、面向網子的左邊就在左邊
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -21,10 +22,10 @@ function art(i) {
   const Z = C().get(4), home = Z.map((_, k) => C().home(4, k)), pg = PAGES[i];
   // 每一張大家站的地方：1 站位；2 舉球的到網前、沒舉的退開；3 前排到網前，靠對面扣球的那邊
   const at = i === 0 ? home.map(([d, L]) => [d, L]) : i === 1 ? [[6.3, home[0][1]], [6.3, home[1][1]], [3.3, home[2][1] + .5], [1.35, -1]] : [home[0], home[1], [.95, 2.7], [.95, 1.1]];
-  const zone = Z.map((z, k) => { const [x0, y0] = P(z.d0, z.l1), [x1, y1] = P(z.d1, z.l0); return `<rect class="z ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" x="${x0 + 3}" y="${y0 + 3}" width="${x1 - x0 - 6}" height="${y1 - y0 - 6}" rx="8"/>`; }).join('');
+  const zone = Z.map((z, k) => { const [x0, y0] = P(z.d0, z.l1), [x1, y1] = P(z.d1, z.l0); return `<rect data-k="${k}" class="z ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" x="${x0 + 3}" y="${y0 + 3}" width="${x1 - x0 - 6}" height="${y1 - y0 - 6}" rx="8"/>`; }).join('');
   const who = Z.map((z, k) => { const [x, y] = P(...at[k]), tight = i === 2 && z.front, up = i === 1 && k === 3;
     const t = tight ? '' : `<text class="nm" x="${x}" y="${y + 46}">${z.name}</text><text class="sy" x="${x}" y="${y + 71}">${pg.say[k]}</text>`;
-    return `<g class="p ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}"><circle cx="${x}" cy="${y}" r="${up ? 21 : 23}"/><text class="no" x="${x}" y="${y + 9}">${me === k ? '你' : k + 1}</text>${t}</g>`; }).join('');
+    return `<g class="p ${z.front ? 'f' : 'b'}${me === k ? ' me' : ''}" data-k="${k}"><circle cx="${x}" cy="${y}" r="${up ? 21 : 23}"/><text class="no" x="${x}" y="${y + 9}">${me === k ? '你' : k + 1}</text>${t}</g>`; }).join('');
   let over = '', under = '';
   if (i === 0) { const o = 1.05, c = home.map(([d, L]) => P(d - .1, L)), go = (a, b, dx, dy) => line([c[a][0] + dx * o * M, c[a][1] + dy * o * M], [c[b][0] - dx * o * M, c[b][1] - dy * o * M], 'turn'); over = go(0, 1, -1, 0) + line([c[1][0] - 62, c[1][1] - 20], [c[2][0] - 62, c[2][1] + 40], 'turn') + go(2, 3, 1, 0) + line([c[3][0] + 62, c[3][1] + 40], [c[0][0] + 62, c[0][1] - 20], 'turn'); }
   if (i === 1) { const a = P(-1.6, -2.6), r = P(5.6, 2.25), s = P(.75, -.75), h = P(.7, 3.2); over = line(a, r, 'ball', -.08) + line(r, s, 'ball', -.16) + line(s, h, 'ball', .22) + line(P(2.6, home[2][1] + .8), P(1.25, 3.2), 'run') + step(1, P(5.1, 3.1)) + step(2, P(2.15, -2.2)) + step(3, P(.75, 4)); }
@@ -43,7 +44,7 @@ const CSS = `#four-guide{width:min(860px,calc(var(--m-w,100vw) - 24px));max-widt
 #four-guide .fg-tabs{display:flex;gap:6px;margin-right:44px}#four-guide .fg-tabs button{flex:1;min-height:36px;padding:0 4px;border:0;border-radius:6px;background:rgba(255,244,223,.12);color:#FFF4DF;font:900 15px/1.2 inherit;font-family:inherit;cursor:pointer}#four-guide .fg-tabs [aria-current]{background:#FFB81C;color:#101723}
 #four-guide h2{margin:auto 0 10px;font-size:32px;font-weight:900;line-height:1.2}
 #four-guide ul{margin:0 0 auto;padding:0;list-style:none;display:grid;gap:12px;font-size:19px;font-weight:700;line-height:1.45}#four-guide li{padding-left:14px;border-left:5px solid #FFB81C}
-#four-guide .fg-b{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}#four-guide .fg-b button{min-height:46px;padding:0 26px;border:0;border-radius:6px;font:900 18px/1 inherit;font-family:inherit;cursor:pointer;background:rgba(255,244,223,.16);color:#FFF4DF}#four-guide .fg-b .go{background:#FFB81C;color:#101723}
+#four-guide .fg-tip{margin:12px 0 0;font-size:16px;font-weight:700;color:#FFD977}#four-guide [data-k]{cursor:pointer}#four-guide .fg-b{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}#four-guide .fg-b button{min-height:46px;padding:0 26px;border:0;border-radius:6px;font:900 18px/1 inherit;font-family:inherit;cursor:pointer;background:rgba(255,244,223,.16);color:#FFF4DF}#four-guide .fg-b .go{background:#FFB81C;color:#101723}
 #four-guide .fg-x{position:absolute;top:12px;right:12px;width:44px;height:44px;border:0;background:none;color:#FFF4DF;font-size:22px;cursor:pointer}#four-guide button:focus-visible{outline:3px solid #FFB81C;outline-offset:2px}
 #four-guide .far{fill:#22345E}#four-guide .near{fill:#C24E33}#four-guide .z{fill:rgba(255,184,28,.2)}#four-guide .z.b{fill:rgba(16,31,63,.28)}#four-guide .z.me{fill:rgba(255,184,28,.5)}
 #four-guide .m3{stroke:#FFF4DF;stroke-width:3;opacity:.75}#four-guide .net{stroke:#fff;stroke-width:8}#four-guide svg text{font-weight:900;fill:#FFF4DF}#four-guide .side{font-size:19px;opacity:.75}#four-guide .m3t{font-size:16px;text-anchor:end;opacity:.9}
@@ -59,7 +60,7 @@ function draw() {
   const pg = PAGES[page]; dlg.querySelector('.fg-art').innerHTML = art(page); dlg.querySelector('h2').textContent = pg.t; dlg.dataset.page = page + 1;
   dlg.querySelector('ul').replaceChildren(...pg.lines.map((t) => el('li', '', t)));
   dlg.querySelectorAll('.fg-tabs button').forEach((b, i) => (i === page ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
-  const [back, next] = dlg.querySelectorAll('.fg-b button'); back.hidden = page === 0; next.textContent = page === PAGES.length - 1 ? '知道了' : '下一張';
+  dlg.querySelector('.fg-tip').hidden = me != null; const [back, next] = dlg.querySelectorAll('.fg-b button'); back.hidden = page === 0; next.textContent = page === PAGES.length - 1 ? '知道了' : '下一張';
 }
 export function closeFourGuide(seen = false) { if (seen) markSeen(); if (dlg?.open) dlg.close(); }
 export function openFourGuide({ k = null, at = 0, done = null } = {}) {
@@ -70,7 +71,8 @@ export function openFourGuide({ k = null, at = 0, done = null } = {}) {
     const tx = el('div', 'fg-tx'), tabs = el('div', 'fg-tabs'), b = el('div', 'fg-b'), back = el('button', '', '上一張'), next = el('button', 'go', '下一張'), x = el('button', 'fg-x', '✕'); x.setAttribute('aria-label', '關閉');
     PAGES.forEach((p, i) => { const t = el('button', '', p.t); t.onclick = () => { page = i; draw(); }; tabs.append(t); });
     back.onclick = () => { page--; draw(); }; next.onclick = () => { if (page === PAGES.length - 1) closeFourGuide(true); else { page++; draw(); } }; x.onclick = () => closeFourGuide(true);
-    b.append(back, next); tx.append(tabs, el('h2'), el('ul'), b); dlg.append(el('div', 'fg-art'), tx, x); for (const e of dlg.querySelectorAll('button')) e.type = 'button';
+    b.append(back, next); tx.append(tabs, el('h2'), el('ul'), el('p', 'fg-tip', '點一格，看你站那裡要做什麼'), b); dlg.append(el('div', 'fg-art'), tx, x); for (const e of dlg.querySelectorAll('button')) e.type = 'button';
+    dlg.querySelector('.fg-art').onclick = (e) => { const g = e.target.closest?.('[data-k]'); if (g) { me = +g.dataset.k; draw(); } };
     dlg.addEventListener('cancel', markSeen); dlg.addEventListener('close', () => { const f = onDone; onDone = null; f?.(); });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) closeFourGuide(true); });
     for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'keyup']) dlg.addEventListener(t, (e) => e.stopPropagation());   // 比賽中打開：不要穿過去轉鏡頭、走路
