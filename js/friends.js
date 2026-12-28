@@ -3,6 +3,8 @@ import './player-menu.js';
 import { maskText } from './profanity.js';
 import { tierOf } from './ranks.js';
 const beatOn = () => { try { return sessionStorage.getItem('vb.beat') === '1'; } catch { return false; } };   // 12-16 合併心跳（js/online-time.js、supabase/050）可用：記號在這個分頁；不 import 那個檔，免得開著的舊分頁新舊程式對不上   // 12-11 私訊髒話打星號
+// 12-28 剛進大廳：第一次心跳馬上會帶回同樣的東西，等它（最多 8 秒）；沒有心跳可用才自己查
+const waitBeat = () => new Promise((ok) => { try { if (sessionStorage.getItem('vb.beat')) return ok(); } catch { return ok(); } const t = setTimeout(ok, 8000); addEventListener('vb-beat', () => { clearTimeout(t); ok(); }, { once: true }); });
 // WEB-011 好友系統：加好友（暱稱）、接受／拒絕邀請、好友清單（大廳在線的會亮）、私訊、未讀數
 // 資料在 Supabase（server/supabase/005_friends.sql）；沒登入或還沒建資料表時，按鈕會提示、不會壞掉
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -142,7 +144,7 @@ export function startBadge(playing = () => false) {
     if (unread > 0) dmNotice('dm:match', `比賽中有 ${unread} 則未讀私訊`, null);
   }, 2000);
   if (badgeTimer) return;
-  if (!beatOn()) refreshBadge(); else { try { const c = JSON.parse(sessionStorage.getItem('vb.c.badge') || 'null'); if (c && Number.isFinite(+c.total)) showCounts({ incoming: +c.incoming || 0, total: +c.total }).catch(() => {}); } catch { /* 沒存：等下一次心跳 */ } }   // 12-16 合併心跳：換頁先用上次心跳帶回的紅點
+  if (!beatOn()) waitBeat().then(() => { if (!beatOn()) refreshBadge(); }); else { try { const c = JSON.parse(sessionStorage.getItem('vb.c.badge') || 'null'); if (c && Number.isFinite(+c.total)) showCounts({ incoming: +c.incoming || 0, total: +c.total }).catch(() => {}); } catch { /* 沒存：等下一次心跳 */ } }   // 12-16 合併心跳：換頁先用上次心跳帶回的紅點
   badgeTimer = setInterval(() => { if (!document.hidden && !beatOn()) refreshBadge(); }, 120000);   // 12-07 省資料庫流量：60 → 120 秒（好友邀請紅點最多晚 2 分鐘；組隊邀請走大廳連線，不受影響）
   setInterval(flushInvites, 500);
   addEventListener('visibilitychange', () => { if (!document.hidden && !beatOn()) refreshBadge(); });

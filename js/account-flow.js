@@ -129,6 +129,7 @@ export async function accountGate({ login = false } = {}) {
         return 'account';
       }
       const local = { owner: owner || uid, appearance: paidLook(readLook()) };   // 12-24 名字取好就不能改：這台電腦存的名字不自動帶進帳號，只先填在取名畫面讓他確認
+      service.openGate?.();   // 12-28 名字外觀、男女外觀、球隊、穿第幾件一次讀回來（supabase/094；沒貼就照舊各讀各的）
       const r = await service.migrate(local); profile = r.profile;
       store.set(OWNER_KEY, uid); if (!owner) trialStep('login');   // 體驗過的裝置第一次登入（沒體驗過的由 trial-steps.js 擋掉）
       if (!profile.nickname) await nicknameScreen();

@@ -339,7 +339,8 @@
   "issue_unsay": "收回自己的留言才叫、不到 1 KB",
   "issue_report": "按檢舉才叫、不到 1 KB",
   "issue_flags": "只有作者打開檢舉那一頁才叫、約 5 KB",
-  "issue_manage": "只有作者按改狀態、藏起來才叫、不到 1 KB"
+  "issue_manage": "只有作者按改狀態、藏起來才叫、不到 1 KB",
+  "lobby_open": "登入一次、進大廳一次，把原本十幾次讀取合成兩次；大小跟原本加起來一樣"
  },
  "連線": {
   "js/auth.js": {
