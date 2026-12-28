@@ -91,7 +91,7 @@
     if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
     if (MIXED.test(e.message) && retryOnce(1500)) { e.stopImmediatePropagation(); add('load', '新舊程式混到，自動重新載入一次', e.message); return; }   // 等 1.5 秒讓網站換完；球館那邊先不說失敗，重新載入後還是不行才說
     if (/ResizeObserver loop/.test(e.message)) return;   // 瀏覽器自己的警告，不影響畫面
-    if (/_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;   // Threads／IG 內建瀏覽器塞進頁面的程式出錯，不是遊戲的
+    if (/__firefox__|_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;   // Threads／IG 內建瀏覽器塞進頁面的程式出錯，不是遊戲的
     add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));
   }, true);
   addEventListener('unhandledrejection', (e) => {
@@ -141,7 +141,7 @@
     save(); setInterval(() => { if (document.visibilityState !== 'hidden') { trail(EVERY / 1000); save(); } }, EVERY);
     addEventListener('load', () => save());
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') gone = false; save(); });
-    addEventListener('pagehide', () => { gone = true; try { localStorage.removeItem(PRE + tab); } catch (e) { /* ignore */ } });
+    addEventListener('pagehide', (e) => { gone = true; if (e.persisted) { tr.kp = (tr.kp || 0) + 1; trail(0); }   /* 12-28 kp＝瀏覽器把幾頁整頁留在記憶體（sw.js noKeep 之後 iPhone 應該沒有） */ try { localStorage.removeItem(PRE + tab); } catch (e) { /* ignore */ } });
     addEventListener('pageshow', (e) => { if (e.persisted) { gone = false; save(); } });
   }
   let leftAt = 0;   // 最後一次離開頁面／切走的時間
