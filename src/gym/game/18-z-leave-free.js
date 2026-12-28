@@ -26,5 +26,14 @@ const leaveFree = () => {
 };
 if (matchMedia('(pointer: coarse)').matches) {
   addEventListener('pagehide', leaveFree);   // 這個檔排在最後：斷線、存檔、送紀錄都先做完
-  addEventListener('pageshow', (e) => { if (e.persisted && window.__pageFreed) location.reload(); });
+  // 還完又回到這一頁（按上一頁；或有的手機切走再回來也送「離開」，回來卻沒說一聲）→ 一律重新載入，不能留一片黑。記一筆，看得出有沒有誤觸發：how＝back 是按上一頁（正常），其他的要查
+  let again = false;
+  const back = (how) => {
+    if (!window.__pageFreed || again || document.hidden) return; again = true;
+    window.errReport?.note('game', '還完記憶體又回到球館，重新載入', { how, sec: Math.round((performance.now() - freedAt) / 1000), ph: VM.on ? VM.phase : '' });
+    window.__leavingOk = true; location.reload();   // 不要跳「確定離開？」
+  };
+  let freedAt = 0; addEventListener('pagehide', () => { freedAt = performance.now(); setTimeout(back, 1500, 'timer'); });   // 真的離開的頁面，計時器不會再跑
+  addEventListener('pageshow', (e) => back(e.persisted ? 'back' : 'show'));
+  document.addEventListener('visibilitychange', () => back('visible')); addEventListener('focus', () => back('focus'));
 }
