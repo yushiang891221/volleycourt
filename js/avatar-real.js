@@ -169,7 +169,7 @@ export function olCull(cam, h) {
   for (const m of OL_ALL) {
     const par = m.parent; if (!par) { OL_ALL.delete(m); continue; }
     const e = par.matrixWorld.elements; OL_P.set(e[12] - cx, e[13] - cy, e[14] - cz);
-    m.visible = !!m.userData.of?.visible && OL_P.length() < lim;
+    m.visible = !!m.userData.of?.visible && (e[13] < -20 || OL_P.length() < lim);   // 12-29 地板下 50 公尺＝開賽前先畫一次：描邊也要真的畫到（以前太遠被省掉，開打後第一次看到描邊停 0.2～0.3 秒）
   }
 }
 // ---------- 分段做（12-12 使用者：剛開局都很卡、要打幾球才不卡） ----------
