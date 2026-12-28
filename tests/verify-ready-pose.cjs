@@ -1,0 +1,32 @@
+// 樣板一球第一段：等球的預備姿勢、落地沉一下（07-z-ready.js、js/avatar-ready.js）
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const rf = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const src = rf('src/gym/game/07-z-ready.js'), life = rf('src/gym/game/07-z-life.js'), real = rf('js/avatar-real.js');
+function make(sample) {
+  const W = { now: 0, LIFE: { bs: 1 }, RP: { on: false }, VM: { on: true, phase: 'rally', ball: null }, TP: { av: null }, FPBODY: { act: false }, AVP: { idle: { n: 'idle' }, ready: { n: 'ready' } }, balls: [] };
+  new Function('W', 'VBSettings', 'performance', `const { LIFE, RP, VM, TP, FPBODY, AVP, balls } = W, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, vmL = (x, z) => [x, z], emoTossed = () => W.toss, avMix = (a, b, t) => ({ mix: t });\n${src}`)(W, sample == null ? undefined : { sample }, { now: () => W.now });
+  return W;
+}
+const av = (o) => ({ real: {}, g: { position: { x: 2, z: 0 } }, ...o });
+const run = (W, a, sec, P = W.AVP.idle, sp = 0, air = false) => { let q; for (let i = 0; i < sec * 60; i++) { W.now += 1000 / 60; q = W.LIFE.ready(a, P, sp, air); } return q; };
+// 開關關著（正式站、伺服器）：什麼都沒有
+assert.equal(make(false).LIFE.ready, undefined); assert.equal(make(null).LIFE.ready, undefined);
+assert.match(life, /if \(LIFE\.ready\) P = LIFE\.ready\(/); assert.match(real, /if \(globalThis\.VBSettings\?\.sample\) import\('\.\/avatar-ready\.js'\)/, '開關開著才下載'); assert.match(real, /if \(readyStep\) readyStep\(av, R, dt\);/);
+const W = make(true), ball = { m: { position: { x: 3, y: 4, z: 0 }, visible: true } }; W.balls.push(ball); W.VM.ball = ball;
+// 來回中：站著的人 1 秒內壓低、看球；跑起來放開
+let a = av(), P = run(W, a, 1); assert(P.rest && P.mix > 0.7 && P.mix < 0.95, '等球要壓低 ' + P.mix); assert.equal(a._rd.look, ball.m.position); assert.equal(a._rd.w, 1);
+P = run(W, a, 0.6, W.AVP.idle, 4); assert((P.mix || 0) < 0.05 && a._rd.w < 0.05, '跑起來要放開');
+// 正在做別的動作（扣、舉、接）：姿勢原樣
+const other = { n: 'spike' }; assert.equal(run(W, a, 0.2, other), other); assert.equal(a._rd.w, 0);
+// 死球：站回來；拿著球要發球的人照舊
+a = av(); run(W, a, 1); W.VM.phase = 'dead'; P = run(W, a, 1); assert(!(P.mix > 0.05)); W.VM.phase = 'serve'; P = run(W, av({ _held: { visible: true } }), 1); assert.equal(P, W.AVP.idle); W.VM.phase = 'rally';
+// 落地：跳一次算一次，跳越久越重；撲救不算
+a = av(); run(W, a, 0.3, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 1); const k1 = a._rd.k; run(W, a, 0.7, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 2); assert(a._rd.k > k1); a.fall = {}; run(W, a, 0.5, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 2);
+// 第一人稱看自己：不動
+a = av({ _fpv: true }); assert.equal(run(W, a, 1), W.AVP.idle); assert.equal(a._rd, null);
+// 重播：慢動作跟著慢、暫停就停
+W.RP.on = true; W.RP.playing = true; W.RP.speed = 0.3; W.RP.ballsM = new Map([[1, { visible: true, position: ball.m.position }]]); a = av(); run(W, a, 2); assert.equal(a._rd.s, 0.3); assert(a._rd.w > 0.8, '重播也要壓低'); W.RP.playing = false; run(W, a, 0.1); assert.equal(a._rd.s, 0);
+// 動作檔：只有上半身、夠小
+const J = JSON.parse(rf('assets/anim/ready.json')); assert.equal(J.bones.length, 11); assert(!J.bones.some(b => /thigh|calf|foot|pelvis|head/.test(b))); assert(rf('assets/anim/ready.json').length < 40000);
+for (const [k, c] of Object.entries(J.clips)) { assert.equal(c.q.length, c.n * 44, k); assert.equal(c.h.length, c.n * 2, k); }
+console.log('等球預備、落地沉一下：開關關著沒有、跑起來放開、碰球照舊、重播慢動作跟著慢');
