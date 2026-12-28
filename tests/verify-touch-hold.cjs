@@ -2,7 +2,7 @@
 // 12-23 玩家「手機版很容易卡鍵」：無畫面瀏覽器用真的觸控按手機按鍵，查手指沒離開就不能中斷、手指離開一定要停
 //   1. 系統把手指追蹤收走（iPhone 常見的 lostpointercapture）：搖桿、接、空中扣都要繼續，放開才收尾
 //   2. 放開的通知整個沒收到：靠觸控事件附的「螢幕上還有哪些手指」收尾，不能一直走、一直伸手
-//   3. 倒地、暫停（重播）時先按住：恢復後接上；推著跑也不能又撲一次；只點一下就放的不接
+//   3. 倒地、暫停時先按住：恢復後接上；推著跑也不能又撲一次；只點一下就放的不接
 //   4. 跳起來舉、還沒離地就被中斷：不能一直舉著手
 //   6. 12-26「跳」換成「撲救」：按下去就撲、方向照搖桿（輕推也算）、沒推往球的落點、沒有球往前；點一下扣＝起跳、空中再點＝吊球；以前調過「跳」位置的照用
 //   7. 對面打過來時「撲」換到「接」旁邊：按住「接」滑進「撲」就撲、左右拖不誤撲、手指按著不換位置
@@ -89,7 +89,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev(lie); await down(2, ...B.bump); await sl(80); await up(2); await ev(rise); await until(stood); ok(await still(`!${RECV}`, 500), '倒地時點一下就放：站起來不會自己伸手');
     const PZ = `Object.defineProperty(__gym.walk, 'paused', { configurable: true, enumerable: true, get: () => true, set() {} }); void 0`, go = `(Object.defineProperty(__gym.walk, 'paused', { configurable: true, enumerable: true, writable: true, value: false }), true)`;   // 鎖住暫停（遊戲看到沒理由的暫停會自己放開）
     await ev(PZ); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await sl(80); const p0 = await ev(`[${JOY}, ${RECV}, !!__gym.walk.paused]`); await until(go);
-    ok(p0[0] === 0 && !p0[1] && p0[2] && await until(`${JOY} > 0.5 && ${RECV}`, 1500), '暫停（重播）時先按住搖桿和「接」：恢復後都接上', p0); await up(2); await up(1); ok(await until(`${JOY} === 0 && !${RECV}`, 1500), '接上之後放開：都停');
+    ok(p0[0] === 0 && !p0[1] && p0[2] && await until(`${JOY} > 0.5 && ${RECV}`, 1500), '暫停時先按住搖桿和「接」：恢復後都接上', p0); await up(2); await up(1); ok(await until(`${JOY} === 0 && !${RECV}`, 1500), '接上之後放開：都停');
     await ev(PZ); await down(1, ...J); await down(2, ...B.bump); await sl(80); await up(2); await up(1); await until(go); ok(await still(`${JOY} === 0 && !${RECV}`, 500), '暫停時按了又放：恢復後不會自己動');
 
     // ---- 4. 跳起來舉、還沒離地就中斷：拿一顆球、按「舉」自己拋出去，再讓它從頭上飛過

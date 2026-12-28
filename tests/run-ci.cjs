@@ -130,7 +130,8 @@ const LIST = [
   'verify-look-sets', 'verify-look-room', 'verify-hair-dye', 'verify-look-net',   // 12-24 八套造型：整套換好、原本的樣子換得回來、沒解鎖的拿不到、拿掉的樣式換成最像的
   'verify-face-mark',   // 12-23 臉上小特徵：外觀代碼來回、舊代碼不變、每一種都有圖
   'verify-touch-dive-spike',   // 12-26 手機「跳」換「撲救」：點一下扣跟以前一模一樣、點兩下吊球、撲的方向、換位置
-  'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
+  'verify-replay-pad',   // 12-28 重播時動作鍵藏起來：播完、跳過、出錯都要回來，按著進重播不卡鍵（無畫面 Chrome 真觸控）
+  'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；暫停和倒地先按住要接上（無畫面 Chrome 真觸控）
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
   'verify-team-crest',   // 12-24 自己設計的隊徽：每種零件畫得出來、資料庫收得下、隊名可選
   'verify-no-emoji',   // 12-24 整個遊戲不准有 emoji（使用者）：直接寫的、編碼寫的都抓，約 5 秒
@@ -152,7 +153,7 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-tap-multi': 70, 'verify-enter-gym': 40, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-replay-pad': 70, 'verify-tap-multi': 70, 'verify-enter-gym': 40, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7, 'verify-third-over': 13 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
