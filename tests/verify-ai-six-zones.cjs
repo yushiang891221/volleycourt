@@ -11,7 +11,7 @@ const gap = (p, q, step) => {   // 離圖上位置多遠；斜線後排、後中
 (async () => {
   const { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href), venue = fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'); require(path.join(root, 'js/court-formations.js'));
   const off = { 左: {}, 右: {}, 單摳: {}, 三摳: {} }, n = { 左: 0, 右: 0, 單摳: 0, 三摳: 0 }, two = { all: 0, n: 0 }, back = { all: 0, ok: 0 }, deep = { all: 0, ok: 0 };
-  for (const seed of [311, 8230]) {
+  for (const seed of [311, 8230, 16149, 24068, 31987]) {
     let clock = 1e5, ph = '', last = '', setAt = 0, wait = null;
     const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM; g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = seed;
     g.vmApplyRoomRules({ lv: 3, to: 15, bestOf: 1, tactics: 'roles' }); g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(6).fill(null), Array(6).fill(null)]);
