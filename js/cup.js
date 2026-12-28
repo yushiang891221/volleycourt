@@ -960,11 +960,10 @@ function signedBar(c) {
   el.innerHTML = `<span class="oa-tag">盃賽報名</span><span class="oa-txt"><b data-raw>${esc(String(c.name || '盃賽').slice(0, 20))}</b><span>${tn ? `<u data-raw>${esc(tn)}</u> ` : ''}<span>幫你報名了</span></span><small>${FX.whenText(t(c, 'starts_at'), now())} 開打，沒報到會扣信譽分數</small></span><button type="button" class="oa-go">查看</button><button type="button" class="oa-x" aria-label="關掉">✕</button>`;
   const done = () => { setTold(c.id, true); el.remove(); signedCheck(); };
   el.querySelector('.oa-go').onclick = () => { done(); openCup(c.id); }; el.querySelector('.oa-x').onclick = done;
-  document.documentElement.append(el); underTop(el);
+  document.documentElement.append(el); underTop(el); const iv = setInterval(() => (el.isConnected ? underTop(el) : clearInterval(iv)), 400);   // 跳出來時大廳可能還沒排好，之後鈕才出現、變大小：還在的時候一直跟著
 }
 // 會一直停著：放在右上那排功能鈕下面，不擋到（大廳介面 12-28 提醒）
-function underTop(el) { const b = document.querySelector('.l2-top')?.getBoundingClientRect(); if (b?.height) el.style.top = `${Math.round(b.bottom + 8)}px`; }
-addEventListener('resize', () => { const el = signedBarEl(); if (el) underTop(el); });
+function underTop(el) { const b = document.querySelector('.l2-top')?.getBoundingClientRect(); const y = b?.height ? `${Math.round(b.bottom + 8)}px` : ''; if (y && el.style.top !== y) el.style.top = y; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) signedCheck(); });
 const teamsOf = (c) => new Map((c.teams || []).map((x) => [x.t, x.names || []]));
 function teamsHtml(c) {
