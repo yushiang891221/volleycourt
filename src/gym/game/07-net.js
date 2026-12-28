@@ -131,7 +131,7 @@ function roomRulesChanged(rules) {
     return;
   }
   if (rules.isHost && roomLaunched !== f.round) {
-    if (netRanked()) { srvJudgeStalled('積分賽需要伺服器裁判'); return; }
+    if (netRanked()) { srvJudgeStalled('這場需要伺服器裁判'); return; }
     roomLaunched = f.round;
     const seats = [f.picks.slice(0,rules.count),f.picks.slice(rules.count)];
     // Existing host-side assistance expects the host's team at engine index 0.
@@ -182,7 +182,7 @@ function srvJudgeStalled(why) {
   NET.srvStalled = true;
   const now = performance.now();
   if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (!netRanked() && VM.on && w) srvGoneCheck(w); }
-  if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+  if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
 }
 // 一般房間：連線明明是通的（問一聲馬上有回），比賽資料卻一直沒有＝台北那場已經不在了（重開機、全部的人同時斷線房間被收掉）→ 收回等待，不要永遠停著
 //   還有別人在房間時等久一點（30 秒），免得只有我收不到就把大家的比賽收掉；只剩自己 9 秒
@@ -203,7 +203,7 @@ function srvJudgeFailed(why) {
   if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
     NET.srvFailed = true;
     if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
-    netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
+    netStatus('伺服器出錯：這場不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
   }
   if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
   const f = ROOM?.snapshot?.flow;
@@ -502,7 +502,7 @@ async function netJoin(room) {
   if (NET.on) netLeave(true);
   if (new URLSearchParams(location.search).get('ranked') === '1') {
     const me = new URLSearchParams(location.search).get('me') || '';
-    if (!/^[A-Za-z0-9_-]{1,40}$/.test(me)) { netStatus('積分賽代號無效，請回大廳重新配對', 'warn'); return; }
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(me)) { netStatus('配對代號無效，請回大廳重新配對', 'warn'); return; }
     NET.me = me;
   }
   NET.me = NET.me || 'p' + Math.random().toString(36).slice(2, 9);
@@ -581,7 +581,7 @@ async function netJoin(room) {
         return;
       }
       const picks = plan.picks.map(id => id && present(id) ? id : null);
-      if (typeof ROOM.startPlanned !== 'function') { netStatus('積分賽房間流程尚未更新，請回大廳', 'warn'); clearInterval(NET.rankedTimer); return; }
+      if (typeof ROOM.startPlanned !== 'function') { netStatus('房間流程尚未更新，請回大廳', 'warn'); clearInterval(NET.rankedTimer); return; }
       started = ROOM.startPlanned({ ...plan, picks, court: court.id });
     }, 250);
   }
@@ -855,7 +855,7 @@ window.renderRankedLoadingCharacters = () => {
   try {
     const data = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = data?.plan;
     const canvas = $('rl-character-canvas'); if (!plan || !canvas) return;
-    const count = plan.count || 2, six = count === 6, n = count, me = new URLSearchParams(location.search).get('me');
+    const count = plan.count || 2, six = count > 2, n = count, me = new URLSearchParams(location.search).get('me');
     const mySlot = plan.picks?.indexOf(me) ?? -1, home = mySlot >= 0 ? Math.floor(mySlot / n) : 0, order = [home, 1 - home];
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     if (!rankedPreview) {

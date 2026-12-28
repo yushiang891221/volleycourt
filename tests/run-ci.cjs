@@ -88,7 +88,7 @@ const LIST = [
   'verify-issues-db', 'verify-issues-api', 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
-  'verify-web029', 'verify-web029b', 'verify-web030',
+  'verify-web029', 'verify-web029b', 'verify-web030', 'verify-casual' /* 12-28 4 對 4 一般模式：配對、補電腦、離開換電腦（真的開伺服器） */, 'verify-casual-result',
   'verify-net-gate',   // 12-25 使用者「常常會發生人穿過網子」：每一條會挪人的路各跑很多次，過網要是 0
   'verify-ball-smooth',   // 12-25 使用者「球不順」「觀眾的球跟軌跡沒有正常的畫」「精華球一爭一爭」：球員、觀眾、精華三種，每格走的距離要平均、不倒退、軌跡跟著球
   'verify-court-wall',   // 12-27 沒上場的人走不進比賽中的場地：停住、貼邊滑、不閃；上場、代打、打完、坐著都不擋（不開瀏覽器）

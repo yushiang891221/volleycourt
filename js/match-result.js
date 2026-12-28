@@ -368,7 +368,7 @@ export function againGo(d) {
     const q = new URLSearchParams({ site: 'bs-shenjing', room: m.room, mode: m.mode, ranked: '1', me: m.me }); if (m.host) q.set('host', '1'); window.VBLobby?.carry?.(q);
     setTimeout(() => { (window.VBExit || ((u) => { location.href = u; }))(`gym.html?${q}`); }, 900); return;
   }
-  if (d.party) { try { sessionStorage.setItem('po.again', JSON.stringify({ mode: d.mode === '6v6' ? '6v6' : '2v2', leader: !!d.leader, at: Date.now() })); } catch (_) {} again.note.textContent = '隊伍組好了，回大廳繼續配對'; }
+  if (d.party) { try { sessionStorage.setItem('po.again', JSON.stringify({ mode: ['4v4', '6v6'].includes(d.mode) ? d.mode : '2v2', leader: !!d.leader, at: Date.now() })); } catch (_) {} again.note.textContent = '隊伍組好了，回大廳繼續配對'; }
   else again.note.textContent = d.late ? '選擇時間已經過了，回大廳' : d.fail ? '開不了新的一場，回大廳' : again.foes ? '對面沒有要再打，回大廳' : '隊友沒有要繼續，回大廳';
   clearInterval(again.resend);
   setTimeout(again.home, 900);

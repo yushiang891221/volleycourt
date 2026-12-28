@@ -308,6 +308,7 @@ LINE 社群 | LINE group | LINEコミュニティ
 正在找 {n} 人隊伍 | Looking for a party of {0} | {0}人パーティーを探しています
 正在找對手 | Looking for opponents | 対戦相手を探しています
 登入後才能排積分賽 | Sign in to play ranked | ランクマッチにはログインが必要です
+登入後才能配對 | Sign in to find a match | マッチングにはログインが必要です
 模式不正確 | Invalid mode | モードが正しくありません
 只有隊長可以開始配對 | Only the leader can start | 開始できるのはリーダーだけです
 隊伍模式和選的模式不一樣 | Your party is set to a different mode | パーティーのモードと違います

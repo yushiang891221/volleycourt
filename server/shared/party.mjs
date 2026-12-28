@@ -3,7 +3,7 @@
 // 隊員用「帳號」（ws.meta.player）認人：同一個帳號換分頁、重新連線還是同一個隊員；給網頁看的只有連線 id、暱稱、外觀。
 import crypto from 'node:crypto';
 
-export const PARTY_MAX = { '2v2': 2, '6v6': 6 };
+export const PARTY_MAX = { '2v2': 2, '4v4': 4, '6v6': 6 };
 const INVITE_MS = 30000;        // 邀請 30 秒沒回就失效；同一個人 30 秒內不能重複邀同一個人
 const CODE_MS = 10 * 60000;     // 邀請連結代碼 10 分鐘有效
 const GONE_MS = 60000;          // 隊員斷線 60 秒沒回來就移出隊伍
@@ -141,7 +141,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
         const key = `${p.player}>${to}`, last = cooldown.get(key);
         if (last && now() - last < INVITE_MS) return fail('剛邀請過對方，請等 30 秒');
         if (!party) party = create(ws, msg.mode);
-        if (party.members.length >= PARTY_MAX[party.mode]) return fail(`隊伍已滿（${party.mode === '2v2' ? '2 對 2 最多 2 人' : '6 對 6 最多 6 人'}）`);
+        if (party.members.length >= PARTY_MAX[party.mode]) return fail(`隊伍已滿（${party.mode[0]} 對 ${party.mode[0]} 最多 ${PARTY_MAX[party.mode]} 人）`);
         const me = party.members.find(m => m.player === p.player); if (me && msg.look !== undefined) me.look = lookOf(msg.look);
         cooldown.set(key, now());
         invites.set(`${party.id}|${to}`, { party: party.id, to, from: p.player, at: now() });

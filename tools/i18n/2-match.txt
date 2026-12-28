@@ -216,8 +216,8 @@ AI 隊友和對手同一個強度{} | AI teammates and opponents play at the sam
 {}・{} 開打 | {0} · Starts {1} | {0}・{1} 開始
 已離開房間 | You left the room | ルームを抜けました
 請輸入房間代碼 | Enter a room code | ルームコードを入力してください
-積分賽代號無效，請回大廳重新配對 | This ranked match is not valid. Go back to the lobby and search again | ランクマッチが無効です。ロビーに戻って、もう一度お探しください
-積分賽房間流程尚未更新，請回大廳 | This ranked room is out of date. Go back to the lobby | ルームの情報が古くなっています。ロビーに戻ってください
+配對代號無效，請回大廳重新配對 | This match is not valid. Go back to the lobby and search again | この試合は無効です。ロビーに戻って、もう一度お探しください
+房間流程尚未更新，請回大廳 | This room is out of date. Go back to the lobby | ルームの情報が古くなっています。ロビーに戻ってください
 多人連線暫時無法使用，請稍後再試或回大廳進入練習模式 | Online play is not available now. Try again later, or play Practice | オンラインは現在使えません。あとで試すか、練習モードをどうぞ
 目前無法加入這個房間，請稍後再試 | You cannot join this room right now. Please try again later | 今はこのルームに入れません。あとでお試しください
 連不上即時連線服務，請稍後再試（公司或學校網路可能擋住） | Could not connect. Try again later (work or school networks may block it) | 接続できません。あとでお試しください（会社や学校の回線では使えないことがあります）
@@ -232,12 +232,12 @@ AI 隊友和對手同一個強度{} | AI teammates and opponents play at the sam
 {} 維修後再開 | Open after {0} maintenance | {0}のメンテナンス後に開始できます
 {} 維修前打不完，請改少分數或局數 | Not enough time before {0} maintenance. Choose fewer points or sets | {0}のメンテナンスまでに終わりません。点数かセット数を減らしてください
 等台北伺服器回應 | Waiting for the Taipei server | 台北サーバーの応答待ち
-積分賽需要伺服器裁判 | Ranked matches need the server | ランクマッチにはサーバーが必要です
-連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判） | Connection lost. Waiting for the server | 接続が切れました。サーバーの応答を待っています
+這場需要伺服器裁判 | This match needs the server | この試合にはサーバーが必要です
+連線中斷：等伺服器回應中 | Connection lost. Waiting for the server | 接続が切れました。サーバーの応答を待っています
 連線不穩：等伺服器回應中 | Unstable connection. Waiting for the server | 接続が不安定です。サーバーの応答待ち
 這場已經中斷，請重新準備 | This match was interrupted. Please ready up again | 試合が中断されました。もう一度準備してください
 連線不穩 | Unstable connection | 接続が不安定です
-伺服器出錯：這場積分賽不計分，請回大廳重新配對 | Server error. This match will not count. Go back to the lobby and search again | サーバーエラーのため、この試合は記録されません。ロビーに戻って、もう一度お探しください
+伺服器出錯：這場不計分，請回大廳重新配對 | Server error. This match will not count. Go back to the lobby and search again | サーバーエラーのため、この試合は記録されません。ロビーに戻って、もう一度お探しください
 伺服器裁判出錯，積分賽不計分 | Server error. This match will not count | サーバーエラーのため、この試合は記録されません
 房主規定：這場只能用{} | Host rule: {0*} | ホストの設定：{0*}
 房主規定：這場只能用第一人稱 | Host rule: first person only | ホストの設定：一人称のみ
@@ -868,3 +868,4 @@ AI 對手 | AI opponent | AIの相手
 下載照片 | Download photo | 写真を保存
 這個瀏覽器不能用語音 | Voice chat is not available in this browser | このブラウザではボイスチャットを使えません
 被攔下來 | Blocked | 止められた
+離開後由電腦代打，這場不能再回來 | The CPU will play for you. You can't come back to this match | 退出するとCPUが交代します。この試合には戻れません

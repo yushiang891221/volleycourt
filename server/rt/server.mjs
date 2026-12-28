@@ -10,7 +10,7 @@ import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
 import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
-import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter, placementFoe } from '../shared/matchmaker.mjs';
+import { isCasual, casualRating, casualAfter, createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter, placementFoe } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
@@ -222,7 +222,7 @@ function roomJoin(ws, name, id, player, b = false) {
         if (!rk && !hosts.get(name)?.running) { const why = maint.roomLock(m.d && m.d.rules); if (why) { console.log('[維修]', name, '不開新的一場', why); cast(set, null, { k: 'm', t: 'srv-maint', d: { why }, f: HOST_ID }); return; } }   // 12-18 維修前打不完：不開（網頁收到 srv-maint 退回等待，不改由房主電腦裁判）
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const boardMap = typeof m.d?.rules?.map === 'string' ? m.d.rules.map : null;   // 12-22 詳細對戰紀錄：計分板記地圖
-        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId, names: h.g?.VM?.names, map: boardMap, rk: rk && !rk.cup ? name : null, cup: !!rk?.cup, pointLog: h.pointLog }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
+        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId, names: h.g?.VM?.names, map: boardMap, rk: rk && !rk.cup && !rk.plan.casual ? name : null, cup: !!rk?.cup, pointLog: h.pointLog }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
         if (!rk) h.seatOf = new Map([...set].map(o => [o.meta.id, o.meta.player]));   // 12-24 斷線、當掉再進來時，靠帳號找回原本的代號（roomEnter）
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         h.onSub = (id, why) => { console.log('[積分]', name, '斷線 5 秒，電腦代打', id, why, [...set].some(o => o.readyState === 1 && o.meta.id === id) ? '連線還在' : '連線斷了'); if (rk?.cup) setTimeout(() => cupBenchFill(name), 0); };   // 12-22 盃賽：同隊有替補在觀眾席就換他上   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
@@ -354,13 +354,14 @@ function partialFromResult(name, d, id, player, done, why) {
 //   結算面板按「跟隊友繼續」／「離開隊伍」送 team-again { go }；同隊還在房間的真人都選好（或結算後 30 秒）就決定：
 //   選繼續的 2 人以上組成一隊（隊長是原本的隊長或第一個按的），通知他們回大廳（隊長那邊自動開始配對）；按離開的移出隊伍
 const AGAIN_MS = 30000;
+const modeOf = rk => `${rk.plan.count}v${rk.plan.count}`;   // '2v2'／'4v4'／'6v6'
 function againTeam(rk, id) { const i = rk.plan.picks.indexOf(id); return i < 0 ? -1 : i < rk.plan.count ? 0 : 1; }
 function againHumans(rk, t) { return rk.plan.picks.slice(t * rk.plan.count, (t + 1) * rk.plan.count).filter(Boolean); }
 function againVote(name, set, ws, d) {
   const rk = rankedRooms.get(name), id = ws.meta?.id; if (!rk || !id || rk.cup) return;   // 盃賽打完沒有「再一起打」
   const t = againTeam(rk, id); if (t < 0) return;
   const A = rk.again ||= { votes: new Map(), done: [false, false] };
-  if (A.done[t]) { if (d && d.go && !A.votes.has(id)) ws.send(JSON.stringify({ k: 'm', t: 'team-again-go', d: { party: false, leader: false, late: true, mode: rk.plan.count === 2 ? '2v2' : '6v6' }, f: HOST_ID })); return; }   // 12-11：已經決定了才選（或重送）→ 馬上回他，不讓他一直等
+  if (A.done[t]) { if (d && d.go && !A.votes.has(id)) ws.send(JSON.stringify({ k: 'm', t: 'team-again-go', d: { party: false, leader: false, late: true, mode: modeOf(rk) }, f: HOST_ID })); return; }   // 12-11：已經決定了才選（或重送）→ 馬上回他，不讓他一直等
   if (A.votes.has(id)) { ws.send(JSON.stringify({ k: 'm', t: 'team-again', d: { votes: Object.fromEntries(A.votes) }, f: HOST_ID })); return; }   // 重送的：再告訴他一次大家的選擇（他那邊沒收到）
   A.votes.set(id, !!(d && d.go));
   cast(set, null, { k: 'm', t: 'team-again', d: { votes: Object.fromEntries(A.votes) }, f: HOST_ID });
@@ -385,7 +386,7 @@ function againFinish(name, set, rk) {
   const yes = [0, 1].map(t => againHumans(rk, t).filter(id => A.votes.get(id) && !subbed?.has(id) && wsOf(id)));
   if (!yes[0].length || !yes[1].length || A.done[0] || A.done[1]) { for (const t of [0, 1]) againResolve(name, set, rk, t); return; }
   A.done = [true, true];
-  const n = rk.plan.count, mode = n === 2 ? '2v2' : '6v6';
+  const n = rk.plan.count, mode = modeOf(rk);
   for (const t of [0, 1]) for (const id of againHumans(rk, t)) if (A.votes.get(id) === false) { const pl = rk.byId.get(id); if (pl) parties.drop(pl); }
   const teams = yes.map(ids => ids.map(id => {
     const player = rk.byId.get(id), ws = wsOf(id), was = rk.plan.roster?.[rk.plan.picks.indexOf(id)] || {}, rv = ratingOf(player, mode) || was;   // 積分用這場打完的（大廳連線記著）
@@ -399,7 +400,7 @@ function againFinish(name, set, rk) {
 }
 function againResolve(name, set, rk, t) {
   const A = rk.again ||= { votes: new Map(), done: [false, false] }; if (A.done[t]) return; A.done[t] = true;
-  const humans = againHumans(rk, t), mode = rk.plan.count === 2 ? '2v2' : '6v6', subbed = hosts.get(name)?.subbed;
+  const humans = againHumans(rk, t), mode = modeOf(rk), subbed = hosts.get(name)?.subbed;
   const wsOf = id => [...set].find(o => o.readyState === 1 && o.meta.id === id);
   const go = [...A.votes].filter(([id, v]) => v && humans.includes(id) && !subbed?.has(id) && wsOf(id)).map(([id]) => id);
   for (const id of humans) if (A.votes.get(id) === false) { const pl = rk.byId.get(id); if (pl) parties.drop(pl); }   // 只有按「離開隊伍」的才移出；沒選就關掉的照原本
@@ -523,6 +524,7 @@ function rankedQuit(name, me) {
   const rk = rankedRooms.get(name), h = hosts.get(name);
   if (!rk || !h?.running || !me?.id || !rk.byId.has(me.id) || h.subbed?.has(me.id) || matchDecided(h.g.VM)) return;
   if (rk.cup) { console.log('[盃賽]', name, '主動離開，電腦代打', me.id); (rk.quit ||= new Set()).add(me.id); h.subAi(me.id, '自己離開'); return; }   // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；從大廳比賽卡可以回來
+  if (rk.plan.casual) { console.log('[一般]', name, '主動離開，電腦代打', me.id); (rk.quit ||= new Set()).add(me.id); h.subAi(me.id, '自己離開'); return; }   // 12-28 一般模式：一個人離開，其他人照打
   console.log('[積分]', name, '主動離開＝棄權', me.id);
   h.forfeit(me.id);
 }
@@ -612,7 +614,7 @@ const L = {
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1 });
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: 1 });
     return true;
   },
   weekly() {
@@ -676,7 +678,7 @@ const L = {
     }
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
-    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
+    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     { const mi = maint.info(); if (mi) this.send(ws, { k: 'maint', maint: mi }); }   // 12-18 維修倒數（大廳右上）
     ws.on('message', safeMsg((raw, binary) => { const s = raw.toString(); if (s === 'ping') { pong(ws); return; } this.message(ws, binary ? null : s); }));
@@ -700,13 +702,13 @@ const L = {
       if (!p.rkAsked) { p.rkAsked = true; rankedActiveFor(ws); cupOverFor(ws); }   // 積分賽還在打、他不在場上（關掉網頁、當機）→ 叫大廳帶他回比賽
     } else if (!p.name) return fail('請先設定暱稱');
     if (m.k === 'mm-mates') {   /* 2026-12-09 使用者：排隊時看到的電腦隊友，進場卻是別人 → 排隊畫面要顯示誰由伺服器先挑好、記在這個連線上，配到時同一隊優先用這幾個 */
-      const mode = m.mode === '6v6' ? '6v6' : '2v2', n = Math.max(0, Math.min(5, Math.floor(Number(m.n) || 0))), r = Number(p.ratings?.[mode]?.rating);
+      const mode = ['4v4', '6v6'].includes(m.mode) ? m.mode : '2v2', casual = isCasual(mode), bm = casual ? '2v2' : mode, n = Math.max(0, Math.min(5, Math.floor(Number(m.n) || 0))), r = Number(casual ? ratingOf(p.player, mode).rating : p.ratings?.[mode]?.rating);
       const pt = parties.partyOf(p.player), friend = pt && L.sockets().find(o => o !== ws && pt.players.includes(o.meta.player) && o.meta.mates?.mode === mode);   // 組隊：隊員看到的跟隊長同一批
       const src = friend ? friend.meta.mates : p.mates && p.mates.mode === mode ? p.mates : null, keep = src ? src.ids.map(id => ladder.bots.get(id)).filter(Boolean) : [];
-      const list = [...keep.slice(0, n), ...ladder.pick(mode, Number.isFinite(r) ? r : 1000, Math.max(0, n - keep.length), new Set(keep.map(b => b.id)))];
+      const list = [...keep.slice(0, n), ...ladder.pick(bm, Number.isFinite(r) ? r : 1000, Math.max(0, n - keep.length), new Set(keep.map(b => b.id)))];
       p.mates = { mode, ids: list.map(b => b.id) };
-      const team = pt ? pt.players.map(x => Number(ratingOf(x, mode)?.rating)).filter(Number.isFinite) : [], mine = team.length ? team.reduce((s, v) => s + v, 0) / team.length : Number.isFinite(r) ? r : 500, info = botSeats(mine, true, list.map(b => ladder.ratingOf(b, mode)));   // 2026-12-13：排隊看到的分數跟進場一樣＝實際強度（先當對手全是電腦；對面配到真人時隊友改跟真人同強度，以進場名單為準）
-      return this.send(ws, { k: 'mm-mates', mode, mates: list.map((b, i) => { const rating = info[i].rating, placed = b.r[mode]?.games || 0; return { bid: b.id, name: b.name, rating, placed, title: `電腦球員・${STYLES[cardFor(b.id).style].name}` }; }) });
+      const team = pt ? pt.players.map(x => Number(ratingOf(x, mode)?.rating)).filter(Number.isFinite) : [], mine = team.length ? team.reduce((s, v) => s + v, 0) / team.length : Number.isFinite(r) ? r : 500, info = botSeats(mine, true, list.map(b => ladder.ratingOf(b, bm)));   // 2026-12-13：排隊看到的分數跟進場一樣＝實際強度（先當對手全是電腦；對面配到真人時隊友改跟真人同強度，以進場名單為準）
+      return this.send(ws, { k: 'mm-mates', mode, mates: list.map((b, i) => { const rating = info[i].rating, placed = b.r[mode]?.games || 0; return { bid: b.id, name: b.name, ...(casual ? {} : { rating, placed }), title: `電腦球員・${STYLES[cardFor(b.id).style].name}` }; }) });
     }
     if (m.k === 'dm-ping') {   // 12-16 好友私訊：傳完由這裡通知對方「有新訊息」，對方開著聊天才去 Supabase 讀（不用一直問）；只送誰傳的，不送內容
       if (typeof m.to !== 'string' || !/^[0-9a-f-]{36}$/i.test(m.to) || m.to === p.player || !allow('dm:' + p.player, 40)) return;
@@ -756,7 +758,7 @@ const L = {
       p.status = m.status;
     } else if (m.k === 'refresh') {
       this.freshWeek(now);
-      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1 }); return;
+      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: 1 }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');
@@ -781,7 +783,7 @@ const L = {
       if (now - (p.lfgAt || 0) < 30000) return fail('剛揪過團，30 秒後再試');
       const r = parties.lfg(ws, m.mode); if (r.error) return fail(r.error);
       p.lfgAt = now; this.freshWeek(now);
-      const chat = { id: p.id, name: p.name, text: `揪團：${r.mode === '6v6' ? '6 對 6' : '2 對 2'} 還缺 ${r.need} 人`, at: now, lfg: { code: r.code, mode: r.mode, need: r.need } }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+      const chat = { id: p.id, name: p.name, text: `揪團：${r.mode[0]} 對 ${r.mode[0]} 還缺 ${r.need} 人`, at: now, lfg: { code: r.code, mode: r.mode, need: r.need } }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
       this.save(); this.cast({ k: 'chat', chat }); return;
     } else if (m.k === 'create') {
       if (this.data.rooms.some(r => r.hostPlayer === p.player && !r.hidden) || now - p.createAt < 3000) return fail('開房太頻繁，請稍後再試');
@@ -837,9 +839,10 @@ L.weekly();   // 開機先照週界線清一次（重開不會留上週、也不
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); cupRooms.save(true); process.exit(0); });   // 12-07：存檔改成延後寫，重開（部署）前先把最後 2 秒的聊天、房間寫進去
 
 // WEB-030 每個連線記著自己兩個模式的分數（進大廳時查一次；打完積分賽會更新）
-const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? { ...rankView(ws.meta.ratings[mode]), wins: ws.meta.ratings[mode]?.wins || 0 } : null; };   // wins：12-28 定級賽照勝敗配對手
+//   12-28 一般模式（4 對 4）：從兩個模式的分數和一般模式的輸贏算出實力，只拿來挑對手（matchmaker.mjs casualRating）
+const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); if (isCasual(mode)) return casualRating(ws?.meta.ratings['2v2'], ws?.meta.ratings['6v6'], L.data.casual?.[player]); return ws ? { ...rankView(ws.meta.ratings[mode]), wins: ws.meta.ratings[mode]?.wins || 0 } : null; };   // wins：12-28 定級賽照勝敗配對手
 const likesNow = player => L.sockets().find(o => o.meta.player === player && Number.isFinite(o.meta.likes))?.meta.likes;   // 12-16 讚數：進大廳時查好記在連線上
-const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), ratingOf: (player, mode) => { const r = ratingOf(player, mode), lk = likesNow(player); return Number.isFinite(lk) ? { ...(r || { rating: null }), likes: lk } : r; } });
+const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), ratingOf: (player, mode) => { const r = isCasual(mode) ? null : ratingOf(player, mode), lk = likesNow(player); return Number.isFinite(lk) ? { ...(r || { rating: null }), likes: lk } : r; } });
 // WEB-030 積分賽打完（伺服器裁判送出結果那一刻）：算加減分、寫進 Supabase、告訴房間裡每個人。一間積分賽房間只算一次
 async function rankedResult(code, rk, d, set, late = null, subbed = null, forfeit = null) {
   if (rk.reported) return; rk.reported = true;
@@ -850,6 +853,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
   }
   rk.result = d; setTimeout(() => againFinish(code, set, rk), AGAIN_MS).unref();   // 跟隊友繼續／再一起打：最多等 30 秒
   for (const t of [0, 1]) againCheck(code, set, rk, t);
+  if (rk.plan.casual) { casualResult(code, rk, d, subbed); return; }
   try {
     const present = new Set([...set].filter(ws => ws.readyState === 1 && !ws.meta?.w && !subbed?.has(ws.meta.id) && ws.meta.id !== forfeit?.id).map(ws => ws.meta.id).concat([...(late?.keys() || [])]));   // 棄權的人算中離（輸、不減輕、不能用盾牌）
     const skip = new Set(forfeit ? (d.team?.[forfeit.team] || []).filter(id => id !== forfeit.id).map(id => rk.byId.get(id)).filter(Boolean) : []);   // 2026-12-10 使用者：隊友棄權不是他的錯 → 積分不動   // 分出勝負後才離開的不算中離；斷線由電腦接手的算中離
@@ -862,15 +866,24 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
   } catch (e) { console.warn('[積分] 結算失敗', code, e && e.message); }
 }
 
+// 12-28 一般模式打完：不加減分、不動盾牌、不算連輸，電腦帳號也不加減分；只記輸贏，下次挑差不多的對手（中途離開、打完還是電腦代打的不記）
+function casualResult(code, rk, d, subbed) {
+  const A = (d.six || d.bo > 1) && Array.isArray(d.sets) ? d.sets : d.sc; if (!Array.isArray(A) || !(A[0] !== A[1])) return;
+  const book = L.data.casual ||= {}, win = A[0] > A[1] ? 0 : 1; let n = 0;
+  for (const [id, player] of rk.byId) { const t = againTeam(rk, id); if (t < 0 || subbed?.has(id)) continue; casualAfter(book, player, t === win); n++; }
+  L.save(); console.log('[一般]', code, '打完', JSON.stringify({ sc: d.sc, humans: rk.byId.size, counted: n }));
+}
+
 // 配到一場：開一間隱藏的積分賽房間（大廳清單看不到），回傳每個人要用的房號、房間 id、座位表
 function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ plan: 蓋過規則（分數、局數、cup）, cup: 盃賽 }
   if (!extra?.cup) { const why = maint.rankedLock(); if (why) throw new Error(why); }   // 12-18 維修鎖（配對、再一起打一場都走這裡；盃賽不擋）
+  const casual = isCasual(match.mode), botMode = casual ? '2v2' : match.mode;   // 12-28 一般模式：電腦帳號沒有 4 對 4 的分數，用 2 對 2 的挑
   const plan = Object.assign(planFor(match), extra?.plan || {}); if (extra?.pre) plan.pre = extra.pre(plan.ids);   // 12-25 pre＝開賽前選好的位置（12 格代號）
   const code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / match.teams[t].length : null;
   const tg = [hAvg(0) ?? hAvg(1) ?? 500, hAvg(1) ?? hAvg(0) ?? 500];
   // 12-22 新手（1000 分以下）連輸 3 場：對面全是電腦時當作 0 分配（強度最弱、結算也當 0 分），規則在 matchmaker.mjs easyFoes
-  const easy = extra?.cup ? [false, false] : easyFoes(match.teams, p => L.data.lossRun?.[p]);
+  const easy = extra?.cup ? [false, false] : easyFoes(match.teams, p => (casual ? L.data.casual?.[p]?.l : L.data.lossRun?.[p]));
   easy.forEach((on, t) => { if (on) tg[1 - t] = 0; });
   // 12-28 定級賽：對手全是電腦時照勝敗給弱電腦（matchmaker.mjs placementFoe）；連輸 3 場的優先
   const place = [0, 1].map(t => extra?.cup || easy[t] || match.teams[1 - t].length ? null : placementFoe(match.teams[t], match.mode));
@@ -882,15 +895,15 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   // 12-19 使用者（玩家匿名建議「AI 強度差很多」＝常配到很爛的電腦隊友）選「隊友最低球友＋一律高一階」：對面有真人也高一階（以前只限對手全是電腦），最低球友在 botSeats
   const mateUp = [0, 1].map(t => match.teams[t].length > 0);
   const botRk = tg.map((r, t) => mateUp[t] || extra?.cup ? 0 : place[1 - t]?.rk ?? rookieFor(r, easy[1 - t])), botR = tg.map((r, t) => mateUp[t] ? aiRatingFor(mateLevelFor(r)) : Math.round(r));   // botR＝挑帳號時找幾分的；12-23 盃賽的電腦不變弱（使用者只說積分賽）
-  const bots = ladder.fill(match.mode, match.ai, botR, [0, 1].map(t => { for (const pl of match.teams[t]) { const ws = L.sockets().find(o => o.meta.player === pl.player && o.meta.mates?.mode === match.mode); if (ws) return ws.meta.mates.ids; } return []; }));   /* 排隊畫面上的電腦隊友優先 */   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
+  const bots = ladder.fill(botMode, match.ai, botR, [0, 1].map(t => { for (const pl of match.teams[t]) { const ws = L.sockets().find(o => o.meta.player === pl.player && o.meta.mates?.mode === match.mode); if (ws) return ws.meta.mates.ids; } return []; }));   /* 排隊畫面上的電腦隊友優先 */   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
   if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');
   // 2026-12-13：名單上的分數＝實際強度＝結算用的分數（botSeats）；以前名單寫帳號自己的天梯分數，跟這場的強度沒關係
-  const botInfo = new Map(); bots.forEach((team, t) => botSeats(tg[t], mateUp[t], team.map(b => ladder.ratingOf(b, match.mode))).forEach((x, i) => botInfo.set(team[i].id, x)));
-  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = botInfo.get(b.id).rating, placed = b.r[mode]?.games || 0; plan.roster[slot] = { bid: b.id, /* 12-14：載入畫面、選位時先做好的電腦球員，外觀照帳號（跟進場後一樣） */ name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
+  const botInfo = new Map(); bots.forEach((team, t) => botSeats(tg[t], mateUp[t], team.map(b => ladder.ratingOf(b, botMode))).forEach((x, i) => botInfo.set(team[i].id, x)));
+  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = botInfo.get(b.id).rating, placed = b.r[mode]?.games || 0; plan.roster[slot] = casual ? { bid: b.id, name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, bot: true } : { bid: b.id, /* 12-14：載入畫面、選位時先做好的電腦球員，外觀照帳號（跟進場後一樣） */ name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
   const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
   rankedRooms.set(code, { ...(extra?.cup ? { cup: extra.cup } : {}), vg: voiceGroups(plan, p => parties.partyOf(p)),   /* 12-21 語音：開賽時誰跟誰同一個組隊 */ speed: rankedSpeed(hAll), bots, botInfo, botRk, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0, ...(match.rematch ? { rematch: true } : {}) });
-  L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
+  L.data.rooms.push({ no: L.data.next++, name: casual ? '一般 4v4' : `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));
   const { ids, ...pub } = plan;

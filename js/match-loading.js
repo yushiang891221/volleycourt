@@ -32,6 +32,7 @@ const CSS = `
 .ml.solo .ml-head{left:max(calc(var(--u)*8),5cqw,env(safe-area-inset-left));top:50%;transform:translateY(-58%);text-align:left}
 .ml-team{--h:calc(var(--u)*15);--g:calc(var(--u)*1.8);position:absolute;z-index:1;top:0;bottom:calc(var(--u)*11);width:calc(var(--u)*58);display:flex;flex-direction:column;justify-content:center;gap:var(--g)}
 .ml.six .ml-team{--h:calc(var(--u)*9.4);--g:calc(var(--u)*1.1);width:calc(var(--u)*46)}
+.ml.four .ml-team{--h:calc(var(--u)*12);--g:calc(var(--u)*1.5)}
 .ml-team.home{left:var(--sx)}.ml-team.away{right:var(--sx)}
 .ml-team h3{margin:0 0 calc(var(--u)*.3);font-size:calc(var(--u)*2.7);font-weight:900;line-height:1.4}.ml-team.away h3{text-align:right}
 .ml-plate{height:var(--h);display:flex;align-items:center;gap:calc(var(--h)*.18);padding:0 calc(var(--h)*.22) 0 calc(var(--h)*.14);background:rgba(13,22,42,.74);border-radius:calc(var(--u)*.9);animation:ml-inl .4s calc(.2s + var(--k)*.05s) cubic-bezier(.2,.8,.3,1) both}
@@ -49,7 +50,7 @@ const CSS = `
 /* 手機橫的：字和看板放大一級 */
 @container (max-height:480px){
 .ml-title{font-size:calc(var(--u)*11)}.ml-mode,.ml-line{font-size:calc(var(--u)*3.6)}.ml-note{font-size:calc(var(--u)*3.4)}.ml-team h3{font-size:calc(var(--u)*3.4)}.ml-stage{font-size:calc(var(--u)*3.5)}.ml-pct{font-size:calc(var(--u)*5.6)}
-.ml-team,.ml.six .ml-team{width:calc(var(--u)*62);bottom:calc(var(--u)*10)}.ml-team{--h:calc(var(--u)*17);--g:calc(var(--u)*2)}.ml.six .ml-team{--h:calc(var(--u)*12.2);--g:calc(var(--u)*1)}
+.ml-team,.ml.six .ml-team{width:calc(var(--u)*62);bottom:calc(var(--u)*10)}.ml-team{--h:calc(var(--u)*17);--g:calc(var(--u)*2)}.ml.six .ml-team{--h:calc(var(--u)*12.2);--g:calc(var(--u)*1)}.ml.four .ml-team{--h:calc(var(--u)*14.5);--g:calc(var(--u)*1.4)}
 }
 @media (prefers-reduced-motion:reduce){.ml *{animation:none!important}}
 `;
@@ -89,7 +90,7 @@ const HEAD = 192;   // 頭像畫多大（像素）
 export async function mountMatchLoading(root, { map = 'arena', mode = '', title = '', line = [], tips = [], solo = false, code = '', teams = [[], []] } = {}) {
   if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const n = Math.max(teams[0]?.length || 0, teams[1]?.length || 0), el = mk('div', `ml${solo ? ' solo' : n > 2 ? ' six' : ''}`);
+  const n = Math.max(teams[0]?.length || 0, teams[1]?.length || 0), el = mk('div', `ml${solo ? ' solo' : n > 2 ? n < 6 ? ' six four' : ' six' : ''}`);
   el.innerHTML = `<img class="ml-pic" alt=""><div class="ml-sh"></div>${solo ? '' : '<div class="ml-l"></div><div class="ml-r"></div>'}
     <header class="ml-head"><small class="ml-mode"></small><h1 class="ml-title"></h1><p class="ml-line"></p><p class="ml-note"></p></header>
     <div class="ml-foot"><p class="ml-stage"></p><strong class="ml-pct">0%</strong></div><div class="ml-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>`;

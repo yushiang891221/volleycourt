@@ -2622,8 +2622,10 @@ let quitDlg = null;
 function quitAsk() {
   if (!quitDlg) {
     quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
-    const cup = /[?&]cup=\d+/.test(location.search);   // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；大廳比賽卡可以回來（server.mjs rankedQuit）
+    const cup = /[?&]cup=\d+/.test(location.search), casual = /[?&]mode=4v4(&|$)/.test(location.search);   // 12-28 一般模式：離開換電腦打，不扣分、不判輸
+    // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；大廳比賽卡可以回來（server.mjs rankedQuit）
     quitDlg.innerHTML = cup ? '<h2>離開比賽？</h2><p>離開後由電腦代打，回大廳點「比賽」可以回來</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">離開</button></div>'
+      : casual ? '<h2>離開比賽？</h2><p>離開後由電腦代打，這場不能再回來</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">離開</button></div>'
       : '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
     document.body.append(quitDlg);
     quitDlg.addEventListener('click', (e) => {

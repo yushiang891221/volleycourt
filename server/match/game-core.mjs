@@ -780,7 +780,7 @@ export function createGameCore(S = {}) {
       return;
     }
     if (rules.isHost && roomLaunched !== f.round) {
-      if (netRanked()) { srvJudgeStalled('積分賽需要伺服器裁判'); return; }
+      if (netRanked()) { srvJudgeStalled('這場需要伺服器裁判'); return; }
       roomLaunched = f.round;
       const seats = [f.picks.slice(0,rules.count),f.picks.slice(rules.count)];
       // Existing host-side assistance expects the host's team at engine index 0.
@@ -823,7 +823,7 @@ export function createGameCore(S = {}) {
     NET.srvStalled = true;
     const now = performance.now();
     if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (!netRanked() && VM.on && w) srvGoneCheck(w); }
-    if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+    if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
   }
   function srvGoneCheck(w) {
     if (!NET.tx?.alive) return;
@@ -842,7 +842,7 @@ export function createGameCore(S = {}) {
     if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
       NET.srvFailed = true;
       if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
-      netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
+      netStatus('伺服器出錯：這場不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
     }
     if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
     const f = ROOM?.snapshot?.flow;

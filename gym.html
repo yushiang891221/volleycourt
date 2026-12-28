@@ -1695,24 +1695,24 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
     const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
     const bot = !!info?.bot || !id, rating = Number(info?.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info?.placed) || 0;
     const tier = info?.tier || (bot || placed >= 5 ? rankFor(rating) : `開啟天梯模式 ${placed}/5`);
-    const slotEl = document.createElement('div'); slotEl.className = `rl-slot${n === 6 ? ' rl-six-slot' : ''}`; slotEl.dataset.rosterSlot = String(slot);
+    const slotEl = document.createElement('div'); slotEl.className = `rl-slot${n > 2 ? ' rl-six-slot' : ''}`; slotEl.dataset.rosterSlot = String(slot);
     const card = document.createElement('div'); card.className = 'rl-player';
     const avatar = document.createElement('img'); avatar.className = 'rl-avatar'; avatar.alt = ''; avatar.decoding = 'async';
     const playerName = document.createElement('strong'); playerName.textContent = name + (id === params.get('me') ? '（你）' : '');
     const title = info?.title || (bot ? '電腦球員' : '未套用稱號');
     playerName.textContent += `　${title}`;
-    const rank = document.createElement('small'); rank.textContent = `${tier} ${Number.isFinite(rating) ? rating.toLocaleString('zh-TW') : '—'}分`;
+    const rank = document.createElement('small'); rank.textContent = plan.casual ? (bot ? '電腦球員' : '球友') : `${tier} ${Number.isFinite(rating) ? rating.toLocaleString('zh-TW') : '—'}分`;
     card.append(avatar, playerName, rank); slotEl.append(card); return slotEl;
   }
   function showRankedRoster() {
     if (!ranked) return;
     try {
-      const saved = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = saved?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), mode = n === 6 ? '6v6' : '2v2';
-      const cover = $('ranked-loading'); cover.dataset.mode = mode; $('rl-mode-title').textContent = mode === '6v6' ? '6 VS 6' : '2 VS 2';
+      const saved = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = saved?.plan || {}, n = plan.count || parseInt(params.get('mode'), 10) || 2, mode = n > 2 ? '6v6' : '2v2';   /* 12-28 4 對 4 一般模式：用 6 人那種排法 */
+      const cover = $('ranked-loading'); cover.dataset.mode = mode; $('rl-mode-title').textContent = `${n} VS ${n}`; if (plan.casual) cover.querySelector('.rl-kicker').textContent = '一般模式';
       if (plan.cup) { cover.querySelector('.rl-kicker').textContent = String(plan.cup.name || '盃賽').slice(0, 20); $('rl-mode-title').textContent = String(plan.cup.round || '盃賽').slice(0, 16); }   /* 12-20 盃賽：盃名＋「預賽 第 2 場」 */
       const groups = mode === '6v6' ? [$('rl-home-6'), $('rl-away-6')] : [$('rl-home-2'), $('rl-away-2')];
       const me = plan.picks?.indexOf(params.get('me')) ?? -1, myTeam = me >= 0 ? Math.floor(me / n) : 0, teamOrder = [myTeam, 1 - myTeam];
-      for (let t = 0; t < 2; t++) { const box = groups[t]; box.replaceChildren(); for (let k = 0; k < n; k++) box.append(playerCard(teamOrder[t] * n + k, k, n, plan)); }
+      for (let t = 0; t < 2; t++) { const box = groups[t]; box.replaceChildren(); if (n > 2) box.parentElement.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`; for (let k = 0; k < n; k++) box.append(playerCard(teamOrder[t] * n + k, k, n, plan)); }
     } catch (_) { /* 沒有 session 資料時仍顯示載入畫面 */ }
   }
   function paintRankedProgress() {
@@ -2010,7 +2010,7 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
     let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
     if (ranked) {
-      const plan = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null')?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), me = params.get('me');
+      const plan = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null')?.plan || {}, n = plan.count || parseInt(params.get('mode'), 10) || 2, me = params.get('me');
       const mi = plan.picks?.indexOf(me) ?? -1, home = mi >= 0 ? Math.floor(mi / n) : 0;
       const rankFor = (r) => r >= 10000 ? '職業隊' : r >= 9000 ? '校隊先發' : r >= 8000 ? '校隊撿球' : r >= 6000 ? '系隊先發' : r >= 5000 ? '系隊支柱' : r >= 3000 ? '野場 NPC' : r >= 2000 ? '野場小白' : r >= 1000 ? '新手' : '菜雞';
       const teams = [home, 1 - home].map((tt, t) => Array.from({ length: n }, (_, k) => {
@@ -2020,10 +2020,10 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
         if (!look) wait.push([t, k, id]);
         if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 5 ? rankFor(rating) : `定級賽 ${placed}/5`), rating: !cupTeam && (bot || placed >= 5) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || (plan.casual ? info.title || '球友' : '') || info.tier || (bot || placed >= 5 ? rankFor(rating) : `定級賽 ${placed}/5`), rating: !cupTeam && !plan.casual && (bot || placed >= 5) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
       const map = loadingMap(params);
-      opts = { teams, map, tips: loadingTips('ranked'), ...(plan.cup ? { mode: '大型盃賽', title: String(plan.cup.round || '盃賽').slice(0, 16), line: [mapName(map)] } : { mode: '積分賽', title: n > 2 ? '6 對 6' : '2 對 2', line: [mapName(map), '一局 15 分'] }) };   /* 12-21 盃賽：中間寫場次（決賽、準決賽…） */
+      opts = { teams, map, tips: loadingTips('ranked'), ...(plan.cup ? { mode: '大型盃賽', title: String(plan.cup.round || '盃賽').slice(0, 16), line: [mapName(map)] } : { mode: plan.casual ? '一般模式' : '積分賽', title: `${n} 對 ${n}`, line: [mapName(map), '一局 15 分'] }) };   /* 12-21 盃賽：中間寫場次（決賽、準決賽…） */
     } else {
       const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
@@ -10006,8 +10006,10 @@ let quitDlg = null;
 function quitAsk() {
   if (!quitDlg) {
     quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
-    const cup = /[?&]cup=\d+/.test(location.search);   // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；大廳比賽卡可以回來（server.mjs rankedQuit）
+    const cup = /[?&]cup=\d+/.test(location.search), casual = /[?&]mode=4v4(&|$)/.test(location.search);   // 12-28 一般模式：離開換電腦打，不扣分、不判輸
+    // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；大廳比賽卡可以回來（server.mjs rankedQuit）
     quitDlg.innerHTML = cup ? '<h2>離開比賽？</h2><p>離開後由電腦代打，回大廳點「比賽」可以回來</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">離開</button></div>'
+      : casual ? '<h2>離開比賽？</h2><p>離開後由電腦代打，這場不能再回來</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">離開</button></div>'
       : '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
     document.body.append(quitDlg);
     quitDlg.addEventListener('click', (e) => {
@@ -12146,7 +12148,7 @@ function roomRulesChanged(rules) {
     return;
   }
   if (rules.isHost && roomLaunched !== f.round) {
-    if (netRanked()) { srvJudgeStalled('積分賽需要伺服器裁判'); return; }
+    if (netRanked()) { srvJudgeStalled('這場需要伺服器裁判'); return; }
     roomLaunched = f.round;
     const seats = [f.picks.slice(0,rules.count),f.picks.slice(rules.count)];
     // Existing host-side assistance expects the host's team at engine index 0.
@@ -12197,7 +12199,7 @@ function srvJudgeStalled(why) {
   NET.srvStalled = true;
   const now = performance.now();
   if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (!netRanked() && VM.on && w) srvGoneCheck(w); }
-  if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+  if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
 }
 // 一般房間：連線明明是通的（問一聲馬上有回），比賽資料卻一直沒有＝台北那場已經不在了（重開機、全部的人同時斷線房間被收掉）→ 收回等待，不要永遠停著
 //   還有別人在房間時等久一點（30 秒），免得只有我收不到就把大家的比賽收掉；只剩自己 9 秒
@@ -12218,7 +12220,7 @@ function srvJudgeFailed(why) {
   if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
     NET.srvFailed = true;
     if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
-    netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
+    netStatus('伺服器出錯：這場不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
   }
   if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
   const f = ROOM?.snapshot?.flow;
@@ -12517,7 +12519,7 @@ async function netJoin(room) {
   if (NET.on) netLeave(true);
   if (new URLSearchParams(location.search).get('ranked') === '1') {
     const me = new URLSearchParams(location.search).get('me') || '';
-    if (!/^[A-Za-z0-9_-]{1,40}$/.test(me)) { netStatus('積分賽代號無效，請回大廳重新配對', 'warn'); return; }
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(me)) { netStatus('配對代號無效，請回大廳重新配對', 'warn'); return; }
     NET.me = me;
   }
   NET.me = NET.me || 'p' + Math.random().toString(36).slice(2, 9);
@@ -12596,7 +12598,7 @@ async function netJoin(room) {
         return;
       }
       const picks = plan.picks.map(id => id && present(id) ? id : null);
-      if (typeof ROOM.startPlanned !== 'function') { netStatus('積分賽房間流程尚未更新，請回大廳', 'warn'); clearInterval(NET.rankedTimer); return; }
+      if (typeof ROOM.startPlanned !== 'function') { netStatus('房間流程尚未更新，請回大廳', 'warn'); clearInterval(NET.rankedTimer); return; }
       started = ROOM.startPlanned({ ...plan, picks, court: court.id });
     }, 250);
   }
@@ -12870,7 +12872,7 @@ window.renderRankedLoadingCharacters = () => {
   try {
     const data = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = data?.plan;
     const canvas = $('rl-character-canvas'); if (!plan || !canvas) return;
-    const count = plan.count || 2, six = count === 6, n = count, me = new URLSearchParams(location.search).get('me');
+    const count = plan.count || 2, six = count > 2, n = count, me = new URLSearchParams(location.search).get('me');
     const mySlot = plan.picks?.indexOf(me) ?? -1, home = mySlot >= 0 ? Math.floor(mySlot / n) : 0, order = [home, 1 - home];
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     if (!rankedPreview) {

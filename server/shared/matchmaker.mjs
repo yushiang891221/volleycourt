@@ -4,7 +4,9 @@
 import crypto from 'node:crypto';
 import { TIERS, PLACEMENT_GAMES } from '../../js/ranks.js';
 
-export const TEAM_SIZE = { '2v2': 2, '6v6': 6 };
+export const TEAM_SIZE = { '2v2': 2, '4v4': 4, '6v6': 6 };
+// 12-28 使用者「就是不是積分但也是用匹配的方式」「沒人就補電腦」「還是只做4VS4的一般模式」：4v4＝一般模式，配對跟積分賽同一套，不算分、不進排行榜、不算定級、沒有盾牌
+export const isCasual = mode => mode === '4v4';
 export const RANKED_RULES = { to: 15, bestOf: 1 };            // 積分賽固定規則：一局、15 分（使用者 2026-11-19 定）
 // 積分 → AI 實力（小數＝兩級之間內插）：1＝新手、2＝球友、3＝高手、4＝校隊、5＝企聯；1 以下＝比新手還弱的「菜鳥」。
 // 2026-12-06 使用者：玩家 1000 分開始幾乎全輸（新手電腦 0:15、3:15），掉到 0 分對最弱的電腦還是輸 → 整條往下調：
@@ -53,7 +55,7 @@ export function lossRunAfter(run, changes, skip = new Set()) {   // 打完一場
 //   真實紀錄：2 對 2 新玩家碰到 0.3 只贏 6%、碰到（還沒加慢的）1 也只贏 21%，所以從最弱開始；目標第一場贏五成，還沒量到，上線後照紀錄調
 //   定級完第 6～10 場慢慢接回照分數配，不會一下變難；只會比照分數弱、不會更強。連輸 3 場（easyFoes）照舊更優先
 //   隊上每個真人都要在定級（或剛定級完）才算；有老手隊友就照一般規則
-export const PLACE_RK = { '2v2': { start: 1, step: 0.15 }, '6v6': { start: 0.7, step: 0.1 } }, PLACE_EASE = 5;
+export const PLACE_RK = { '2v2': { start: 1, step: 0.15 }, '4v4': { start: 0.85, step: 0.12 }, '6v6': { start: 0.7, step: 0.1 } }, PLACE_EASE = 5;
 const isNew = p => Number.isFinite(p.placed) && p.placed < PLACEMENT_GAMES;
 const lossOfP = p => Math.max(0, (p.placed || 0) - (p.wins || 0));
 export const placementRk = (p, mode) => { const { start, step } = PLACE_RK[mode] || PLACE_RK['2v2']; return Math.round(Math.max(0, Math.min(1, start + step * (lossOfP(p) - (p.wins || 0)))) * 100) / 100; };
@@ -66,6 +68,20 @@ export function placementFoe(team, mode) {   // 回 null（照一般規則）或
 //   真人：定級的人只跟定級的人（勝敗差不多）或分數低的人同場；多贏幾場，可以遇到的分數高一點。等的時間不變，沒有就補弱電腦
 export const PLACE_CAPS = [300, 350, 400, 450, 500];
 const newLead = e => e.players.reduce((s, p) => s + (p.wins || 0) - lossOfP(p), 0) / e.players.length;
+// 一般模式沒有自己的分數：用積分賽兩個模式的分數（打得多的比重大）當實力，再加上一般模式打完的輸贏慢慢修正（c：{ g 場數, w 贏, d 修正, l 連輸 }，存 lobby.json）。
+//   只拿來挑對手和電腦強度，不給玩家看、不寫資料庫；沒打過積分賽的人照定級的規則先遇到弱的
+export const CASUAL_STEP = 60, CASUAL_MAX = 2000;
+export function casualRating(two, six, c) {
+  const list = [two, six].filter(r => r && r.games > 0 && Number.isFinite(r.rating)), games = list.reduce((s, r) => s + r.games, 0);
+  const base = games ? list.reduce((s, r) => s + r.rating * r.games, 0) / games : 500;
+  return { rating: Math.max(0, Math.round(base + (c?.d || 0))), placed: games + (c?.g || 0), wins: list.reduce((s, r) => s + (r.wins || 0), 0) + (c?.w || 0), tier: null };
+}
+export function casualAfter(book, id, won, now = Date.now()) {   // 打完一場：贏 +、輸 -；太久沒打的丟掉，不會一直變大
+  const c = book[id] || { g: 0, w: 0, d: 0, l: 0 };
+  book[id] = { g: Math.min(999, c.g + 1), w: Math.min(999, c.w + (won ? 1 : 0)), d: Math.max(-CASUAL_MAX, Math.min(CASUAL_MAX, c.d + (won ? CASUAL_STEP : -CASUAL_STEP))), l: won ? 0 : Math.min(99, c.l + 1), at: now };
+  const ids = Object.keys(book); if (ids.length > 3000) for (const k of ids.sort((a, b) => book[a].at - book[b].at).slice(0, ids.length - 2500)) delete book[k];
+  return book[id];
+}
 export function placementFits(a, b) {   // 兩隊能不能同場（都不是定級的隊：永遠可以，照原本規則）
   const x = a.players.every(isNew), y = b.players.every(isNew);
   if (x && y) return Math.abs(newLead(a) - newLead(b)) <= 2;
@@ -112,7 +128,7 @@ export function createMatchmaker({ now = Date.now } = {}) {
 
   function bestSplit(anchor, others) {
     const n = TEAM_SIZE[anchor.mode], full = !late(anchor);   // 還沒等夠：只要兩邊都坐滿真人的場
-    const allowed = full ? 0 : anchor.mode === '6v6' ? 2 : 1;
+    const allowed = full ? 0 : anchor.mode === '6v6' ? 2 : 1;   // 4 對 4 也最多差 1 個真人
     const cands = others.slice(0, 9); let best = null;
     const all = [anchor, ...cands], clash = [];   // 12-28 定級的人不能跟太強的人同場：先記下哪兩隊不行
     for (let i = 1; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (!placementFits(all[i], all[j])) clash.push([3 ** (i - 1), 3 ** (j - 1)]);
@@ -180,7 +196,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
   function handle(ws, m) {
     if (!m || typeof m.k !== 'string' || !m.k.startsWith('mm-')) return false;
     const p = ws.meta, fail = reason => { send(ws, { k: 'mm-error', reason }); return true; };
-    if (!p || !p.player) return fail('登入後才能排積分賽');
+    if (!p || !p.player) return fail(isCasual(m.mode) ? '登入後才能配對' : '登入後才能排積分賽');
     if (m.k === 'mm-start') {
       { const why = locked(); if (why) return fail(why); }   // 12-18 維修前不開始配對
       if (!TEAM_SIZE[m.mode]) return fail('模式不正確');
@@ -195,7 +211,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
       const key = party ? 'party:' + party.id : 'solo:' + p.player;
       const rv = players.map(x => ratingOf(x, m.mode) || { rating: 500, placed: 0, tier: null });
       const rs = rv.map(r => r.rating);
-      if (Math.max(...rs) - Math.min(...rs) > 2000) return fail('隊員分數差超過 2000，不能一起排積分賽（可以去自訂房間一起打）');
+      if (!isCasual(m.mode) && Math.max(...rs) - Math.min(...rs) > 2000) return fail('隊員分數差超過 2000，不能一起排積分賽（可以去自訂房間一起打）');
       mm.add({ key, mode: m.mode, players: players.map((x, i) => ({ player: x, name: names.get(x), title: profiles.get(x)?.title || '', rating: rs[i], placed: rv[i].placed || 0, wins: rv[i].wins || 0, tier: rv[i].tier || null })) });
       roster.set(key, players.slice().sort().join('|'));
       for (const x of players) toPlayer(x, { k: 'mm-status', state: 'searching', mode: m.mode, ...mm.status(key) });
@@ -230,16 +246,16 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
 
 // 開一場積分賽要用的座位表：每個真人一個房間用 id（網頁用它當自己在房間裡的代號），AI 位置是 null
 export function planFor(match) {
-  const n = match.n, ids = new Map(), names = {}, roster = [];
+  const n = match.n, ids = new Map(), names = {}, roster = [], casual = isCasual(match.mode);   // 一般模式：名單不帶分數、段位
   const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const picks = [];
   match.teams.forEach((team, t) => {
-    const seats = shuffle(team).map(p => { const id = 'q' + crypto.randomBytes(5).toString('hex'); ids.set(p.player, id); names[id] = p.name; roster.push({ name: p.name, title: p.title || '', rating: p.rating, placed: p.placed || 0, tier: p.tier || null }); return id; });
+    const seats = shuffle(team).map(p => { const id = 'q' + crypto.randomBytes(5).toString('hex'); ids.set(p.player, id); names[id] = p.name; roster.push({ name: p.name, title: p.title || '', ...(casual ? {} : { rating: p.rating, placed: p.placed || 0, tier: p.tier || null }) }); return id; });
     while (seats.length < n) { seats.push(null); roster.push(null); }
     picks.push(...seats);
   });
   // 房間流程由排頭那隊的第一個人（通常是隊長）的網頁帶。12-19 盃賽假人：左邊那隊可能一個真人都沒有（測試員補的假人，電腦代打）
   //   → 以前讀 teams[0][0] 直接當掉、房間開不起來、玩家卡在「帶你進場中」；改成找第一個有真人的隊
   const host = ids.get(match.teams.find(tm => tm.length)?.[0]?.player);
-  return { count: n, lv: match.lv, ...RANKED_RULES, picks, names, roster, host, ids };
+  return { count: n, lv: match.lv, ...(casual ? { casual: 1 } : {}), ...RANKED_RULES, picks, names, roster, host, ids };
 }
