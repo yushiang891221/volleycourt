@@ -22,6 +22,7 @@ import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, 
 import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, settleRest, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat, faceMerge, faceMat } from './far-merge.js';
+import { FORM_ON, skinForm, formGlsl } from './skin-form.js';
 import { RAMP, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat, olShader, olSee, OL_CULL } from './look-shade.js';
 import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
@@ -654,6 +655,7 @@ async function loadTpl(s) {
     Hg.setIndex(new THREE.BufferAttribute(new ia.constructor(keep), 1)); }
   if (extra.under && extra.jerseyLong) addLong(T, extra.jerseyLong);
   jerseyPrep(T, parts.jersey); if (parts.jerseyLong) jerseyPrep(T, parts.jerseyLong);
+  if (FORM_ON()) await skinForm(T, realBreath);
   gearPrep(T);
   // 手勢：每種手型的手指骨頭局部旋轉（跟手臂姿勢無關，每格直接套）
   T.hands = {};
@@ -1751,10 +1753,10 @@ function patchLit(root, sandy) {
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || m.userData.lit || !(m.isMeshToonMaterial || m.isMeshBasicMaterial) || m.side === THREE.BackSide) continue;
       m.userData.lit = 1; const lk = kindOf(o), tn = m.isMeshToonMaterial && m.gradientMap === RAMP;   /* 第一人稱的手有自己的受光，不加 */
-      const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), sd = !!sandy && o.isSkinnedMesh && !m.isMeshBasicMaterial;
+      const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), sd = !!sandy && o.isSkinnedMesh && !m.isMeshBasicMaterial, fm = lk === 'skin' && tn && o.isSkinnedMesh && !m.map && FORM_ON();
       m.onBeforeCompile = (sh, r) => {
         if (prev) prev.call(m, sh, r);
-        Object.assign(sh.uniforms, REAL_LIGHT); if (tn) shadeUniforms(sh, lk);
+        Object.assign(sh.uniforms, REAL_LIGHT); if (tn) shadeUniforms(sh, lk); if (fm) formGlsl(sh);
         if (sd) {
           sh.uniforms.uSandy = sandy; Object.assign(sh.uniforms, DIRT);
           sh.vertexShader = 'varying vec3 vSdP, vSdN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSdP = position; vSdN = normal;');
@@ -1773,7 +1775,7 @@ ${tn ? SHADE_HEAD : ''}` + sh.fragmentShader.replace('#include <opaque_fragment>
           outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), outgoingLight, uSat), 0.0);
           #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => key + '+lit' + (sd ? 's' : '') + (tn ? 'k' : ''); m.needsUpdate = true;
+      m.customProgramCacheKey = () => key + '+lit' + (sd ? 's' : '') + (tn ? 'k' : '') + (fm ? 'f' : ''); m.needsUpdate = true;
     }
   });
 }
