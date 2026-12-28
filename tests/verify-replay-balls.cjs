@@ -18,3 +18,14 @@ new Function('vmFxDrop', 'a', `${m2.match(/^function vmAiDrop\(a\).*$/m)[0]}; vm
 assert.deepEqual(log, [1, '名牌', '球', 2]);
 assert.equal((m2.match(/vmAiDrop\(a\);/g) || []).length, 2, '開賽換座位、比賽結束都要收'); assert.match(m6, /vmAiDrop\(a\); VM\.ai\.delete\(id\)/, '真人回來換下電腦也要收');
 console.log('PASS 重播不會多一顆停在半空中的球');
+{   // 12-28 手機精華：遠處的人用簡化模型；錄影片、手動開的重播維持完整版；鏡頭拉近時距離要換算
+  const lod = (RP, fov = 75) => { let got; const env = { renderer: { getContext: () => ({ isContextLost: () => false }), shadowMap: { enabled: false }, domElement: { height: 400 } }, RP, hands: {}, walk: { on: true }, camera: { fov }, VM: { ball: { m: { position: '比賽的球' } } }, liveHandBalls: () => [], PHONE_VIEW: true, realSync() {}, pinPrograms() {}, finishPrograms() {}, olCull() {}, realCull: (...q) => { got = q.slice(2); }, realUncull() {}, vbDraw() {} };
+    new Function(...Object.keys(env), `${cut(src, 'function renderScene()')}\nrenderScene();`)(...Object.values(env)); return got; };
+  const ballsM = new Map([[1, { visible: false, position: 1 }], [2, { visible: true, position: '精華的球' }]]);
+  assert.deepEqual(lod({ on: false }), [true, '比賽的球', 0], '比賽中照舊');
+  const h = lod({ on: true, hl: {}, ballsM }); assert.deepEqual(h.slice(0, 2), [true, '精華的球']); assert(Math.abs(h[2] - 1) < 0.01, '視角跟比賽一樣＝不換算'); assert(lod({ on: true, hl: {}, ballsM }, 40)[2] < 0.5, '鏡頭拉近：遠處的人也算近');
+  assert.equal(lod({ on: true, hl: {}, ballsM, recorder: { state: 'recording' } })[0], false, '錄影片用完整版'); assert.equal(lod({ on: true, ballsM })[0], false, '手動重播用完整版');
+  const av = read('js/avatar-real.js'), fn = cut(av, 'function lodApply(').replace(/\n  const P = lodParts[\s\S]*/, '\n return lv; }'), at = (d, near, big) => new Function('LOD', `${fn}; return lodApply({}, ${d}, ${near}, ${big});`)({ mode: 3, lv: new Map() });
+  assert.deepEqual([at(2, false, true), at(4, false, true), at(8, false, true), at(15, false, true), at(15, true, true)], [undefined, 1, 2, 3, undefined], '精華：最近的、球旁邊的人完整版'); assert.deepEqual([at(3, false, false), at(8, false, false), at(15, false, false), at(15, true, false)], [1, 2, 3, 2], '比賽中照舊');
+  console.log('PASS 精華只有遠處的人用簡化模型，錄影片維持完整版');
+}
