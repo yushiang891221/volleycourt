@@ -885,7 +885,10 @@ export function createGameCore(S = {}) {
     const B = av.real && av.real.B, out = new THREE.Vector3(); if (!B || !B.lowerarm_l) return out;
     const E = B.lowerarm_l.getWorldPosition(new THREE.Vector3()).add(B.lowerarm_r.getWorldPosition(RB_P)).multiplyScalar(0.5), H = B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(RB_P)).multiplyScalar(0.5);
     const u = H.sub(E), len = u.length(); if (len < 0.05) return out; u.divideScalar(len);
-    const t = p.clone().sub(E).dot(u) / len, tt = clamp(t, 0.45, 0.85); if (Math.abs(tt - t) < 0.01) return out;
+    const t = p.clone().sub(E).dot(u) / len, tt = clamp(t, 0.45, 0.85);
+    //   12-29 樣板一球：判定常比球真的落到前臂早一格（球一格飛 15 公分），球在離手 7 公分的地方就彈走 → 差的那一點也補上，最多 11 公分，之後跟舉球一樣照球的時間慢慢接回去
+    if (typeof VBSettings !== 'undefined' && VBSettings.sample) { const N = E.clone().addScaledVector(u, tt * len), q = p.clone().addScaledVector(u, clamp((tt - t) * len, -0.16, 0.16)), d = q.clone().sub(N), l = d.length(); if (l > 0.02) return out.copy(q).addScaledVector(d, clamp(BALL_R * BALL_VIS + 0.035 - l, -0.11, 0.03) / l).sub(p); }
+    if (Math.abs(tt - t) < 0.01) return out;
     return out.copy(u).multiplyScalar(clamp((tt - t) * len, -0.16, 0.16));
   }
   function refreshPeerAppearance(...a) { return S.refreshPeerAppearance ? S.refreshPeerAppearance(...a) : undefined; }
