@@ -13,13 +13,13 @@ const exe = (() => {
 })();
 if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
-let lost = '', logs = [];   // lost＝假裝載不到的檔；logs＝網頁送出來的錯誤紀錄
+let stale = 0, lost = '', logs = [];   // lost＝假裝載不到的檔；logs＝網頁送出來的錯誤紀錄
 const server = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
   if (u === '/api/log') { let s = ''; q.on('data', (d) => { s += d; }); q.on('end', () => { try { logs.push(...JSON.parse(s).items); } catch (_) { /* 不是紀錄 */ } r.writeHead(204); r.end(); }); return; }
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
   if (!f.startsWith(root) || (lost && u === lost)) { r.writeHead(404); r.end(); return; }
-  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } if (u === '/js/err-report.js') d = d.toString().replace("(env !== 'dev' || ", '(true || '); /* 本機平常不送紀錄，這裡要看 */ r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } if (u === '/js/jersey-cloth.js' && stale > 0) { stale--; d = d.toString().replace(/settleRest/g, 'settleOld'); }   /* 假裝換版時拿到舊檔 */ if (u === '/js/err-report.js') d = d.toString().replace("(env !== 'dev' || ", '(true || '); /* 本機平常不送紀錄，這裡要看 */ r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
 });
 const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -87,6 +87,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const s3 = await rec('主程式載不到', (x) => /進場失敗/.test(x.msg)); assert.equal(s3.ctx.err, '遊戲程式載不到'); assert.equal(s3.ctx.retried, 1, '要先自動重試過一次'); assert.equal(logs.filter((x) => /進場失敗/.test(x.msg)).length, 1);
     lost = ''; await send('Page.reload'); await until('重新整理後進得去', IN, 150000);
     ok('主程式載不到：自動重試一次、說失敗、記下原因，之後重新整理進得去');
+
+    // 3b. 12-28 換版那一刻新舊程式混到（新的 avatar-real 配舊的 jersey-cloth）：自己重新載入一次就進得去、不說失敗；一直不對只重載一次就說失敗，不會一直轉
+    logs = []; await ev(`sessionStorage.removeItem('vb.loadRetry')`); stale = 1; await before(`if (top === self) sessionStorage.opens = (+sessionStorage.opens || 0) + 1; document.addEventListener('DOMContentLoaded', () => { const p = document.getElementById('entry-fail'); if (p) new MutationObserver(() => { if (!p.hidden) sessionStorage.said = p.textContent; }).observe(p, { attributes: true }); });`);
+    await ev(`sessionStorage.opens = 0; delete sessionStorage.said; 1`); await go(URL0); await until('混到舊檔要自己重新載入、進得去', IN, 150000); assert.equal(await ev('sessionStorage.opens'), '2', '只重新載入一次'); assert.equal(await ev('sessionStorage.said || ""'), '', '不能先說失敗');
+    await rec('混到舊檔', (x) => /新舊程式混到/.test(x.msg)); assert(!logs.some((x) => /進場失敗/.test(x.msg)));
+    logs = []; stale = 99; await ev(`sessionStorage.removeItem('vb.loadRetry'); sessionStorage.opens = 0; 1`); await go(URL0); assert.match(await until('一直是舊檔要說失敗', SAY, 60000), /球館載入失敗/); await sl(4000); assert.equal(await ev('sessionStorage.opens'), '2', '不能一直重新載入'); await rec('混到後失敗', (x) => /進場失敗/.test(x.msg) && /settleRest/.test(x.ctx.err));
+    stale = 0; errs.length = 0; await before('');
+    ok('換版時新舊程式混到：自動重新載入一次就進得去；一直不對只重載一次、說失敗');
 
     // 4. 3D 開不起來：照樣說，並記下原因
     logs = []; await before(`{ const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; }`);

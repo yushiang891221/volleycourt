@@ -2,7 +2,7 @@
 //   用假的網路、假的 Cache Storage 在 Node 跑 sw.js（瀏覽器預覽窗不跑 Service Worker）
 //   node tests/verify-sw-code-cache.cjs
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
-const src = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+const src = fs.readFileSync(process.env.SW || path.join(__dirname, '..', 'sw.js'), 'utf8');
 const ORIGIN = 'https://playone.fyi';
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
@@ -24,7 +24,7 @@ function setup() {
   };
   const basic = (r) => { Object.defineProperty(r, 'type', { value: 'basic' }); return r; };
   const fetch = async (input) => {
-    const u = new URL(typeof input === 'string' ? input : input.url, ORIGIN);
+    const u = new URL(typeof input === 'string' ? input : input.url, ORIGIN); api.onFetch?.(u.pathname);
     if (u.pathname !== '/') net.push(u.pathname);   // 頁面本身不算
     if (u.pathname === '/code-ver.json') {
       if (manifest === 'hang') return new Promise(() => {});
@@ -80,9 +80,10 @@ const mf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [
     // 部署到一半：清單是新的，檔案還是舊的 → 給玩家拿到的內容，但不存
     t.setManifest({ ...mf(t.files), '/css/c.css': h16('C3') }); t.net.length = 0;
     got = await t.load(LIST);
-    ok(got['/css/c.css'] === 'C1', '對不上：照樣給網路拿到的內容');
-    t.net.length = 0; await t.load(LIST);
-    ok(t.net.includes('/css/c.css'), '對不上：沒有存錯，下次還會再抓');
+    ok(got['/css/c.css'] === 'C1', '一直對不上：照樣給網路拿到的內容');
+    ok(t.net.filter((p) => p === '/css/c.css').length === 4 && !t.net.some((p) => p !== '/css/c.css' && p !== '/code-ver.json'), '一直對不上：最多再抓三次，別的檔不受影響');
+    t.net.length = 0; const t1 = Date.now(); await t.load(LIST);
+    ok(t.net.filter((p) => p === '/css/c.css').length === 1 && Date.now() - t1 < 250, '一直對不上：沒有存錯、下次還會再抓；一分鐘內不再等');
     // 清單沒列的檔：每次都問
     t.files['/js/new.js'] = 'N'; t.net.length = 0;
     await t.load(['/js/new.js']); await t.load(['/js/new.js']);
@@ -99,6 +100,16 @@ const mf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [
     Object.assign(t.files, { '/js/a.js': 'A1' }); t.setManifest('hang');
     const t0 = Date.now(); const got = await t.load(['/js/a.js']);
     ok(got['/js/a.js'] === 'A1' && Date.now() - t0 < 5000, '清單一直沒回：最多等 4 秒就直接抓檔（' + (Date.now() - t0) + ' ms）');
+  }
+  {
+    // 12-28 v2.23.0 換版那一刻：清單、avatar-real 是新的，jersey-cloth 伺服器先回舊的、過一下才是新的 → 頁面不能拿到一新一舊
+    const t = setup(), A = '/js/avatar-real.js', J = '/js/jersey-cloth.js'; Object.assign(t.files, { [A]: 'A1', [J]: 'J1' }); t.setManifest(mf(t.files)); await t.load([A, J]);
+    t.files[A] = 'A2'; t.setManifest({ [A]: h16('A2'), [J]: h16('J2') }); let n = 0; t.onFetch = (p) => { if (p === J && ++n === 3) t.files[J] = 'J2'; };
+    let got = await t.load([A, J]); ok(got[A] === 'A2' && got[J] === 'J2', `換版那一刻：不會一新一舊（拿到 ${got[A]}、${got[J]}）`);
+    t.onFetch = null; t.net.length = 0; got = await t.load([A, J]); ok(got[J] === 'J2' && t.net.join() === '/code-ver.json' && t.store.size === 2, '換版那一刻：等到的新檔有存、舊檔刪掉');
+    // 反過來：清單先拿到舊的，檔案已經是新的 → 重抓清單就知道，不用重抓很多次
+    t.files[J] = 'J3'; t.net.length = 0; let m = 0; t.onFetch = (p) => { if (p === '/code-ver.json' && ++m === 2) t.setManifest(mf(t.files)); }; t.store.clear();
+    got = await t.load([J]); ok(got[J] === 'J3' && t.net.filter((p) => p === J).length === 2 && [...t.store.keys()][0].endsWith('po-h=' + h16('J3')), '清單比檔案舊：重抓清單就對上，存的是新指紋');
   }
   {
     // 12-24 js/vendor：存在裝置上，iPhone 不會每次開頁都重抓

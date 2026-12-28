@@ -101,19 +101,36 @@ async function vendor(e, req, url) {
 }
 const hex16 = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 
+// 內容跟指紋一樣 → 回指紋；不一樣 → false；不是正常的回應（404 之類）→ null，照原本的給頁面
+async function matches(r, want) { return r.status === 200 && r.type === 'basic' && !r.redirected ? await hex16(await r.clone().arrayBuffer()) === want && want : null; }
+// 12-28 v2.23.0 換版那一分鐘，兩支手機拿到新的 avatar-real.js 配舊的 jersey-cloth.js，進不了球館：以前指紋對不上只是不存，舊檔照樣給頁面用
+//   → 清單重抓一次（可能是清單舊），還是不對就避開快取再抓，隔 0.3、1、2 秒最多三次。都不對才照舊給；那之後一分鐘內不再等，免得每個檔都拖
+let tired = 0;
+async function again(req, url, want) {
+  for (const ms of [300, 1000, 2000]) {
+    if (Date.now() < tired) return null;
+    await new Promise((r) => setTimeout(r, ms));
+    try {
+      const files = await Promise.race([codeList(Date.now() - codeAt > 250), new Promise((r) => setTimeout(() => r(null), 4000))]); want = (files && files[url.pathname]) || want;
+      const r = await fetch(req, { cache: 'reload' }); if (await matches(r, want)) return { r, want };
+    } catch (_) { /* 網路斷一下：下一次再試 */ }
+  }
+  tired = Date.now() + 60e3; return null;
+}
+
 async function code(e, req, url) {
   // 清單最多等 4 秒（網路卡住就照舊直接問那個檔）
   const files = await Promise.race([codeList(false), new Promise((r) => setTimeout(() => r(null), 4000))]);
   const want = files && files[url.pathname];
   if (!/^[0-9a-f]{16}$/.test(want || '')) return fetch(req, { cache: 'no-cache' });
-  const cache = await caches.open(CODE_CACHE);
-  const key = url.origin + url.pathname + url.search + (url.search ? '&' : '?') + 'po-h=' + want;
-  const hit = await cache.match(key);
+  const cache = await caches.open(CODE_CACHE), keyOf = (h) => url.origin + url.pathname + url.search + (url.search ? '&' : '?') + 'po-h=' + h;
+  const hit = await cache.match(keyOf(want));
   if (hit) return hit;
-  const r = await fetch(req, { cache: 'no-cache' });
-  if (r.status === 200 && r.type === 'basic' && !r.redirected) {
-    const keep = r.clone(), body = await r.clone().arrayBuffer();
-    if (await hex16(body) === want) e.waitUntil((async () => {
+  let r = await fetch(req, { cache: 'no-cache' }), good = await matches(r, want);
+  if (good === false) { const a = await again(req, url, want); if (a) { r = a.r; good = a.want; } }
+  if (good) {
+    const keep = r.clone(), key = keyOf(good);
+    e.waitUntil((async () => {
       await cache.put(key, keep);
       for (const k of await cache.keys()) { const ku = new URL(k.url); if (ku.pathname === url.pathname && k.url !== key) await cache.delete(k); }   // 同一個檔的舊版刪掉
     })().catch(() => {}));
