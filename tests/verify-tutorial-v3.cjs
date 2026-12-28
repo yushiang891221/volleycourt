@@ -59,6 +59,14 @@ for(const id of ['atk','serve','block']){
  }
  assert(f.api.progress().done[id]);assert.equal(c.balls.length,0);assert.equal(c.coach.objects.length,0);
 }
+{ // 12-28 使用者「至少要知道什麼時候要去舉球 怎麼去」：球傳到網前的黃圈，人在後面 → 要先跑過去；手機自動跑一秒 2.6 公尺也來得及；沒舉到，下一顆前回到後面
+ const f=lesson('set',0),c=f.c,W=c.walk,local=(x,z)=>c.toLocalOf(c.coach.court,x,z);
+ f.until(()=>c.coach.ball&&c.coach.ball.v.length()>1);
+ const b=c.coach.ball,at=whenAt(b,2.3),R=c.coach.ring.position,d=Math.hypot(at.x-W.x,at.z-W.z);
+ assert(Math.hypot(at.x-R.x,at.z-R.z)<.5,'球落在黃圈上');assert(d>2.2&&d<3.6,'要跑過去才舉得到（'+d.toFixed(2)+' 公尺）');assert(at.t/.7>d/2.6+.6,'看到球再跑來得及');
+ W.x=R.x;W.z=R.z;f.until(()=>c.coach.settled);f.until(()=>c.coach.ball!==b&&c.coach.ball.v.length()>1);
+ assert(Math.abs(local(W.x,W.z)[0])>4,'下一顆從後面再跑一次');f.api.stop();
+}
 // 12-16 舉球教學只剩 4／3／2 號位三步，第二球吊球那步拿掉了
 assert.equal(require('node:fs').readFileSync(require('node:path').join(__dirname,'../js/tutorial.js'),'utf8').match(/id: 'set', name: '舉球', count: (\d+)/)?.[1],'3');
 // Shared action and sprint costs retain 70%, including role discounts.
