@@ -28,8 +28,8 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
       await cdp('Page.navigate', { url: `http://127.0.0.1:${web.address().port}/` }); await sl(400);
       await ev(`localStorage.clear();window.G=await import('/js/four-guide.js');if(G.seenFourGuide())throw new Error('還沒看就算看過');G.openFourGuide({k:${name === 'tall' ? 'null' : 0}});return 1`);
       for (let i = 1; i <= 3; i++) {
-        const bad = await ev(`const d=document.getElementById('four-guide'),r=d.getBoundingClientRect(),out=[];if(r.left<0||r.top<0||r.right>innerWidth+.5||r.bottom>innerHeight+.5)out.push('框超出畫面');
-          for(const e of d.querySelectorAll('h2,li,.fg-b button:not([hidden]),.fg-tabs button,svg')){const q=e.getBoundingClientRect();if(q.left<r.left-1||q.right>r.right+1||q.top<r.top-1||q.bottom>r.bottom+1)out.push('超出框：'+(e.textContent||'圖').slice(0,12));}
+        const bad = await ev(`const d=document.querySelector('#four-guide .fg'),r=d.getBoundingClientRect(),out=[];if(r.left<0||r.top<0||r.right>innerWidth+.5||r.bottom>innerHeight+.5)out.push('框超出畫面');
+          for(const e of d.querySelectorAll('.fg-h,.fg-l div,.fg-tip:not([hidden]),.fg-b button:not([hidden]),.fg-tabs button,svg')){const q=e.getBoundingClientRect();if(q.left<r.left-1||q.right>r.right+1||q.top<r.top-1||q.bottom>r.bottom+1)out.push('超出框：'+(e.textContent||'圖').slice(0,12));}
           const L=[...d.querySelectorAll('svg text')].map(e=>[e.textContent,e.getBoundingClientRect()]),S=d.querySelector('svg').getBoundingClientRect();for(const [t,q] of L){if(q.left<S.left-1||q.right>S.right+1||q.top<S.top-1||q.bottom>S.bottom+1)out.push('字出圖：'+t);}
           for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){const p=L[a][1],q=L[b][1],x=Math.min(p.right,q.right)-Math.max(p.left,q.left),y=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(x>2&&y>p.height*.3)out.push('字疊字：'+L[a][0]+'／'+L[b][0]);}
           return out`);
@@ -39,7 +39,7 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
         assert.deepEqual(bad, [], `${name} 第 ${i} 張`);
         await ev(`document.querySelector('#four-guide .go').click();return 1`);
       }
-      assert(await ev(`return !document.getElementById('four-guide').open&&G.seenFourGuide()`), '最後一張按知道了：收掉、記得看過');
+      assert(await ev(`return document.getElementById('four-guide').hidden&&G.seenFourGuide()`), '最後一張按知道了：收掉、記得看過');
       if (name === 'tall') assert(await ev(`const tipOf=()=>document.querySelector('.fg-tip');G.openFourGuide();if(tipOf().hidden)return false;document.querySelector('#four-guide .z[data-k="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));const m=document.querySelectorAll('#four-guide .p.me');return m.length===1&&m[0].dataset.k==='1'&&m[0].textContent.startsWith('你')&&tipOf().hidden`), '點一格就標成你');
     }
     ok('四種畫面、三張都放得下、沒有字疊字'); console.log('PASS four-guide'); code = 0;
