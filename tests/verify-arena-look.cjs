@@ -25,5 +25,7 @@ const root = path.join(__dirname, '..'), G = path.join(root, 'src/gym/game'), re
     const it = (n, last, o = {}) => ({ n, groupOrder: 0, renderOrder: 0, z: 0, id: 0, object: { userData: last ? { last } : {}, isSkinnedMesh: !!o.man }, material: { id: o.mat || 5 } }), L = [it('看台', 4, { mat: 1 }), it('觀眾', 3, { mat: 2 }), it('外圈', 2, { mat: 3 }), it('網柱', 0, { mat: 9 }), it('球場', 1, { mat: 8 }), it('人', 0, { mat: 10, man: 1 })];
     assert.equal(L.sort(f).map((x) => x.n).join(), '人,網柱,球場,外圈,觀眾,看台', '畫的先後順序'); }
   console.log('PASS 地板、看台最後畫');
+  // 12-28 沙灘、雪地的環境光要用縮小的天空算（24 → 6 MB 顯示記憶體），畫面看不出來 → 在這裡擋
+  { const s = read('03-z-map-scene.js'); assert(/x\.drawImage\(im, 0, 0, 1024, 512\)/.test(s) && /MAPX\.env = mapSkyEnv\(sky\)/.test(s) && /MAPX\.env = mapSkyEnv\(sky\)/.test(read('03-z-map-snow.js')), '環境光要用縮小的天空算'); }
   assert(/arenaDark\(true\);[^\n]*\n\s*funFloorBlack\(true\)/.test(read('07-z-fun-mode.js')) && /funFloorBlack\(false\); arenaDark\(false\)/.test(read('07-z-fun-mode.js')), '關燈模式要先換地板再塗黑，收掉時反過來');
 })().catch((e) => { console.error(e); process.exit(1); });
