@@ -600,7 +600,7 @@ export function createAi(G) {
     const V = G.VM, sd = G.vmSide(team), walls = [], fixed = [], ais = [];
     for (const id of V.team[team]) {
       const o = V.ai.get(id);
-      if (o) { if (o.blk) walls.push(o.tz + (o.blk.bsZ || 0) * 0.5); else if (isDef(id)) ais.push(o); else fixed.push({ x: o.tx, z: o.tz }); continue; }
+      if (o) { if (o.blk) walls.push(o.tz + (o.blk.bsZ || 0) * 0.5); else if (isDef(id)) ais.push(o); else fixed.push(G.vmSmallCount() === 4 ? vm6Spot(team, id, 'defense') : { x: o.tx, z: o.tz }); continue; }   // 4 對 4：前排退下來顧短球（vm6OffBlock），後排照原本的站，不跟著移、後場才不會空
       const q = G.vmPos(id); if (!q) continue;
       if (Math.abs(q.x) < 1.3) walls.push(q.z); else fixed.push(q);
     }
@@ -1421,6 +1421,13 @@ export function createAi(G) {
     return G.vm6P(a.team, lane, far ? c + dir * Math.min(1.2, Math.abs(t - c)) : t);
   };
   function vm6OffBlock(a, th) {
+    if (G.vmSmallCount() === 4) {   // 4 對 4：只有一個人攔時，另一個前排退到 3 公尺線往中間靠，顧攔網後面的吊球和短球（以前站在原位，那一塊沒人）
+      const sd = G.vmSide(a.team), L = th.z / sd, wall = vmSmallBlockers(a.team, th);
+      if (wall.length && !wall.includes(a.id) && Math.abs(L) > 1) {   // 離攻擊點至少 3.7 m：再近就會被算成第二個攔網的人；程度低的判斷差，退得不夠（跟後排的 vmDefSpot 一樣）
+        const e = Math.sign(L), o = G.vm6P(a.team, FOUR.d, e * Math.min(FOUR.L, Math.abs(L) - 3.7)), h = vm6Spot(a.team, a.id, 'defense'), k = G.clamp((aiLv(a).judge ?? 0.3) * 0.8, 0, 1);
+        return { x: o.x + (h.x - o.x) * k, z: o.z + (h.z - o.z) * k };
+      }
+    }
     if (G.vmSmallCount()) return vm6Spot(a.team,a.id,"defense"); // WEB003B
   
     const sd = G.vmSide(a.team), r = G.VM.role[a.id];
@@ -1483,6 +1490,7 @@ export function createAi(G) {
   }
   function vm6CoverSpot(a, attId) {
    const m = vm6CoverPlan(a.team, attId); return m && m[a.id] ? m[a.id] : null; }
+  const FOUR = { d: 3.2, L: -1.3, gain: 0.1, late: 0.35 };   // 4 對 4 防守：沒攔網的前排退到離網幾公尺、左右站哪（攻擊那一側是正的）；換人要快多少秒；late＝後排程度越低越晚才想到往前補
   function vmSmallPossession(team,B) {
     if(G.VM.poss[team])return G.VM.poss[team];
     const p=G.vmPredL(B,G.BALL_R)||G.vmPredL(B,0.9);if(!p)return null;
@@ -1490,6 +1498,11 @@ export function createAi(G) {
     /* 12-25：球落在兩區交界時，落點晃一下就換人接，真人已經跑過去了還改派給遠遠的電腦 → 這一球本來是真人的、他正往球跑而且跑得到，就一直算他的 */
     const T=G.VM.touch,key=G.VM.srvSeq+'|'+T.team+'|'+T.n+'|'+T.last,S=G.VM._so||(G.VM._so=[null,null]),w=S[team];
     if(w&&w.key===key&&w.id!==passer&&!G.VM.ai.has(w.id)&&vmHumGoing(w.id,G.vmPredL(B,0.9)||p,null))passer=w.id;
+    /* 4 對 4：對面打過來、落在前排那兩格的球，以前一定叫前排接（剛跳完攔網也是），後排站著看 → 後排的電腦明顯比較快到就由他往前補。真人的球照舊不動 */
+    if(G.vmSmallCount()===4&&T.team!==team&&!T.serve&&G.VM.ai.has(passer)&&G.vm6Front(passer)){
+      const q=G.vmPredL(B,0.9)||p,was=w&&w.key===key?w.id:null,eta=(id)=>vmReboundEta(team,id,q)-(id===was?0.15:0)+(G.vm6Front(id)?0:FOUR.gain+FOUR.late*(aiLv(G.VM.ai.get(id)).judge??0.3));let e0=eta(passer);
+      for(const id of G.VM.team[team])if(id!==passer&&G.VM.ai.has(id)){const e=eta(id);if(e<e0-(G.vm6Front(id)?FOUR.gain:0)){e0=e;passer=id;}}
+    }
     S[team]={key,id:passer};
     return G.VM.poss[team]={stage:0,passer,setter:vm6SetterFor(team,passer),attacker:null};
   }
