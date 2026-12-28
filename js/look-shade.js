@@ -5,7 +5,7 @@
 //   娛樂模式關燈、手機太慢時會關掉（球館 hallShade）：關著的時候跟以前的畫法一模一樣
 //   不多讀圖、不多畫東西，只是每個點多幾行算式。畫法只有一種（不同材質用參數分），不會多編譯
 import * as THREE from 'three';
-const G = { uLk: { value: 0 }, uOlK: { value: 1 }, uLkA: { value: new THREE.Vector3(1, 1, 1) }, uLkK: { value: new THREE.Vector2(1, 1) } };   // uLkA＝暗面再乘的顏色、uLkK＝光邊、光澤的倍數
+const G = { uLk: { value: 0 }, uOlK: { value: 1 }, uOlH: { value: 1080 }, uLkA: { value: new THREE.Vector3(1, 1, 1) }, uLkK: { value: new THREE.Vector2(1, 1) } };   // uLkA＝暗面再乘的顏色、uLkK＝光邊、光澤的倍數
 export const SHADE = G;
 // 亮暗的坡度（0～1）：背光 → 交界 → 正對光
 const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -18,7 +18,20 @@ const fill = (f) => { RAMP.minFilter = RAMP.magFilter = f === OLD ? THREE.Neares
 fill(OLD);
 // 黑邊：大家共用幾份材質，換顏色就好
 const OL = new Set(), OL_NEW = 0x3B2A30, OL_OLD = 0x2A1E1C;
-export function olMat(m) { m.color.setHex(G.uLk.value ? OL_NEW : OL_OLD); OL.add(m); m.addEventListener('dispose', () => OL.delete(m)); return m; }
+export function olMat(m) { m.transparent = true; m.color.setHex(G.uLk.value ? OL_NEW : OL_OLD); OL.add(m); m.addEventListener('dispose', () => OL.delete(m)); return m; }
+// 12-28 大升級「黑邊斷斷續續」：以前線粗是固定幾公釐，離鏡頭 2 公尺就不到一個像素 → 只冒出一點一點、一動就閃
+//   現在照畫面算：至少 OL_PX 個像素（畫面越清楚越多，看起來一樣粗）；人在畫面上小到一個程度就慢慢淡掉，olCull 接著整個不畫
+//   n＝往外推的方向（模型座標）；w＝近看時多粗（公尺，照模型縮放）；OL_CULL＝每公尺剩幾個像素就不畫
+export const OL_CULL = 130, OL_VP = new THREE.Vector4(), olSee = (r) => { G.uOlH.value = r.getCurrentViewport(OL_VP).w; };   // 每次畫之前看現在畫多高（大廳、縮圖、重播的大小都不一樣）
+export function olShader(sh, w, n, back = 0.003) {   // back＝深度往後幾公尺
+  sh.uniforms.uOl = { value: w }; sh.uniforms.uOlB = { value: back }; sh.uniforms.uOlK = G.uOlK; sh.uniforms.uOlH = G.uOlH;
+  sh.vertexShader = 'uniform float uOl, uOlK, uOlH, uOlB;\nvarying float vOlA;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  float olS = projectionMatrix[1][1] * uOlH * 0.5 / max(0.05, -mvPosition.z), olT = max(1.25, uOlH * 0.0012) * (uOl < 0.001 ? 0.8 : 1.0);
+  mvPosition.xyz += normalize(normalMatrix * (${n})) * max(uOl * uOlK * length(modelViewMatrix[0].xyz), olT / olS);
+  gl_Position = projectionMatrix * mvPosition; vec4 olB = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - uOlB, 1.0); gl_Position.z = olB.z / olB.w * gl_Position.w;   /* 深度往後一點：貼在一起的髮片、布料之間不會冒出小點，只留外圈的線 */
+  vOlA = smoothstep(${OL_CULL.toFixed(1)}, ${(OL_CULL * 1.9).toFixed(1)}, olS);`);
+  sh.fragmentShader = 'varying float vOlA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vOlA;');
+}
 // 各種材質：t＝暗面的顏色、b＝明暗交界多一點的顏色、s＝光澤（強度、集中、頭髮 1）、r＝光邊
 const KIND = {
   cloth: { t: [0.93, 0.96, 1.08], b: [0, 0, 0], s: [0, 20, 0], r: 0.55 },

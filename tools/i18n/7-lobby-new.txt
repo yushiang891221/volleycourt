@@ -391,3 +391,8 @@ T 換頁 | T: next page | Tで次へ
 去開房間 | Open a room | ルームを作る
 去領禮物 | Get gifts | プレゼントへ
 去寫建議 | Send an idea | 意見を書く
+先練一下扣球嗎？ | Practice spiking first? | 先にスパイクを練習する？
+先練一下 | Practice first | 練習する
+第一次打 6 對 6 | First 6v6 game | 初めての6対6
+先看站位 | See positions first | 並び方を見る
+直接打 | Play now | すぐ遊ぶ
