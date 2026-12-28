@@ -4,13 +4,14 @@
 //   links：放外部網址（新分頁開），影片放 YouTube 等外站、不在本站播，不吃本站流量
 // 2026-12-10 使用者：贊助資訊先隱藏（hidden: true，要開放時拿掉）；加一格宣傳影片（放連結）
 // 宣傳影片：一支一張卡（標題＋YouTube 縮圖預覽，點了新分頁開 YouTube）；縮圖從 i.ytimg.com 載，不吃本站流量
-//   yt＝YouTube 影片編號（youtu.be/ 後面那串）；清單空的＝顯示「準備中」
+//   yt＝YouTube 影片編號（youtu.be/ 後面那串）；清單空的＝顯示「準備中」。最新的放最上面；d＝一兩行解說（12-28 使用者「每一個部都加入一兩行解說」）
 const PROMO_LINKS = [
-  { yt: 'KZ43kpgtoL4', text: 'PlayOne 宣傳片' },
-  { yt: 'LRCsYA-4ky4', text: 'PlayOne 新模式' },
+  { yt: '3ox3OgXjGik', text: 'PlayOne 差你一個', d: '排球要六個人，我們總是差一個。最後那個位置，留給你。' },
+  { yt: 'KZ43kpgtoL4', text: 'PlayOne 宣傳片', d: '第一部宣傳片。用自己的眼睛，看一球怎麼接、舉、扣、攔。' },
+  { yt: 'LRCsYA-4ky4', text: 'PlayOne 新模式', d: '約不到人，就自己走進球館。關燈、黑布、道具，三種新玩法。' },
 ];
 const ytOk = (id) => /^[\w-]{11}$/.test(id);
-const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" target="_blank" rel="noopener noreferrer"><b>${esc(l.text)}</b><span class="ag-thumb"><img src="https://i.ytimg.com/vi/${l.yt}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><i aria-hidden="true"></i></span></a>`;
+const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" target="_blank" rel="noopener noreferrer"><b>${esc(l.text)}</b><span class="ag-thumb"><img src="https://i.ytimg.com/vi/${l.yt}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><i aria-hidden="true"></i></span>${l.d ? `<span class="ag-say">${esc(l.d)}</span>` : ''}</a>`;
 // 2026-12-12 使用者：創作想法寫成故事，一段話一張圖，往右滑看下一張
 //   12-16：01～18 的字畫在圖上（inImg: true → 下面不另外顯示、字當圖片說明），擦英文寫中文的程式在 D:\開排球場\創作想法圖片\插畫\中文字版\relabel.py
 //   STORY 一格一張：img＝圖片路徑（放 assets/img/story/，建議 16:9、webp、寬 1280 以內），text＝這一張的那段話（可用 \n 換行）
@@ -44,14 +45,14 @@ const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescrip
 import { uiIcon } from './ui-icons.js';
 const logHtml = (list) => `<ol class="ag-log">${list.map((e) => `<li><b>${esc(e.d)}</b><ul>${e.t.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>`;
 const PAGES = [
+  { id: 'promo', icon: 'film', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },   // 12-28 使用者：跟創作想法對調，放第一個
   { id: 'story', icon: 'bulb', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
-  { id: 'promo', icon: 'film', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
   { id: 'log', icon: 'note', title: '更新紀錄', kicker: 'PLAY ONE · 更新紀錄', body: [], log: true },   // 12-16 使用者：關於遊戲新增更新紀錄。12-28 內容在 assets/data/changelog.json，打開關於遊戲才在背景抓
   { id: 'support', icon: 'heart', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1226a';
+const CSS_VER = '1228a';
 const storySeen = () => { try { return localStorage.getItem('po.seen.story') === '1'; } catch { return true; } };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」：點開創作想法才熄
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
