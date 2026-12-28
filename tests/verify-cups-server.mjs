@@ -494,6 +494,20 @@ for (const first of ['決賽', '季軍戰']) {   // 12-25 使用者「季軍戰�
 { // 還沒貼 081：清單沒有新欄位 → 跟以前一樣（單淘汰、休息 1 分鐘、等 10 分鐘、不會把不在清單上的當取消）
   const S = await begin(4, { rest_min: undefined, host: undefined }); assert.equal(S.rooms.values().next().value.m.wait, 10 * MIN); for (const x of playing(S)) await win(S, x); clock += 61e3; await S.cups.tick(true); assert.equal(playing(S).length, 1); assert.equal(RU.podiumOf(S.cups.bracketOf(7)).length, 0);
 }
+{ // 12-28 隊長幫隊員報名：送一次盃賽編號 → 只叫名單有變的人重讀；換掉的人也叫（收掉舊通知）；沒變、個人賽、抽籤後都不叫；剛辦的盃賽先讀清單；連按只讀一次
+  let mode = 'team', status = 'open', ents = [entry(1, 0, false), entry(2, 0, false)], on = false;
+  const S = setup(() => []), rpc = S.deps.rpc; S.deps.sleep = async (ms) => { clock += ms; };
+  S.deps.rpc = async (fn, a) => (S.calls.push([fn, a]), fn === 'cup_server_list' ? (on ? [{ ...mkCup({ mode, status }), entries: undefined }] : []) : fn === 'cup_server_entries' ? structuredClone(ents) : rpc(fn, a));
+  const got = async () => { S.pushes.length = 0; await S.cups.teamNews(7); assert.ok(S.pushes.every(([, m]) => m.k === 'cup' && m.e === 'team' && m.cup.id === 7)); return S.pushes.map(([u]) => u).sort(); };
+  clock = T0 - 5 * 3600e3; await S.cups.tick(true); on = true; clock += 20e3;
+  assert.deepEqual(await got(), [U(1), U(2)], '剛辦好的盃賽也說得到'); assert.deepEqual(await got(), [], '沒變就不說');
+  ents = [entry(1, 0, false), entry(3, 0, false)]; assert.deepEqual(await got(), [U(2), U(3)], '換上來的、換掉的都說');
+  S.calls.length = 0; await Promise.all([1, 2, 3, 4].map(() => S.cups.teamNews(7))); assert.equal(S.calls.filter(([fn]) => fn === 'cup_server_entries').length, 1, '連按只讀一次');
+  ents = []; assert.deepEqual(await got(), [U(1), U(3)], '球隊退出');
+  ents = [entry(4, 0, false)]; mode = 'solo'; clock += 1e3; await S.cups.tick(true); assert.deepEqual(await got(), [], '個人賽不說');
+  mode = 'team'; status = 'done'; await S.cups.tick(true); assert.deepEqual(await got(), [], '不是報名中不說');
+  for (const x of [0, -1, NaN, '7', null, 1.5]) assert.equal(await S.cups.teamNews(x), 0);
+}
 { // 預估時間：8 隊單淘汰三局兩勝約 2 小時多（12-25 真人盃賽實際一場 31～53 分鐘）；同時一場就要將近 5 小時；改天的照改天算
   const c = { starts_at: new Date(T0).toISOString(), score_to: 25, best_of: 3, rest_min: 5, format: 'ko' }, h = (x) => (x.end - T0) / 36e5;
   const a = RU.estimate(c, 8), b = RU.estimate({ ...c, courts: 1 }, 8), d = RU.estimate({ ...c, plan: { k0: new Date(T0 + 24 * 36e5).toISOString() } }, 8);

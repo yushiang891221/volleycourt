@@ -69,6 +69,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
       // 自動導播、點一場：都進比賽頁的導播示範，不帶房號
       if (!phone) for (const [k, go] of [['cast', ''], ['pick', '#cup-panel [data-go-watch]']]) { await lobby(false); await tap(`[data-try=${k}]`); if (go) { await until('場次', `document.querySelector('${go}')`); await tap(go); } await until(k + ' 進比賽頁', `location.pathname.endsWith('/gym.html')`, 8000); assert.equal(await ev(`return new URLSearchParams(location.search).get('cast')+/[?&](watch|room|ranked)=/.test(location.search)+sessionStorage.getItem('vb.cup.why')`), '1falsenull', k); }
       ok((phone ? '手機' : '電腦') + '：四個按鈕、假資料、關掉就換回來');
+      // 12-28 隊長幫你報名的通知會停在大廳：不能擋到右上那排功能鈕
+      await lobby(phone); if (!phone) await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sl(500);
+      await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('cup-try').hidden=true;const at=new Date(Date.now()+26*36e5).toISOString(),c={id:5,name:'週末友誼盃',starts_at:at,signup_until:at,checkin_min:30,score_to:25,best_of:3,min_lv:1,max_teams:8,min_humans:3,fee:0,status:'open',ver:1,roster:8,mode:'team',n:6,nteams:1,hosts:[],host:null,me:{team:0,checked:false},cap:null,now:new Date().toISOString()};window.__vbCupApi=async(op)=>op==='list'?[c]:op==='get'?{...c,squads:[{t:0,name:'北投飛鷹'}],teams:[]}:{};await VBCup.load(true);return 1`);
+      await until('報名通知', `document.querySelector('#cup-onair[data-signed]')`); await shot(P + '6-signed');
+      const clear = () => ev(`const r=document.getElementById('cup-onair').getBoundingClientRect(),hit=(b)=>b.width&&b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top,bs=[...document.querySelectorAll('.l2-top button, .l2-top a')].filter(b=>b.offsetParent);return [bs.length>3,bs.filter(b=>hit(b.getBoundingClientRect())).map(b=>b.textContent),r.left>=0&&r.right<=innerWidth&&r.bottom<innerHeight*.45]`);
+      await ev(`const t=document.querySelector('.l2-top'),e=document.getElementById('cup-onair');t.style.display='none';e.style.top='';return 1`); await sl(600);   // 鈕比較晚才出現（慢的電腦，GitHub 上遇過）：也要讓開
+      assert.equal((await clear())[0], false); await ev(`document.querySelector('.l2-top').style.display='';return 1`); await sl(900);
+      assert.deepEqual(await clear(), [true, [], true], '通知擋到右上功能鈕或超出畫面');
     }
     for (let i = errs.length; i--;) if (/請先登入|WebGL|ERR_|Failed to fetch|Load failed|NetworkError|play\(\)/i.test(errs[i])) errs.splice(i, 1); assert.deepEqual(errs, [], '網頁有錯'); code = 0; console.log('PASS 盃賽試看');
   } catch (e) { console.error('沒過：', e); } finally { kill(ch); web.close(); await sl(400); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 等一下系統會清 */ } process.exit(code); }

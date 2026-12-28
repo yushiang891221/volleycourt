@@ -21,7 +21,7 @@ function open(ls, ss, { coarse = true, app = false, video = false, ready = 'comp
     fetch: (_, o) => { sent.push(...JSON.parse(o.body).items); return Promise.resolve(); },
     setTimeout: (f) => { to.push(f); return to.length; }, clearTimeout() {}, setInterval: (f) => { iv.push(f); return iv.length; }, addEventListener: on };
   ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
-  const page = { ctx, sent, run(sec) { for (let t = 0; t < sec; t += 5) { T.now += 5000; iv.forEach((f) => f()); } }, hide() { doc.visibilityState = 'hidden'; fire('visibilitychange'); }, show() { doc.visibilityState = 'visible'; fire('visibilitychange'); }, leave() { fire('pagehide'); page.hide(); },
+  const page = { ctx, sent, run(sec) { for (let t = 0; t < sec; t += 5) { T.now += 5000; iv.forEach((f) => f()); } }, hide() { doc.visibilityState = 'hidden'; fire('visibilitychange'); }, show() { doc.visibilityState = 'visible'; fire('visibilitychange'); }, leave(persisted) { fire('pagehide', { persisted }); page.hide(); },
     crash() { to.splice(0).forEach((f) => f()); return sent.filter((i) => /疑似閃退/.test(i.msg)); } };
   return page;
 }
@@ -42,6 +42,7 @@ function open(ls, ss, { coarse = true, app = false, video = false, ready = 'comp
 { // 閃退後換一個新分頁打開
   const ls = {}, a = open(ls, {}); a.run(30); T.now += 60000; ok(open(ls, {}).crash().length === 1, '閃退後從新分頁打開：也送');
 }
+{ const ls = {}, ss = {}; for (const kept of [true, false, true]) { const a = open(ls, ss); a.run(10); a.leave(kept); } open(ls, ss).run(10); const w = open(ls, ss).crash()[0]?.ctx.was; ok(w?.kp === 2 && w.pg === 4, '閃退時帶「瀏覽器留了幾頁」 ' + JSON.stringify(w)); }
 { const ls = {}, ss = {}, a = open(ls, ss); a.run(30); a.leave(); ok(open(ls, ss).crash().length === 0, '正常離開（回大廳、重新整理）：不送'); }
 { const ls = {}, ss = {}, a = open(ls, ss); a.run(30); a.hide(); T.now += 3600e3; ok(open(ls, ss).crash().length === 0, '切到背景後被手機關掉：不送'); }
 { const ls = {}, ss = {}, a = open(ls, ss); a.run(30); a.hide(); T.now += 60e3; a.show(); a.run(20); T.now += 3000; ok(open(ls, ss).crash().length === 1, '切回來之後才閃退：送'); }
