@@ -273,12 +273,13 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 400 && !await ev(`!!document.querySelector('#mr-panel [data-close]') && !document.getElementById('mr-panel').hidden`); i++) { await ev(`for (let i = 0; i < 3; i++) __gym.step(0.05)`); await sl(50); }
     const end = await ev(`({ btn: [...document.querySelectorAll('#mr-panel .mr-go, #mr-panel .mr-leave')].map((b) => b.textContent), reward: document.querySelector('#mr-panel [data-reward]')?.textContent, done: localStorage.getItem('vb.trial.done'), like: document.querySelectorAll('#mr-panel [data-like], #mr-panel [data-friend]').length })`);
     await sl(SHOT ? 1500 : 300); await shot('4-結算');
-    assert.deepEqual(end, { btn: ['再打一場', '回大廳'], reward: '登入可以存紀錄、打積分登入', done: '1', like: 0 });
+    const spiked = TEACH ? await ev(`localStorage.getItem('vb.spiked') === '1'`) : false;   // 12-28 還沒自己助跑扣到過球：主按鈕是「練扣球」；沒教就打完的一定還沒扣過
+    assert.deepEqual(end, { btn: [...(spiked ? [] : ['練扣球']), '再打一場', '回大廳'], reward: '登入可以存紀錄、打積分登入', done: '1', like: 0 });
     const wrote = outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u));
     assert.deepEqual(wrote, [], '體驗場不能連資料庫、台北、大廳'); await walked(TEACH ? [...learnt, 'done', 'doneT'] : ['open', 'start', 'done'], '打完（沒教完就打完不算按跳過）');
     assert.deepEqual(errs, [], '體驗場有網頁錯誤');
     ok('體驗場開得起來、打得完，沒有連資料庫也沒有連伺服器');
-    await ev(`document.querySelector('#mr-panel .mr-go').click()`);   // 12-24 訪客不限場數：再打一場直接開，第二場起不教
+    await ev(`[...document.querySelectorAll('#mr-panel .mr-go, #mr-panel .mr-leave')].find((b) => b.textContent === '再打一場').click()`);   // 12-24 訪客不限場數：再打一場直接開，第二場起不教
     await until('再打一場', `location.search === '?site=bs-shenjing&trial=1' && !window.__gym && !!document.querySelector('.scorebug, #vm-score, #walk-ui') && document.getElementById('game-loading')?.hidden`, 150000);
     assert.deepEqual(await ev(`[!!document.getElementById('teach'), /tc-/.test(document.documentElement.className)]`), [false, false], '第二場起不教'); await sl(300); await shot('5-第二場');
     if (/GUEST_MATCH = false;/.test(fs.readFileSync(path.join(root, 'js/guest-wait.js'), 'utf8'))) assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '訪客配對關著：再打一場不能連台北');   // 12-24 使用者「都先只跟電腦好了」
