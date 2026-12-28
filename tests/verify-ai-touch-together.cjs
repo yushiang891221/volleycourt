@@ -34,7 +34,7 @@ const D = path.join(path.resolve(__dirname, '..'), 'server/match/'), DT = 1 / 60
   { const r = [1, 2, 3].map((i) => under(911 + i * 7919)).reduce((a, q) => ({ pass: a.pass + q.pass, grab: a.grab + q.grab }), { pass: 0, grab: 0 }); console.log(`真人站在球下面：第二下 ${r.pass} 次，電腦擠過來一起伸手 ${r.grab} 次`);
     if (!process.env.SHOW) { assert(r.pass >= 20, `次數太少 ${r.pass}`); assert(r.grab / r.pass <= 0.1, `真人站在球下面，電腦還擠過來 ${r.grab}/${r.pass}`); } }
   for (const [n, max] of [[6, 6], [4, 5]]) {
-    const r = Array.from({ length: n === 6 ? 6 : 5 }, (_, i) => play(n, 517 + i * 7919)).reduce((a, q) => ({ touch: a.touch + q.touch, both: a.both + q.both }), { touch: 0, both: 0 }), k = r.both / r.touch * 1000;
+    const r = Array.from({ length: 6 }, (_, i) => play(n, 517 + i * 7919)).reduce((a, q) => ({ touch: a.touch + q.touch, both: a.both + q.both }), { touch: 0, both: 0 }), k = r.both / r.touch * 1000;
     console.log(`${n} 對 ${n}：碰球 ${r.touch} 次，隊友同時碰球 ${r.both} 次（每千次 ${k.toFixed(1)}）`);
     assert(r.touch >= 1200, `${n} 對 ${n} 碰球太少 ${r.touch}`); assert(k <= max, `${n} 對 ${n}：隊友同時碰球太多，每千次 ${k.toFixed(1)} 次（上限 ${max}）`);
   }

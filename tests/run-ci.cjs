@@ -67,6 +67,7 @@ const LIST = [
   'verify-ai-set-face',   // 12-25 電腦舉球面向要舉的方向
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-serve-room',   // 12-27 對方發球：真人站好要接，電腦不搶、去網前會繞開
+  'verify-ai-cover',   // 12-28 扣球被攔回來：電腦要反應、扣的人要先落地，不能自己救完又自己扣
   'verify-aim-smooth',   // 12-26 做動作前不能抖：猜的碰球點每格不跳（60／144／240 張）
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
