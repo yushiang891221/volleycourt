@@ -25,7 +25,7 @@ function recTick(now) {
   REC.last = now;
   const t = (now - REC.t0) / 1000;
   if (t > 180) { recToggle(); return; }
-  REC.frames.push(recFrame(t, recId));
+  { const f = recFrame(t, recId); REC.frames.push(f); if (typeof rpzMark === 'function') rpzMark(f, recId); }
 }
 // 記一格畫面（球＋所有人）：手動錄影和得分精華共用；idOf 把球物件換成編號（兩邊各用各的編號表）
 // 第 8～10 欄：畫面上這顆球現在的光尾（碰球後幾秒、打得好不好、是不是扣球）→ 回放畫的跟比賽中看到的一樣；沒有光尾就不記
@@ -426,6 +426,7 @@ function updateReplay(dt) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
     let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1, p0[11] || null); RP.g.add(av.g); RP.actors.set(id, av); }
     seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovAfter） */
+    if (typeof rpzFind === 'function') rpzFind(av, RF, fi, id);   /* 錄到的整副骨架（09-y-replay-pose.js） */
     const M = rpManAt(RF, fi, k, p0, q), X = M[0], Z = M[1], sp = M[4];
     av.g.position.set(X, 0, Z); av.g.rotation.y = M[3] + Math.PI; av.body.position.y = M[2];
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
@@ -564,8 +565,8 @@ function hlTick(now) {
   else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; HL.old = []; HL.oldP = []; vbWarmClear(); if (HL.mine.length) hlButton(true); }
   if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
   rpPoolWarm(now);
-  if (RP.on || now - HL.last < 33) return;
-  HL.last = now; HL.buf.push(recFrame(now / 1000, hlId));
+  if (RP.on || (now - HL.last < 33 && !(typeof rpzTouch === 'function' && rpzTouch()))) return;   /* 碰球那一格一定錄（09-y-replay-pose.js） */
+  HL.last = now; { const f = recFrame(now / 1000, hlId); HL.buf.push(f); if (typeof rpzMark === 'function') rpzMark(f, hlId); }
   hlOldTick(now / 1000);
   while (HL.buf.length && HL.buf[0].t < now / 1000 - 10) { const f = HL.buf.shift(); if (HL.oldP.some((e) => f.t > e.t - 1 && f.t < e.t + 0.8)) HL.old.push(f); }
 }
@@ -685,7 +686,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   };
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
   const sc = mk(st, d, by, hit ? hit.t : null, by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind);
-  if (me) HL.mine.push(sc);
+  if (me) HL.mine.push(sc); if (typeof rpzTrim === 'function') rpzTrim();
   if (def && def.id === vmMe() && !(me && def.team === team)) HL.mine.push(mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `你 ${def.title}`, 'dig'));   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
   /* 12-23 使用者「我覺得精華可以從第一人稱或第三人稱選一個比較好的視角（每球可能不一樣）然後選該球前三好的操作播出來最多三段也可能只有一段」：
      得分那一下一定播、放最後（播到球落地）；前面照時間順序接最多 HL_TOP - 1 段好操作，沒有夠好的就只播得分那一段。
