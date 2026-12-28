@@ -93,7 +93,7 @@
   // ---- 訪客（這台沒登入過）：在瀏覽器裡也放行，不限場數（12-24）。真正的守門在比賽頁（js/guest.js 的 guestPage），這裡只決定要不要蓋教學頁
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const newbie = (() => { try { return !localStorage.getItem('vb.account.owner') && !Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { return false; } })();   // 不能存檔的瀏覽器：照舊
-  if (q.get('played') === '1') try { localStorage.setItem('vb.trial.done', '1'); } catch (e) { /* ignore */ }   // iPhone 在 Safari 體驗過才加到主畫面：主畫面那份也記得（assets/played.webmanifest）
+  if (/^[12]$/.test(q.get('played'))) try { localStorage.setItem('vb.trial.done', '1'); if (q.get('played') === '2') localStorage.setItem('vb.spiked', '1'); /* 2＝自己扣到過球 */ } catch (e) { /* ignore */ }   // iPhone 在 Safari 體驗過才加到主畫面：主畫面那份也記得（assets/played.webmanifest）
   const guestPage = /\/gym(\.html)?$/.test(location.pathname)
     ? ['trial', 'practice', 'lobby'].some((k) => q.get(k) === '1') && !['ranked', 'watch', 'cup', 'host'].some((k) => q.has(k))
     : !['login', 'party', 'room', 'kicked', 'deleted', 'code', 'error'].some((k) => q.has(k));   // 組隊、房間連結照舊先登入
@@ -242,7 +242,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const gate = () => {
     gated = true;
     const played = get('vb.trial.done') === '1' && !get('vb.account.owner'), canTry = !inApp && newbie;
-    if (ios && played) { const m = document.querySelector('link[rel=manifest]'); if (m) m.setAttribute('href', '/assets/played.webmanifest'); }   // iPhone：主畫面那份存檔是空的，用網址帶過去，免得又體驗一次
+    if (ios && played) { const m = document.querySelector('link[rel=manifest]'); if (m) m.setAttribute('href', get('vb.spiked') === '1' ? '/assets/played2.webmanifest' : '/assets/played.webmanifest'); }   // iPhone：主畫面那份存檔是空的，用網址帶過去，免得又體驗一次
     let steps;
     if (inApp) steps = [
       `點右上角的 <strong>⋯</strong>，選<strong>「用外部瀏覽器開啟」</strong>或<strong>「用瀏覽器開啟」</strong>（iPhone 選 Safari，Android 選 Chrome）`,

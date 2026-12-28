@@ -101,6 +101,9 @@ AI 隊 | AI team | AIチーム
 房號 | Room | ルーム
 體驗賽 | Trial match | 体験マッチ
 Play One｜球館 | Play One | Play One
+接完就退開，看球舉起來再跑 | Pass, back off, then run when the ball is set | レシーブしたら下がり、トスが上がったら走る
+隊友一接到球，就去準備舉 | When your teammate passes, go set | 味方がレシーブしたら、トスに行く
+對面舉起來，就到網前等他跳 | When they set, wait at the net for the jump | 相手がトスしたら、ネット前でジャンプを待つ
 按住舉球鍵，點右邊淡色區換背舉 | Hold Set, then tap the pale area on the right for a back set | 「トス」を押したまま、右の淡い部分でバックトス
 空中按住扣球鍵，停在金色放開 | In the air, hold Spike and let go on gold | 空中で「スパイク」を長押しし、金色で離す
 發球時上下拖，調落點遠近 | When serving, drag up or down to set the distance | サーブは上下にドラッグして距離を調整

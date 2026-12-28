@@ -240,6 +240,12 @@ Esc 返回 | Esc to go back | Escで戻る
 沒有提示，自己跑、跳、扣。3 顆中 2 顆。 | No prompts. Run, jump and spike on your own. Make 2 out of 3. | 合図なし。自分で走って跳んで打つ。3本中2本。
 球會停三次：搖桿往前推、按住「扣球」跳、變金色放開。 | The ball freezes 3 times: push the stick forward, hold Spike to jump, let go on gold. | ボールは3回止まる：スティックを前へ、「スパイク」長押しで跳ぶ、金色で離す。
 不停了，看提示：跑、按住「扣球」跳、變金色放開。 | No freeze now. Follow the prompts: run, hold Spike to jump, let go on gold. | もう止まらない。合図で走る、「スパイク」長押しで跳ぶ、金色で離す。
+對面要扣了|你去攔 | They're about to spike|Go block | 相手が打ってくる|ブロックに行こう
+球會停三次：走到黃圈、他跳了按 {}、手往球移。 | The ball freezes 3 times: walk to the yellow circle, press {0} when they jump, move your hands to the ball. | ボールは3回止まる：黄色い円へ、相手が跳んだら {0}、手をボールへ動かす。
+不停了，看提示：走到黃圈、他一跳就按 {}、手往球移。 | No freeze now. Follow the prompts: walk to the yellow circle, press {0} when they jump, move your hands to the ball. | もう止まらない。合図で黄色い円へ、相手が跳んだら {0}、手をボールへ動かす。
+球會停三次：搖桿走到黃圈、他跳了按「攔」、右半邊往球拖。 | The ball freezes 3 times: stick to the yellow circle, press Block when they jump, drag the right side toward the ball. | ボールは3回止まる：スティックで黄色い円へ、相手が跳んだら「ブロック」、右半分をボールの方へドラッグ。
+不停了，看提示：走到黃圈、他一跳就按「攔」、右半邊往球拖。 | No freeze now. Follow the prompts: walk to the yellow circle, press Block when they jump, drag the right side toward the ball. | もう止まらない。合図で黄色い円へ、相手が跳んだら「ブロック」、右半分をボールの方へドラッグ。
+他一跳就按 {}，手往球移。 | Press {0} when they jump, then move your hands to the ball. | 相手が跳んだら {0}、手をボールへ動かす。
 按住{}　{}往前跑 | Hold {0}　{1} to run forward | {0} 長押し　{1} で前へ走る
 {}不放　按{}跳 | Keep {0} held　{1} to jump | {0} を押したまま　{1} で跳ぶ
 變金色了　放開{} | It's gold　Let go of {0} | 金色！　{0} を離す
@@ -269,6 +275,19 @@ Esc 返回 | Esc to go back | Escで戻る
 球到手上　放開 | Ball at your hands　Let go | 手に来た　離す
 再按一次「舉球」　放開 | Press Set again　Let go | もう一度「トス」　離す
 你去舉　按住「舉球」 | You set　Hold Set | トスは君　「トス」長押し
+球來了，你去接　{}{}{}{}跑到黃圈 | Ball's coming, you pass　{0}{1}{2}{3} to the yellow ring | 来た、レシーブは君　{0}{1}{2}{3} で黄色い輪へ
+球快到了　按住{} | Almost here　Hold {0} | もう来る　{0} 長押し
+你去接　跑到黃圈 | You pass　Run to the yellow ring | レシーブは君　黄色い輪へ
+球來了，你去接　按住「接球」 | Ball's coming, you pass　Hold Pass | 来た、レシーブは君　「レシーブ」長押し
+球快到了　按住「接球」 | Almost here　Hold Pass | もう来る　「レシーブ」長押し
+你去接　按住「接球」 | You pass　Hold Pass | レシーブは君　「レシーブ」長押し
+要按住接球 | Hold Pass | 「レシーブ」長押し
+太晚按 | Too late | 遅い
+面向網子接 | Face the net | ネットを向く
+點一下{}　把球拋起來 | Tap {0}　Toss the ball | {0} を1回　トスを上げる
+球亮了　再點一下{} | It's lit　Tap {0} again | 光った　もう1回 {0}
+點一下「發球」　把球拋起來 | Tap Serve　Toss the ball | 「サーブ」を1回　トスを上げる
+球亮了　再點一下 | It's lit　Tap again | 光った　もう1回
 隊友打不到 | Teammate couldn't reach it | 味方が打てない
 要按舉球 | Use Set | トスを使う
 太慢去 | Too slow to get there | 行くのが遅い
@@ -281,8 +300,6 @@ Esc 返回 | Esc to go back | Escで戻る
 點一下「扣」原地拋|發亮再按「扣」 | Tap Spike to toss|Tap again when it glows | 「スパイク」でトス|光ったらもう一度
 按住過一半＝高拋|自動跳發 | Hold past half: high toss|Auto jump serve | 半分より長く＝高いトス|自動でジャンプサーブ
 按住不到一半＝矮拋|自動跳飄 | Hold less than half: low toss|Auto jump float | 半分より短く＝低いトス|自動でジャンプフローター
-對面扣球時|按「攔」 | When they spike|Press Block | 相手が打つとき|「ブロック」
-起跳後|左右拖曳封線 | After you jump|Drag sideways to seal | 跳んだら|左右ドラッグでコースを閉じる
 點畫面|鎖定滑鼠 | Click the screen|to lock the mouse | 画面をクリック|マウスを固定
 移動滑鼠|轉一圈 | Move the mouse|Look all the way around | マウスを動かし|ぐるっと1周
 按住 {}|衝刺跑光體力 | Hold {0}|Sprint until you are out of stamina | {0} 長押し|スタミナが切れるまで走る
@@ -296,8 +313,6 @@ Esc 返回 | Esc to go back | Escで戻る
 點一下左鍵原地拋|發亮再按左鍵 | Click to toss|Click again when it glows | 左クリックでトス|光ったらもう一度
 按住過一半＝高拋|起跳空中打 | Hold past half: high toss|Jump and hit | 半分より長く＝高いトス|跳んで打つ
 按住不到一半＝矮拋|起跳空中打 | Hold less than half: low toss|Jump and hit | 半分より短く＝低いトス|跳んで打つ
-對面扣球時|按 {} | When they spike|Press {0} | 相手が打つとき|{0}
-起跳後|左右移滑鼠封線 | After you jump|Move the mouse to seal | 跳んだら|マウスでコースを閉じる
 按住 {} 瞄準|{} | Hold {0} to aim|{1*} | {0} 長押しでねらう|{1*}
 按住「舉」瞄準|{} | Hold Set to aim|{0*} | 「トス」長押しでねらう|{0*}
 按住 {}（背對用 {}），看{}、抬頭。力道到亮色區，球到手上放開。 | Hold {0} ({1} if your back is turned), look at {2*} and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | {0} を長押し（背を向けるなら {1}）。{2*}の上を見て、ゲージが明るい所でボールが手に来たら離す。
@@ -335,9 +350,6 @@ Esc 返回 | Esc to go back | Escで戻る
 按住左鍵不到一半放開＝矮拋，按 {} 起跳，空中按住左鍵、放開＝跳飄。 | Hold left click less than half for a low toss. Press {0} to jump, hold left click in the air and let go: a jump float. | 左クリックを半分より短く押すと低いトス。{0} で跳び、空中で長押しして離すとジャンプフローター。
 按住「扣」過一半放開＝高拋，會自動助跑起跳，空中按住「扣」、放開＝跳發。 | Hold Spike past half for a high toss. You run and jump automatically. Hold Spike in the air and let go: a jump serve. | 「スパイク」を半分より長く押すと高いトス。自動で助走ジャンプ。空中で長押しして離すとジャンプサーブ。
 按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。 | Hold Spike less than half for a low toss. You jump automatically. Hold Spike in the air and let go: a jump float. | 「スパイク」を半分より短く押すと低いトス。自動でジャンプ。空中で長押しして離すとジャンプフローター。
-站進網前黃圈，攻擊手扣球時按 {} 起跳。 | Stand in the yellow circle at the net. Press {0} to jump when they spike. | ネット前の黄色い円に入り、相手が打つとき {0} でジャンプ。
-起跳後左右移滑鼠，封直線或斜線。 | After you jump, move the mouse to cover the line or the angle. | 跳んだらマウスを左右に動かし、ストレートかクロスを閉じる。
-起跳後左右拖曳移手，封直線或斜線。 | After you jump, drag sideways to cover the line or the angle. | 跳んだら左右にドラッグして、ストレートかクロスを閉じる。
 打進對面藍區。 | Hit it into the blue zone. | 相手コートの青いエリアへ。
 傳進藍區。 | Pass it into the blue zone. | 青いエリアへ返す。
 本球：{} | This ball: {0*} | このボール：{0*}
@@ -352,13 +364,20 @@ Esc 返回 | Esc to go back | Escで戻る
 現在就開始 | Start now | すぐ始める
 這段完成！ | Lesson done! | クリア！
 這段完成！馬上進入下一段：{} | Lesson done! Next: {0*} | クリア！次は：{0*}
-恭喜！六段教學全部完成。 | You finished all six lessons! | おめでとう！6つすべてクリアしました。
+這段有略過，還不算會。 | You skipped part of this one, so it doesn't count yet. | スキップしたので、まだクリアになりません。
+這段有略過，還不算會。下一段：{} | Skipped parts don't count yet. Next: {0*} | スキップした分はまだです。次は：{0*}
+練扣球 | Practice spiking | スパイク練習
+六個動作都會了，最後連起來打一球。 | You know all six moves. Now one full rally. | 6つの動きは全部OK。最後に通しで1本。
+打一球 | One full rally | 通しで1本
+這球自己接　再自己助跑扣 | You pass　Then run up and spike | 自分でレシーブ　そのまま助走してスパイク
+這球自己舉　再去網前攔 | You set　Then block at the net | 自分でトス　そのままネット前でブロック
+都做到了　比賽開始 | You did both　Match starts | 両方できた　試合開始
+比賽開始　邊打邊練 | Match starts　Practice as you play | 試合開始　打ちながら練習
 球快掉到地上時才按住 {} 再按 {} 撲過去，太早撲會撲空。 | Wait until the ball is about to land, then hold {0} and press {1}. Too early and you will miss. | 床に落ちる直前に {0} を押しながら {1}。早すぎると届きません。
 按住接球會自己跑過去，跑到了等球亮起來再放開。 | Hold Pass to run there, then let go when the ball glows. | 「レシーブ」長押しで自動で走ります。着いたら、光ってから離そう。
 等球靠近身體、亮起來再按，先看落點站好。 | Get to the landing spot first. Press when the ball is close and glows. | 先に落下点へ。ボールが近づいて光ったら押そう。
 照「{}」的方向看過去，力道條到亮色區塊、球到手上時放開 {}／{}。 | Look toward "{0*}". Let go of {1}/{2} when the power is in the bright zone and the ball reaches your hands. | 「{0*}」の方を見て、ゲージが明るい所でボールが手に来たら {1}／{2} を離す。
 等球掉到頭頂前上方再起跳，起跳後再按左鍵。 | Jump when the ball drops to just above and in front of you, then click. | ボールが頭の前上に来たら跳び、それから左クリック。
-看教練：他一起跳你就按 {}，跟他同時跳，手才來得及舉到網上。 | Watch the coach: press {0} the moment they jump. | コーチを見て、跳んだ瞬間に {0}。同時に跳べば間に合います。
 拿著球再按，發完等下一顆球回到手上。 | Press while holding the ball. The next one comes back to you. | ボールを持ってから押そう。次のボールは手に戻ってきます。
 再試一次。 | Try again. | もう一度。
 完成第 {n} 次，準備下一次。 | {0} done. Get ready for the next. | {0}回目クリア。次へ。
@@ -372,7 +391,6 @@ Esc 返回 | Esc to go back | Escで戻る
 橘色（蓄過頭一點，橘色在金色上面） | orange (a bit too long) | オレンジ（少しためすぎ）
 紅色（蓄太久） | red (too long) | 赤（ためすぎ）
 不是金色 | a color other than gold | 金色以外
-碰到球了！ | Touched it! | 触った！
 持續 {} / 1.0 秒 | Hold {0} / 1.0 s | キープ {0} / 1.0秒
 走入圈內並按住蹲下，放開就重新計時。 | Step in and hold crouch. Letting go resets the timer. | 円に入ってしゃがみ続けよう。離すとやり直し。
 先轉頭看向目標圈。 | Look at the circle first. | まず円の方を見よう。
@@ -391,14 +409,11 @@ Esc 返回 | Esc to go back | Escで戻る
 落點沒進藍圈：發之前先把落點圈對準藍圈（轉頭＝方向，右半邊上下拖＝遠近）。 | It missed the blue circle. Line up the target before you serve (look to aim, drag up/down for distance). | 青い円を外れました。打つ前に落下点を合わせよう（向き＝視点、距離＝右側を上下ドラッグ）。
 落點未進入藍色區域，調整方向再試一次。 | It missed the blue zone. Adjust your aim and try again. | 青いエリアを外れました。向きを直してもう一度。
 跳過教學 | Skip | スキップ
+跳過 | Skip | スキップ
 滑鼠左鍵 | Left click | 左クリック
 走到黃圈 | Go to the yellow circle | 黄色い円へ
 換你自己打 | Your turn | 自分で打ってみよう
 用左邊搖桿走到黃圈 | Use the left stick to reach the yellow circle | 左のスティックで黄色い円へ
-按亮的鍵 接球 | Press the lit button to pass | 光るボタンでレシーブ
-按亮的鍵 舉球 | Press the lit button to set | 光るボタンでトス
-按亮的鍵 扣球 | Press the lit button to spike | 光るボタンでスパイク
-按亮的鍵 發球 | Press the lit button to serve | 光るボタンでサーブ
 換你自己打 按住扣球起跳，放開打出去 | Your turn: hold Spike to jump, let go to hit | 自分で：「スパイク」長押しでジャンプ、離して打つ
 找不到球場，請重新整理 | No court found. Please refresh | コートが見つかりません。更新してください
 ## 練習選單、挑戰模式
@@ -475,3 +490,23 @@ Esc 返回 | Esc to go back | Escで戻る
 按住「舉球」，另一指點「背舉」|舉給 2 號位 | Hold Set, tap Back set with another finger|Set to right | 「トス」長押し＋別の指で「バックトス」|ライトにトス
 按住舉球面向左邊 球到手上放開 | Hold Set to face left, let go when the ball arrives | トス長押しで左を向く ボールが来たら離す
 隊友在右邊 按住舉球，再點「背舉」 | Teammate on your right: hold Set, then tap Back set | 味方は右 トス長押し＋「バックトス」
+對面要扣了，你去攔 | They will spike: go block | 相手が打つ ブロックへ
+他跳了 按 | They jumped: press | 相手が跳んだ
+手移向球 滑鼠往右 | Hands to the ball: mouse right | 手をボールへ マウスを右
+手移向球 滑鼠往左 | Hands to the ball: mouse left | 手をボールへ マウスを左
+你去攔 走到黃圈 | Go block: yellow ring | ブロックへ 黄色い輪
+他一跳就按 | When they jump, press | 相手が跳んだらすぐ
+滑鼠往右 | Mouse right | マウスを右へ
+滑鼠往左 | Mouse left | マウスを左へ
+對面要扣了，你去攔 搖桿走到黃圈 | They will spike: go block. Stick to the yellow ring | 相手が打つ スティックで黄色い輪へ
+他跳了 按「攔網」 | They jumped: press Block | 相手が跳んだ「ブロック」を押す
+手移向球 右半邊往右拖 | Hands to the ball: drag right | 手をボールへ 右半分を右にドラッグ
+手移向球 右半邊往左拖 | Hands to the ball: drag left | 手をボールへ 右半分を左にドラッグ
+他一跳就按「攔網」 | When they jump, press Block | 相手が跳んだらすぐ「ブロック」
+按「攔網」 | Press Block | 「ブロック」を押す
+右半邊往右拖 | Drag right | 右半分を右にドラッグ
+右半邊往左拖 | Drag left | 右半分を左にドラッグ
+沒站到他前面 | Not in front of them | 相手の正面にいない
+要按攔網 | Press block | ブロックを押そう
+跳太慢 | Jumped too late | 跳ぶのが遅い
+手沒移過去 | Hands not on the ball | 手が届いていない

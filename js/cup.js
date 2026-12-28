@@ -1418,4 +1418,5 @@ async function tryCup(t) {
 window.VBCup = { load, open: openCup, tryCup, pickSeat };
 // 大廳的「盃賽試看」鈕：12-28 使用者「為什麼這個還要一直在測試站」→ 東西都上正式了，測試站也收起來；測試站、本機要看時自己打開（localStorage vb.cup.try=1）
 if (/^(localhost|127\.0\.0\.1|private-test\.volleycourt-static\.pages\.dev)$/.test(location.hostname) && localStorage.getItem('vb.cup.try') === '1') import('./cup-demo.js').catch(() => {});
-drawTab(); load();
+drawTab();
+if (globalThis.VBIntro && !globalThis.VBIntro.entered) addEventListener('vb-lobby-enter', () => load(), { once: true }); else load();   // 12-28 還在開場畫面看不到比賽卡：等進大廳再讀，跟進度、任務、心跳合成一次（js/auth.js lobbyReader）

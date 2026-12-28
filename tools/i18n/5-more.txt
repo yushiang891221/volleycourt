@@ -162,5 +162,3 @@ AI・{n}號位 | AI · Zone {0} | AI・ゾーン{0}
 {n} / {n} 已完成 | {0} / {1} done | {0} / {1} 達成
 Lv{n}・總成就點數 {n} PT・已解鎖 {n} / {n} | Lv{0} · {1} achievement points · {2} / {3} unlocked | Lv{0}・実績ポイント {1} PT・解除 {2} / {3}
 成就點數 | Achievement points | 実績ポイント
-對面跳起來，按 | When they jump, press | 相手が跳んだら
-對面跳起來，按亮的鍵 攔網 | When they jump, press the lit button to block | 相手が跳んだら、光るボタンでブロック

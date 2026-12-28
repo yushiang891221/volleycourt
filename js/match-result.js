@@ -383,10 +383,11 @@ export function setMatchReward(r, prog, perLevel = 500) {
   requestAnimationFrame(() => { const b = el.querySelector('.lv span'); if (b) b.style.width = `${(inLv / perLevel) * 100}%`; });
 }
 // 12-24 訪客（沒登入）打完：可以再打一場、回大廳；經驗金幣那一格換成一句登入提醒，不強迫（12-23 是打完一場就要登入）
-export function setTrialEnd({ home, again, login, tip }) {
+export function setTrialEnd({ home, again, login, tip, spike }) {   // spike＝還沒自己助跑扣到過球：主按鈕換成「練扣球」（12-28）
   const d = document.getElementById('mr-panel'), r = d?.querySelector('[data-reward]'), b = d?.querySelector('[data-close]'); if (!b) { home(); return; }
   if (r && login) { r.innerHTML = `<small>${esc(tip)}</small><button type="button" class="mr-login">登入</button>`; r.querySelector('button').onclick = login; } else if (r) r.innerHTML = '<small>練習，不算戰績</small>';   // 12-26 練習的「跟電腦打」
   const go = document.createElement('button'); go.type = 'button'; go.className = 'mr-go'; go.textContent = '再打一場'; go.onclick = again; b.before(go);
+  if (spike) { const p = document.createElement('button'); p.type = 'button'; p.className = 'mr-go'; p.textContent = '練扣球'; p.onclick = spike; go.className = 'mr-leave'; go.before(p); }
   b.textContent = '回大廳'; b.className = 'mr-leave'; b.onclick = home;
 }
 export function setMatchRewardError(msg) { const el = document.querySelector('#mr-panel [data-reward]'); if (el) el.innerHTML = `<small>${esc(msg)}</small>`; }

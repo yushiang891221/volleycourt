@@ -12,7 +12,7 @@ import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
 import { isCasual, casualRating, casualAfter, createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter, placementFoe } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
-import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
+import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, playerCard, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
 import { createCupRooms } from '../shared/cup-room.mjs';   // 12-25 盃賽隊伍空間（戰術板、語音、預選位置）
 import { createCupWait, WATCH_MAX, WATCH_ID } from '../shared/cup-watch.mjs';   // 12-18 盃賽等候室＋觀眾
@@ -251,6 +251,7 @@ function roomJoin(ws, name, id, player, b = false) {
       if (m.t === 'like') { rankedLike(name, set, ws, m.d); return; }
       if (m.t === 'chat' && rankedRooms.has(name)) { rankedTeamChat(name, set, ws, me, m.d); return; }   // 12-16 積分賽聊天只給隊友   // 12-16 積分賽打完點讚（只收不轉送）
       if (hosts.get(name)?.running && hosts.get(name).subbed?.has(me.id) && m.t !== 'room-match-sync') return;   /* 要比賽資料＝連回來了：交給 host.receive 換回本人 */   // 已經由電腦接手：他的位置、動作不再轉給別人（別人畫面上是電腦）
+      if (m.t === 'room-match-sync' && rankedRooms.get(name)?.plan.casual && rankedRooms.get(name).quit?.has(me.id)) return;   // 12-28 一般模式自己按離開的：網頁斷線前還會要資料，不換回本人（場上會空 2 秒）
       if (m.t === 'room-match-sync' && afterAsk(ws, hosts.get(name))) return;
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
       else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
@@ -297,6 +298,7 @@ function roomGone(name, set, rk) {
     if (rooms.get(name) !== set || hosts.get(name) !== h) return;
     if (hasPlayers(set)) { if (h?.hold) { h.stop(); hosts.delete(name); console.log('[房間]', name, '打球的人沒回來，收掉那場'); } return; }   // 這段時間進來的是別人：房間留著，只收比賽
     for (const o of [...set]) { try { o.close(4004, 'match closed'); } catch (_) { /* ignore */ } }
+    if (rk?.plan.casual && !rk.result && h?.g?.MREC?.id) { const M = h.g.MREC, done = new Set(); for (const [id, player] of rk.byId) partialFromResult(name, { id: M.id, sec: Math.round((Date.now() - M.t0) / 1000), perf: M.pf }, id, player, done, '一般模式人都走光'); }   // 12-28 沒打完也記已經做到的成就
     rooms.delete(name); h?.stop(); hosts.delete(name);
     if (rk?.cup && rk.started && !rk.result && !rk.cancelled) { rk.started = 0; rk.go = 0; rk.goFf = ''; rk.fresh = new Set(rk.quit || []); console.log('[盃賽]', name, '打到一半人都走光，收掉那場，等主辦決定'); }   // 12-25 當作沒開打：主辦會收到通知，回來的人也能重新開打
   };
@@ -554,9 +556,9 @@ function serverRecord(name, d, set, ctx = null) {
       .then(r => { if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: true, r }, f: HOST_ID })); })
       .catch(e => { console.warn('[戰績] 記錄失敗', name, e.message); if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: false, why: /daily/.test(e.message) ? 'daily' : 'fail' }, f: HOST_ID })); });
   }
-  for (const id of ctx?.subbed || []) partialFromResult(name, d, id, [...set].find(o => o.meta?.id === id)?.meta.player || ctx.byId?.get(id), partial, '電腦代打到最後');
-  // 分出勝負後、結算送出前離開的人（leftMidMatch 記下的）：人不在也照記，下次進遊戲看得到經驗、金幣、勝場
   const here = new Set([...set].filter(ws => !ws.meta?.w).map(ws => ws.meta?.player).filter(Boolean));
+  for (const id of ctx?.subbed || []) if (!(ctx.late?.has(id) && !here.has(ctx.late.get(id)))) /* 分出勝負後才離開的下面整場記，不要同一秒送兩筆（資料庫來不及合併，次數會多算一次） */ partialFromResult(name, d, id, [...set].find(o => o.meta?.id === id)?.meta.player || ctx.byId?.get(id), partial, '電腦代打到最後');
+  // 分出勝負後、結算送出前離開的人（leftMidMatch 記下的）：人不在也照記，下次進遊戲看得到經驗、金幣、勝場
   for (const [id, player] of ctx?.late || []) {
     if (here.has(player) || !/^[0-9a-f-]{36}$/i.test(player || '')) continue; here.add(player);
     const args = recordFor(d, id, ctx); if (!args) continue;
@@ -574,10 +576,11 @@ const random = () => crypto.randomBytes(16).toString('hex').toUpperCase();
 const ADMINS = new Set(String(process.env.VOLLEY_ADMINS || '').split(',').map(s => s.trim()).filter(Boolean));
 // 12-18 維修鎖：/etc/volleycourt/maint.json {"at":"…+08:00"}（每 15 秒重讀；時間過了自動失效）。積分賽前 20 分鐘停、自訂房照設定算打不打得完；大廳倒數跟著伺服器的時間
 const maint = createMaint({ onChange: m => { console.log('[維修]', JSON.stringify(m)); L.cast({ k: 'maint', maint: m }); } });
-// 12-28 4 對 4 一般模式的開關：/etc/volleycourt/four.json {"on":false}＝關（每 15 秒重讀，不用重開；沒有這個檔＝開）。關掉：大廳入口收起來、排隊中的取消、不開新場；打到一半的照樣打完
+// 12-28 4 對 4 一般模式的開關：/etc/volleycourt/four.json {"on":false}＝關（每 15 秒重讀，不用重開；沒有這個檔＝開；檔案寫壞＝關，會留紀錄）。關掉：大廳入口收起來、排隊中的取消、不開新場；打到一半的照樣打完
 const four = { on: true }, FOUR_FILE = process.env.FOUR_FILE || '/etc/volleycourt/four.json', fourOff = mode => isCasual(mode) && !four.on ? '4 對 4 暫時關閉' : null;
 function loadFour() {
-  let on = true; try { on = JSON.parse(fs.readFileSync(FOUR_FILE, 'utf8')).on !== false; } catch (_) { /* 沒有檔案＝開 */ }
+  let on = true, bad = ''; try { on = JSON.parse(fs.readFileSync(FOUR_FILE, 'utf8')).on !== false; } catch (e) { if (e.code !== 'ENOENT') { on = false; bad = e.message; } }
+  if (bad && bad !== four.bad) console.warn('[一般] four.json 讀不懂，先當作關', bad); four.bad = bad;
   if (on === four.on) return; four.on = on; console.log('[一般] 4 對 4', on ? '開' : '關');
   L.castState();
 }
@@ -862,7 +865,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
   }
   rk.result = d; setTimeout(() => againFinish(code, set, rk), AGAIN_MS).unref();   // 跟隊友繼續／再一起打：最多等 30 秒
   for (const t of [0, 1]) againCheck(code, set, rk, t);
-  if (rk.plan.casual) { casualResult(code, rk, d, subbed); return; }
+  if (rk.plan.casual) { try { casualResult(code, rk, d, subbed, late); } catch (e) { console.warn('[一般] 結算失敗', code, e && e.message); } return; }
   try {
     const present = new Set([...set].filter(ws => ws.readyState === 1 && !ws.meta?.w && !subbed?.has(ws.meta.id) && ws.meta.id !== forfeit?.id).map(ws => ws.meta.id).concat([...(late?.keys() || [])]));   // 棄權的人算中離（輸、不減輕、不能用盾牌）
     const skip = new Set(forfeit ? (d.team?.[forfeit.team] || []).filter(id => id !== forfeit.id).map(id => rk.byId.get(id)).filter(Boolean) : []);   // 2026-12-10 使用者：隊友棄權不是他的錯 → 積分不動   // 分出勝負後才離開的不算中離；斷線由電腦接手的算中離
@@ -875,11 +878,11 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
   } catch (e) { console.warn('[積分] 結算失敗', code, e && e.message); }
 }
 
-// 12-28 一般模式打完：不加減分、不動盾牌、不算連輸，電腦帳號也不加減分；只記輸贏，下次挑差不多的對手（中途離開、打完還是電腦代打的不記）
-function casualResult(code, rk, d, subbed) {
+// 12-28 一般模式打完：不加減分、不動盾牌、不算連輸，電腦帳號也不加減分；只記輸贏，下次挑差不多的對手（中途離開、打完還是電腦代打的不記；分出勝負後才離開的照記）
+function casualResult(code, rk, d, subbed, late) {
   const A = (d.six || d.bo > 1) && Array.isArray(d.sets) ? d.sets : d.sc; if (!Array.isArray(A) || !(A[0] !== A[1])) return;
   const book = L.data.casual ||= {}, win = A[0] > A[1] ? 0 : 1; let n = 0;
-  for (const [id, player] of rk.byId) { const t = againTeam(rk, id); if (t < 0 || subbed?.has(id)) continue; casualAfter(book, player, t === win); n++; }
+  for (const [id, player] of rk.byId) { const t = againTeam(rk, id); if (t < 0 || (subbed?.has(id) && !late?.has(id))) continue; casualAfter(book, player, t === win); n++; }
   L.save(); console.log('[一般]', code, '打完', JSON.stringify({ sc: d.sc, humans: rk.byId.size, counted: n, left: subbed?.size || 0, min: +((Date.now() - rk.at) / 6e4).toFixed(1) }));
 }
 
@@ -1082,8 +1085,10 @@ async function loadRatings(ws) {
   const hit = RATING_CACHE.get(p.player);
   if (hit && Date.now() - hit.at < RATING_TTL) p.ratings = { '2v2': hit.ratings['2v2'] && { ...hit.ratings['2v2'] }, '6v6': hit.ratings['6v6'] && { ...hit.ratings['6v6'] } };
   else {
-    const [a, b] = await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
-    p.ratings = { '2v2': a.get(p.player), '6v6': b.get(p.player) };
+    const card = await playerCard(p.player);   // 12-28 兩種積分＋讚數一次（supabase/095）；null＝還沒貼，照舊
+    const [a, b] = card ? [card, card] : await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
+    p.ratings = card ? card.ratings : { '2v2': a.get(p.player), '6v6': b.get(p.player) };
+    if (card && !card.failed) likeCacheSet(p.player, card.likes);
     if (RATING_CACHE.size > 5000) { const old = Date.now() - RATING_TTL; for (const [k, v] of RATING_CACHE) if (v.at < old) RATING_CACHE.delete(k); }
     if (!a.failed && !b.failed) RATING_CACHE.set(p.player, { at: Date.now(), ratings: { '2v2': p.ratings['2v2'] && { ...p.ratings['2v2'] }, '6v6': p.ratings['6v6'] && { ...p.ratings['6v6'] } } });
   }
