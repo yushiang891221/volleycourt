@@ -2764,7 +2764,7 @@ function vbRings() {
     const e = R.k * R.k * (3 - 2 * R.k);
     VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1);
   } else VB.ringGo = null;
-  const s = VB.setSpot, on = !!(s && now < s.until && balls.includes(s.b)) && (!(VM.on && VM.six) || vbForMe(s));
+  const s = VB.setSpot, on = !!(s && now < s.until && balls.includes(s.b)) && (!(VM.on && VM.six) || vbForMe(s)) && !(typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 /* 正在教攔網：地上只留你要站的那個黃圈 */);
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
 }
@@ -2871,7 +2871,7 @@ function vbHandH(b, kind) {
 function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
   const handH = b && b.m ? vbHandH(b, kind) : 0;   /* 先拿走球上記的手高（不管記不記戰績都清掉，免得下一個人碰球用到） */
-  if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
+  if (VM.noScore || !MREC.id && !vmIsPractice()) return;   /* 教的球：隊伍分數不算，個人數據也不記（12-28 使用者「分數跟記分板不合理」） */   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
   const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
   P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
   if (MREC.save && MREC.save.id !== id) mrecPf(MREC.save.id).fs++;   // 救起來的球有人再碰到＝救球成功

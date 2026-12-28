@@ -2492,7 +2492,7 @@ export function createGameCore(S = {}) {
   function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
     VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
     const handH = b && b.m ? vbHandH(b, kind) : 0;   /* 先拿走球上記的手高（不管記不記戰績都清掉，免得下一個人碰球用到） */
-    if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
+    if (VM.noScore || !MREC.id && !vmIsPractice()) return;   /* 教的球：隊伍分數不算，個人數據也不記（12-28 使用者「分數跟記分板不合理」） */   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
     const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
     P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
     if (MREC.save && MREC.save.id !== id) mrecPf(MREC.save.id).fs++;   // 救起來的球有人再碰到＝救球成功
@@ -2928,7 +2928,7 @@ export function createGameCore(S = {}) {
     else { const zz = VM.six ? -0.9 : clamp(p.z / sd, -2, 2), dd = Math.hypot(Math.abs(p.x) - 1.8, p.z / sd - zz); g = dd < 1.2 ? 'A' : dd < 3 ? 'B' : 'C'; }
     const P = VM.poss[team]; if (P) { P.grade = g; P.fix = g === 'C'; }
     VM.grade = { s: (VM.grade ? VM.grade.s : 0) + 1, team, g, why };
-    if (id && g !== 'C' && (MREC.id || vmIsPractice())) mrecPf(id)[g === 'A' ? 'ra' : 'rb']++;
+    if (id && g !== 'C' && !VM.noScore && (MREC.id || vmIsPractice())) mrecPf(id)[g === 'A' ? 'ra' : 'rb']++;
     vmGradeShow(VM.grade);
     if (P && g !== 'A' && p && Math.sign(p.x) === sd) vmFixSetter(team, P, p, id);
   }
@@ -2941,7 +2941,7 @@ export function createGameCore(S = {}) {
     const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
     const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
     if (VM.pointLog) vmPLogPoint(win, why, how, who, L, by);   // 12-22 詳細對戰紀錄（why＝一進來的原始說明，後面加的「拿下第幾局」不算）
-    vmPerfPoint(win, how, who);   // WEB-010 戰績
+    if (!VM.noScore) vmPerfPoint(win, how, who);   // WEB-010 戰績（教的球不記）
     const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
     if (VM.noScore) VM.sc = [0, 0];   /* 第一場教的那幾球不算分（交接/新手教學重做_1227.md 第 2 項）；教完從 0：0 打，見 13-z-trial-teach.js teachEnd */
     vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）

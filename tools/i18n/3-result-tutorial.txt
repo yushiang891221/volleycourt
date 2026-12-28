@@ -371,8 +371,10 @@ Esc 返回 | Esc to go back | Escで戻る
 打一球 | One full rally | 通しで1本
 這球自己接　再自己助跑扣 | You pass　Then run up and spike | 自分でレシーブ　そのまま助走してスパイク
 這球自己舉　再去網前攔 | You set　Then block at the net | 自分でトス　そのままネット前でブロック
-都做到了　比賽開始 | You did both　Match starts | 両方できた　試合開始
-比賽開始　邊打邊練 | Match starts　Practice as you play | 試合開始　打ちながら練習
+都做到了　現在開始計分 | You did both　Scoring starts now | 両方できた　ここから得点を数えます
+現在開始計分 | Scoring starts now | ここから得点を数えます
+教學中，不計分 | Lesson: points don't count | 練習中（得点なし）
+現在開始計分　邊打邊練 | Scoring starts now　Practice as you play | ここから得点を数えます　打ちながら練習
 球快掉到地上時才按住 {} 再按 {} 撲過去，太早撲會撲空。 | Wait until the ball is about to land, then hold {0} and press {1}. Too early and you will miss. | 床に落ちる直前に {0} を押しながら {1}。早すぎると届きません。
 按住接球會自己跑過去，跑到了等球亮起來再放開。 | Hold Pass to run there, then let go when the ball glows. | 「レシーブ」長押しで自動で走ります。着いたら、光ってから離そう。
 等球靠近身體、亮起來再按，先看落點站好。 | Get to the landing spot first. Press when the ball is close and glows. | 先に落下点へ。ボールが近づいて光ったら押そう。

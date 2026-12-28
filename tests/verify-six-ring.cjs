@@ -9,5 +9,5 @@ for (const side of [-1, 1]) for (const by of ['me', 'mate', 'far', 'foe']) for (
   const want = by !== 'me' && where === '我這邊、離我近';
   assert.equal(c.vbForMe({ x, z }), want, `${by} 舉、球在${where}`);
 }
-assert.match(rd('11-volley-control.js'), /balls\.includes\(s\.b\)\) && \(!\(VM\.on && VM\.six\) \|\| vbForMe\(s\)\);\s+VB\.ringSet\.visible = on/, '2 對 2、練習照舊');
+assert.match(rd('11-volley-control.js'), /balls\.includes\(s\.b\)\) && \(!\(VM\.on && VM\.six\) \|\| vbForMe\(s\)\) && !\(typeof BLKT [^;]*BLKT\.stage < 2 [^;]*\);\s+VB\.ringSet\.visible = on/, '2 對 2、練習照舊；正在教攔網時地上只留要站的那個圈');
 console.log('PASS 6 對 6 黃圈只給要打的人');

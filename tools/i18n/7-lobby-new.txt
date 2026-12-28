@@ -305,6 +305,21 @@ T 換頁 | T: next page | Tで次へ
 蝴蝶結 | Bow | リボン
 星星髮夾 | Star clips | 星のヘアピン
 小皇冠 | Crown | 王冠
+惡魔角 | Devil horns | 悪魔の角
+天使光環 | Halo | 天使の輪
+兔耳 | Bunny ears | うさ耳
+扶桑花 | Hibiscus | ハイビスカス
+黃色小鴨 | Rubber duck | アヒルちゃん
+愛心墨鏡 | Heart shades | ハートサングラス
+星星墨鏡 | Star shades | 星サングラス
+像素墨鏡 | Pixel shades | ドットサングラス
+夕陽風鏡 | Sunset visor | サンセットシールド
+潑漆 | Splatter | ペンキ
+豹紋 | Leopard | ヒョウ柄
+鯊魚 | Shark | サメ
+潑漆球鞋 | Splatter shoes | ペンキのシューズ
+豹紋球鞋 | Leopard shoes | ヒョウ柄シューズ
+鯊魚球鞋 | Shark shoes | サメのシューズ
 臉旁挑染 | Face-frame dye | 顔まわりカラー
 瀏海換色 | Bangs dye | 前髪カラー
 內層染 | Inner dye | インナーカラー

@@ -69,7 +69,7 @@ async function previewDraw(img, code, opt, getR) {
     camera.lookAt(target);
   }
   else if (opt.bust) {   // 12-24 新大廳隊伍畫面：腰以上，跟著頭的高度（高矮不同都在同一個位置）
-    const y = (av.real?.B?.head?.getWorldPosition(new THREE.Vector3()).y || 1.3) - .2; camera.position.set(.3, y + .03, 1.5); camera.lookAt(0, y, 0);
+    const y = (av.real?.B?.head?.getWorldPosition(new THREE.Vector3()).y || 1.3) - .2 + ([6, 8].includes(av.look?.eq?.deco) ? .1 : 0); camera.position.set(.3, y + .03, 1.5); camera.lookAt(0, y, 0);
   }
   else if (opt.tight) { camera.position.set(.25, 1.0, 2.65); camera.lookAt(0, .8, 0); } else { camera.position.set(.35, 1.0, 2.95); camera.lookAt(0, .78, 0); }   // tight＝裝備面板的大預覽；head＝天梯用大頭照
   if (opt.soft?.()) await warmDraw(previewR, scene, camera);

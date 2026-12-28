@@ -31,7 +31,7 @@
     // 全場最多：0 不標；三個人以上一樣多＝還分不出來，也不標
     const top = [0, 1].map((c) => { const m = Math.max(0, ...all.map((p) => p[1][c])); return m && all.filter((p) => p[1][c] === m).length < 3 ? m : -1; });
     const num = (v, c) => `<b class="tb-v${c === 0 ? ' k' : ''}${v ? '' : ' z'}${c < 2 && v === top[c] ? ' top' : ''}"><u>${v}</u></b>`;
-    const html = `<div class="tb-to">${vmMulti() ? `第 ${VM.setNo || 1} 局` : `先到 ${VM.to} 分`}</div>` + T.map((ps, t) => `<section class="t${t}"><header><strong>${esc(vmTeamLabel(t))}</strong><i></i><span>攻擊得分</span><span>助攻</span><span>失誤</span><span>PING</span></header>${ps.map(([id, v]) => `<div class="tb-r${id === me ? ' me' : ''}">${face(id)}<span class="tb-n">${esc(nameOf(id))}</span><i class="tb-d">${dev(id)}</i>${v.map(num).join('')}${pingCell(ping(id), isSub(id))}</div>`).join('')}</section>`).join('');
+    const html = `<div class="tb-to">${VM.noScore ? '教學中，不計分' : vmMulti() ? `第 ${VM.setNo || 1} 局` : `先到 ${VM.to} 分`}</div>` + T.map((ps, t) => `<section class="t${t}"><header><strong>${esc(vmTeamLabel(t))}</strong><i></i><span>攻擊得分</span><span>助攻</span><span>失誤</span><span>PING</span></header>${ps.map(([id, v]) => `<div class="tb-r${id === me ? ' me' : ''}">${face(id)}<span class="tb-n">${esc(nameOf(id))}</span><i class="tb-d">${dev(id)}</i>${v.map(num).join('')}${pingCell(ping(id), isSub(id))}</div>`).join('')}</section>`).join('');
     el.dataset.n = Math.max(T[0].length, T[1].length) > 3 ? 'many' : 'few';
     if (html !== last) { last = html; el.innerHTML = html; }   // 沒變就不重畫（頭像才不會閃）
   };

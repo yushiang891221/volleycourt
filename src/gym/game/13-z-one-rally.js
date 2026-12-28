@@ -35,7 +35,7 @@ function oneSteer(b, id, kind) {
   else if (over && O.a) teachFly(b, -s * 6, 0, BALL_R, 1.1);   // 隊友扣過去：對面接得起來，才有下一下可以攔
 }
 function oneEnd() {   // 打完了、按跳過、或試太多次：放手，同一場從 0：0 接著打
-  const T = TEACH, O = T.one, ok = O.ok[0] && O.ok[1]; T.on = false; T.skip = true; T.plan = null; T.mv = null; VM.noScore = false; VM.steer = null; spkStop(); settStop(); blktStop(); rectStop(); T.clock.go(); teachRing(false); teachUi('');
+  const T = TEACH, O = T.one, ok = O.ok[0] && O.ok[1]; T.on = false; T.skip = true; T.plan = null; T.mv = null; VM.steer = null; spkStop(); settStop(); blktStop(); rectStop(); T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on'); if (window.__gym) window.__gym.one = [...O.ok];
   if (ok) { try { localStorage.setItem('vb.tutorial.one', '1'); } catch { /* 不能存就算了 */ } }
