@@ -52,7 +52,7 @@ const PAGE = String.raw`(async () => {
   for (let i = 0; i < 20; i++) { const b = [...document.querySelectorAll('button')].find((x) => ['free', 'freeMenu'].includes(x.dataset.action) || x.textContent.includes('開始自由練習')); if (b) { b.click(); document.querySelector('[data-action=beginFree]')?.click(); break; } await sl(250); }   // 先關練習選單，跟真的玩一樣
   await sl(2000);
   const g = window.__gym, walk = g.walk, T = g.THREE, F = { q: [], t: Math.max(600000, performance.now()) /* 從固定的時間開始：晃動、呼吸的相位每次一樣 */ }, C = window.__fpb.C;
-  performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
+  performance.now = () => F.t; if (window.__gym?.GPUQ) { __gym.GPUQ.on = false; __gym.GPUQ.q.length = 0; } /* 假時鐘快轉，真的顯示卡跟不上：『落後先不畫』（11-z-gpu-queue.js）會一直以為落後 */ window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
   // 12-24 認遊戲主迴圈（14-loop.js 的 tick）排進假時鐘才開始量；以前固定等 0.1 秒，電腦慢一點就全是空跑（原因見 verify-move-poses.cjs）
   { const main = () => F.q.some((cb) => String(cb).includes('drawFrame(')), t1 = Date.now(); while (!main() && Date.now() - t1 < 60000) await sl(5); if (!main()) return { err: '檢查本身的問題：換成假時鐘後 60 秒，遊戲主迴圈都沒有排進來' }; }
   // 量：自己的角色另外畫一張 320×180（只畫自己、分色：外面綠、切口／裡面紅、描邊藍），算各佔畫面幾 %

@@ -43,7 +43,7 @@ const PAGE = String.raw`(async () => {
   if (!ready()) return { err: '120 秒內練習模式的角色沒載好（__gym.TP.av.real）' };
   await sl(2000);
   const g = window.__gym, walk = g.walk, F = { q: [], t: performance.now() };
-  performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
+  performance.now = () => F.t; if (window.__gym?.GPUQ) { __gym.GPUQ.on = false; __gym.GPUQ.q.length = 0; } /* 假時鐘快轉，真的顯示卡跟不上：『落後先不畫』（11-z-gpu-queue.js）會一直以為落後 */ window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
   // 12-24 GitHub 第 589、593 次失敗：以前換時鐘後固定等 0.1 秒就開始量。那台一格畫超過 0.1 秒時，遊戲主迴圈（14-loop.js 的 tick）還沒排進假時鐘，
   //   後面每一格都是空跑 → 人一直站著（頭停在 1.64 m），看起來像動作壞了。改成認主迴圈本身：看到它排進來才開始量；等了多久、跑了幾格、人有沒有更新都記下來
   const isMain = (cb) => String(cb).includes('drawFrame('), D = { late: 0, step: 0, main: 0, drive: 0 }, t1 = Date.now();
