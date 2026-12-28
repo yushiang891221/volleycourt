@@ -45,8 +45,8 @@
     const touchSkip=()=>touch() && ({move:[0,5]}[section?.id]||[]).includes(step);   // 12-16 手機矮拋就能打飄球：發球四步都要做
     const TOUCH_KEY={sf:'舉',oh:'舉',v:'接',b:'攔',' ':'扣',p:'視角',shift:'搖桿推出圈外'};
     // 2026-12-05 使用者：看板廢話太多 → 只寫要做什麼
-    const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」拖曳瞄準，':'按住 '+key('sf')+'（背對用 '+key('oh')+'），',name=String(w[2]||'').replace(/(高球|快球)$/,'');
-      return (w[1]==='wheelQuick'?hold+'看中間網前、稍抬頭。':w[1]==='flat'?hold+'看'+name+'、稍微抬頭看著球（別抬太高）。':w[0]===3?'面向 4 號位按住 '+key('oh')+' 背舉、抬頭。':w[1]==='line3'?hold+'看'+w[2]+'。':hold+'看'+name+'、抬頭。')+'力道到亮色區，球到手上放開。';};
+    const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」拖曳瞄準，':'跑到黃圈，按住 '+key('sf')+'（背對用 '+key('oh')+'），',name=String(w[2]||'').replace(/(高球|快球)$/,'');
+      return (w[1]==='wheelQuick'?hold+'看中間網前、稍抬頭。':w[1]==='flat'?hold+'看'+name+'、稍微抬頭看著球（別抬太高）。':w[0]===3?'跑到黃圈，面向 4 號位按住 '+key('oh')+' 背舉、抬頭。':w[1]==='line3'?hold+'看'+w[2]+'。':hold+'看'+name+'、抬頭。')+'力道到亮色區，球到手上放開。';};
     // 次數（2026-12-02 使用者：簡單的一次就好，容易失敗的才多做）：舉球每個球路一顆、接球兩顆，其餘一次
     // 2026-12-09 使用者：手機教學字太小 → 每一步開始時畫面中間大字＋按鍵圖示（2.6 秒），練習時收起來不擋畫面；💡 可以再看一次
     const CUE={move:{1:['','走進黃圈|各站 1 秒'],2:['','右半邊滑動|轉一圈'],3:['','看向黃圈|走進去'],4:['','搖桿推到底|衝刺'],6:['','點「視角」|切換']},
@@ -64,7 +64,7 @@
     // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」一律先面向 4 號位 → 4 直接舉、3 往右拖一點、2 用背舉（實測 2 號位用拖的來不及，背舉 4 球都到）；舊版、電腦照舊
     const neu=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.set4?.();
     const SET4=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'];
-    const cueOf=()=>{ if(neu())return ['set',SET4[step]]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'按住 '+kn('sf')+' 瞄準|'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+    const cueOf=()=>{ if(neu())return ['set',SET4[step]]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
       return section?.id==='set'&&!!routes[step]?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){

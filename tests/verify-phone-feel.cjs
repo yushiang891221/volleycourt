@@ -13,6 +13,9 @@ let n = 0; let t0 = Date.now(); const pass = (m) => { n++; console.log('PASS ' +
 const HOOKS = [
   ['13-z-spike-teach.js', `${GUARD} ? PF.yaw : walk.yaw; return ((`, 'walk.yaw; return (('],   // 12-27 助跑扣球教學：停住時「往前推」照畫面的方向算（跟 05-walk.js 一樣）
   ['13-z-trial-teach.js', ` && ${GUARD};\n  if (!mine)`, ';\n  if (!mine)'],   // 12-27 體驗場放手後教怎麼舉：只有新版第三人稱按「舉」才先面向 4 號位
+  ['15-boot.js', `py: ${GUARD} ? PF.yaw : walk.yaw`, 'py: walk.yaw'],
+  ['13-z-set-teach.js', `${GUARD} ? PF.yaw : walk.yaw, dx = SETT`, 'walk.yaw, dx = SETT'],   // 12-28 舉球教學：跑向黃圈的方向照畫面算
+  ['11-volley-control.js', ` || !(${GUARD})) { o.b4 = null;`, ') { o.b4 = null;'],   // 12-28 自動跑過去的路上，4 號位的方向跟著人更新：只有新版第三人稱
   ['05-walk.js', "  if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */\n", ''],
   ['05-walk.js', `${GUARD} ? PF.yaw : okCam()`, 'okCam()'],
   ['05-walk.js', ", pr = typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null; if (pr) { vx = pr[0]; vz = pr[1]; } if (as)", '; if (as)'],

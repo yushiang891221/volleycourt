@@ -23,7 +23,9 @@ const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text) => { const b = mk('button', cls, text); b.type = 'button'; return b; };
 const phone = de.classList.contains('m-touch');
-const NAME = { '2v2': '2 對 2', '6v6': '6 對 6' }, SIZE = { '2v2': 2, '6v6': 6 };
+const NAME = { '2v2': '2 對 2', '4v4': '4 對 4', '6v6': '6 對 6' }, SIZE = { '2v2': 2, '4v4': 4, '6v6': 6 };
+// 12-28 使用者「還是只做4VS4的一般模式」「就是不是積分但也是用匹配的方式」：台北支援（state 的 c4）才出現；分數、段位、護盾都不顯示
+const casual = () => mode === '4v4', has4 = () => !guest() && !!window.VBPartyBridge?.c4;
 const guest = () => !!window.VBGuest?.on, locked = k => !!k && !!window.VBGuest?.blocked(k);   // 訪客（js/guest.js）；按鈕上的 data-g＝功能代號，鎖住的由 js/guest-lobby.js 攔點擊
 const nick = () => (guest() ? window.VBGuest.name : window.VBSettings?.values.nickname || '球友');
 const toast = t => window.VBPartyBridge?.notify(t);
@@ -46,7 +48,7 @@ addEventListener('vb-kit', e => { for (const [b, sel] of opener) e.detail?.match
 shade.onclick = () => { const d = document.querySelector('dialog[data-kit][open]:not(.k-under)'); if (d && !document.querySelector('dialog:modal')) shut(d); };
 
 // ── 狀態 ───────────────────────────────────────────────
-let mode = DEMO === 6 ? '6v6' : read('po.lobby.mode', '2v2'); if (!SIZE[mode]) mode = '2v2';
+let mode = DEMO === 6 ? '6v6' : read('po.lobby.mode', '2v2'); if (!SIZE[mode] || mode === '4v4') mode = '2v2';   // 4 對 4 不記：下次進來台北不一定支援
 let partyId = null, members = [], rating = { placed: 0 }, ratings = null, myLikes = null, match = { state: 'idle' };
 let aiCount = 0, aiSeed = 0, aiOn = false, aiAsk = -1, aiReal = null;
 const searching = () => match.state === 'searching';
@@ -75,11 +77,12 @@ const api = window.PlayOneLobby = {
     if (searching() && SIZE[match.mode] && !partyId) setMode(match.mode);
     $('start-match').classList.toggle('mm-on', searching());   // js/lobby-party.js「跟隊友繼續」看這個
     const why = match.note || match.reason || ''; note(searching() || (members.length < 2 && why.startsWith(nick())) ? '' : why);   // 自己一個人取消的不用再寫一次
+    if (searching() && !was && casual()) four(true);
     if (searching() && !leaving) joined = true; settle();   // 剛按退出、伺服器還沒收到前的那一秒不算
     drawRank(was !== searching()); aiJoin(Math.max(0, Math.floor(Number(match.seconds) || 0)));
   },
 };
-function setMode(v) { if (!SIZE[v]) return; mode = v; save('po.lobby.mode', v); if (ratings?.[v]) rating = { ...rating, ...ratings[v] }; drawMe(); drawParty(); drawRank(); }
+function setMode(v) { if (!SIZE[v]) return; mode = v; if (v !== '4v4') save('po.lobby.mode', v); if (ratings?.[v]) rating = { ...rating, ...ratings[v] }; drawMe(); drawParty(); drawRank(); }
 
 // ── 左邊四條海報 ─────────────────────────────────────────
 function strip(key, title, cl, fg, cut) {
@@ -90,19 +93,21 @@ function strip(key, title, cl, fg, cut) {
 }
 const INK = '#101723', CR = '#FFF4DF';
 const S = {
-  rank: strip('rank', '積分賽', '#D8583A', CR, .5), room: strip('room', '自訂房間', '#1E9489', CR, .47),
+  rank: strip('rank', '積分賽', '#D8583A', CR, .5), four: strip('four', NAME['4v4'], '#4A2D8C', CR, .47), room: strip('room', '自訂房間', '#1E9489', CR, .47),
   cup: strip('cup', '大型盃賽', '#22345E', CR, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
 };
-for (const [k, g] of [['rank', 'ranked'], ['room', 'room'], ['cup', 'cup']]) S[k].dataset.g = g;
+for (const [k, g] of [['rank', 'ranked'], ['four', 'ranked'], ['room', 'room'], ['cup', 'cup']]) S[k].dataset.g = g;
 const fast = strip('quick', '快速 2 對 2', '#FFB81C', INK, .5); fast.dataset.gquick = ''; fast.querySelector('small').textContent = '不用登入，馬上打';   // 訪客才有
 function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變暗、寫「登入後開放」
-  const l = guest() ? [fast, S.free, S.rank, S.room, S.cup] : [S.rank, S.room, S.cup, S.free]; if (!guest()) fast.remove(); modes.classList.toggle('lead', !guest());
+  const l = guest() ? [fast, S.free, S.rank, S.room, S.cup] : [S.rank, ...(has4() ? [S.four] : []), S.room, S.cup, S.free]; if (!guest()) fast.remove(); if (!has4()) S.four.remove(); de.classList.toggle('l2-c4', has4()); modes.classList.toggle('lead', !guest());
   l.forEach((b, i) => { b.style.setProperty('--i', l.length - 1 - i); modes.append(b); });
 }
-arrange();
+arrange(); S.four.querySelector('small').textContent = '一般模式';
 const open = (panel, ...a) => import('./lobby-panels.js?v=1224e').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
 const slide = k => function go() { if (shutAll(go) === false) return; pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
 S.rank.onclick = slide('rank'); const slideFree = slide('free'); S.free.onclick = () => { if (pick === 'free' && vsai) { vsai = false; drawRank(true); } else { vsai = false; slideFree(); } };   // 在選強度那一層：先回到練習的五條
+// 4 對 4：不用再選幾對幾，直接到隊伍畫面（邀請、揪團、開始配對都在那裡）
+S.four.onclick = function four() { if (shutAll(four) === false) return; pick = ''; focus = null; if (!canLead()) return toast('只有隊長可以換'); if (mode !== '4v4') { api.onMode('4v4'); if (!partyId) setMode('4v4'); } joined = true; drawRank(); };
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
 S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('大型盃賽還在載入，請稍後再試')));
 const sub = (k, t) => lockSub(S[k], t);
@@ -112,7 +117,7 @@ function lockSub(b, t) {   // 海報下面的小字；鎖住的換成鎖頭＋�
 }
 // 幾間房在等人（js/lobby.js renderRooms 發的）
 let rooms = [];
-addEventListener('vb-rooms', e => { rooms = e.detail.rooms; const n = rooms.filter(r => r.status !== 'playing' && r.count < r.max).length; sub('room', n ? `${n} 間在等人` : ''); });
+addEventListener('vb-rooms', e => { rooms = e.detail.rooms; if (de.classList.contains('l2-c4') !== has4()) { arrange(); if (!has4() && casual() && !partyId && !searching()) { joined = false; setMode('2v2'); } drawRank(); } const n = rooms.filter(r => r.status !== 'playing' && r.count < r.max).length; sub('room', n ? `${n} 間在等人` : ''); });
 // 最近一場比賽、要不要報名／報到（js/cup.js drawTab 發的）
 addEventListener('vb-cup-tab', e => {
   const { next, need, live } = e.detail; S.cup.querySelector('.l2-dot').hidden = !need || guest();
@@ -183,13 +188,16 @@ let joined = false, leaving = 0;
 const teaming = () => !leaving && (searching() || joined || members.length > 1);
 const settle = () => { if (leaving && !searching() && members.length < 2) { clearTimeout(leaving); leaving = 0; } };
 const mmN = mk('span', 'l2-mm-n'), mmT = mk('b', 'l2-mm-t'), seg = mk('div', 'l2-sg'), go2 = btn('l2-btn', '開始配對'), cancel = btn('l2-btn gy', '取消配對'), quit = btn('l2-btn red', '退出隊伍');
-const segs = ['2v2', '6v6'].map(k => { const b = btn('', NAME[k]); b.dataset.m = k; b.onclick = () => { if (k === mode) return; if (!canLead()) return toast('只有隊長可以換'); if (members.length > SIZE[k]) return toast(`隊伍有 ${members.length} 人，請選 6 對 6`); api.onMode(k); if (!partyId) setMode(k); }; seg.append(b); return b; });
+const segs = ['2v2', '4v4', '6v6'].map(k => { const b = btn('', NAME[k]); b.dataset.m = k; if (k === '4v4') b.append(mk('small', '', '一般模式')); b.onclick = () => { if (k === mode) return; if (!canLead()) return toast('只有隊長可以換'); if (members.length > SIZE[k]) return toast(`隊伍有 ${members.length} 人，請選 6 對 6`); api.onMode(k); if (!partyId) setMode(k); }; seg.append(b); return b; });
 go2.onclick = () => start(mode); cancel.onclick = () => api.onCancelMatch(mode);
 quit.onclick = () => {
   leaving = setTimeout(() => { leaving = 0; drawRank(); }, 4000);   // 先把面板拉回來，不等伺服器回；4 秒還沒離開就照實際的顯示
   if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); joined = false; pick = ''; focus = null; note(''); settle(); drawRank();
 };
-bar.append(mmN, mmT, seg, go2, cancel, quit);
+// 12-28 使用者「第一次玩一般模式4VS4時要有一個站位表」：內容在 js/four-guide.js（比賽管理做），第一次開始排自動打開，之後按這顆
+const guide = btn('l2-btn gy l2-gd', '站位表'), four = (first) => import('./four-guide.js').then(m => { if (!first || !m.seenFourGuide()) m.openFourGuide(); }).catch(() => { if (!first) toast('暫時無法開啟，請稍後再試'); });
+guide.onclick = () => four(false);
+bar.append(mmN, mmT, seg, go2, cancel, guide, quit);
 // 揪團：js/lobby.js 連上伺服器後把按鈕放進聊天框 → 搬到「開始配對」和「退出隊伍」中間（12-24 使用者）；不是隊長、滿了、配對中不顯示
 function drawLfg() {
   const b = $('lfg-post'); lfg1.hidden = !b || searching() || !canLead() || !focus || members.length >= SIZE[focus]; if (!b) return;
@@ -204,8 +212,9 @@ function drawBar() {
     if (t && root.querySelector('.l2-chat.big') && document.activeElement !== input) setBig(false);   // 從揪團那頁按「加入」：聊天收起來，才看得到隊友（正在打字就不收）
     if (t) { bodyReady = true; drawParty(); squad.classList.remove('in'); void squad.offsetWidth; squad.classList.add('in'); clearTimeout(drawBar.t); drawBar.t = setTimeout(() => squad.classList.remove('in'), 900); }
   }
+  guide.hidden = !casual() || !on;   // 沒在排時下面那排還有揪團和換模式，放不下：配對中才放站位表
   mmN.hidden = mmT.hidden = cancel.hidden = !on; seg.hidden = go2.hidden = on; go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';
-  for (const b of segs) b.setAttribute('aria-pressed', String(b.dataset.m === mode));
+  for (const b of segs) { b.setAttribute('aria-pressed', String(b.dataset.m === mode)); b.hidden = b.dataset.m === '4v4' && !has4() && !casual(); }
   drawLfg();
   if (on) { mmN.textContent = `${NAME[mode]} 配對中`; mmT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 }
@@ -218,7 +227,7 @@ for (const [b, t, id, r, g] of [[openEquip, '造型', 'equip-open', -6, 'equip']
   b.dataset.g = g;
   b.style.setProperty('--r', `${r}deg`); b.append(mk('span', 'art'), mk('b', '', t)); b.onclick = flip(b, { 'equip-open': '#equip-panel', 'team-open': '#team-hub' }[id] || '#rank-board', () => $(id || 'rank-open').click()); side.append(b);
 }
-$('rank-open').onclick = () => import('./leaderboard.js?v=1216l').then(m => m.openLeaderboard(mode)).catch(() => toast('排行榜載入失敗，請重新整理'));
+$('rank-open').onclick = () => import('./leaderboard.js?v=1216l').then(m => m.openLeaderboard(casual() ? '2v2' : mode)).catch(() => toast('排行榜載入失敗，請重新整理'));
 openTeam.firstChild.innerHTML = STICKERS.team; openRank.firstChild.innerHTML = STICKERS.rank;
 async function drawJersey() {   // 貼紙用自己現在穿的顏色和號碼
   let c = { body: '#F07A3A', trim: '#101723', ink: '#101723' }, n = 10;
@@ -299,6 +308,7 @@ const COLORS = ['#D8583A', '#1E9489', '#2D55D0', '#FFB81C', '#D8583A', '#1E9489'
 function stats(m, i, tier) {   // 段位＋分數、護盾＋讚
   const r = mk('span', 'l2-r2'), r3 = mk('span', 'l2-r3');
   if (m.online === false) { r.append(mk('span', 'off', '斷線中')); return [r]; }
+  if (casual()) { if (m.ai) r.append(mk('small', 'l2-pr', '電腦')); const n = i ? m.likes : myLikes ?? m.likes; if (!m.ai && n > 0) r.append(badge('like', n, 'like')); return r.childNodes.length ? [r] : []; }   // 一般模式沒有分數、段位、護盾
   if (tier) r.append(mk('small', 'l2-pr', tier));
   const ok = i ? m.rating != null && !!m.tier : placed(m);
   r.append(mk('strong', '', ok ? `${num(m.rating)} 分` : '定級賽'));
@@ -311,10 +321,10 @@ function drawParty() {
   if (!root.isConnected) return; closeMate();
   const cap = SIZE[mode], self = { id: 'self', isLeader: !members.length, ...rating, ...members[0], name: nick() };
   list = [self, ...members.slice(1, 6)]; for (let k = 0; k < aiCount && list.length < cap; k++) list.push(aiMate(k));
-  const n = Math.max(cap, list.length) > 2 ? 6 : 2, on = searching(); squad.dataset.n = n; squad.replaceChildren();
+  const need = Math.max(cap, list.length), n = need > 4 ? 6 : need > 2 ? 4 : 2, col = n === 6 ? 3 : 2, on = searching(); squad.dataset.n = n; squad.replaceChildren();
   for (let i = 0; i < n; i++) {
     const m = list[i], b = btn('l2-m'), o = mk('span', 'o'), nn = mk('span', 'n'), bd = mk('span', 'bd'); o.append(nn); nn.append(bd); b.append(o);
-    b.style.cssText = `--c:${n > 2 ? i % 3 : i};--r:${n > 2 && i > 2 ? 0 : 1};--t:${n > 2 && i > 2 ? 1 : 0};--i:${i};--cl:${COLORS[i]};--fg:${COLORS[i] === '#FFB81C' ? INK : CR}`;
+    b.style.cssText = `--c:${i % col};--r:${i >= col ? 0 : 1};--t:${i >= col ? 1 : 0};--i:${i};--cl:${COLORS[i]};--fg:${COLORS[i] === '#FFB81C' ? INK : CR}`;
     if (!m) {
       b.classList.add('e'); b.append(...(on ? [mk('b', 'fd', '尋找中')] : [mk('i', '', '＋'), mk('b', '', '邀請')])); b.disabled = on; b.classList.toggle('dim', !on && !canLead());
       b.onclick = () => { if (!canLead()) return toast('只有隊長可以邀請'); api.openInvite(); }; squad.append(b); continue;
@@ -332,8 +342,8 @@ function closeMate(keep) { if (!mate || (keep && keep === mate.b)) return; mate.
 function openMate(b, m, i) {
   closeMate(); if (m.ai) return;
   const el = mk('div', 'l2-mate'), n = mk('b', 'l2-name', m.name || '球友'); n.dataset.raw = '';
-  el.append(n); const tier = i ? m.tier : placed(m) && (m.tier || tierOf(m.rating)); if (tier) el.append(mk('span', 'l2-tier', tier)); el.append(...stats(m, i));
-  if (!i && placed(m)) { const k = TIERS.reduce((j, t, x) => (m.rating >= t.min ? x : j), 0), nx = TIERS[k + 1]; if (nx) el.append(mk('small', 'l2-next', `再 ${nx.min - m.rating} 分升「${nx.name}」`)); }
+  el.append(n); const tier = i ? m.tier : placed(m) && (m.tier || tierOf(m.rating)); if (tier && !casual()) el.append(mk('span', 'l2-tier', tier)); el.append(...stats(m, i));
+  if (!i && !casual() && placed(m)) { const k = TIERS.reduce((j, t, x) => (m.rating >= t.min ? x : j), 0), nx = TIERS[k + 1]; if (nx) el.append(mk('small', 'l2-next', `再 ${nx.min - m.rating} 分升「${nx.name}」`)); }
   const pf = btn('l2-btn gy', '個人檔案'); pf.onclick = () => { closeMate(); import('./public-profile.js').then(x => x.openPublicProfile(i ? m.name : nick())); }; el.append(pf);
   if (partyId && i && canLead()) { const k = btn('l2-btn red', '請出隊伍'); k.onclick = () => { closeMate(); api.kickMember(m.id); }; el.append(k); }
   squad.append(el); mate = { el, b, i };

@@ -157,7 +157,7 @@ function lfgButton(on){
  $('chat').querySelector('button.orange')?.before(b);
 }
 function lfgLine(c,play){
- const mode=c.lfg.mode==='6v6'?'6 對 6':'2 對 2',mine=c.name===nickname,fresh=Date.now()-(c.at||0)<LFG_MS;
+ const mode={'4v4':'4 對 4','6v6':'6 對 6'}[c.lfg.mode]||'2 對 2',mine=c.name===nickname,fresh=Date.now()-(c.at||0)<LFG_MS;
  const go=cls=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.textContent='加入';b.onclick=()=>{$('room-alert')?.remove();if(Date.now()-(c.at||0)>=LFG_MS)return notify('這個揪團已經過期了');window.VBLfg?.join(c.lfg.code);};return b;};
  const p=document.createElement('p');p.className='chat-line room-open lfg';p.dataset.at=c.at||Date.now();if(mine)p.dataset.mine='1';p.textContent=`[揪團] ${c.name} 找人打 ${mode}，還缺 ${c.lfg.need} 人`;if(!mine&&fresh)p.append(go());$('messages').append(p);
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
