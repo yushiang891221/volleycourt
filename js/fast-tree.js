@@ -24,6 +24,14 @@ function bareOf(T) {
   for (let i = 1; i < N.length; i++) if (!has[i] && has[P[i]]) out.push(N[i]);
   return out;
 }
+// 跟內建一樣的矩陣相乘；人物零件的最後一列固定是 0,0,0,1，那些乘法不用做（12-28：64 次乘法 → 36 次，結果逐位元一樣）
+function mulTo(w, p, m) {
+  const a = p[0], b = p[1], c = p[2], d = p[4], e = p[5], f = p[6], g = p[8], h = p[9], k = p[10]; let x = m[0], y = m[1], z = m[2];
+  w[0] = a * x + d * y + g * z; w[1] = b * x + e * y + h * z; w[2] = c * x + f * y + k * z; x = m[4]; y = m[5]; z = m[6];
+  w[4] = a * x + d * y + g * z; w[5] = b * x + e * y + h * z; w[6] = c * x + f * y + k * z; x = m[8]; y = m[9]; z = m[10];
+  w[8] = a * x + d * y + g * z; w[9] = b * x + e * y + h * z; w[10] = c * x + f * y + k * z; x = m[12]; y = m[13]; z = m[14];
+  w[12] = a * x + d * y + g * z + p[12]; w[13] = b * x + e * y + h * z + p[13]; w[14] = c * x + f * y + k * z + p[14]; w[3] = w[7] = w[11] = 0; w[15] = 1;
+}
 // 跟內建一樣的矩陣相乘，只算位置那一欄（旋轉、縮放沒變時）
 function moveOnly(w, p, m) {
   const x = m[12], y = m[13], z = m[14];
@@ -48,7 +56,7 @@ function run(T, lite) {   // lite＝只算主要的（M）；回傳 false＝有�
     else if (move) o.updateMatrix();
     let l = 0;
     if (go) {
-      if (go === 1) moveOnly(w, up.matrixWorld.elements, o.matrix.elements); else if (up) o.matrixWorld.multiplyMatrices(up.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix);
+      if (go === 1) moveOnly(w, up.matrixWorld.elements, o.matrix.elements); else if (up) mulTo(w, up.matrixWorld.elements, o.matrix.elements); else o.matrixWorld.copy(o.matrix);
       o.matrixWorldNeedsUpdate = false;
       if (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15]) { C[c + 10] = w[0]; C[c + 11] = w[1]; C[c + 12] = w[2]; C[c + 13] = w[4]; C[c + 14] = w[5]; C[c + 15] = w[6]; l = 2; }
       if (w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18]) { C[c + 16] = w[12]; C[c + 17] = w[13]; C[c + 18] = w[14]; if (!l) l = 1; }
