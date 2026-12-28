@@ -27,14 +27,27 @@ const ambMidi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 /* 12-15 開局卡頓紀錄：兩次休息之間一口氣算了多久（AMB_T＝上次休息完的時間） */
 let AMB_T = 0;
 const ambRest = (ms = 10) => { if (AMB_T) globalThis.vbPerfJob?.('聲音', performance.now() - AMB_T); AMB_T = 0; return new Promise((r) => setTimeout(() => { AMB_T = performance.now(); r(); }, ms)); }, AMB_IR = {};
+// 12-29 正式站開局停頓：聲音一口氣做 40 毫秒以上（安卓最多），每次少畫 2～3 張 → 以前每 3～4 個人聲才休息一次，不管花了多久；改成做超過 6 毫秒就先讓畫面畫（做出來的聲音一模一樣）
+const ambPace = () => performance.now() - AMB_T > (VM.on ? 6 : 14) ? ambRest() : null;   // 還沒開打（選位、載入）放寬一點，早點做好
+// 球館殘響：跟擊球聲的 sfxIR 同一個算法，分小段做
+async function ambIR(ac, rt) {
+  const sr = ac.sampleRate, len = Math.floor(sr * rt), b = ac.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch); let y = 0;
+    for (let i = 0; i < len; i++) { if (i % 4096 === 0) await ambPace(); const t = i / sr, a = 0.85 - 0.72 * Math.min(1, t / rt); y += a * ((fxRandom() * 2 - 1) - y); d[i] = y * Math.pow(10, (-3 * t) / rt) * (t < 0.012 ? t / 0.012 : 1); }
+    for (const [ms, g] of [[11, 0.5], [19, 0.35], [27, 0.3], [38, 0.22], [52, 0.18]]) { const k = Math.floor((ms + ch * 3) * sr / 1000); if (k < len) d[k] += g * (ch ? -1 : 1); }
+  }
+  return b;
+}
 async function ambIdle() { AMB_T = 0; await ambRest(VM.on ? 300 : 60); while (RP.on || (VM.on && VM.phase === 'rally')) await ambRest(250); }
 async function ambRender(def) {
   const { sec, tail = 0, ch = 2, sr = 24000, verb = 0, rt = 1.8, seed = 1, peak = 0.9, loop = '', lp = 0, noiseSec = 2 } = def;
   const L = Math.round(sr * sec), T = Math.round(sr * tail), oc = new OfflineAudioContext(ch, L + T, sr), R = ambRng(seed);
-  const nb = oc.createBuffer(1, Math.round(sr * noiseSec), sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R() * 2 - 1;
+  const nb = oc.createBuffer(1, Math.round(sr * noiseSec), sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) { if (i % 8192 === 0) await ambPace(); nd[i] = R() * 2 - 1; }
+  await ambPace();
   let dest = oc.destination; if (lp) { const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; f.connect(dest); dest = f; }
   const inp = oc.createGain(); inp.connect(dest);
-  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); cv.buffer = AMB_IR[rt + '|' + sr] || (AMB_IR[rt + '|' + sr] = sfxIR(oc, rt)); g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
+  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); const ir = AMB_IR[rt + '|' + sr] ||= await ambIR(oc, rt); await ambRest(); cv.buffer = ir; await ambRest(); /* 這一下瀏覽器自己要算一陣子、切不開 → 前後都讓畫面先畫 */ g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
   const X = ambKit(oc, inp, R, nb, ch);
   await ambRest(); await def.build(X, sec); await ambRest();
   AMB_T = 0; const buf = await oc.startRendering(); AMB_T = performance.now(); const out = AMB.ac.createBuffer(ch, L, sr);
@@ -43,9 +56,10 @@ async function ambRender(def) {
     const d = buf.getChannelData(c), o = out.getChannelData(c); o.set(d.subarray(0, L));
     if (loop === 'fold') for (let i = L; i < d.length; i++) o[i - L] += d[i];
     else if (loop === 'xfade') for (let i = 0; i < T && i < L; i++) { const k = i / T; o[i] = o[i] * Math.sqrt(k) + d[L + i] * Math.sqrt(1 - k); }
-    for (const x of o) pk = Math.max(pk, Math.abs(x));
+    await ambPace(); for (const x of o) pk = Math.max(pk, Math.abs(x));
+    await ambPace();
   }
-  const k = peak / (pk || 1); for (let c = 0; c < ch; c++) { const o = out.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] *= k; }
+  const k = peak / (pk || 1); for (let c = 0; c < ch; c++) { const o = out.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] *= k; await ambPace(); }
   globalThis.vbPerfJob?.('聲音', performance.now() - AMB_T); AMB_T = 0;
   return out;
 }
@@ -68,7 +82,7 @@ function ambKit(oc, inp, R, nb, ch) {
   // 一群人一起喊：vowel＝[F1, F2]、glide＝音高走向、spread＝大家開口的時間差
   X.crowd = async (o) => {
     for (let i = 0; i < o.n; i++) {
-      if (i && i % 4 === 0) await ambRest();
+      if (i) await ambPace();
       const at = (o.at || 0) + R() * o.spread, f0 = o.lo + R() * (o.hi - o.lo), dur = o.len * (0.7 + R() * 0.5);
       X.voice({ at, dur, f0, F: [o.vowel[0] * (0.88 + R() * 0.24), o.vowel[1] * (0.88 + R() * 0.24)], g: o.glide.map((x) => x * (0.97 + R() * 0.06)), amp: o.amp * (0.45 + R() * 0.55), pan: R() * 1.6 - 0.8, att: o.att, rel: o.rel });
       if (R() < 0.5) { const s = X.noise(at, at + dur + 0.1), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = 'bandpass'; f.frequency.value = 1500 + R() * 1500; f.Q.value = 1; X.env(g, at, o.amp * 0.12, 0.08, Math.max(0, dur - 0.5), 0.4); s.connect(f).connect(g); X.out(g, R() * 1.4 - 0.7); }   // 喊的氣音
@@ -80,7 +94,7 @@ function ambKit(oc, inp, R, nb, ch) {
   };
   X.applause = async (at, len, n, amp) => {
     for (let i = 0; i < n; i++) {
-      if (i && i % 3 === 0) await ambRest();
+      if (i) await ambPace();
       const rate = 3.2 + R() * 2.2, p = R() * 1.6 - 0.8, a0 = amp * (0.4 + R() * 0.6); let t = at + R() * 0.35;
       while (t < at + len) { const k = (t - at) / len, env = k < 0.12 ? k / 0.12 : 1 - Math.pow((k - 0.12) / 0.88, 1.4); X.clap(t, a0 * Math.max(0, env), p); t += (1 / rate) * (0.85 + R() * 0.3); }
     }
@@ -150,7 +164,7 @@ const AMB_DEF = {
     await X.crowd({ n: 20, at: 0.02, spread: 0.15, lo: 170, hi: 400, len: 0.75, vowel: [700, 1200], glide: [0.85, 1.2, 1.0], amp: 0.06, att: 0.05, rel: 0.35 });
   } },
   // 賽末點全場一起拍的一下
-  clapU: { sec: 0.35, tail: 0.6, ch: 2, verb: 0.6, rt: 1.6, peak: 0.6, seed: 31, build(X) { for (let i = 0; i < 26; i++) X.clap(0.01 + X.R() * 0.035, 0.3 * (0.5 + X.R() * 0.5), X.R() * 1.6 - 0.8); } },
+  clapU: { sec: 0.35, tail: 0.6, ch: 2, verb: 0.6, rt: 1.6, peak: 0.6, seed: 31, async build(X) { for (let i = 0; i < 26; i++) { await ambPace(); X.clap(0.01 + X.R() * 0.035, 0.3 * (0.5 + X.R() * 0.5), X.R() * 1.6 - 0.8); } } },
   // 賽末點／Deuce 提示：低沉的「咚」
   boom: { sec: 1.6, tail: 1.4, ch: 2, verb: 0.7, rt: 2.4, peak: 0.8, seed: 37, build(X) {
     const { oc } = X, o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(80, 0); o.frequency.exponentialRampToValueAtTime(36, 1.2); g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(1, 0.01); g.gain.setTargetAtTime(0, 0.05, 0.4); o.connect(g); X.out(g, 0); o.start(0); o.stop(1.6);
