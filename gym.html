@@ -5667,6 +5667,13 @@ function mapWaveTex() {
   return mapNormalFrom(h, N, 0.9);
 }
 // 天空：上深下淺的藍＋太陽光暈＋低空的雲（等距柱狀投影，跟 three.js 背景的對應方式一樣）
+// 天空照在人和球上的光：先把天空圖縮成 1024 寬再算。直接用 2048 的，算出來那張佔 24 MB 顯示記憶體（算的當下還要兩份），縮小後 6 MB，畫面最多差 2 階（滿分 255）
+function mapSkyEnv(sky) {
+  let t = sky; const im = sky.image;
+  if (im?.width > 1024) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, 1024, 512); t = new THREE.CanvasTexture(c); t.mapping = sky.mapping; t.colorSpace = sky.colorSpace; }
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture; pm.dispose(); if (t !== sky) t.dispose();
+  return env;
+}
 function mapSkyTex() {
   const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   // 照照片：頭頂深藍 → 中間鈷藍 → 海平線淡淡的白藍
@@ -6412,7 +6419,7 @@ function mapLight(on) {
     if (MAPX.kind === 'snow') { snowLight(); return; }
     if (MAPX.kind === 'paddy') { paddyLight(); return; }
     scene.background = new THREE.Color('#A9D4F0');   // 看得到的天空是算好的圖（mapFarSky，12-25）；這是圖還沒到的時候
-    if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer), sky = mapSkyTex(); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); sky.dispose(); }   // 照在人、球、海面上的光照舊用原本畫的天空算，算完就丟
+    if (!MAPX.env) { const sky = mapSkyTex(); MAPX.env = mapSkyEnv(sky); sky.dispose(); }   // 照在人、球、海面上的光照舊用原本畫的天空算，算完就丟
     scene.environment = MAPX.env;
     scene.fog = new THREE.Fog('#E6E1D8', 240, 750);   // 遠處一點暖暖的霧氣
     hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
@@ -6859,7 +6866,7 @@ function snowAurora() {
 function snowLight() {
   const sky = MAPX.sky || (MAPX.sky = snowSkyTex(MAP_LITE));
   scene.background = sky;
-  if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
+  if (!MAPX.env) MAPX.env = mapSkyEnv(sky);
   scene.environment = MAPX.env;
   scene.fog = new THREE.Fog('#22365A', 70, 420);
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */

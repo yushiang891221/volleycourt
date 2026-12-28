@@ -107,7 +107,7 @@ function snowAurora() {
 function snowLight() {
   const sky = MAPX.sky || (MAPX.sky = snowSkyTex(MAP_LITE));
   scene.background = sky;
-  if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
+  if (!MAPX.env) MAPX.env = mapSkyEnv(sky);
   scene.environment = MAPX.env;
   scene.fog = new THREE.Fog('#22365A', 70, 420);
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
