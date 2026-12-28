@@ -22,6 +22,7 @@ import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, 
 import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, settleRest, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat, faceMerge, faceMat } from './far-merge.js';
+import { EYE_ON, lidMorph, eyeMat, eyeTick } from './eye-life.js';
 import { FORM_ON, skinForm, formGlsl } from './skin-form.js';
 import { RAMP, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat, olShader, olSee, OL_CULL } from './look-shade.js';
 import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
@@ -70,7 +71,7 @@ function faceBits(r) {
   RC_FACE.set(r, { n: rcN, list }); return list;
 }
 export function realCull(cam, h = 0, lodOk = false, ball = null, zoom = 0) {   // zoom＞0＝精華（12-28）：最靠近鏡頭的和球旁邊的人用完整版，其他照比賽中的簡化；數字＝把距離換算成比賽中的視角，鏡頭拉近時小於 1
-  RC_HID.length = 0; if (!cam) return; RC_ARG[0] = cam; RC_ARG[1] = h; RC_ARG[2] = lodOk; RC_ARG[3] = ball; RC_ARG[4] = zoom;
+  RC_HID.length = 0; if (!cam) return; const EYE_C = EYE_ON() ? [] : null; RC_ARG[0] = cam; RC_ARG[1] = h; RC_ARG[2] = lodOk; RC_ARG[3] = ball; RC_ARG[4] = zoom;
   const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
   if (++rcN % 600 === 0) for (const [r, at] of RC_ALL) { let t = r; while (t.parent) t = t.parent; if (!t.isScene && (at < 0 || rcN - at > 3000)) RC_ALL.delete(r); }
@@ -83,9 +84,11 @@ export function realCull(cam, h = 0, lodOk = false, ball = null, zoom = 0) {   /
     if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); continue; }
     const d = Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz);
     for (const t of [r, r.parent]) if (t.treeBare) for (const o of t.treeBare()) if (o.visible) { o.visible = false; RC_HID.push(o); }   // 12-25 省計算：沒東西要畫的骨頭（一個人約 80 根）畫圖時不用走，畫完一起放回
+    if (EYE_C) { const R = LOD_R.get(r); if (R) EYE_C.push({ R, d }); }
     if (d > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
     if (LOD.mode && LOD.lib && lodOk) lodApply(r, zoom ? d * zoom : d, !!ball && Math.hypot(e[12] - ball.x, e[14] - ball.z) < 2.5, zoom > 0);
   }
+  if (EYE_C) eyeTick(EYE_C, ball);
   if (LOD.mode && lodOk) lodStep();
 }
 export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; for (let i = 0; i < MG.swap.length; i += 3) { MG.swap[i].geometry = MG.swap[i + 1]; MG.swap[i].material = MG.swap[i + 2]; } MG.swap.length = 0; }
@@ -1186,6 +1189,7 @@ function buildFace(Df, De, Db, key, P) {
     }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D: Db });
   }
+  if (EYE_ON()) { const R2 = {}; for (const sd of [1, -1]) R2[sd] = { pts: rimE[sd].pts.map((q) => warp(q.clone(), false)) }; lidMorph(out, R2, RIM_N); }
   FACE_GEO.set(key, out); return out;
 }
 const VMAT = (m) => { const t = toon({ map: m.map || null, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, depthWrite: !m.transparent, side: m.side, forceSinglePass: true }); /* forceSinglePass：半透明＋雙面的薄片（眉毛、睫毛）一次畫完；預設分正反面畫兩次，每格每片都要重查兩次著色程式 */ if (t.map) t.map.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -1242,6 +1246,7 @@ async function attachHead(R, L) {
   const skinW = new THREE.Color(L.skin), base = new THREE.Color('#F7E2CE');
   for (const { f, geo } of pieces) {
     const m = new THREE.Mesh(geo, VMAT(f.mat));
+    if (EYE_ON()) eyeMat(R, m.material, f.kind, geo);
     if (f.kind === 'brow' || f.kind === 'line') { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; }   // 貼著臉皮的薄片：遠遠看也不會跟臉皮閃爍
     m.renderOrder = 10 + ({ skin: 0, white: 1, iris: 2, brow: 3, line: 3, hl: 4 })[f.kind]; m.frustumCulled = false; m.userData.kind = f.kind;
     if (f.kind === 'skin') { m.material.color.setRGB(skinW.r / base.r, skinW.g / base.g, skinW.b / base.b); if (FACE_OUTLINE) { gf.add(m); makeOutline(m, FACE_OUTLINE); continue; } }   /* 臉的外框線：下巴形狀看得出來 */
