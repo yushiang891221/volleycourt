@@ -41,13 +41,12 @@ const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescrip
   <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
 </div>`;
 // 12-26 使用者「關於遊戲把首頁拿掉 把LINE跟THREADS也都放在上面那一排」：Threads、LINE 移到大廳上面（js/lobby-new.js），追蹤送的噴漆在系統郵件領（js/follow-gift.js）
-import { CHANGELOG } from './changelog.js?v=1216a';
 import { uiIcon } from './ui-icons.js';
 const logHtml = (list) => `<ol class="ag-log">${list.map((e) => `<li><b>${esc(e.d)}</b><ul>${e.t.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>`;
 const PAGES = [
   { id: 'story', icon: 'bulb', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
   { id: 'promo', icon: 'film', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
-  { id: 'log', icon: 'note', title: '更新紀錄', kicker: 'PLAY ONE · 更新紀錄', body: [], log: CHANGELOG },   // 12-16 使用者：關於遊戲新增更新紀錄（內容在 js/changelog.js）
+  { id: 'log', icon: 'note', title: '更新紀錄', kicker: 'PLAY ONE · 更新紀錄', body: [], log: true },   // 12-16 使用者：關於遊戲新增更新紀錄。12-28 內容在 assets/data/changelog.json，打開關於遊戲才在背景抓
   { id: 'support', icon: 'heart', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
@@ -65,7 +64,7 @@ function ensureDialog() {
   dialog.setAttribute('aria-labelledby', 'about-game-title');
   dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">${uiIcon('ball')}</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
     <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${uiIcon(p.icon)}</span><b>${esc(p.title)}</b>${p.id === 'story' && !storySeen() ? '<i class="ag-new" aria-label="還沒看過"></i>' : ''}</button>`).join('')}</nav>
-    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.log || []).length ? logHtml(p.log) : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || (p.log || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
+    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${p.log ? '<p class="ag-soon" data-log>讀取中…</p>' : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || p.log ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => storyMusic(false));   // 按 ×、點外面、按 Esc 都會走這裡
@@ -127,9 +126,22 @@ function storyMusic(on) {
   }
 }
 
+// 更新紀錄每次上版都變長，不跟著程式一起載：打開關於遊戲時抓一次，抓不到就留一句話，再點那一頁會重試
+let logBusy = false;
+async function loadLog(d) {
+  const box = d.querySelector('[data-log]'); if (!box || logBusy) return;
+  logBusy = true; box.textContent = '讀取中…';
+  try {
+    const r = await fetch('assets/data/changelog.json', { cache: 'no-cache' }); if (!r.ok) throw Error(String(r.status));
+    box.outerHTML = logHtml((await r.json()).list);
+  } catch { box.textContent = '暫時無法開啟，請稍後再試'; }
+  logBusy = false;
+}
+
 function select(id) {
   const d = ensureDialog();
   storyMusic(id === 'story' && d.open);
+  if (id === 'log') loadLog(d);
   if (id === 'story' && d.open) { try { localStorage.setItem('po.seen.story', '1'); } catch { /* ignore */ } d.querySelector('.ag-new')?.remove(); const dot = document.getElementById('about-dot'); if (dot) dot.hidden = true; }
   d.querySelectorAll('.ag-row').forEach((row) => { if (row.dataset.page === id) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); });
   d.querySelectorAll('[data-page-detail]').forEach((detail) => { detail.hidden = detail.dataset.pageDetail !== id; });
@@ -140,5 +152,6 @@ export function openAboutGame() {
   // 電腦版大廳 body 有 zoom：把倍率給 CSS 換算視窗大小（手機 mobile-gate 會自己抵銷，不用）
   d.style.setProperty('--agz', document.documentElement.classList.contains('m-touch') ? 1 : (parseFloat(getComputedStyle(document.body).zoom) || 1));
   if (!d.open) d.showModal();
+  loadLog(d);
   select(PAGES[0].id);   // 先打開再選頁：創作想法的音樂要看視窗有沒有開
 }

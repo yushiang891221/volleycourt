@@ -101,7 +101,7 @@ html #about-game .ag-track { background: #F6F1E8; }
 html #about-game .ag-row { position: relative; }
 html #about-game .ag-row .ag-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
 
-/* 更新紀錄（js/changelog.js）：一天一塊，日期黃色斜底、底下白話條列 */
+/* 更新紀錄（assets/data/changelog.json）：一天一塊，日期黃色斜底、底下白話條列 */
 html #about-game .ag-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 html #about-game .ag-log > li > b { display: inline-block; padding: 2px 12px; color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); font: 400 18px/1.3 Anton, 'Noto Sans TC', sans-serif; letter-spacing: .04em; transform: skewX(-8deg); }
 html #about-game .ag-log ul { margin: 8px 0 0; padding-left: 18px; color: var(--pl-text, #FFF4DF); line-height: 1.65; font-size: 14px; }
