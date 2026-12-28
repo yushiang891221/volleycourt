@@ -64,7 +64,7 @@
 體育館 | Arena | アリーナ
 一局 15 分 | One set to 15 | 15点1セット
 一般模式 | Standard | 通常モード
-定級賽 {n}/10 | Placement {0}/10 | 認定戦 {0}/10
+定級賽 {n}/5 | Placement {0}/5 | 認定戦 {0}/5
 調整外觀（捏臉） | Edit look | 見た目を変える
 放到哪一格 | goes in which slot? | をどこに入れる？
 拿掉 | Remove | 外す

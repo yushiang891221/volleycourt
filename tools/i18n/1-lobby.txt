@@ -274,7 +274,7 @@ LINE 社群 | LINE group | LINEコミュニティ
 排行榜載入失敗，請重新整理 | Could not load the leaderboard. Please refresh | ランキングを読み込めませんでした。更新してください
 未定段位 | Unranked | ランク未定
 {} 分 · {} | {0} pts · {1*} | {0} pt · {1*}
-開啟天梯模式 {n}/10 | Placement {0}/10 | 認定戦 {0}/10
+開啟天梯模式 {n}/5 | Placement {0}/5 | 認定戦 {0}/5
 開啟天梯模式 | Placement | 認定戦
 等隊長開始 | Waiting for leader | リーダー待ち
 電腦 | AI | AI
@@ -286,7 +286,7 @@ LINE 社群 | LINE group | LINEコミュニティ
 球 | Ball | ボール
 邀請隊友到位置 {n} | Invite a teammate to spot {0} | {0}番の枠に招待
 天梯 | Rank | ランク
-{n} / 10 場 | {0} / 10 played | {0} / 10試合
+{n} / 5 場 | {0} / 5 played | {0} / 5試合
 再打 {n} 場就有段位 | {0} more to get a rank | あと{0}試合でランク決定
 {n} 分 | {0} pts | {0} pt
 再 {n} 分升「{}」 | {0} pts to "{1*}" | あと{0} ptで「{1*}」

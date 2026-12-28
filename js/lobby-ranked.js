@@ -10,7 +10,7 @@ import { emoIcon } from './emote-icons.js';
 import { uiIconEl } from './ui-icons.js';
 import { devIcon, devKind } from './device-icon.js';   // 12-18 組隊名牌旁的裝置圖示
 import { installParty } from './lobby-party.js';
-import { tierOf, TIERS } from './ranks.js';
+import { tierOf, TIERS, PLACEMENT_GAMES } from './ranks.js';
 import { mountLobbyGym } from './lobby-gym.js';
 import './login-week.js';   // 12-06 右上角七天任務
 import './lobby-news.js?v=1227';   // 12-07 大廳公告分則（像信箱）
@@ -85,7 +85,7 @@ function setMode(value) {
   renderParty();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (canLead() && match.state !== 'searching') api.onMode(b.dataset.mode); });
-function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 500} 分 · ${m.tier || '未定段位'}` : `開啟天梯模式 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
+function rankText(m) { return Number(m.placed) >= PLACEMENT_GAMES || (m.placed === true) ? `${m.rating ?? 500} 分 · ${m.tier || '未定段位'}` : `開啟天梯模式 ${Math.max(0, Math.min(PLACEMENT_GAMES - 1, Number(m.placed) || 0))}/${PLACEMENT_GAMES}`; }
 // 12-22 使用者「這個看板現在很醜」：名牌不用 emoji（♛ 🤖 🛡 👍）→ 線條圖示；離開／請出隊伍改成名牌下面的小按鈕
 const PL_ICON = {
   crown: '<path d="M3 17h18l1-10-5.5 4L12 4 7.5 11 2 7z" fill="currentColor"/>',
@@ -122,8 +122,8 @@ function renderParty() {
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
       const name = document.createElement('b'); name.textContent = `${m.ai ? '電腦 · ' : ''}${m.name || '球友'}`; if (m.isLeader) { name.prepend(plIcon('crown', 'pl-crown')); name.title = '隊長'; }
-      const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : '開啟天梯模式 0/10';
-      if (i === 0 && m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) rank.append(plStat('shield', '×' + m.shields));   // 保段盾牌
+      const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : `開啟天梯模式 0/${PLACEMENT_GAMES}`;
+      if (i === 0 && m.rating !== null && (Number(m.placed) >= PLACEMENT_GAMES || m.placed === true) && m.shields > 0) rank.append(plStat('shield', '×' + m.shields));   // 保段盾牌
       { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.append(plStat('like', lk)); }   // 12-16 讚數（人氣），0 個不顯示
       if (!m.ai) { const ic = devIcon(i === 0 ? devKind() : m.dv); if (ic) name.append(ic); }   /* 12-18 使用者：名牌旁邊顯示用什麼裝置（電腦隊友不顯示；隊友的要台北新伺服器才有） */
       const kick = partyId && !m.ai && (i === 0 || canLead()) ? document.createElement('button') : null;
@@ -133,12 +133,12 @@ function renderParty() {
       if (slim()) { label.append(name, rank); if (kick) label.append(kick); }
       else {
         // 12-22 使用者「名字下面還是要加牌位」：名字下面一行只寫段位（分數、盾牌、讚還是分開放）；斷線中就寫斷線中
-        const tier = document.createElement('small'); tier.className = 'pl-tier'; tier.textContent = m.online === false ? '斷線中' : (i === 0 ? (Number(m.placed) >= 10 || m.placed === true) && m.tier : m.tier) || '開啟天梯模式';
+        const tier = document.createElement('small'); tier.className = 'pl-tier'; tier.textContent = m.online === false ? '斷線中' : (i === 0 ? (Number(m.placed) >= PLACEMENT_GAMES || m.placed === true) && m.tier : m.tier) || '開啟天梯模式';
         label.append(name, tier);
         if (i === 0) {
           renderMine({ ...m, likes: myLikes ?? m.likes }, kick);
           // 12-22 使用者「護盾可以放在人的頭上 名牌上面」
-          if (m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) { const sh = document.createElement('div'); sh.className = 'pl-shields'; sh.title = '保段盾牌：會掉段時擋一次'; for (let k = 0; k < m.shields; k++) sh.append(plIcon('shield')); el.append(sh); }
+          if (m.rating !== null && (Number(m.placed) >= PLACEMENT_GAMES || m.placed === true) && m.shields > 0) { const sh = document.createElement('div'); sh.className = 'pl-shields'; sh.title = '保段盾牌：會掉段時擋一次'; for (let k = 0; k < m.shields; k++) sh.append(plIcon('shield')); el.append(sh); }
         }
         else { const pop = document.createElement('div'); pop.className = 'pl-pop'; const card = document.createElement('div'); card.append(rank); if (kick) card.append(kick); pop.append(card); el.append(pop); label.classList.add('has-pop'); label.onclick = () => el.classList.toggle('pop-open'); }   /* 手機沒有滑鼠：點名牌打開小卡片 */
       }
@@ -171,11 +171,11 @@ function renderMine(m, kick) {
   leave.replaceChildren(...(kick ? [kick] : []));
   box.hidden = !m; if (!m) return box.replaceChildren();
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const placed = m.rating !== null && (Number(m.placed) >= 10 || m.placed === true), r = Number(m.rating) || 0;
+  const placed = m.rating !== null && (Number(m.placed) >= PLACEMENT_GAMES || m.placed === true), r = Number(m.rating) || 0;
   let tier, pct, now, goal, hint;
   if (!placed) {
-    const g = m.rating === null ? 0 : Math.max(0, Math.min(9, Number(m.placed) || 0));
-    tier = '天梯'; pct = g / 10; now = `${g} / 10 場`; goal = ''; hint = `再打 ${10 - g} 場就有段位`;
+    const g = m.rating === null ? 0 : Math.max(0, Math.min(PLACEMENT_GAMES - 1, Number(m.placed) || 0));
+    tier = '天梯'; pct = g / PLACEMENT_GAMES; now = `${g} / ${PLACEMENT_GAMES} 場`; goal = ''; hint = `再打 ${PLACEMENT_GAMES - g} 場就有段位`;
   } else {
     const k = TIERS.reduce((j, t, x) => (r >= t.min ? x : j), 0), cur = TIERS[k], next = TIERS[k + 1];
     tier = cur.name; now = `${r} 分`;
@@ -309,7 +309,7 @@ const BOT_NAMES = ['椅子', '小柚子', '排球菜鳥', '羅解', '晴天', '�
 // 2026-12-09 使用者：排隊看到的電腦隊友進場卻不是他 → 改成跟伺服器要（mm-mates，伺服器記住、配到時同一隊先用他們）；外觀照 AI 帳號，跟進場後一樣（gym vmMkAi）
 function aiMate(k) {
   const r = aiReal && aiReal.seed === aiSeed ? aiReal.list[k] : null;
-  if (r) return { id: `ai-${aiSeed}-${k}`, ai: true, name: r.name, look: aiLook(r.bid), rating: r.rating, tier: Number(r.placed) >= 10 ? tierOf(r.rating) : null, placed: r.placed };
+  if (r) return { id: `ai-${aiSeed}-${k}`, ai: true, name: r.name, look: aiLook(r.bid), rating: r.rating, tier: Number(r.placed) >= PLACEMENT_GAMES ? tierOf(r.rating) : null, placed: r.placed };
   const id = `ai-${aiSeed}-${k}`, jitter = ((aiSeed * 9301 + k * 49297) % 233280) / 233280;
   const value = Math.max(0, Math.round((Number(rating?.rating) || 500) + (jitter - 0.5) * 600));
   return { id, ai: true, name: BOT_NAMES[(aiSeed + k * 7) % BOT_NAMES.length], look: aiLook(id), rating: value, tier: tierOf(value), placed: 10 };

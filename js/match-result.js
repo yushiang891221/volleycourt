@@ -165,7 +165,7 @@ function renderRanked() {
   }
   if (!r.saved) { el.textContent = '這場積分沒有記錄（伺服器暫時無法寫入）'; return; }
   const sign = r.delta > 0 ? '+' : r.delta < 0 ? '−' : '±';
-  el.innerHTML = `<b>積分賽</b> <span class="${r.delta >= 0 ? 'up' : 'down'}">${sign}${Math.abs(r.delta)}</span> → <strong>${r.after}</strong> 分　${r.tier ? esc(r.tier) : `開啟天梯模式 ${Math.min(10, r.placed)}/10`}`
+  el.innerHTML = `<b>積分賽</b> <span class="${r.delta >= 0 ? 'up' : 'down'}">${sign}${Math.abs(r.delta)}</span> → <strong>${r.after}</strong> 分　${r.tier ? esc(r.tier) : `開啟天梯模式 ${Math.min(5, r.placed)}/5`}`
     + whyHtml(r)
     + (r.shieldUsed ? `<div class="mr-shield">保段盾牌擋下掉段（剩 ${r.shields} 個）</div>` : r.shieldGot ? `<div class="mr-shield">升段！拿到 ${r.shields} 個保段盾牌</div>` : '');
 }
