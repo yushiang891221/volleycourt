@@ -42,7 +42,7 @@ const LIST = [
   'verify-vs-ai',   // 12-26 練習的「跟電腦打」：大廳選強度、進場直接開打、再打一場、不算戰績、不連線
   'verify-guest-lock',   // 12-24 訪客模式：哪些網址進得去、哪些功能鎖住
   // 體驗場邊打邊教（12-23）：教完五個動作一支，再進來照樣教／跳過／名牌一支。兩支放相鄰，GitHub 分台時會在不同台同時跑
-  'verify-guest-teach', 'verify-guest-again', 'verify-one-rally',
+  'verify-guest-teach', 'verify-guest-again', 'verify-one-rally', 'verify-teach-early-input',
   // 12-23 手機瀏覽器不用先加到主畫面就能體驗；測試站「用訪客身分測試」；正式站網域帶同樣參數不放行
   'verify-guest-phone',
   // 第一人稱看不穿身體（verify-fp-clip）：12-17 因為太慢移到本機跑；12-24 不量的格不畫 → 一種穿搭約 1 分鐘，拆三支搬回來（使用者「畫面在排隊的 等太久了」）。同一個提交每次量到的數字都一樣，紅了就是真的變了
