@@ -11,6 +11,9 @@ const root = path.resolve(__dirname, '..'), U = (f) => pathToFileURL(f).href;
     {   // 角度有人讀才換算：讀、寫、複製都要跟內建一樣
       const a = new T.Bone(), b = lazyRotation(new T.Bone()), q = new T.Quaternion(), near = (n) => { for (const k of ['x', 'y', 'z']) assert(Math.abs(a.rotation[k] - b.rotation[k]) < 1e-9, n); assert(a.quaternion.angleTo(b.quaternion) < 1e-6, n); };
       for (let i = 0; i < 50; i++) { q.setFromEuler(new T.Euler(Math.sin(i), Math.cos(i * 2), Math.sin(i * 3))); for (const o of [a, b]) o.quaternion.copy(q); near('轉動後讀角度'); for (const o of [a, b]) o.rotation.x += 0.2; near('直接改一個角度'); for (const o of [a, b]) o.rotation.set(1.5 * Math.sin(i * 5), 0.2, -0.3); near('整組改角度'); for (const o of [a, b]) { o.rotateY(0.3); o.lookAt(1, 2, i); } near('內建的轉法'); }
+      // 12-28 骨頭要維持瀏覽器的「快的格式」：以前 rotation 改成讀的時候才算的欄位，整根骨頭變慢，每次讀位置、方向都慢
+      require('node:v8').setFlagsFromString('--allow-natives-syntax'); const fast = new Function('o', 'return %HasFastProperties(o)'); assert(fast(new T.Bone()) && fast(b), '骨頭被改成慢的格式'); console.log('PASS 骨頭維持快的格式');
+      b.quaternion.set(0, 0.6, 0, 0.8); const e = new T.Euler().copy(b.rotation), w = new T.Euler().setFromQuaternion(b.quaternion); assert(e.equals(w) && b.rotation.equals(w) && b.rotation.toArray()[1] === w.y, '複製、比較角度也要是最新的');
       const c = b.clone(); assert(c.quaternion.angleTo(b.quaternion) < 1e-6 && Math.abs(c.rotation.y - b.rotation.y) < 1e-9, '複製');
     }
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ri = (n) => Math.floor(rnd() * n);
