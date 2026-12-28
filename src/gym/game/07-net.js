@@ -1222,10 +1222,11 @@ function realSync() {
 function refreshPeerAppearance(p2) {
   if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
   (NET.looks ||= new Map()).set(p2.id, { ch: p2.ch, tj: p2.tj || null, c: p2.c });   // 12-11：記下他最後的外觀，斷線後電腦代打用他的角色（vmSubAi）
-  const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
+  const kt = peerKitTeam(p2.id), kit = teamKit(kt);   /* 12-29 分好隊就先換，不等開打（07-z-peer-kit.js） */
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
+  if (tj && p2.avTj === tjKey && p2.avCode === p2.ch) p2.av.gameKit = kit;   /* 12-29 穿自己的球衣：哪一隊都長一樣，不用整個人重做 */
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;
-  const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj, true); p2.avTj = tjKey;
+  const old = p2.av, av = makeAvatar(p2.c, p2.ch, kt, tj, true); p2.avTj = tjKey;
   av.g.position.copy(old.g.position); av.g.rotation.copy(old.g.rotation);
   av.body.position.copy(old.body.position); av.phase = old.phase;
   av.g.add(p2.tag);
