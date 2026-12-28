@@ -3,7 +3,7 @@
 //   1. 每一則：大圖＋一句重點＋最多 5 張卡（小標一行、內文最多兩行），其他收在「看更多」；電腦兩欄、手機和平板一欄，字不出框
 //   2. 按鈕真的去得到：4 對 4、設定；台北還沒支援 4 對 4、在隊伍畫面時不出現
 //   3. 看過的那則紅點才消失，以前看過的不會又變成沒看過
-//   用法：node tests/verify-lobby-news.cjs   （SHOT=資料夾 順便拍照；PART=pc／phone 只跑一半）
+//   用法：node tests/verify-lobby-news.cjs   （SHOT=資料夾 順便拍照；PART 只跑一段，每段約一分鐘：pc 電腦、pc2 英日文和矮電腦、phone 手機、phone2 小手機英日文、tab 平板、go 紅點和按鈕）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
@@ -69,7 +69,7 @@ const session = (id) => JSON.stringify({ access_token: jwt(id), token_type: 'bea
 
 const log = (m) => console.log('  過 ' + m), PART = process.env.PART || '';
 const ME = '00000000-0000-4000-8000-000000000001';
-const SIZES = [['電腦', 1280, 720], ['矮電腦', 1366, 640], ['手機', 844, 390], ['小手機', 667, 375], ['平板', 1180, 820, true]].filter(([, w, , t]) => !PART || (PART === 'phone') === (w < 1000 || !!t));
+const SIZES = [['pc', '電腦', 1280, 720, 'zh'], ['pc2', '電腦', 1280, 720, 'en'], ['pc2', '電腦', 1280, 720, 'ja'], ['pc2', '矮電腦', 1366, 640, 'zh'], ['phone', '手機', 844, 390, 'zh'], ['phone', '小手機', 667, 375, 'zh'], ['phone2', '小手機', 667, 375, 'en'], ['phone2', '小手機', 667, 375, 'ja'], ['tab', '平板', 1180, 820, 'zh', true]].filter(([p]) => !PART || p === PART);
 let base = '';
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}/`;
@@ -91,7 +91,7 @@ let base = '';
     const c4 = (on) => b.ev(`(() => { VBPartyBridge.c4 = ${on}; dispatchEvent(new CustomEvent('vb-rooms', { detail: { rooms: [], connected: true } })); })()`);
     const click = (sel) => b.ev(`document.querySelector(${JSON.stringify(sel)}).click()`), up = (sel) => b.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.checkVisibility(); })()`);
     const openNews = async () => { await click('#news-open'); await b.until('公告打開', `document.getElementById('lobby-news').open && !!document.querySelector('#lobby-news-css')?.sheet`); await sl(350); };
-    for (const [name, w, h, tab] of SIZES) for (const lang of ['電腦', '小手機'].includes(name) ? ['zh', 'en', 'ja'] : ['zh']) {
+    for (const [, name, w, h, lang, tab] of SIZES) {
       await size(w, h, tab); await enter(lang); await c4(true); await sl(300); const at = `${name}_${lang}`;
       if (name === '電腦' && lang === 'zh') await b.ev(`localStorage.setItem('vb.news.read', JSON.stringify(['手機操作換新 12/27 更新', '計分板換新、三摳！12/18 更新']))`);
       await openNews(); await b.shot(at + '_1');
@@ -101,14 +101,17 @@ let base = '';
       for (let i = 0; i < n; i++) bad.push(...await b.ev(`(() => { const R = document.querySelectorAll('#lobby-news .news-row')[${i}]; R.click(); const V = document.querySelector('.news-view'), P = [...document.querySelectorAll('.news-page')].find((e) => !e.hidden), v = V.getBoundingClientRect(), bad = [], C = [...P.querySelectorAll('.nw-card')], say = (t) => bad.push(R.innerText.split('\\n')[0] + '：' + t), H = P.querySelector('.nw-hero').getBoundingClientRect();
         if (!C.length || C.length > 5) say(C.length + ' 張卡'); if (V.scrollWidth > V.clientWidth + 1) say('左右會捲'); if (P.querySelector('details')?.open) say('看更多一開始就打開');
         const k = getComputedStyle(P.querySelector('.nw-cards')).gridTemplateColumns.split(' ').length; if (k !== ${cols}) say(k + ' 欄'); if (k === 2 && C.length > 1) { const last = C.at(-1).getBoundingClientRect(); if (last.right < v.right - 40) say('右下空一格'); }
-        for (const c of C) { const r = c.getBoundingClientRect(), t = c.querySelector('b'), s = c.querySelector('span'), ln = (e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); if (ln(t) > 1) say('小標換行 ' + t.textContent); if (ln(s) > 2) say('內文超過兩行 ' + s.textContent); if (s.getBoundingClientRect().right > r.right + 1) say('字出框 ' + s.textContent); }
+        for (const c of C) { const r = c.getBoundingClientRect(), t = c.querySelector('b'), s = c.querySelector('span'), ln = (e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); if (t && ln(t) > 1) say('小標換行 ' + t.textContent); if (ln(s) > (t ? 2 : 3)) say('內文超過兩行 ' + s.textContent); if (s.getBoundingClientRect().right > r.right + 1) say('字出框 ' + s.textContent); }
         for (const e of P.querySelectorAll('.nw-h, .nw-lead, .nw-go')) if (e.checkVisibility()) { const r = e.getBoundingClientRect(); if (r.right > H.right || r.top < H.top || r.bottom > H.bottom) say('大圖裡的字出框 ' + e.textContent); if (e.className === 'nw-h' && r.height > parseFloat(getComputedStyle(e).lineHeight) * 1.5) say('標題換行'); }
         const t = R.querySelector('.news-tt').getBoundingClientRect(), r = R.getBoundingClientRect(); if (t.top < r.top || t.bottom > r.bottom || t.right > r.right) say('左邊標題出框'); return bad; })()`));
       room(bad, at + ' 每一則');
+      assert.equal(await b.ev(`(() => { const P = [...document.querySelectorAll('.news-page')].at(-1); return P.querySelector('.nw-lead').textContent + [...P.querySelectorAll('.nw-card')].map((e) => e.textContent).join(''); })()`), '感謝大家進來遊玩這個遊戲!有任何建議或是發現的蟲子都非常期望大家能給予回饋目前遊玩伺服器是屬於測試性質的還未上架到功能健全的伺服器，期望大家給予更多支持以向前邁進！', '作者的話是原文，一個字都不能改');
       if (lang !== 'zh') assert.match(await b.ev(`document.querySelector('.news-row .news-tt').firstChild.data + document.querySelector('.nw-h').textContent`), /^4 對 4 開打4 對 4 開打$/, at + ' 標題不要翻一半'); if (w < 1000) room(await b.ev(`(() => { document.querySelectorAll('#lobby-news .news-row')[0].click(); const v = document.querySelector('.news-view').getBoundingClientRect(), c = document.querySelectorAll('.nw-card')[1].getBoundingClientRect(); return c.bottom <= v.bottom + 1 ? [] : ['第二張卡要捲才看得到']; })()`), at); if (lang === 'zh') { await b.ev(`document.querySelectorAll('#lobby-news .news-row')[2].click(); [...document.querySelectorAll('.news-page')].find((e) => !e.hidden).querySelector('summary').click()`); await sl(200); await b.shot(at + '_2看更多'); await b.ev(`document.querySelector('.news-view').scrollTop = 9999`); assert(await up('.news-page:not([hidden]) .nw-more li:last-child'), at + ' 看更多打得開'); }
-      await b.ev(`document.querySelectorAll('#lobby-news .news-row')[9].click()`); await sl(150); await b.shot(at + '_3沒圖');
+      await b.ev(`document.querySelectorAll('#lobby-news .news-row')[9].click()`); await sl(150); await b.shot(at + '_3沒圖'); await b.ev(`document.querySelectorAll('#lobby-news .news-row')[10].click()`); await sl(150); await b.shot(at + '_4作者');
       assert.deepEqual(b.errs.filter((e) => /lobby-news|news/.test(e)), []); log(at);
     }
+    if (PART && PART !== 'go') return;
+    await size(1280, 720);
     // 紅點：一打開只有第一則算看過，以前看過的照樣是看過
     await enter('zh'); await b.ev(`localStorage.setItem('vb.news.read', JSON.stringify(['手機操作換新 12/27 更新']))`); await b.send('Page.reload'); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open`); await sl(400); await click('#start'); await b.until('進大廳', `window.VBIntro?.entered === true`); await sl(600); await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
     if (!await b.ev(`document.getElementById('lobby-news').open`)) await openNews();

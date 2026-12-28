@@ -28,8 +28,8 @@ function page(box, sec) {
   const cards = mk('div', 'nw-cards'); for (const e of [tx, cards]) e.dataset.raw = '';   // 公告內文沒翻：整段留中文，不要只換掉其中幾個字（按鈕、看更多照翻）
   if (go) { const b = mk('button', 'nw-go', gt); b.type = 'button'; b.dataset.to = go; b.onclick = () => { box.close(); setTimeout(() => { if (!document.querySelector('dialog[open]')) target(go)?.click(); }, 60); }; hero.append(b); }   // 關掉後會先問暱稱的話就不跳
   for (const p of sec.querySelectorAll('p')) {
-    const c = mk('div', 'nw-card'), i = mk('i'), t = p.querySelector('b'), d = mk('div'), body = mk('span'); t.remove(); i.setAttribute('aria-hidden', 'true');
-    i.innerHTML = `<svg viewBox="0 0 24 24">${ICON[p.dataset.i] || ICON.ball}</svg>`; body.append(...p.childNodes); d.append(t, body); c.append(i, d); cards.append(c);
+    const c = mk('div', 'nw-card'), i = mk('i'), t = p.querySelector('b'), d = mk('div'), body = mk('span'); if (t) { t.remove(); d.append(t); } else c.classList.add('say'); i.setAttribute('aria-hidden', 'true');
+    i.innerHTML = `<svg viewBox="0 0 24 24">${ICON[p.dataset.i] || ICON.ball}</svg>`; body.append(...p.childNodes); d.append(body); c.append(i, d); cards.append(c);
   }
   art.append(hero, cards);
   const ul = sec.querySelector('ul'); if (ul) { ul.dataset.raw = ''; const m = mk('details', 'nw-more'); m.append(mk('summary', '', '看更多'), ul); art.append(m); }

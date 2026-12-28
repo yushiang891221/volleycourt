@@ -34,10 +34,12 @@
 .nw-more { margin-top: 10px; background: rgba(255,244,223,.06); } .nw-more summary { list-style: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; font-size: 16px; font-weight: 700; cursor: pointer; } .nw-more summary::-webkit-details-marker { display: none; }
 .nw-more summary::after { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg); } .nw-more[open] summary::after { transform: translateY(2px) rotate(225deg); } .nw-more summary:hover { color: #FFB81C; }
 .nw-more ul { margin: 0; padding: 2px 20px 14px 38px; font-size: 15.5px; line-height: 1.75; color: #D5DCEA; }
+.nw-card.say { grid-column: 1 / -1; } #lobby-news .nw-card.say span { margin: 0; font-size: 1.05em; color: #FFF4DF; }   /* 沒有小標的：作者的話 */
 @container (min-width: 560px) { .nw-cards { grid-template-columns: 1fr 1fr; } .nw-card:first-child:nth-last-child(odd) { grid-column: 1 / -1; } }   /* 單數時第一張放滿一排，右下才不會空一塊 */
 .m-touch .nw-hero { min-height: 124px; padding: 10px 16px; gap: 9px; } .m-touch .nw-htx { max-width: 68%; } .m-touch .nw-htx small { font-size: 12.5px; margin-bottom: 4px; } .m-touch .nw-h { font-size: 21px; } .m-touch .nw-lead { font-size: 14.5px; margin-top: 4px; line-height: 1.35; } .m-touch #lobby-news .nw-go, #lobby-news.m-full .nw-go { height: 34px; padding: 0 18px; font-size: 15.5px; }
 .m-touch .nw-cards { gap: 7px; margin-top: 8px; } .m-touch .nw-card { gap: 11px; padding: 8px 12px 8px 9px; } .m-touch .nw-card > i { flex-basis: 34px; height: 34px; } .m-touch .nw-card svg { width: 21px; height: 21px; } .m-touch .nw-card b { font-size: 16px; } .m-touch .nw-card span, .m-touch .nw-more ul { font-size: 14px; margin-top: 1px; line-height: 1.45; } .m-touch .news-tt { font-size: 17px; } .m-touch .news-tt small { font-size: 12.5px; }
-.m-touch:not(.m-tab) .nw-hero { flex-direction: row; align-items: center; justify-content: space-between; min-height: 84px; padding: 8px 16px; }   /* 手機矮：按鈕放右邊，下面才看得到卡片 */
+.m-touch:not(.m-tab) .nw-hero { flex-direction: row; align-items: center; justify-content: space-between; min-height: 76px; padding: 5px 16px; }   /* 手機矮：按鈕放右邊，下面才看得到卡片 */
+.m-touch:not(.m-tab) .nw-card { padding: 5px 12px 6px 9px; } .m-touch:not(.m-tab) .nw-lead { margin-top: 2px; }
 .m-tab .nw-hero { min-height: 176px; } .m-tab .nw-h { font-size: 27px; } .m-tab .nw-lead { font-size: 17px; } .m-tab .nw-card b { font-size: 18px; } .m-tab .nw-card span { font-size: 15.5px; }
 #news-open { position: relative; }
 #news-open.news-has-unread::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
