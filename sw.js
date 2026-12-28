@@ -33,8 +33,8 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     const u = new URL(req.url);
     if (!DEV && u.origin === self.location.origin) codeList(true);   // 打開頁面：順便抓一次程式清單（不用等）
-    if (!DEV && u.origin === self.location.origin && u.pathname === '/gym') e.respondWith(gymPage(req).catch(() => fetch(req)).catch(offline));
-    else e.respondWith(fetch(req).catch(offline));
+    if (!DEV && u.origin === self.location.origin && u.pathname === '/gym') e.respondWith(gymPage(req).catch(() => fetch(req)).then(noKeep).catch(offline));
+    else e.respondWith(fetch(req).then(noKeep).catch(offline));
     return;
   }
   if (DEV || req.method !== 'GET') return;
@@ -52,6 +52,16 @@ self.addEventListener('fetch', (e) => {
   url.hash = '';
   e.respondWith(asset(e, req, url.href).catch(() => fetch(req)));
 });
+
+// 12-28 iPhone、iPad 第二次以後進球館常閃退（幾乎都在第 4 頁以後）：Safari 會把前 2 頁整頁留在記憶體，每次進球館就多留一個大廳
+//   → 頁面標「不要留」（no-store），Safari 就不留（看過 WebKit 原始碼 BackForwardCache.cpp）。只改交給頁面的這一份，不多下載。
+//   按上一頁照樣回得去，只是大廳會重新打開。iPhone 上每一種瀏覽器都是 Safari 核心；安卓、電腦照舊
+const WEBKIT = /iPhone|iPad|iPod|^(?!.*(Chrome|Android)).*Version\/.*Safari/.test(self.navigator?.userAgent || '');
+function noKeep(r) {
+  if (!WEBKIT || r.status !== 200 || r.redirected) return r;
+  const h = new Headers(r.headers); h.set('Cache-Control', 'no-store'); h.delete('content-encoding'); h.delete('content-length');
+  return new Response(r.body, { status: 200, statusText: r.statusText, headers: h });
+}
 
 // 比賽頁：版本對得上才用存著的。只存「頁面裡寫的版本＝gym-ver.txt」的那份（部署到一半拿到不一致的就不存）；問不到版本就照舊整個抓
 async function gymPage(req) {

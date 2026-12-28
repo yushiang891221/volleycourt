@@ -9,7 +9,7 @@ const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 
-function setup() {
+function setup(ua = '') {
   const api = { type: 'text/javascript' };   // type＝伺服器回的檔案類型
   const files = {};        // 伺服器上的檔
   let manifest = null;     // null＝沒有 code-ver.json（回 404）；'hang'＝一直沒回
@@ -36,7 +36,7 @@ function setup() {
     return basic(new Response(body, { status: 200, headers: { 'content-type': api.type } }));
   };
   const handlers = {};
-  const self = { location: new URL(ORIGIN + '/sw.js'), addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } };
+  const self = { navigator: { userAgent: ua }, location: new URL(ORIGIN + '/sw.js'), addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } };
   const ctx = vm.createContext({ self, caches: { open: async () => cache, keys: async () => [], delete: async () => true }, fetch, crypto: globalThis.crypto,
     Response, Headers, Request, URL, Promise, setTimeout, clearTimeout, console, Date, Map, Set, JSON, Uint8Array, Object, String, Math });
   vm.runInContext(src, ctx);
@@ -110,6 +110,16 @@ const mf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [
     // 反過來：清單先拿到舊的，檔案已經是新的 → 重抓清單就知道，不用重抓很多次
     t.files[J] = 'J3'; t.net.length = 0; let m = 0; t.onFetch = (p) => { if (p === '/code-ver.json' && ++m === 2) t.setManifest(mf(t.files)); }; t.store.clear();
     got = await t.load([J]); ok(got[J] === 'J3' && t.net.filter((p) => p === J).length === 2 && [...t.store.keys()][0].endsWith('po-h=' + h16('J3')), '清單比檔案舊：重抓清單就對上，存的是新指紋');
+  }
+  {
+    // 12-28 iPhone、iPad：大廳、球館都標「不要留」，Safari 才不會把前兩頁整頁留在記憶體；別的瀏覽器一個字都不改，壞掉的頁面、存著的球館也照樣給
+    const IP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1', CRI = IP.replace('Version/27.0', 'CriOS/159.0'), PAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15', AND = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', OLDA = 'Mozilla/5.0 (Linux; U; Android 4.4) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30', PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+    for (const [n, ua, want] of [['iPhone', IP, true], ['iPhone 的 Chrome', CRI, true], ['iPad', PAD, true], ['安卓', AND, false], ['舊安卓', OLDA, false], ['電腦', PC, false]]) {
+      const t = setup(ua), ver = 'a'.repeat(24), page = `<meta name="po-page-ver" content="${ver}">球館`; Object.assign(t.files, { '/': '大廳', '/gym': page, '/gym-ver.txt': ver }); t.type = 'text/html; charset=utf-8';
+      const nav = async (u) => { const r = t.ev(u, 'navigate'); const x = await r.resp; return [x.status, x.headers.get('cache-control'), await x.text(), x.headers.get('content-type')]; }, C = want ? 'no-store' : null;
+      const a = await nav('/'), b = await nav('/gym?x=1'); t.net.length = 0; const c = await nav('/gym?x=2'), d = await nav('/none');
+      ok(a[1] === C && b[1] === C && c[1] === C && a[2] === '大廳' && b[2] === page && c[2] === page && /html/.test(a[3]) && !t.net.includes('/gym') && d[0] === 404, `${n}：頁面${want ? '不留在記憶體' : '照舊'}，內容一樣、球館照樣用存著的`);
+    }
   }
   {
     // 12-24 js/vendor：存在裝置上，iPhone 不會每次開頁都重抓
