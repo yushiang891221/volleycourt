@@ -8,7 +8,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
 const F = require('../js/court-formations.js'), CF = F.get ? F : globalThis.CourtFormations;
 assert.deepEqual(CF.get(4).map((z) => z.name), ['後排右', '後排左', '前排左', '前排右']); assert.deepEqual(CF.get(4).map((z) => !!z.front), [false, false, true, true]);
 { const z = CF.get(4), first = z.map((q, k) => ({ q, k })).sort((a, b) => Number(b.q.front) - Number(a.q.front) || a.q.L - b.q.L || a.k - b.k).map((o) => o.k); assert.deepEqual(first.slice(0, 2), [3, 2]); ok('誰舉球跟遊戲一樣：前排右，再來前排左'); }
-const page = '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#33507A"></body>';
+const page = '<!doctype html><meta charset="utf-8">'+(process.env.WIDE ? "<style>@font-face{font-family:\'Noto Sans TC\';src:local(\'Verdana Bold\'),local(\'DejaVu Sans Bold\');font-weight:100 900}</style>" : '')+'<body style="margin:0;background:#33507A"><script src="/js/i18n.js"></script></body>';
 const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return r.end(page); } const f = path.join(root, path.normalize(u)); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(fs.readFileSync(f)); });
 (async () => {
   if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
@@ -23,10 +23,14 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
     const cdp = (method, params = {}) => new Promise((r, j) => { const n = ++id; wait.set(n, (m) => (m.error ? j(new Error(m.error.message)) : r(m.result))); w.send(JSON.stringify({ id: n, method, params })); });
     const ev = async (js) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
     await cdp('Page.enable');
-    for (const [name, W, H] of [['pc', 1280, 720], ['phone', 844, 390], ['small', 667, 375], ['tall', 390, 844]]) {
-      await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: name === 'phone' ? 2 : 1, mobile: false });
+    await cdp('Page.navigate', { url: `http://127.0.0.1:${web.address().port}/` }); await sl(400);
+    const REAL = !!process.env.WIDE || await ev(`const c = document.createElement('canvas').getContext('2d'), w = (f) => { c.font = '700 40px ' + f; return c.measureText('Find players').width; }; return Math.abs(w("'Noto Sans TC', monospace") - w('monospace')) > 1;`); if (!REAL) console.log('  這台沒有 Noto Sans TC：英日文只記錄');
+    for (const lang of ['zh', 'en', 'ja']) for (const [size, W, H] of [['pc', 1280, 720], ['phone', 844, 390], ['small', 667, 375], ['tall', 390, 844]]) {
+      const name = lang === 'zh' ? size : `${lang}-${size}`; await ev(`localStorage.setItem('po.lang','${lang}');return 1`);
+      await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: size === 'phone' ? 2 : 1, mobile: false });
       await cdp('Page.navigate', { url: `http://127.0.0.1:${web.address().port}/` }); await sl(400);
-      await ev(`localStorage.clear();window.G=await import('/js/four-guide.js');if(G.seenFourGuide())throw new Error('還沒看就算看過');G.openFourGuide({k:${name === 'tall' ? 'null' : 0}});return 1`);
+      await ev(`localStorage.clear();window.G=await import('/js/four-guide.js');if(G.seenFourGuide())throw new Error('還沒看就算看過');G.openFourGuide({k:${size === 'tall' ? 'null' : 0}});return 1`);
+      if (lang !== 'zh') { for (let t = 0; await ev(`return /[一-鿿]/.test(document.querySelector('#four-guide .fg-b .go').textContent) && ${JSON.stringify(lang)} === 'en' || document.querySelector('#four-guide .fg-b .go').textContent === '下一張'`); t++) { assert(t < 50, name + ' 沒翻'); await sl(100); } await sl(150); }
       for (let i = 1; i <= 3; i++) {
         const bad = await ev(`const d=document.querySelector('#four-guide .fg'),r=d.getBoundingClientRect(),out=[];if(r.left<0||r.top<0||r.right>innerWidth+.5||r.bottom>innerHeight+.5)out.push('框超出畫面');
           for(const e of d.querySelectorAll('.fg-h,.fg-l div,.fg-tip:not([hidden]),.fg-b button:not([hidden]),.fg-tabs button,svg')){const q=e.getBoundingClientRect();if(q.left<r.left-1||q.right>r.right+1||q.top<r.top-1||q.bottom>r.bottom+1)out.push('超出框：'+(e.textContent||'圖').slice(0,12));}
@@ -38,12 +42,13 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
         const min = await ev(`return Math.round(Math.min(...[...document.querySelectorAll('#four-guide .sy,#four-guide .nm')].map(e=>parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a))*10)/10`);
         console.log(`  ${name} 第 ${i} 張 圖上最小的字 ${min}px`, bad.length ? bad : '');
         if (SHOT) fs.writeFileSync(path.join(SHOT, `${name}-${i}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-        assert.deepEqual(bad, [], `${name} 第 ${i} 張`);
-        await ev(`document.querySelector('#four-guide .go').click();return 1`);
+        if (REAL || lang === 'zh') assert.deepEqual(bad, [], `${name} 第 ${i} 張`);   // 沒有玩家用的字型（GitHub）：英日文字寬不準，只印出來
+        if (lang === 'en') assert.equal(await ev(`return (document.querySelector('#four-guide').textContent.match(/[一-鿿]+/g)||[]).join('、')`), '', `${name} 第 ${i} 張還有中文`);
+        await ev(`document.querySelector('#four-guide .go').click();return 1`); if (lang !== 'zh') await sl(80);
       }
       assert(await ev(`return document.getElementById('four-guide').hidden&&G.seenFourGuide()`), '最後一張按知道了：收掉、記得看過');
       if (name === 'tall') assert(await ev(`const tipOf=()=>document.querySelector('.fg-tip');G.openFourGuide();if(tipOf().hidden)return false;document.querySelector('#four-guide .z[data-k="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));const m=document.querySelectorAll('#four-guide .p.me');return m.length===1&&m[0].dataset.k==='1'&&m[0].textContent.startsWith('你')&&tipOf().hidden`), '點一格就標成你');
     }
-    ok('四種畫面、三張都放得下、沒有字疊字'); console.log('PASS four-guide'); code = 0;
+    ok('四種畫面、中英日、三張都放得下、沒有字疊字'); console.log('PASS four-guide'); code = 0;
   } catch (e) { console.log(e.stack || e); } finally { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(ch.pid), '/T', '/F'], { stdio: 'ignore' }) : ch.kill('SIGKILL'); } catch (_) { /* 已關 */ } web.close(); process.exit(code); }
 })();
