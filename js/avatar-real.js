@@ -1408,7 +1408,7 @@ const DECO_POS = {
   3: { d: [[-0.22, 1, -0.1]], in: ring(0.04, 4), at: ring(0.05, 12), out: -0.004, up: 1 },
   // 第 3 批（12-28）：4 惡魔角、5 天使光環、6 兔耳、7 扶桑花、8 黃色小鴨；pair＝左右各放一個
   4: { pair: 1, d: [[-0.5, 0.82, -0.34]], in: ring(0.012, 4), at: [], out: -0.004, up: 1 },
-  5: { d: [[0, 1, 0]], in: ring(0.03, 4), at: ring(0.055, 12), out: 0.045, up: 1 },
+  5: { d: [[0, 1, 0]], in: ring(0.03, 4), at: ring(0.055, 12), out: 0.045, top: 0.012, up: 1 },
   6: { pair: 1, d: [[-0.36, 0.95, -0.12]], in: ring(0.014, 4), at: [], out: -0.006, up: 1 },
   7: { d: [[-0.8, 0.3, -0.5], [0.8, 0.3, -0.5]], in: ring(0.024, 4), at: ring(0.045, 10), out: 0.002, spin: 0.2 },
   8: { d: [[0, 1, -0.05]], in: ring(0.025, 4), at: ring(0.045, 8), out: -0.006, up: 1 },
@@ -1439,6 +1439,7 @@ function addDeco1(gf, groups, Df, n, S, side) {
       if (!best || bump < best.bump - 0.004) best = { bump, d, u, w, h: h0 + Math.min(bump, 0.022), flip: dir[0] > 0 };
       if (bump < 0.012) break;
     }
+    if (S.top) { const { d, u, w } = best; let t = 0; for (const [P] of M) for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], a = x * u.x + y * u.y + z * u.z, b = x * w.x + y * w.y + z * w.z; if (a * a + b * b < 0.0049) t = Math.max(t, x * d.x + y * d.y + z * d.z); } best.h = Math.max(best.h, Math.min(t, best.h + 0.05) + S.top - S.out); }   // 光環：底下最高的那撮頭髮再往上（刺蝟頭的尖刺很細，只看幾個點會漏掉）
     const { d, u, w, h, flip } = best, m = new THREE.Matrix4();
     if (S.up) m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); else m.makeBasis(u, w, d).multiply(new THREE.Matrix4().makeRotationZ(flip ? -S.spin : S.spin));
     DECO_AT.set(key, at = m.setPosition(c.addScaledVector(d, h + S.out)));

@@ -43,7 +43,7 @@ function dyeTry(D, n) {   // 顏色跟小圖一樣；跟自己的髮色太像就
 }
 
 let d = null, cssP = null;
-const loadCss = () => cssP ||= new Promise((res) => { const l = mk('link'); l.rel = 'stylesheet'; l.href = 'css/shop.css?v=1225c'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
+const loadCss = () => cssP ||= new Promise((res) => { const l = mk('link'); l.rel = 'stylesheet'; l.href = 'css/shop.css?v=1228a'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
 
 export async function openShop() {
   if (d?.open) return;

@@ -56,7 +56,7 @@ const DYE = ['不染', '髮尾', '臉旁', '瀏海', '內層'], dyeCol = (l) => 
 const OFF_NAME = { hat: '帽子', band: '頭帶', deco: '頭飾', phones: '耳機', sleeve: '袖套', elbow: '護肘', wrist: '護腕' };
 const KNEE = ['不戴', '黑護膝', '白護膝'], KIT_CUT = (n) => (n > 3 ? '藍白' : '橘色') + CUTS[n % 4];
 // 鏡頭看哪裡：[中心高度, 看到多高, 最少看到多寬, 轉幾度]；e＝眼睛的高度（男女、臉型高矮不同都對得準）
-const VIEW = { hit: (e) => [(e + 0.58) / 2, (e + 0.62) * 1.04, 0.6, 0.1], full: (e) => [(e + 0.19) / 2, (e + 0.19) * 1.06, 0.6, 0.1], hair: (e) => [e - 0.05, 0.6, 0.46, 0.35], face: (e) => [e - 0.03, 0.42, 0.36, 0.08], head: (e) => [e - 0.03, 0.56, 0.44, 0.25], jersey: (e) => [e - 0.42, 0.86, 0.62, 0.1], arm: (e) => [e - 0.52, 0.84, 0.7, 0.35], leg: () => [0.3, 0.7, 0.5, 0.4] };
+const VIEW = { hit: (e) => [(e + 0.58) / 2, (e + 0.62) * 1.04, 0.6, 0.1], full: (e) => [(e + 0.19) / 2, (e + 0.19) * 1.06, 0.6, 0.1], hair: (e) => [e - 0.05, 0.6, 0.46, 0.35], face: (e) => [e - 0.03, 0.42, 0.36, 0.08], head: (e) => [e, 0.62, 0.44, 0.25], jersey: (e) => [e - 0.42, 0.86, 0.62, 0.1], arm: (e) => [e - 0.52, 0.84, 0.7, 0.35], leg: () => [0.3, 0.7, 0.5, 0.4] };
 
 export function makeStage(host) {   // 中間那個人（商店試穿也用）：按住拖曳轉、滾輪或兩指拉近、點兩下還原。東西沒變就不重畫
   const r = safeRenderer(THREE, { antialias: true, alpha: true }), cv = r.domElement, note = trackUses(THREE, r); cv.className = 'lr-cv'; host.append(cv);
