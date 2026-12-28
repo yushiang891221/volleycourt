@@ -145,6 +145,7 @@ rank.append(big['2v2'], big['6v6'], goBox);
 function zoom(k) {
   if (searching()) return;
   if (canLead() && members.length > SIZE[k]) return tooMany();
+  if (firstAsk(k)) import('./first-ask.js').catch(none);   // 等一下按開始配對會問：先下載
   focus = k; if (canLead() && k !== mode) { api.onMode(k); if (!partyId) setMode(k); }
   if (away) return setAway(false);   // 有隊伍的隊長來換模式：選好就回隊伍畫面
   drawRank();
@@ -163,8 +164,8 @@ function firstAsk(k) {
 let asking = false;
 function start(k) {
   const q = searching() || asking || !canLead() ? '' : firstAsk(k); if (!q) return asking || begin(k);
-  asking = true; const F = import('./first-ask.js'); save('vb.ask.' + q, '1');
-  F.then(m => m.ask(q)).catch(() => 'play').then(r => { asking = false; if (r === 'play') begin(k); else if (r === 'learn') gym({ tutorial: q }); });
+  asking = true;   // 小視窗 1.2 秒還沒下載好（網路卡住）：不問，直接配對，下次再問
+  Promise.race([import('./first-ask.js'), new Promise(r => setTimeout(r, 1200))]).then(m => { if (!m) return 'play'; const r = m.ask(q); save('vb.ask.' + q, '1'); return r; }).catch(() => 'play').then(r => { asking = false; if (r === 'play') begin(k); else if (r === 'learn') gym({ tutorial: q }); });
 }
 function gym(q) { const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }), u = () => 'gym.html?' + p; window.VBLobby?.carry?.(p); if (globalThis.VBGo) VBGo(u()); else location.href = u(); }
 function begin(k) {
