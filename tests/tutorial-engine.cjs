@@ -153,7 +153,8 @@ function engine() {
   c.window.VBTutorial = create({ now: () => time, storage: null, coach: c.coach });
   const api = c.window.VBTutorial;
   function tick(dt = 1 / 60, input = noop) {
-    time += dt * 1000; if (c.spkTick(dt)) { input(); return; }   /* 助跑扣球教學停住：這一格什麼都不更新（跟 14-loop.js 一樣） */
+    const v0 = c.performance.now(); time += dt * 1000; if (c.BLKT) dt = Math.max(0, Math.min(dt, (c.performance.now() - v0) / 1000));   /* 攔網教學有慢動作：照遊戲的時間走 */
+    if (c.BLKT ? c.blktTick(dt) : c.spkTick(dt)) { input(); return; }   /* 助跑扣球教學停住：這一格什麼都不更新（跟 14-loop.js 一樣） */
     c.staTick(dt);
     if (walk.serve) c.updateServe(dt);
     if (walk.jserve) c.updateJumpServe(dt);

@@ -2496,7 +2496,7 @@ function vbBlockTest(b, h) {
   const vinK = Math.round(b.v.length() * 3.6), r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
   let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8); if (typeof blktKind === 'function') kind = blktKind(b, kind);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
-  tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
+  tutEv('block', { kind, aim: walk.blkAim || 0 }, b);
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
   if (kind !== 'soft') toast({ stuff: '攔網成功！', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();

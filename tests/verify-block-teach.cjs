@@ -17,7 +17,7 @@ function game(phone, at, stage) {
   const side = vm.runInContext('blktStart(B, O); blktSide(O.c, O.sg)', c), [tx, tz] = put(-0.85, side * 1.7), T = 1.7, p = m.position; b.v.set((tx - p.x) / T, (3.2 - p.y) / T + 4.9 * T, (tz - p.z) / T); c.Z = side; vm.runInContext('blktSet(Z)', c);
   const S = () => vm.runInContext('BLKT', c), left = () => vm.runInContext('blktLeft()', c); let shot = false, gone = 0;
   const tick = (wall, input) => {
-    f.setTime(now += wall * 1000); const v0 = tick.v ?? c.performance.now(), dt = Math.min(0.05, ((tick.v = c.performance.now()) - v0) / 1000), held = c.blktTick(dt), s = S(); if (s && s.ui && s.ui !== seen.at(-1)) seen.push(s.ui); input(s, dt); if (held || !dt) return;
+    f.setTime(now += wall * 1000); const v0 = tick.v ?? c.performance.now(), dt = Math.min(0.05, ((tick.v = c.performance.now()) - v0) / 1000), held = c.blktTick(dt), s = S(); if (s && s.ui && s.ui !== seen.at(-1)) seen.push(s.ui); input(s, dt); if (held) return;   // 放開的那一格 dt 是 0，遊戲照樣更新一次
     c.VB.dt = dt; const mv = s && !s.stage && ['run', 'wait'].includes(s.ph) ? c.blktGo(dt) : W.want || [0, 0]; if (!W.air) { W.x += mv[0] * dt; W.z += mv[1] * dt; }
     c.vbAirStep(dt); c.vbBlockHands(dt); c.camera.position.set(W.x, c.EYE + (W.air ? W.air.y : 0), W.z);
     const t = s ? left() : 0; if (s && !shot) { if (t < UP) { gone += dt; a.y = Math.max(0.01, 3.6 * gone - 4.9 * gone * gone); a.vy = 3.6 - 9.8 * gone; } if (t <= dt / 2) { shot = true; b.v.set(0, 0, 0); c.blktShot(b); } }
@@ -52,4 +52,18 @@ for (const [why, plan] of [['沒站到他前面', {}], ['要按攔網', { run: 1
   assert.equal(g.out[0]?.ok, false, why); assert.equal(g.words.join(), why, JSON.stringify(g.out[0]));
 }
 { const g = game(true, [4, 0], 0); g.c.NET.on = true; assert.equal(g.c.blktTick(1 / 60), false); assert.equal(g.S(), null); }   // 連線時不停時間
+// ---- 新手教學的攔網課（js/tutorial.js）：教練真的助跑、跳起來扣，左、中、右換著來；第二步 3 顆中 2 顆
+const { blockBot } = require('./block-bot.cjs');
+for (const phone of [false, true]) for (const side of [-1, 1]) {
+  const f = engine(), c = f.c, W = c.walk; c.PHONE_VIEW = phone; [W.x, W.z] = c.toWorldOf(c.state.items[0], side * 2, 0); f.api.start('block'); const bot = blockBot(f), lanes = new Set(); let top = 0, off = 0, last = null;
+  f.until(() => f.api.view().phase === 'complete', () => {
+    bot.step(null); const h = c.coach.hitters[0]; if (!h) return; const [x, z] = c.toLocalOf(c.coach.court, h.g.position.x, h.g.position.z); top = Math.max(top, h.g.position.y); assert(x * side < -0.5, '教練不能碰網：' + x);
+    if (c.coach.hitUntil && c.coach.hitUntil !== last) { last = c.coach.hitUntil; lanes.add(Math.round(z * 10) / 10); off = Math.max(off, Math.abs(z - c.toLocalOf(c.coach.court, c.coach.ball.m.position.x, c.coach.ball.m.position.z)[1])); assert(h.g.position.y > 0.4, '打到球時人要在空中：' + h.g.position.y); }
+  }, 6000);
+  assert(top > 0.6 && top < 0.75, '教練跳起來 ' + top); assert(lanes.size >= 3, '左、中、右：' + [...lanes]); assert(off < 0.3, '教練要在球那裡扣：' + off); assert.deepEqual(bot.seen.slice(0, 3), ['go!', 'jump!', 'move!']); assert(!bot.seen.slice(3).some((u) => u.endsWith('!')), '第二步不停：' + bot.seen); assert.equal(c.balls.length, 0); assert.equal(c.coach.objects.length, 0);
+}
+for (const [why, plan] of [['沒站到他前面', { stay: 1 }], ['要按攔網', { jump: null }], ['手沒移過去', { aim: false }], ['跳太早', { early: 1.1 }]]) {   // 做錯：不算、說一個詞；連兩顆沒做到，下一顆再停一次教他
+  const f = engine(), c = f.c; f.api.start('block', 1); if (f.api.view().step !== 1) { const b0 = blockBot(f); f.until(() => f.api.view().phase === 'success', () => b0.step(null), 1500); f.advance(); }
+  const bot = blockBot(f); f.until(() => bot.seen.includes('go!'), () => bot.step(plan), 3000); assert.equal(f.api.view().reps, 0, why); assert.equal(f.api.view().hint, why); assert.equal(f.api.view().step, 1);
+}
 console.log('verify-block-teach：全部通過');

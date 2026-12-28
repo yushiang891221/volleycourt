@@ -968,10 +968,10 @@ const TUT_COACH = {
   atkZ() { return ((this.atkN || 0) % 2 ? -1 : 1) * TUT_ATK_Z * this.sg; },
   // 助跑扣球一顆打完（13-z-spike-teach.js）：做到了＝算一次；沒做到＝回起點再來，連兩顆沒打好就再停一次教他
   atkDone(r) {
-    if (this.id !== 'atk' || this.drill) return; const now = performance.now(), help = r.stage !== this.index;
-    this.settled = true; this.next = now + 1700; this.back = now + 1100;
+    const blk = this.id === 'block'; if (this.id !== 'atk' && !blk || this.drill) return; const now = performance.now(), help = r.stage !== this.index;
+    this.settled = true; this.next = now + 1700; if (blk) { this.blkN++; this.toss = null; } else this.back = now + 1100;
     if (r.void) return; if (help) { if (r.ok) this.atkHelp = 0; return; }
-    this.atkHelp = r.ok ? 0 : (this.atkHelp || 0) + 1; window.VBTutorial.emit(r.ok ? 'spike' : 'spikeMiss', { reason: r.why });
+    this.atkHelp = r.ok ? 0 : (this.atkHelp || 0) + 1; window.VBTutorial.emit((blk ? 'block' : 'spike') + (r.ok ? '' : 'Miss'), { reason: r.why, kind: r.hit?.kind });
   },
   // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
   route(r){
@@ -1799,7 +1799,7 @@ const TUT_COACH = {
     if (back && this.home && this.court) this.place(...this.home);   // 示範完回練習位置
   },
   clearStep() {
-    this.demoEnd(); spkStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
+    this.demoEnd(); spkStop(); blktStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
     if (this.held?.userData.ball) this.owned.add(this.held.userData.ball);
     for (const ball of this.owned) {
       const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -1813,8 +1813,8 @@ const TUT_COACH = {
       if (object.isMesh || object.isLine) { object.geometry.dispose(); object.material.dispose(); }
       else if (object.isGroup) tutGlowDrop(object);   /* 示範光帶 */
     }
-    this.objects = []; this.mate = null; this.ring = null; this.ball = null; this.next = 0;
-    this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;
+    this.objects = []; this.ring = null; this.ball = null; this.next = 0;
+    this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.hitters=[];this.path=null;this.hitUntil=0;
     if (this.held) {
       this.held.removeFromParent(); if (walk.hold === this.held) walk.hold = null;
       this.held = null;
@@ -1857,13 +1857,8 @@ const TUT_COACH = {
       stool.position.copy(base);stool.position.y=.425;scene.add(stool);this.objects.push(stool);base.y=.85;this.coach.g.position.copy(base);
     }
     if (id === 'block') {
-      this.coach.g.position.copy(this.world(-3,1.4*this.sg));
-      this.ring=this.circle(this.world(.7,0));
-      for(const z of (index===3?[-3.25,0,3.25]:[0])){
-        const base=this.world(-1.25,z),box=new THREE.Mesh(new THREE.BoxGeometry(.85,.85,.85),new THREE.MeshStandardMaterial({color:0x876849}));
-        box.position.copy(base);box.position.y=.425;scene.add(box);this.objects.push(box);base.y=.85;this.hitters.push(this.avatar(base));
-      }
-      if(index===3)for(const z of [-3.25,3.25]){const av=this.avatar(this.world(.7,z));av.g.rotation.y=walk.yaw+Math.PI;this.blockers.push({av,jumping:false});}
+      this.coach.g.position.copy(this.world(-1.6, 3.4 * this.sg)); this.ring = this.circle(this.world(BLKT_C.x, 0)); this.ring.visible = false;   // 舉球的教練、助跑扣球的教練（13-z-block-teach.js）
+      this.blkN = index * 2; this.blkT = 0; this.hop = { y: 0, vy: 0, t: 0 }; this.hitters.push(this.avatar(this.world(-BLKC.back, blkcLane(this))));
     } else if (id !== 'atk') this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, setZ));   // 攻擊段不畫圈：以前圈在球掉下來的地方，會學成先走過去站著等
     this.throwBy(this.coach);
     return null;
@@ -1881,7 +1876,7 @@ const TUT_COACH = {
   feed() {
     const id = this.id;
     const hard=id==='recv' && this.index>=2;
-    let from = id === 'set' && this.setZ ? this.world(5.2, 0.6 * this.sg, 2.2) : this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
+    let from = id === 'set' && this.setZ ? this.world(5.2, 0.6 * this.sg, 2.2) : this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -1.6 : 0.9, id === 'set' ? -1.5*this.sg : id === 'block' ? 3.4*this.sg : 0, hard?3.15:2.2);
     from = this.throwRelease(performance.now(), from);
     const mesh = newBallMesh(); mesh.position.copy(from);
     const ball = { m: mesh, v: new THREE.Vector3(), rest: 0 };
@@ -1894,18 +1889,8 @@ const TUT_COACH = {
       vbLaunch(ball,from,new THREE.Vector3(0,Math.sqrt(19.6*Math.max(.1,3.55-from.y)),0),'set');   // 拋到 3.55 m 高，落回 3.25 m 時扣
       this.toss={ball,receive:true,target,flight};
       const contact=from.clone();contact.y=3.25;const v=target.clone().sub(contact).multiplyScalar(1/flight);v.y+=4.9*flight;this.trajectory(contact,v);
-    } else if (id === 'block') {
-      const lane=this.index===3?((this.rep||0)%2===0?-3.25:3.25):0;
-      const hitter=this.hitters.find(av=>Math.abs(toLocalOf(this.court,av.g.position.x,av.g.position.z)[1]-lane)<.1);
-      const cp=this.world(-1.25,lane,3.25),feedOrigin=this.thrower?from.clone():this.coach.g.position.clone();if(!this.thrower)feedOrigin.y=2.1;
-      const v=cp.clone().sub(feedOrigin).multiplyScalar(1/1.18);v.y+=4.9*1.18;ball.m.position.copy(feedOrigin);vbLaunch(ball,feedOrigin,v,'set');
-      const target=this.world(6,lane+(this.rep%2?1:-1)*.7,BALL_R);
-      this.activeHitter=hitter;if(hitter)hitter.g.rotation.y=Math.atan2(target.x-cp.x,target.z-cp.z);
-      this.toss={ball,receive:true,target,flight:.55,block:true,hitter};
-      this.ring.position.copy(this.world(.7,lane));this.ring.position.y=.035;
-      this.mate=this.blockers.find(m=>Math.abs(toLocalOf(this.court,m.av.g.position.x,m.av.g.position.z)[1]-lane)<.1)||null;
-      const attackV=target.clone().sub(cp).multiplyScalar(1/.55);attackV.y+=4.9*.55;this.trajectory(cp,attackV);
-    } else if (id === 'atk') {
+    } else if (id === 'block') blkcFeed(this, ball, from);
+    else if (id === 'atk') {
       const lz = this.atkZ(), v = spkBall(ball, this.court, this.sg, lz, SPK_C.T).clone(); ball.setT = performance.now(); vbLaunch(ball, from, v, 'set', 0.9, true); vbMarkSet(ball);
       if (this.index < 3) spkStart(ball, { stage: this.atkHelp >= 2 ? (SPK_RUN && this.index === 2 ? 1 : 0) /* 上一顆用衝刺：看信號（會晚一點亮）比停住走一次有用 */ : this.index, c: this.court, sg: this.sg, lz, el: spkEl(), tut: true, done: (r) => this.atkDone(r) });
       else this.trajectory(ball.m.position, ball.v);
@@ -1921,13 +1906,8 @@ const TUT_COACH = {
     if(this.toss?.receive)return {x:this.toss.target.x,z:this.toss.target.z,t:this.toss.flight};
     return vbPredict(this.ball.m.position, this.ball.v, BALL_R, this.ball);
   },
-  together() {
-    const mate = this.mate;
-    return !!(mate && mate.jumping && walk.air?.block && walk.air.y > 0.02 &&
-      Math.hypot(mate.av.g.position.x - walk.x, mate.av.g.position.z - walk.z) <= 1.5);
-  },
   event(name, data, ball) {
-    if (this.id === 'atk' && this.index < 3 && !this.drill) return false;   // 助跑扣球自己判（atkDone）
+    if ((this.id === 'atk' && this.index < 3 || this.id === 'block') && !this.drill) return false;   // 助跑扣球、攔網自己判（atkDone）
     if (this.drill?.ch) { this.chEvent(name, data, ball); return false; }
     if (this.drill) {
       if (this.drill.mode === 'serve') { if (name === 'serve' && ball) { this.owned.add(ball); this.ball = ball; this.settled = false; this.next = Infinity; this.held = null; } return false; }
@@ -1938,7 +1918,6 @@ const TUT_COACH = {
       return false;
     }
     if(['recv','set','atk','block'].includes(name) && ball && ball!==this.ball)return false;
-    if (name === 'jump' && data.block && this.mate) this.mate.jumping = true;
     if (name === 'recvMiss') {
       if (!this.ball || this.settled || this.failed) return false;
       this.failed = true;
@@ -1958,16 +1937,10 @@ const TUT_COACH = {
     if (this.paused || !this.id) return;
     const now = performance.now();
     if (this.drill) { this.drillFrame(now); return; }
-    if (this.mate) {
-      const air = this.mate.jumping && walk.air?.block ? walk.air : null;
-      this.mate.av.g.position.y = air ? air.y : 0;
-      avDrive(this.mate.av, air ? avBlockPose(walk.blkShift || 0) : AVP.idle, 0.5, 0, !!air);
-      if (!air) this.mate.jumping = false;
-    }
     if (this.coach) this.face(this.coach);   // 拋球／餵球的教練一直面向玩家
-    if (this.toss) this.tossStep(now);
+    if (this.toss && !this.toss.block) this.tossStep(now);
     this.throwFrame(now);
-    if(this.id==='block'){for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.gndUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
+    if (this.id === 'block' && this.hitters[0]) blkcFrame(this, now);
     if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.gndUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
     const incoming = this.incoming();
     if (this.id === 'recv' && this.ring) {
@@ -1981,7 +1954,7 @@ const TUT_COACH = {
     }
     if (this.back && now >= this.back && this.id === 'set') { this.back = 0; this.place(TUT_SET_START, this.setZ); }
     if (this.back && now >= this.back) { this.back = 0; this.atkN = (this.atkN || 0) + 1; this.place(TUT_ATK_START, this.atkZ()); }   // 攻擊段：回起點，換另一邊
-    if (this.ball && !this.settled && !SPK && !(this.id === 'atk' && this.index < 3) && (this.ball.floorHit || this.ball.rest > 0.3 || !balls.includes(this.ball))) {
+    if (this.ball && !this.settled && !SPK && !(this.id === 'atk' && this.index < 3 || this.id === 'block') && (this.ball.floorHit || this.ball.rest > 0.3 || !balls.includes(this.ball))) {
       this.settled=true;this.next=now+2000;if(this.id==='set'&&this.index<3&&!this.drill)this.back=now+1100;
       const pending=this.pending;this.pending=null;
       const floor=this.ball.floorHit;
@@ -2002,8 +1975,7 @@ const TUT_COACH = {
       return;
     }
     if (this.id === 'move') return;
-    const inRing = this.id !== 'block' || this.index===3 || Math.hypot(walk.x - this.ring.position.x, walk.z - this.ring.position.z) <= 0.8;
-    if (!this.feedReady(now, (locked() || coarse()) && inRing)) return;
+    if (!this.feedReady(now, locked() || coarse())) return;
     if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
     this.back = 0; this.feed();
   },

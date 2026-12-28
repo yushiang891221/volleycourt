@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');const {engine,Vector,source,Object3D}=require('./tutorial-engine.cjs');
+const { blockBot } = require('./block-bot.cjs');
 // Protocol-2 authority uses the actual swept-collision engine, not just the receiver sampler.
 {
   const sync = require('../js/match-sync.js');
@@ -91,12 +92,8 @@ for (const speed of [.55, .7, 1]) for (const side of [-1, 1]) for (const rotatio
   g.VB.ts = speed; g.state.items[0].rot = rotation;
   [w.x, w.z] = g.toWorldOf(g.state.items[0], side * 2, 0);
   test.api.start('block');
-  /* 2026-12-02：攔網只剩前兩步，直接測第一步（地面舉球、箱上扣球） */
-  let jumped = false;
-  test.until(() => test.api.view().reps>0, () => {
-    if (g.coach.hitUntil && !jumped) { jumped = true; g.vbJump('block'); }
-  }, 400);
-  assert(g.coach.ball.floorHit, '碰手之後等落地才結算');
+  const bot = blockBot(test);   // 12-28 教練真的助跑、跳起來扣；第一步停三次
+  test.until(() => test.api.view().reps > 0, () => bot.step(null), 900); assert.deepEqual(bot.seen, ['go!', 'jump!', 'move!']);
   test.api.stop(); assert.equal(g.balls.length, 0);
 }
 

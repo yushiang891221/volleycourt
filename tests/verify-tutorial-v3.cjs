@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {engine,source}=require('./tutorial-engine.cjs'),{spikeBot}=require('./spike-bot.cjs');
+const { blockBot } = require('./block-bot.cjs');
 // 球往下掉到高度 y 的時間和位置（照遊戲的拋物線、沒有空氣阻力；跟 tests/tut-lowfps.js whenAt 一樣）
 function whenAt(b,y){const p=b.m.position,v=b.v,a=4.9,disc=v.y*v.y+4*a*(p.y-y);if(disc<0)return null;const t=(v.y+Math.sqrt(disc))/(2*a);return {t,x:p.x+v.x*t,z:p.z+v.z*t};}
 function lesson(id,index){const f=engine();f.api.start(id);for(let i=0;i<index;i++){f.api.skip();f.advance();}return f;}
@@ -26,7 +27,7 @@ for(const miss of [false,true]){
  assert.equal(c.coach.ball,ball,'landing remains visible before the next feed');f.api.stop();
 }
 for(const id of ['atk','serve','block']){
- const f=lesson(id,0),c=f.c,bot=id==='atk'&&spikeBot(f);
+ const f=lesson(id,0),c=f.c,bot=id==='atk'&&spikeBot(f),blk=id==='block'&&blockBot(f);
  c.vbServeAim=()=>({tx:c.coach.zone.p.x,tz:c.coach.zone.p.z,court:c.coach.court,sg:c.coach.sg});
  while(f.api.view().phase!=='complete'){
   const index=f.api.view().step;let lastHit=0,fed=null,spot=null;
@@ -46,15 +47,11 @@ for(const id of ['atk','serve','block']){
     if(c.walk.hold&&!c.walk.serve&&!c.walk.jserve){if(index>=2)c.startJumpServe();else c.startServe('std');}
     if(index>=2&&c.walk.air&&c.walk.jserve?.ball.position.distanceTo(c.vbHand())<.7)c.jumpServeHit(index===3?'float':'jump',.8);
    }else{
-    assert.equal(c.coach.hitters.length,index===3?3:1);
-    for(const av of c.coach.hitters)assert.equal(av.g.position.y,.85);
-    if(index===3){assert.equal(c.coach.blockers.length,2);if(c.coach.toss){c.walk.x=c.coach.ring.position.x;c.walk.z=c.coach.ring.position.z;}}
-    if(index===1)c.walk.blkAim=.3;
-    if(c.coach.hitUntil&&c.coach.hitUntil!==lastHit){lastHit=c.coach.hitUntil;c.vbJump('block');}
+    blk.step(null);   // 12-28 教練真的跳：走到、他跳了才跳、手移過去；做錯的情況在 verify-block-teach.cjs
    }
   },3000);
-  assert.equal(f.api.view().reps,id==='serve'&&index===0||id==='atk'&&index===2?2:1);   /* 2026-12-02：攻擊、發球、攔網每步一次（12-16 發球瞄準：近、遠各一次） */
-  if(id!=='block'||index>=2)if(id!=='atk'||index===3)if(id!=='serve'||index>0)assert(c.coach.ball.floorHit);
+  assert.equal(f.api.view().reps,id==='serve'&&index===0||id==='atk'&&index===2||id==='block'&&index===1?2:1);   /* 2026-12-02：攻擊、發球、攔網每步一次（12-16 發球瞄準：近、遠各一次） */
+  if(id!=='block')if(id!=='atk'||index===3)if(id!=='serve'||index>0)assert(c.coach.ball.floorHit);
   f.advance();
  }
  assert(f.api.progress().done[id]);assert.equal(c.balls.length,0);assert.equal(c.coach.objects.length,0);
