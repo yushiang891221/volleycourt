@@ -22,7 +22,7 @@ function rpzTake(av) {
 function rpzEnd() {
   const f = RPZ.f; if (!f || RP.on) return; RPZ.f = null; if (performance.now() - RPZ.at > 0.1) return;
   const put = (m, P) => { const id = RPZ.id(m), r = f.b.find((q) => q[0] === id); if (r) { r[1] = P.x; r[2] = P.y; r[3] = P.z; } };
-  for (const b of balls) put(b.m, b.m.position);
+  for (const b of balls) put(b.m, typeof FPT !== 'undefined' && FPT.m === b.m ? FPT.raw : b.m.position);   // 自己第一人稱扣球時球畫在眼前（11-z-fp-touch.js），重播要記原本的位置
   const h = TP.av && TP.av._held; if (walk.hold && h && h.visible && TP.av.g.visible) put(walk.hold, h.getWorldPosition(new THREE.Vector3()));
 }
 // 重播：找出現在前後各兩格有記骨架的（隔太久、換一段、瞬間移動就不接）
