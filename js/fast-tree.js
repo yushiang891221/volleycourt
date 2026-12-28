@@ -4,19 +4,19 @@
 //   算式跟 three.js 完全相同 → 結果逐位元一樣（tests/verify-fast-tree.cjs 拿內建的比）。
 //   12-25 再省：擺姿勢擺到一半只需要主要骨頭的位置，手指、頭髮、衣服、帽子要畫的時候再算一次就好（treeLite／liteTop）；沒算到的記在 D，下一次整個算時一定補上。
 //   別的程式中途直接改過某根骨頭（自己算過矩陣、改完又改回來）也看得出來：連同上次的結果一起比，不一樣就重算。
-import { Object3D, SkinnedMesh } from 'three';
+import { Euler, Object3D, SkinnedMesh } from 'three';
 const UM = Object3D.prototype.updateMatrix, UW = Object3D.prototype.updateMatrixWorld, SW = SkinnedMesh.prototype.updateMatrixWorld, S = 26;
 
 function build(top) {
-  const N = [], P = [], K = [], kind = [], M = [], late = [];
+  const N = [], P = [], K = [], kind = [], M = [], late = [], A = [];   // A＝每個零件的位置、方向、矩陣先記好，不用每次從零件身上找（12-28 再省約兩成）
   const add = (o, p, main) => {
     const i = N.length, k = i === 0 ? (o.isSkinnedMesh ? 1 : 0) : o.updateMatrixWorld === UW ? 0 : o.updateMatrixWorld === SW ? 1 : 2;   // 2＝自己有另一套算法的（別的清單、鏡頭…）：照它自己的
     main = main && k !== 2 && !o._treeLate && (i === 0 || !((o.isMesh || o.isSprite) && !o.children.length));   // main＝擺姿勢途中就要算的（上一節不是，底下就都不是）
-    N.push(o); P.push(p); kind.push(k); K.push(k === 2 ? -1 : o.children.length); if (main) M.push(i); late.push(!main);
+    N.push(o); P.push(p); kind.push(k); A.push({ p: o.position, q: o.quaternion, s: o.scale, c: o.children, w: o.matrixWorld, e: o.matrixWorld.elements }); K.push(k === 2 ? -1 : o.children.length); if (main) M.push(i); late.push(!main);
     if (k !== 2) for (const c of o.children) add(c, i, main);
   };
   add(top, -1, true);
-  return { N, P, K, kind, M, late, D: new Uint8Array(N.length), all: new Uint8Array(N.length), C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
+  return { N, P, K, A, kind, M, late, D: new Uint8Array(N.length), all: new Uint8Array(N.length), C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
 }
 function bareOf(T) {
   const { N, P, kind } = T, has = new Uint8Array(N.length), out = [];
@@ -30,16 +30,16 @@ function moveOnly(w, p, m) {
   w[12] = p[0] * x + p[4] * y + p[8] * z + p[12]; w[13] = p[1] * x + p[5] * y + p[9] * z + p[13]; w[14] = p[2] * x + p[6] * y + p[10] * z + p[14];
 }
 function run(T, lite) {   // lite＝只算主要的（M）；回傳 false＝有人加了或拿掉零件，清單要重做
-  const { N, P, K, kind, M, late, D, all, C, lv } = T;
+  const { N, P, K, A, kind, M, late, D, all, C, lv } = T;
   for (let j = 0, n = lite ? M.length : N.length; j < n; j++) {
-    const i = lite ? M[j] : j, o = N[i], pi = P[i], up = i ? N[pi] : o.parent; if (i && o.parent !== up) return false;
+    const i = lite ? M[j] : j, o = N[i], a = A[i], pi = P[i], up = i ? N[pi] : o.parent; if (i && o.parent !== up) return false;
     if (kind[i] === 2) { if (o.updateMatrixWorld === UW || o.updateMatrixWorld === SW) return false; o.updateMatrixWorld(true); continue; }
-    if (o.children.length !== K[i] || (i && o.updateMatrixWorld !== (kind[i] ? SW : UW))) return false;
-    const c = i * S, w = o.matrixWorld.elements; let go = i ? (late[i] ? all : lv)[pi] : 2, fresh = false, move = false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
+    if (a.c.length !== K[i] || o.matrixWorld !== a.w || (i && o.updateMatrixWorld !== (kind[i] ? SW : UW))) return false;
+    const c = i * S, w = a.e; let go = i ? (late[i] ? all : lv)[pi] : 2, fresh = false, move = false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
     if (o.matrixAutoUpdate === false) go = 2;
     else if (o.updateMatrix !== UM) { o.updateMatrix(); go = 2; fresh = true; }
     else {
-      const p = o.position, q = o.quaternion, s = o.scale;
+      const p = a.p, q = a.q, s = a.s;
       if (q._x !== C[c + 3] || q._y !== C[c + 4] || q._z !== C[c + 5] || q._w !== C[c + 6] || s.x !== C[c + 7] || s.y !== C[c + 8] || s.z !== C[c + 9]) {
         C[c] = p.x; C[c + 1] = p.y; C[c + 2] = p.z; C[c + 3] = q._x; C[c + 4] = q._y; C[c + 5] = q._z; C[c + 6] = q._w; C[c + 7] = s.x; C[c + 8] = s.y; C[c + 9] = s.z; o.updateMatrix(); go = 2; fresh = true;
       } else if (p.x !== C[c] || p.y !== C[c + 1] || p.z !== C[c + 2]) { C[c] = p.x; C[c + 1] = p.y; C[c + 2] = p.z; if (go < 1) go = 1; move = true; }
@@ -78,8 +78,18 @@ let LITE = null;
 export function liteTop(top) { LITE = top; }   // 擺這個人的姿勢期間，它的 updateMatrixWorld 都只算主要的；擺完設回 null，畫之前 three.js 會整個算一次
 // 骨頭每次轉動，three.js 都會馬上換算一份角度（rotation，要算反三角函數），一張畫面上千次，平常沒有人看。
 //   改成有人來讀的時候才換算：讀到的一定是最新的、直接改角度也照樣有用 → 之後人物動作不管用 quaternion 還是 rotation 寫都對
+//   12-28 換的是角度那個物件本身，骨頭上的 rotation 還是普通欄位：以前把 rotation 改成「讀的時候才算」的欄位，瀏覽器會把整根骨頭改用慢的方式存，
+//   之後讀它的位置、方向、上一節全部變慢（場上 1368 根都是）。tests/verify-fast-tree.cjs 會檢查骨頭還是快的
+class LazyEuler extends Euler {
+  get _x() { if (this._late) this._now(); return this._a; } set _x(v) { if (this._late) this._now(); this._a = v; }
+  get _y() { if (this._late) this._now(); return this._b; } set _y(v) { if (this._late) this._now(); this._b = v; }
+  get _z() { if (this._late) this._now(); return this._c; } set _z(v) { if (this._late) this._now(); this._c = v; }
+  _now() { this._late = false; this.setFromQuaternion(this._q, undefined, false); }
+  clone() { return new Euler(this._x, this._y, this._z, this._order); }
+}
 export function lazyRotation(o) {
-  const e = o.rotation, q = o.quaternion; q._onChange(() => {});
-  Object.defineProperty(o, 'rotation', { configurable: true, enumerable: true, get() { return e.setFromQuaternion(q, undefined, false); } });
+  const q = o.quaternion, e = new LazyEuler(0, 0, 0, o.rotation.order); e._q = q; e._late = true;
+  e._onChange(() => { e._late = false; q.setFromEuler(e, false); }); q._onChange(() => { e._late = true; });
+  Object.defineProperty(o, 'rotation', { configurable: true, enumerable: true, value: e });
   return o;
 }
