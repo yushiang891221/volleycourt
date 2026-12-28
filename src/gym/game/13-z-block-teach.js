@@ -42,7 +42,7 @@ function blktTick(dt) {
   const a = S.att(), d = (S.d = blktDist()); if (S.set && a && a.y > 0 && !S.up) S.up = performance.now();
   if (walk.air && walk.air.block && !S.jumped) S.jumped = performance.now(); if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
-  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ S.ring(d > BLKT_C.near && !S.jumped, ...S.at); blktSignal(a, d); return false; }
+  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(d > BLKT_C.near && !S.jumped, ...S.at); blktSignal(a, d); return false; }
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < BLKT_C.near) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
   if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at)) blktHold('go'); }
   if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
@@ -53,6 +53,8 @@ function blktTick(dt) {
   }
   return K.held;
 }
+// 滑鼠沒鎖住（還沒點過畫面、剛按過 Esc）：比賽裡移滑鼠沒反應，教的時候手照樣跟著移，不讓他卡在「滑鼠往左」
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('mousemove', (e) => { if (BLKT && !locked() && !coarse() && walk.on && !walk.paused && walk.air?.block) walk.blkAim = clamp((walk.blkAim || 0) + clamp(e.movementX || 0, -120, 120) * 0.003 * VBSettings.values.sensitivity, -0.5, 0.5); });
 function blktHold(what) { const S = BLKT; S.ph = what + '?'; S.vy = walk.yaw; S.vp = walk.pitch; S.clock.hold(); blktUi(what, true); }
 function blktDid() {   // 停住時：做對了沒
   const S = BLKT;

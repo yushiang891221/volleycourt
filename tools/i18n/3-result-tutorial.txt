@@ -364,7 +364,15 @@ Esc 返回 | Esc to go back | Escで戻る
 現在就開始 | Start now | すぐ始める
 這段完成！ | Lesson done! | クリア！
 這段完成！馬上進入下一段：{} | Lesson done! Next: {0*} | クリア！次は：{0*}
-恭喜！六段教學全部完成。 | You finished all six lessons! | おめでとう！6つすべてクリアしました。
+這段有略過，還不算會。 | You skipped part of this one, so it doesn't count yet. | スキップしたので、まだクリアになりません。
+這段有略過，還不算會。下一段：{} | Skipped parts don't count yet. Next: {0*} | スキップした分はまだです。次は：{0*}
+練扣球 | Practice spiking | スパイク練習
+六個動作都會了，最後連起來打一球。 | You know all six moves. Now one full rally. | 6つの動きは全部OK。最後に通しで1本。
+打一球 | One full rally | 通しで1本
+這球自己接　再自己助跑扣 | You pass　Then run up and spike | 自分でレシーブ　そのまま助走してスパイク
+這球自己舉　再去網前攔 | You set　Then block at the net | 自分でトス　そのままネット前でブロック
+都做到了　比賽開始 | You did both　Match starts | 両方できた　試合開始
+比賽開始　邊打邊練 | Match starts　Practice as you play | 試合開始　打ちながら練習
 球快掉到地上時才按住 {} 再按 {} 撲過去，太早撲會撲空。 | Wait until the ball is about to land, then hold {0} and press {1}. Too early and you will miss. | 床に落ちる直前に {0} を押しながら {1}。早すぎると届きません。
 按住接球會自己跑過去，跑到了等球亮起來再放開。 | Hold Pass to run there, then let go when the ball glows. | 「レシーブ」長押しで自動で走ります。着いたら、光ってから離そう。
 等球靠近身體、亮起來再按，先看落點站好。 | Get to the landing spot first. Press when the ball is close and glows. | 先に落下点へ。ボールが近づいて光ったら押そう。

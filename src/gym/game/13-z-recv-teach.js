@@ -38,6 +38,7 @@ function rectTick(dt) {
   const t = rectLeft(), d = rectDist(); if (d < RECT_C.near) S.there = true;
   if (rectHeld()) { S.pressed = true; walk.recv.up = Math.max(walk.recv.up ?? 0, performance.now() - clamp(RECT_C.arm - t, 0, 0.6) * 1000); }
   if (rectOver() || RP.on) return false;
+  if (S.stage > 1) return false;   // 「打一球」：什麼都不提示
   if (S.stage) { S.ring(!ph && d > RECT_C.near && !rectHeld(), ...S.at); rectSignal(t, d); return false; }
   if (S.ph === 'see') { teachFace(S.yaw, 0.05, dt); if ((performance.now() - S.t0) / 1000 < RECT_C.look || !rectFree()) { if (t < RECT_C.lead + 0.4) rectDone(false, ''); return false; } S.ring(true, ...S.at); rectHold('go'); return true; }
   teachFace(S.yaw, 0.05, dt);

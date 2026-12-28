@@ -33,8 +33,9 @@ const GUEST_PAGE = DEV_LOCAL || await siteAccount.accessToken().catch(() => null
 if (GUEST) { asGuest(); VBSettings.session?.({ nickname: guestName() }); }
 const gameAccount = GUEST ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
 const VS_AI = vsAi();   // 12-26 練習的「跟電腦打」：{ size: '2v2', lv: 1～5 }，不是就 null（13-z-vs-ai.js）
+const ONE_RALLY = !!VS_AI && new URLSearchParams(location.search).get('one') === '1';   // 新手教學最後「打一球」（13-z-one-rally.js）
 if (TRIAL) trialStep('open');
-if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
+if (TRIAL || ONE_RALLY) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
 for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { spkInput(e); settInput(e); blktInput(e); rectInput(e); }, true);   // 助跑扣球、舉球、攔網教學（13-z-spike-teach.js、13-z-set-teach.js、13-z-block-teach.js）；沒在教就什麼都不做
 try { if (!DEV_LOCAL && !GUEST) await gameAccount.accessToken(); if (!GUEST && new URLSearchParams(location.search).has('trial')) throw new Error('有登入的人不進訪客的場'); } catch {
   if (new URLSearchParams(location.search).get('lobby') === '1') throw new Error('大廳球館：還沒登入');   /* 放在大廳背景時不要跳頁（不然大廳裡又套一個大廳） */

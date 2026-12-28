@@ -119,7 +119,7 @@ function spkSignal(t) {
 }
 // ---- 遊戲的事件（tutEv）
 function spkEvent(name, d, ball) {
-  const S = SPK; if (!S) return;
+  const S = SPK; if (name === 'atk' && !(S && !S.stage) /* 停下來教的那顆不算 */ && d.air && !d.tip && d.hh >= SPK_C.minH && typeof spikedYet === 'function' && !spikedYet.on) spikedYet(true); if (!S) return;
   if (name === 'jump' && !d.block) { const v = walk.vel || [0, 0], [lx] = spkL(); S.jump = { t: spkLeft() + 0.1, v: v[0] * S.net[0] + v[1] * S.net[1], run: S.from == null ? 0 : S.from - lx, tRun: S.tRun }; if (S.from != null) SPK_RUN = S.dash; }
   else if (name === 'atk' && ball === S.b && !S.hit) { S.hit = { hh: d.hh || 0, tip: !!d.tip, air: !!d.air, zone: d.zone, km: d.km || 0 }; spkUi(''); S.clock.go(); S.onHit?.(ball); }
 }

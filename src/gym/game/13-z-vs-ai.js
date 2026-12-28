@@ -17,6 +17,7 @@ function vsAiStart() {
   const [nx, nz] = toWorldOf(c, 0, sg * lz); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
   mrecReset(`vsai-${Date.now().toString(36)}`);
   if (six) vm6Start(c, sg); else vmStart(c, sg, null);
+  if (ONE_RALLY && !TEACH) oneStart();   // 新手教學最後「打一球」（只有第一場；13-z-one-rally.js）
 }
 function vsAiAgain() {   // 同一頁直接再打一場，不用重新載入
   const d = $('mr-panel'); if (d) d.hidden = true;

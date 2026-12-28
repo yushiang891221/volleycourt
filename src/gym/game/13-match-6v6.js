@@ -844,6 +844,8 @@ function tutAutoOpen() {   // 進練習模式：等「進入球館中…」載�
   if (tut === '1') window.VBTutorial.startFull();
   else window.VBTutorial.go(tut);
 }
+// 自己助跑、跳起來扣到過球沒有（記在這台）：結算要不要換成「練扣球」、第一次積分賽要不要問（交接/新手教學重做_1227.md 第 7 項）
+function spikedYet(set) { try { if (set) localStorage.setItem('vb.spiked', '1'); spikedYet.on ||= !!set || localStorage.getItem('vb.spiked') === '1'; } catch { if (set) spikedYet.on = true; /* 不能存：這一頁記得 */ } return !!spikedYet.on; }
 function tutEv(name, data, ball) {
   spkEvent(name, data, ball); settEvent(name, data, ball); blktEvent(name, data, ball); rectEvent(name, data, ball);   /* 助跑扣球、舉球教學：第一場也要聽 */
   const tutorial = window.VBTutorial;

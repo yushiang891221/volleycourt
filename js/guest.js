@@ -58,7 +58,7 @@ export const guestReady = (async () => {
 // ---- 比賽頁守門：訪客可以開哪些網址。網址要剛剛好，多帶任何別的參數（ranked、watch、cup、host…）一律不行 → 改網址進不了別的模式
 //   trial＝2 對 2（在自己這台跟電腦打；多帶 gr＝訪客房號的是配到別的訪客，讀不到座位就變成跟電腦打）、practice＝練習、lobby＝大廳背景的球館；'' ＝不行，要登入
 const MORE = LOCAL ? ['site', 'debug', 'touchsim', 'pwa', 'real', 'lobby', 'cf'] : ['site', 'openExternalBrowser'];
-const TUT = { 1: 'tutorial', free: 'drill', class: 'class' };   // 挑戰模式（drill）要登入
+const TUT = { 1: 'tutorial', atk: 'tutorial', free: 'drill', class: 'class', six: 'class' };   // six＝第一次打 6 對 6 先看站位；atk＝結算的「練扣球」直接進攻擊那一段   // 挑戰模式（drill）要登入
 const ROOM = /^G[0-9A-F]{20}$/;   // 訪客房號（server/rt/guest-rooms.mjs 開的）；真正的守門在台北：要有座位的票，走另一條網址
 // 12-26 練習的「跟電腦打」：practice=1&vsai=2v2&lv=1～5（有登入、沒登入都用這個，在自己這台打、不算戰績）。上次選的強度記在這台
 export const VS_AI_SIZES = ['2v2'];   // 6v6 比賽頁已經接好，先不開：11 個電腦都在手機上算，12-26 模擬手機量到每格時間是 2 對 2 的兩倍（28→54 ms）
@@ -66,14 +66,14 @@ export function vsAi(search = location.search) {
   const q = new URLSearchParams(search), size = q.get('vsai'), lv = q.get('lv');
   return q.get('practice') === '1' && VS_AI_SIZES.includes(size) && /^[1-5]$/.test(lv) ? { size, lv: +lv } : null;
 }
-export function vsAiUrl(lv, size = '2v2') {
-  try { if (lv) localStorage.setItem('vb.vsai', String(lv)); else lv = localStorage.getItem('vb.vsai'); } catch { /* 不能存：用新手 */ }
-  return `gym.html?site=bs-shenjing&practice=1&vsai=${size}&lv=${/^[1-5]$/.test(lv) ? lv : 1}`;
+export function vsAiUrl(lv, size = '2v2', one = false) {   // one＝新手教學最後的「打一球」，不改上次選的強度
+  try { if (one); else if (lv) localStorage.setItem('vb.vsai', String(lv)); else lv = localStorage.getItem('vb.vsai'); } catch { /* 不能存：用新手 */ }
+  return `gym.html?site=bs-shenjing&practice=1&vsai=${size}&lv=${/^[1-5]$/.test(lv) ? lv : 1}${one ? '&one=1' : ''}`;
 }
 export function guestPage(search = location.search) {
   const q = new URLSearchParams(search), only = (...keys) => [...q.keys()].every((k) => keys.includes(k) || MORE.includes(k)) && new Set(q.keys()).size === [...q.keys()].length;
   if (q.get('trial') === '1' && only('trial', 'gr') && (!q.has('gr') || ROOM.test(q.get('gr')))) return 'trial';
-  if (vsAi(search) && only('practice', 'vsai', 'lv')) return 'practice';
+  if (vsAi(search) && only('practice', 'vsai', 'lv', 'one')) return 'practice';
   if (q.get('practice') === '1' && only('practice', 'tutorial') && (!q.has('tutorial') || Object.hasOwn(TUT, q.get('tutorial')))) return 'practice';
   if (q.get('lobby') === '1' && [...q.keys()].every((k) => k === 'site' || k === 'lobby')) return 'lobby';
   return '';

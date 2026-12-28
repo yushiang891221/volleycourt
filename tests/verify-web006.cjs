@@ -56,7 +56,7 @@ for(const [step,group] of routeGroups.entries()){
  for(const [n,v] of group)for(let i=0;i<1;i++){assert(f.api.view().instruction.includes('本球'));f.api.emit('set',{n,v});assert.equal(f.api.view().reps,++done);if(done<group.length)f.wait();}
  assert.equal(f.api.view().phase,'success');
 }
-for(const section of sections){const f=fixture(section.id);for(let i=0;i<section.count;i++){f.api.skip();f.tick({},800);}assert.equal(f.api.progress().done[section.id],true);f.api.stop();f.api.emit('recv');assert.equal(f.api.view().phase,'closed');}
+for(const section of sections){const f=fixture(section.id);for(let i=0;i<section.count;i++){f.api.skip();f.tick({},800);}assert.equal(f.api.progress().done[section.id],undefined,'按略過不算學會');assert.equal(f.api.view().phase,'complete');f.api.stop();f.api.emit('recv');assert.equal(f.api.view().phase,'closed');}
 console.log('PASS 1-second continuous holds, leave/release/focus resets, one 360-degree turn, look-before-walk, exhaustion, three valid repetitions and no failure bypass');
 // Real game coordinates, geometry, ball physics and contact paths.
 for(const side of [-1,1])for(const rotation of [0,37,90]){

@@ -52,6 +52,7 @@ function settTick(dt) {
   if (settHeld()) { S.aim = walk.setAim; S.pressed = true; } else if (S.aim && !walk.setQ && !S.hit && !S.rel) S.rel = { t, d };   // 放開了但沒碰到：記下放開那一刻
   if (settOver() || RP.on) return false;
   if (S.hit) return false;
+  if (S.stage > 1) return false;   // 「打一球」：什麼都不提示
   if (S.stage) { S.ring(!vbSetPhone() && d > SETT_C.near && !settHeld(), ...S.at); settSignal(t, d); return false; }
   // 第一顆：停三次
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } S.ring(true, ...S.at); settHold('go'); return true; }
