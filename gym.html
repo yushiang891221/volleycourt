@@ -10412,7 +10412,7 @@ function updateWalk(dt) {
   }
   if (typeof funWalkVel === 'function') { const fv = typeof pfCam === 'function' && pfCam() ? pfIce(vx, vz, dt) : funWalkVel(vx, vz, dt); if (fv) { vx = fv[0]; vz = fv[1]; } }   // 道具模式：站在冰上滑（07-z-fun-items2）
   if (game && !walk.air && !walk.dive) {   // 急停、急轉（速度掉一半、或方向轉超過 60°）：球鞋「唧」
-    const [qx, qz] = typeof pfCam === 'function' && pfCam() ? pfRaw(vx, vz) : typeof pcRaw === 'function' ? pcRaw(vx, vz) : [vx, vz], pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(qx, qz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * qx + pv[1] * qz) / (ps * cs) : 1;
+    const [qx, qz] = typeof pfCam === 'function' && pfCam() ? pfRaw(vx, vz) : (typeof pcRaw === 'function' && pcRaw(vx, vz)) || [vx, vz], pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(qx, qz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * qx + pv[1] * qz) / (ps * cs) : 1;
     // 急停、急轉、突然起跑都會「吱」（球場上最常聽到的聲音）
     if (((ps > 1.8 && (cs < ps * 0.6 || cosA < 0.7)) || (ps < 1 && cs > 3)) && performance.now() - (walk.sqT || 0) > 300) { walk.sqT = performance.now(); sfx('squeak', 0.7 + fxRandom() * 0.3, new THREE.Vector3(walk.x, 0.05, walk.z)); }
     walk.pv = [qx, qz];
