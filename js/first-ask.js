@@ -17,8 +17,8 @@ export function ask(kind) {
   const [title, learn, a, b] = ASK[kind], d = document.createElement('dialog'); d.id = 'first-ask'; d.setAttribute('aria-labelledby', 'first-ask-t');
   d.innerHTML = `<style>${CSS}</style><h2 id="first-ask-t">${title}</h2><div><button type="button" value="learn"><img src="assets/img/lobby2/${a}.webp" alt=""><b>${learn}</b></button><button type="button" value="play"><img src="assets/img/lobby2/${b}.webp" alt=""><b>直接打</b></button></div>`;
   return new Promise((done) => {
-    d.addEventListener('click', (e) => { const x = e.target.closest('button'); if (x) d.close(x.value); });
-    d.addEventListener('close', () => { d.remove(); done(d.returnValue); }, { once: true });
+    d.addEventListener('click', (e) => { const x = e.target.closest('button'); if (x) { done(x.value); d.close(); } });   // 按下去就算數：close 事件是瀏覽器有空才發，很慢的手機會晚很多
+    d.addEventListener('close', () => { d.remove(); done(''); }, { once: true });   // Esc 關掉
     document.body.append(d); d.showModal();
   });
 }

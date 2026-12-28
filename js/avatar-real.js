@@ -10,6 +10,7 @@ import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
 import { fastTree, lazyRotation, liteTop } from './fast-tree.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
+let readyStep = null;   // 12-29 樣板一球：開關開著才下載（js/avatar-ready.js）
 import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
@@ -1795,6 +1796,7 @@ async function loadBumpPose() {
 let bumpLoad = null, solo = false; const tplLoad = {};
 const loadOne = (s) => tplLoad[s] ||= loadTpl(s).then(t => { TPL[s] = t; }, e => { console.warn('[real] 模型載入失敗', s, e); });
 export function preloadReal(sex = null) {   // sex 0 男／1 女：只抓那一個（造型間，12-24；少抓約 1.2 MB）；不給＝兩個都要，比賽一律兩個
+  if (globalThis.VBSettings?.sample) import('./avatar-ready.js').then(m => { readyStep = m.readyStep; m.loadReady(); }).catch(() => {});
   loadMocap(); loadAct();   // 動捕移動、撲救資料（不擋載入；失敗就維持程式腳步、公仔撲救）
   bumpLoad ||= loadBumpPose();
   if (sex != null) { const s = sex ? 'f' : 'm'; solo = true; return Promise.all([bumpLoad, loadOne(s)]).then(() => !!TPL[s]); }
@@ -2391,6 +2393,7 @@ function driveReal0(av, dt) {
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
+  if (readyStep) readyStep(av, R, dt);   // 12-29 樣板一球：等球的預備姿勢、落地沉一下（開關關著沒有 av._rd）
   if (av._hop > 0) { root.position.y += av._hop * ds / gs; root.updateMatrixWorld(true); }   // 12-24 防守墊步離地幾公分，只動畫面
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
