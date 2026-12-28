@@ -10,7 +10,7 @@ function blktSide(c, sg) { const [x, z] = toLocalOf(c, walk.x, walk.z), far = z 
 // o：{ stage, c 球場, sg 我這邊, side 對面從哪邊扣, att()＝攻擊手（y 高度、vy）, el 字卡, ring(秀不秀, x, z), done(結果) }；b 還沒舉出來之前（對面剛接起來）也可以先叫，之後 blktSet
 function blktStart(b, o) {
   blktStop(); const N = toWorldOf(o.c, 0, 0), A = toWorldOf(o.c, o.sg, 0);
-  BLKT = { b, ...o, ph: 'see', clock: teachClock(), net: Math.atan2(A[0] - N[0], A[1] - N[1]), t0: performance.now(), wall: 0, at: null, set: false, up: 0, jumped: 0, shot: 0, hit: null, d: 9, dir: 0, mv: [0, 0], ui: null };
+  BLKT = { b, ...o, ph: 'see', clock: teachClock(), net: Math.atan2(A[0] - N[0], A[1] - N[1]), t0: performance.now(), now: 1, wall: 0, at: null, set: false, up: 0, jumped: 0, shot: 0, hit: null, d: 9, dir: 0, mv: [0, 0], ui: null };
   blktSet(null); document.documentElement.classList.add('tc-blk');
 }
 function blktSet(side, lane = side * BLKT_C.side) {   // lane 他從左右哪裡扣（課裡也有正中間）；要站的地方：攻擊手正前面、往場中間 0.25 公尺（才看得到他）
@@ -38,9 +38,10 @@ function blktTick(dt) {
     walk.yaw = S.vy; walk.pitch = S.vp; if (!blktDid()) return true;
     blktUi(S.ph === 'slide' ? 'move' : '', S.ph === 'slide'); if (S.ph === 'slide') K.rate(BLKT_C.slow); else K.go(); return false;
   }
+  S.now += dt * 1000;   // 遊戲裡過了多久（毫秒）：很慢的機器一格最多走 0.05 秒，用真的時間算會球還沒飛到就說他沒攔到
   if (blktOver() || RP.on) return false; if (S.tut && S.stage && !coarse() && !locked() && !walk.noLock) S.void = true;   // 滑鼠跑出去了：這顆不算
-  const a = S.att(), d = (S.d = blktDist()); if (S.set && a && a.y > 0 && !S.up) S.up = performance.now();
-  if (walk.air && walk.air.block && !S.jumped) S.jumped = performance.now(); if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
+  const a = S.att(), d = (S.d = blktDist()); if (S.set && a && a.y > 0 && !S.up) S.up = S.now;
+  if (walk.air && walk.air.block && !S.jumped) S.jumped = S.now; if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
   if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && d > BLKT_C.near && !S.jumped, ...S.at);   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < BLKT_C.near) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
@@ -68,13 +69,13 @@ function blktDid() {   // 停住時：做對了沒
 function blktShot(b) {
   const S = BLKT, [px, pz] = toLocalOf(S.c, b.m.position.x, b.m.position.z), [, z] = toLocalOf(S.c, walk.x, walk.z), p = b.m.position, up = walk.air ? walk.air.y : 0;
   const tx = S.sg * 0.12, tz = clamp(z, -3, 3) - S.side * BLKT_C.off[S.stage ? 1 : 0], y = clamp(p.y - 0.05, NETS[state.net].h + 0.25, EYE + up + 0.95), T = clamp(Math.hypot(px - tx, pz - tz) / (S.stage ? 7.5 : 14), 0.06, 0.17), [wx, wz] = toWorldOf(S.c, tx, tz);
-  S.vin = b.v.length(); b.v.set((wx - p.x) / T, (y - p.y) / T + 4.9 * T, (wz - p.z) / T); b.acc = null; b.float = null; b.err = null; b.mine = false; S.shot = performance.now(); S.sd = blktDist(); if (!S.stage && walk.air) S.clock.rate(0.25);   // 第一顆慢慢飛過來
+  S.vin = b.v.length(); b.v.set((wx - p.x) / T, (y - p.y) / T + 4.9 * T, (wz - p.z) / T); b.acc = null; b.float = null; b.err = null; b.mine = false; S.shot = performance.now(); S.shotAt = S.now; S.sd = blktDist(); if (!S.stage && walk.air) S.clock.rate(0.25);   // 第一顆慢慢飛過來
 }
 // ---- 第二顆起：不停，該做的時候亮一下
 function blktSignal(a, d) { const S = BLKT; blktUi(S.jumped ? (S.land ? '' : 'move') : S.up ? 'jump' : !S.set ? '' : d > BLKT_C.near ? 'go' : 'wait'); }
 function blktEvent(name, d, ball) { const S = BLKT; if (!S || name !== 'block' || ball !== S.b || S.hit) return; S.hit = { kind: d.kind, aim: d.aim, t: performance.now() }; S.ph = 'out'; S.clock.go(); blktDone(true, ''); }
 function blktOver() {
-  const S = BLKT, b = S.b; if (S.shot ? performance.now() - S.shot < 450 && !b.floorHit : balls.includes(b) && !b.floorHit && (!VM.on || VM.phase === 'rally' && VM.ball === b)) return false;
+  const S = BLKT, b = S.b; if (S.shot ? S.now - S.shotAt < 450 && !b.floorHit : balls.includes(b) && !b.floorHit && (!VM.on || VM.phase === 'rally' && VM.ball === b)) return false;
   blktDone(false, !S.shot ? '' : !S.jumped ? (S.sd > 1.3 ? '沒站到他前面' : '要按攔網') : S.sd > 1.3 ? '沒站到他前面' : S.jumped - S.up < -100 || S.land ? '跳太早' : S.jumped - S.up > 450 || S.aimed ? '跳太慢' : '手沒移過去'); return true;
 }
 function blktDone(ok, why) {
