@@ -126,6 +126,7 @@
         if (m && !m.hid && old < 7 * 86400000) { n++; if (!hit || m.at > hit.at) hit = m; }
       }
       if (hit) add('game', '上次畫面突然關掉（疑似閃退）', '', { cnt: n, was: { page: hit.page, ver: hit.ver, sec: Math.round((hit.at - hit.t0) / 1000), ago: Math.round((Date.now() - hit.at) / 1000), ld: hit.ld, ...hit.x, ...hit.c } });
+      if (hit && /^gym/.test(hit.page) && Date.now() - hit.at < 30000) sessionStorage.setItem('vb.crashAt', String(Date.now()));   // 12-28 球館剛閃退、馬上重開：清晰度先低一點（02-render-setup.js）
     } catch (e) { return; }   // 不能存（無痕模式）：整個不記
     const TRAIL = 'vb.trail', tr = (() => { try { return JSON.parse(sessionStorage.getItem(TRAIL)) || {}; } catch (e) { return {}; } })(), lobby = !/^gym/.test(page);
     const sa = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 1 : undefined; tr.pg = (tr.pg || 0) + 1;
