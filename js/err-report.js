@@ -89,7 +89,7 @@
     }
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
     if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
-    if (MIXED.test(e.message) && retryOnce(1500)) { e.stopImmediatePropagation(); add('load', '新舊程式混到，自動重新載入一次', e.message); return; }   // 等 1.5 秒讓網站換完；球館那邊先不說失敗，重新載入後還是不行才說
+    if (MIXED.test(e.message) && retryOnce(1500)) { e.stopImmediatePropagation(); add('load', '新舊程式混到，自動重新載入一次', e.message); flush(false); return; }   /* 12-29 馬上送：等到重新載入那一瞬間才送，偶爾會送丟 */   // 等 1.5 秒讓網站換完；球館那邊先不說失敗，重新載入後還是不行才說
     if (/ResizeObserver loop/.test(e.message)) return;   // 瀏覽器自己的警告，不影響畫面
     if (/__firefox__|_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;   // Threads／IG 內建瀏覽器塞進頁面的程式出錯，不是遊戲的
     add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));

@@ -23,12 +23,12 @@ const root = path.resolve(__dirname, '..'), three = pathToFileURL(path.join(root
     const seg = (P, a, b) => { const d = b.clone().sub(a), t = Math.max(0, Math.min(1, P.clone().sub(a).dot(d) / d.lengthSq())); return a.clone().addScaledVector(d, t).distanceTo(P); };
     const snap = (M) => { const o = {}; for (const n in M.B) o[n] = wpos(M.B[n]); return o; };
     // 每格先擺回原本的姿勢再補（遊戲也是這樣），回傳碰球那一格的樣子
-    const play = (pose, slot, p, on, hz = 60) => {
+    const play = (pose, slot, p, on, hz = 60, lead = 0.4, spd = 1) => {   // lead＝碰球前幾秒才知道球點；spd＝慢動作
       globalThis.VBSettings = { sample: on }; const M = make(pose), base = [M.rt, ...Object.values(M.B)].map((o) => [o, o.position.clone(), o.quaternion.clone()]), first = snap(M); let hit = null, last = null, jump = 0;
-      for (let i = 0; i <= hz * 1.2; i++) {
+      for (let i = 0; i <= hz * 1.2 / spd; i++) {
         for (const [o, a, q] of base) { o.position.copy(a); o.quaternion.copy(q); } M.g.updateMatrixWorld(true);
-        const t = 0.4 - i / hz, av = { g: M.g, body: { position: V(0, 0, 0) }, _bballR: 0.118, _tk: pose === 'hit' ? 'spike' : pose, _rcv: {}, _snd: {}, _spk: { push: -1 } };
-        if (t > -0.5 / hz) av[slot] = { on: true, p, t: Math.max(0, t), push: -1 };
+        const t = 0.4 - i * spd / hz, av = { g: M.g, _spd: spd, body: { position: V(0, 0, 0) }, _bballR: 0.118, _tk: pose === 'hit' ? 'spike' : pose, _rcv: {}, _snd: {}, _spk: { push: -1 } };
+        if (t > -0.5 / hz && t < lead) av[slot] = { on: true, p, t: Math.max(0, t), push: -1 };
         contactClose(av, M.R, 1 / hz, 1, 0, K); const s = snap(M); if (last) for (const n in s) jump = Math.max(jump, s[n].distanceTo(last[n]) * hz); last = s; if (t > -0.5 / hz) hit = s;
       }
       return { first, hit, last, jump };
@@ -43,6 +43,8 @@ const root = path.resolve(__dirname, '..'), three = pathToFileURL(path.join(root
       for (const hz of [30, 60, 144]) { const r = play(pose, slot, p, true, hz), e = gap(r.hit); assert(e < 0.03, `${n} ${hz} 張：碰球那一格還差 ${(e * 100).toFixed(1)} 公分`); assert(far(r.first, r.last) < 0.005, `${n} ${hz} 張：碰完沒有收回原位`);
         assert(r.jump < 12, `${n} ${hz} 張：身體一下子跳過去（每秒 ${r.jump.toFixed(1)} 公尺）`); for (const s of ['l', 'r']) assert(r.hit['foot_' + s].y > 0.085, `${n}：腳踩進地板`); if (hz === 60) console.log(`${n}：差 ${(b * 100).toFixed(1)} → ${(e * 100).toFixed(1)} 公分`); }
     }
+    // 12-29 重播常在碰球前最後一格才知道球點：以前一格衝 15 公分
+    for (const [n, [pose, slot, p]] of Object.entries(CASE)) for (const [lead, spd, max] of [[0.02, 1, 4.1], [0.12, 1, 4.6], [0.02, 0.35, 2.5], [9, 0.35, 4.5]]) { const r = play(pose, slot, p, true, 60, lead, spd); assert(r.jump < (n === '舉球' ? 2 : 1) * max, `${n} 前 ${lead} 秒才知道、速度 ${spd}：每秒 ${r.jump.toFixed(1)} 公尺`); assert(far(r.first, r.last) < 0.005, n + '：沒有收回原位'); }
     console.log('PASS 碰到那一格手貼著球，開關關著完全不動');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 })().catch((e) => { console.error(e); process.exit(1); });
