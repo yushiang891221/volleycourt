@@ -8,6 +8,8 @@
 //      LINE、IG、FB 這類 App 裡的瀏覽器照舊請他改用 Safari／Chrome：那些 App 鎖直的，轉不成橫的，玩不了
 //   本機測試：網址加 ?pwa=skip（只在 localhost 有效）跳過第 1 關
 (() => {
+  // 12-28 使用者「有人反映 iPad 沒辦法玩」：說明都寫「手機」「iPhone」，舊 iPad 更新不了也叫他更新 → iPad 說 iPad 的話。iPhone 選「電腦版網站」也自稱 Mac，用螢幕大小分
+  const isPad = (/iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && Math.min(screen.width, screen.height) >= 700;
   // 12-10 錯誤紀錄：iOS 15 進大廳全壞。舊瀏覽器沒有 importmap（Safari 16.4／Chrome 89 才有）＝three.js 和大廳模組全部載不起來 → 直接請他更新，不讓他看到壞掉的大廳
   //   Chrome 89～95 有 importmap 但沒有 HTMLScriptElement.supports，看版本號放行
   const okMap = (() => {
@@ -17,7 +19,7 @@
     return !!cr && +cr[1] >= 89 && !/iPhone|iPad|iPod/.test(navigator.userAgent);
   })();
   if (!okMap) {
-    const old = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    const old = isPad ? '這台 iPad 的系統太舊，要 iPadOS 16.4 以上才能玩' : /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
       ? '請把 iPhone 更新到 iOS 16.4 以上' : '瀏覽器太舊，請更新後再開';
     const show = () => {
       const d = document.createElement('div');
@@ -212,10 +214,13 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
     if (app || skip || tryOut || web) {   // 從主畫面打開、訪客體驗、安卓瀏覽器登入玩：只管橫直
       de.classList.add('m-app');
       const r = make('m-rotate'); r.setAttribute('role', 'alert');
-      r.innerHTML = phoneSvg + '<div>為了更好的體驗，請將手機轉過來</div>';
+      r.innerHTML = phoneSvg + '<div>為了更好的體驗，請將手機轉過來</div>'; const say = r.lastElementChild; let said = '';
       for (const t of ['touchstart', 'touchmove', 'pointerdown', 'click']) r.addEventListener(t, (e) => { if (!((tryOut || web) && android)) e.preventDefault(); e.stopPropagation(); }, { passive: false });   // 安卓訪客：擋掉的話瀏覽器不算「親手點的」，不准全螢幕
       const portrait = matchMedia('(orientation: portrait)');
-      const sync = () => { if (portrait.matches && !gated) { if (!r.open || document.querySelector('dialog[open]:not(.m-rotate)')) front(r); } else if (r.open) r.close(); };
+      const sync = () => {
+        if (isPad) { const t = innerWidth < Math.min(screen.width, screen.height) - 40 ? '請把遊戲視窗放到最大，iPad 橫著拿' : '請把 iPad 橫著拿'; if (said !== t) say.textContent = said = t; }   // 分割畫面、小視窗：iPad 橫著拿，視窗還是直的，光叫他轉沒有用
+        if (portrait.matches && !gated) { if (!r.open || document.querySelector('dialog[open]:not(.m-rotate)')) front(r); } else if (r.open) r.close();
+      };
       portrait.addEventListener('change', sync); addEventListener('resize', sync); sync(); watchDialogs(() => { if (portrait.matches && !gated) front(r); });
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ignore */ }
       if (tryOut || web) {
