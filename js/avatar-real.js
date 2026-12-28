@@ -21,7 +21,7 @@ import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, clothMove } from './cloth-move.js';
 import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, settleRest, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
-import { farMerge, mergedMat } from './far-merge.js';
+import { farMerge, mergedMat, faceMerge, faceMat } from './far-merge.js';
 import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
 import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
@@ -147,7 +147,7 @@ function lodStep() {
   while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
-const LOD_R = new WeakMap(), MG = { on: true, swap: [], n: 0 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
+const LOD_R = new WeakMap(), MG = { on: true, face: true, swap: [], n: 0 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
 function lodReady(geo, lv) { const g = lodGeo(geo, lv); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
 function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近鏡頭的、球旁邊的人用完整版，其他跟比賽中一樣
   const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
@@ -156,6 +156,8 @@ function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近�
   const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
   for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
   if (M) { for (const m of M.list) if (m !== H) { m.visible = false; RC_HID.push(m); } MG.swap.push(H, H.geometry, H.material); H.geometry = M.geo; H.material = M.mat; MG.n++; }
+  const F = lv >= 2 && MG.on && MG.face && R && R.headF && R.headF.visible && faceMerge(R.headF, () => { const h = { material: faceMat(TOON_RAMP), isMesh: true }; patchLit({ traverse: (f) => f(h) }); return h.material; }, rcN);   // 12-28 遠處的臉 8 小片也併成一筆
+  if (F) { const h = F.list[0]; for (const m of F.list) if (m !== h) { m.visible = false; RC_HID.push(m); } MG.swap.push(h, h.geometry, h.material); h.geometry = F.geo; h.material = F.mat; }
 }
 
 export function olCull(cam, h) {
@@ -1229,7 +1231,8 @@ export function warmMats() {
   g.add(...hairWarm(map, toon));   // 會甩的頭髮（12-13）
   for (const m of [...g.children]) { m.castShadow = !m.material.transparent && m.material.side !== THREE.BackSide; m.frustumCulled = false; }
   { const b = new THREE.Bone(), q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k, v = 0) => q.setAttribute(n, new THREE.BufferAttribute(new Float32Array(4 * k).fill(v), k)); F('skinIndex', 4); F('skinWeight', 4, 0.25); F('aP', 1); F('aC', 2, 1);   // 遠處併成一筆的畫法也先準備好，第一次用到才不會停一下
-    const h = new THREE.Group(), m = new THREE.SkinnedMesh(q, mergedMat(TOON_RAMP)); m.add(b); m.bind(new THREE.Skeleton([b])); m.receiveShadow = true; m.frustumCulled = false; m.material.dispose = () => {};   /* 樣本用完會被丟掉：畫法要留著，不然第一次用到又要重新準備 */ h.add(m); patchLit(h, { value: 0 }); g.add(h); }
+    const h = new THREE.Group(), m = new THREE.SkinnedMesh(q, mergedMat(TOON_RAMP)); m.add(b); m.bind(new THREE.Skeleton([b])); m.receiveShadow = true; m.frustumCulled = false; m.material.dispose = () => {};   /* 樣本用完會被丟掉：畫法要留著，不然第一次用到又要重新準備 */ h.add(m); patchLit(h, { value: 0 }); g.add(h);
+    const fm = new THREE.Mesh(q, faceMat(TOON_RAMP)); fm.frustumCulled = false; fm.receiveShadow = false; fm.material.dispose = () => {}; g.add(fm); }
   patchLit(g); return g;
 }
 async function attachHead(R, L) {
@@ -1705,7 +1708,7 @@ function patchLit(root, sandy) {
         }
         sh.fragmentShader = `uniform float uBoost, uSat;
 ${tn ? SHADE_HEAD : ''}` + sh.fragmentShader.replace('#include <opaque_fragment>',
-          `${tn ? shadeGlsl(!!m.userData.mg) : ''}outgoingLight *= ${m.isMeshBasicMaterial ? '1.0' : 'uBoost'};
+          `${tn ? shadeGlsl(m.userData.mf ? 'face' : !!m.userData.mg) : ''}outgoingLight *= ${m.isMeshBasicMaterial ? '1.0' : 'uBoost'};
           outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), outgoingLight, uSat), 0.0);
           #include <opaque_fragment>`);
       };

@@ -94,3 +94,43 @@ export function farMerge(H, lodOf, mk, frame) {
   if (S.sig !== key) { S.list = S.all.filter((o) => o.visible); S.mat ||= mk(); if (!fillMat(S.mat, S.list)) { S.all = []; return null; } S.sig = key; }
   S.E = E; S.was = S.all.map((o) => (o.visible ? lodOf(o) : null)); return (S.res = { list: S.list, geo: E.geo, mat: S.mat });
 }
+
+// ---------- 臉 ----------
+// 12-28 使用者「繼續把這些做好」（安卓慢手機 6 對 6）：每張臉是 8 小片（臉皮、嘴、眼白、眼珠、反光、兩片睫毛線、眉），各自一筆 → 遠處的人併成一筆
+//   一次讀 8 張小貼圖、照這一點屬於哪一片挑；半透明的片照原本的順序疊上去。遠處的臉很小，多讀幾張沒差，省的是處理器準備每一筆的時間
+export function faceMat(ramp) {
+  const m = new THREE.MeshToonMaterial({ gradientMap: ramp, map: WHITE, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });   // 照「不透明」的順序畫（網子才不會被臉蓋掉），但疊的時候會混色
+  const U = m.userData.mf = { col: { value: new Float32Array(MAX * 3) }, k: { value: new Float32Array(MAX * 4) }, t: Array.from({ length: MAX - 1 }, () => ({ value: WHITE })) };   // k：透明度低於多少不畫、兩面都畫、貼著臉皮、半透明 1／臉皮 2
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFc = U.col; sh.uniforms.uFk = U.k; U.t.forEach((x, i) => { sh.uniforms['uF' + (i + 1)] = x; });
+    sh.vertexShader = `attribute float aP;\nuniform vec4 uFk[${MAX}];\nflat out int vP;\n` + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vP = int(aP + 0.5); if (uFk[vP].z > 0.5) gl_Position.z -= gl_Position.w * 5e-7;');   // 跟原本的 polygonOffset 一樣只差一點點：推太多，嘴巴裡的牙齒會穿出來
+    sh.fragmentShader = `uniform vec3 uFc[${MAX}];\nuniform vec4 uFk[${MAX}];\nuniform sampler2D ${U.t.map((_, i) => 'uF' + (i + 1)).join(', ')};\nflat in int vP;\n` + sh.fragmentShader.replace('void main() {', 'void main() {\n if (!gl_FrontFacing && uFk[vP].y < 0.5) discard;')
+      .replace('#include <map_fragment>', `vec4 fT = texture2D(map, vMapUv);\n${U.t.map((_, i) => `{ vec4 q = texture2D(uF${i + 1}, vMapUv); if (vP == ${i + 1}) fT = q; }`).join('\n')}
+ diffuseColor.rgb *= uFc[vP]; diffuseColor *= fT; if (diffuseColor.a < uFk[vP].x) discard; if (uFk[vP].w != 1.0) diffuseColor.a = 1.0;`);
+  };
+  m.customProgramCacheKey = () => 'farFace'; return m;
+}
+const faceOk = (o) => { const m = o.material; return o.isMesh && !!o.userData.kind && !o.userData.of && m.isMeshToonMaterial && !!m.map && plainMap(m.map) && !m.vertexColors && !m.userData.fpcOrig && !/\+mk/.test(m.customProgramCacheKey()); };   // 臉上有特徵的（face-mark.js）臉皮照舊自己畫
+const FGEO = new Map(), FST = new WeakMap(); let fAt = -1;
+function faceGeo(list) {
+  let n = 0, ni = 0; for (const o of list) { const g = o.geometry; n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), A = new Uint8Array(n), I = new Uint16Array(ni); let o = 0, q = 0;
+  list.forEach((m, k) => { const g = m.geometry, a = g.attributes, rp = reader(a.position, 3), rn = reader(a.normal, 3), ru = reader(a.uv, 2), c = a.position.count, ix = g.index, cnt = ix ? ix.count : c;
+    for (let i = 0; i < cnt; i++) I[q++] = o + (ix ? ix.array[i] : i);
+    for (let v = 0; v < c; v++) { rp(v, P, o * 3); rn(v, N, o * 3); ru(v, UV, o * 2); A[o++] = k; } });
+  const g = new THREE.BufferGeometry(), B = THREE.BufferAttribute; g.setAttribute('position', new B(P, 3)); g.setAttribute('normal', new B(N, 3)); g.setAttribute('uv', new B(UV, 2)); g.setAttribute('aP', new B(A, 1)); g.setIndex(new B(I, 1)); return g;
+}
+// 每張畫面、每個遠處的人叫一次。gf＝臉那一組；mk＝做材質。回傳 { list, geo, mat }（list[0] 換上去、其他藏起來），還沒準備好或不能併回傳 null
+export function faceMerge(gf, mk, frame) {
+  let S = FST.get(gf); if (!S) FST.set(gf, S = { all: [], n: -1, at: 0, mat: null, sig: '' });
+  if (S.n !== gf.children.length || frame - S.at > 60) { S.all = gf.children.filter(faceOk).sort((a, b) => a.renderOrder - b.renderOrder); S.n = gf.children.length; S.at = frame; S.sig = ''; }
+  let sig = '', c = 0; for (const o of S.all) if (o.visible) { sig += o.geometry.id + '|'; c++; }
+  if (c < 2 || c > MAX) return null; if (sig === S.sig) { S.E.at = frame; return S.res; }
+  let E = FGEO.get(sig);
+  if (!E) { if (fAt === frame) return null; fAt = frame; E = { geo: faceGeo(S.all.filter((o) => o.visible)), at: frame }; FGEO.set(sig, E);   // 一張畫面最多做一張臉
+    if (FGEO.size > 48) for (const [k, x] of FGEO) if (frame - x.at > 1800) { x.geo.dispose(); FGEO.delete(k); } }
+  E.at = frame; S.mat ||= mk(); const L = S.all.filter((o) => o.visible), U = S.mat.userData.mf;
+  L.forEach((o, i) => { const s = o.material; U.col.value.set([s.color.r, s.color.g, s.color.b], i * 3); U.k.value.set([s.transparent ? 0.004 : s.alphaTest || 0, s.side === THREE.DoubleSide ? 1 : 0, s.polygonOffset ? 1 : 0, s.transparent ? 1 : o.userData.kind === 'skin' ? 2 : 0], i * 4); if (i) U.t[i - 1].value = s.map; else S.mat.map = s.map; });
+  for (let i = L.length; i < MAX; i++) U.t[i - 1].value = WHITE;
+  S.E = E; S.sig = sig; return (S.res = { list: L, geo: E.geo, mat: S.mat });
+}

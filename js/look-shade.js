@@ -51,7 +51,9 @@ const SHADE_GLSL = `if (uLk > 0.5) {
 }
 `;
 // 遠處的人併成一件（far-merge.js）：皮膚和衣服在同一份材質裡，暗面的顏色照零件換（vK.z 小數 .25＝皮膚），走遠時膚色才不會跳一下
-export const shadeGlsl = (merged) => (merged ? 'float lkSk = step(abs(fract(vK.z) - 0.25), 0.1); vec3 lkT0 = mix(uLkT, vec3(1.05, 0.96, 0.94), lkSk), lkB0 = lkSk * vec3(0.07, 0.012, 0.006);\n' + SHADE_GLSL.replace(/uLkT/g, 'lkT0').replace(/uLkB/g, 'lkB0') : SHADE_GLSL);
+//   臉那 8 片也一樣（'face'）：臉皮用 face 那組、其他片用 cloth 那組
+const V3 = (a) => `vec3(${a.map((x) => x.toFixed(3)).join()})`;
+export const shadeGlsl = (merged) => (merged === 'face' ? `float lkSk = step(1.5, uFk[vP].w), lkFc = lkSk * ${KIND.face.f.toFixed(3)}, lkRm = mix(${KIND.cloth.r.toFixed(3)}, ${KIND.face.r.toFixed(3)}, lkSk); vec3 lkT0 = mix(${V3(KIND.cloth.t)}, ${V3(KIND.face.t)}, lkSk), lkB0 = lkSk * ${V3(KIND.face.b)};\n` + SHADE_GLSL.replace(/uLkT/g, 'lkT0').replace(/uLkB/g, 'lkB0').replace(/uLkF/g, 'lkFc').replace(/uLkS\.w/g, 'lkRm') : merged ? 'float lkSk = step(abs(fract(vK.z) - 0.25), 0.1); vec3 lkT0 = mix(uLkT, vec3(1.05, 0.96, 0.94), lkSk), lkB0 = lkSk * vec3(0.07, 0.012, 0.006);\n' + SHADE_GLSL.replace(/uLkT/g, 'lkT0').replace(/uLkB/g, 'lkB0') : SHADE_GLSL);
 // 開關：true＝新受光
 const ON = new Set();
 export const onShade = (f) => { ON.add(f); f(!!G.uLk.value); };
