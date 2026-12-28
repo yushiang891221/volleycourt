@@ -32,6 +32,8 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
           for(const e of d.querySelectorAll('.fg-h,.fg-l div,.fg-tip:not([hidden]),.fg-b button:not([hidden]),.fg-tabs button,svg')){const q=e.getBoundingClientRect();if(q.left<r.left-1||q.right>r.right+1||q.top<r.top-1||q.bottom>r.bottom+1)out.push('超出框：'+(e.textContent||'圖').slice(0,12));}
           const L=[...d.querySelectorAll('svg text')].map(e=>[e.textContent,e.getBoundingClientRect()]),S=d.querySelector('svg').getBoundingClientRect();for(const [t,q] of L){if(q.left<S.left-1||q.right>S.right+1||q.top<S.top-1||q.bottom>S.bottom+1)out.push('字出圖：'+t);}
           for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){const p=L[a][1],q=L[b][1],x=Math.min(p.right,q.right)-Math.max(p.left,q.left),y=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(x>2&&y>p.height*.3)out.push('字疊字：'+L[a][0]+'／'+L[b][0]);}
+          // 字不能被三米線劃過、球路和箭頭不能壓到字（使用者那邊看圖挑出來的）
+          for(const e of d.querySelectorAll('svg path')){if(e.closest('defs')||e.classList.contains('net'))continue;const m=e.getScreenCTM(),n=e.getTotalLength(),hit=new Set();for(let k=0;k<=80;k++){const o=e.getPointAtLength(n*k/80),x=o.x*m.a+m.e,y=o.y*m.d+m.f;for(const [t,q] of L){const g=q.height*.18;if(x>q.left-2&&x<q.right+2&&y>q.top+g&&y<q.bottom-g&&!/^[1-4]$|^你$/.test(t))hit.add(t);}}for(const t of hit)out.push((e.classList[0]==='m3'?'三米線':'球路')+'壓到：'+t);}
           return out`);
         const min = await ev(`return Math.round(Math.min(...[...document.querySelectorAll('#four-guide .sy,#four-guide .nm')].map(e=>parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a))*10)/10`);
         console.log(`  ${name} 第 ${i} 張 圖上最小的字 ${min}px`, bad.length ? bad : '');

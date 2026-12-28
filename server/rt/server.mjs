@@ -871,7 +871,7 @@ function casualResult(code, rk, d, subbed) {
   const A = (d.six || d.bo > 1) && Array.isArray(d.sets) ? d.sets : d.sc; if (!Array.isArray(A) || !(A[0] !== A[1])) return;
   const book = L.data.casual ||= {}, win = A[0] > A[1] ? 0 : 1; let n = 0;
   for (const [id, player] of rk.byId) { const t = againTeam(rk, id); if (t < 0 || subbed?.has(id)) continue; casualAfter(book, player, t === win); n++; }
-  L.save(); console.log('[一般]', code, '打完', JSON.stringify({ sc: d.sc, humans: rk.byId.size, counted: n }));
+  L.save(); console.log('[一般]', code, '打完', JSON.stringify({ sc: d.sc, humans: rk.byId.size, counted: n, left: subbed?.size || 0, min: +((Date.now() - rk.at) / 6e4).toFixed(1) }));
 }
 
 // 配到一場：開一間隱藏的積分賽房間（大廳清單看不到），回傳每個人要用的房號、房間 id、座位表

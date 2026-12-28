@@ -20,6 +20,30 @@
 6 對 6 配對中 | Finding 6v6 | 6対6 マッチング中
 4 對 4 配對中 | Finding 4v4 | 4対4 マッチング中
 站位表 | Positions | 並び方
+4 對 4 站位表 | 4v4 positions | 4対4 並び方
+站哪裡 | Positions | 立ち位置
+我們進攻 | Attack | 攻撃
+對面進攻 | Defense | 守備
+上一張 | Back | 戻る
+下一張 | Next | 次へ
+發球、接球 | Serve, pass | サーブ・守備
+扣球、攔網 | Spike, block | 攻撃・ブロック
+舉球、攔網 | Set, block | トス・ブロック
+助跑扣球 | Spike | スパイク
+網前舉球 | Set | トス
+一起攔網 | Block | ブロック
+守右半邊 | Right half | 右半分
+守左半邊 | Left half | 左半分
+前排兩人、後排兩人，一人一格 | Two in front, two in back, one square each | 前衛2人、後衛2人。1人1マス
+拿回發球權，全隊照箭頭換一格 | Win the serve back: everyone moves one square along the arrows | サーブ権を取り返したら、全員が矢印の向きに1マス動く
+換到後排右的人發球 | Whoever moves to back right serves | バックライトに来た人がサーブ
+球落在誰那格，誰接 | The ball is yours if it lands in your square | 自分のマスに来たボールは自分が取る
+前排右舉球；他接了，就換前排左舉 | Front right sets. If they passed, front left sets | トスはフロントライト。その人が取ったらフロントレフト
+後排也能扣，要在三米線後面起跳 | Back row can spike too, jumping from behind the 3 m line | 後衛も打てる。アタックラインの後ろから跳ぶ
+前排兩個到網前，跟著對面扣球的人攔 | Front two: go to the net and block their hitter | 前衛2人はネット前へ。打つ人に合わせてブロック
+後排兩個一人守一半，不能攔網 | Back two: cover half each. No blocking | 後衛2人は半分ずつ守る。ブロックはできない
+對面吊球，離球近的後排往前補 | On a tip, the closer back player steps up | フェイントは近い後衛が前に出て取る
+點一格，看你站那裡要做什麼 | Tap a square to see your job there | マスを押すと、そこでの役割がわかる
 定級賽 | Placement | 認定戦
 任務 | Missions | ミッション
 輸入訊息 | Type a message | メッセージを入力
