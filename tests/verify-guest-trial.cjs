@@ -288,7 +288,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(await ev(`!!document.getElementById('ts-login')`), false, '登入的人不該看到登入入口');
     outside = []; await ev(`document.getElementById('start').click()`); await sl(3000);
     assert(await ev(`location.pathname.endsWith('/index.html') && !document.querySelector('.acct-google')`), '登入的人按開始要照舊進大廳流程');
-    assert(outside.some((u) => /supabase.*profiles/.test(u)), '登入的人照舊讀自己的帳號');
+    assert(outside.some((u) => /supabase.*(lobby_open|profiles)/.test(u)), '登入的人照舊讀自己的帳號');
     await go('gym.html?site=bs-shenjing&trial=1'); await until('登入的人開體驗場網址要回大廳', `location.pathname.endsWith('/index.html') && location.hash === '#lobby'`);
     await go('gym.html?site=bs-shenjing&practice=1&debug' + PWA); await until('登入的人練習照樣進得去', `location.pathname.endsWith('/gym.html') && window.__siteId`, 90000);
     // 訪客按了積分賽才登入：回來直接打開積分賽（這個分頁剛同步過帳號，不用連資料庫）

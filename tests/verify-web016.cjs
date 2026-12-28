@@ -53,7 +53,7 @@ function lobbyBox(online) {
 
   // ---- 上線心跳（js/last-seen.js）
   const calls = []; let signedIn = true;
-  const hb = { timers: [], sessionStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }), screen: { width: 1920, height: 1080 }, document: { hidden: false },
+  const hb = { timers: [], sessionStorage: { getItem: () => '0' }, matchMedia: () => ({ matches: false }), screen: { width: 1920, height: 1080 }, document: { hidden: false },
     getAccountService: async () => ({ signedIn: async () => signedIn, rpc: async name => { calls.push(name); throw Error(name === 'touch_seen_dev' ? '還沒開通' : 'missing 013'); } }) };
   hb.setInterval = (fn, ms) => { hb.timers.push({ fn, ms }); return hb.timers.length; };
   vm.createContext(hb);
@@ -66,6 +66,17 @@ function lobbyBox(online) {
   signedIn = false; await hb.timers[0].fn(); assert.equal(calls.length, 3, '沒登入不回報');
   signedIn = true; hb.document.hidden = true; await hb.timers[0].fn(); assert.equal(calls.length, 3, '分頁在背景不回報');
   console.log('PASS 上線心跳：只開一次、5 分鐘、沒登入／背景不回報、舊函式退回');
+
+  // 12-28 剛進大廳：等第一次心跳，心跳帶回來就不另外回報；8 秒沒等到才自己回報
+  for (const beat of [true, false]) {
+    const got = [], w = { mark: null, sessionStorage: { getItem: () => w.mark }, matchMedia: () => ({ matches: false }), screen: { width: 1920, height: 1080 }, document: { hidden: false }, setInterval: () => 1, clearTimeout() {},
+      setTimeout: (f, ms) => { assert.equal(ms, 8000); w.late = f; }, addEventListener: (k, f) => { assert.equal(k, 'vb-beat'); w.onbeat = f; }, getAccountService: async () => ({ signedIn: async () => true, rpc: async name => { got.push(name); } }) };
+    vm.createContext(w); vm.runInContext(read('js/last-seen.js').replace(/^import .*;\r?\n/m, '').replace('export function', 'function'), w);
+    w.startLastSeen(); await new Promise(resolve => setImmediate(resolve)); assert.deepEqual(got, [], '先等心跳');
+    if (beat) { w.mark = '1'; w.onbeat(); } else w.late();
+    await new Promise(resolve => setImmediate(resolve)); assert.deepEqual(got, beat ? [] : ['touch_seen_dev']);
+  }
+  console.log('PASS 剛進大廳先等心跳：等到就不重複回報，等不到照舊自己回報');
 
   // ---- 其他接線
   assert.match(lobby, /openFriendsPanel\(\(\) => players\.map\(p => p\.name\)\)/);
