@@ -49,17 +49,18 @@ export function lossRunAfter(run, changes, skip = new Set()) {   // 打完一場
   return run;
 }
 // 2026-12-28 使用者「定級賽應該要只會遇到弱的電腦跟弱的玩家 5場就好 如果一直贏跟一直輸 遇到的對手也會逐步調整」（數字跟電腦球員部門一起定）
-//   對手全是電腦：第 1 場變弱 0.35（500 分是 0.3），每贏一場 -0.07、每輸一場 +0.1；四連贏後第 5 場 0.07（約 880 分），接得上全贏的 1001 分
+//   對手全是電腦：2 對 2 第 1 場就用最弱的 1，每贏一場 -0.15、每輸一場 +0.15（四連贏後 0.4）；6 對 6 從 0.7 開始，一場 0.1（四連贏後 0.3＝500 分）
+//   真實紀錄：2 對 2 新玩家碰到 0.3 只贏 6%、碰到（還沒加慢的）1 也只贏 21%，所以從最弱開始；目標第一場贏五成，還沒量到，上線後照紀錄調
 //   定級完第 6～10 場慢慢接回照分數配，不會一下變難；只會比照分數弱、不會更強。連輸 3 場（easyFoes）照舊更優先
 //   隊上每個真人都要在定級（或剛定級完）才算；有老手隊友就照一般規則
-export const PLACE_RK = 0.35, PLACE_RK_WIN = 0.07, PLACE_RK_LOSS = 0.1, PLACE_EASE = 5;
+export const PLACE_RK = { '2v2': { start: 1, step: 0.15 }, '6v6': { start: 0.7, step: 0.1 } }, PLACE_EASE = 5;
 const isNew = p => Number.isFinite(p.placed) && p.placed < PLACEMENT_GAMES;
 const lossOfP = p => Math.max(0, (p.placed || 0) - (p.wins || 0));
-export const placementRk = p => Math.round(Math.max(0, Math.min(1, PLACE_RK - PLACE_RK_WIN * (p.wins || 0) + PLACE_RK_LOSS * lossOfP(p))) * 100) / 100;
-export function placementFoe(team) {   // 回 null（照一般規則）或 { rk, rating }：對面電腦變弱多少、名單和結算當作幾分
+export const placementRk = (p, mode) => { const { start, step } = PLACE_RK[mode] || PLACE_RK['2v2']; return Math.round(Math.max(0, Math.min(1, start + step * (lossOfP(p) - (p.wins || 0)))) * 100) / 100; };
+export function placementFoe(team, mode) {   // 回 null（照一般規則）或 { rk, rating }：對面電腦變弱多少、名單和結算當作幾分
   if (!team.length || !team.every(p => Number.isFinite(p.placed) && p.placed < PLACEMENT_GAMES + PLACE_EASE)) return null;
-  if (!team.some(p => isNew(p) || placementRk(p) > rookieFor(p.rating))) return null;   // 照分數配就夠弱了
-  const rk = Math.round(team.reduce((s, p) => { const base = rookieFor(p.rating), k = Math.max(0, p.placed - PLACEMENT_GAMES + 1) / (PLACE_EASE + 1), v = placementRk(p); return s + (isNew(p) ? v : Math.max(base, v + (base - v) * k)); }, 0) / team.length * 100) / 100;
+  if (!team.some(p => isNew(p) || placementRk(p, mode) > rookieFor(p.rating))) return null;   // 照分數配就夠弱了
+  const rk = Math.round(team.reduce((s, p) => { const base = rookieFor(p.rating), k = Math.max(0, p.placed - PLACEMENT_GAMES + 1) / (PLACE_EASE + 1), v = placementRk(p, mode); return s + (isNew(p) ? v : Math.max(base, v + (base - v) * k)); }, 0) / team.length * 100) / 100;
   return { rk, rating: Math.round(Math.max(0, 1 - rk / ROOKIE_MAX) * EASY_MAX) };
 }
 //   真人：定級的人只跟定級的人（勝敗差不多）或分數低的人同場；多贏幾場，可以遇到的分數高一點。等的時間不變，沒有就補弱電腦

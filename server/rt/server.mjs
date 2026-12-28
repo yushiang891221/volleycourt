@@ -872,7 +872,7 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   const easy = extra?.cup ? [false, false] : easyFoes(match.teams, p => L.data.lossRun?.[p]);
   easy.forEach((on, t) => { if (on) tg[1 - t] = 0; });
   // 12-28 定級賽：對手全是電腦時照勝敗給弱電腦（matchmaker.mjs placementFoe）；連輸 3 場的優先
-  const place = [0, 1].map(t => extra?.cup || easy[t] || match.teams[1 - t].length ? null : placementFoe(match.teams[t]));
+  const place = [0, 1].map(t => extra?.cup || easy[t] || match.teams[1 - t].length ? null : placementFoe(match.teams[t], match.mode));
   place.forEach((x, t) => { if (x) tg[1 - t] = x.rating; });
   if (easy.some(Boolean)) console.log('[配對] 新手連輸，對面電腦用最弱', match.mode, JSON.stringify(match.teams.map(tm => tm.map(p => [p.name, p.rating, L.data.lossRun?.[p.player] || 0]))));
   // 2026-12-11 使用者：真人的電腦隊友高一階（新手以下／新手→球友、球友→高手、高手→校隊、校隊、企聯同級；表在 matchmaker.mjs 的 AI_MATE_UP），只限對手全是電腦；

@@ -12,11 +12,11 @@ const { makeDb } = require('./supabase-db.cjs');
   const set = (player, rating, games, mode = '2v2', days = 0) => db.query(`insert into public.ranked_ratings(player, mode, rating, games, peak, last_played) values ($1, $2, $3, $4, $3, now() - ($5 || ' days')::interval)`, [player, mode, rating, games, String(days)]);
 
   const a = await db.player('阿明'), b = await db.player('小晴'), c = await db.player('阿哲'), d = await db.player('可可'), e = await db.player('老鳥');
-  await set(a, 3200, 12); await set(b, 5400, 30); await set(c, 2100, 9); await set(d, 4000, 15); await set(e, 9000, 50, '2v2', 20);
+  await set(a, 3200, 12); await set(b, 5400, 30); await set(c, 2100, 4); await set(d, 4000, 15); await set(e, 9000, 50, '2v2', 20);
   await set(b, 1500, 11, '6v6');
 
   let r = await board(a, '2v2', 'all');
-  assert.deepEqual(r.rows.map(x => x.name), ['小晴', '可可', '阿明'], '照分數排；未滿 10 場、14 天沒打的不上榜');
+  assert.deepEqual(r.rows.map(x => x.name), ['小晴', '可可', '阿明'], '照分數排；未滿 5 場（12-28 定級賽改 5 場，supabase/093）、14 天沒打的不上榜');
   assert.deepEqual(r.rows.map(x => x.rank), [1, 2, 3]); assert.equal(r.rows[0].rating, 5400);
   assert.equal(r.me.rank, 3); assert.equal(r.me.need, 0);
   r = await board(c, '2v2', 'all'); assert.equal(r.me.rank, null); assert.equal(r.me.need, 1, '再打 1 場上榜');
