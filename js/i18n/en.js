@@ -2135,6 +2135,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "落點沒進藍圈：發之前先把落點圈對準藍圈（轉頭＝方向，右半邊上下拖＝遠近）。":"It missed the blue circle. Line up the target before you serve (look to aim, drag up/down for distance).",
 "落點未進入藍色區域，調整方向再試一次。":"It missed the blue zone. Adjust your aim and try again.",
 "跳過教學":"Skip",
+"跳過":"Skip",
 "滑鼠左鍵":"Left click",
 "走到黃圈":"Go to the yellow circle",
 "換你自己打":"Your turn",
