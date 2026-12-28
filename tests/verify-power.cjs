@@ -1,0 +1,48 @@
+'use strict';
+// 12-29 樣板一球第二段：接、舉、扣的身體出力先後（js/avatar-power.js）。用一副簡單骨架算：腿先、身體跟上、碰球那一刻回到原位（手才貼得到球）；第一人稱、慢動作停住、開關關著都不動
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { pathToFileURL } = require('node:url'), assert = require('node:assert');
+const root = path.resolve(__dirname, '..'), three = pathToFileURL(path.join(root, 'js/vendor/three-0.160.0/build/three.module.js')).href;
+(async () => {
+  const real = fs.readFileSync(path.join(root, 'js/avatar-real.js'), 'utf8');
+  assert.match(real, /if \(globalThis\.VBSettings\?\.sample\) import\('\.\/avatar-power\.js'\)/, '開關開著才下載'); assert.doesNotMatch(real, /^import .*avatar-power/m);
+  const at = (s) => { const i = real.indexOf(s); assert(i > 0, s); return i; };
+  assert(at('if (powerStep) powerStep(') < at('  spikeOnBall(av, R, dt, ds, gs, jy);') && at('if (powerStep) powerStep(') < at('  recvCenter(av, R); recvReach('), '要在伸手之前，手才會補回球上');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'power-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'p.mjs'), fs.readFileSync(path.join(root, 'js/avatar-power.js'), 'utf8').replace("from 'three'", `from '${three}'`));
+    const T = await import(three), { powerStep, POWER } = await import(pathToFileURL(path.join(dir, 'p.mjs')).href), V = (x, y, z) => new T.Vector3(x, y, z), wpos = (b) => b.getWorldPosition(V());
+    const setWorldQ = (b, q) => { b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q)); b.updateMatrixWorld(true); };
+    const ik = (a, b, c, t, pole) => { const S = wpos(a), l1 = S.distanceTo(wpos(b)), l2 = wpos(b).distanceTo(wpos(c)), d = t.clone().sub(S), L = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(d.length(), (l1 + l2) * 0.9999)); d.normalize(); const ca = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), p = pole.clone().sub(S); p.addScaledVector(d, -p.dot(d)).normalize(); const k = S.clone().addScaledVector(d, ca * l1).addScaledVector(p, Math.sqrt(1 - ca * ca) * l1), g = S.clone().addScaledVector(d, L);
+      for (const [x, y, w] of [[a, b, k], [b, c, g]]) { const q = new T.Quaternion().setFromUnitVectors(wpos(y).sub(wpos(x)).normalize(), w.clone().sub(wpos(x)).normalize()); setWorldQ(x, q.multiply(x.getWorldQuaternion(new T.Quaternion()))); } };
+    const K = { wpos, setWorldQ, ikLeg: (B, s, t, p) => ik(B['thigh_' + s], B['calf_' + s], B['foot_' + s], t, p) };
+    const make = (tilt, bend) => { const g = new T.Group(), rt = new T.Group(), B = {}; g.add(rt); const add = (n, par, x, y, z) => { const o = new T.Object3D(); o.name = n; par.add(o); par.updateWorldMatrix(true, false); o.position.copy(par.worldToLocal(V(x, y, z))); B[n] = o; return o; };
+      const pe = add('pelvis', rt, 0, 1, 0), s1 = add('spine_01', pe, 0, 1.1, 0), s2 = add('spine_02', s1, 0, 1.22, 0), s3 = add('spine_03', s2, 0, 1.34, 0); add('neck_01', s3, 0, 1.52, 0);
+      for (const [s, k] of [['l', 1], ['r', -1]]) { const th = add('thigh_' + s, pe, 0.1 * k, 0.97, 0), ca = add('calf_' + s, th, 0.1 * k, 0.53, 0.06); add('foot_' + s, ca, 0.1 * k, 0.1, 0); add('upperarm_' + s, add('clavicle_' + s, s3, 0.05 * k, 1.45, 0), 0.18 * k, 1.45, 0); if (bend) ca.rotation.x = bend; }
+      if (tilt) s1.rotation.x = tilt; g.updateMatrixWorld(true); return { g, B, R: { root: rt, B } }; };
+    const O = T.Object3D.prototype, O0 = [O.getWorldPosition, O.getWorldQuaternion];
+    // 每格先擺回原本的姿勢再加（遊戲也是這樣）
+    const play = (tk, slot, o = {}) => { const M = make(o.tilt, o.bend), all = [M.R.root, ...Object.values(M.B)], base = all.map((b) => [b.position.clone(), b.quaternion.clone()]), hz = o.hz || 60, out = [];
+      const s0 = wpos(M.B.upperarm_r), f0 = [wpos(M.B.foot_l), wpos(M.B.foot_r)];
+      for (let i = 0; i <= hz * 1.4; i++) { all.forEach((b, j) => { b.position.copy(base[j][0]); b.quaternion.copy(base[j][1]); }); M.g.updateMatrixWorld(true);
+        const t = 0.5 - i / hz, hit = t <= 1e-6, av = { g: M.g, left: !!o.left, _tk: t > -0.25 ? tk : null, _fpv: o.fp, _spd: o.spd, _spk: { push: -1 }, _rcv: {}, _snd: { push: -1 } };
+        if (slot === '_spk') av._spk = hit ? { push: Math.min(-t, 0.6), on: false } : { push: -1, on: t < 0.2, t }; else if (t < 0.38 && t > -0.09) av[slot] = { on: !hit || slot === '_rcv', t: Math.max(0, t), push: hit && slot === '_snd' ? Math.max(0, -t) : -1 };
+        O.getWorldPosition = function (t) { this.updateWorldMatrix(false, false); return t.setFromMatrixPosition(this.matrixWorld); }; O.getWorldQuaternion = function (t) { this.updateWorldMatrix(false, false); this.matrixWorld.decompose(V(), t, V()); return t; };   // 遊戲擺姿勢時讀位置不會更新上層骨頭（js/avatar-real.js rfGWP），照樣試
+        try { powerStep(av, M.R, 1 / hz, 1, o.jy ?? (slot === '_spk' ? 0.6 : 0), K); } finally { [O.getWorldPosition, O.getWorldQuaternion] = O0; } M.g.updateMatrixWorld(true);
+        const p = wpos(M.B.pelvis), n = wpos(M.B.neck_01).sub(p), yaw = (a, b) => { const d = wpos(M.B[a]).sub(wpos(M.B[b])); return Math.atan2(-d.z, d.x); };
+        out.push({ t, hip: p.y, lean: Math.atan2(n.z, n.y), pv: yaw('thigh_l', 'thigh_r'), sh: yaw('upperarm_l', 'upperarm_r'), knee: M.B.calf_r.rotation.x, arm: wpos(M.B.upperarm_r).distanceTo(s0), foot: Math.max(wpos(M.B.foot_l).distanceTo(f0[0]), wpos(M.B.foot_r).distanceTo(f0[1])), hand: M.R.pwH || 0 }); }
+      return out; };
+    const near = (L, t) => L.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), least = (L, k) => L.reduce((a, b) => b[k] < a[k] ? b : a), most = (L, k) => L.reduce((a, b) => b[k] > a[k] ? b : a);
+    for (const hz of [30, 60, 120]) {
+      const S = play('set', '_snd', { hz }), lo = least(S, 'hip'), c = near(S, 0); assert(lo.hip < 0.9 && lo.t > 0.1 && lo.t < 0.25, `舉球先蹲 ${lo.hip} ${lo.t}`); assert(Math.abs(c.hip - 1) < 0.005 && c.hand < 0.005, '舉球碰球那一刻站回來、手到位'); assert(S.every((x) => x.foot < 0.006), '舉球蹲的時候腳踩在原地');
+      assert(near(S, 0.1).hand > 0.05 && near(S, 0.1).hip > lo.hip, '腿先往上、手還沒到');
+      const H = play('spike', '_spk', { hz }), w = near(H, 0.22); assert(w.lean < -0.12 && w.knee > 0.4, `扣球先往後拉開 ${w.lean} ${w.knee}`); assert(Math.abs(near(H, 0).lean) < 0.08, '扣球碰球時身體回正'); assert(near(H, -0.1).lean > 0.05, '打完往前彎'); assert(most(H, 'arm').arm < 0.001, '揮臂的肩膀留在原位，手才到得了球');
+      const R = play('bump', '_rcv', { hz }); assert(most(R, 'lean').lean > 0.05 && most(R, 'lean').t > 0.05, `接球前上身往前壓 ${most(R, 'lean').lean} ${most(R, 'lean').t}`); assert(Math.abs(near(R, 0).lean) < 0.03, '接球那一刻回到原位'); assert(least(R, 'lean').t < 0, '碰到後才往上帶');
+      for (const L of [S, H, R]) { const z = L[L.length - 1]; assert(Math.abs(z.hip - 1) < 0.003 && Math.abs(z.lean) < 0.003 && Math.abs(z.sh) < 0.003, '做完完全回到原本的樣子'); }
+    }
+    const H = play('spike', '_spk', { hz: 120 }), half = (k) => { const a = near(H, 0.2)[k], z = near(H, -0.05)[k]; return H.find((x) => x.t < 0.2 && (x[k] - a) / (z - a) > 0.5).t; }; assert(half('pv') > half('sh') + 0.02, `髖比肩膀先轉 ${half('pv')} ${half('sh')}`);
+    const Lh = play('spike', '_spk', { left: true }); assert(Math.sign(near(Lh, 0.22).sh) === -Math.sign(near(H, 0.22).sh), '左撇子左右相反');
+    assert(near(play('spike', '_spk', { tilt: -0.6, bend: 1.8 }), 0.22).lean > -0.62, '本來就往後仰的（電腦球員）不再加');
+    for (const [a, b] of [['set', '_snd'], ['spike', '_spk'], ['bump', '_rcv']]) { for (const x of play(a, b, { fp: true })) assert(Math.abs(x.hip - 1) < 1e-9 && Math.abs(x.lean) < 1e-9, '第一人稱不動'); for (const x of play(a, b, { spd: 0 })) assert(Object.values(x).every(Number.isFinite), '重播停住那一格不能壞'); }
+    assert.strictEqual(POWER.on, true); console.log('接、舉、扣：腿先出力、身體跟上、手最後到；碰球那一刻回到原位 通過');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+})().catch((e) => { console.error(e); process.exit(1); });

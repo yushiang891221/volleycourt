@@ -1,0 +1,62 @@
+// 12-29 樣板一球第二段：接、舉、扣的身體出力先後＝腿先、身體跟上、手最後到
+//   以前：舉球從頭到尾腿是直的；扣球在空中身體像一根棍子，碰球那一格軀幹突然前彎 14 度；接球上身角度整段不變
+//   做法：在伸手（spikeOnBall／recvReach／setReach）之前先擺腿和軀幹，碰球那一刻全部回到原位 → 手照舊伸到球上、貼球照舊（js/avatar-contact.js）
+//   只動畫面：判定、跳多高、球路、連線資料都不看這裡。樣板開關（js/settings.js sample）關著時這個檔不會下載；第一人稱看自己不動（鏡頭跟著頭）
+import * as THREE from 'three';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), c01 = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = c01(x); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
+export const POWER = {
+  on: true,   // 量前後用
+  hit: { lead: 0.16, arch: -0.26, max: -0.36, open: 0.2, hip: 0.1, hipGo: 0.16, thigh: 0.22, knee: 0.8, kmax: 1.15, fold: 0.12 },   // 扣球：往後拉開（連原本的最多到 max）、肩膀和髖打開幾弧度；揮的時候髖先轉過去；大腿往後、膝蓋彎（最多到 kmax）；打完前彎
+  set: { dip: 0.13, low: 0.17, hand: 0.1, handGo: 0.12 },   // 舉球：蹲多少公尺、碰球前幾秒最低；手低多少、最後幾秒才往上
+  bump: { lean: 0.14, max: 0.6, back: -0.08 },                      // 接球：碰球前上身往前壓，碰到後跟著腿抬起來
+};
+const KEY = ['a', 'y', 'pv', 'th', 'kn'];   // 前彎、肩轉、髖轉、大腿往後、膝蓋彎
+const SP = [0.25, 0.4, 0.35], QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QP = new THREE.Quaternion();
+const fresh = (b, top) => { if (b !== top && b.parent) fresh(b.parent, top); b.updateWorldMatrix(false, false); };   // 擺姿勢時讀位置不會更新上層骨頭（avatar-real.js rfGWP）：從骨盆一節一節算下來
+function turn(b, ax, an, yaw = 0, k = 1) {   // 繞世界的軸轉一根骨頭；不更新底下的骨頭（最後一次更新）
+  if (!b) return; QA.setFromAxisAngle(ax, an); if (yaw) QA.premultiply(QB.setFromAxisAngle(UP, yaw * k));
+  b.parent.getWorldQuaternion(QP); b.quaternion.premultiply(QB.copy(QP).invert().multiply(QA).multiply(QP)); b.updateWorldMatrix(false, false);
+}
+export function powerStep(av, R, dt, ds, jy, K) {
+  const S = R.pw || (R.pw = { a: 0, y: 0, pv: 0, th: 0, kn: 0, dip: 0, c: 0, b: null, t0: 9, live: false, q: 9, on: null }), B = R.B, k = av._spk, r = av._rcv, s = av._snd, D = dt * (av._spd ?? 1); R.pwH = 0;
+  const tk = av._tk, T = { a: 0, y: 0, pv: 0, th: 0, kn: 0 }; let rate = 12, dip = 0, hand = 0, act = null;
+  if (!POWER.on || av._fpv || av._db || av._emo || (av._fa || 0) > 0.05 || av._srvBall || !B.spine_01 || !B.foot_l || (r && r.fp && tk === 'bump') || (s && s.fp && tk === 'set')) { if (S.live) { for (const n of KEY) S[n] = 0; S.c = S.dip = 0; S.b = null; S.live = false; } S.on = null; S.q = 9; return; }
+  if (!tk && !(r && r.on) && !(k && k.push >= 0 && k.push < 0.45) && !S.live) { S.on = null; S.q = 9; S.b = null; return; }   // 沒在碰球：不用算
+  const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), at = (n) => V().setFromMatrixPosition(B[n].matrixWorld);
+  const tr = K.wpos(B.neck_01 || B.spine_03).sub(at('pelvis')), b0 = Math.atan2(tr.dot(F), tr.y);   // 軀幹原本前傾幾弧度：電腦球員起跳本來就往後仰、膝蓋本來就彎，夠了就不再加
+  const air = c01((jy - 0.05) / 0.3), sg = av.left ? 1 : -1;
+  if (k && k.push >= 0 && k.push < 0.45 && (tk === 'spike' || S.q < 0.45)) {   // 打到了：順著前彎，腿往前收，慢慢還原
+    const P = POWER.hit, q = k.push, f = 1 - ease((q - 0.1) / 0.3); act = 'spike'; rate = 26; S.q = q; S.on = null;
+    T.a = P.fold * ease(q / 0.08) * f; T.y = -sg * 0.12 * f; T.pv = -sg * P.hipGo * f; T.th = -0.24 * f * air; T.kn = 0.22 * f * air;
+  } else if (tk === 'spike') {
+    const P = POWER.hit, w = Math.max(air, 0.35); act = 'spike'; let u = 0; S.q = 0;
+    if (k && k.on) { if (S.on !== 'spike') { S.on = 'spike'; S.t0 = Math.max(0.06, Math.min(P.lead, k.t)); } u = c01(1 - k.t / S.t0); rate = 40; } else S.on = null;
+    const x = av.left ? 'l' : 'r', kn = at('calf_' + x), k0 = kn.clone().sub(at('thigh_' + x)).angleTo(at('foot_' + x).sub(kn)), n = c01((b0 - P.max) / -P.arch), nk = c01((P.kmax - k0) / P.knee);
+    const h = ease(u / 0.55), b = ease((u - 0.25) / 0.75);   // 髖先轉、腿先甩，胸口晚一點，手（spikeOnBall）最後
+    T.pv = sg * mix(P.hip, -P.hipGo, h) * w; T.th = mix(P.thigh * n, -0.2 * nk, h) * air; T.kn = mix(P.knee, 0.25, h) * nk * air; T.a = mix(P.arch * n, 0, b) * w; T.y = sg * mix(P.open * n, -0.1, b) * w;
+  } else if (r && r.on && (tk === 'bump' || !tk)) {
+    act = 'bump'; rate = 40; if (r.t > 0) { S.q = 0; T.a = Math.max(0, Math.min(POWER.bump.lean, POWER.bump.max - b0)) * ease((0.34 - r.t) / 0.16) * Math.sin(Math.PI / 2 * c01(r.t / 0.13)); } else { S.q += D; T.a = POWER.bump.back * Math.sin(Math.PI * c01(S.q / 0.3)); }
+  } else if (tk === 'bump' && S.q < 0.3) { act = 'bump'; rate = 40; S.q += D; T.a = POWER.bump.back * Math.sin(Math.PI * c01(S.q / 0.3)); }
+  else if (tk === 'set' && s && s.on && jy < 0.05) {
+    const P = POWER.set, v = R.step && R.step.v ? Math.hypot(R.step.v.x, R.step.v.z) : 0; act = 'set'; if (S.on !== 'set') { S.on = 'set'; S.t0 = s.t; }
+    const w = (1 - c01(av._lowK || 0)) * (1 - 0.7 * c01((v - 0.8) / 0.8)) * c01((S.t0 - 0.08) / 0.2) * (1 - (av._one ? av._one.w : 0)), g = ease((S.t0 - s.t) / Math.max(0.05, S.t0 - P.low));
+    dip = P.dip * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.low)); hand = P.hand * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.handGo));
+  } else { S.on = null; S.q = 9; }
+  if (!act && !S.live) return;
+  // 換姿勢那一格軀幹會突然彎過去：多出來的先扣住，分幾格補完
+  if (act === 'spike' || S.c) { const b = b0; if (S.b != null && act === 'spike') { const j = b - S.b, m = 2.2 * Math.max(D, 0.004); S.c -= j - Math.max(-m, Math.min(m, j)); S.c = Math.max(-0.5, Math.min(0.5, S.c)); } S.b = b; S.c *= Math.exp(-13 * D); if (Math.abs(S.c) < 0.002) S.c = 0; } else S.b = null;
+  const e = 1 - Math.exp(-(act ? rate : 14) * D); let on = Math.abs(S.c); for (const n of KEY) { S[n] += (T[n] - S[n]) * e; if (!act && Math.abs(S[n]) < 0.002) S[n] = 0; on += Math.abs(S[n]); }
+  S.dip = act === 'set' ? dip : s && s.push >= 0 ? Math.max(0, S.dip - 2.5 * D) /* 已經碰到球：馬上站回來 */ : S.dip * Math.exp(-14 * D); if (S.dip < 0.001) S.dip = 0; R.pwH = hand; S.live = !!act || on > 0 || S.dip > 0;
+  const a = S.a + S.c;
+  if (S.dip) {   // 蹲：髖往下，腳踩在原地
+    const ft = ['l', 'r'].map((x) => [K.wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), K.wpos(B['calf_' + x])]);
+    R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(V()).addScaledVector(UP, -S.dip).addScaledVector(F, -0.25 * S.dip))); R.root.updateMatrixWorld(true);
+    ['l', 'r'].forEach((x, i) => { K.ikLeg(B, x, ft[i][0], ft[i][2].addScaledVector(F, 0.35)); K.setWorldQ(B['foot_' + x], ft[i][1]); });
+  }
+  const sh = act !== 'set' && jy > 0.05 ? B['upperarm_' + (av.left ? 'l' : 'r')] : null, s0 = sh && K.wpos(sh), pv = jy > 0.05 ? S.pv : 0, lean = a + (S.dip ? 0.5 * S.dip : 0);
+  if (Math.abs(pv) > 0.002) turn(B.pelvis, UP, pv);   // 站在地上不轉髖，腳才不會滑
+  if (Math.abs(lean) > 0.002 || Math.abs(S.y - pv) > 0.002) { ['spine_01', 'spine_02', 'spine_03'].forEach((n, i) => turn(B[n], L, lean * SP[i], S.y - pv, SP[i])); turn(B.neck_01, L, -lean * 0.75, -S.y); }   // 頭留在原來的方向看球
+  if (jy > 0.05 && (S.th || S.kn)) for (const x of ['l', 'r']) { const f = (x === 'l') === !!av.left ? 1 : 0.75; turn(B['thigh_' + x], L, S.th * f); turn(B['calf_' + x], L, S.kn * f); }
+  if (sh) { fresh(sh, B.pelvis); R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(V()).add(s0.sub(at(sh.name))))); }   // 空中：揮臂的肩膀留在原位，換成髖往前送（拉弓的樣子），手到得了的地方不變
+  R.root.updateMatrixWorld(true);
+}
