@@ -18,10 +18,10 @@ const web = http.createServer((q, r) => { const u = decodeURIComponent(q.url.spl
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); }); });
 const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
 const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.log('過：' + t);
-// 入口只在測試站：照 js/cup.js 那一行算
-{ const line = fs.readFileSync(path.join(root, 'js/cup.js'), 'utf8').match(/^if \((location\.hostname === .*)\) import\('\.\/cup-demo\.js'\)/m); assert(line, 'js/cup.js 找不到試看入口');
+// 入口平常收起來，只有測試站、本機自己打開才有（12-28）：照 js/cup.js 那一行算
+{ const line = fs.readFileSync(path.join(root, 'js/cup.js'), 'utf8').match(/^if \((.*vb\.cup\.try.*)\) import\('\.\/cup-demo\.js'\)/m); assert(line, 'js/cup.js 找不到試看入口');
   const at = (h, v) => new Function('location', 'localStorage', `return ${line[1]}`)({ hostname: h }, { getItem: () => v });
-  assert(at('private-test.volleycourt-static.pages.dev', null)); for (const h of ['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', '0a1b2c3d.volleycourt-static.pages.dev']) assert(!at(h, '1'), h + ' 不能有試看'); assert(!at('127.0.0.1', null)); ok('只有測試站有入口'); }
+  assert(!at('private-test.volleycourt-static.pages.dev', null)); assert(at('private-test.volleycourt-static.pages.dev', '1')); for (const h of ['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', '0a1b2c3d.volleycourt-static.pages.dev']) assert(!at(h, '1'), h + ' 不能有試看'); assert(!at('127.0.0.1', null)); ok('只有測試站、本機自己打開才有入口'); }
 (async () => {
   if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
   await new Promise((r) => web.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${web.address().port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cup-try-'));

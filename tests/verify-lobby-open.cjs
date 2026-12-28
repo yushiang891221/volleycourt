@@ -44,6 +44,7 @@ async function service() {
       const row = { select: () => row, eq: () => row, single: async () => { calls.push('profiles'); return mode === 'down' ? { data: null, error: { message: 'Failed to fetch', code: '' } } : { data: DATA.profile, error: null }; } };
       const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } }, error: null }) }, from: () => row,
         rpc: async (n, a) => { calls.push(n === 'lobby_open' ? 'lobby_open:' + Object.keys(a.p).sort().join() : n);
+          if (mode === 'hang') return { data: null, error: { message: 'TimeoutError: The operation was aborted due to timeout', code: '23' } };
           if (mode === 'down') return { data: null, error: { message: 'Failed to fetch', code: '' } };
           if (n !== 'lobby_open') return { data: DATA[n] ?? null, error: null };
           if (mode === 'missing') return { data: null, error: { code: 'PGRST202', message: 'x' } };
@@ -66,6 +67,7 @@ async function service() {
     k = make('missing'); assert.deepEqual(await login(k), WL); assert.deepEqual(await enter(k), WE); assert.equal(k.calls.filter((x) => x.startsWith('lobby_open')).length, 1, '沒貼 094：試一次就不再試');
     for (const m of ['part', 'slow']) { k = make(m); assert.deepEqual(await login(k), WL, m); assert.deepEqual(await enter(k), WE, m); }
     k = make('down'); k.s.openGate(); await assert.rejects(k.s.read()); assert.equal(k.calls.length, 1, '斷線：不要再等一輪');
+    k = make('hang'); k.s.openGate(); await assert.rejects(k.s.read()); assert.deepEqual(k.calls, ['lobby_open:my_looks,my_team,my_team_wear,profile'], '15 秒沒回應：直接讓玩家重試，不要再等 15 秒');
     console.log('PASS 帳號服務：登入一包、進大廳一包、平常不等；沒貼、少一樣、逾時、斷線都照舊');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }

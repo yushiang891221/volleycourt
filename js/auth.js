@@ -76,12 +76,12 @@ function lobbyReader(client) {
   let until = 0, list = null, held = null;
   const off = () => { try { return sessionStorage.getItem(PACK_OFF) === '1'; } catch { return false; } };
   if (typeof addEventListener === 'function') addEventListener('vb-lobby-enter', () => { until = Date.now() + 6000; });
-  // 回 { data }；要各自再讀＝{}；網路斷了＝{ error }（不要再各讀一次，白等）
+  // 回 { data }；要各自再讀＝{}；網路斷了、15 秒沒回應（代碼 20、23）＝{ error }（不要再各讀一次，白等）
   async function send(p) {
     const { data, error } = await client.rpc('lobby_open', { p });
     if (!error) return data && typeof data === 'object' ? { data } : {};
     if (error.code === 'PGRST202') try { sessionStorage.setItem(PACK_OFF, '1'); } catch { /* 不能存：下次再試 */ }
-    return error.code ? {} : { error };
+    return error.code && !/^\d\d$/.test(error.code) ? {} : { error };
   }
   const pick = (r, name, alone) => (r.error ? { data: null, error: r.error } : r.data && Object.hasOwn(r.data, name) ? { data: r.data[name], error: null } : alone());
   function flush() {
