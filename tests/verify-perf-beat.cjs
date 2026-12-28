@@ -1,0 +1,15 @@
+// 12-29 開局停頓紀錄：分得出「程式卡住」和「在等顯示晶片」（slow 第 9 格；iPhone 沒有長工作紀錄，只能靠這個）
+const fs = require('fs'), path = require('path'); let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
+const src = fs.readFileSync(path.join(__dirname, '..', 'src/gym/game/14-loop.js'), 'utf8'), a = src.indexOf('const START_PERF'), b = src.indexOf('let PERF_WK'), code = src.slice(a, b);
+let T = 1000, beat = null, cleared = 0, sent = null;
+const VM = { on: true, phase: 'serve' }, env = { performance: { now: () => T }, setInterval: (f) => { beat = f; return 7; }, clearInterval: (i) => { if (i === 7) { cleared++; beat = null; } }, VM, walk: { on: true }, RP: { on: false }, renderer: { info: { programs: [], memory: { textures: 0 } }, getPixelRatio: () => 1 }, document: { visibilityState: 'visible' }, PerformanceObserver: { supportedEntryTypes: [] }, PHONE_VIEW: true, quality: 'high', gameLite: 0, globalThis: { errReport: { note: (k, n, i) => { sent = i; } } } };
+const tick = new Function(...Object.keys(env), code + ';return startPerfTick;')(...Object.values(env));
+const run = (ms) => { for (const end = T + ms; T < end;) { T += 25; beat?.(); } };   // 程式沒卡：心跳照跳
+tick(T); for (let i = 0; i < 40; i++) { run(25); tick(T); }
+run(500); tick(T);                                   // 停 0.5 秒、心跳照跳＝在等晶片
+for (let i = 0; i < 40; i++) { run(25); tick(T); }
+const old = T; T += 700; beat(); tick(old + 16); tick(T);   // 停 0.7 秒、心跳也停＝程式卡住（瀏覽器會先補跑一格時間舊的）
+while (!sent && T < 40000) { run(25); tick(T); }
+const L = sent && sent.slow, w = L && L.find((x) => x[1] >= 495 && x[1] <= 530), c = L && L.find((x) => x[1] > 600);
+ok(w && w[8] <= 30, '等顯示晶片：心跳沒停（' + JSON.stringify(w) + '）'); ok(c && c[8] >= 650, '程式卡住：停的時間差不多一樣長（' + JSON.stringify(c) + '）'); ok(cleared >= 1 && beat === null, '15 秒後心跳關掉');
+process.exit(bad ? 1 : 0);
