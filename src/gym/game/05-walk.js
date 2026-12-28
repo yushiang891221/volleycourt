@@ -268,6 +268,7 @@ function updateWalk(dt) {
   if (k.has('d') || k.has('arrowright')) s += 1;
   if (k.has('a') || k.has('arrowleft')) s -= 1;
   f += -walk.joy.y; s += walk.joy.x;
+  if (walk.jserve && walk.jserve.auto && !walk.jserve.hit) f = s = 0;   /* 手機拋球後是自動助跑（06-interact.js vbTossRun）：搖桿不再另外加，不然會跑過頭、踩線 */
   const my = typeof pfCam === 'function' && pfCam() ? PF.yaw : okCam() ? OK1.yaw : walk.yaw;   /* 遠鏡頭：搖桿照畫面的方向走，身體自己面向球 */
   const fx = -Math.sin(my), fz = -Math.cos(my), rx = Math.cos(my), rz = -Math.sin(my);
   let vx = (fx * f + rx * s), vz = (fz * f + rz * s);
