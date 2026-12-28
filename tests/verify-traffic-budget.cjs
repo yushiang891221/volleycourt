@@ -24,15 +24,16 @@ for (const { f, kb } of big) {
 }
 
 // ── 2. 程式（每次改版每個玩家都重抓）──
-const { strip, stripHtml } = require('../tools/strip-comments.cjs');
+const { strip, stripHtml, stripCss } = require('../tools/strip-comments.cjs');
 // 12-28 玩家從大廳、比賽都抓不到的程式（只有自己的網頁用）另外算一個上限，不佔「其他程式」。名單在 traffic-budget.json 的「非玩家程式」：檔 → 只有哪一頁用
-const all = [...walk('js'), ...walk('engine')].filter((f) => /\.m?js$/.test(f)), own = B.非玩家程式, sizeOf = (l) => l.reduce((t, f) => t + br(strip(read(f), f)), 0);
+// 12-29 翻譯（js/i18n/）只有選英文、日文的玩家才下載，另外算一個上限；兩個加起來跟以前的 880 一樣。大小都照打包後的樣子量（拿掉註解和多的空白）
+const all = [...walk('js'), ...walk('engine')].filter((f) => /\.m?js$/.test(f)), own = B.非玩家程式, lang = (f) => f.startsWith('js/i18n/'), sizeOf = (l) => l.reduce((t, f) => t + br(strip(read(f), f)), 0);
 { // 從玩家的頁面一路追（名字出現就算抓得到，寧可多算），追到名單裡的檔就要改回去算
   const seen = new Set(), todo = ['index.html', 'gym.html', 'privacy.html', 'sw.js'].map((f) => [f, read(f).replace(/<!--[\s\S]*?-->/g, '')]);
   while (todo.length) { const [from, t] = todo.pop(); for (const page of new Set(Object.values(own))) if (new RegExp(`(?<![\\w-])${page.replace(/\./g, '\\.')}`).test(t)) bad.push(`${from} 連到 ${page}，玩家走得到了。把那一頁用的檔從「非玩家程式」拿掉`); for (const f of all) if (!seen.has(f) && new RegExp(`(?<![\\w-])${path.basename(f).replace(/\./g, '\\.')}`).test(t)) { seen.add(f); if (own[f]) bad.push(`${from} 會用到 ${f}，玩家抓得到了。把它從 tests/traffic-budget.json 的「非玩家程式」拿掉，算回「其他程式」`); todo.push([f, strip(read(f), f)]); } }
   for (const [f, page] of Object.entries(own)) if (!all.includes(f) || !read(page).includes(f)) bad.push(`「非玩家程式」的 ${f} 不見了，或 ${page} 已經不用它。更新 tests/traffic-budget.json 的名單`);
 }
-const code = { 比賽頁: br(stripHtml(read('gym.html'), 'gym.html')), 其他程式: sizeOf(all.filter((f) => !own[f])), 非玩家程式: sizeOf(Object.keys(own)), 樣式: walk('css').filter((f) => f.endsWith('.css')).reduce((t, f) => t + br(read(f)), 0) };
+const code = { 比賽頁: br(stripHtml(read('gym.html'), 'gym.html')), 其他程式: sizeOf(all.filter((f) => !own[f] && !lang(f))), 翻譯: sizeOf(all.filter(lang)), 非玩家程式: sizeOf(Object.keys(own)), 樣式: walk('css').filter((f) => f.endsWith('.css')).reduce((t, f) => t + br(stripCss(read(f), f)), 0) };
 for (const [k, n] of Object.entries(code)) { const kb = Math.round(n / KB); note.push(`${k} ${kb}／${B.程式上限KB[k]} KB`); if (kb > B.程式上限KB[k]) bad.push(`${k} 壓縮後 ${kb} KB，超過上限 ${B.程式上限KB[k]} KB 。這是每個玩家每次改版都要重抓的。看這次加了什麼：長的資料、圖片移到 assets/，要用的時候再載。真的都是必要的程式，請流量部門改 tests/traffic-budget.json 的「程式上限KB」`); }
 
 // ── 3. 連線 ──：資料庫檔案裡有的函式和表，程式裡用字串叫到的
