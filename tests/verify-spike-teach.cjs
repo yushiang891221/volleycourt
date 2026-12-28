@@ -24,13 +24,31 @@ for (const [why, plan] of [['沒助跑', { run: 9, jump: 1.46, hold: 0.32 }], ['
   const M = lesson(2); one(M, G); one(M, { ...G, jump: null }); one(M, { ...G, jump: null }); assert.equal(M.f.api.view().reps, 0); const r = one(M, G); assert.equal(r.stage, 0, '連兩顆沒打好要再停一次'); assert.equal(M.f.api.view().reps, 0, '會停的那顆不算數'); assert.equal(one(M, G).stage, 2);
 }
 { // 用衝刺的人：照平常的時間跑會衝過頭（太早跑）→ 補一顆亮信號的，信號照衝刺晚一點亮，照著做就打得到；自己晚點跑也算過
-  const L = lesson(2), D = { run: 0.66, jump: 1.46, hold: 0.32, dash: true }; assert.equal(one(L, D).why, '太早跑'); one(L, D); let at = null, r = null; const n = L.out.length;
-  for (let i = 0; i < 3000 && L.out.length === n; i++) L.f.tick(1 / 60, () => { if (L.bot.ui() === 'run' && at == null) at = L.f.c.vbPredict(L.bot.spk().b.m.position, L.bot.spk().b.v, 3.4).t; L.bot.step(at == null ? { ...D, run: 9, jump: null } : { ...D, run: 0, jump: 1.46 }); }); r = L.out.at(-1);
+  const L = lesson(2), D = { run: 0.66, jump: 1.46, hold: 0.32, dash: true }; assert.equal(one(L, D).why, '太早跑'); one(L, D); let at = null, r = null, seen = 0 /* 看到信號 0.25 秒後才跑（真人反應） */; const n = L.out.length;
+  for (let i = 0; i < 3000 && L.out.length === n; i++) L.f.tick(1 / 60, () => { if (L.bot.ui() === 'run' && at == null) at = L.f.c.vbPredict(L.bot.spk().b.m.position, L.bot.spk().b.v, 3.4).t; if (at != null) seen++; L.bot.step(seen < 15 ? { ...D, run: 9, jump: null } : { ...D, run: 0, jump: 1.46 }); }); r = L.out.at(-1);
   assert.equal(r.stage, 1); assert(at < 1.3 && at > 1, '衝刺的信號要晚一點亮：' + at); assert(r.ok, JSON.stringify(r)); assert(one(L, { ...D, run: 1.02 }).ok);
 }
 for (const late of [0.1, 0.25, 0.4]) for (const fps of [20, 60]) {   // 看到信號 0.1～0.4 秒後才按，卡一點的手機（每秒 20 張）也要打得到
   const f = engine(); f.api.start('atk'); f.api.skip(); f.advance(); const bot = spikeBot(f, 1 / fps), out = [], real = f.c.coach.atkDone; f.c.coach.atkDone = function (r) { out.push(r); return real.call(this, r); };
   let u0 = '', n = 0, run = false, jump = false; for (let i = 0; i < 4000 && !out.length; i++) f.tick(1 / fps, () => { const u = bot.ui(); if (u !== u0) { u0 = u; n = 0; } if (++n / fps >= late) { run ||= u === 'run'; jump ||= u === 'jump'; } bot.step({ run: run ? 0 : 99, jump: jump ? 0 : 99, hold: 0.31 }); }); assert(out[0]?.ok, `看到信號 ${late} 秒後按、每秒 ${fps} 張：` + JSON.stringify(out[0]));
+}
+for (const [name, fr] of [['每秒 60 張', () => 1 / 60], ['每秒 20 張', () => 1 / 20], ['慢到一張 0.15～0.4 秒', (n) => 0.15 + ((n * 37) % 100) / 400]]) for (const [dx, dz] of [[-3.2, 1.2], [2.4, -1], [-1.5, -3]]) {
+  // 12-28 GitHub 時好時壞（「太早跑」「太晚放開」）：第一場剛教完舉球離起點很遠，遊戲幫忙走回去。以前張數一低就衝過起點、還把那段算成他自己跑太早 → 照信號做也打不到
+  //   照真的時間反應：看到字 0.25 秒後按、變金色 0.1 秒後放；一張超過 0.05 秒時遊戲比真的時間慢（跟 14-loop.js 一樣）
+  const L = lesson(1), { f, bot, out } = L, c = f.c, W = c.walk; let ball = null, u0 = '', at = 0, wall = 0, gold = 0, run = false, jump = false, off = null;
+  for (let i = 0; i < 6000 && !out.length; i++) {
+    const w = fr(i), dt = Math.min(0.05, w); wall += w; f.setTime(c.performance.now() + (w - dt) * 1000); bot.setDt(dt);
+    f.tick(dt, () => {
+      const q = bot.spk(); if (q && q !== ball) { ball = q; q.glide = true; [W.x, W.z] = c.toWorldOf(q.c, q.sg * (4 + dx), q.lz + dz); c.T_ = Math.min(2, Math.max(1.5, (1.38 + Math.max(0.66, Math.hypot(dx, dz) / 5.5 + 0.55)) * 0.7 + 0.07)); vm.runInContext('spkBall(SPK.b, SPK.c, SPK.sg, SPK.lz, T_); vbMarkSet(SPK.b)', c); }   // 球高跟 teachSpikeBall 一樣，照離起點多遠
+      const u = bot.ui(); if (u !== u0) { u0 = u; at = wall; if (u === 'run') { const l = vm.runInContext('spkL()', c); off = Math.hypot(l[0] - 4, l[1] - q.lz); } }
+      run ||= u === 'run' && wall - at >= 0.25; jump ||= u === 'jump' && wall - at >= 0.25; if (W.charge && W.charge.t >= 0.3 && !gold) gold = wall;
+      bot.step({ run: run ? 0 : 99, jump: jump ? 0 : 99, hold: gold && wall - gold >= 0.1 ? 0 : 99 });
+    });
+  }
+  const say = `${name}、離起點 ${dx},${dz}：該跑時差 ${off?.toFixed(2)} 公尺 ` + JSON.stringify(out[0]); assert(off < 0.15, '該跑的時候要站在起點 ' + say); assert(out[0]?.ok, '照信號做要打得到 ' + say); assert(out[0].J.run < 3, '遊戲幫忙走的不能算他自己跑 ' + say);
+}
+{ // 真的太晚放開才說太晚；時間對、只是站太前面就說太早跑
+  const c = lesson(0).f.c; for (const [sw, why] of [[[0.5, 0.1, 0.02], '太晚放開'], [[0.02, 0.24, 0.19], '太早跑'], [[1.3, 0.1, 0.19], '沒助跑'], [[0.5, 0.7, 0.02], '沒對準球']]) assert.equal(c.spkMiss(sw), why, JSON.stringify(sw));
 }
 { // 電腦沒按住左鍵：跳起來沒有蓄力 → 要說「要按住」；第二顆的提示也要寫到按住左鍵
   const L = lesson(2); for (let i = 0; i < 4000 && !L.out.length; i++) L.f.tick(1 / 60, () => { L.bot.step(G); L.f.c.walk.charge = null; L.f.c.walk.chargeArm = null; }); assert.equal(L.out[0].why, '要按住', JSON.stringify(L.out[0]));

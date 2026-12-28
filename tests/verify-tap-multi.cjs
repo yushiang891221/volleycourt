@@ -59,7 +59,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const ok = (t) => console.log('過：' + t), PWA = MOBILE ? '&pwa=skip' : '';
     const quiet = (what) => { assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], what + '：不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], what + '：網頁錯誤'); };
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' }); await send('Emulation.setLocaleOverride', { locale: 'zh-TW' });
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (!localStorage.getItem('vb.trial.done')) { localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.lang', 'zh'); } } catch (e) {}` });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.addEventListener('pointerdown', (e) => { if (window.__late) e.stopImmediatePropagation(); }, true); try { if (!localStorage.getItem('vb.trial.done')) { localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.lang', 'zh'); } } catch (e) {}` });
     if (MOBILE) { await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
 
 
@@ -91,7 +91,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const fake = (late) => ev(`(async () => { const b = document.getElementById('tmenu'), r = b.getBoundingClientRect(), x = r.left + 10, y = r.top + 10, t = new Touch({ identifier: 77, target: b, clientX: x, clientY: y }); N = {};
       b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] })); await new Promise((r) => setTimeout(r, 60)); b.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t] })); await new Promise((r) => setTimeout(r, ${late})); return N; })()`);   // 只有觸控、沒有 click
     const M = await at('#tmenu'); assert.deepEqual(await fake(500), { tmenu: 1 }, '沒送 click 要補一下');
-    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: M[0], y: M[1], button: 'left', clickCount: 1 });
+    await ev('window.__late = 1; void 0'); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: M[0], y: M[1], button: 'left', clickCount: 1 }); await ev('window.__late = 0; void 0');
     await sl(200); assert.deepEqual(await ev('N'), { tmenu: 1 }, '補過以後遲到的 click 要吞掉'); assert.equal(await more(), true); assert.deepEqual(await tap('#tmenu'), { tmenu: 1 }, '下一下照常'); assert.equal(await more(), false);
     ok('瀏覽器沒送 click：自己補一下，遲到的不會變成按兩下');
 
@@ -115,6 +115,10 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev(`(() => { const V = __gym.vm; V.sc[0] = V.to - 1; V.sc[1] = 3; V.phase = 'rally'; V.touch = { team: 0, n: 1, last: 'me' }; __gym.vmPoint(0, '球落地', 'land'); })()`); await until('結算', `!!document.querySelector('#mr-panel .mr-leave') && !document.getElementById('mr-panel').hidden`, 60000); await sl(1500); await shot('結算');
     assert.equal(await ev(`document.getElementById('joy').classList.contains('live')`), false, '結算時搖桿要當放開');
     await tap('#mr-panel .mr-peek'); assert.equal(await ev(`document.getElementById('mr-panel').classList.contains('peek')`), true, '看球場'); await tap('#mr-panel .mr-unpeek'); assert.equal(await ev(`document.getElementById('mr-panel').classList.contains('peek')`), false, '回到結算');
+    // 12-28 斜角：點在結算鍵切掉的角（那裡最上層是鍵的底，不是鍵）也要有反應
+    { const c = await ev(`(() => { const b = document.querySelector('#mr-panel .mr-go'), r = b.getBoundingClientRect(); for (const [x, y] of [[r.left + 1.5, r.top + 1.5], [r.right - 1.5, r.bottom - 1.5], [r.right - 1.5, r.top + 1.5], [r.left + 1.5, r.bottom - 1.5], [r.left - 3, r.top + r.height / 2]]) { const e = document.elementFromPoint(x, y); if (e && e !== b && !b.contains(e) && e.contains(b)) return [x, y]; } return null; })()`);
+      assert(c, '找不到結算鍵旁邊的空角'); await ev(`window.__go = 0; document.querySelector('#mr-panel .mr-go').addEventListener('click', (e) => { __go++; e.stopImmediatePropagation(); }, { capture: true, once: true }); void 0`);
+      await up(1); await sl(100); await down(2, c); await sl(60); await up(2); await sl(500); assert.equal(await ev('__go'), 1, '點結算鍵切掉的角要有反應'); await down(1, START); await sl(150); }
     await tap('#mr-panel .mr-go', 1200); assert.equal(await ev(`document.getElementById('mr-panel').hidden && __gym.vm.on`), true, '再打一場'); await up(1);
     ok('結算：手指還按著搖桿，看球場、再打一場都點得到');
     assert.deepEqual(errs, [], '網頁錯誤');

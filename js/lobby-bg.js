@@ -4,6 +4,20 @@
 //   換影片：assets/video/lobby/ 同檔名蓋過去、把下面的 VER 加 1（不加的話玩家會一直看到舊的）。
 (() => {
   'use strict';
+  // 12-28 使用者「按了之後……拖一下才轉進 loading 畫面」：以前按下去停在舊畫面，等球館那頁來了才變。
+  //   進球館一律用 VBGo(網址)：馬上蓋上跟球館載入畫面一樣的底、音樂先收乾淨，畫出來了再換頁。重複按只算第一次
+  let going = false;
+  window.VBGo = (to) => {
+    if (going) return; going = true;
+    const c = document.createElement('div'); c.id = 'vb-go'; c.setAttribute('role', 'status'); c.textContent = '載入中…';
+    c.style.cssText = 'position:fixed;inset:0;z-index:2147483600;margin:0;border:0;padding:0;width:auto;height:auto;max-width:none;max-height:none;background:#0B1424;color:#FFF4DF;display:grid;place-items:center;font:700 16px/1.5 "Noto Sans TC",sans-serif;letter-spacing:.08em';
+    if ('popover' in c) c.popover = 'manual'; document.body.append(c); try { c.showPopover?.(); } catch { /* 開著視窗的舊手機：蓋不到視窗上面也沒關係 */ }
+    window.VBBgm?.leave?.(); window.VBLobbyBg?.hold('leave', true);
+    let done = false; const nav = () => { if (done) return; done = true; location.href = to; };
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(nav, 90))); setTimeout(nav, 400);   // 等蓋住的畫面真的畫出來、聲音淡完；分頁在背景時沒有畫面更新，0.4 秒也走
+    setTimeout(() => { if (going) { going = false; c.remove(); } }, 20000);   // 20 秒還在這頁＝沒走成，讓他能再按
+  };
+  addEventListener('pageshow', (e) => { if (e.persisted) { going = false; document.getElementById('vb-go')?.remove(); } });   // 按上一頁回來
   if (window.VBLobbyNew === false) return;   // 舊大廳（正式站現在、?ui=old）照原本的開始畫面，不載影片
   const VER = 5, DIR = 'assets/video/lobby/', KEY = 'po.lobby.bg';
   // 12-24 使用者看過五部影片後說「可以，放進大廳」。要退回原本大廳的三張底圖就改成 false

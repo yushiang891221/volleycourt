@@ -861,7 +861,7 @@ function watchRoom(id, room) {
   const me = 'wch' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
   const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: '6v6', ranked: '1', watch: '1', cup: String(id | 0), me });
   if (wait) { waitSend(false); clearInterval(waitTick); }
-  window.VBLobby?.carry?.(q); location.href = `gym.html?${q}`;
+  window.VBLobby?.carry?.(q); { const u = `gym.html?${q}`; if (globalThis.VBGo) VBGo(u); else location.href = u; }
 }
 // 12-21 等候室隊內聊天：聊天框只做一次，等候室每次重畫就搬進新的位置（focus、打到一半的字都留著）
 function chatLines() {

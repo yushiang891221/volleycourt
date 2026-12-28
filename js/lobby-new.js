@@ -166,13 +166,13 @@ function drawPrac() {
   prac.style.setProperty('--c', vsai ? LV.length : PRAC.length + 1);
   if (vsai) { prac.replaceChildren(...LV.map(([t, cl, fg], i) => {
     const b = strip('p-lv', t, cl, fg, .52), pips = mk('span', 'l2-pip'); b.style.setProperty('--n', i); b.dataset.lv = i + 1; for (let k = 0; k < 5; k++) pips.append(mk('i', k <= i ? 'on' : '')); b.querySelector('small').replaceWith(pips);
-    b.onclick = () => { b.disabled = true; import('./guest.js').then(m => { location.href = m.vsAiUrl(i + 1); }); }; return b;
+    b.onclick = () => { b.disabled = true; import('./guest.js').then(m => { const u = m.vsAiUrl(i + 1); if (globalThis.VBGo) VBGo(u); else location.href = u; }); }; return b;
   })); return; }
   let done = 0; try { done = Object.values(JSON.parse(localStorage.getItem('vb.tutorial') || 'null')?.done || {}).filter(Boolean).length; } catch {}
   const ai = strip('p-ai', '跟電腦打', '#22345E', CR, .52); ai.style.setProperty('--n', PRAC.length); ai.dataset.g = 'vsai'; lockSub(ai, '2 對 2，選強度'); ai.onclick = () => { vsai = true; drawRank(true); };
   prac.replaceChildren(...PRAC.map(([im, t, s, cl, fg, q], i) => {
     const b = strip('p-' + im, t, cl, fg, .52); b.style.setProperty('--n', i); if (im === 'atk') b.dataset.g = 'challenge'; lockSub(b, im === 'tut' && done ? (done >= 6 ? '完成' : `${done} / 6`) : s);
-    b.onclick = () => { b.disabled = true; const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }); window.VBLobby?.carry?.(p); location.href = 'gym.html?' + p; }; return b;
+    b.onclick = () => { b.disabled = true; const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }); window.VBLobby?.carry?.(p); { const u = 'gym.html?' + p; if (globalThis.VBGo) VBGo(u); else location.href = u; } }; return b;
   }), ai);
 }
 addEventListener('pageshow', e => e.persisted && drawPrac());   // 從球館按上一頁回來，剛剛按的那條要能再按

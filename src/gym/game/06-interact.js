@@ -330,7 +330,7 @@ function addPoint(side, flip) {
   else toast(`${flip ? '翻了一頁：' : ''}${side ? '客隊' : '主隊'}得分　主隊 ${a} : ${b} 客隊`);
   drawScore();
 }
-drawScore(); document.fonts?.load?.('400 100px Anton', '0').then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
+drawScore(); (globalThis.__fontCss || Promise.resolve()).then(() => document.fonts?.load?.('400 100px Anton', '0')).then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
 function closeModals() { $('pmodal').hidden = true; walk.paused = walkPauseWant(); updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
@@ -1221,12 +1221,14 @@ function updateJumpServe(dt) {
     else if (s.spin && tf > 0) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * TOSS_SPIN);   // 單手高拋：離手那一下撥出上旋，轉得很快；矮拋（飄球）完全不轉
     if (s.free && s.auto && !s.jumped && !walk.air && !walk.jumpPrep) {   // 手機：自動助跑、準時起跳
       const A = s.auto;
-      if (t >= A.go && t < A.up) { const sp = A.d / (A.up - A.go), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [s.fwd.x * sp, s.fwd.z * sp]; }
+      if (t >= A.go && t < A.up) { const [ux, uz, sp] = vbTossRun(s, dt), [nx, nz] = collide(walk.x + ux * sp * dt, walk.z + uz * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [ux * sp, uz * sp]; }
       else if (t >= A.up) {
-        walk.air = { y: 0, vy: A.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0, arms: true }; staPay('jserve'); hands.visible = true; pose = 'jumpUp';
+        walk.air = { y: 0, vy: A.vy, vx: 0, vz: 0, block: false, serve: true, t: 0, arms: true }; staPay('jserve'); hands.visible = true; pose = 'jumpUp';
+        if (NET.on) { NET.jp = { s: (NET.jp ? NET.jp.s : 0) + 1, vy: +A.vy.toFixed(2), g: JUMP_G }; NET.forceSt = true; }   // 起跳送一次，別人自己算弧線（跟電腦版的 vbJump 一樣）
         if (walk.chargeArm) { walk.chargeArm = null; walk.chargeArmGround = false; vbChargeStart('jump'); }   // 起跳前就按住「扣」：起跳那一刻開始蓄力
       }
     }
+    if (s.free && s.auto && walk.air && !s.swung && t < s.auto.hit - 0.03) { const [ux, uz, sp] = vbTossRun(s, dt); walk.air.vx = ux * sp; walk.air.vz = uz * sp; }   // 帶著跑的速度往前飛，剛好飛到球後面
     if (s.free && !s.jumped && walk.air) s.jumped = true;
     if (s.free && !walk.air) vbServeZone();   // 比賽中起跳前不能踩進場內
     // 拋完看球，JS_GO 秒才開始助跑（左大步 → 右左很快跟上），JS_UP 秒起跳；這樣跳到最高點時球剛好掉到手的高度
@@ -1244,7 +1246,7 @@ function updateJumpServe(dt) {
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
     const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand(true)) < 0.7 && !srvGndHigh(b, vbHand(true)); b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.auto ? s.t > s.auto.hit + 0.25 : s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       const drop = VM.on && !VM.host && NET.on;   /* 12-25 連線：裁判那邊沒有這顆球，放進 balls 下一筆資料就被清掉（球在半空中不見）→ 只畫它掉到地上 */
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 };
@@ -1335,9 +1337,25 @@ function tossServe(c) {
 function vbTossAuto(s) {
   const VY = s.spin ? 4.5 : 3.6, up = VY / JUMP_G, H = EYE + 0.75 + (VY * VY) / (2 * JUMP_G);   // 跳到最高點時手的高度
   const vy = s.v0.y, D = vy * vy - 19.6 * (H - s.from.y), tf = D > 0 ? (vy + Math.sqrt(D)) / 9.8 : vy / 9.8 + 0.05;   // 球往下掉到那個高度的時間（拋太矮碰不到就用最高點）
-  const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up), bx = s.from.x + s.v0.x * tf, bz = s.from.z + s.v0.z * tf, back = 0.35 + 0.55 * up;   // 手在身體前 0.35 m、空中往前飄 0.55 m/s
-  const d = (bx - s.fwd.x * back - walk.x) * s.fwd.x + (bz - s.fwd.z * back - walk.z) * s.fwd.z;
-  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, d, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
+  const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up);
+  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
+  // 12-28 使用者「手機發球好像都會失誤…用走的又飛不遠 所以球拋在場內就打不到」：站太靠底線，跑加飛都到不了 → 這顆拋近一點（高度、時間不變），一定搆得到
+  const [ux, uz, , d] = vbTossRun(s, 0), far = d - vbTossRoom(ux, uz) - TOSS_RUN.air * (s.auto.hit - tUp), vh = Math.hypot(s.v0.x, s.v0.z);
+  if (far > 0 && vh > 0) { const k = Math.max(0, 1 - far / tf / vh); s.v0.x *= k; s.v0.z *= k; }
+}
+// 自動助跑、空中往前飛要多快 → [方向 x, z, 每秒幾公尺, 還差幾公尺]。每一格照現在的位置重算，張數少、轉了方向也會剛好到球後面
+//   地上跑多快，起跳帶一半往前飛；快踩線了就在線後起跳、剩下的用飛的（最多 2.3 m/s＝電腦版衝刺起跳的速度）
+const TOSS_RUN = { air: 2.3, keep: 0.5, run: 5, line: 9.12 };
+function vbTossRun(s, dt) {
+  const A = s.auto, tf = A.hit - JS_REL, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), hx = vbHandX(true);
+  const dx = s.from.x + s.v0.x * tf - fx * 0.35 + fz * hx - walk.x, dz = s.from.z + s.v0.z * tf - fz * 0.35 - fx * hx - walk.z, d = Math.hypot(dx, dz), ux = d ? dx / d : 0, uz = d ? dz / d : 0;   // 身體要在的位置＝球減掉手的位置（vbHand）
+  if (walk.air || s.t >= A.up) return [ux, uz, Math.min(TOSS_RUN.air, d / Math.max(0.03, A.hit - s.t)), d];
+  const left = Math.max(dt, A.up - s.t); return [ux, uz, Math.min(TOSS_RUN.run, d / (left + TOSS_RUN.keep * (A.hit - A.up)), vbTossRoom(ux, uz) / left), d];
+}
+function vbTossRoom(ux, uz) {   // 往這個方向還能跑幾公尺才會踩線（起跳都在線後）
+  const z = VM.on ? vbServeSide() : null; if (!z) return 99;
+  const [ax, az] = toLocalOf(z.c, walk.x, walk.z), [bx, bz] = toLocalOf(z.c, walk.x + ux, walk.z + uz), lx = (bx - ax) * z.sg, lz = bz - az;
+  return Math.max(0, Math.min(lx < -1e-3 ? (ax * z.sg - TOSS_RUN.line) / -lx : 99, Math.abs(lz) > 1e-3 ? (4.48 - az * Math.sign(lz)) / Math.abs(lz) : 99));
 }
 function updateServe(dt) {
   const s = walk.serve; s.t += dt; const t = s.t;

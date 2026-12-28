@@ -49,11 +49,12 @@
   <script src="js/ui-sound.js" defer></script><!-- 12-25 每個按鈕都有按鍵聲 -->
   <script>VBLobbyPick.module()</script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/lobby-client.js" defer></script>
+  <script src="js/tap-fix.js?v=1228b" defer></script><!-- 12-28 手機沒收到點擊時補一下 -->
   <script src="js/intro.js" defer></script>
   <script type="module" src="js/session-guard.js"></script>
   <script type="module" src="js/account-line.js"></script>
   <script type="module">import { mountServerBadge } from './js/servers.js'; mountServerBadge(document.getElementById('server-pick'));</script>
-  <script src="js/lobby.js?v=1228b" defer></script>
+  <script src="js/lobby.js?v=1228c" defer></script>
   <link rel="stylesheet" href="css/room-options.css">
   <script src="js/room-options.js" defer></script>
   <script src="js/lobby-guide.js?v=1225" defer></script>
@@ -63,7 +64,7 @@
   <script src="js/maint-banner.js?v=1211t" defer></script><!-- 12-10 維護倒數（過了時間自己不顯示） -->
 </head>
 <body class="intro-active">
-<script src="js/lobby-bg.js?v=1227"></script>
+<script src="js/lobby-bg.js?v=1228"></script>
 <dialog id="intro" aria-labelledby="intro-title" aria-describedby="intro-subtitle">
   <section class="intro-content" id="intro-content">
     <div class="ts-bg" aria-hidden="true"></div>

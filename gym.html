@@ -26,15 +26,16 @@
 <title>Play One｜球館</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/img/brand/favicon-64.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
-<link rel="apple-touch-icon" href="assets/img/brand/apple-touch-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&text=BUMPSETIKLOCJRV&display=swap"><!-- 12-20 手機按鍵英文字：只載這幾個字母 -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&text=%E6%8E%A5%E8%88%89%E6%89%A3%E6%94%94%E8%B7%B3%E7%90%83%E7%B6%B2%E7%99%BC&display=swap"><!-- 12-20 手機按鍵中文字（設定可選）：只載 接舉扣攔跳球網 -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>/* 12-28 使用者「按了之後拖一下才轉進 loading 畫面」：外面的字型和地圖樣式以前要全部到齊才畫第一格 → 改成先畫，邊畫邊載。__fontCss＝字型宣告都到了（球場上用字型畫圖的要先等它） */
+window.__fontCss=Promise.all(['https://fonts.googleapis.com/css2?family=Anton&display=swap',
+'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap',
+'https://fonts.googleapis.com/css2?family=Bungee&text=BUMPSETIKLOCJRV&display=swap',
+'https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&text=%E6%8E%A5%E8%88%89%E6%89%A3%E6%94%94%E8%B7%B3%E7%90%83%E7%B6%B2%E7%99%BC&display=swap'].map(h=>new Promise(ok=>{const l=document.createElement('link');l.rel='stylesheet';l.href=h;l.onload=l.onerror=ok;document.head.append(l);})));
+{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';l.integrity='sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==';l.crossOrigin='anonymous';l.referrerPolicy='no-referrer';document.head.append(l);}</script>
+<link rel="apple-touch-icon" href="assets/img/brand/apple-touch-180.png">
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style id="game-entry-style">
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
@@ -2470,6 +2471,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   let lost = false, lostAt = 0;
   window.__glTrouble = () => lost || Date.now() - lostAt < 10000;   /* 12-16：收回中、剛收回／剛還回來 10 秒內畫圖丟的錯（three.js 讀不到程式）不算進場失敗（shell.html） */
   renderer.domElement.addEventListener('webglcontextlost', () => {
+    if (window.__pageFreed) return;   /* 離開球館時自己還的（18-z-leave-free.js） */
     lost = true; lostAt = Date.now(); let seen = 0;
     if (!document.hidden) { try { sessionStorage.setItem('vb.glLow', '1'); } catch (e) { /* ignore */ } }
     /* 12-10 錯誤紀錄：一半以上是切到背景時被收回（手機正常行為、回來會自己還）→ 分開記，才看得出真的記憶體不足有幾次 */
@@ -5666,6 +5668,13 @@ function mapWaveTex() {
   return mapNormalFrom(h, N, 0.9);
 }
 // 天空：上深下淺的藍＋太陽光暈＋低空的雲（等距柱狀投影，跟 three.js 背景的對應方式一樣）
+// 天空照在人和球上的光：先把天空圖縮成 1024 寬再算。直接用 2048 的，算出來那張佔 24 MB 顯示記憶體（算的當下還要兩份），縮小後 6 MB，畫面最多差 2 階（滿分 255）
+function mapSkyEnv(sky) {
+  let t = sky; const im = sky.image;
+  if (im?.width > 1024) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, 1024, 512); t = new THREE.CanvasTexture(c); t.mapping = sky.mapping; t.colorSpace = sky.colorSpace; }
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture; pm.dispose(); if (t !== sky) t.dispose();
+  return env;
+}
 function mapSkyTex() {
   const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   // 照照片：頭頂深藍 → 中間鈷藍 → 海平線淡淡的白藍
@@ -6411,7 +6420,7 @@ function mapLight(on) {
     if (MAPX.kind === 'snow') { snowLight(); return; }
     if (MAPX.kind === 'paddy') { paddyLight(); return; }
     scene.background = new THREE.Color('#A9D4F0');   // 看得到的天空是算好的圖（mapFarSky，12-25）；這是圖還沒到的時候
-    if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer), sky = mapSkyTex(); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); sky.dispose(); }   // 照在人、球、海面上的光照舊用原本畫的天空算，算完就丟
+    if (!MAPX.env) { const sky = mapSkyTex(); MAPX.env = mapSkyEnv(sky); sky.dispose(); }   // 照在人、球、海面上的光照舊用原本畫的天空算，算完就丟
     scene.environment = MAPX.env;
     scene.fog = new THREE.Fog('#E6E1D8', 240, 750);   // 遠處一點暖暖的霧氣
     hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
@@ -6858,7 +6867,7 @@ function snowAurora() {
 function snowLight() {
   const sky = MAPX.sky || (MAPX.sky = snowSkyTex(MAP_LITE));
   scene.background = sky;
-  if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
+  if (!MAPX.env) MAPX.env = mapSkyEnv(sky);
   scene.environment = MAPX.env;
   scene.fog = new THREE.Fog('#22365A', 70, 420);
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
@@ -10288,6 +10297,7 @@ function updateWalk(dt) {
   if (k.has('d') || k.has('arrowright')) s += 1;
   if (k.has('a') || k.has('arrowleft')) s -= 1;
   f += -walk.joy.y; s += walk.joy.x;
+  if (walk.jserve && walk.jserve.auto && !walk.jserve.hit) f = s = 0;   /* 手機拋球後是自動助跑（06-interact.js vbTossRun）：搖桿不再另外加，不然會跑過頭、踩線 */
   const my = typeof pfCam === 'function' && pfCam() ? PF.yaw : okCam() ? OK1.yaw : walk.yaw;   /* 遠鏡頭：搖桿照畫面的方向走，身體自己面向球 */
   const fx = -Math.sin(my), fz = -Math.cos(my), rx = Math.cos(my), rz = -Math.sin(my);
   let vx = (fx * f + rx * s), vz = (fz * f + rz * s);
@@ -10768,7 +10778,7 @@ function addPoint(side, flip) {
   else toast(`${flip ? '翻了一頁：' : ''}${side ? '客隊' : '主隊'}得分　主隊 ${a} : ${b} 客隊`);
   drawScore();
 }
-drawScore(); document.fonts?.load?.('400 100px Anton', '0').then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
+drawScore(); (globalThis.__fontCss || Promise.resolve()).then(() => document.fonts?.load?.('400 100px Anton', '0')).then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
 function closeModals() { $('pmodal').hidden = true; walk.paused = walkPauseWant(); updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
@@ -11659,12 +11669,14 @@ function updateJumpServe(dt) {
     else if (s.spin && tf > 0) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * TOSS_SPIN);   // 單手高拋：離手那一下撥出上旋，轉得很快；矮拋（飄球）完全不轉
     if (s.free && s.auto && !s.jumped && !walk.air && !walk.jumpPrep) {   // 手機：自動助跑、準時起跳
       const A = s.auto;
-      if (t >= A.go && t < A.up) { const sp = A.d / (A.up - A.go), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [s.fwd.x * sp, s.fwd.z * sp]; }
+      if (t >= A.go && t < A.up) { const [ux, uz, sp] = vbTossRun(s, dt), [nx, nz] = collide(walk.x + ux * sp * dt, walk.z + uz * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [ux * sp, uz * sp]; }
       else if (t >= A.up) {
-        walk.air = { y: 0, vy: A.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0, arms: true }; staPay('jserve'); hands.visible = true; pose = 'jumpUp';
+        walk.air = { y: 0, vy: A.vy, vx: 0, vz: 0, block: false, serve: true, t: 0, arms: true }; staPay('jserve'); hands.visible = true; pose = 'jumpUp';
+        if (NET.on) { NET.jp = { s: (NET.jp ? NET.jp.s : 0) + 1, vy: +A.vy.toFixed(2), g: JUMP_G }; NET.forceSt = true; }   // 起跳送一次，別人自己算弧線（跟電腦版的 vbJump 一樣）
         if (walk.chargeArm) { walk.chargeArm = null; walk.chargeArmGround = false; vbChargeStart('jump'); }   // 起跳前就按住「扣」：起跳那一刻開始蓄力
       }
     }
+    if (s.free && s.auto && walk.air && !s.swung && t < s.auto.hit - 0.03) { const [ux, uz, sp] = vbTossRun(s, dt); walk.air.vx = ux * sp; walk.air.vz = uz * sp; }   // 帶著跑的速度往前飛，剛好飛到球後面
     if (s.free && !s.jumped && walk.air) s.jumped = true;
     if (s.free && !walk.air) vbServeZone();   // 比賽中起跳前不能踩進場內
     // 拋完看球，JS_GO 秒才開始助跑（左大步 → 右左很快跟上），JS_UP 秒起跳；這樣跳到最高點時球剛好掉到手的高度
@@ -11682,7 +11694,7 @@ function updateJumpServe(dt) {
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
     const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand(true)) < 0.7 && !srvGndHigh(b, vbHand(true)); b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.auto ? s.t > s.auto.hit + 0.25 : s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       const drop = VM.on && !VM.host && NET.on;   /* 12-25 連線：裁判那邊沒有這顆球，放進 balls 下一筆資料就被清掉（球在半空中不見）→ 只畫它掉到地上 */
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 };
@@ -11773,9 +11785,25 @@ function tossServe(c) {
 function vbTossAuto(s) {
   const VY = s.spin ? 4.5 : 3.6, up = VY / JUMP_G, H = EYE + 0.75 + (VY * VY) / (2 * JUMP_G);   // 跳到最高點時手的高度
   const vy = s.v0.y, D = vy * vy - 19.6 * (H - s.from.y), tf = D > 0 ? (vy + Math.sqrt(D)) / 9.8 : vy / 9.8 + 0.05;   // 球往下掉到那個高度的時間（拋太矮碰不到就用最高點）
-  const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up), bx = s.from.x + s.v0.x * tf, bz = s.from.z + s.v0.z * tf, back = 0.35 + 0.55 * up;   // 手在身體前 0.35 m、空中往前飄 0.55 m/s
-  const d = (bx - s.fwd.x * back - walk.x) * s.fwd.x + (bz - s.fwd.z * back - walk.z) * s.fwd.z;
-  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, d, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
+  const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up);
+  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
+  // 12-28 使用者「手機發球好像都會失誤…用走的又飛不遠 所以球拋在場內就打不到」：站太靠底線，跑加飛都到不了 → 這顆拋近一點（高度、時間不變），一定搆得到
+  const [ux, uz, , d] = vbTossRun(s, 0), far = d - vbTossRoom(ux, uz) - TOSS_RUN.air * (s.auto.hit - tUp), vh = Math.hypot(s.v0.x, s.v0.z);
+  if (far > 0 && vh > 0) { const k = Math.max(0, 1 - far / tf / vh); s.v0.x *= k; s.v0.z *= k; }
+}
+// 自動助跑、空中往前飛要多快 → [方向 x, z, 每秒幾公尺, 還差幾公尺]。每一格照現在的位置重算，張數少、轉了方向也會剛好到球後面
+//   地上跑多快，起跳帶一半往前飛；快踩線了就在線後起跳、剩下的用飛的（最多 2.3 m/s＝電腦版衝刺起跳的速度）
+const TOSS_RUN = { air: 2.3, keep: 0.5, run: 5, line: 9.12 };
+function vbTossRun(s, dt) {
+  const A = s.auto, tf = A.hit - JS_REL, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), hx = vbHandX(true);
+  const dx = s.from.x + s.v0.x * tf - fx * 0.35 + fz * hx - walk.x, dz = s.from.z + s.v0.z * tf - fz * 0.35 - fx * hx - walk.z, d = Math.hypot(dx, dz), ux = d ? dx / d : 0, uz = d ? dz / d : 0;   // 身體要在的位置＝球減掉手的位置（vbHand）
+  if (walk.air || s.t >= A.up) return [ux, uz, Math.min(TOSS_RUN.air, d / Math.max(0.03, A.hit - s.t)), d];
+  const left = Math.max(dt, A.up - s.t); return [ux, uz, Math.min(TOSS_RUN.run, d / (left + TOSS_RUN.keep * (A.hit - A.up)), vbTossRoom(ux, uz) / left), d];
+}
+function vbTossRoom(ux, uz) {   // 往這個方向還能跑幾公尺才會踩線（起跳都在線後）
+  const z = VM.on ? vbServeSide() : null; if (!z) return 99;
+  const [ax, az] = toLocalOf(z.c, walk.x, walk.z), [bx, bz] = toLocalOf(z.c, walk.x + ux, walk.z + uz), lx = (bx - ax) * z.sg, lz = bz - az;
+  return Math.max(0, Math.min(lx < -1e-3 ? (ax * z.sg - TOSS_RUN.line) / -lx : 99, Math.abs(lz) > 1e-3 ? (4.48 - az * Math.sign(lz)) / Math.abs(lz) : 99));
 }
 function updateServe(dt) {
   const s = walk.serve; s.t += dt; const t = s.t;
@@ -30384,7 +30412,8 @@ function spkMv() {
   const S = SPK; if (!S || walk.air) return null; const [lx, lz] = spkL(), t = spkLeft();
   if (S.ph === 'watch' && (S.glide || !S.stage) && (!S.stage || !spkFwd())) {   // 回起點（第一場接完球站的地方不一定）；第二顆起自己有推就聽他的
     const [x, z] = toWorldOf(S.c, S.sg * SPK_C.x0, S.lz), dx = x - walk.x, dz = z - walk.z, d = Math.hypot(dx, dz), v = d < 0.05 || !S.glide ? 0 : Math.min(5.5, d * 8);
-    S.mv = [S.mv[0] + ((d ? dx / d : 0) * v - S.mv[0]) * 0.25, S.mv[1] + ((d ? dz / d : 0) * v - S.mv[1]) * 0.25]; return v || !S.stage ? S.mv : null;
+    const k = 1 - 0.75 ** ((S.dt || 1 / 60) * 60); S.mv = [S.mv[0] + ((d ? dx / d : 0) * v - S.mv[0]) * k, S.mv[1] + ((d ? dz / d : 0) * v - S.mv[1]) * k];   // 12-28 照時間加速（60 張跟以前一樣）：以前每張加一次，掉到 20 張以下會衝過起點約四分之一，跑起來就太靠網、打不到
+    return v || !S.stage ? S.mv : null;
   }
   if (S.stage || (S.ph !== 'run' && S.ph !== 'up')) return null;
   if (S.ph === 'up') return S.mv;   // 起跳前搖那 0.1 秒
@@ -30392,21 +30421,23 @@ function spkMv() {
 }
 // ---- 每格一次（第一場：teachTick；練習：14-loop.js drawFrame 一開始）；回傳 true＝停住，這一格只畫圖
 function spkTick(dt) {
-  const S = SPK; if (!S) return false; const K = S.clock, b = S.b;
+  const S = SPK; if (!S) return false; const K = S.clock, b = S.b; S.dt = dt;
   if (!walk.on || NET.on || walk.sit) { spkStop(); return false; }
   if (K.held) {
     walk.yaw = S.yaw; walk.pitch = S.pitch; if (!spkDid()) return true;
     spkUi(''); K.rate(S.ph === 'up' || S.ph === 'air' ? 0.6 : 1); return false;
   }
   const [lx, lz] = spkL(), [bx] = toLocalOf(S.c, b.m.position.x, b.m.position.z), t = spkLeft() - dt / 2;
+  if (VB.setSpot && VB.setSpot.b === b && !S.hit) VB.setSpot.until = Math.max(VB.setSpot.until, performance.now() + 1500);   // 起跳時往球修正：機器慢時球飛比較久，不能先過期
   if (S.hit && bx * S.sg < 0) S.over = true;
   if (walk.charge) S.chg = true;
-  if (walk.swing && !S.swung) { const p = vbPredict(b.m.position, b.v, SPK_C.y) || b.m.position, q = toLocalOf(S.c, p.x, p.z); S.swung = [lx - q[0] * S.sg, lz - q[1]]; }   // 揮臂那一刻我離球：前後（正＝在球後面）、左右
+  if (walk.swing && !S.swung) { const p = vbPredict(b.m.position, b.v, SPK_C.y) || b.m.position, q = toLocalOf(S.c, p.x, p.z); S.swung = [lx - q[0] * S.sg, lz - q[1], t]; }   // 揮臂那一刻：我離球前後（正＝在球後面）、左右、球還有幾秒到
   if (spkOver(t) || RP.on) return false;   // 球落地那一刻就算，不等精華播完
   if (!S.hit && !coarse() && S.stage && S.tut && !locked() && !walk.noLock) S.void = true;   // 滑鼠跑出去了：這顆不算
   if (!walk.air && !walk.jumpPrep) {   // 自己跑了多遠：停下來就重新算
     const v = walk.vel ? walk.vel[0] * S.net[0] + walk.vel[1] * S.net[1] : 0;
-    if (v > 0.8) { if (S.from == null) { S.from = lx; S.tRun = t; } if (walk.keys.has('shift') || walk.joyRun) S.dash = true; } else if (v < 0.3) S.from = null;
+    if (S.stage && S.glide && S.ph === 'watch' && !spkFwd()) S.from = S.tRun = null;   // 遊戲幫忙走回起點：不算他自己跑（12-28 以前會怪他太早跑）
+    else if (v > 0.8) { if (S.from == null) { S.from = lx; S.tRun = t; } if (walk.keys.has('shift') || walk.joyRun) S.dash = true; } else if (v < 0.3) S.from = null;
   }
   if (S.stage) { if (S.glide && S.ph === 'watch' && !spkFwd()) teachFace(S.face, spkPitch(), dt);   /* 第一場：剛教完舉球還側著身，看球上去時轉回面向網子（自己一推就不轉） */ spkSignal(t); return false; }
   // 第一顆：停三次
@@ -30458,6 +30489,11 @@ function spkEvent(name, d, ball) {
   if (name === 'jump' && !d.block) { const v = walk.vel || [0, 0], [lx] = spkL(); S.jump = { t: spkLeft() + 0.1, v: v[0] * S.net[0] + v[1] * S.net[1], run: S.from == null ? 0 : S.from - lx, tRun: S.tRun }; if (S.from != null) SPK_RUN = S.dash; }
   else if (name === 'atk' && ball === S.b && !S.hit) { S.hit = { hh: d.hh || 0, tip: !!d.tip, air: !!d.air, zone: d.zone, km: d.km || 0 }; spkUi(''); S.clock.go(); S.onHit?.(ball); }
 }
+// ---- 有助跑、有跳、有放，還是沒打到：放得太晚才說太晚，不然就是站的地方不對（剛好的是在球後面約半公尺）
+function spkMiss([fb, lr, t]) {
+  if (Math.abs(lr) > 0.6) return '沒對準球'; if (fb >= 0 && fb <= 1.1 && t < 0.08) return '太晚放開';
+  return Math.abs(lr) > Math.abs(fb - 0.5) ? '沒對準球' : fb < 0.5 ? '太早跑' : '沒助跑';
+}
 // ---- 這顆結束了沒、有沒有做到
 function spkOver(t) {
   const S = SPK, b = S.b, f = b.floorHit, tc = VM.on ? VM.touch : null, other = VM.on && (tc.team === 1 || VM.phase !== 'rally' || VM.ball !== b);
@@ -30466,7 +30502,7 @@ function spkOver(t) {
   const inside = S.over && (p ? p[0] * S.sg < 0 && Math.abs(p[0]) <= 9.1 && Math.abs(p[1]) <= 4.6 : tc?.team === 1 || !b.floorHit);
   const early = J && J.tRun != null && J.tRun > SPK_C.jump + (S.dash ? SPK_C.dash : SPK_C.run) + 0.35, ran = J && J.run >= SPK_C.minRun && J.v >= SPK_C.minV;
   let why = '';
-  if (!H) why = !J ? (S.tRun == null ? '沒助跑' : '跳太晚') : J.t > 0.85 ? '跳太早' : J.t < 0.42 ? '跳太晚' : early ? '太早跑' : !ran ? '沒助跑' : !S.swung ? (S.chg ? '太晚放開' : '要按住') : Math.abs(S.swung[1]) > 0.6 ? '沒對準球' : S.swung[0] < 0 ? '太早跑' : S.swung[0] > 1.1 ? '沒助跑' : '太晚放開';
+  if (!H) why = !J ? (S.tRun == null ? '沒助跑' : '跳太晚') : J.t > 0.85 ? '跳太早' : J.t < 0.42 ? '跳太晚' : early ? '太早跑' : !ran ? '沒助跑' : !S.swung ? (S.chg ? '太晚放開' : '要按住') : spkMiss(S.swung);
   else if (H.tip) why = '要按住'; else if (!H.air || !J) why = '沒助跑'; else if (!ran) why = early ? '太早跑' : '沒助跑';
   else if (H.hh < SPK_C.minH) why = J.t > 0.7 ? '跳太早' : '跳太晚'; else if (!S.over) why = '掛網'; else if (!inside) why = '出界';
   const r = { stage: S.stage, void: !!S.void || (!!S.far && !!why), ok: S.stage ? !why : !!(H && S.over), why: S.void || S.far || (!S.stage && H && S.over) ? '' : why, J, H, sw: S.swung }, done = S.done; spkStop();
@@ -32063,16 +32099,16 @@ function touchHitFx(kind, q, dist) {
 // 12-27 玩家回報「右上角的兩個按鍵都不能點，打完結算都不能點」。實測：螢幕上只要還有別根手指（搖桿、接、右半邊轉視角），瀏覽器就不送 click，
 //   ☰、視角、設定、結算的鍵全部沒反應 → 手指在鍵上放開時：
 //   ・還有別指按著＝不會有 click，當場補一下
-//   ・只有這一指＝等 0.35 秒，真的沒來才補（iPhone 常漏報手指放開，可能以為還有手指在），並記一筆
+//   ・只有這一指＝等 0.12 秒（12-28 以前 0.35，使用者「手機很容易按鍵沒反應」），真的沒來才補（iPhone 常漏報手指放開，可能以為還有手指在），並記一筆
 //   ・☰、視角、陀螺儀畫成斜角，切掉的左上、右下角點下去會穿到球場（☰ 約 18% 的面積；12-28 正式站 15 分鐘就有 6 次）→ 點在整個方框裡都算
 //   補過以後遲到的那個 click 吞掉，不會變成按兩下。搖桿、接舉扣攔、炫技自己收手指，不經過這裡
 {
   const SEL = 'button, a[href], [role=button], [data-who], [data-mine]', SKIP = '#vpad, #joy, .joy-zone, #temo, #tfeel';
-  const D = new Map(), noted = new Set(); let real = -1e9, made = -1e9, late = 0, scrolled = -1e9, saw = false;
+  const D = new Map(), noted = new Set(); let real = -1e9, made = -1e9, mx = 0, my = 0, late = 0, scrolled = -1e9, saw = false;
   const name = (el) => !el ? '沒有' : (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).slice(0, 60);
   const panel = () => { const p = $('mr-panel'); return p && !p.hidden ? p : null; };
   const note = (msg, x) => { if (noted.has(msg)) return; noted.add(msg); window.errReport?.note('game', msg, { ...x, res: panel() ? 1 : 0, ph: VM.on ? VM.phase : '' }); };   // 同一種一頁只記一次
-  const fire = (b) => { made = performance.now(); b.click(); };
+  const fire = (b, c) => { made = performance.now(); mx = c.clientX; my = c.clientY; b.click(); };   // c＝手指放開的位置：晚到的點擊會在同一個地方
   const shown = (b) => b && !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden';
   const inBox = (b, x, y, m = 0) => { const r = b.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
   const busy = () => !$('game-loading').hidden || !!document.querySelector('dialog[open], .pt-menu:not([hidden])');   // 載入畫面、視窗、練習選單蓋著是正常的
@@ -32080,9 +32116,13 @@ function touchHitFx(kind, q, dist) {
   // 點得到嗎：鍵還在、沒鎖住、放開的地方最上層還是它
   const live = (b, x, y) => b.isConnected && !b.disabled && b.contains(document.elementFromPoint(x, y));
   // 沒點到鍵，但那個位置有看得到的鍵＝被別的東西蓋住：記下最上層是什麼（只看玩家回報的那幾顆，開著視窗時不算）
-  const covered = (el, x, y) => {
-    if (noted.has('按鍵被蓋住點不到') || busy()) return;
+  const covered = (el, c) => {
+    const x = c.clientX, y = c.clientY;
+    if (busy()) return;
     const p = panel(); if (p && p.classList.contains('peek')) return;
+    // 結算的鍵也是斜角，手機上又小顆：點到切掉的角、或差 6 點以內，都算那顆（12-28 紀錄：「被蓋住」一半是點在結算鍵的角落，最上層是那排鍵的底）
+    if (p) { const d = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); }, b = [...p.querySelectorAll('.mr-btns button, .mr-peek')].filter((q) => shown(q) && el.contains(q) && inBox(q, x, y, 6)).sort((m, n) => d(m) - d(n))[0]; if (b) { tbAdd('tapE'); fire(b, c); return; } }
+    if (noted.has('按鍵被蓋住點不到')) return;
     for (const b of p ? p.querySelectorAll('.mr-btns button, .mr-peek') : [$('tmenu'), $('tview')]) {
       if (shown(b) && inBox(b, x, y)) { note('按鍵被蓋住點不到', { key: name(b), top: name(el) }); return; }
     }
@@ -32091,10 +32131,11 @@ function touchHitFx(kind, q, dist) {
   if (TOUCH.on) {
     addEventListener('click', (e) => {
       if (!e.isTrusted) return;
-      if (performance.now() - made < 1500) { late = performance.now(); made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了（中間沒有再按新的一下，見下面 touchstart）
+      if (performance.now() - made < 6000 && Math.hypot(e.clientX - mx, e.clientY - my) < 30) { late = performance.now(); made = -1e9; e.preventDefault(); e.stopImmediatePropagation(); return; }   // 已經補過了（中間沒有再按新的一下，見下面 touchstart；改用滑鼠、鍵盤按的也不吞）
       real = performance.now(); saw = true;
     }, true);
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && edge(e.target, e.clientX, e.clientY)) e.stopImmediatePropagation(); }, true);   // 點斜角：球場不要收到（會變成轉視角、丟球）
+    addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') made = -1e9; }, O); addEventListener('keydown', () => { made = -1e9; }, O);
     addEventListener('scroll', () => { scrolled = performance.now(); }, O);
     addEventListener('touchstart', (e) => {
       sync(e); made = -1e9;   // 又按了新的一下：後面的 click 是新的，不能吞
@@ -32108,17 +32149,17 @@ function touchHitFx(kind, q, dist) {
         // 按了多久：照手指真的按下、放開的時間。畫面卡的時候「放開」會晚很多才輪到這裡，照現在的時間算會變成按太久
         const held = d ? Math.min(now - d.t, e.timeStamp > d.ts ? e.timeStamp - d.ts : Infinity) : 0;
         if (!d || held > 3000 || Math.hypot(c.clientX - d.x, c.clientY - d.y) > 14) continue;   // 按很久、滑開了＝不是點（12-28 以前 1 秒就不算：畫面卡的時候隨便一點就超過，線上慢機器時好時壞）
-        if (d.s) { if (shown(d.s)) { tbAdd('tapE'); fire(d.s); } continue; }
-        if (!d.b) { if (!d.other) covered(d.el, c.clientX, c.clientY); continue; }
+        if (d.s) { if (shown(d.s)) { tbAdd('tapE'); fire(d.s, c); } continue; }
+        if (!d.b) { if (!d.other) covered(d.el, c); continue; }
         if (!live(d.b, c.clientX, c.clientY)) continue;
-        if (e.touches.length) { tbAdd('tapM'); fire(d.b); continue; }
+        if (e.touches.length) { tbAdd('tapM'); fire(d.b, c); continue; }
         if (held > 500 || d.t - scrolled < 300) continue;   // 長按、點一下停住捲動：瀏覽器本來就不算點
         const b = d.b; setTimeout(() => {
           if (real >= now - 5 || scrolled >= d.t || D.size || e.defaultPrevented || !live(b, c.clientX, c.clientY)) return;
           tbAdd('tapS'); const x = { key: name(b), was: saw ? 1 : 0 }, t0 = performance.now(), say = () => note('點了沒反應，已補上', { ...x, late: late > t0 ? Math.round(late - now) : 0 });
           if (b.tagName === 'A') say(); else setTimeout(say, 1600);   // was＝這一頁之前點得到；late＝後來才到的 click 晚了幾毫秒，0＝一直沒來（連結會離開這頁，先記）
-          fire(b);
-        }, 350);
+          fire(b, c);
+        }, 120);
       }
     }, O);
   }
@@ -32172,6 +32213,45 @@ if (LOBBY_MODE) {
     }
   });
   up({ type: 'ready' });
+}
+// ---------------------------------------------------------------- 手機：離開球館時把記憶體還掉（12-28）
+// 使用者「點按鍵當掉」。iPhone 真的閃退 615 次（12-25～12-28）裡 246 次在球館載入中，其中 160 次還停在 0%；
+//   第 2～3 頁只有 10 次，第 4～5 頁突然 88 次＝第二次進球館（大廳 → 球館 → 大廳 → 球館）。
+//   以前球館離開時什麼都沒還：iPhone 會把上一頁整頁留著，好讓「上一頁」馬上回來，貼圖約 95 MB、畫布約 70 MB 都還佔著，再進一次球館就爆掉。
+//   離開時全部還掉；之後按「上一頁」回來就重新載入（房間網址還在）。電腦記憶體夠，不做
+const leaveFree = () => {
+  if (window.__pageFreed) return; window.__pageFreed = true;
+  const no = () => 0, quiet = (f) => { try { f(); } catch (e) { /* 頁面都要關了，還得掉多少算多少 */ } };
+  quiet(() => { window.requestAnimationFrame = no; renderer.setAnimationLoop(null); renderer.render = no; composer.render = no; });
+  const seen = new Set(), tex = (t) => {
+    if (!t?.isTexture || seen.has(t)) return; seen.add(t); t.dispose();
+    for (const i of [].concat(t.image || [])) { if (i instanceof HTMLCanvasElement) i.width = i.height = 0; else i?.close?.(); }   // 2D 畫布也算 iPhone 的畫布記憶體
+    if (t.mipmaps?.length) t.mipmaps = [];
+  };
+  const NONE = new Float32Array(0);
+  quiet(() => scene.traverse((o) => quiet(() => {
+    const g = o.geometry; if (g && !seen.has(g)) { seen.add(g); g.dispose(); for (const a of [...Object.values(g.attributes), g.index]) if (a?.array) a.array = NONE; }
+    tex(o.skeleton?.boneTexture); if (o.isInstancedMesh) o.dispose(); o.shadow?.dispose?.();
+    for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); for (const k in m) tex(m[k]); for (const k in m.uniforms || {}) tex(m.uniforms[k]?.value); m.dispose(); }
+  })));
+  quiet(() => { tex(scene.environment); tex(scene.background); tex(MAPX.env); tex(MAPX.sky); });
+  quiet(() => { composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); });
+  quiet(() => { renderer.domElement.addEventListener('webglcontextlost', (e) => e.stopImmediatePropagation(), true); renderer.dispose(); renderer.forceContextLoss(); });   // 自己還的，不算「被收回」
+  quiet(() => { for (const c of document.querySelectorAll('canvas')) if (c !== renderer.domElement) c.width = c.height = 0; });
+  quiet(() => SFX.ctx?.close());
+};
+if (matchMedia('(pointer: coarse)').matches) {
+  addEventListener('pagehide', leaveFree);   // 這個檔排在最後：斷線、存檔、送紀錄都先做完
+  // 還完又回到這一頁（按上一頁；或有的手機切走再回來也送「離開」，回來卻沒說一聲）→ 一律重新載入，不能留一片黑。記一筆，看得出有沒有誤觸發：how＝back 是按上一頁（正常），其他的要查
+  let again = false;
+  const back = (how) => {
+    if (!window.__pageFreed || again || document.hidden) return; again = true;
+    window.errReport?.note('game', '還完記憶體又回到球館，重新載入', { how, sec: Math.round((performance.now() - freedAt) / 1000), ph: VM.on ? VM.phase : '' });
+    window.__leavingOk = true; location.reload();   // 不要跳「確定離開？」
+  };
+  let freedAt = 0; addEventListener('pagehide', () => { freedAt = performance.now(); setTimeout(back, 1500, 'timer'); });   // 真的離開的頁面，計時器不會再跑
+  addEventListener('pageshow', (e) => back(e.persisted ? 'back' : 'show'));
+  document.addEventListener('visibilitychange', () => back('visible')); addEventListener('focus', () => back('focus'));
 }
 </script>
 
