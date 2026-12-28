@@ -28,7 +28,7 @@ const real = Date.now; let skip = 0; process.on('message', ms => { skip += ms; }
 globalThis.fetch = async (u, o) => { u = String(u); if (u.includes('/auth/v1/user')) { const p = JSON.parse(Buffer.from(o.headers.Authorization.split('.')[1], 'base64url')); return J({ id: p.sub, identities: [{ provider: 'google' }] }); }
   if (u.includes('ranked_bots?')) return J(Array.from({ length: 30 }, (_, i) => ({ id: 'bot' + i, name: '電腦' + i, skill: 2 })));
   const fn = u.split('/rpc/')[1]; console.log('[假資料庫]', fn || u.split('/rest/v1/')[1], o?.method || 'GET'); return J([]); };`);
-const env = { ...process.env, PORT, LOBBY_FILE: path.join(tmp, 'l.json'), GUEST_FILE: path.join(tmp, 'g.json'), CUPROOM_FILE: path.join(tmp, 'c.json'), MAINT_FILE: path.join(tmp, 'none.json'), SUPABASE_URL: 'http://fake.test', SUPABASE_SERVICE_ROLE_KEY: 'fake', SUPABASE_ANON_KEY: 'fake' };
+const env = { ...process.env, PORT, LOBBY_FILE: path.join(tmp, 'l.json'), GUEST_FILE: path.join(tmp, 'g.json'), CUPROOM_FILE: path.join(tmp, 'c.json'), MAINT_FILE: path.join(tmp, 'none.json'), FOUR_FILE: path.join(tmp, 'four.json'), SUPABASE_URL: 'http://fake.test', SUPABASE_SERVICE_ROLE_KEY: 'fake', SUPABASE_ANON_KEY: 'fake' };
 let log = ''; const srv = spawn(process.execPath, ['--import', pathToFileURL(path.join(tmp, 'pre.mjs')).href, 'server/rt/server.mjs'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); for (const s of [srv.stdout, srv.stderr]) s.on('data', b => { log += b; });
 const all = [], open = (url, n) => new Promise((ok, no) => { const ws = new WS(`ws://127.0.0.1:${PORT}/${url}`, ['volleycourt', tok(n)], { origin: 'http://localhost' }), c = { ws, got: [], send: m => ws.send(JSON.stringify(m)), last: k => c.got.filter(m => m.k === k).at(-1), msg: t => c.got.filter(m => m.t === t).at(-1)?.d }; all.push(ws); ws.on('error', no); ws.on('open', () => ok(c)); ws.on('message', b => { const s = String(b); if (s !== 'pong') try { c.got.push(JSON.parse(s)); } catch { /* 不是 JSON */ } }); });
 const lobby = async (n, v4 = 1) => { const c = await open(`lobby?id=lobby-user-${n}&token=token-000000000000000000-${n}&pd=1`, n); await until(() => c.last('state'), '大廳'); c.send({ k: 'hello', name: '球員' + n, status: '大廳中', ...(v4 ? { v4 } : {}) }); await until(() => c.last('rating'), '分數讀好'); return c; };
@@ -50,6 +50,11 @@ try {
   const acks = setInterval(() => { for (const r of R) if (r.ws.readyState === 1) r.send({ k: 'm', t: 'match-frame-ack', d: {} }); }, 300);
   R[2].send({ k: 'm', t: 'rk-quit', d: {} }); await until(() => log.includes('主動離開，電腦代打'), '離開換電腦'); R[2].ws.close(1000); const n0 = R[0].got.length; await wait(1500); assert.ok(R[0].got.length > n0 + 5, '其他人照打'); assert.ok(!R[0].msg('ranked-result') && !log.includes('棄權'), '不判輸');
   const c2 = await lobby(3); await wait(400); assert.ok(!c2.last('rk-active') && !c2.last('mm-found'), '自己離開的不會被拉回去');
+  // 單獨關掉 4 對 4：入口旗標收起來、排隊中的取消、不能再排；別的模式照常；打到一半的照打
+  const e = await lobby(5), f = await lobby(6); e.send({ k: 'mm-start', mode: '4v4' }); await until(() => e.last('mm-status')?.state === 'searching', '排 4 對 4'); fs.writeFileSync(env.FOUR_FILE, '{"on":false}');
+  await until(() => e.last('state').c4 === 0, '入口收起來', 20000); await until(() => e.last('mm-status')?.state !== 'searching' || e.last('mm-error'), '排隊中的取消'); f.send({ k: 'mm-start', mode: '4v4' }); await until(() => /暫時關閉/.test(f.last('mm-error')?.reason), '不能再排');
+  f.send({ k: 'mm-start', mode: '2v2' }); await until(() => f.last('mm-status')?.state === 'searching', '2 對 2 照常'); { const k = R[0].got.length; await wait(1000); assert.ok(R[0].got.length > k + 3, '打到一半的照打'); }
+  fs.writeFileSync(env.FOUR_FILE, '{"on":true}'); await until(() => e.last('state').c4 === 1, '再打開', 20000);
   clearInterval(acks); assert.ok(!/TypeError|ReferenceError/.test(log), log.slice(-900)); console.log('通過 組隊排隊、補電腦、開打、離開換電腦');
   console.log('PASS casual');
 } catch (e) { console.error(e?.stack || e, '\n', log.slice(-2500)); process.exitCode = 1; } finally { all.forEach(w => w.terminate()); srv.kill(); await wait(300); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 忽略 */ } process.exit(); }

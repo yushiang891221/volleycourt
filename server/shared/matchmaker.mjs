@@ -180,7 +180,7 @@ export function createMatchmaker({ now = Date.now } = {}) {
 
 // 接大廳：mm-start／mm-cancel／mm-ai-now；每秒送 mm-status；配到送 mm-found
 // openRoom(match) 由 server.mjs 提供：開隱藏房間、記下這場的座位，回傳 { code }
-export function createRanked({ send, sockets, parties, openRoom, now = Date.now, ratingOf = () => null, locked = () => null }) {   // locked()：12-18 維修鎖（server/shared/maint.mjs），回暫停的原因
+export function createRanked({ send, sockets, parties, openRoom, now = Date.now, ratingOf = () => null, locked = () => null, closed = () => null }) {   // locked()：12-18 維修鎖（server/shared/maint.mjs），回暫停的原因
   const mm = createMatchmaker({ now });
   const live = player => sockets().filter(ws => ws.meta && ws.meta.player === player && ws.meta.name);
   const toPlayer = (player, obj) => { for (const ws of live(player)) send(ws, obj); };
@@ -200,6 +200,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
     if (m.k === 'mm-start') {
       { const why = locked(); if (why) return fail(why); }   // 12-18 維修前不開始配對
       if (!TEAM_SIZE[m.mode]) return fail('模式不正確');
+      { const why = closed(m.mode); if (why) return fail(why); }   // 12-28 一般模式可以單獨關
       const party = parties.partyOf(p.player);
       if (party && party.leader !== p.player) return fail('只有隊長可以開始配對');
       if (party && party.mode !== m.mode) return fail('隊伍模式和選的模式不一樣');
@@ -225,6 +226,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
 
   function tick() {
     { const why = locked(); if (why) for (const e of [...mm.queue.values()]) cancel(e.key, why); }   // 12-18 維修鎖：排隊中的人取消、看到原因（隊伍空了下面就不會配出新場）
+    for (const e of [...mm.queue.values()]) { const why = closed(e.mode); if (why) cancel(e.key, why); }
     // 隊伍有變動、有人離開大廳 → 取消排隊
     for (const e of [...mm.queue.values()]) {
       const party = e.key.startsWith('party:') ? parties.partyOf(e.players[0].player) : null;

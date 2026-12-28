@@ -356,6 +356,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "隊伍已滿（{}）":"The party is full ({0*})",
 "2 對 2 最多 2 人":"2 v 2: up to 2",
 "4 對 4 最多 4 人":"4 v 4: up to 4",
+"4 對 4 暫時關閉":"4 v 4 is closed for now",
 "重新整理網頁後才能打 4 對 4":"Reload the page to play 4 v 4",
 "對方要重新整理網頁才能打 4 對 4":"They need to reload the page to play 4 v 4",
 "有隊友要重新整理網頁才能打 4 對 4":"A teammate needs to reload the page to play 4 v 4",

@@ -574,6 +574,14 @@ const random = () => crypto.randomBytes(16).toString('hex').toUpperCase();
 const ADMINS = new Set(String(process.env.VOLLEY_ADMINS || '').split(',').map(s => s.trim()).filter(Boolean));
 // 12-18 維修鎖：/etc/volleycourt/maint.json {"at":"…+08:00"}（每 15 秒重讀；時間過了自動失效）。積分賽前 20 分鐘停、自訂房照設定算打不打得完；大廳倒數跟著伺服器的時間
 const maint = createMaint({ onChange: m => { console.log('[維修]', JSON.stringify(m)); L.cast({ k: 'maint', maint: m }); } });
+// 12-28 4 對 4 一般模式的開關：/etc/volleycourt/four.json {"on":false}＝關（每 15 秒重讀，不用重開；沒有這個檔＝開）。關掉：大廳入口收起來、排隊中的取消、不開新場；打到一半的照樣打完
+const four = { on: true }, FOUR_FILE = process.env.FOUR_FILE || '/etc/volleycourt/four.json', fourOff = mode => isCasual(mode) && !four.on ? '4 對 4 暫時關閉' : null;
+function loadFour() {
+  let on = true; try { on = JSON.parse(fs.readFileSync(FOUR_FILE, 'utf8')).on !== false; } catch (_) { /* 沒有檔案＝開 */ }
+  if (on === four.on) return; four.on = on; console.log('[一般] 4 對 4', on ? '開' : '關');
+  L.cast({ k: 'state', players: L.players(), rooms: L.publicRooms(), chats: L.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: on ? 1 : 0 });
+}
+setTimeout(loadFour, 0); setInterval(loadFour, 15e3).unref();
 const hash = (salt, password) => crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
 const L = {
   data: (() => { try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (_) { return { next: 101, rooms: [], chats: [] }; } })(),
@@ -614,7 +622,7 @@ const L = {
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: 1 });
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: four.on ? 1 : 0 });
     return true;
   },
   weekly() {
@@ -678,7 +686,7 @@ const L = {
     }
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
-    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
+    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: four.on ? 1 : 0 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     { const mi = maint.info(); if (mi) this.send(ws, { k: 'maint', maint: mi }); }   // 12-18 維修倒數（大廳右上）
     ws.on('message', safeMsg((raw, binary) => { const s = raw.toString(); if (s === 'ping') { pong(ws); return; } this.message(ws, binary ? null : s); }));
@@ -758,7 +766,7 @@ const L = {
       p.status = m.status;
     } else if (m.k === 'refresh') {
       this.freshWeek(now);
-      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: 1 }); return;
+      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: four.on ? 1 : 0 }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');
@@ -877,6 +885,7 @@ function casualResult(code, rk, d, subbed) {
 // 配到一場：開一間隱藏的積分賽房間（大廳清單看不到），回傳每個人要用的房號、房間 id、座位表
 function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ plan: 蓋過規則（分數、局數、cup）, cup: 盃賽 }
   if (!extra?.cup) { const why = maint.rankedLock(); if (why) throw new Error(why); }   // 12-18 維修鎖（配對、再一起打一場都走這裡；盃賽不擋）
+  { const why = fourOff(match.mode); if (why) throw new Error(why); }
   const casual = isCasual(match.mode), botMode = casual ? '2v2' : match.mode;   // 12-28 一般模式：電腦帳號沒有 4 對 4 的分數，用 2 對 2 的挑
   const plan = Object.assign(planFor(match), extra?.plan || {}); if (extra?.pre) plan.pre = extra.pre(plan.ids);   // 12-25 pre＝開賽前選好的位置（12 格代號）
   const code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
@@ -1061,7 +1070,7 @@ function cupEnter(ws) {
   }
   L.send(ws, { k: 'error', reason: '比賽已經結束' });
 }
-const ranked = createRanked({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), parties, openRoom: openRankedRoom, ratingOf, locked: () => maint.rankedLock() });
+const ranked = createRanked({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), parties, openRoom: openRankedRoom, ratingOf, locked: () => maint.rankedLock(), closed: fourOff });
 // 12-16 使用者「Supabase 有辦法減少用量嗎」：每次連上大廳（打完一場回大廳、換頁）都讀兩次積分，是 Supabase 最多的一種查詢（6 小時 6000 多次）
 //   → 記在記憶裡 30 分鐘；打完積分賽（rankedResult）同步改記憶裡的；伺服器重開就清空
 const RATING_CACHE = new Map(), RATING_TTL = 30 * 60e3;

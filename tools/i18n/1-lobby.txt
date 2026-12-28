@@ -363,6 +363,7 @@ AI 名單尚未完整載入，請稍後再配對 | AI players are still loading.
 隊伍已滿（{}） | The party is full ({0*}) | パーティーは満員です（{0*}）
 2 對 2 最多 2 人 | 2 v 2: up to 2 | 2対2は2人まで
 4 對 4 最多 4 人 | 4 v 4: up to 4 | 4対4は4人まで
+4 對 4 暫時關閉 | 4 v 4 is closed for now | 4対4は一時停止中です
 重新整理網頁後才能打 4 對 4 | Reload the page to play 4 v 4 | ページを再読み込みすると4対4で遊べます
 對方要重新整理網頁才能打 4 對 4 | They need to reload the page to play 4 v 4 | 相手がページを再読み込みすると4対4で遊べます
 有隊友要重新整理網頁才能打 4 對 4 | A teammate needs to reload the page to play 4 v 4 | チームメイトがページを再読み込みすると4対4で遊べます
