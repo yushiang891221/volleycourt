@@ -73,8 +73,8 @@ function faceBits(r) {
   const list = []; r.traverse((o) => { if (o.isMesh && FACE_TINY.has(o.userData.kind)) list.push(o); });
   RC_FACE.set(r, { n: rcN, list }); return list;
 }
-export function realCull(cam, h = 0, lodOk = false, ball = null) {
-  RC_HID.length = 0; if (!cam) return; RC_ARG[0] = cam; RC_ARG[1] = h; RC_ARG[2] = lodOk; RC_ARG[3] = ball;
+export function realCull(cam, h = 0, lodOk = false, ball = null, zoom = 0) {   // zoom＞0＝精華（12-28）：最靠近鏡頭的和球旁邊的人用完整版，其他照比賽中的簡化；數字＝把距離換算成比賽中的視角，鏡頭拉近時小於 1
+  RC_HID.length = 0; if (!cam) return; RC_ARG[0] = cam; RC_ARG[1] = h; RC_ARG[2] = lodOk; RC_ARG[3] = ball; RC_ARG[4] = zoom;
   const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
   if (++rcN % 600 === 0) for (const [r, at] of RC_ALL) { let t = r; while (t.parent) t = t.parent; if (!t.isScene && (at < 0 || rcN - at > 3000)) RC_ALL.delete(r); }
@@ -88,7 +88,7 @@ export function realCull(cam, h = 0, lodOk = false, ball = null) {
     const d = Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz);
     for (const t of [r, r.parent]) if (t.treeBare) for (const o of t.treeBare()) if (o.visible) { o.visible = false; RC_HID.push(o); }   // 12-25 省計算：沒東西要畫的骨頭（一個人約 80 根）畫圖時不用走，畫完一起放回
     if (d > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
-    if (LOD.mode && LOD.lib && lodOk) lodApply(r, d, !!ball && Math.hypot(e[12] - ball.x, e[14] - ball.z) < 2.5);
+    if (LOD.mode && LOD.lib && lodOk) lodApply(r, zoom ? d * zoom : d, !!ball && Math.hypot(e[12] - ball.x, e[14] - ball.z) < 2.5, zoom > 0);
   }
   if (LOD.mode && lodOk) lodStep();
 }
@@ -147,12 +147,12 @@ function lodStep() {
   while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
-const LOD_R = new WeakMap(), MG = { on: true, swap: [], n: 0 }; MG.again = (on) => { MG.on = on; realUncull(); realCull(...RC_ARG); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
+const LOD_R = new WeakMap(), MG = { on: true, swap: [], n: 0 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
 function lodReady(geo, lv) { const g = lodGeo(geo, lv); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
-function lodApply(r, d, nearBall) {
+function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近鏡頭的、球旁邊的人用完整版，其他跟比賽中一樣
   const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
   const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
-  const lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; LOD.lv.set(r, lv); if (!lv) return;
+  let lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; if (big && (nearBall || d < 2.5)) lv = 0; LOD.lv.set(r, lv); if (!lv) return;
   const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
   for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
   if (M) { for (const m of M.list) if (m !== H) { m.visible = false; RC_HID.push(m); } MG.swap.push(H, H.geometry, H.material); H.geometry = M.geo; H.material = M.mat; MG.n++; }
