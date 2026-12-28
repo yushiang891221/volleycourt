@@ -341,7 +341,7 @@ export function createAi(G) {
     /* 2026-12-11 使用者：我攔網，電腦站在後面發呆不接球——以前選離落點最近的人，球落在網子附近就派給在網前攔網的真人，電腦以為自己要舉球、跑去網前；
        改成對面打過來的球（或攔網碰到的），網前 2 m 內的真人多算 3 m（他在攔網、來不及回頭接），電腦會去接 */
     const fromOpp = G.VM.touch.team !== team || G.VM.touch.blk;
-    const ids = G.VM.team[team], d = ids.map((id) => { const q = G.vmPos(id); return q ? Math.hypot(q.x - p.x, q.z - p.z) + (fromOpp && !G.VM.ai.has(id) && Math.abs(q.x) < 2 ? 3 : 0) : 99; });
+    const ids = G.VM.team[team], d = ids.map((id) => { const q = G.vmPos(id); return q ? Math.hypot(q.x - p.x, q.z - p.z) + (fromOpp && !G.VM.ai.has(id) && Math.abs(q.x) < 2 ? 3 : 0) + (G.VM.touch.blk && G.VM.ai.has(id) && vmJustHit(G.VM.ai.get(id)) ? COVER.mate : 0) : 99; });
     const passer = d[0] <= d[1] ? ids[0] : ids[1], setter = ids.find((i) => i !== passer);
     G.VM.poss[team] = { stage: 0, passer, setter, attacker: passer };
     return G.VM.poss[team];
@@ -349,9 +349,15 @@ export function createAi(G) {
   /* 12-25 使用者「很誇張地站在一米直接不攔網把我們扣在三米內的球接起來」：人在網前（3 m 內，越近越明顯）手舉著準備攔，重球來不及放下來墊
      → 比平常多 0.25 秒才能接（誰扣的都算）。後排的反應照舊：電腦扣的重球多 0.16 秒是 12-06 就有的，真人扣的沒有加（加了新手連正對自己打的球都接不到） */
   const vmNetLate = (o, vs) => 0.25 * G.clamp((3 - Math.abs(o.x)) / 1.2, 0, 1) * G.clamp((vs - 9) / 5, 0, 1);
+  const COVER = { base: 0.08, low: 0.2, k: 1, land: 0.15, mate: 1.5 };   // 被攔回來：至少慢多少秒、程度低再慢多少、反應時間乘幾倍、扣的人落地後站穩幾秒；mate＝2 對 2 扣的人多算幾公尺（隊友救得到就給隊友）
+  const SPK_AT = new WeakMap(), vmJustHit = function (a) { return G.VM.t - (SPK_AT.get(a) ?? -9) < 1.2; };   // 剛剛扣的人是不是他
   const AI_HIT = new WeakMap();   // 這個電腦看過的上一次碰球（每碰一下就換一個新的 touch）
   const vmSeeHit = function (a, b, live) {
     const T = G.VM.touch; if (!live || !T || AI_HIT.get(a) === T) return; AI_HIT.set(a, T);
+    if (T.blk && T.team !== a.team) {   // 12-28 使用者「現在電腦cover的能力太強了 也都會一直自己接自己打」：自己隊扣球被攔回來，以前看都不用看就救（剛扣完、人還在空中的也是）→ 要先反應過來；扣的人還要先落地站穩
+      const L = aiLv(a), air = a.y > 0 || a.vy > 0 ? (a.vy + Math.sqrt(a.vy * a.vy + 2 * G.JUMP_G * Math.max(0, a.y))) / G.JUMP_G : 0;
+      a.reactAt = Math.max(a.reactAt || 0, G.VM.t + (vmJustHit(a) ? air + COVER.land : 0) + L.react * COVER.k + COVER.base + COVER.low * (1 - L.blockSkill)); return;
+    }
     if (T.team === a.team || T.team < 0 || T.serve || T.blk || (b.lk !== 'spike' && b.lk !== 'hit')) return;
     const late = vmNetLate(a, b.v.length()); if (late > 0) a.reactAt = Math.max(a.reactAt || 0, G.VM.t + aiLv(a).react) + late;
   };
@@ -1106,7 +1112,7 @@ export function createAi(G) {
     b.shot = tip ? (overTip ? 'overTip' : 'tip') : lob ? 'lob' : rolled ? 'roll' : 'hard';   // 量測用：這一球是哪種攻擊
     // 重扣：對面防守的人要一點時間才反應得過來（球越快越久；以前企聯 0.06 秒就開始跑到落點，幾乎每球都救得起來）
     const vs = v.length(); if (!tip && vs > 14) for (const id of G.VM.team[1 - a.team]) { const o = G.VM.ai.get(id); if (o) o.reactAt = Math.max(o.reactAt || 0, G.VM.t + aiLv(o).react + 0.16 * G.clamp((vs - 12) / 14, 0, 1)); }
-    G.vmOnTouch(b, a.id, tip ? 'tip' : 'spike');
+    SPK_AT.set(a, G.VM.t); G.vmOnTouch(b, a.id, tip ? 'tip' : 'spike');
   }
   function vmLetGo(team, b) {
     if (!b) return false;
