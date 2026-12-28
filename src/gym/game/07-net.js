@@ -1069,7 +1069,9 @@ function realHitAim(av) {
   if (!av.arms || !av.real || av._db || (av._fa || 0) > 0.05 || av._srvBall) return A;
   for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || av._tk !== 'spike') continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
   if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); return A; }
-  const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y; if (av._tk !== 'spike' || y0 < 0.05 || (own && !(walk.swing && !walk.swing.done && !walk.swing.dump))) return A;
+  const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y, smp = typeof VBSettings !== 'undefined' && !!VBSettings.sample; A.pre = false;
+  //   12-29 樣板一球：站著打也先算好碰球點；蓄力等放開時（A.pre）身體先靠過去（js/avatar-contact.js），手照舊等放開才揮
+  const wait = smp && own && !!(walk.charge || walk.chargeArm && !walk.air) && !walk.swing && !av._srvBall; if (!wait && (av._tk !== 'spike' || (y0 < 0.05 && !smp) || (own && !(walk.swing && !walk.swing.done && !walk.swing.dump)))) return A;
   const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; } return A; };
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.9, 4.5); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; A.out.set(Math.sin(av.g.rotation.y), -0.35, Math.cos(av.g.rotation.y)).normalize(); } } return stay(); }
   const g = av.g.position, ry = av.g.rotation.y, k = VB.ts || 1, G2 = 4.9 * k * k, hx = g.x + Math.sin(ry) * 0.35, hy = own ? (TP.saved ? TP.saved.p.y : camera.position.y) - (walk.blApp ? walk.blApp.y : 0) + 0.75 /* 11-volley-control.js vbHand */ : g.y + y0 + 2.3, hz = g.z + Math.cos(ry) * 0.35; let bc = 0.75, bm = null;
@@ -1078,6 +1080,7 @@ function realHitAim(av) {
     m.updateWorldMatrix(true, false); const B = RCV_P.setFromMatrixPosition(m.matrixWorld);
     const q = aimScan(0.3, bc, (t) => Math.hypot(B.x + hv.x * t - hx, B.y + hv.y * t - G2 * t * t - hy, B.z + hv.z * t - hz)); if (q) { const t = q.t; bc = q.c; bm = m; A.p.set(B.x + hv.x * t, B.y + hv.y * t - G2 * t * t, B.z + hv.z * t); A.t = t; A.on = true; A.at = now; A.m = m; A.out.set(Math.sin(ry), -0.35, Math.cos(ry)).normalize(); }
   }
+  if (wait) { A.on = false; if (bm) { A.pre = true; (A.pp || (A.pp = new THREE.Vector3())).copy(A.p); A.pt = A.t; } A.at = -1e9; return A; }
   if (bm) aimSoft(A, bm);
   return stay();
 }
@@ -1139,7 +1142,10 @@ function realBumpSlide(av, p) {
   const B = av.real && av.real.B, out = new THREE.Vector3(); if (!B || !B.lowerarm_l) return out;
   const E = B.lowerarm_l.getWorldPosition(new THREE.Vector3()).add(B.lowerarm_r.getWorldPosition(RB_P)).multiplyScalar(0.5), H = B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(RB_P)).multiplyScalar(0.5);
   const u = H.sub(E), len = u.length(); if (len < 0.05) return out; u.divideScalar(len);
-  const t = p.clone().sub(E).dot(u) / len, tt = clamp(t, 0.45, 0.85); if (Math.abs(tt - t) < 0.01) return out;
+  const t = p.clone().sub(E).dot(u) / len, tt = clamp(t, 0.45, 0.85);
+  //   12-29 樣板一球：判定常比球真的落到前臂早一格（球一格飛 15 公分），球在離手 7 公分的地方就彈走 → 差的那一點也補上，最多 11 公分，之後跟舉球一樣照球的時間慢慢接回去
+  if (typeof VBSettings !== 'undefined' && VBSettings.sample) { const N = E.clone().addScaledVector(u, tt * len), q = p.clone().addScaledVector(u, clamp((tt - t) * len, -0.16, 0.16)), d = q.clone().sub(N), l = d.length(); if (l > 0.02) return out.copy(q).addScaledVector(d, clamp(BALL_R * BALL_VIS + 0.035 - l, -0.11, 0.03) / l).sub(p); }
+  if (Math.abs(tt - t) < 0.01) return out;
   return out.copy(u).multiplyScalar(clamp((tt - t) * len, -0.16, 0.16));
 }
 // 畫面要畫之前：場上看得到的新角色都跟著自己的公仔擺好
