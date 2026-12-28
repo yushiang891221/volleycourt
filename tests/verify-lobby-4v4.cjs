@@ -76,12 +76,16 @@ let base = '';
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}/`;
   await browser('no-user-gesture-required', async (b) => {
     const size = async (width, height, tab) => { const phone = width < 1000 || !!tab; await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: phone, ...(phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: phone }); };
+    // 玩家從網路載到的字型（Noto Sans TC）這台沒有的話，字寬不準：擠不擠只記下來、不擋（GitHub）；本機有字型，照樣擋
+    const REAL = !!process.env.WIDE || await b.ev(`(() => { const c = document.createElement('canvas').getContext('2d'), w = (f) => { c.font = '700 40px ' + f; return c.measureText('Find players').width; }; return Math.abs(w("'Noto Sans TC', monospace") - w('monospace')) > 1; })()`); if (!REAL) log('這台沒有 Noto Sans TC：放不放得下只記錄');
+    const room = (got, what) => { if (got.length && !REAL) return log('（字型不同，只記錄）' + what + ' ' + JSON.stringify(got)); assert.deepEqual(got, [], what); };
     const enter = async (lang, login = true) => {
       await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
       await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('vb.mp.name', '小太陽'); localStorage.setItem('po.lang', '${lang}'); sessionStorage.setItem('vb.pwa.skip', '1')`);
       if (login) await b.ev(`localStorage.setItem('test.in', '1'); localStorage.setItem('vb.account.owner', '${ME}'); localStorage.setItem('sb-${REF}-auth-token', ${JSON.stringify(session(ME))})`);
       await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(400);
       await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me .l2-name')`); await sl(600);
+      if (process.env.WIDE) await b.ev(`(async () => { const s = document.createElement('style'); s.textContent = "@font-face{font-family:'Noto Sans TC';src:local('Verdana Bold'),local('DejaVu Sans Bold');font-weight:100 900}"; document.head.append(s); await document.fonts.load("700 16px 'Noto Sans TC'"); })()`);   // WIDE=1 用比較寬的字量（GitHub 那台沒有 Noto Sans TC）
       await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
     };
     // 台北送來的 state：旗標先記下、再畫房間列表（跟 js/lobby.js 同樣的順序）
@@ -91,7 +95,7 @@ let base = '';
     const seg = (k) => `.l2-sg button[data-m="${k}"]`, up = (sel) => b.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.checkVisibility(); })()`);
     // 站位表（js/four-guide.js）用真的檔：12-28 大廳的 dialog 樣式、手機縮放會把它弄到超出畫面，單獨開看不出來
     const guide = () => b.ev(`(() => { const g = document.getElementById('four-guide'); return !!g && !g.hidden; })()`), guideOff = () => b.ev(`document.querySelector('#four-guide .fg-x').click()`);
-    const guideFits = async (what) => assert.deepEqual(await b.ev(`(async () => { const G = document.getElementById('four-guide'), R = G.querySelector('.fg').getBoundingClientRect(), bad = [], T = G.querySelectorAll('.fg-tabs button'), box = (e) => e.getBoundingClientRect();
+    const guideFits = async (what) => room(await b.ev(`(async () => { const G = document.getElementById('four-guide'), R = G.querySelector('.fg').getBoundingClientRect(), bad = [], T = G.querySelectorAll('.fg-tabs button'), box = (e) => e.getBoundingClientRect();
       if (R.left < 0 || R.top < 0 || R.right > innerWidth || R.bottom > innerHeight) bad.push('超出畫面'); if (G.querySelector('.fg-b button').checkVisibility()) bad.push('第一張有上一張');
       for (let i = 0; i < 3; i++) { T[i].click(); await new Promise((r) => setTimeout(r, 60)); const say = (t) => bad.push(i + 1 + ' ' + t);
         for (const e of G.querySelectorAll('.fg-tabs, .fg-h, .fg-l div, .fg-tip, .fg-b button, svg')) { if (!e.checkVisibility()) continue; const q = box(e); if (q.left < R.left - 1 || q.right > R.right + 1 || q.top < R.top - 1 || q.bottom > R.bottom + 1) say('出框 ' + e.textContent.slice(0, 8)); }
@@ -99,13 +103,13 @@ let base = '';
         const S = box(G.querySelector('svg')), L = [...G.querySelectorAll('svg text')].map((e) => [e.textContent, box(e)]);
         L.forEach(([t, q], a) => { if (q.left < S.left - 1 || q.right > S.right + 1) say('字出圖 ' + t); for (const [u, w] of L.slice(a + 1)) if (Math.min(q.right, w.right) - Math.max(q.left, w.left) > 2 && Math.min(q.bottom, w.bottom) - Math.max(q.top, w.top) > q.height * .3) say('字疊字 ' + t + '／' + u); });
         for (const e of G.querySelectorAll('svg > path:not(.net)')) { const m = e.getScreenCTM(), n = e.getTotalLength(), hit = new Set(); for (let k = 0; k <= 80; k++) { const o = e.getPointAtLength(n * k / 80), x = o.x * m.a + m.e, y = o.y * m.d + m.f; for (const [t, q] of L) if (t.length > 1 && x > q.left && x < q.right && y > q.top + q.height * .18 && y < q.bottom - q.height * .18) hit.add(t); } for (const t of hit) say(e.classList[0] + ' 壓到 ' + t); } }
-      T[0].click(); return bad; })()`), [], what + ' 站位表');
+      T[0].click(); return bad; })()`), what + ' 站位表');
     // 看得到的東西都在畫面裡、字沒超出自己那條、左邊的卡片不壓到聊天
     const fits = async (what, sel) => {
       const bad = await b.ev(`(() => { const bad = [], C = document.querySelector('.l2-chat').getBoundingClientRect(); for (const e of document.querySelectorAll(${JSON.stringify(sel)})) { if (!e.checkVisibility({ opacityProperty: true })) continue; const r = e.getBoundingClientRect(), n = e.dataset.k || e.dataset.m || e.textContent;
         if (r.x < -1 || r.y < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(n + ' 超出畫面 ' + [r.x, r.y, r.right, r.bottom].map(Math.round)); const w = r.height * .22; if (r.right - w * (1 - Math.max(0, C.top - r.top) / r.height) > C.left && r.bottom > C.top + 4) bad.push(n + ' 壓到聊天');
         for (const t of e.querySelectorAll('b, small')) { const q = t.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.bottom > r.bottom + 1 || q.top < r.top - 1)) bad.push(n + ' 字出框：' + t.textContent); } } return bad; })()`);
-      assert.deepEqual(bad, [], what);
+      room(bad, what);
     };
     for (const [name, w, h, tab] of SIZES) {
       await size(w, h, tab);
@@ -120,7 +124,7 @@ let base = '';
         await click('[data-k=four]'); await sl(900); assert.equal(await b.ev(`PlayOneLobby.getMode()`), '4v4'); assert.equal(await b.ev(`document.querySelectorAll('.l2-squad .l2-m').length`), 4, at + ' 四格');
         assert.equal(await b.ev(`document.querySelector(${JSON.stringify(seg('4v4'))}).getAttribute('aria-pressed')`), 'true'); assert(await up(seg('4v4') + ' small'), at + ' 看得到一般模式');
         await b.shot(at + '_4隊伍'); assert(await up('.l2-bar #lfg-post'), at + ' 揪團要在下面那排'); assert.equal(await up('.l2-gd'), false, at + ' 沒在排不放站位表'); await fits(at + ' 隊伍', '.l2-squad .l2-m, .l2-bar .l2-btn, .l2-sg button');
-        { const o = await b.ev(`(() => { const r = [...document.querySelectorAll('.l2-bar > *')].filter((e) => e.checkVisibility() && e.offsetWidth).map((e) => [e.textContent, e.getBoundingClientRect()]); return r.filter((x, i) => i && x[1].left < r[i - 1][1].right - 1).map((x) => x[0]).concat(r.at(-1)[1].right > document.querySelector('.l2-chat').getBoundingClientRect().left + 1 ? ['最右邊那顆壓到聊天'] : []); })()`); assert.deepEqual(o, [], at + ' 下面那排'); } await b.shot(at + '_4隊伍'); await b.ev(`PlayOneLobby.setMatchState({ state: 'searching', mode: '4v4', seconds: 65, aiAt: 90 })`); await b.until(at + ' 站位表自動打開', `document.getElementById('four-guide')?.hidden === false`); await sl(300); await guideFits(at); await b.shot(at + '_站位表'); await guideOff(); assert(await up('.l2-gd'), at + ' 配對中有站位表'); await fits(at + ' 配對中', '.l2-bar .l2-btn'); await b.shot(at + '_5配對中'); await b.ev(`PlayOneLobby.setMatchState({ state: 'idle' }); localStorage.removeItem('test.seen'); window.__guide = 0`);
+        { const o = await b.ev(`(() => { const r = [...document.querySelectorAll('.l2-bar > *')].filter((e) => e.checkVisibility() && e.offsetWidth).map((e) => [e.textContent, e.getBoundingClientRect()]); return r.filter((x, i) => i && x[1].left < r[i - 1][1].right - 1).map((x) => x[0]).concat(r.at(-1)[1].right > document.querySelector('.l2-chat').getBoundingClientRect().left + 1 ? ['最右邊那顆壓到聊天'] : []); })()`); room(o, at + ' 下面那排'); } await b.shot(at + '_4隊伍'); await b.ev(`PlayOneLobby.setMatchState({ state: 'searching', mode: '4v4', seconds: 65, aiAt: 90 })`); await b.until(at + ' 站位表自動打開', `document.getElementById('four-guide')?.hidden === false`); await sl(300); await guideFits(at); await b.shot(at + '_站位表'); await guideOff(); assert(await up('.l2-gd'), at + ' 配對中有站位表'); await fits(at + ' 配對中', '.l2-bar .l2-btn'); await b.shot(at + '_5配對中'); await b.ev(`PlayOneLobby.setMatchState({ state: 'idle' }); localStorage.removeItem('test.seen'); window.__guide = 0`);
       }
     }
     log('左邊五條、積分賽、練習、隊伍畫面都放得下');

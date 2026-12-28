@@ -38,9 +38,9 @@
 守左半邊 | Left half | 左半分
 前排兩人、後排兩人，一人一格 | Two in front, two in back, one square each | 前衛2人、後衛2人。1人1マス
 拿回發球權，全隊照箭頭換一格 | Win the serve back: everyone moves one square along the arrows | サーブ権を取り返したら、全員が矢印の向きに1マス動く
-換到後排右的人發球 | Whoever moves to back right serves | バックライトに来た人がサーブ
+換到後排右的人發球 | Whoever moves to back right serves | 後衛右に来た人がサーブ
 球落在誰那格，誰接 | The ball is yours if it lands in your square | 自分のマスに来たボールは自分が取る
-前排右舉球；他接了，就換前排左舉 | Front right sets. If they passed, front left sets | トスはフロントライト。その人が取ったらフロントレフト
+前排右舉球；他接了，就換前排左舉 | Front right sets. If they passed, front left sets | トスは前衛右。その人が取ったら前衛左
 後排也能扣，要在三米線後面起跳 | Back row can spike too, jumping from behind the 3 m line | 後衛も打てる。アタックラインの後ろから跳ぶ
 前排兩個到網前，跟著對面扣球的人攔 | Front two: go to the net and block their hitter | 前衛2人はネット前へ。打つ人に合わせてブロック
 後排兩個一人守一半，不能攔網 | Back two: cover half each. No blocking | 後衛2人は半分ずつ守る。ブロックはできない
