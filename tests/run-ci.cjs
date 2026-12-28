@@ -88,7 +88,7 @@ const LIST = [
   'verify-ranked-referee', 'verify-refused-toast', 'verify-serve-whistle' /* 12-27 漏掉哨音也能發球 */, 'verify-third-over' /* 12-27 第三下用接、舉一定過網 */, 'verify-claim-log' /* 12-26 碰球被拒、換邊的紀錄看得出原因 */, 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-after-match-ask' /* 12-26 打完後網頁一直問 */, 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-issues-db', 'verify-issues-api', 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
-  'verify-lobby-4v4' /* 12-28 大廳的 4 對 4：入口、隊伍畫面、不寫分數、台北不支援和訪客看不到 */,
+  'verify-four-guide' /* 12-28 4 對 4 站位表：四種畫面都放得下、字不相疊 */, 'verify-lobby-4v4' /* 12-28 大廳的 4 對 4：入口、隊伍畫面、不寫分數、台北不支援和訪客看不到 */,
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
   'verify-web029', 'verify-web029b', 'verify-web030', 'verify-casual' /* 12-28 4 對 4 一般模式：配對、補電腦、離開換電腦（真的開伺服器） */, 'verify-casual-result',
