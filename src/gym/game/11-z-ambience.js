@@ -6,17 +6,15 @@ function ambPct(v) { return Math.max(0, Math.min(100, Number.isFinite(v) ? v : 1
 function ambApplyVol() {
   if (!AMB.ac) return;
   const p = VBSettings.values, on = !p.mute && !document.hidden, t = AMB.ac.currentTime;   // 切到別的分頁：循環的底噪、音樂先關掉
-  for (const g of [AMB.out, AMB.crowd]) g.gain.setTargetAtTime(on ? ambPct(p.volume) * ambPct(p.crowd) : 0, t, 0.08);
+  AMB.out.gain.setTargetAtTime(on ? ambPct(p.volume) * ambPct(p.crowd) : 0, t, 0.08);
   AMB.mus.gain.setTargetAtTime(on ? 0.55 * ambPct(p.volume) * ambPct(p.music) : 0, t, 0.08);
 }
 function ambInit() {
   if (AMB.ac || LOBBY_MODE) return;
   try {
     const ac = SFX.ctx; if (!ac) return;
-    AMB.out = ac.createGain(); AMB.mus = ac.createGain(); AMB.crowd = ac.createGain(); AMB.out.gain.value = AMB.mus.gain.value = AMB.crowd.gain.value = 0;
-    // 音樂、場地的聲音（海浪、海鷗）先經過 AMB.dull 再到喇叭：來回越長越悶（ambTense）；觀眾、記分板走 AMB.crowd，不受影響
-    const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = ac.sampleRate / 2; AMB.dull = { f, g, lv: 0 }; f.connect(g).connect(ac.destination);
-    AMB.out.connect(f); AMB.mus.connect(f); AMB.crowd.connect(ac.destination); AMB.ac = ac; ambApplyVol();
+    AMB.out = ac.createGain(); AMB.mus = ac.createGain(); AMB.out.gain.value = 0; AMB.mus.gain.value = 0;
+    AMB.out.connect(ac.destination); AMB.mus.connect(ac.destination); AMB.ac = ac; ambApplyVol();
     addEventListener('vb-settings-change', ambApplyVol); document.addEventListener('visibilitychange', ambApplyVol);
   } catch (e) { AMB.ac = null; }
 }
@@ -217,7 +215,7 @@ function ambPlay(name, o = {}) {
   const ac = AMB.ac, s = ac.createBufferSource(), g = ac.createGain(), at = ac.currentTime + 0.01 + (o.at || 0), gain = o.gain ?? 1;
   s.buffer = b; s.loop = !!o.loop; if (o.rate) s.playbackRate.value = o.rate;
   if (o.fade) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + o.fade); } else g.gain.value = gain;
-  s.connect(g).connect(o.mus ? AMB.mus : AMB.crowd); s.start(at);
+  s.connect(g).connect(o.mus ? AMB.mus : AMB.out); s.start(at);
   return { s, g, stop(fade = 0.4) { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { s.stop(t + fade + 0.05); } catch (e) { /* 還沒開始 */ } } };
 }
 // 12-22 使用者「比賽中的音樂就都是小小聲 最小聲在放那種」「落地就可以稍微調大」：整場比賽一直放（以前只有得分後放 10 秒），
@@ -231,31 +229,6 @@ function ambClapStart(delay) {
   let n = 0; const go = () => { if (++n > 8) { ambClapStop(); return; } for (const t of [0, 0.5, 1.0, 1.25, 1.5]) ambPlay('clapU', { at: t, gain: 0.55 + Math.min(0.3, n * 0.04) }); };
   AMB.clapT = setTimeout(() => { go(); AMB.clapT = setInterval(go, 2000); }, delay * 1000);
 }
-// 12-28 來回越長越緊張（使用者看過四周變黑、變色：「可是這樣沒有緊張感」）：背景慢慢變悶變小聲，底下有很小聲的心跳。什麼時候跳、多緊張由畫面那邊算（07-z-edge-cue.js）
-// 每一格都會叫：lv 0～1，越高背景越悶；0＝完全照原樣（濾波器開到最高等於沒有）
-function ambTense(lv) {
-  const D = AMB.dull; if (!D || lv === D.lv || (lv > 0 && lv < 1 && Math.abs(lv - D.lv) < 0.02)) return;   // 變一點點就不用改
-  const t = AMB.ac.currentTime, top = AMB.ac.sampleRate / 2; D.lv = lv;
-  for (const [p, v] of [[D.f.frequency, lv > 0 ? top * Math.pow(500 / top, Math.sqrt(lv)) : top], [D.g.gain, 1 - 0.55 * lv]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, 0.1); if (!lv) p.setValueAtTime(v, t + 0.8); }
-}
-// 一下心跳的聲音：最低那層是耳機聽的「咚」；手機喇叭放不出來，所以上面疊兩層輕的，手機也隱約聽得到。每一層：[開頭音高, 結尾音高, 多大聲, 多快消失（秒）]
-const AMB_HEART = 0.24, AMB_HEART_TONE = [[72, 46, 0.55, 0.075], [165, 105, 0.36, 0.055], [430, 260, 0.25, 0.035]];
-function ambHeartBuf(ac, dub) {
-  const sr = 24000, k = dub ? 1.18 : 1, n = Math.floor(sr * 0.36), b = ac.createBuffer(1, n, sr), d = b.getChannelData(0);
-  for (const [f0, f1, a, tau] of AMB_HEART_TONE) { let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr; ph += 2 * Math.PI * k * (f1 + (f0 - f1) * Math.exp(-t / 0.05)) / sr; d[i] += a * Math.sin(ph) * (1 - Math.exp(-t / 0.006)) * Math.exp(-t * k / tau) * Math.min(1, (n - i) / (sr * 0.02)); } }
-  return b;
-}
-// 一進比賽就先算好（只算一次），不要在打球途中算
-function ambHeartReady(ac) { return AMB.heart && AMB.heart.ac === ac ? AMB.heart : (AMB.heart = { ac, b: [ambHeartBuf(ac, false), ambHeartBuf(ac, true)], g: null }); }
-// 每一下心跳叫一次；dub＝後面比較輕的第二下。同時只有一下：上一下還沒完就先收掉，不會疊成變大聲；音量跟擊球聲同一個設定
-function ambHeart(lv, dub) {
-  const ac = SFX.ctx; if (!(lv > 0) || !SFX.on || document.hidden || !ac || ac.state !== 'running') return;
-  try {
-    const H = ambHeartReady(ac), t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain();
-    if (H.g) { H.g.gain.cancelScheduledValues(t); H.g.gain.setTargetAtTime(0, t, 0.006); }
-    s.buffer = H.b[dub ? 1 : 0]; g.gain.value = AMB_HEART * (0.35 + 0.65 * Math.min(1, lv)) * (dub ? 0.6 : 1); s.connect(g).connect(sfxBus(ac).out); s.start(t + 0.012); H.g = g; s.onended = () => { g.disconnect(); if (H.g === g) H.g = null; };
-  } catch (e) { /* 不支援就安靜 */ }
-}
 // 每一格：照現在在哪裡（比賽／練習／其他）開關循環的聲音
 function ambTick() {
   if (LOBBY_MODE) return;
@@ -263,8 +236,8 @@ function ambTick() {
   if (!AMB.prep && walk.on && NET.on && !vmIsPractice()) { AMB.prep = true; for (const k of AMB_CROWD) ambWant(k); }   // 還沒開賽就先做（聲音還沒解鎖也能做）
   if (AMB.ac.state !== 'running') return;
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
-  if (match && !AMB.match) { ambHeartReady(AMB.ac); for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
-  AMB.match = match; if (!match) ambTense(0);
+  if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
+  AMB.match = match;
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
   if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; AMB.djEnd = 0; AMB.djFail = false; }
