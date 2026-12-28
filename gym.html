@@ -2588,11 +2588,16 @@ let quality = VBSettings.values.quality;
 const composer = new EffectComposer(renderer);
 const gtao = new GTAOPass(scene, camera, 1, 1);
 gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.6, thickness: 1.4, scale: 1.15, samples: 12, distanceFallOff: 1 });
-gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 3, rings: 2, samples: 12 });   // 半解析度的 3 點＝原本的 6 點，柔和的範圍一樣大
 gtao.blendIntensity = 0.9;
 { // 墨線本來就不進 AO；玻璃這種不寫深度的透明面也拿掉，不然玻璃後面會多出一圈暗邊
   const ov = gtao.overrideVisibility.bind(gtao);
   gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isSprite || o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };   /* 12-25 使用者「會看到球上面有一片」「跟著球移動」：球的光圈是平面貼圖（Sprite），這裡漏了它 → 被當成一塊斜的板子，算出一片暗影切過球（實測：關光圈或關角落陰影，那一片就不見） */
+}
+{ // 12-29 電腦更順、更不熱：角落陰影用一半的長寬算、再放大疊回去。內建顯示晶片 1920×1080 一張 37 → 20 毫秒（體育館）、62 → 37（練球室）；
+  //   陰影本來就是糊的，並排看不出來，轉頭時的閃動也一樣。只有電腦高畫質、不在比賽時（等人、閒逛）會開
+  const full = gtao.setSize.bind(gtao), half = (n) => Math.max(1, Math.round(n / 2));
+  gtao.setSize = (w, h) => full(half(w), half(h));
 }
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(gtao);
