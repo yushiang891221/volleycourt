@@ -25002,7 +25002,7 @@ function vbHandH(b, kind) {
 function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
   const handH = b && b.m ? vbHandH(b, kind) : 0;   /* 先拿走球上記的手高（不管記不記戰績都清掉，免得下一個人碰球用到） */
-  if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
+  if (VM.noScore || !MREC.id && !vmIsPractice()) return;   /* 教的球：隊伍分數不算，個人數據也不記（12-28 使用者「分數跟記分板不合理」） */   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
   const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
   P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
   if (MREC.save && MREC.save.id !== id) mrecPf(MREC.save.id).fs++;   // 救起來的球有人再碰到＝救球成功
@@ -27264,7 +27264,7 @@ function vmGrade(team, b, id) {
   else { const zz = VM.six ? -0.9 : clamp(p.z / sd, -2, 2), dd = Math.hypot(Math.abs(p.x) - 1.8, p.z / sd - zz); g = dd < 1.2 ? 'A' : dd < 3 ? 'B' : 'C'; }
   const P = VM.poss[team]; if (P) { P.grade = g; P.fix = g === 'C'; }
   VM.grade = { s: (VM.grade ? VM.grade.s : 0) + 1, team, g, why };
-  if (id && g !== 'C' && (MREC.id || vmIsPractice())) mrecPf(id)[g === 'A' ? 'ra' : 'rb']++;
+  if (id && g !== 'C' && !VM.noScore && (MREC.id || vmIsPractice())) mrecPf(id)[g === 'A' ? 'ra' : 'rb']++;
   vmGradeShow(VM.grade);
   if (P && g !== 'A' && p && Math.sign(p.x) === sd) vmFixSetter(team, P, p, id);
 }
@@ -27286,7 +27286,7 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
   const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
   if (VM.pointLog) vmPLogPoint(win, why, how, who, L, by);   // 12-22 詳細對戰紀錄（why＝一進來的原始說明，後面加的「拿下第幾局」不算）
-  vmPerfPoint(win, how, who);   // WEB-010 戰績
+  if (!VM.noScore) vmPerfPoint(win, how, who);   // WEB-010 戰績（教的球不記）
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
   if (VM.noScore) VM.sc = [0, 0];   /* 第一場教的那幾球不算分（交接/新手教學重做_1227.md 第 2 項）；教完從 0：0 打，見 13-z-trial-teach.js teachEnd */
   vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
@@ -30325,7 +30325,7 @@ function oneSteer(b, id, kind) {
   else if (over && O.a) teachFly(b, -s * 6, 0, BALL_R, 1.1);   // 隊友扣過去：對面接得起來，才有下一下可以攔
 }
 function oneEnd() {   // 打完了、按跳過、或試太多次：放手，同一場從 0：0 接著打
-  const T = TEACH, O = T.one, ok = O.ok[0] && O.ok[1]; T.on = false; T.skip = true; T.plan = null; T.mv = null; VM.noScore = false; VM.steer = null; spkStop(); settStop(); blktStop(); rectStop(); T.clock.go(); teachRing(false); teachUi('');
+  const T = TEACH, O = T.one, ok = O.ok[0] && O.ok[1]; T.on = false; T.skip = true; T.plan = null; T.mv = null; VM.steer = null; spkStop(); settStop(); blktStop(); rectStop(); T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on'); if (window.__gym) window.__gym.one = [...O.ok];
   if (ok) { try { localStorage.setItem('vb.tutorial.one', '1'); } catch { /* 不能存就算了 */ } }
@@ -30971,7 +30971,7 @@ function spkInput(e) {
     // 全場最多：0 不標；三個人以上一樣多＝還分不出來，也不標
     const top = [0, 1].map((c) => { const m = Math.max(0, ...all.map((p) => p[1][c])); return m && all.filter((p) => p[1][c] === m).length < 3 ? m : -1; });
     const num = (v, c) => `<b class="tb-v${c === 0 ? ' k' : ''}${v ? '' : ' z'}${c < 2 && v === top[c] ? ' top' : ''}"><u>${v}</u></b>`;
-    const html = `<div class="tb-to">${vmMulti() ? `第 ${VM.setNo || 1} 局` : `先到 ${VM.to} 分`}</div>` + T.map((ps, t) => `<section class="t${t}"><header><strong>${esc(vmTeamLabel(t))}</strong><i></i><span>攻擊得分</span><span>助攻</span><span>失誤</span><span>PING</span></header>${ps.map(([id, v]) => `<div class="tb-r${id === me ? ' me' : ''}">${face(id)}<span class="tb-n">${esc(nameOf(id))}</span><i class="tb-d">${dev(id)}</i>${v.map(num).join('')}${pingCell(ping(id), isSub(id))}</div>`).join('')}</section>`).join('');
+    const html = `<div class="tb-to">${VM.noScore ? '教學中，不計分' : vmMulti() ? `第 ${VM.setNo || 1} 局` : `先到 ${VM.to} 分`}</div>` + T.map((ps, t) => `<section class="t${t}"><header><strong>${esc(vmTeamLabel(t))}</strong><i></i><span>攻擊得分</span><span>助攻</span><span>失誤</span><span>PING</span></header>${ps.map(([id, v]) => `<div class="tb-r${id === me ? ' me' : ''}">${face(id)}<span class="tb-n">${esc(nameOf(id))}</span><i class="tb-d">${dev(id)}</i>${v.map(num).join('')}${pingCell(ping(id), isSub(id))}</div>`).join('')}</section>`).join('');
     el.dataset.n = Math.max(T[0].length, T[1].length) > 3 ? 'many' : 'few';
     if (html !== last) { last = html; el.innerHTML = html; }   // 沒變就不重畫（頭像才不會閃）
   };
@@ -31006,7 +31006,7 @@ function spkInput(e) {
 //   發球（總機加的）：輪到你發球時亮發球鍵，按一下就過網，不算在「都學過」裡；還在教的期間每次都亮（12-23：第二次沒亮，發不過去就丟一分、攔網晚半分鐘才教到）
 var TEACH = null;   // 時鐘 teachClock 在 13-z-spike-teach.js
 const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { toss: 'spike', hit: 'spike', end: 'spike', setL: 'set', setR: 'set' };
-const TEACH_ONE = { oneA: '這球自己接　再自己助跑扣', oneB: '這球自己舉　再去網前攔', oneOk: '都做到了　比賽開始', oneGo: '比賽開始　邊打邊練' };   // 「打一球」（13-z-one-rally.js）
+const TEACH_ONE = { oneA: '這球自己接　再自己助跑扣', oneB: '這球自己舉　再去網前攔', oneOk: '都做到了　現在開始計分', oneGo: '現在開始計分　邊打邊練' };   // 「打一球」（13-z-one-rally.js）
 function teachStart() {
   TEACH = { on: true, clock: teachClock(), done: {}, served: false, srv: 0, sv: null, plan: null, mv: null, v: [0, 0], prompt: '', ace: -1, moveT: 0, moveSeq: -1, ring: null, lv: [...VM.ai.values()].map((a) => [a, a.lv]) };
   VM.steer = trialSteer; VM.noScore = true; /* 教的球不算分 */ for (const a of VM.ai.values()) a.lv = 4;   // 教的時候電腦要接得到、傳得到；學完換回原本的強度
@@ -31030,10 +31030,16 @@ function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈�
   if (!T.ring) { T.ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 40), new THREE.MeshBasicMaterial({ color: '#F2B705', transparent: true, opacity: 0.95, depthWrite: false, ...FLOOR_PO })); T.ring.rotation.x = -Math.PI / 2; T.ring.renderOrder = 4; scene.add(T.ring); }
   const [x, z] = wx == null ? vmW(vmSide(0) * 4.8, 0) : [wx, wz]; T.ring.position.set(x, 0.03, z); T.ring.visible = true; T.ring.scale.setScalar(1 + 0.08 * Math.sin(performance.now() / 180)); return [x, z];
 }
+// ---- 學完、跳過以後：下一次發球才開始計分，比分和每個人的數據一起從 0 開始（教到一半那球不算，不然兩邊會對不上）。12-28 使用者「分數跟記分板不合理」
+function teachCount() {
+  if (!VM.noScore || VM.phase !== 'serve') return; VM.noScore = false; VM.sc = [0, 0];
+  Object.assign(MREC, { t0: Date.now(), pf: {}, blkR: {}, last: null, save: null, local: { p: 0, sets: {} }, spk: { k: 0, h: 0 } });
+  if (!TEACH.one) vmSay('現在開始計分', 'srv', 2600);   // 「打一球」的字卡自己會說
+}
 // ---- 學完、跳過
 function teachEnd(learned) {
   const T = TEACH; if (!T || !T.on) return; if (T.one) return oneEnd();
-  T.on = false; VM.noScore = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; T.sv = null; spkStop(); settStop(); blktStop(); rectStop(); T.clock.go(); teachRing(false); teachUi('');
+  T.on = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; T.sv = null; spkStop(); settStop(); blktStop(); rectStop(); T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on'); if (learned || T.quit) VM.freeHit = teachFree;
   if (learned) { T.learned = true; VM.to = TRIAL_RULES.taught; trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
@@ -31050,7 +31056,7 @@ function teachTick(dt) {
     T.sv = null; teachUi(''); T.clock.go(); return false;
   }
   if (!T.on) {
-    T.mv = null;
+    T.mv = null; teachCount();
     if (!T.skip && !T.served && VM.phase === 'serve' && !RP.on && vmServer() === vmMe()) { T.endAt = 0; teachServe(dt); return T.clock.held; }   // 四個動作先教完、還沒輪過發球：發球還是教到會
     teachSet();
     if (T.endAt && (performance.now() > T.endAt || VM.phase === 'over')) { T.endAt = 0; teachUi(''); }

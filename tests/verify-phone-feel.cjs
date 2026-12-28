@@ -11,6 +11,7 @@ let n = 0; let t0 = Date.now(); const pass = (m) => { n++; console.log('PASS ' +
 
 // ---- 把掛點拿掉＝還沒有手感試玩版時的原始碼（一個一個對，少一個或多一個都會錯）
 const HOOKS = [
+  ['11-volley-control.js', ' && !pfOther(s); }', '; }'],   // 12-28 6 對 6 黃圈只給要打的人：別的隊友站得近就不是給我（vbForMe）
   ['13-z-spike-teach.js', `${GUARD} ? PF.yaw : walk.yaw; return ((`, 'walk.yaw; return (('],   // 12-27 助跑扣球教學：停住時「往前推」照畫面的方向算（跟 05-walk.js 一樣）
   ['13-z-trial-teach.js', ` && ${GUARD};\n  if (!mine)`, ';\n  if (!mine)'],   // 12-27 體驗場放手後教怎麼舉：只有新版第三人稱按「舉」才先面向 4 號位
   ['15-boot.js', `py: ${GUARD} ? PF.yaw : walk.yaw`, 'py: walk.yaw'],
