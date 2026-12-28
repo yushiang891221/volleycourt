@@ -229,7 +229,7 @@ function paddyTick(dt) {
   P.m.count = P.list.length; if (P.list.length) { P.m.instanceMatrix.needsUpdate = true; a.needsUpdate = true; }
 }
 function paddyBuild() {
-  paddyFloorUp(); const g = new THREE.Group(), nz = paddyNoiseTex(); g.userData.mapScene = true; MAPX.softKind = 'paddy'; PADDY.steps.length = 0;
+  paddyFloorUp(); const g = new THREE.Group(), nz = paddyNoiseTex(); g.userData.mapScene = true; MAPX.softKind = 'paddy'; MAPX.sh = []; mapShSpot(0, 9.75, [0.45, 0.6], 0.3, 1, 0.3); /* 裁判椅 */ PADDY.steps.length = 0;
   g.add(paddySky(), paddyLand(nz), paddyRing(), paddyRice(), paddyScene(), paddyWater(nz), paddyMirror(), paddySplashMesh().m); return g;
 }
 function paddyLight() {

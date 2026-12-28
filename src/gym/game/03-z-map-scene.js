@@ -185,6 +185,8 @@ function mapCol(geo, color, m) {
 }
 const mapM4 = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
 function mapBox(list, w, h, d, color, x, y, z, ry = 0, rx = 0) { list.push(mapCol(new THREE.BoxGeometry(w, h, d), color, mapM4(x, y, z, ry, rx))); }
+// 12-28 地上的東西站在哪、多大：腳下那塊柔柔的影子照這份畫（07-z-prop-shadow.js）。r＝半寬（圓的）或 [半寬, 半深]；e＝柔邊；h＝多高（影子滑多遠，最多算 1.4）；k＝濃度
+function mapShSpot(x, z, r, e, h, k, ry = 0) { const [a, b, c] = Array.isArray(r) ? [r[0], r[1], 0.12] : [r, r, r]; (MAPX.sh || (MAPX.sh = [])).push([x, z, ry, a, b, c, e, h, k]); }
 function mapCyl(list, r1, r2, h, color, x, y, z, seg = 8) { list.push(mapCol(new THREE.CylinderGeometry(r1, r2, h, seg), color, mapM4(x, y + h / 2, z))); }
 
 // 海岸線（2026-12-11 使用者：「海想要做漂亮一點、近一點，打的時候也可以看到海」）：
@@ -666,6 +668,11 @@ function mapPalmGeo(lean, h, pw = 2, seed = 1) {
   }
   return { trunk: mergeGeometries(trunk, false), leaves: mergeGeometries(leaves, false) };
 }
+const PALM_TOP = [[1.6, 7.2], [-1.1, 8.6], [2.6, 6.2], [6.2, 6.4]];   // 四種樹的樹頂在哪（歪多少、多高，跟 mapBuildPalms 的 mapPalmGeo 一樣）
+function mapPalmSh(x, z, m, [lean, h]) {   // 樹幹腳下一小塊＋樹葉一大片很淡的（沒有樹幹的長影子）
+  const e = m.elements, s = Math.hypot(e[0], e[1], e[2]); if (Math.hypot(x, z) > 48) return;
+  mapShSpot(x, z, 0.3 * s, 0.4, 0.9, 0.5); mapShSpot(x + (e[0] * lean + e[4] * h) * 0.8, z + (e[2] * lean + e[6] * h) * 0.8, 1.5 * s, 1.3, 1.4, 0.2);
+}
 function mapBuildPalms() {
   const spots = [];
   for (const [cx, cz, n] of [[-13, 19.5, 2], [9, 20, 2]]) for (let k = 0; k < n; k++) spots.push([cx + Math.cos(k * 2.2 + cx) * 1.6 * (k > 0), cz + Math.sin(k * 2.2 + cx) * 1.3 * (k > 0)]);   // 12-22 一叢一叢（2～3 棵），不再排成一整排
@@ -677,13 +684,13 @@ function mapBuildPalms() {
   const out = [];
   vars.forEach((v, vi) => {
     const mine = spots.filter((_, i) => i % 3 === vi), T = new THREE.InstancedMesh(v.trunk, tm, mine.length), Lf = new THREE.InstancedMesh(v.leaves, lm, mine.length);
-    mine.forEach(([x, z], i) => { const m = mapM4(x, mapGroundY(x, z) - 0.1, z, mapHash(i * 7 + vi, 3) * Math.PI * 2, 0, 0, 0.72 + mapHash(i, vi + 9) * 0.6); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
+    mine.forEach(([x, z], i) => { const m = mapM4(x, mapGroundY(x, z) - 0.1, z, mapHash(i * 7 + vi, 3) * Math.PI * 2, 0, 0, 0.72 + mapHash(i, vi + 9) * 0.6); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); mapPalmSh(x, z, m, PALM_TOP[vi]); });
     for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }   // 樹幹不投影：太陽低，細長樹幹的影子是一條條直線劃過球場（12-11 使用者：不要有直的那條）；葉子照投
   });
   // 水邊幾棵往海那邊斜著長（樹幹幾乎直直斜出去，樹頂伸到沙灘上方）
   const lean = [[-47.5, 17, -0.25], [-58, 16.5, 0.1], [4, -10.6, -0.2], [12, -9.4, 0.35], [-66, 15.8, 0.3]].filter(([x, z]) => mapShoreD(x, z) > 4);
   const v = mapPalmGeo(6.2, 6.4, 1.25, 4), T = new THREE.InstancedMesh(v.trunk, tm, lean.length), Lf = new THREE.InstancedMesh(v.leaves, lm, lean.length);
-  lean.forEach(([x, z, d], i) => { const sx = x < -10 ? -0.7 : 0.7, m = mapM4(x, mapGroundY(x, z) - 0.1, z, Math.atan2(0.72, sx) + d * 0.5, 0, 0, 0.95 + 0.15 * mapHash(i, 41)); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
+  lean.forEach(([x, z, d], i) => { const sx = x < -10 ? -0.7 : 0.7, m = mapM4(x, mapGroundY(x, z) - 0.1, z, Math.atan2(0.72, sx) + d * 0.5, 0, 0, 0.95 + 0.15 * mapHash(i, 41)); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); mapPalmSh(x, z, m, PALM_TOP[3]); });
   for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
   return out;
 }
@@ -694,7 +701,7 @@ function mapBuildProps(hw, hd) {
   const r = rnd32(61);
   for (let i = 0; i < 4; i++) {   // 12-22 八支減成四支
     const x = -28 - i * 3.6 - r() * 1.2, z = MAP_SHORE_BZ + 3.6 + r() * 1.4, y = mapGroundY(x, z), cols = [['#F0532D', '#FFFFFF'], ['#15B3A3', '#FFFFFF'], ['#F7C23A', '#1C2A4A']][i % 3];
-    mapCyl(P, 0.03, 0.03, 2.3, '#E9E4DA', x, y, z, 6);
+    mapCyl(P, 0.03, 0.03, 2.3, '#E9E4DA', x, y, z, 6); mapShSpot(x, z, 1.0, 0.5, 1, 0.34);
     const cone = new THREE.ConeGeometry(1.25, 0.45, 12, 1, true).toNonIndexed(); cone.translate(0, 2.25, 0);
     const pc = mapCol(cone, '#FFFFFF', mapM4(x, y, z, 0, 0.12 * (r() - 0.5))), ca = pc.attributes.color, pa = pc.attributes.position;
     for (let v = 0; v < pa.count; v += 3) { const ang = Math.atan2(pa.getZ(v) + pa.getZ(v + 1) + pa.getZ(v + 2) - 3 * z, pa.getX(v) + pa.getX(v + 1) + pa.getX(v + 2) - 3 * x), cc = new THREE.Color(cols[Math.floor((ang + Math.PI) / (Math.PI * 2) * 12) % 2]); for (let k = 0; k < 3; k++) ca.setXYZ(v + k, cc.r, cc.g, cc.b); }
@@ -744,7 +751,7 @@ function mapBuildScenery(P) {
   // 一排彩色海灘小屋（門朝海）＋前面的折疊椅
   for (let i = 0; i < 6; i++) {
     const x = -28 - i * 2.75, z = 20, y = gy(x, z), c = ['#F4A6A6', '#9ED8E6', '#F7D77A', '#B5E3B0', '#F5C49A', '#C9B6E8'][i];
-    mapBox(P, 2.1, 2.1, 2.0, c, x, y + 1.0, z); for (let k = 0; k < 6; k++) mapBox(P, 2.12, 0.03, 2.02, '#FFFFFF', x, y + 0.2 + k * 0.33, z);   // 木板縫
+    mapBox(P, 2.1, 2.1, 2.0, c, x, y + 1.0, z); mapShSpot(x, z, [1.05, 1.0], 0.35, 1.2, 0.42); for (let k = 0; k < 6; k++) mapBox(P, 2.12, 0.03, 2.02, '#FFFFFF', x, y + 0.2 + k * 0.33, z);   // 木板縫
     for (const s of [-1, 1]) mapBox(P, 1.25, 0.08, 2.3, '#FAFAF7', x + s * 0.55, y + 2.38, z, 0, 0); 
     { const roof = new THREE.CylinderGeometry(0.0001, 1.0, 0.75, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(1.55, 1, 1.6); P.push(mapCol(roof, '#FAFAF7', mapM4(x, y + 2.45, z))); }
     mapBox(P, 0.8, 1.55, 0.05, ['#2E6FD8', '#F0532D', '#15B3A3'][i % 3], x, y + 0.8, z - 1.02); mapBox(P, 1.2, 0.12, 0.5, '#A88A64', x, y + 0.06, z - 1.3);   // 門、台階
@@ -858,7 +865,7 @@ function mapSceneTick(dt, t) {
   for (const b of MAPX.boats || []) { b.m.position.y = MAP_SEA_Y + 0.12 * Math.sin(t * 0.8 + b.ph); b.m.rotation.z = 0.05 * Math.sin(t * 0.6 + b.ph); b.m.rotation.x = 0.03 * Math.sin(t * 0.7 + b.ph * 2); }
 }
 function mapBuildBeach() {
-  const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'beach';
+  const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'beach'; MAPX.sh = [];
   hfInit();
   const { L, W } = state.building, sand = mapSandTex();
   g.add(mapFarSky('beach-sky', 'beach'), mapFarRing('beach', -20, 3), ...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2));

@@ -86,12 +86,13 @@ function batchOn() {
     mesh.onBeforeShadow = () => g.setDrawRange(0, all); mesh.onAfterShadow = () => g.setDrawRange(0, 0); scene.add(mesh); BATCH.proxy.push(mesh);
     for (const o of list) { o.castShadow = false; BATCH.cast.push(o); }
   }
+  propShBuild();   // 固定擺設腳下的影子（07-z-prop-shadow.js）
 }
 // 併掉的零件換成這個材質：three.js 看到 material.visible＝false 就不畫，但零件本身還是「看得到」的，底下的東西和按 F 的判斷都不受影響
 const BATCH_NONE = new THREE.MeshBasicMaterial({ visible: false });
 function batchOff() {
   if (!BATCH.on) return;
-  BATCH.on = false;
+  BATCH.on = false; if (draggedCart) propShBuild(); else if (!walk.on) propShShow(false);   // 拖球車：球車的影子先拿掉；俯視配置不畫影子（07-z-prop-shadow.js）
   for (const m of BATCH.added) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }
   if (BATCH.shared) { scene.remove(BATCH.shared); BATCH.shared = null; }
   for (const m of BATCH.proxy) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }

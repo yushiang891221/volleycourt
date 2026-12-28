@@ -227,7 +227,7 @@ const snowFirAt = (H, R, f, a, out = 1) => { const rr = (R * Math.pow(Math.max(0
 const snowTrunkGeo = (H, R) => mergeGeometries([mapCol(new THREE.CylinderGeometry(R * 0.04, R * 0.07, H * 0.3, 6).translate(0, H * 0.15, 0), '#3A281C'),
   snowPaint([], new THREE.ConeGeometry(R * 0.3, H * 0.92, MAP_LITE ? 6 : 8, 1, true).translate(0, H * 0.54, 0), (x, y) => snowMix('#14281A', '#22432B', y / H + 0.3 * (mapVN(x * 5, y * 3) - 0.5)))], false);
 // 一棵單獨的樹（大聖誕樹、端線後的小樹）：樹幹併進擺設，枝葉放進 F；全部的樹最後併成一個網格（snowFirMerged，一次畫完）
-function snowFirMesh(P, F, H, R, snow, seed, m) { P.push(snowTrunkGeo(H, R).applyMatrix4(m)); F.push(snowFirGeo(H, R, snow, seed).applyMatrix4(m)); }
+function snowFirMesh(P, F, H, R, snow, seed, m) { mapShSpot(m.elements[12], m.elements[14], R * 0.68, 0.25 + R * 0.2, 1.3, 0.4); P.push(snowTrunkGeo(H, R).applyMatrix4(m)); F.push(snowFirGeo(H, R, snow, seed).applyMatrix4(m)); }
 function snowFirMerged(F) {
   const mat = snowFirMat(), mesh = new THREE.Mesh(mergeGeometries(F, false), mat);
   mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: 0.38 });   // 影子照枝葉挖空
@@ -264,6 +264,7 @@ function snowPillow(P, w, h, d, m, seed = 0) {
 }
 // 木屋：一根根原木疊起來（四角交叉凸出）、斜屋頂上厚厚的雪、石頭煙囪、門上掛花圈、窗戶透出暖暖的光（glow）
 function snowCabin(P, G, x, z, ry, w = 5.2, d = 4.2) {
+  mapShSpot(x, z, [w / 2 + 0.25, d / 2 + 0.25], 0.5, 1.4, 0.42, ry);
   const m = mapM4(x, snowLandY(x, z) - 0.05, z, ry), add = (g, col) => P.push(mapCol(g, col, m)), log = 0.3, n = 8, H = n * log * 0.92, seg = MAP_LITE ? 6 : 8, r = rnd32(Math.round(x * 13 + z * 7));
   for (let i = 0; i < n; i++) {
     const y = log / 2 + i * log * 0.92, c = ['#7A4E2C', '#6E4526', '#84552F'][i % 3];
@@ -296,6 +297,7 @@ function snowCabin(P, G, x, z, ry, w = 5.2, d = 4.2) {
 }
 // 雪人：三顆雪球、炭塊眼睛釦子、紅蘿蔔鼻子、樹枝手、圍巾、帽子
 function snowMan(P, x, z, ry, s = 1, hat = 0) {
+  mapShSpot(x, z, 0.48 * s, 0.25, 1.1, 0.42);
   const m = mapM4(x, snowLandY(x, z) - 0.08, z, ry, 0, 0, s), add = (g, col) => P.push(mapCol(g, col, m)), seg = MAP_LITE ? 10 : 12;   // 12-25 16 → 12（離場中間 17 公尺以上）
   // 雪球：滾出來的不規則形狀（有點扁、表面一塊塊）、下半部背光偏藍、接縫處陰影
   const ball = (r, y) => { const g = new THREE.SphereGeometry(r, seg + 4, seg), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), k = 1 + 0.09 * (mapVN(px * 5 + y * 3, pz * 5 + py * 4) - 0.5) + 0.03 * (mapVN(px * 17, pz * 17 + py * 9) - 0.5); p.setXYZ(i, px * k * 1.03, py * k * 0.93, pz * k * 1.03); } g.computeVertexNormals();
@@ -315,6 +317,7 @@ function snowMan(P, x, z, ry, s = 1, hat = 0) {
 }
 // 雪橇：紅色車身、金邊、前面捲起來、金色滑板；後面一大袋禮物；前面兩隻麋鹿（第一隻紅鼻子）
 function snowSleigh(P, x, z) {
+  mapShSpot(x - 0.1, z, [1.1, 0.5], 0.3, 0.9, 0.4); for (const rx of [2.4, 3.9]) mapShSpot(x + rx, z, [0.5, 0.18], 0.3, 1, 0.36);
   const m = mapM4(x, snowLandY(x, z) - 0.05, z, 0), add = (g, col) => P.push(mapCol(g, col, m)), seg = MAP_LITE ? 8 : 12;
   for (const s of [-1, 1]) {   // 滑板
     const cv = new THREE.CatmullRomCurve3([new THREE.Vector3(-1.3, 0.08, s * 0.55), new THREE.Vector3(0.8, 0.06, s * 0.55), new THREE.Vector3(1.4, 0.25, s * 0.55), new THREE.Vector3(1.45, 0.6, s * 0.55), new THREE.Vector3(1.2, 0.72, s * 0.55)]);
@@ -359,7 +362,7 @@ function snowGift(P, x, z, w, h, d, col, rib, ry = 0) {
 }
 // 路燈：黑色燈柱、暖黃燈罩（glow）、綁一圈綠色花圈＋紅蝴蝶結
 function snowLamp(P, G, x, z) {
-  const y = snowLandY(x, z) - 0.05;
+  const y = snowLandY(x, z) - 0.05; mapShSpot(x, z, 0.1, 0.18, 1.2, 0.42);
   mapCyl(P, 0.06, 0.08, 3.1, '#1F2226', x, y, z, 8); mapBox(P, 0.34, 0.06, 0.34, '#1F2226', x, y + 3.1, z); mapBox(P, 0.38, 0.08, 0.38, SC.snow, x, y + 3.62, z);
   G.push(mapCol(new THREE.BoxGeometry(0.26, 0.42, 0.26), '#FFD58A', mapM4(x, y + 3.36, z)));
   P.push(mapCol(new THREE.TorusGeometry(0.16, 0.06, 5, 10).rotateX(Math.PI / 2), SC.green, mapM4(x, y + 2.4, z))); mapBox(P, 0.14, 0.12, 0.05, SC.red, x, y + 2.4, z - 0.2);
@@ -435,7 +438,7 @@ function snowForest() {
   }
   for (const [x, z] of [[-34, -20], [-36, 16], [36, -18], [35, 18], [-20, -32], [20, -33], [-28, 24], [28, 26]]) spots.push([x, z, 1 + r() * 0.4, r() * 6.28]);
   const im = new THREE.InstancedMesh(snowFirGeo(8, 2.4, 0.85, 77, 'far'), snowFirMat(), spots.length), tk = new THREE.InstancedMesh(snowTrunkGeo(8, 2.4), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), spots.length);
-  spots.forEach(([x, z, s, ry], i) => { const m = mapM4(x, snowLandY(x, z) - 0.2, z, ry, 0, 0, s); im.setMatrixAt(i, m); tk.setMatrixAt(i, m); });
+  spots.forEach(([x, z, s, ry], i) => { const m = mapM4(x, snowLandY(x, z) - 0.2, z, ry, 0, 0, s); im.setMatrixAt(i, m); tk.setMatrixAt(i, m); if (Math.hypot(x, z) < 45) mapShSpot(x, z, 1.6 * s, 0.7 * s, 1.4, 0.34); });
   for (const o of [im, tk]) { o.castShadow = false; o.receiveShadow = !MAP_LITE; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
   out.push(mapFarRing('snow', 1));   // 遠處的雪山、樹林；要在極光後面畫，山才擋得住極光
   return out;
@@ -458,7 +461,7 @@ function snowSideTree(P, G, bulbs, M) {
 function snowPeople(P) {
   const r = rnd32(216);
   for (const [x, z, o] of [[-10.4, -16.4, { s: 1.05, santa: true, arm: 3 }], [5.6, -16.7, { s: 1.0, winter: true, fem: true }], [6.3, -16.95, { s: 0.62, winter: true }], [-2.8, -17.2, { s: 0.98, winter: true, arm: 2 }], [-20.6, -11.2, { s: 1.02, winter: true }], [20.8, 12.4, { s: 0.97, winter: true, fem: true }], [21.3, 12.8, { s: 1.04, winter: true }], [-22, 4, { s: 1.0, winter: true, fem: true }]])
-    fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o });   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
+    fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o }), mapShSpot(x, z, 0.17, 0.2, 1.1 * o.s, 0.4);   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
 }
 // ---- 下雪：一大盒雪花跟著鏡頭，在顯示卡裡往下飄（不用每格算位置）
 function snowFall() {
@@ -485,7 +488,7 @@ function snowTick(dt, t) {
 }
 // ---- 整張地圖
 function snowBuild() {
-  const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'snow';
+  const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'snow'; MAPX.sh = [];
   hfInit();
   const { W } = state.building, sn = snowTex(), P = [], G = [], bulbs = [], M = [];
   snowSideTree(P, G, bulbs, M); snowBigTree(P, G, bulbs, M);
