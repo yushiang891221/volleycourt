@@ -866,7 +866,7 @@ function buildBuilding() {
   const shape = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z)));
   const floorBase = sc.wood ? FLOOR_MATS.wood : sc.hall ? (FLOOR_MATS[sc.hall] || FLOOR_MATS.hall) : state.floor === 'pu' ? FLOOR_MATS.hall : new THREE.MeshStandardMaterial({ color: sc.base, roughness: 0.85 });
   const hallHex = col.hall || (sc.wood && col.wood) || null, floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), sc.wood && hallHex ? tintedKeep(floorBase, hallHex, '#A8825A') : tinted(floorBase, col.hall));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.noInk = true;
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.noInk = true; floor.userData.last = 8;   /* 被木地板蓋住：晚點畫（02-render-setup.js setOpaqueSort） */
   buildingGroup.add(floor);
   // 外牆：白色粉刷牆，底下一圈深色踢腳；入口那一面留 3 m 的玻璃自動門
   const eave = H + 1.0, t = 0.25, ent = entryInfo();
@@ -1077,7 +1077,7 @@ function buildZones() {
     // 整片地板墊在球場底下（球場線畫在它上面），其他區域蓋在球場之上
     const under = z.type === 'floor';
     fl.material.polygonOffset = true; fl.material.polygonOffsetFactor = under ? -0.5 : -2 - zi * 0.3; fl.material.polygonOffsetUnits = under ? -0.5 : -2 - zi;
-    fl.rotation.set(-Math.PI / 2, 0, ((z.rot || 0) * Math.PI) / 180); fl.position.set(z.x, (under ? 0.003 : 0.006) + zi * 0.0007, z.z); fl.receiveShadow = true; fl.userData.noInk = true; g.add(fl);
+    fl.rotation.set(-Math.PI / 2, 0, ((z.rot || 0) * Math.PI) / 180); fl.position.set(z.x, (under ? 0.003 : 0.006) + zi * 0.0007, z.z); fl.receiveShadow = true; fl.userData.noInk = true; if (under) fl.userData.last = 5; g.add(fl);
     // 邊框：開放區域在地上畫一圈細黑線（地坪分界條）
     const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(lay.corners.map(([x, zz]) => new THREE.Vector3(x, 0.02, zz))), inkSoft);
     rim.userData.ink = true; g.add(rim);
