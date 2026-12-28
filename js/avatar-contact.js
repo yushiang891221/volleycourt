@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const CONTACT_ON = () => !!globalThis.VBSettings?.sample;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const LEAD = { bump: 0.2, set: 0.16, spike: 0.2, pre: 0.32 };   // 碰球前幾秒開始靠過去
-const FAST = 9, BACK = 0.32;   // 最快每秒幾公尺；碰完幾秒收回來
+const FAST = 9, SLOW = 4, BACK = 0.32;   // 最快每秒幾公尺；SLOW＝快碰到球（0.15 秒內）才知道球點，就慢慢補，不要一格衝 15 公分（重播常這樣）；碰完幾秒收回來
 const near = (P, L, a = 0, b = 1) => { let N = null, bd = 1e9; for (let i = 1; i < L.length; i++) { const d = L[i].clone().sub(L[i - 1]), t = cl(P.clone().sub(L[i - 1]).dot(d) / Math.max(1e-8, d.lengthSq()), a, b), q = L[i - 1].clone().addScaledVector(d, t), x = q.distanceTo(P); if (x < bd) { bd = x; N = q; } } return N; };
 // 現在在做哪一種、球會在哪裡碰到、再幾秒（0＝正在碰）
 function what(av) {
@@ -22,6 +22,7 @@ function what(av) {
 export function contactClose(av, R, dt, ds, jy, K) {
   const S = R.cc || (R.cc = { o: V(), h: { l: V(), r: V() }, d: V(), live: false, ft: 'l' }), B = R.B, A = CONTACT_ON() && B.hand_l && B.foot_l ? what(av) : null; if (!A && !S.live) return;
   const sp = av._spd ?? 1, W = K.wpos, fp = av._fpv || (A && A.fp), Rb = av._bballR || 0.118, goal = V(), D = Math.max(dt, 0.004), k = A ? ease(1 - A.t / LEAD[A.k]) : 0, air = jy > 0.05;
+  if (A && !S.live) S.late = A.k !== 'pre' && A.t < 0.15; const top = (S.late ? SLOW : FAST) * D * Math.min(1, sp);   // 慢動作時跟著慢
   // 還差多少（世界座標）
   if (A && A.k === 'bump') {
     const E = W(B.lowerarm_l).add(W(B.lowerarm_r)).multiplyScalar(0.5), H = W(B.hand_l).add(W(B.hand_r)).multiplyScalar(0.5), d = A.p.clone().sub(near(A.p, [E, H], 0.4, 0.86)), l = d.length();
@@ -32,7 +33,7 @@ export function contactClose(av, R, dt, ds, jy, K) {
   }
   // 站著：人只能踏過去、墊腳、小跳；第一人稱鏡頭跟著頭，少動
   const hl = Math.hypot(goal.x, goal.z), hM = (A && A.k === 'bump' ? 0.3 : air ? 0.4 : 0.6) * (fp ? 0.35 : 1), uM = (A && A.k === 'bump' ? 0.12 : 0.42) * (fp ? 0.6 : 1); if (hl > hM) { goal.x *= hM / hl; goal.z *= hM / hl; } goal.y = cl(goal.y, -0.15, uM);
-  if (A) { const u = goal.multiplyScalar(k).sub(S.o), m = FAST * D; if (u.length() > m) u.setLength(m); S.o.add(u); if (!S.live) { const L = V(1, 0, 0).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())); S.ft = goal.dot(L) >= 0 ? 'l' : 'r'; } S.live = true; S.pk = Math.max(S.pk || 0, Math.hypot(S.o.x, S.o.z)); }
+  if (A) { const u = goal.multiplyScalar(k).sub(S.o), m = top; if (u.length() > m) u.setLength(m); S.o.add(u); if (!S.live) { const L = V(1, 0, 0).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())); S.ft = goal.dot(L) >= 0 ? 'l' : 'r'; } S.live = true; S.pk = Math.max(S.pk || 0, Math.hypot(S.o.x, S.o.z)); }
   else S.o.multiplyScalar(Math.exp(-dt * sp / (BACK * 0.4)));
   if (S.o.lengthSq() > 1e-6) {
     const h = V(S.o.x, 0, S.o.z), n = h.length(), ft = air ? null : ['l', 'r'].map((x) => [W(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), W(B['calf_' + x])]);
@@ -45,7 +46,7 @@ export function contactClose(av, R, dt, ds, jy, K) {
   // 舉球：兩手往球靠到掌心貼住（手的方向不變）；球走了 0.15 秒內放開
   let hands = 0; for (const x of ['l', 'r']) {
     const O = S.h[x], ha = B['hand_' + x], up = B['upperarm_' + x], lo = B['lowerarm_' + x];
-    if (A && A.k === 'set' && !(av._one && av._one.w > 0.5)) { const H = W(ha), L = [H, W(B['middle_01_' + x] || ha), W(B['middle_03_' + x] || ha)], d = A.p.clone().sub(near(A.p, L)), l = d.length(), g = d.multiplyScalar(l > 0.01 ? cl(l - Rb - 0.012, -0.03, 0.16) * k / l : 0).sub(O), m = FAST * D; if (g.length() > m) g.setLength(m); O.add(g); }
+    if (A && A.k === 'set' && !(av._one && av._one.w > 0.5)) { const H = W(ha), L = [H, W(B['middle_01_' + x] || ha), W(B['middle_03_' + x] || ha)], d = A.p.clone().sub(near(A.p, L)), l = d.length(), g = d.multiplyScalar(l > 0.01 ? cl(l - Rb - 0.012, -0.03, 0.16) * k / l : 0).sub(O), m = top; if (g.length() > m) g.setLength(m); O.add(g); }
     else O.multiplyScalar(Math.exp(-dt * sp * 14));
     if (O.lengthSq() < 1e-6) { O.set(0, 0, 0); continue; } hands++;
     const q = ha.getWorldQuaternion(new THREE.Quaternion()); K.ikArm(B, x, W(ha).add(O), W(lo)); K.setWorldQ(ha, q); up.updateMatrixWorld(true);
