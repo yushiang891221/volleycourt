@@ -4,6 +4,8 @@
 // 資料表（server/supabase/002_single_session.sql）還沒建時，登記會失敗 → 不啟用，遊戲照常。
 import { authMode, getAccountService } from './auth.js';
 const beatOn = () => { try { return sessionStorage.getItem('vb.beat') === '1'; } catch { return false; } };   // 12-16 合併心跳（js/online-time.js、supabase/050）可用：記號在這個分頁；不 import 那個檔，免得開著的舊分頁新舊程式對不上
+// 12-28 剛進大廳：第一次心跳馬上會帶回同樣的東西，等它（最多 8 秒）；沒有心跳可用才自己查
+const waitBeat = () => new Promise((ok) => { try { if (sessionStorage.getItem('vb.beat')) return ok(); } catch { return ok(); } const t = setTimeout(ok, 8000); addEventListener('vb-beat', () => { clearTimeout(t); ok(); }, { once: true }); });
 
 const KEY = 'vb.account.sid';
 // 每個分頁各自一個代碼（sessionStorage）：同一個瀏覽器開兩個分頁也算兩個地方，後進大廳的把前面的踢掉
@@ -46,7 +48,7 @@ export async function watch() {
   addEventListener('vb-beat', (e) => { const cur = e.detail?.s; if (cur && mine && cur !== mine) kicked(); });
   timer = setInterval(check, 120000);   // 2 分鐘查一次（省流量）；切回分頁時也會查（1 分鐘內查過就跳過）
   addEventListener('visibilitychange', check);
-  check();
+  waitBeat().then(check);
 }
 
 function kicked() {
