@@ -91,6 +91,14 @@ let base = '';
       console.log(`  ${name} ${width}×${height}：放大 ${(+Z[0]).toFixed(2)}`);
     }
     assert.deepEqual(b.errs, [], '網頁錯誤');
+    // 12-28 有人反映「iPad 沒辦法玩」：進不去的三種 iPad，畫面要寫對他有用的話（以前叫他轉「手機」、更新「iPhone」）
+    const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'; let sid = 0;
+    if (!only.length) for (const [n, width, height, sw, sh, old, want] of [['iPad 直拿', 820, 1180, 820, 1180, 0, '請把 iPad 橫著拿'], ['iPad 分割畫面', 590, 820, 820, 1180, 0, '請把遊戲視窗放到最大，iPad 橫著拿'], ['iPhone 選電腦版網站', 393, 760, 393, 852, 0, '為了更好的體驗，請將手機轉過來'], ['iPadOS 15', 1180, 820, 820, 1180, 1, '這台 iPad 的系統太舊，要 iPadOS 16.4 以上才能玩']]) {
+      if (sid) await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: sid });
+      await b.send('Emulation.setUserAgentOverride', { userAgent: MAC, platform: 'MacIntel' }); await b.send('Emulation.setDeviceMetricsOverride', { width, height, screenWidth: sw, screenHeight: sh, deviceScaleFactor: 1, mobile: true, screenOrientation: width > height ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
+      const r = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: old ? 'HTMLScriptElement.supports = () => false;' : ';' }); sid = r?.identifier ?? r?.result?.identifier;
+      await b.send('Page.navigate', { url: base + 'index.html?ui=new&n=' + encodeURIComponent(n) }); await b.until(n + ' 要寫「' + want + '」', `location.search.includes(${JSON.stringify(encodeURIComponent(n))}) && (document.querySelector('dialog.m-rotate[open]') || ${old} && document.body)?.innerText.includes(${JSON.stringify(want)})`, 15000);
+    }
   });
   if (bad.length) { console.log(bad.join('\n')); console.log(`FAIL ${bad.length} 處：${bad.slice(0, 3).join('；')}`); server.close(); process.exit(1); }
   console.log('PASS 各種手機、平板大小的大廳'); server.close(); process.exit(0);
