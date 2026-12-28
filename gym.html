@@ -19072,10 +19072,12 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
   let b = null, lo = 0;
   if (RP.on) { for (const q of RP.ballsM.values()) if (q.visible) { b = q.position; break; } if (b) lo = b.y > 0.3 ? 0.78 : 0; }
   else if (VM.on) {
+    if (!(now - LIFE.rT < 300)) { LIFE.rT = now; LIFE.rS = new Set([0, 1].flatMap((t) => VM.team[t]).map((id) => id && emoAvOf(id))); }   // 只有場上的人，場邊看球的照舊
     const q = VM.ball && balls.includes(VM.ball) ? VM.ball : null; b = q ? q.m.position : null;
     if (VM.phase === 'rally' && b) lo = Math.sign(vmL(av.g.position.x, av.g.position.z)[0]) === LIFE.bs ? 0.84 : 0.72;
     else if (VM.phase === 'serve') lo = emoTossed() ? 0.8 : 0.42;
     else b = null;
+    if (!LIFE.rS.has(av)) { lo = 0; b = null; }
   } else if (P === AVP.ready) { let m = 14; for (const q of balls) { const r = q.m.visible ? Math.hypot(q.m.position.x - av.g.position.x, q.m.position.z - av.g.position.z) : 99; if (r < m) { m = r; b = q.m.position; } } }
   if (av._held && av._held.visible || av.fall || av.realSeat != null) lo = 0;   // 拿著球要發球的人照舊
   X.look = b;

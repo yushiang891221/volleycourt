@@ -3,12 +3,12 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const rf = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const src = rf('src/gym/game/07-z-ready.js'), life = rf('src/gym/game/07-z-life.js'), real = rf('js/avatar-real.js');
 function make(sample) {
-  const W = { now: 0, LIFE: { bs: 1 }, RP: { on: false }, VM: { on: true, phase: 'rally', ball: null }, TP: { av: null }, FPBODY: { act: false }, AVP: { idle: { n: 'idle' }, ready: { n: 'ready' } }, balls: [] };
-  new Function('W', 'VBSettings', 'performance', `const { LIFE, RP, VM, TP, FPBODY, AVP, balls } = W, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, vmL = (x, z) => [x, z], emoTossed = () => W.toss, avMix = (a, b, t) => ({ mix: t });\n${src}`)(W, sample == null ? undefined : { sample }, { now: () => W.now });
+  const W = { now: 0, LIFE: { bs: 1 }, RP: { on: false }, VM: { on: true, phase: 'rally', ball: null, team: [['p'], []] }, who: null, TP: { av: null }, FPBODY: { act: false }, AVP: { idle: { n: 'idle' }, ready: { n: 'ready' } }, balls: [] };
+  new Function('W', 'VBSettings', 'performance', `const { LIFE, RP, VM, TP, FPBODY, AVP, balls } = W, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, vmL = (x, z) => [x, z], emoTossed = () => W.toss, emoAvOf = () => W.who, avMix = (a, b, t) => ({ mix: t });\n${src}`)(W, sample == null ? undefined : { sample }, { now: () => W.now });
   return W;
 }
 const av = (o) => ({ real: {}, g: { position: { x: 2, z: 0 } }, ...o });
-const run = (W, a, sec, P = W.AVP.idle, sp = 0, air = false) => { let q; for (let i = 0; i < sec * 60; i++) { W.now += 1000 / 60; q = W.LIFE.ready(a, P, sp, air); } return q; };
+const run = (W, a, sec, P = W.AVP.idle, sp = 0, air = false) => { let q; if (!a.out) W.who = a; W.LIFE.rT = undefined; for (let i = 0; i < sec * 60; i++) { W.now += 1000 / 60; q = W.LIFE.ready(a, P, sp, air); } return q; };
 // 開關關著（正式站、伺服器）：什麼都沒有
 assert.equal(make(false).LIFE.ready, undefined); assert.equal(make(null).LIFE.ready, undefined);
 assert.match(life, /if \(LIFE\.ready\) P = LIFE\.ready\(/); assert.match(real, /if \(globalThis\.VBSettings\?\.sample\) import\('\.\/avatar-ready\.js'\)/, '開關開著才下載'); assert.match(real, /if \(readyStep\) readyStep\(av, R, dt\);/);
@@ -16,6 +16,8 @@ const W = make(true), ball = { m: { position: { x: 3, y: 4, z: 0 }, visible: tru
 // 來回中：站著的人 1 秒內壓低、看球；跑起來放開
 let a = av(), P = run(W, a, 1); assert(P.rest && P.mix > 0.7 && P.mix < 0.95, '等球要壓低 ' + P.mix); assert.equal(a._rd.look, ball.m.position); assert.equal(a._rd.w, 1);
 P = run(W, a, 0.6, W.AVP.idle, 4); assert((P.mix || 0) < 0.05 && a._rd.w < 0.05, '跑起來要放開');
+// 場邊看球的人：照舊站著
+assert.equal(run(W, av({ out: 1 }), 1), W.AVP.idle);
 // 正在做別的動作（扣、舉、接）：姿勢原樣
 const other = { n: 'spike' }; assert.equal(run(W, a, 0.2, other), other); assert.equal(a._rd.w, 0);
 // 死球：站回來；拿著球要發球的人照舊

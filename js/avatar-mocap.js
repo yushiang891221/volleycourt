@@ -211,7 +211,7 @@ function actFill(S, t, acc, hp) {
 // 兩節腿 IK（弓箭步壓低重心用）：小腿照原本彎的方向多彎／伸直、大腿轉到讓腳踝到 T；腳掌的世界方向不變。lat＝人物的左手方向（腿伸直時膝蓋往前彎）
 const IKQ = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], IKV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function rotW(b, axis, ang) { const w = b.getWorldQuaternion(IKQ[0]).invert(); b.quaternion.multiply(IKQ[1].setFromAxisAngle(IKV[3].copy(axis).applyQuaternion(w).normalize(), ang)); b.updateMatrixWorld(true); }
-export function legIK(th, ca, ft, T, lat) {
+function legIK(th, ca, ft, T, lat) {
   const H = th.getWorldPosition(IKV[0]), K = ca.getWorldPosition(IKV[1]), A = ft.getWorldPosition(IKV[2]), fq = ft.getWorldQuaternion(new THREE.Quaternion());
   const a = K.distanceTo(H), b = A.distanceTo(K), cur = A.distanceTo(H), d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, T.distanceTo(H)));
   const ang = (x) => Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - x * x) / (2 * a * b))));
