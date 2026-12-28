@@ -465,7 +465,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "請把 iPhone 更新到 iOS 16.4 以上":"Please update your iPhone to iOS 16.4 or later",
 "瀏覽器太舊，請更新後再開":"Your browser is too old. Please update it",
 "為了更好的體驗，請將手機轉過來":"Please turn your phone sideways",
-"這台 iPad 的系統太舊，要 iPadOS 16.4 以上才能玩":"This iPad needs iPadOS 16.4 or later to play",
+"請把 iPad 更新到 iPadOS 16.4 以上。沒辦法更新的舊機型，請改用別的裝置玩":"Please update your iPad to iPadOS 16.4 or later. If it can't be updated, please play on another device",
 "請把 iPad 橫著拿":"Please turn your iPad sideways",
 "請把遊戲視窗放到最大，iPad 橫著拿":"Make the game full screen and hold your iPad sideways",
 "點右上角的":"Tap",

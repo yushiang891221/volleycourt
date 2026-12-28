@@ -270,7 +270,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     /* 12-18 使用者：「我先按離開按取消 或是按繼續 然後按取消 阿人都走光了我也沒辦法出去」：比賽頁離開前會跳瀏覽器「確定離開？」（09-replay.js beforeunload），
        這裡是自己按的回大廳、比賽已經打完，不用再問；以前按了取消就停在這頁、按鈕都鎖住出不去 */
     window.__leavingOk = true;
-    location.href = window.VBLobby.home();
+    (window.VBExit || ((u) => { location.href = u; }))(window.VBLobby.home());
     setTimeout(() => {   // 保險：萬一還是沒離開（瀏覽器擋下），一秒半後把「回大廳」叫回來，還能再按
       if (document.visibilityState === 'hidden') return;
       returned = false; const b = d.querySelector('[data-close]'); if (b) { b.hidden = false; b.textContent = '回大廳'; }
@@ -366,7 +366,7 @@ export function againGo(d) {
     const m = d.rematch; clearInterval(again.resend); again.note.textContent = '大家都要再打！進入下一場…';
     try { sessionStorage.setItem('vb.ranked', JSON.stringify({ room: m.room, mode: m.mode, me: m.me, plan: m.plan })); } catch (_) { setTimeout(again.home, 900); return; }
     const q = new URLSearchParams({ site: 'bs-shenjing', room: m.room, mode: m.mode, ranked: '1', me: m.me }); if (m.host) q.set('host', '1'); window.VBLobby?.carry?.(q);
-    setTimeout(() => { location.href = `gym.html?${q}`; }, 900); return;
+    setTimeout(() => { (window.VBExit || ((u) => { location.href = u; }))(`gym.html?${q}`); }, 900); return;
   }
   if (d.party) { try { sessionStorage.setItem('po.again', JSON.stringify({ mode: d.mode === '6v6' ? '6v6' : '2v2', leader: !!d.leader, at: Date.now() })); } catch (_) {} again.note.textContent = '隊伍組好了，回大廳繼續配對'; }
   else again.note.textContent = d.late ? '選擇時間已經過了，回大廳' : d.fail ? '開不了新的一場，回大廳' : again.foes ? '對面沒有要再打，回大廳' : '隊友沒有要繼續，回大廳';

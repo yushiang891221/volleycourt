@@ -138,7 +138,7 @@ if (CUP_WATCH || CAST_DEMO) {
 function castDemo() {
   const c = state.items.find((i) => i.id === roomMainCourt()); if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
   document.body.classList.add('cast-demo');
-  document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; } }, true);
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); } }, true);
   cwStart(); cwView(0); castDemoGo(c);
   // 測試站「盃賽試看」的主辦判定（js/cup-demo.js 留的原因）：打 6 秒，走真的那條 rk-cancel（大字、4 秒後回大廳）
   let why = null; try { why = sessionStorage.getItem('vb.cup.why'); sessionStorage.removeItem('vb.cup.why'); } catch (e) { /* 不能存 */ }

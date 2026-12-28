@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <script>if (!location.search) location.replace("index.html#lobby");</script>
+<script>/* 離開球館一律走這裡。12-28 iPad、iPhone 第二次進球館閃退：瀏覽器會把上一頁整頁留著（量過每進出一次多約 200 MB）→ 觸控裝置用「取代」換頁，舊的球館就不會留；電腦照舊 */window.VBExit=(u)=>{if(matchMedia('(pointer: coarse)').matches)location.replace(u);else location.href=u;};</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
 <script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
@@ -519,7 +520,8 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 </script>
 
 <script>
-document.getElementById('goback').addEventListener('click', (e) => { e.preventDefault(); window.__leavingOk = true; location.href = 'index.html#lobby'; });
+document.getElementById('goback').addEventListener('click', (e) => { e.preventDefault(); window.__leavingOk = true; VBExit('index.html#lobby'); });
+addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="index"]'); if (!a || a.target || e.defaultPrevented || e.ctrlKey || e.metaKey || !matchMedia('(pointer: coarse)').matches) return; e.preventDefault(); VBExit(a.href); });   // 「回大廳」的連結也走 VBExit；自己處理過的不管
 document.querySelectorAll('[data-nav="gym"]').forEach((a) => { try { const s = sessionStorage.getItem('vb.lastSite'); if (s) a.href = 'gym.html?site=' + encodeURIComponent(s); } catch (e) {} });
 </script>
 </body>

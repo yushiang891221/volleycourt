@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <script>if (!location.search) location.replace("index.html#lobby");</script>
+<script>/* 離開球館一律走這裡。12-28 iPad、iPhone 第二次進球館閃退：瀏覽器會把上一頁整頁留著（量過每進出一次多約 200 MB）→ 觸控裝置用「取代」換頁，舊的球館就不會留；電腦照舊 */window.VBExit=(u)=>{if(matchMedia('(pointer: coarse)').matches)location.replace(u);else location.href=u;};</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
 <script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
@@ -9972,9 +9973,9 @@ addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- modes: 01 平面圖 → 02 3D 元件 → 導覽
 let mode = 'plan', walkReturn = 'plan', firstOrbit = true;
 function setMode(m) {
-  if (GAME_ONLY && m !== 'walk') { window.__leavingOk = true; location.href = 'index.html#lobby'; return; }
+  if (GAME_ONLY && m !== 'walk') { window.__leavingOk = true; VBExit('index.html#lobby'); return; }
   if (m === mode) return;
-  if (mode === 'walk' && m !== 'walk') { window.__leavingOk = true; location.href = 'index.html#lobby'; return; }
+  if (mode === 'walk' && m !== 'walk') { window.__leavingOk = true; VBExit('index.html#lobby'); return; }
   const prev = mode; mode = m;
   $('app').dataset.mode = m;
   for (const [id, k] of [['m-plan', 'plan'], ['m-3d', '3d'], ['m-walk', 'walk']]) $(id).setAttribute('aria-selected', String(k === m));
@@ -9995,7 +9996,7 @@ $('w-exit').textContent = '回大廳';
 $('w-exit').addEventListener('click', () => {
   // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
   if (!CUP_WATCH && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }   // 盃賽觀眾直接走（不是棄權）
-  netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
+  netLeave(true); window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby');
 });
 // 12-11 使用者：「按離開又按取消就會被卡住」：以前用瀏覽器的 confirm()，開著的時候整個遊戲停住 →
 //   比賽畫格沒回，超過 5 秒伺服器就當你斷線、電腦代打（host.mjs SUB_MS）；手機按著的搖桿／按鈕也收不到放開。
@@ -10020,10 +10021,10 @@ function quitAsk() {
   quitDlg.querySelector('[data-q="stay"]').focus();
 }
 function quitGo() {
-  if (!(netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx)) { netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; return; }   // 視窗開著時比賽剛好打完／被代打：直接回大廳，不算棄權
+  if (!(netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx)) { netLeave(true); window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); return; }   // 視窗開著時比賽剛好打完／被代打：直接回大廳，不算棄權
   NET.tx.publish('rk-quit', {});
   try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
-  window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
+  window.__leavingOk = true; setTimeout(() => { netLeave(true); VBExit(window.VBLobby?.home() || 'index.html#lobby'); }, 400);   // 等棄權訊息送出去再斷線
 }
 
 
@@ -10114,7 +10115,7 @@ function startWalk() {
     for (const b of document.querySelectorAll('[data-rps]')) b.addEventListener('click', () => { RP.speed = Number(b.dataset.rps); for (const q of document.querySelectorAll('[data-rps]')) setPressed(q, q === b); });
     for (const b of document.querySelectorAll('[data-rpv]')) b.addEventListener('click', () => rpView(b.dataset.rpv));
     $('rp-dl').addEventListener('click', rpDownload); $('rp-x').addEventListener('click', closeReplay);
-    $('wk-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use],[data-rkopen],[data-npc],[data-vsai]'), c = state.items.find((i) => i.id === $('wk-use').dataset.id); if (!b) return; if (b.dataset.rkopen) { rkOpenMenu(null); return; } if (!c) return; if (b.dataset.vsai != null) { window.__leavingOk = true; location.href = vsAiUrl(); } else if (b.dataset.npc) { vbNpcToggle(b.dataset.npc === 'off' ? null : b.dataset.npc); renderUseBar(c); } else if (b.dataset.rkopen) rkOpenMenu(c); else setCourtUse(c, b.dataset.use); });
+    $('wk-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use],[data-rkopen],[data-npc],[data-vsai]'), c = state.items.find((i) => i.id === $('wk-use').dataset.id); if (!b) return; if (b.dataset.rkopen) { rkOpenMenu(null); return; } if (!c) return; if (b.dataset.vsai != null) { window.__leavingOk = true; VBExit(vsAiUrl()); } else if (b.dataset.npc) { vbNpcToggle(b.dataset.npc === 'off' ? null : b.dataset.npc); renderUseBar(c); } else if (b.dataset.rkopen) rkOpenMenu(c); else setCourtUse(c, b.dataset.use); });
     $('wk-use').addEventListener('pointerdown', (e) => e.stopPropagation());
     $('cv-big').addEventListener('click', () => { const b = $('camview').classList.toggle('big'); $('cv-big').textContent = b ? '縮小' : '放大'; });
   }
@@ -15014,7 +15015,7 @@ function netOnMessage(t, d, from) {
   if (t === 'cup-go') { if (from === 'srv') cupGoMsg(d); return; }   // 12-21 盃賽主辦按了「不等了，直接開打」的回覆（07-z-cup-go.js）
   if (t === 'cup-in' || t === 'cup-bench' || t === 'cup-bl') { if (from === 'srv' && typeof cupSeatMsg === 'function') cupSeatMsg(t, d); return; }   /* 12-22 盃賽替補（07-z-cup-watch.js） */
   if (t === 'rk-over') { if (from === 'srv' && VM.on && !VM.srvDone && VM.phase !== 'over') netOnMessage('rk-cancel', { why: '這場已經打完了，帶你回大廳' }, 'srv'); return; }   // 12-26 盃賽斷線很久才連回來，那場已經打完收掉了
-  if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); if (NET.rkGone) return; NET.rkGone = 1; try { localStorage.setItem('vb.cup.over', String(NET.room || '')); } catch (_) { /* 存不了：大廳會再說一次 */ } netStatus(why, 'warn'); cwGone(why); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 4000); } return; }   /* 12-26 打到一半被主辦判定：原因用畫面中間的大字（以前是一行小字，手機看不清楚）。12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
+  if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); if (NET.rkGone) return; NET.rkGone = 1; try { localStorage.setItem('vb.cup.over', String(NET.room || '')); } catch (_) { /* 存不了：大廳會再說一次 */ } netStatus(why, 'warn'); cwGone(why); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); }, 4000); } return; }   /* 12-26 打到一半被主辦判定：原因用畫面中間的大字（以前是一行小字，手機看不清楚）。12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
   if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }
   if (t === 'ping') { NET.tx.publish('pong', { to: from, t: d.t, hostTime: performance.now() }); return; }   // 量延遲
   if (t === 'pong') { if (d.to === NET.me) { const half = (performance.now() - d.t) / 2, o = NET.lat.get(from); NET.lat.set(from, o == null ? half : o * 0.7 + half * 0.3); if (VM.wire && !VM.host && from === VM.hostId && Number.isFinite(d.hostTime)) { const offset = d.hostTime + half - performance.now(); VM.wire.offsetN = (VM.wire.offsetN || 0) + 1; VM.wire.offset = VM.wire.offset == null || VM.wire.offsetN === 1 ? offset : VM.wire.offset * .8 + offset * .2; }   /* 第一次量到就直接用（開賽時的估計可能差 0.1 秒），之後再慢慢平均 */ } return; }
@@ -15661,7 +15662,7 @@ function cwGone(code) {
   el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(10,16,28,.72);color:#FFF4DF;font:900 22px system-ui,sans-serif;text-align:center';
   el.innerHTML = `<p style="margin:0;padding:0 24px">${typeof code === 'string' ? '' : code === 4029 ? '觀眾席坐滿了' : code === 4004 ? '這場比賽結束了' : '這場比賽已經結束'}</p><button type="button" style="min-height:46px;padding:0 28px;border:2px solid #101723;border-radius:8px;background:#FFB81C;color:#101723;font:900 17px system-ui,sans-serif;cursor:pointer">回大廳</button>`;
   if (typeof code === 'string') { const p = el.querySelector('p'); p.textContent = code; p.style.fontSize = 'clamp(30px, 4.4vw, 60px)'; try { document.exitPointerLock?.(); } catch (e) { /* 沒鎖 */ } }   // 裡面有隊名：當文字放
-  el.querySelector('button').addEventListener('click', () => { try { sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 不能存 */ } location.href = window.VBLobby?.home() || 'index.html#lobby'; });
+  el.querySelector('button').addEventListener('click', () => { try { sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 不能存 */ } VBExit(window.VBLobby?.home() || 'index.html#lobby'); });
   for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
   document.body.append(el); el.querySelector('button').focus();
 }
@@ -15837,7 +15838,7 @@ if (CUP_WATCH || CAST_DEMO) {
 function castDemo() {
   const c = state.items.find((i) => i.id === roomMainCourt()); if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
   document.body.classList.add('cast-demo');
-  document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; } }, true);
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); } }, true);
   cwStart(); cwView(0); castDemoGo(c);
   // 測試站「盃賽試看」的主辦判定（js/cup-demo.js 留的原因）：打 6 秒，走真的那條 rk-cancel（大字、4 秒後回大廳）
   let why = null; try { why = sessionStorage.getItem('vb.cup.why'); sessionStorage.removeItem('vb.cup.why'); } catch (e) { /* 不能存 */ }
@@ -18611,7 +18612,7 @@ function mgoneBye(d) {
   netStatus(msg);
   if (el && !$('game-loading')?.hidden) { el.textContent = msg; el.hidden = false; } else toast(msg, 4000);
   try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 存不了就算了 */ }
-  setTimeout(() => { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 3000);
+  setTimeout(() => { window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); }, 3000);
 }
 // ---------------------------------------------------------------- 每個動作自己的特效
 // 2026-12-14 使用者：「要做每個動作做了有點特效嗎？讓真正做那個動作才會比較有感」→ 以前扣、舉、接、攔碰到球都是一樣的白色小光點，跳起來、落地在體育館沒有任何特效。
@@ -30842,10 +30843,10 @@ function teachInput(e) {
 // 開始畫面按「開始遊戲」→ gym.html?site=…&trial=1（守門在 00-imports-setup.js、js/guest-trial.js）
 // 你＋電腦隊友 對 兩個電腦，全部在自己這台跑：不連大廳、不連房間、不記戰績
 const TRIAL_RULES = { to: 5, lv: 1, mate: 2 };   // 先到 5 分（約 2～3 分鐘）、對手「新手」、隊友強一級（接得到球，新玩家才有球可以打）
-function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }
+function trialHome() { window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); }
 // 12-24 結算按「再打一場」：先找別的訪客，最多 15 秒，沒有就跟電腦打（使用者選的）；按「返回」回到結算。跟大廳的「快速 2 對 2」同一個等待畫面
 function trialAgain() {
-  const leave = (url) => { window.__leavingOk = true; location.href = url; };
+  const leave = (url) => { window.__leavingOk = true; VBExit(url); };
   import('./js/guest-wait.js').then((m) => m.guestQuick({ leave })).catch(() => leave(TRIAL_URL));
 }
 function trialStart() {
@@ -32262,7 +32263,8 @@ if (matchMedia('(pointer: coarse)').matches) {
 </script>
 
 <script>
-document.getElementById('goback').addEventListener('click', (e) => { e.preventDefault(); window.__leavingOk = true; location.href = 'index.html#lobby'; });
+document.getElementById('goback').addEventListener('click', (e) => { e.preventDefault(); window.__leavingOk = true; VBExit('index.html#lobby'); });
+addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="index"]'); if (!a || a.target || e.defaultPrevented || e.ctrlKey || e.metaKey || !matchMedia('(pointer: coarse)').matches) return; e.preventDefault(); VBExit(a.href); });   // 「回大廳」的連結也走 VBExit；自己處理過的不管
 document.querySelectorAll('[data-nav="gym"]').forEach((a) => { try { const s = sessionStorage.getItem('vb.lastSite'); if (s) a.href = 'gym.html?site=' + encodeURIComponent(s); } catch (e) {} });
 </script>
 </body>

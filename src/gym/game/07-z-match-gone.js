@@ -27,5 +27,5 @@ function mgoneBye(d) {
   netStatus(msg);
   if (el && !$('game-loading')?.hidden) { el.textContent = msg; el.hidden = false; } else toast(msg, 4000);
   try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 存不了就算了 */ }
-  setTimeout(() => { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 3000);
+  setTimeout(() => { window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); }, 3000);
 }
