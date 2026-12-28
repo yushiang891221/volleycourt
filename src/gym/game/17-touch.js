@@ -347,8 +347,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && t.dataset.act !== 'dive' && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
+  const DROP = [];   // 每顆動作鍵：現在按著的當放開（rpPad 用）
   for (const b of pad.querySelectorAll('button[data-act]')) {
-    let A = ACT[b.dataset.act], p = null, w = null;   // w＝重播／暫停時先按住的手指（只有「接」「舉」這種按住型的）
+    let A = ACT[b.dataset.act], p = null, w = null;   // w＝暫停時先按住的手指（只有「接」「舉」這種按住型的）
     const can = b.dataset.act === 'bump' || b.dataset.act === 'set';
     PRESS.set(b, (e) => down(e));
     const down = (e) => {
@@ -358,7 +359,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (p && e.pointerId !== p.id) { tbAdd('stale'); end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); }
       if (p) return;
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
-      if (!ok()) { tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && (RP.on || walk.paused)) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
+      if (!ok()) { tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && walk.paused && !RP.on /* 重播中鍵是藏起來的：按到不記，播完不會自己動 */) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
       A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
@@ -395,18 +396,18 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (!p || !p.src || has(p.src)) return; tbAdd('gone');
       const q = [...e.changedTouches].find((c) => c.target === p.src); end({ type: q && e.type === 'touchend' ? 'pointerup' : 'pointercancel', pointerId: p.id, clientX: q ? q.clientX : p.cx, clientY: q ? q.clientY : p.cy, preventDefault() {}, stopPropagation() {} });
     });
-    // 每格：重播／暫停完、站起來了，手指還按著「接」「舉」就接上
+    // 每格：暫停完、站起來了，手指還按著「接」「舉」就接上
     RESUME.push(() => {
       if (w && ok()) { const f = fake(w); w = null; tbAdd('join'); down(f); return; }
       if (!p || !can || A !== ACT[b.dataset.act]) return;
-      if (walk.paused || RP.on) { p.wait = true; return; }
+      if (walk.paused) { p.wait = true; return; }
       if (!p.wait || !ok() || walk.dive || walk.down > 0) return; p.wait = false;
       if (A === ACT.bump ? walk.recv || walk.hold || skill.mode : walk.setAim || SETM.m || walk.hold) return;
       tbAdd('join'); p.x = p.cx; p.y = p.cy; p.t = performance.now();
       const run = walk.joyRun; walk.joyRun = false; A.down(p); walk.joyRun = run;   // 搖桿還推在「跑」：這裡是接，不是再撲一次
     });
     b.addEventListener('contextmenu', (e) => e.preventDefault());
-    RELEASE.push(() => { w = null; if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });
+    const drop = () => { w = null; if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); }; RELEASE.push(drop); DROP.push(drop);
   }
   // 簡單操作：手指沒點準，點在按鍵旁邊（鍵半徑的 2.2 倍內）也算最近的那顆
   addEventListener('pointerdown', (e) => {
@@ -525,13 +526,21 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     m.position.set(walk.x + fx * dist, 0.03, walk.z + fz * dist); m.visible = true;
   };
 
+  // 12-28 使用者「重播按鍵隱藏 但不能壞掉」（手機約每 11 次按鍵就有 1 次按在重播中，以為鍵壞了）：重播時五顆動作鍵和搖桿的圈都看不見
+  //   每格直接看「現在是不是在重播」（RP.on），不靠開始／結束的通知：播完、跳過、中途斷掉、出錯，下一格就回來
+  //   只變透明、不拿掉：位置大小不動；按到原本是鍵的地方照舊被鍵接走，亂按不會把精華跳掉
+  //   重播中還按著的鍵一律當放開（手指沒離開也不會在播完時自己觸發）；搖桿的手指照舊記著，播完直接繼續走
+  const rpPad = () => {
+    const on = RP.on, hide = on && !document.body.classList.contains('tb-edit'); /* 正在調整按鍵：照樣看得到 */ if (pad.classList.contains('rp-hide') !== hide) { pad.classList.toggle('rp-hide', hide); joy.classList.toggle('rp-hide', hide); }
+    if (on) for (const f of DROP) try { f(); } catch (er) { /* 一顆出錯不影響別顆 */ }
+  };
   // 每格：當下該按的鈕亮起來、「傳」只在閒逛拿球時出現、☰ 和橫放提示
   const HOT = { jump: 'spike' /* 沒有「跳」了：該跳的時候亮「扣」（按住就會跳） */, hit: 'spike', set: 'set', block: 'block' };
   const btn = Object.fromEntries([...pad.querySelectorAll('button[data-act]')].map((b) => [b.dataset.act, b]));
   const portrait = matchMedia('(orientation: portrait)');
   let last = '';
   const tick = () => {
-    requestAnimationFrame(tick);
+    requestAnimationFrame(tick); rpPad();
     const on = walk.on && !window.__rkOn;
     menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; } const em = $('temo'); if (em) { em.hidden = !on; if (!on) emoMenuClose(false); } const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
