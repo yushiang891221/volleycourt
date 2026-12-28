@@ -998,10 +998,12 @@ function loadVroid(url) {
     const g = await (SMALL_GPU ? loadGlb(asset(url.replace(/\.glb(?=$|\?)/, '.phone.glb'))).catch(() => loadGlb(asset(url))) : loadGlb(asset(url))); await realBreath(); const s = g.scene; s.updateMatrixWorld(true);
     try { await shareMaps(g); } catch (e) { console.warn('[共用貼圖]', e); }   /* 認不出來就照舊各用各的 */
     const face = [], groups = new Map(), caps = [], skinBox = new THREE.Box3();
+    // 12-28 手機省記憶體：每顆頭 50 多種表情形狀只有組臉時的眉毛（BRW_）會讀，其他的（連同全部的法線）載完就丟；以前一直留著，6 對 6 約 22 MB，而且每組一張臉都先整份複製一次
+    const BRW = Object.entries(VROID_MORPHS[url.replace(/^.*\/|\.glb$/g, '')] || {}).filter(([k]) => k.startsWith('BRW_')).map(([, i]) => i);
     s.traverse(o => {
-      if (!o.isMesh) return; const mn = o.material.name || '';
+      if (!o.isMesh) return; const mn = o.material.name || '', ms = o.geometry.morphAttributes.position; o.geometry.morphAttributes = {};
       if (/^Facebaked/.test(o.name)) {
-        face.push({ geo: o.geometry, mat: o.material, mn, kind: /SKIN/.test(mn) ? 'skin' : /FaceBrow/.test(mn) ? 'brow' : /EyeWhite/.test(mn) ? 'white' : /EyeIris/.test(mn) ? 'iris' : /Highlight/.test(mn) ? 'hl' : 'line' });
+        face.push({ mo: ms && /FaceBrow/.test(mn) ? Object.fromEntries(BRW.filter(i => ms[i]).map(i => [i, ms[i]])) : null, geo: o.geometry, mat: o.material, mn, kind: /SKIN/.test(mn) ? 'skin' : /FaceBrow/.test(mn) ? 'brow' : /EyeWhite/.test(mn) ? 'white' : /EyeIris/.test(mn) ? 'iris' : /Highlight/.test(mn) ? 'hl' : 'line' });
         if (/Face_00_SKIN/.test(mn) && o.geometry.index) { const p = o.geometry.attributes.position, ix = o.geometry.index.array, v = new THREE.Vector3(); for (let k = 0; k < ix.length; k++) skinBox.expandByPoint(v.fromBufferAttribute(p, ix[k])); }
       } else if (/HAIR/i.test(mn) && o.geometry.index) {
         if (/HairBack/.test(mn)) { caps.push(o); return; }   // 頭皮那層（髮型的底）：混搭時算「後面」
@@ -1171,7 +1173,7 @@ function buildFace(Df, De, Db, key, P) {
   const czB = (Db.skinBox.min.z + Db.skinBox.max.z) / 2, skB = skinOf(Db).geo, surfB = faceSurface(skB.attributes.position.array, skB.index.array, czB), surf = faceSurface(skinFinal, skF.geo.index.array, cz);
   for (const f of Db.face) {
     if (f.kind !== 'brow') continue;
-    const g = f.geo.clone(), a = f.geo.attributes.position, ms = f.geo.morphAttributes.position, pos = new Float32Array(a.count * 3);
+    const g = f.geo.clone(), a = f.geo.attributes.position, ms = f.mo, pos = new Float32Array(a.count * 3);   // mo＝這顆頭眉毛的表情形狀（loadVroid 留的）
     for (let k = 0; k < a.count; k++) {
       v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1, rb = surfB(v.x, v.y, v.z), up = (rb == null ? 0.001 : Math.hypot(v.x, v.z - czB) - rb) * sB;
       if (ms) for (const [i, w] of mo) if (ms[i]) { d.fromBufferAttribute(ms[i], k); v.addScaledVector(d, w); }

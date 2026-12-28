@@ -13,4 +13,6 @@ ok(/renderer\.setPixelRatio\(GL_LOW \? 1 :/.test(rs) && /let gameLowRes = GL_LOW
 ok(/else \{ toast\([^\n]*window\.entryFail\?\.\('手機記憶體不足/.test(rs), '3 分鐘內第二次收回不再重整：載入畫面直接說手機記憶體不足（不會一直卡著）');
 const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8');
 ok(g.includes('window.__glTrouble = ') && g.includes('!window.__glTrouble?.()'), 'gym.html 已重新打包');
+// 12-28 手機省 23 MB：頭的表情形狀載完只留眉毛要用的；有人改回整份留著，畫面看不出來 → 在這裡擋
+{ const a = fs.readFileSync(path.join(root, 'js/avatar-real.js'), 'utf8'); ok(/o\.geometry\.morphAttributes = \{\};/.test(a) && /k\.startsWith\('BRW_'\)/.test(a) && /ms = f\.mo,/.test(a) && !/f\.geo\.morphAttributes/.test(a), '頭的表情形狀只留眉毛要用的'); }
 process.exit(bad ? 1 : 0);
