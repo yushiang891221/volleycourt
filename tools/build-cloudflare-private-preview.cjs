@@ -30,6 +30,7 @@ if (matches.length !== 1) {
 }
 html = html.replace(maintenanceGate, '');
 fs.writeFileSync(indexPath, html);
+fs.copyFileSync(path.join(__dirname, 'touch-test.html'), path.join(output, 'touch-test.html'));   // 12-29 iPhone 搖桿測試小頁，只有測試站有
 
 
 console.log(`Private preview output ready: ${output}`);

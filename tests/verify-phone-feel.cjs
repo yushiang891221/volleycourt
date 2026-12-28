@@ -19,8 +19,8 @@ const HOOKS = [
   ['11-volley-control.js', ` || !(${GUARD})) { o.b4 = null;`, ') { o.b4 = null;'],   // 12-28 自動跑過去的路上，4 號位的方向跟著人更新：只有新版第三人稱
   ['05-walk.js', "  if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */\n", ''],
   ['05-walk.js', `${GUARD} ? PF.yaw : okCam()`, 'okCam()'],
-  ['05-walk.js', ", pr = typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null; if (pr) { vx = pr[0]; vz = pr[1]; } if (as)", '; if (as)'],
-  ['05-walk.js', `[qx, qz] = ${GUARD} ? pfRaw(vx, vz) : [vx, vz], pv`, 'pv'],
+  ['05-walk.js', ", pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as)", '; if (as)'],
+  ['05-walk.js', `[qx, qz] = ${GUARD} ? pfRaw(vx, vz) : typeof pcRaw === 'function' ? pcRaw(vx, vz) : [vx, vz], pv`, 'pv'],
   ['05-walk.js', 'Math.hypot(qx, qz)', 'Math.hypot(vx, vz)'], ['05-walk.js', 'pv[0] * qx + pv[1] * qz', 'pv[0] * vx + pv[1] * vz'], ['05-walk.js', 'walk.pv = [qx, qz]', 'walk.pv = [vx, vz]'],
   ['05-walk.js', `const fv = ${GUARD} ? pfIce(vx, vz, dt) : funWalkVel(vx, vz, dt);`, 'const fv = funWalkVel(vx, vz, dt);'],
   ['05-walk.js', `  if (${GUARD}) PF.cmd = [vx, vz];\n`, ''],
