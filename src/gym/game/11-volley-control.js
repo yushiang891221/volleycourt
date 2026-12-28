@@ -1903,6 +1903,7 @@ function vbManualSetSpots(recv) {
     q[1] = clamp(Math.max(0.95, Math.abs(hx) - 0.1) - 0.1, 0.7, 1.4); q[2] = clamp(hz * sg + 0.9, -4, 4);
   }
   const spots = L.map(([name, lx, lz, y, kind]) => { const [x, z] = toWorldOf(ct.c, sg * lx, sg * lz); return { name, x, z, y, kind: kind || 'set' }; }), J = recv ? [] : vbManualSetJumpers(ct);
+  if (!VM.on && typeof TUT_COACH === 'object' && TUT_COACH.id === 'set' && !TUT_COACH.drill) return spots.filter((s) => s.kind !== 'quick');   // 12-28 新手教學舉球課只教 4、3、2 號位：快攻點就在 3 號位旁邊，人站差 2 公分就被搶走、照著拖也不算
   if (vmRotSet()) return spots.filter((s) => s.kind !== 'quick');   // 輪轉模式沒有快攻點
   if (VM.on && !recv && !J.length) {   // 12-25：沒有人來打快攻（2～5 人的場沒有中間手、或中間手離快攻點 1.8 m 以上）就不瞄快攻點，不然球很快飛到沒有人的地方
     const q = spots.find((s) => s.kind === 'quick'), team = vmTeamOf(vmMe()), come = VM.team[team].some((id) => { if (id === vmMe() || (VM.six && (!vm6Front(id) || (!vmSmallCount() && VM.role[id] !== 'MB')))) return false; const p = vmPos(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(x - q.x, z - q.z) < (vmSmallCount() || !VM.six ? 1.2 : 1.8); });
