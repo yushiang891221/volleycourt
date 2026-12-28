@@ -189,7 +189,7 @@ function fpbAfter(av) {
     if (ahead > -F) { FPBODY.o.x += (ahead + F) * ffx; FPBODY.o.z += (ahead + F) * ffz; }
     // 12-18 攔網：鏡頭退到眼睛後面 FPB_BLK_BACK（頭藏起來了、背在更下面，往前看不會看到自己），舉在頭頂前面的兩隻手才進得了畫面；往下看就慢慢回到眼睛（往下看要從外面看身體）
     //   接球：鏡頭高 FPB_RCV_UP，看得到前臂也看得到遠一點的球；兩個都慢慢變（不會一下跳）
-    const k = 1 - Math.exp(-dt * 10), blk = walk.air && walk.air.block ? FPB_BLK_BACK * (1 - dn) : 0, ru = walk.recv ? FPB_RCV_UP : 0;
+    const k = 1 - Math.exp(-dt * 10), blk = walk.air && walk.air.block ? FPB_BLK_BACK * (1 - dn) : typeof fptSetBack === 'function' ? fptSetBack(B, E, ffx, ffz) * (1 - dn) : 0, ru = walk.recv ? FPB_RCV_UP : 0;
     FPBODY.bk = (FPBODY.bk || 0) + (blk - (FPBODY.bk || 0)) * k; FPBODY.ru = (FPBODY.ru || 0) + (ru - (FPBODY.ru || 0)) * k;
   }
   if (av.real.handDetail === undefined) { const t0 = performance.now(); try { addHandDetail(av.real); } catch (e) { av.real.handDetail = null; console.warn('[第一人稱的手]', e); } FPBODY.detailMs = performance.now() - t0; }   // 指甲、指節（js/fp-arms.js）
@@ -202,7 +202,8 @@ function fpbAfter(av) {
     app.y = Math.max(app.y - Math.min(0.19 * FPBODY.dn, 0.05 + 0.04 * FPBODY.dn), E.y - cam0.y - 0.05 - 0.04 * FPBODY.dn + FPBODY.ru); }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
-  fpbArmClear(B, camera.position, walk.yaw, FPBODY.dn || 0, av.left ? 'l' : 'r', av.real.skW || 0, FPBODY.tilt || 0);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
+  fpbArmClear(B, camera.position, walk.yaw, FPBODY.dn || 0, av.left ? 'l' : 'r', av.real.skW || 0, FPBODY.tilt || 0);
+  if (typeof fptAfter === 'function') fptAfter(av, B);   // 扣球停那一下，球和手跟著視線（11-z-fp-touch.js）   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
   //   12-17 使用者「第一人稱跳發不會抬頭看球」：以前整個跳發都算 → 拋完手放下助跑，這裡把鏡頭往下拉 0.7（40 度），蓋掉抬頭看球 → 跳發只算球還在手上那段（揮臂照 walk.swing）；球一離手就快速回正，不然球往上飛出畫面
   let want = 0;

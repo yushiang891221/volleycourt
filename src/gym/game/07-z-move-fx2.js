@@ -25,7 +25,8 @@ const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB
 })();
 // 碰到球的是誰的哪隻手：回傳 { B 骨頭, key, s 哪一側 }
 function mfxHand(p, fp) {
-  if (fp) { const R = FP_REAL.R; if (R) R.root.updateWorldMatrix(true, true);   /* 手藏著時不跟著鏡頭算，讀之前先算 */ return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
+  if (fp) { const R = typeof FPT !== 'undefined' && FPT.on && FPBODY.act && TP.av && TP.av.real || FP_REAL.R;   /* 12-29 樣板一球：第一人稱現在畫的是自己真正的身體，光要在那雙手上（以前跟著看不見的舊手，飄在手的兩邊） */
+    if (R) R.root.updateWorldMatrix(true, true);   /* 手藏著時不跟著鏡頭算，讀之前先算 */ return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
   let best = null, bd = 1.3;
   for (const av of REAL_AVS) { const B = av.real && av.real.B; if (!B || !B.hand_l || !av.g.visible || !av.g.parent) continue; const [d, s] = mfxNear(B, p); if (d < bd) { bd = d; best = { B, key: av, s }; } }
   return best;

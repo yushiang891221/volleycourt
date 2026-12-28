@@ -242,7 +242,7 @@ function fpHitFx(pos, kind, k, d) {
   }
   const M = (color, opacity) => fxFlat({ color, opacity, depthTest: false, toneMapped: false });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  const rays = new THREE.Mesh(geo, M(col, 0.95)), ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 40), M('#FFFFFF', 0.8)), core = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), M('#FFFFFF', 0.55 + 0.3 * k));
+  const rays = new THREE.Mesh(geo, M(col, 0.95)), ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 40), M('#FFFFFF', 0.8)), core = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), M('#FFFFFF', typeof FPT !== 'undefined' && FPT.on ? 0 : 0.55 + 0.3 * k));   /* 樣板一球：中間那片白光會把球蓋白，不畫 */
   for (const m of [core, ring, rays]) { m.renderOrder = 21; m.frustumCulled = false; m.userData.noPick = true; g.add(m); }
   g.position.copy(pos); g.quaternion.copy(camera.quaternion); scene.add(g);
   FP_HIT.fx.push({ g, rays, ring, core, t: 0, life: 0.17 + 0.1 * k, size: (0.2 + 0.16 * k) * clamp(d / 0.9, 0.45, 1.3) });
@@ -324,6 +324,7 @@ function vbXrayBalls() {
       g.onBeforeRender = function () { const u = m.userData; if (u.drawAt && u.drawF === frameNo) { const k = u.drawK || 1; this.matrixWorld.makeScale(k, k, k).setPosition(u.drawAt); } };   /* 球畫在哪（貼地抬高、拉到手上、連線平滑）就跟到哪 */
       m.add(g);
     }
+    if (typeof FPT !== 'undefined' && FPT.on && (b.squash > 0 || (FPBODY.act && m.position.distanceTo(camera.position) < 1.2))) { g.visible = false; continue; }   /* 12-29 樣板一球：球打扁那一下這一層沒跟著扁，球會白掉一塊；第一人稱自己的手指在球前面也被塗白 */
     g.visible = !RP.on && m.position.y > BALL_R + 0.06 && b.v && b.v.lengthSq() > 1 && !(b.rest > 0.05);
   }
 }
