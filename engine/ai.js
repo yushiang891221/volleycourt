@@ -46,7 +46,11 @@ export function createAi(G) {
     //   跳發在打之前 0.45 秒起跳（跳到最高點打），時間到才真的發出去；發球的球路、失誤率照舊
     a.srvPlan = { type, sweet, tx, tz, net, t0: G.VM.t, jumped: false }; a.pose = jumpH ? 26 : 25; a.swingT = AI_TOSS[jumpH ? 1 : 0] + 0.2;
   }
-  const AI_SLOW_SPK = 9;   // 12-23 使用者「訪客模式比賽的 AI 要把球速改到最慢」「但是訪客打是正常的」：體驗場對面的電腦（a.slow）扣球固定約 32 km/h（新手級 43～54）、只發一般發球，用飛得到的最慢那條弧線
+  // 12-28 使用者「積分賽爛的電腦跟體驗賽的電腦 扣球速要超慢 可能還會送嗆司回來」（12-23 體驗場固定 32 km/h＝AI_SLOW_SPK，還是太快）：對手多軟（0～1）。體驗場對面（a.slow）＝1，積分賽低分照菜鳥程度（ai-brain.js applyRookie 的 soft），其他人都是 0
+  //   扣球：軟 1 約 27～30 km/h，一條高過網的弧線，揮臂照平常；球路往中後場（短球飛得太快，新手來不及）
+  //   機會球：不是故意讓，是接壞、舉壞了只好送——①第一下直接彈過網 ②舉得又低又離網，攻擊的人墊過去
+  const aiSoft = function (a) { return a.slow ? 1 : aiLv(a).soft || 0; };
+  const SOFT = { v: [7.4, 8.4], cap: 15, pass: 0.07, set: 0.24 };   // v＝最軟的扣球球速（m/s）、cap＝軟 0 時的上限、pass／set＝最軟時第一下過網、舉壞的機率
   const AI_TOSS = [0.95, 1.05];   // 拋球到打的時間（一般、跳發）；13-match-6v6.js vmTossBall 用同一組
   function vmAiServeStep(a) {
     const P = a.srvPlan; if (!P) return;
@@ -845,6 +849,7 @@ export function createAi(G) {
         let tlx = sd * 1.8, tlz = G.VM.six ? -sd * 0.9 + (rnd() - 0.5) * 1.2 : (rnd() - 0.5) * 2, ty = 2.4, T = 1.35;   // 6 對 6 傳到舉球點（網前偏右）
         //   飄球：越飄越難接（flt）
         const d = dv;   // 重球被推走（站到位也會，程度越高越會卸力）
+        if (r4 < SOFT.pass * aiSoft(a)) { vmAiFree(a, sd); return; }   // 12-28 軟的對手：接壞了，第一下就彈過網
         if (rnd() < 0.012 + 0.05 * L.passErr) { vmAiTouch(a, sd * 0.05, a.z * 0.5 + gz * 0.6, 1.8, 0.8, 0.2, 'bump', 3, true); return; }   // 接過頭：撞到網子
         if (d && 1.8 + d.dx < 0.3) { vmAiTouch(a, -sd * (2 + rnd() * 4), (rnd() - 0.5) * 5, G.BALL_R, 1.5, 0.5, 'bump', 3); return; }   // 太衝：直接回對面
         if (d) { tlx = sd * (1.8 + d.dx); tlz += d.dz; ty += d.dy; T += d.dT; }
@@ -924,6 +929,12 @@ export function createAi(G) {
       if (a.runFor !== P) { a.runFor = P; a.run = false; a.atkLow = false; }
       /* 2026-12-10 使用者：電腦前排不扣球、送一堆分——舉球頂點不到約 3.6 m（真人常舉這麼低）就完全不扣：3.0 m 一半掉地、2.7 m 以下全部掉地沒人碰。
          改成：高的照舊助跑起跳；頂點不到 3.1 m → 直接衝到球那邊站著打，高過網就扣、不夠高就推到對面空位；連這個都到不了就去把球救過去 */
+      if (P.free) {   // 舉壞的球：不跳，跑到球後面用前臂墊過去（跟接球一樣先擺好平台等球）
+        const q = G.vmPredL(B, 1.0), dh = Math.hypot(B.x - a.x, B.z - a.z); a.run = a.appr = false; if (q) { a.tx = q.x + sd * 0.8; a.tz = q.z; }
+        if (q && q.t < 0.45 && dh < 2.2 && a.y === 0) { a.pose = 21; a.swingT = Math.max(a.swingT, 0.15); }
+        if (dh < 1.25 && B.y < 1.15 && B.y > 0.3 && B.vy < 0) vmAiFree(a, sd); else if (B.y < 0.8 && B.vy < 0) aiRescue(a, B, sd, P);
+        return;
+      }
       const hiP = G.vmPredL(B, ATK.hitY) || G.vmPredL(B, 2.8), sdx = (q) => q.x + sd * 0.55;
       if (!a.run && !a.atkLow && a.y === 0 && (!hiP || B.y + Math.max(0, B.vy) ** 2 / 19.6 < 3.1)) a.atkLow = true;   // 球頂點不到 3.1 m：跳起來的打法接不到（實測 3.0 m 一半掉地）
       const loP = a.atkLow ? G.vmPredL(B, 2.25) : null;   // 站著打（手頂約 2.5 m）
@@ -992,6 +1003,8 @@ export function createAi(G) {
     if (kind === 'set' && pose !== 23) { const BL = G.vmBallL(G.VM.ball), fx = BL.x - a.x, fz = BL.z - a.z, gx = tlx - a.x, gz = tlz - a.z, fl = Math.hypot(fx, fz), gl = Math.hypot(gx, gz); if (BL.vx * G.vmSide(a.team) > 0.3 && fl > 0.3 && gl > 0.5 && (fx * gx + fz * gz) / (fl * gl) < -0.3) { pose = 23; err *= 1.3; } }   // 12-12：球在身後（電腦面向球）、要送往前面 → 背舉
     if (kind === 'set') { const k = vmSetRush(a); err = err * (1 + 1.5 * k) + 0.2 * k; }   // 12-25 沒面向球、邊跑邊舉：舉不準（跟玩家一樣）
     if (!free && (kind === 'set' || (kind === 'bump' && ty > 1)) && tlx * G.vmSide(a.team) < 0.7) tlx = G.vmSide(a.team) * 0.7;   // 傳、舉都留在自己這邊（free＝接過頭撞網那種）
+    const sfS = kind === 'set' && !free && !over ? aiSoft(a) : 0, bad = sfS > 0 && G.gameRandom() < SOFT.set * sfS;   // 12-28 軟的對手：舉壞了（又低又離網），攻擊的人打不了，只好墊過去
+    if (bad) { tlx = G.vmSide(a.team) * (3.4 + G.gameRandom() * 1.2); ty = 2.2; T = 0.95; }
     let targetX = tlx + G.rkGauss() * err * 0.5, targetZ = tlz + G.rkGauss() * err;
     if (kind === 'set' && (backSet || G.vmSmallCount() === 3)) { targetX = G.vmSide(a.team) * G.clamp(targetX * G.vmSide(a.team), 4.2, 8.0); targetZ = G.clamp(targetZ, -3.3, 3.3); }   // 所有人數的後排舉球：誤差也不能把球帶進 3 公尺線
     const b = G.VM.ball, [ax0, az0] = G.vmW(a.x, a.z); let [wx, wz] = G.vmW(targetX, targetZ);
@@ -1005,6 +1018,7 @@ export function createAi(G) {
     G.vbLaunch(b, p, new G.THREE.Vector3((wx - p.x) / T, (ty - p.y) / T + 4.9 * T, (wz - p.z) / T), kind, 0.85, false, a.id);   // a.id：誰碰的（隊友同時碰到會接噴）
     if (kind === 'set') G.vbMarkSet(b);
     G.vmOnTouch(b, a.id, kind);
+    if (bad && G.VM.poss[a.team]?.stage === 2 && b.m.position.y + Math.max(0, b.v.y) ** 2 / 19.6 < 4) G.VM.poss[a.team].free = true;   // 看碰球後真的飛的球：體驗場教攔網時會把這一舉改成高高的好球（13-z-trial-teach.js），那就照常扣給他攔
   }
   // 2026-12-13 使用者「低等 AI 找洞打的能力不能那麼高」：以前每一級都看 12 個落點挑最空的（新手跟企聯差不多準）。
   //   現在看 aim（找空檔能力 0～1）：0＝完全不看對面站哪、隨便打進場內；1＝照舊看 12 個點。扣球、發球、吊球、送球都一樣
@@ -1021,8 +1035,8 @@ export function createAi(G) {
     if (!vmAiOwnSide(a) || aiPanBusy(a)) return;
     const b = G.VM.ball, r = G.gameRandom(), L = aiLv(a), [ax0, az0] = G.vmW(a.x - sd * 0.25, a.z), p = b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + 2.45, az0), 0.7);
     { const p0 = b.m.position; if (p.distanceTo(p0) > 0.06) p.copy(p0.clone().add(p.clone().sub(p0).setLength(0.06))); }   /* 出手點跟 G.vbLaunch 一樣（球最多被拉 6 cm）：以前用手的位置算過網高度，比實際高了快 10 cm，以為過得去其實掛網 */
-    const BR = aiBrain(a), gap = vmPickGap(a, sd, BR.spkMinX, 8.3, 3.9), netGuard = G.vmOppPos(a.team).some((q) => Math.abs(q.x) < 2.5);
-    const fixB = !!(G.VM.poss[a.team] && G.VM.poss[a.team].fix), Lo = L.out * (fixB ? 1.6 : 1), Lt = L.tip * BR.tipK + (fixB ? 0.08 : 0), Ln = L.net * (fixB ? 1.6 : 1);   // 修正球：打不重、出界掛網多、常常吊
+    const BR = aiBrain(a), sf = aiSoft(a), gap = vmPickGap(a, sd, Math.max(BR.spkMinX, 5 * sf), 8.3 - 0.6 * sf, 3.9 - 0.6 * sf), netGuard = G.vmOppPos(a.team).some((q) => Math.abs(q.x) < 2.5);
+    const fixB = !!(G.VM.poss[a.team] && G.VM.poss[a.team].fix), Lo = L.out * (fixB ? 1.6 : 1), Lt = (L.tip * BR.tipK + (fixB ? 0.08 : 0)) * (1 - 0.7 * sf), Ln = L.net * (fixB ? 1.6 : 1);   // 修正球：打不重、出界掛網多、常常吊
     let laneOk = false, rolled = false, lob = false, overTip = false, tx = gap.tx, tz = gap.tz, spd = (L.spike[0] + G.gameRandom() * (L.spike[1] - L.spike[0])) * (0.6 + 0.4 * aiEff(a)) * (fixB ? 0.85 : 1), tip = false;
     const mix = G.gameRandom();
     const sup = L.pro && !fixB && G.VM.six && G.ROLE_SUPER[G.VM.role[a.id]] && G.gameRandom() < 0.12 ?   /* 12-16 偶爾才打出 135 以上（以前 25%） */ G.ROLE_SUPER[G.VM.role[a.id]] : null;   // 企聯技能：大砲／舉對打到紫色區
@@ -1065,7 +1079,7 @@ export function createAi(G) {
         else if (rc < (0.1 + 0.7 * aim) * BR.tool) tz = capZ(tx, G.clamp(a.z + (bl.z - side * 1.0 - a.z) / f, -4.2, 4.2));   // 繞手：打攔網沒封到的裡面那邊
       }
     }
-    if (a.slow) spd = AI_SLOW_SPK;
+    if (sf > 0) spd = Math.min(spd, SOFT.cap + (SOFT.v[0] + (SOFT.v[1] - SOFT.v[0]) * G.gameRandom() - SOFT.cap) * sf);   // 軟的對手：不管上面挑了重扣、輕打還是打手，都不超過這個速度
     spd = Math.min(spd, 139 / 3.6);   // 12-16 電腦扣球最快 139 km/h（跟真人一樣）
     /* 12-23 玩家「舉四號道標誌桿附近 ai直接炸標誌桿」：以前只看球過不過得了網，沒看過網那一刻會不會撞到標誌桿（離中線 4.5 m）。
        模擬舉到離中線 4.7 m：高手 22%、2 對 2 高手 41% 打到標誌桿 → 目標點往場內收，過網那一刻離中線不超過 4.22 m（球在標誌桿外也一樣，斜斜打進來） */
@@ -1113,7 +1127,8 @@ export function createAi(G) {
     }
     return null;
   }
-  function vmAiFree(a, sd) { const g = vmPickGap(a, sd, 5.5, 8.2, 3.6); vmAiTouch(a, Math.abs(g.tx) * -sd, g.tz, G.BALL_R, 1.45, 0.8, 'bump', 3); }
+  function vmAiFree(a, sd) { if (aiSoft(a) > 0) { vmAiTouch(a, -sd * (4.4 + G.gameRandom() * 2.4), (G.gameRandom() - 0.5) * 5, G.BALL_R, 1.65, 0.5, 'bump', 3, true, false, true); return; }   // 軟的對手：高高送到場中間（over：一定過網）
+    const g = vmPickGap(a, sd, 5.5, 8.2, 3.6); vmAiTouch(a, Math.abs(g.tx) * -sd, g.tz, G.BALL_R, 1.45, 0.8, 'bump', 3); }
   // 2026-12-15 使用者：「6vs6 的時候讓前排電腦一開始就會去靠網準備攔網（我方發球時）」
   //   以前發球時站離網 2.2 m、發完還在 2 m，對面要打了才上網；改成我方發球的這一球，從站位到對面打過來為止前排電腦都貼著網（0.9 m）。
   //   自己隊碰過球以後（接起來、攔到）照原本的站位，退出來準備進攻、顧吊球

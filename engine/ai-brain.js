@@ -63,6 +63,7 @@ export function applyRookie(L, r) {
   if (!(r > 0)) return L; r = Math.min(1, r);
   return {
     ...L,
+    soft: 1 - (1 - r) ** 6,   // 12-28 使用者「積分賽爛的電腦扣球速要超慢，可能還會送機會球」：扣球多慢、多常送機會球（0～1，ai.js aiSoft）；r 0.3（500 分）＝0.88、0.15（750 分）＝0.62，慢慢降到 0，中間沒有突然變強的地方
     speed: L.speed * (1 - 0.4 * r),
     react: L.react + 0.4 * r,
     passErr: L.passErr * (1 + 0.5 * r),
