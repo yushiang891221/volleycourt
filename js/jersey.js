@@ -37,6 +37,9 @@ export const STYLES = [
   { name: '櫻花', cat: '圖案' },
   { name: '虎紋', cat: '圖案' },
   { name: '星空', cat: '圖案' },
+  { name: '火焰', cat: '圖案' },
+  { name: '海浪', cat: '圖案' },
+  { name: '扶桑花', cat: '圖案' },
 ];
 // 袖型（球衣自己帶，穿上時角色換成這種袖子）；CUT_TOP＝對應到角色外觀 OPTIONS.top 的位置（無袖 0、短袖 1、長袖 2、短版 3）
 export const CUTS = ['短袖', '長袖', '短版', '無袖'];
@@ -187,6 +190,39 @@ const PATTERNS = [
   (x, w, h, c) => eachPanel(x, w, h, (cx) => { x.fillStyle = c.accent; for (const sd of [-1, 1]) for (let i = 0; i < 8; i++) { const y = h * (-0.02 + i * 0.125 + (sd > 0 ? 0.06 : 0)), L = w * (0.15 + 0.07 * ((i * 7 + (sd > 0 ? 3 : 0)) % 4) / 3), b = h * 0.05, ex = cx + sd * w * 0.255; x.beginPath(); x.moveTo(ex, y); x.quadraticCurveTo(ex - sd * L * 0.5, y + b * 1.5, ex - sd * L, y + b * 0.7); x.quadraticCurveTo(ex - sd * L * 0.45, y + b * 2.6, ex, y + b * 1.35); x.closePath(); x.fill(); } }),
   // 星空：下面一片亮的，散著小星星和幾顆四角星
   (x, w, h, c, r) => { const g = x.createLinearGradient(0, h, 0, h * 0.15); g.addColorStop(0, alpha(c.accent, 0.95)); g.addColorStop(1, alpha(c.accent, 0)); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = c.trim; for (let i = 0; i < 170; i++) { x.globalAlpha = 0.5 + r() * 0.5; x.beginPath(); x.arc(r() * w, r() * h, w * (0.0012 + r() ** 3 * 0.004), 0, 7); x.fill(); } x.globalAlpha = 1; for (let i = 0; i < 16; i++) { const px = r() * w, py = r() * h, s = w * (0.009 + r() * 0.014); x.beginPath(); for (let k = 0; k < 8; k++) { const q = k % 2 ? s * 0.2 : s, a = k * Math.PI / 4; x.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); } x.closePath(); x.fill(); } },
+  // 火焰：從下擺往上燒，三層火舌（花紋色、中間色、配色），尖端左右勾；左右接得起來
+  (x, w, h, c, r) => {
+    const N = 9, s = w / N, hx = (q) => [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)), a = hx(c.accent), b = hx(c.trim), mid = `rgb(${a.map((v, i) => Math.round((v + b[i]) / 2)).join()})`, T = Array.from({ length: N * 2 }, () => [r(), r()]);
+    const tongue = (cx, s, H, d) => { const y = h * 1.02; x.beginPath(); x.moveTo(cx - s * 0.62, y); x.bezierCurveTo(cx - s * 0.95, y - H * 0.38, cx + d * s * 0.5 - s * 0.12, y - H * 0.5, cx - d * s * 0.22, y - H); x.bezierCurveTo(cx + d * s * 0.62 + s * 0.12, y - H * 0.72, cx + s * 0.3 + d * s * 0.3, y - H * 0.5, cx + s * 0.42, y - H * 0.42); x.bezierCurveTo(cx + s * 0.8, y - H * 0.3, cx + s * 0.75, y - H * 0.12, cx + s * 0.62, y); x.closePath(); x.fill(); };
+    [[c.accent, 1, 1], [mid, 0.7, 0.8], [c.trim, 0.42, 0.62]].forEach(([col, k, wd], l) => { x.fillStyle = col; x.fillRect(0, h * (1 - 0.14 * k), w, h); for (let i = -2; i <= N * 2 + 1; i++) { const q = (i + N * 2) % (N * 2), [u, v] = T[q], big = q % 2 === 0; tongue((i + 0.5) * s / 2 + (l % 2 ? s * 0.06 : 0), s * wd * (big ? 0.92 : 0.6), h * (big ? 0.5 + 0.28 * u : 0.3 + 0.16 * u) * k, v > 0.5 ? 1 : -1); } });
+    for (let i = 0; i < 14; i++) { const px = r() * w, py = h * (0.08 + r() * 0.26), z = w * (0.006 + r() * 0.008); x.fillStyle = i % 3 ? c.accent : mid; x.beginPath(); x.moveTo(px + z * 0.6, py - z * 2.6); x.bezierCurveTo(px + z * 1.5, py - z * 0.6, px + z * 1.1, py + z, px, py + z); x.bezierCurveTo(px - z * 1.4, py + z, px - z * 0.9, py - z, px + z * 0.6, py - z * 2.6); x.fill(); }
+  },
+  // 海浪：三排往前捲的大浪，白色浪頭
+  (x, w, h, c) => {
+    const N = 4, s = w / N;
+    [[0.5, 0.25, 0.5, c.accent], [0.7, 0.24, 0, c.body], [0.9, 0.24, 0.5, c.accent]].forEach(([y, a, off, col]) => {
+      for (let i = -1; i <= N; i++) {
+        const X = (u) => (i + off + u) * s, Y = (v) => (y - v * a) * h;
+        const wave = () => { x.beginPath(); x.moveTo(X(-0.25), Y(-0.12)); x.bezierCurveTo(X(0.12), Y(-0.1), X(0.22), Y(1), X(0.68), Y(1)); x.bezierCurveTo(X(0.98), Y(1), X(1.06), Y(0.62), X(0.92), Y(0.44)); x.bezierCurveTo(X(0.92), Y(0.66), X(0.7), Y(0.72), X(0.64), Y(0.5)); x.bezierCurveTo(X(0.58), Y(0.2), X(0.8), Y(-0.08), X(1.12), Y(-0.12)); };
+        wave(); x.lineTo(X(1.12), h * 1.02); x.lineTo(X(-0.25), h * 1.02); x.closePath(); x.fillStyle = col; x.fill();
+        x.strokeStyle = c.trim; x.lineCap = x.lineJoin = 'round'; x.lineWidth = w * 0.011; wave(); x.stroke();
+        x.lineWidth = w * 0.0045; for (const q of [0.16, 0.3]) { x.beginPath(); x.moveTo(X(-0.02 + q), Y(-0.2)); x.bezierCurveTo(X(0.2 + q * 0.9), Y(0), X(0.24 + q * 0.6), Y(0.82 - q * 0.6), X(0.62), Y(0.86 - q * 0.55)); x.stroke(); }
+        x.fillStyle = c.trim; for (const [u, v, k] of [[1.02, 0.36, 0.011], [1.07, 0.6, 0.007], [0.98, 0.18, 0.006], [0.86, 1.1, 0.007]]) { x.beginPath(); x.arc(X(u), Y(v), w * k, 0, 7); x.fill(); }
+      }
+    });
+  },
+  // 扶桑花：幾朵很大的花配葉子，號碼那塊留空一點
+  (x, w, h, c) => {
+    const leaf = (px, py, s, a) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(s * 0.55, -s * 0.4, s * 0.45, -s * 1.2, 0, -s * 1.8); x.bezierCurveTo(-s * 0.45, -s * 1.2, -s * 0.55, -s * 0.4, 0, 0); x.fill(); x.strokeStyle = c.body; x.lineWidth = s * 0.06; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -s * 1.5); x.stroke(); x.restore(); };
+    const flower = (px, py, s, a, col, mid) => {
+      for (const q of [0.4, 2.3, 4.2]) leaf(px, py, s, a + q);
+      x.save(); x.translate(px, py); x.rotate(a);
+      for (let k = 0; k < 5; k++) { x.rotate(Math.PI * 0.4); x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(-s * 0.35, -s * 0.25, -s * 0.75, -s * 0.62, -s * 0.5, -s * 0.92); x.quadraticCurveTo(-s * 0.34, -s * 0.9, -s * 0.26, -s * 1.06); x.quadraticCurveTo(-s * 0.08, -s * 0.98, s * 0.06, -s * 1.1); x.quadraticCurveTo(s * 0.2, -s * 0.96, s * 0.38, -s * 0.98); x.bezierCurveTo(s * 0.66, -s * 0.7, s * 0.4, -s * 0.25, 0, 0); x.fillStyle = col; x.fill(); x.strokeStyle = c.body; x.lineWidth = s * 0.05; x.stroke(); x.fillStyle = mid; x.beginPath(); x.moveTo(0, 0); x.lineTo(-s * 0.09, -s * 0.5); x.lineTo(0, -s * 0.4); x.lineTo(s * 0.09, -s * 0.5); x.closePath(); x.fill(); }
+      x.rotate(0.5); x.strokeStyle = '#FBD46D'; x.lineCap = 'round'; x.lineWidth = s * 0.1; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(s * 0.1, -s * 0.4, s * 0.34, -s * 0.66); x.stroke(); x.fillStyle = '#FBD46D'; for (const [u, v] of [[0.34, -0.7], [0.44, -0.62], [0.26, -0.6], [0.38, -0.54], [0.24, -0.46]]) { x.beginPath(); x.arc(u * s, v * s, s * 0.065, 0, 7); x.fill(); }
+      x.restore();
+    };
+    for (const p of [0, 0.5, 1]) for (const [u, t, s, a, k] of [[-0.15, 0.14, 0.07, 0.3, 0], [0.16, 0.2, 0.052, 0.6, 1], [0.19, 0.5, 0.06, 1.4, 0], [-0.17, 0.5, 0.06, 2.2, 1], [0.02, 0.98, 0.05, 1.1, 1], [0.13, 0.8, 0.09, 0.8, 0], [-0.11, 0.84, 0.08, 1.9, 0], [-0.01, 0.7, 0.036, 2.6, 1]]) flower((p + u) * w, t * h, s * w, a, k ? c.trim : c.accent, k ? c.accent : c.trim);
+  },
 ];
 // 點陣：size(u, t) 回傳 0～1，u 是離那一片中心的距離（-0.5～0.5，往右正），t 是高度比例
 function halftone(x, w, h, c, size) {

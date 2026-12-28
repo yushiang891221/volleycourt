@@ -1299,7 +1299,7 @@ function bandMat(n) {
     for (let i = 0; i <= 12; i++) { const x = i * w / 12; g.beginPath(); for (const [dx, y] of [[20, 3], [-26, h * 0.56], [-2, h * 0.56], [-20, h - 3], [28, h * 0.42], [3, h * 0.42]]) g.lineTo(x + dx, y); g.closePath(); g.fill(); }   // 第 0 道和第 12 道各半邊，接起來正好在額頭正中間
   }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
 }
-const LENS_C = { 4: ['#8FF3FF', '#2C8BF0', '#3B2BB8'], 5: ['#FFD3E6', '#FF6FA8', '#B13BC4'], 6: ['#4DFF9A', '#2FD0B8', '#C43CFF'], 7: ['#FFD04A', '#FF4A2E', '#A3123A'] };   // 藍、粉、極光、紅
+const LENS_C = { 4: ['#8FF3FF', '#2C8BF0', '#3B2BB8'], 5: ['#FFD3E6', '#FF6FA8', '#B13BC4'], 6: ['#4DFF9A', '#2FD0B8', '#C43CFF'], 7: ['#FFD04A', '#FF4A2E', '#A3123A'], 11: ['#FFE27A', '#FF8A1E', '#D4145A'] };   // 藍、粉、極光、紅
 const mirrorLens = (n) => shopMat('lens' + n, 128, 128, (g, w, h) => {   // 鏡面：三個顏色斜著漸層，斜斜一道反光
   const l = g.createLinearGradient(0, 0, w, h); LENS_C[n].forEach((c, i) => l.addColorStop([0, 0.45, 1][i], c)); g.fillStyle = l; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); for (const [x, y] of [[30, 0], [52, 0], [12, 128], [-10, 128]]) g.lineTo(x, y); g.closePath(); g.fill();
@@ -1338,8 +1338,39 @@ function addBand(gf, groups, Df, n) {
 // ---------- 頭飾（12-25 商店：1 蝴蝶結、2 星星髮夾、3 小皇冠） ----------
 // 每款合成一個形狀、顏色寫在頂點上：一個人只多畫一次（加描邊兩次），全部人共用。座標：z 往外（皇冠是 y 往上）
 const DECO_G = new Map(), DECO_AT = new Map(); let DECO_M = null;
-function decoGeo(n) {
-  if (DECO_G.has(n)) return DECO_G.get(n);
+// 第 3 批頭飾的形狀。loft：一圈一圈橢圓沿著路線疊起來（t 0→1），P＝中心、A 和 B＝橢圓兩個半徑；朝 -Z 是正面
+function loft(P, A, B, N = 14, K = 14) {
+  const p = [], ix = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, c = P(t), a = A(t), b = B(t); for (let k = 0; k < K; k++) { const q = k / K * Math.PI * 2, x = Math.cos(q), y = Math.sin(q); p.push(c[0] + a[0] * x + b[0] * y, c[1] + a[1] * x + b[1] * y, c[2] + a[2] * x + b[2] * y); if (i < N) { const u = i * K + k, v = i * K + (k + 1) % K; ix.push(u, v, u + K, v, v + K, u + K); } } }
+  for (const [i, f] of [[0, 1], [N, 0]]) { const o = p.length / 3, c = P(i / N); p.push(...c); for (let k = 0; k < K; k++) { const u = i * K + k, v = i * K + (k + 1) % K; ix.push(...(f ? [o, v, u] : [o, u, v])); } }
+  const V3 = (i) => new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); let vol = 0; for (let i = 0; i < ix.length; i += 3) vol += V3(ix[i]).dot(V3(ix[i + 1]).cross(V3(ix[i + 2]))); if (vol < 0) for (let i = 0; i < ix.length; i += 3) { const q = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = q; }   // 裡外翻了就轉回來
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
+}
+function decoMore(n, side, put, M) {
+  const sx = side === 1 ? -1 : 1, egg = (r, a = 16, b = 12) => new THREE.SphereGeometry(r, a, b), T = (x, y, z, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(...s));
+  if (n === 4) {   // 惡魔角：往外彎再往上勾，尖端深色
+    const at = (t) => [sx * 0.03 * Math.sin(t * 2.5), -0.012 + 0.092 * t, -0.012 * t], r = (t) => 0.0185 * (1 - t) ** 0.75 + 0.0006, cut = 0.68;
+    const seg = (a, b) => loft((t) => at(a + (b - a) * t), (t) => { const q = a + (b - a) * t, dx = sx * 0.075 * Math.cos(q * 2.5), l = Math.hypot(dx, 0.092); return [0.092 / l * r(q), -dx / l * r(q), 0]; }, (t) => [0, 0, r(a + (b - a) * t)]);
+    put(seg(0, cut), '#C8102E'); put(seg(cut, 1), '#2A0A12');
+  } else if (n === 5) {   // 天使光環：飄在頭上，往後斜一點
+    put(new THREE.TorusGeometry(0.078, 0.01, 10, 44), '#FFC61A', T(0, 0, 0, Math.PI / 2 - 0.16, 0, 0));
+  } else if (n === 6) {   // 兔耳：一邊站著、一邊往前折下來
+    const fold = side === 2, L = 0.165, at = (t) => { if (!fold || t < 0.5) return [sx * 0.012 * t, L * t - 0.012, 0]; const q = (t - 0.5) * 2, R = 0.022, a = Math.min(1, q / 0.55) * 2.6, e = Math.max(0, q - 0.55) * 0.1; return [sx * 0.012 * t, L * 0.5 - 0.012 + R * Math.sin(a) + e * Math.cos(2.6), -R * (1 - Math.cos(a)) - e * Math.sin(2.6)]; };
+    const w = (t) => 0.0265 * Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * t)) ** 0.62 + 0.0004, nor = (t) => { const a = at(Math.max(0, t - 0.01)), b = at(Math.min(1, t + 0.01)), y = b[1] - a[1], z = b[2] - a[2], l = Math.hypot(y, z) || 1; return [0, z / l, -y / l]; };   // nor＝耳朵正面朝哪
+    put(loft(at, (t) => [w(t), 0, 0], (t) => nor(t).map((q) => q * (0.0075 * w(t) / 0.0265 + 0.0004)), 26, 16), '#F8F4F1');
+    put(loft((t) => { const q = 0.1 + 0.78 * t, a = at(q), m = nor(q); return a.map((v, i) => v + m[i] * 0.0058); }, (t) => [w(0.1 + 0.78 * t) * 0.6 * Math.sin(Math.PI * (0.06 + 0.88 * t)) ** 0.5, 0, 0], (t) => nor(0.1 + 0.78 * t).map((q) => q * 0.0032), 22, 14), '#F58FB0');
+  } else if (n === 7) {   // 扶桑花
+    const k = 0.06; for (const a of [0.9, 2.7]) { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(k * 0.42, k * 0.4, k * 0.36, k * 1.1, 0, k * 1.45); s.bezierCurveTo(-k * 0.36, k * 1.1, -k * 0.42, k * 0.4, 0, 0); put(new THREE.ExtrudeGeometry(s, { depth: 0.002, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1, curveSegments: 8 }), '#1F8A4C', T(0, 0, -0.004, 0.1, 0, a)); }
+    for (let i = 0; i < 5; i++) { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(-k * 0.32, k * 0.22, -k * 0.74, k * 0.6, -k * 0.48, k * 0.9); s.quadraticCurveTo(-k * 0.33, k * 0.87, -k * 0.25, k * 1.02); s.quadraticCurveTo(-k * 0.08, k * 0.94, k * 0.06, k * 1.05); s.quadraticCurveTo(k * 0.2, k * 0.93, k * 0.4, k * 0.95); s.bezierCurveTo(k * 0.7, k * 0.6, k * 0.32, k * 0.22, 0, 0); const m = T(0, 0, 0.002, 0, 0, i * Math.PI * 0.4).multiply(T(0, 0, 0, 0.34, 0.14, 0)); put(new THREE.ExtrudeGeometry(s, { depth: 0.0022, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 2, curveSegments: 8 }), '#F0205C', m); }
+    put(egg(k * 0.2), '#8E0A30', T(0, 0, 0.004, 0, 0, 0, [1, 1, 0.6])); put(loft((t) => [0.012 * t * t, 0.012 * t * t, 0.036 * t], () => [0.0022, 0, 0], () => [0, 0.0022, 0], 6, 8), '#FFD23E'); for (const [x, y, z] of [[0.012, 0.012, 0.037], [0.007, 0.012, 0.031], [0.012, 0.006, 0.031], [0.005, 0.0, 0.026], [0.0, 0.006, 0.026]]) put(egg(0.0034, 8, 6), '#FFD23E', T(x, y, z));
+  } else if (n === 8) {   // 黃色小鴨：坐在頭頂
+    const Y = '#FFC400', put0 = put, K9 = new THREE.Matrix4().makeScale(1.4, 1.4, 1.4); put = (g, c, m) => put0(g, c, m ? K9.clone().multiply(m) : K9); put(egg(0.034), Y, T(0, 0.024, 0.004, 0, 0, 0, [0.95, 0.76, 1.2])); put(egg(0.0235), Y, T(0, 0.058, -0.017)); put(loft((t) => [0, 0.03 + 0.022 * t, 0.036 + 0.02 * t], (t) => [0.015 * (1 - t) + 0.001, 0, 0], (t) => [0, 0.009 * (1 - t) + 0.001, 0], 8, 12), Y);
+    for (const s of [-1, 1]) { put(egg(0.017), Y, T(s * 0.029, 0.028, 0.009, 0.25, 0, 0, [0.36, 0.7, 1.15])); put(egg(0.0036, 10, 8), '#17181D', T(s * 0.0105, 0.064, -0.0375)); }
+    put(egg(0.0105), '#F2690D', T(0, 0.054, -0.041, -0.12, 0, 0, [1.05, 0.36, 1.15]));
+  }
+}
+function decoGeo(n, side = 0) {
+  const dk = n + '.' + side; if (DECO_G.has(dk)) return DECO_G.get(dk);
   const P = [], C = [], I = [], col = new THREE.Color(), v = new THREE.Vector3();
   const put = (g, c, m) => {   // 同一點併起來：法線才順、描邊不會裂開
     const p = g.attributes.position, ix = g.index, at = new Map(), id = []; col.set(c);
@@ -1360,13 +1391,14 @@ function decoGeo(n) {
     for (const [x, y, r, c, a] of [[0, 0, 0.026, '#EE9A00', 0.15], [0.034, -0.026, 0.016, '#FFFFFF', -0.2], [-0.03, 0.026, 0.013, '#1A8FE0', 0.3]]) {
       const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const b = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.5 : r; if (i) s.lineTo(Math.cos(b) * q, Math.sin(b) * q); else s.moveTo(q * Math.cos(b), q * Math.sin(b)); } s.closePath(); put(flat(s, 0.004, 0.003), c, M(x, y, 0.004, 0, a));
     }
-  } else {
+  } else if (n > 3) decoMore(n, side, put, M);
+  else {
     const R = 0.046, N = 6, H = 0.024, T = 0.03, seg = N * 8, p = [], ix = [];
     for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, y = H + T * Math.abs(((i / 8) % 1) - 0.5) * 2; for (const [r, yy] of [[R, 0], [R * 1.12, y], [R * 1.05, y], [R * 0.93, 0]]) p.push(Math.cos(a) * r, yy, Math.sin(a) * r); if (i < seg) for (let k = 0; k < 4; k++) { const b = i * 4, q = (k + 1) % 4; ix.push(b + k, b + q, b + 4 + k, b + q, b + 4 + q, b + 4 + k); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); put(g, '#DB8600');
     for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, e = a + Math.PI / N; put(ball(0.0062), '#FFF1B8', M(Math.cos(a) * R * 1.09, H + T + 0.004, Math.sin(a) * R * 1.09)); put(ball(0.0058), i % 2 ? '#1A8FE0' : '#B0102C', M(Math.cos(e) * R * 1.05, 0.013, Math.sin(e) * R * 1.05)); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); DECO_G.set(n, g); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); DECO_G.set(dk, g); return g;
 }
 // 放哪裡：看頭飾那塊範圍底下的頭髮有多高，貼在上面；範圍裡有東西凸出來（側馬尾、貓耳）就換另一邊或往下一點。每種髮型量一次就記住。頭朝 -Z，所以左右前後跟畫面相反
 const BOW_D = [[-0.72, 0.5, -0.42], [0.72, 0.5, -0.42], [-0.76, 0.4, -0.46], [0.76, 0.4, -0.46]], ring = (r, n) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
@@ -1374,10 +1406,19 @@ const DECO_POS = {
   1: { d: BOW_D, in: ring(0.022, 4), at: [[-0.05, 0], [0.05, 0], [-0.045, 0.028], [0.045, 0.028], [-0.045, -0.02], [0.045, -0.02], [-0.025, 0.02], [0.025, 0.02], [-0.03, -0.055], [0.03, -0.055], [0, 0.02], [0, -0.03]], out: 0.001, spin: -0.12 },
   2: { d: [[-0.62, 0.42, -0.62], [0.62, 0.42, -0.62]], in: ring(0.02, 4), at: [[0.034, -0.026], [0.045, -0.026], [0.034, -0.038], [-0.03, 0.026], [-0.04, 0.026], [-0.03, 0.036], [0, 0.022]], out: 0.004, spin: -0.1 },
   3: { d: [[-0.22, 1, -0.1]], in: ring(0.04, 4), at: ring(0.05, 12), out: -0.004, up: 1 },
+  // 第 3 批（12-28）：4 惡魔角、5 天使光環、6 兔耳、7 扶桑花、8 黃色小鴨；pair＝左右各放一個
+  4: { pair: 1, d: [[-0.5, 0.82, -0.34]], in: ring(0.012, 4), at: [], out: -0.004, up: 1 },
+  5: { d: [[0, 1, 0]], in: ring(0.03, 4), at: ring(0.055, 12), out: 0.045, top: 0.012, up: 1 },
+  6: { pair: 1, d: [[-0.36, 0.95, -0.12]], in: ring(0.014, 4), at: [], out: -0.006, up: 1 },
+  7: { d: [[-0.8, 0.3, -0.5], [0.8, 0.3, -0.5]], in: ring(0.024, 4), at: ring(0.045, 10), out: 0.002, spin: 0.2 },
+  8: { d: [[0, 1, -0.05]], in: ring(0.025, 4), at: ring(0.045, 8), out: -0.006, up: 1 },
 };
 function addDeco(gf, groups, Df, n) {
   const S = DECO_POS[n]; if (!S) return;
-  const use = (o) => o.isMesh && !o.userData.of && !o.userData.tail && (o.userData.hair || o.userData.kind === 'skin'), key = n + '|' + groups.map((g) => g.children.filter(use).map((o) => o.geometry.uuid).join()).join() + gf.matrix.elements.join();
+  if (S.pair) { addDeco1(gf, groups, Df, n, { ...S }, 1); addDeco1(gf, groups, Df, n, { ...S, d: S.d.map(([x, y, z]) => [-x, y, z]) }, 2); } else addDeco1(gf, groups, Df, n, S, 0);
+}
+function addDeco1(gf, groups, Df, n, S, side) {
+  const use = (o) => o.isMesh && !o.userData.of && !o.userData.tail && (o.userData.hair || o.userData.kind === 'skin'), key = n + '.' + side + '|' + groups.map((g) => g.children.filter(use).map((o) => o.geometry.uuid).join()).join() + gf.matrix.elements.join();
   let at = DECO_AT.get(key);
   if (!at) {
     const iris = Df.face.find((f) => f.kind === 'iris'), sb = Df.skinBox, c = V(0, sb.min.y + (sb.max.y - sb.min.y) * 0.5, 0); if (iris) { const p = iris.geo.attributes.position; let y = 0, z = 0; for (let k = 0; k < p.count; k++) { y += p.getY(k); z += p.getZ(k); } c.set(0, y / p.count + 0.035, z / p.count + 0.085); }
@@ -1398,11 +1439,12 @@ function addDeco(gf, groups, Df, n) {
       if (!best || bump < best.bump - 0.004) best = { bump, d, u, w, h: h0 + Math.min(bump, 0.022), flip: dir[0] > 0 };
       if (bump < 0.012) break;
     }
+    if (S.top) { const { d, u, w } = best; let t = 0; for (const [P] of M) for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], a = x * u.x + y * u.y + z * u.z, b = x * w.x + y * w.y + z * w.z; if (a * a + b * b < 0.0049) t = Math.max(t, x * d.x + y * d.y + z * d.z); } best.h = Math.max(best.h, Math.min(t, best.h + 0.05) + S.top - S.out); }   // 光環：底下最高的那撮頭髮再往上（刺蝟頭的尖刺很細，只看幾個點會漏掉）
     const { d, u, w, h, flip } = best, m = new THREE.Matrix4();
     if (S.up) m.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); else m.makeBasis(u, w, d).multiply(new THREE.Matrix4().makeRotationZ(flip ? -S.spin : S.spin));
     DECO_AT.set(key, at = m.setPosition(c.addScaledVector(d, h + S.out)));
   }
-  const m = new THREE.Mesh(decoGeo(n), DECO_M ||= toon({ color: 0xffffff, vertexColors: true })); at.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.deco = n; gf.add(m); makeOutline(m, 0.0013);
+  const m = new THREE.Mesh(decoGeo(n, side), DECO_M ||= toon({ color: 0xffffff, vertexColors: true })); at.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.deco = n; gf.add(m); makeOutline(m, 0.0013);
 }
 const ACC_M = new Map(), accM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!ACC_M.has(k)) ACC_M.set(k, toon({ color: c, ...o })); return ACC_M.get(k); };
 function hangOn(bone, obj, wp, wq) { bone.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(wp, wq || new THREE.Quaternion(), V(1, 1, 1)); m.premultiply(bone.matrixWorld.clone().invert()); m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
@@ -1445,6 +1487,30 @@ function bodyAcc(R, eq) {
   if (eq.wrist) for (const s of ['l', 'r']) { const W = A.wrist[s], m = new THREE.Mesh(W.geo, accM(eq.wrist === 2 ? 0x22252B : 0xF4F4F0, { side: THREE.DoubleSide })); W.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; R.B['lowerarm_' + s].add(m); }
 }
 const TAG_GEO = new THREE.CylinderGeometry(0.012, 0.012, 0.0035, 20);
+// 第 3 批眼鏡（12-28）：8 愛心、9 星星、10 像素、11 夕陽風鏡（一整片）
+function glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }) {
+  const L = new Map(), add = (geo, mat, x, y, zz, ro = 0, ry = 0) => { const m = geo.index ? geo.toNonIndexed() : geo.clone(); if (ry) m.rotateY(ry); m.translate(x, y, zz); if (!L.has(mat)) L.set(mat, { ro, list: [] }); L.get(mat).list.push(m); };   // 同一種材質最後合成一塊畫
+  const arm = (s, ox, oz, y, mat) => { const ax = s * ax0; add(new THREE.BoxGeometry(th * 1.4, th * 1.6, Math.hypot(ax - ox, az - oz)), mat, (ox + ax) / 2, y, (oz + az) / 2, 0, Math.atan2(ax - ox, az - oz)); };
+  const tint = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+  if (kind < 10) {
+    const k = r * (kind === 8 ? 1.3 : 1.55), shape = (q, S = new THREE.Shape()) => {
+      if (kind === 8) { S.moveTo(0, -0.92 * q); S.bezierCurveTo(-0.55 * q, -0.45 * q, -1.02 * q, -0.1 * q, -0.98 * q, 0.34 * q); S.bezierCurveTo(-0.94 * q, 0.82 * q, -0.24 * q, 0.9 * q, 0, 0.42 * q); S.bezierCurveTo(0.24 * q, 0.9 * q, 0.94 * q, 0.82 * q, 0.98 * q, 0.34 * q); S.bezierCurveTo(1.02 * q, -0.1 * q, 0.55 * q, -0.45 * q, 0, -0.92 * q); }
+      else for (let i = 0; i <= 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, R = i % 2 ? q * 0.6 : q; if (i) S.lineTo(Math.cos(a) * R, Math.sin(a) * R); else S.moveTo(Math.cos(a) * R, Math.sin(a) * R); }
+      return S; };
+    const F = shape(k); F.holes.push(shape(k * (kind === 8 ? 0.78 : 0.74), new THREE.Path())); const fm = accM(kind === 8 ? 0xE0153F : 0xFFBE0A), fg = new THREE.ExtrudeGeometry(F, { depth: th * 1.2, bevelEnabled: true, bevelThickness: th * 0.35, bevelSize: th * 0.35, bevelSegments: 2, curveSegments: 14 }), lg = new THREE.ShapeGeometry(shape(k * 0.82), 14), lm = kind === 8 ? tint(0xFF4F7E, 0.78) : tint(0x2B1D3A, 0.86);
+    for (const c of [Le, Re]) { const s = Math.sign(c.x), x = c.x + s * r * 0.06; add(fg, fm, x, c.y, z - th); add(lg, lm, x, c.y, z, 20); arm(s, x + s * k * 0.93, z, c.y + k * 0.3, fm); }
+    add(new THREE.BoxGeometry(eyeD - k * (kind === 8 ? 1.55 : 1.3), th * 1.5, th * 1.5), fm, (Le.x + Re.x) / 2, ey + k * 0.3, z);
+  } else if (kind === 10) {   // 像素：一格一格的黑墨鏡，每片兩格反光
+    const p = eyeD * 0.135, bk = accM(0x15161B), wt = new THREE.MeshBasicMaterial({ color: 0xFFFFFF }), y0 = ey + p * 1.6, box = (x0, x1, row, m, d = 0.7, dz = 0) => add(new THREE.BoxGeometry((x1 - x0) * p, p, p * d), m, (x0 + x1) / 2 * p, y0 - row * p, z - p * 0.2 - dz);
+    box(-7.4, 7.4, 0, bk); for (const s of [-1, 1]) { const f = (a, b) => [Math.min(s * a, s * b), Math.max(s * a, s * b)]; box(...f(1, 7), 1, bk); box(...f(1, 7), 2, bk); box(...f(2, 6), 3, bk); const o = s < 0 ? -7 : 1; for (const [x, row] of [[1, 2], [2, 1], [3, 2], [4, 1]]) box(o + x, o + x + 1, row, wt, 0.1, p * 0.36); arm(s, s * p * 7.2, z, y0, bk); }
+  } else {   // 夕陽風鏡：一整片弧面鏡，白色上框、鼻樑缺口
+    const R = hw * 1.22, H = eyeD * 0.74, half = Math.min(1.15, Math.asin(Math.min(0.96, hw * 1.03 / R))), N = 40, P = [], U = [], I = [], cz = z - eyeD * 0.06 + R;
+    for (let i = 0; i <= N; i++) { const q = i / N * 2 - 1, a = q * half, x = Math.sin(a) * R, zz = cz - Math.cos(a) * R, top = ey + H * (0.5 - 0.1 * q * q), nose = Math.exp(-((q / 0.17) ** 2)), bot = ey - H * (0.5 - 0.26 * Math.abs(q) ** 3 - 0.36 * nose); P.push(x, top, zz, x, bot, zz); U.push(1 - i / N, 1, 1 - i / N, 0); if (i < N) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); lg.setIndex(I); lg.computeVertexNormals(); add(lg, mirrorLens(11), 0, 0, 0, 20);
+    const pt = []; for (let i = 0; i <= N; i += 2) pt.push(V(P[i * 6], P[i * 6 + 1], P[i * 6 + 2])); const fm = accM(0xF6F6F2); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pt), 40, th * 0.95, 8), fm, 0, 0, 0); for (const s of [-1, 1]) arm(s, s * Math.sin(half) * R, cz - Math.cos(half) * R, ey + H * 0.38, fm);
+  }
+  for (const [mat, { ro, list }] of L) { const n = list.reduce((a, q) => a + q.attributes.position.count, 0), geo = new THREE.BufferGeometry(); for (const [name, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = new Float32Array(n * w); let o = 0; for (const q of list) { A.set(q.attributes[name].array, o); o += q.attributes[name].array.length; } geo.setAttribute(name, new THREE.BufferAttribute(A, w)); } const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; g.add(m); }
+}
 // 眼鏡、帽子都照臉那顆頭的大小（VRoid 自己的座標：朝 -Z）
 function headAcc(L, Df, gf) {
   const eq = L.eq || {}, v = new THREE.Vector3();
@@ -1456,18 +1522,18 @@ function headAcc(L, Df, gf) {
   if (eq.glasses) {
     let hw = 0; { const a = skin.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - ey) < 0.015 && v.z < Le.z + 0.12) hw = Math.max(hw, Math.abs(v.x)); } if (!hw) hw = Math.abs(Le.x) * 1.7; }
     const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.07 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
-    const frameM = accM(kind === 2 ? 0xB98A2E : kind === 7 ? 0xF4F4F0 : 0x1C1C20), lensM = kind > 3 ? mirrorLens(kind) : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
+    const frameM = accM(kind === 2 ? 0xB98A2E : kind === 7 ? 0xF4F4F0 : 0x1C1C20), lensM = LENS_C[kind] ? mirrorLens(kind) : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
     const sx = kind > 2 ? 1.15 : 1.05, sy = kind > 2 ? 0.72 : 0.8;
     // 鏡腳（12-24 使用者看照片：戳到耳朵外面）：停在耳朵前緣裡面一點，寬度貼著那裡的頭側，不照整顆頭最寬的地方
     const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), yA = ey + r * 0.2; let az = z + hw * 1.3, ax0 = hw * 1.02;
     if (ear) { const a = skin.geo.attributes.position, ef = ear.z - ear.d / 2; let sw = 0; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - yA) < 0.014 && v.z > ef - 0.03 && v.z < ef - 0.004) sw = Math.max(sw, Math.abs(v.x)); } if (sw) { ax0 = sw + th * 0.9; az = ef + ear.d * 0.12; } }
-    for (const c of [Le, Re]) {
+    if (kind > 7) glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }); else for (const c of [Le, Re]) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r, th, 8, 32), frameM); ring.scale.set(sx, sy, 1); ring.position.set(c.x, c.y, z); g.add(ring);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 32), lensM); lens.scale.set(sx, sy, 1); lens.position.set(c.x, c.y, z); lens.renderOrder = 20; g.add(lens);
       const s = Math.sign(c.x), ox = c.x + s * r * sx, ax = s * ax0, ln = Math.hypot(ax - ox, az - z);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(th * 1.4, th * 1.6, ln), frameM); arm.position.set((ox + ax) / 2, c.y + r * 0.2, (z + az) / 2); arm.rotation.y = Math.atan2(ax - ox, az - z); g.add(arm);
     }
-    const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
+    if (kind < 8) { const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br); }
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
   if (eq.phones && !WINTER) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat);   // 戴帽子的話頭帶跨在帽子外面；雪地戴聖誕帽就不戴耳機（12-22 使用者「耳機穿模了」：聖誕帽又大又尖，頭帶、耳罩都插進帽子裡；裝備本來就是耳機、帽子只能戴一樣）
