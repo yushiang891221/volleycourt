@@ -31074,7 +31074,7 @@ function startPerfEnd(send) {
 // 12-16 使用者「看整個遊戲怎麼更即時更順暢」：以前只有開局 15 秒的紀錄，比賽中途卡不卡、伺服器資料斷斷續續、載入幾秒都看不到 →
 //   整場記下來，打完送一筆（遊戲異常／比賽順暢度）。明顯不順（平均 < 40 格、卡 ≥ 0.25 秒兩次、資料停 ≥ 0.6 秒三次、載入 > 25 秒）一定送，順的只抽 1／10（省流量）
 let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖指令；不含等顯示卡、瀏覽器）
-const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false };
+const MATCH_PERF = { on: false, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false };
 /* 12-21 使用者「不影響手感的可以做」（手機不燙）：電腦量不到手機溫度，安卓（Chrome）讀得到電量 → 每場開打記一次電量、結束再記一次，
    沒在充電的場次把「這場掉幾 %、打了幾分鐘」放進比賽順暢度紀錄（info.bat），之後比較每次改動有沒有比較省電。iPhone 讀不到電量就不記。只讀、不影響遊戲 */
 function batStart(M) {
@@ -31086,7 +31086,7 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/
@@ -31133,6 +31133,7 @@ function matchPerfEnd(why = 'over') {
   const bat = batEnd(M, +(M.ms / 60000).toFixed(1));
   const info = {
     bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst), ...(M.frz ? { frz: [M.frz, Math.round(M.frzMax)] } : {}),   /* frz＝停 1 秒以上 [幾次, 最久 ms] */
+    dr: M.dms > 0 ? Math.round(1000 * M.dn / M.dms) : null, d20: Math.round(100 * M.d20 / Math.max(1, M.dn)),   /* 真的畫的張數；兩張隔超過 20 ms 的占幾 % */
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
     wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0,   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
@@ -31148,15 +31149,16 @@ function matchPerfEnd(why = 'over') {
 addEventListener('pagehide', () => { try { if (MATCH_PERF.on) matchPerfEnd('leave'); } catch (e) { /* ignore */ } });
 document.addEventListener('visibilitychange', () => { try { if (document.hidden && MATCH_PERF.on) matchPerfEnd('hide'); } catch (e) { /* ignore */ } });
 function tick(now) {
+  if (window.__pageFreed) return;   /* 12-28 離開球館、記憶體還掉了（18-z-leave-free）：已經排好的最後一張不要再畫，會冒假的錯誤 */
   requestAnimationFrame(tick); now = now || performance.now();
   try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
   try { matchPerfTick(now); } catch (e) { MATCH_PERF.on = false; }
   try { walkPauseHeal(now); } catch (e) { /* ignore */ }   /* 12-17 暫停卡住自動放開（05-walk.js） */
   /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
      比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
-  if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }
+  if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(Math.min(PHONE_PACE.next, now) + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }   /* 12-28 Math.min＝早到一點點（2 ms 內）就算準時：以前螢幕只要比 60 快一點（60.2 Hz）會越積越早，每幾秒固定漏畫一張 */
   const w0 = performance.now(); fpsTick(now); frameT = now; drawFrame(false); PERF_WK = performance.now() - w0;
-  if (MATCH_PERF.on) { MATCH_PERF.wk += PERF_WK; MATCH_PERF.wn++; }
+  if (MATCH_PERF.on) { const M = MATCH_PERF, g = now - M.dl; M.dl = now; M.wk += PERF_WK; M.wn++; if (g < 1000 && walk.on && !RP.on && !phoneCalm()) { M.dn++; M.dms += g; if (g > 20) M.d20++; } }   /* 12-28 真的畫了幾張（fps 數的是螢幕更新次數，120 Hz 的手機會記成 75～120） */
   if (PROBE.k) PROBE.step(now);
 }
 /* 12-17 使用者「讓手機在不燙、不影響畫面、不影響手感的情況下達到 fps 穩定 50～60」：

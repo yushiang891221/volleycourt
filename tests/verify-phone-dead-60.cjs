@@ -27,6 +27,11 @@ const cases = [
   ['做精華影片（錄影中）', { VM: { phase: 'over' }, walk: { paused: true }, RP: { on: true, recorder: { state: 'recording' } } }, 60], ['重播中打開設定', { walk: { paused: true }, RP: { on: true }, VBSettings: { isOpen: true } }, 30], ['大廳', { LOBBY_MODE: true }, 30],
 ];
 for (const [name, o, want] of cases) for (const hz of [60, 120]) { const f = fps(o, hz); ok(Math.abs(f - want) <= 2, `${name}（${hz} Hz 螢幕）每秒 ${f} 張，要 ${want}`); }
+// 一之二、12-28 螢幕比 60／120 快一點點：不能每幾秒固定漏畫一張，也不能多畫（多畫＝更燙）
+for (const hz of [60, 60.05, 60.2, 60.5, 61, 120, 120.5]) {
+  const { x, S } = world({}); const at = []; let n = 0; for (let i = 0; i < 30 * hz; i++) { S.now = 100000 + i * 1000 / hz; x.one(S.now); if (S.n > n) { n = S.n; at.push(S.now); } }
+  const long = at.filter((t, i) => i > 2 && t - at[i - 1] > 24).length; ok(long === 0 && at.length / 30 <= 61.1, `${hz} Hz 螢幕 30 秒漏畫 ${long} 次、每秒 ${(at.length / 30).toFixed(1)} 張`);
+}
 // 二、自動降畫質：dts 依序餵給 watchPerf，回最後降到第幾階
 function lite(phase, sec, dtAt) { const { x, S } = world({ VM: { phase } }); let max = 0; for (let t = 0, i = 0; t < sec; i++) { const dt = dtAt(i); t += dt; S.now += dt * 1000; x.watchPerf(dt); max = Math.max(max, x.gameLite); } return max; }
 const N = 1 / 60;
