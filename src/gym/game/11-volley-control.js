@@ -569,7 +569,7 @@ function vbWarmClear() { vbWarmDropMe(); for (const { av } of WARM.pool.values()
 // 選位、開賽前：沒有真人坐的位子就是電腦
 //   積分賽：配對名單（plan）上就有自己哪一隊、有哪些 AI 帳號 → 照帳號的外觀做，跟進場後一樣（12-14：以前照座位做，外觀對不上全部白做）
 function vbWarmSeats(picks, n) {
-  const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n));
+  const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n)); peerTeams(P?.picks || picks, n);
   const bots = (P?.roster || []).flatMap((r, i) => (r?.bot && typeof r.bid === 'string' ? [['bot' + i, Math.floor(i / n), aiLook(r.bid)]] : []));
   if (bots.length) { if (REAL_ON && netRanked() && !VM.on) for (const [, team, code] of bots) preloadHeadsFor(decodeLook(code), teamKit(team));   /* 12-27 積分賽（載入畫面還蓋著）：臉和頭髮一起下載，不要一個人做完才抓下一個 */
     vbWarmMatch(bots); return; }

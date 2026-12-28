@@ -13301,10 +13301,11 @@ function realSync() {
 function refreshPeerAppearance(p2) {
   if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
   (NET.looks ||= new Map()).set(p2.id, { ch: p2.ch, tj: p2.tj || null, c: p2.c });   // 12-11：記下他最後的外觀，斷線後電腦代打用他的角色（vmSubAi）
-  const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
+  const kt = peerKitTeam(p2.id), kit = teamKit(kt);   /* 12-29 分好隊就先換，不等開打（07-z-peer-kit.js） */
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
+  if (tj && p2.avTj === tjKey && p2.avCode === p2.ch) p2.av.gameKit = kit;   /* 12-29 穿自己的球衣：哪一隊都長一樣，不用整個人重做 */
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;
-  const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj, true); p2.avTj = tjKey;
+  const old = p2.av, av = makeAvatar(p2.c, p2.ch, kt, tj, true); p2.avTj = tjKey;
   av.g.position.copy(old.g.position); av.g.rotation.copy(old.g.rotation);
   av.body.position.copy(old.body.position); av.phase = old.phase;
   av.g.add(p2.tag);
@@ -19043,6 +19044,17 @@ function netGateStep(dt) {   // 這一格最後（14-loop.js）：人、電腦�
   for (const p2 of NET.peers.values()) if (p2.av && Number.isFinite(p2.x)) { const g = p2.av.g.position; netGateView(p2, g, p2.last && [p2.last.x, p2.last.z], dt, nets); p2.x = g.x; p2.z = g.z; }
   if (VM.on) for (const a of VM.ai.values()) if (a.av) { const r = a.netBuf?.[a.netBuf.length - 1]; netGateView(a, a.av.g.position, VM.host ? vmW(a.x, a.z) : r && [r.x, r.z], dt, nets); }
 }
+// ---------------------------------------------------------------- 別的真人：分好隊就先換隊服，不要等開打
+// 12-29 錯誤紀錄（iPhone 開場停 0.3～1.5 秒，更新、畫圖都很小）：停的那一格都是在做「別的真人」。電腦球員、自己選位時就先做好了，
+//   只有別的真人開打那一刻才照隊伍重做整個人（橘隊跟平常一樣不用換，白隊每個人都重做）
+//   → 選位、配對名單一定案就先換（載入、選位畫面還蓋著）；穿自己球衣的人換隊伍樣子完全不變，不重做（refreshPeerAppearance）
+const PEER_TEAM = new Map();
+function peerTeams(picks, n) { PEER_TEAM.clear(); (picks || []).forEach((id, i) => { if (id) PEER_TEAM.set(id, Math.floor(i / n)); }); }
+function peerKitTeam(id) {   // 這個人現在該穿哪一隊的隊服（-1＝沒上場）
+  if (VM.on) return vmTeamOf(id);
+  if (!PEER_TEAM.has(id)) return -1;
+  const ph = ROOM?.snapshot?.flow?.phase; return ph === 'pick' || ph === 'playing' ? PEER_TEAM.get(id) : -1;
+}
 // ---------------------------------------------------------------- 固定擺設的影子（球柱、長椅、計分板、垃圾桶、樹、小屋……）
 // 2026-12-28 質感大升級「東西像浮著」：人有影子，旁邊的柱子、長椅、樹都沒有 → 每樣東西腳下一塊柔柔的暗影，方向跟人的影子一樣（同一盞燈、同一個斜度上限）。
 //   不用圖：形狀在顯示卡裡算（一個圓角方塊，從腳下往影子的方向滑一小段，越遠越淡越糊）；全部合成一件，每張只多畫 1 次，不會動就不用每格算。
@@ -22924,7 +22936,7 @@ function vbWarmClear() { vbWarmDropMe(); for (const { av } of WARM.pool.values()
 // 選位、開賽前：沒有真人坐的位子就是電腦
 //   積分賽：配對名單（plan）上就有自己哪一隊、有哪些 AI 帳號 → 照帳號的外觀做，跟進場後一樣（12-14：以前照座位做，外觀對不上全部白做）
 function vbWarmSeats(picks, n) {
-  const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n));
+  const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n)); peerTeams(P?.picks || picks, n);
   const bots = (P?.roster || []).flatMap((r, i) => (r?.bot && typeof r.bid === 'string' ? [['bot' + i, Math.floor(i / n), aiLook(r.bid)]] : []));
   if (bots.length) { if (REAL_ON && netRanked() && !VM.on) for (const [, team, code] of bots) preloadHeadsFor(decodeLook(code), teamKit(team));   /* 12-27 積分賽（載入畫面還蓋著）：臉和頭髮一起下載，不要一個人做完才抓下一個 */
     vbWarmMatch(bots); return; }
