@@ -56,6 +56,6 @@ const tw = (y, mo, d, h = 0, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s) 
 
   // 跨週時重送 state 給在線玩家（網頁收到 state 會把聊天列表整個換掉）
   const src = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
-  assert.ok(/freshWeek\(now = Date\.now\(\)\) \{\s*if \(!pruneChats[^\n]*\n[^\n]*cast\(\{ k: 'state'/.test(src), '跨週要重送 state 給在線玩家');
+  assert.ok(/freshWeek\(now = Date\.now\(\)\) \{\s*if \(!pruneChats[^\n]*\n[^\n]*this\.castState\(\)/.test(src) && /castState\(\) \{ this\.cast\(\{ k: 'state'/.test(src), '跨週要重送 state 給在線玩家');
   console.log('PASS chat week reset');
 })().catch(e => { console.error(e); process.exit(1); });
