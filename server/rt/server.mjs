@@ -612,7 +612,7 @@ const L = {
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1 });
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1 });
     return true;
   },
   weekly() {
@@ -676,7 +676,7 @@ const L = {
     }
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
-    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
+    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     { const mi = maint.info(); if (mi) this.send(ws, { k: 'maint', maint: mi }); }   // 12-18 維修倒數（大廳右上）
     ws.on('message', safeMsg((raw, binary) => { const s = raw.toString(); if (s === 'ping') { pong(ws); return; } this.message(ws, binary ? null : s); }));
@@ -729,6 +729,7 @@ const L = {
       p.cupChatAt = now; if (cupWait.chat(ws, Number(m.id), maskText(text))) cupRooms.heard(Number(m.id), cupWait.teamOf(ws, Number(m.id)), p.player, p.name, maskText(text)); return;
     }
     if (m.k === 'cr') { cupRooms.message(ws, m); return; }   // 12-25 盃賽隊伍空間
+    if (m.k === 'cup-team') { if (p.player && allow('cupt:' + p.player, 10)) cups.teamNews(Number(m.id)).catch(e => console.warn('[盃賽] 轉告隊員失敗', e && e.message)); return; }   // 12-28 隊長幫隊員報名、換人、退出：轉告正在大廳的隊員
     if (m.k === 'cup-run') { if (allow('cuprun:' + p.player, 20)) cupRun(ws, m); return; }   // 12-24 盃賽主辦工具：暫停／繼續、現在開打、重打、改判、判退賽
     if (m.k === 'cup-enter') { if (allow('cup:' + p.player, 20)) cupEnter(ws); return; }   // 12-17 盃賽：從大廳比賽卡回到比賽
     if (typeof m.k === 'string' && m.k.startsWith('mm-')) {   // WEB-029 快速配對（server/shared/matchmaker.mjs）
@@ -755,7 +756,7 @@ const L = {
       p.status = m.status;
     } else if (m.k === 'refresh') {
       this.freshWeek(now);
-      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1 }); return;
+      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1 }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');

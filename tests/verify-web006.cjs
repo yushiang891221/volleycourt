@@ -92,6 +92,7 @@ module.exports={engine,Vector,source};
   f.until(()=>f.api.view().phase==='success',()=>{
    const b=c.coach.ball;if(!b || c.coach.settled || b.v.y>=0 || b.m.position.y>=2.6 || c.walk.setQ || c.coach.pending)return;
    const [n,v]=routeGroups[step][f.api.view().reps];
+   const at=c.coach.world(1.8,c.coach.setZ);c.walk.x=at.x;c.walk.z=at.z;   // 12-28 球傳到網前的黃圈，要先跑過去
    c.vbSet(n,v,true);
   },6000);assert.equal(f.api.view().reps,routeGroups[step].length);f.advance();
  }
