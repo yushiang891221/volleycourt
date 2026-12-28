@@ -33,7 +33,7 @@ function propShList() {
     if (def.court) {
       if (def.court !== 'vb') continue;
       courts.push([it.x, it.z, cs, sn, PLAY.vb[0] / 2, PLAY.vb[1] / 2]);
-      const [hw, hd, rd, e, k] = kind === 'paddy' ? [0.045, 0.045, 0.045, 0.1, 0.42] : kind === 'snow' ? [0.3, 0.3, 0.3, 0.2, 0.42] : kind === 'beach' ? [0.17, 0.17, 0.17, 0.14, 0.5] : [0.16, 0.15, 0.07, 0.13, 0.55];
+      const [hw, hd, rd, e, k] = kind === 'paddy' ? [0.045, 0.045, 0.045, 0.1, 0.42] : kind === 'snow' ? [0.2, 0.2, 0.2, 0.36, 0.24] /* 柱腳有一小堆雪：淡一點、散一點，不然雪堆邊會被切出一圈白 */ : kind === 'beach' ? [0.17, 0.17, 0.17, 0.14, 0.5] : [0.16, 0.15, 0.07, 0.13, 0.55];
       for (const s of [-1, 1]) L.push([it.x + s * NET_POST * sn, it.z + s * NET_POST * cs, r, hw, hd, rd, e, 1.4, k]);
       continue;
     }
