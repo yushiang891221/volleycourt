@@ -36,7 +36,7 @@ const web = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u =
         const min = await ev(`return Math.round(Math.min(...[...document.querySelectorAll('#four-guide .sy,#four-guide .nm')].map(e=>parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a))*10)/10`);
         console.log(`  ${name} 第 ${i} 張 圖上最小的字 ${min}px`, bad.length ? bad : '');
         if (SHOT) fs.writeFileSync(path.join(SHOT, `${name}-${i}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-        if (!process.env.LOOK) assert.deepEqual(bad, [], `${name} 第 ${i} 張`);
+        assert.deepEqual(bad, [], `${name} 第 ${i} 張`);
         await ev(`document.querySelector('#four-guide .go').click();return 1`);
       }
       assert(await ev(`return !document.getElementById('four-guide').open&&G.seenFourGuide()`), '最後一張按知道了：收掉、記得看過');
