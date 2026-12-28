@@ -10,7 +10,7 @@ import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
 import { fastTree, lazyRotation, liteTop } from './fast-tree.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
-let readyStep = null;   // 12-29 樣板一球：開關開著才下載（js/avatar-ready.js）
+let readyStep = null, powerStep = null;   // 12-29 樣板一球：開關開著才下載（js/avatar-ready.js）
 import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
@@ -1797,6 +1797,7 @@ let bumpLoad = null, solo = false; const tplLoad = {};
 const loadOne = (s) => tplLoad[s] ||= loadTpl(s).then(t => { TPL[s] = t; }, e => { console.warn('[real] 模型載入失敗', s, e); });
 export function preloadReal(sex = null) {   // sex 0 男／1 女：只抓那一個（造型間，12-24；少抓約 1.2 MB）；不給＝兩個都要，比賽一律兩個
   if (globalThis.VBSettings?.sample) import('./avatar-ready.js').then(m => { readyStep = m.readyStep; m.loadReady(); }).catch(() => {});
+  if (globalThis.VBSettings?.sample) import('./avatar-power.js').then(m => { powerStep = m.powerStep; }).catch(() => {});   // 接、舉、扣：腿先出力、身體跟上、手最後到
   loadMocap(); loadAct();   // 動捕移動、撲救資料（不擋載入；失敗就維持程式腳步、公仔撲救）
   bumpLoad ||= loadBumpPose();
   if (sex != null) { const s = sex ? 'f' : 'm'; solo = true; return Promise.all([bumpLoad, loadOne(s)]).then(() => !!TPL[s]); }
@@ -2399,6 +2400,7 @@ function driveReal0(av, dt) {
   tossOnBall(av, R, dt, ds);
   hi5OnHand(av, R, ds); gesOnHand(av, R, ds);
   bonkOnHand(av, R, ds);   // 12-23 揮隊友一拳（07-z-bonk.js；12-16 原本是巴頭）
+  if (powerStep) powerStep(av, R, dt, ds, jy, CC_K);   // 12-29 樣板一球：腿和軀幹先出力（js/avatar-power.js），手在下面照舊伸到球上
   offArmTuck(av, R, dt, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   recvCenter(av, R); recvReach(av, R, dt, ds); setReach(av, R, dt, ds, jy); bumpOnBall(av, R, dt);
@@ -2483,7 +2485,7 @@ function spikeOnBall(av, R, dt, ds, gs, jy, again = false) {   // again＝同一
     const D = aim.clone().sub(S), dl = D.length() - Rv - Lr;
     if (dl > 0) { sh.copy(D).setLength(dl); const ground = jy <= 0.05, uM = ground ? 0.15 : 0.45, hM = ground ? 0.15 : 0.35; sh.y = Math.max(0, Math.min(uM, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > hM) { sh.x *= hM / hl; sh.z *= hM / hl; } sh.multiplyScalar(near * near * (3 - 2 * near)); }
   }
-  if (!again) { const sv = R.skV || (R.skV = new THREE.Vector3()); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6 * sp))); R.skUp = sv.length();
+  if (!again) { const sv = R.skV || (R.skV = new THREE.Vector3()), v0 = CONTACT_ON() ? sv.clone() : null; sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6 * sp))); if (v0) { const st = sv.clone().sub(v0), m = 4 * Math.max(dt * sp, 0.004); if (st.length() > m) sv.copy(v0).add(st.setLength(m)); }   /* 12-29 樣板一球：身體靠過去每秒最多 4 公尺，不會第一格就跳 12 公分 */ R.skUp = sv.length();
   if (R.skUp > 0.002) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); } }
   if (!aim && !hit1 || R.skW < 0.01) return;
   //   掌心貼在球的後上方、朝球要飛的方向（身體前方往下），手指順著手臂；以前用揮臂姿勢原本的手腕方向，碰到球的是彎著的手背（12-10 實拍）
@@ -2797,7 +2799,7 @@ function setReach(av, R, dt, ds, jy) {
   const w = S.w * (1 - (av._one ? av._one.w : 0)); if (w < 0.01) { S.W.l = S.W.r = null; return; }
   const hd = wpos(B.head), brow = Math.min(hd.y + 0.14 * ds, P.y - 0.13);
   for (const sd of ['r', 'l']) { const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], s0 = wpos(up);
-    const T = P.clone().addScaledVector(L, sx * 0.165).add(V(0, -0.13 + 0.04 * (A.on ? Math.min(1, A.t / 0.2) : 0), 0)); T.y = Math.max(T.y, brow); T.addScaledVector(A.out, SND.ext * ds * push);
+    const T = P.clone().addScaledVector(L, sx * 0.165).add(V(0, -0.13 + 0.04 * (A.on ? Math.min(1, A.t / 0.2) : 0), 0)); T.y = Math.max(T.y - (R.pwH || 0), brow); T.addScaledVector(A.out, SND.ext * ds * push);
     const c = wpos(ha), p = S.W[sd] || c, st = T.clone().sub(p), m = 8 * Math.max(dt, 0.008); if (st.length() > m) st.setLength(m); T.copy(p).add(st); S.W[sd] = T.clone();   // 手最快每秒 8 公尺，不會一格跳過去
     const q0 = [up.quaternion.clone(), lo.quaternion.clone()]; ikArm(B, sd, T, s0.clone().addScaledVector(L, sx * 0.5).addScaledVector(F, 0.2).addScaledVector(UP, 0.05));
     up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), w); up.updateMatrixWorld(true);
