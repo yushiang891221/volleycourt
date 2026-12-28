@@ -3459,6 +3459,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "大型盃賽還在載入，請稍後再試":"Tournaments are still loading. Try again shortly.",
 "等隊長開始配對":"Waiting for the leader to start",
 "隊伍有 {n} 人，請選 6 對 6":"Your party has {0} players. Choose 6v6.",
+"隊伍有 {n} 人，請選 4 對 4 或 6 對 6":"Your party has {0} players. Choose 4v4 or 6v6.",
 "2 對 2 配對中":"Finding 2v2",
 "6 對 6 配對中":"Finding 6v6",
 "4 對 4 配對中":"Finding 4v4",

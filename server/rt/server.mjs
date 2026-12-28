@@ -251,6 +251,7 @@ function roomJoin(ws, name, id, player, b = false) {
       if (m.t === 'like') { rankedLike(name, set, ws, m.d); return; }
       if (m.t === 'chat' && rankedRooms.has(name)) { rankedTeamChat(name, set, ws, me, m.d); return; }   // 12-16 積分賽聊天只給隊友   // 12-16 積分賽打完點讚（只收不轉送）
       if (hosts.get(name)?.running && hosts.get(name).subbed?.has(me.id) && m.t !== 'room-match-sync') return;   /* 要比賽資料＝連回來了：交給 host.receive 換回本人 */   // 已經由電腦接手：他的位置、動作不再轉給別人（別人畫面上是電腦）
+      if (m.t === 'room-match-sync' && rankedRooms.get(name)?.plan.casual && rankedRooms.get(name).quit?.has(me.id)) return;   // 12-28 一般模式自己按離開的：網頁斷線前還會要資料，不換回本人（場上會空 2 秒）
       if (m.t === 'room-match-sync' && afterAsk(ws, hosts.get(name))) return;
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
       else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
@@ -297,6 +298,7 @@ function roomGone(name, set, rk) {
     if (rooms.get(name) !== set || hosts.get(name) !== h) return;
     if (hasPlayers(set)) { if (h?.hold) { h.stop(); hosts.delete(name); console.log('[房間]', name, '打球的人沒回來，收掉那場'); } return; }   // 這段時間進來的是別人：房間留著，只收比賽
     for (const o of [...set]) { try { o.close(4004, 'match closed'); } catch (_) { /* ignore */ } }
+    if (rk?.plan.casual && !rk.result && h?.g?.MREC?.id) { const M = h.g.MREC, done = new Set(); for (const [id, player] of rk.byId) partialFromResult(name, { id: M.id, sec: Math.round((Date.now() - M.t0) / 1000), perf: M.pf }, id, player, done, '一般模式人都走光'); }   // 12-28 沒打完也記已經做到的成就
     rooms.delete(name); h?.stop(); hosts.delete(name);
     if (rk?.cup && rk.started && !rk.result && !rk.cancelled) { rk.started = 0; rk.go = 0; rk.goFf = ''; rk.fresh = new Set(rk.quit || []); console.log('[盃賽]', name, '打到一半人都走光，收掉那場，等主辦決定'); }   // 12-25 當作沒開打：主辦會收到通知，回來的人也能重新開打
   };
@@ -574,10 +576,11 @@ const random = () => crypto.randomBytes(16).toString('hex').toUpperCase();
 const ADMINS = new Set(String(process.env.VOLLEY_ADMINS || '').split(',').map(s => s.trim()).filter(Boolean));
 // 12-18 維修鎖：/etc/volleycourt/maint.json {"at":"…+08:00"}（每 15 秒重讀；時間過了自動失效）。積分賽前 20 分鐘停、自訂房照設定算打不打得完；大廳倒數跟著伺服器的時間
 const maint = createMaint({ onChange: m => { console.log('[維修]', JSON.stringify(m)); L.cast({ k: 'maint', maint: m }); } });
-// 12-28 4 對 4 一般模式的開關：/etc/volleycourt/four.json {"on":false}＝關（每 15 秒重讀，不用重開；沒有這個檔＝開）。關掉：大廳入口收起來、排隊中的取消、不開新場；打到一半的照樣打完
+// 12-28 4 對 4 一般模式的開關：/etc/volleycourt/four.json {"on":false}＝關（每 15 秒重讀，不用重開；沒有這個檔＝開；檔案寫壞＝關，會留紀錄）。關掉：大廳入口收起來、排隊中的取消、不開新場；打到一半的照樣打完
 const four = { on: true }, FOUR_FILE = process.env.FOUR_FILE || '/etc/volleycourt/four.json', fourOff = mode => isCasual(mode) && !four.on ? '4 對 4 暫時關閉' : null;
 function loadFour() {
-  let on = true; try { on = JSON.parse(fs.readFileSync(FOUR_FILE, 'utf8')).on !== false; } catch (_) { /* 沒有檔案＝開 */ }
+  let on = true, bad = ''; try { on = JSON.parse(fs.readFileSync(FOUR_FILE, 'utf8')).on !== false; } catch (e) { if (e.code !== 'ENOENT') { on = false; bad = e.message; } }
+  if (bad && bad !== four.bad) console.warn('[一般] four.json 讀不懂，先當作關', bad); four.bad = bad;
   if (on === four.on) return; four.on = on; console.log('[一般] 4 對 4', on ? '開' : '關');
   L.castState();
 }
@@ -862,7 +865,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
   }
   rk.result = d; setTimeout(() => againFinish(code, set, rk), AGAIN_MS).unref();   // 跟隊友繼續／再一起打：最多等 30 秒
   for (const t of [0, 1]) againCheck(code, set, rk, t);
-  if (rk.plan.casual) { casualResult(code, rk, d, subbed); return; }
+  if (rk.plan.casual) { try { casualResult(code, rk, d, subbed); } catch (e) { console.warn('[一般] 結算失敗', code, e && e.message); } return; }
   try {
     const present = new Set([...set].filter(ws => ws.readyState === 1 && !ws.meta?.w && !subbed?.has(ws.meta.id) && ws.meta.id !== forfeit?.id).map(ws => ws.meta.id).concat([...(late?.keys() || [])]));   // 棄權的人算中離（輸、不減輕、不能用盾牌）
     const skip = new Set(forfeit ? (d.team?.[forfeit.team] || []).filter(id => id !== forfeit.id).map(id => rk.byId.get(id)).filter(Boolean) : []);   // 2026-12-10 使用者：隊友棄權不是他的錯 → 積分不動   // 分出勝負後才離開的不算中離；斷線由電腦接手的算中離

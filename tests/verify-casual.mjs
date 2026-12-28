@@ -48,13 +48,13 @@ try {
   R[0].send({ k: 'm', t: 'srv-start', d: { c: { id: 'c1', x: 0, z: 0, rot: 0 }, sg: -1, six: false, count: 2, seats: [plan.picks.slice(0, 4), plan.picks.slice(4)], names: {}, frameAck: 1, rules: { count: 2 } } });
   const st = await until(() => R[1].got.find(m => m.t === 'vm' && m.d?.e === 'start')?.d, '開打'); assert.deepEqual(st.team.map(x => x.length), [4, 4], '4 對 4，不信網頁送來的人數');
   const acks = setInterval(() => { for (const r of R) if (r.ws.readyState === 1) r.send({ k: 'm', t: 'match-frame-ack', d: {} }); }, 300);
-  R[2].send({ k: 'm', t: 'rk-quit', d: {} }); await until(() => log.includes('主動離開，電腦代打'), '離開換電腦'); R[2].ws.close(1000); const n0 = R[0].got.length; await wait(1500); assert.ok(R[0].got.length > n0 + 5, '其他人照打'); assert.ok(!R[0].msg('ranked-result') && !log.includes('棄權'), '不判輸');
+  R[2].send({ k: 'm', t: 'rk-quit', d: {} }); await until(() => log.includes('主動離開，電腦代打'), '離開換電腦'); R[2].send({ k: 'm', t: 'room-match-sync', d: {} }); await wait(400); assert.ok(!R[0].got.some(m => m.t === 'vm' && m.d?.e === 'unsub'), '自己離開的：斷線前要資料也不換回本人'); R[2].ws.close(1000); const n0 = R[0].got.length; await wait(1500); assert.ok(R[0].got.length > n0 + 5, '其他人照打'); assert.ok(!R[0].msg('ranked-result') && !log.includes('棄權'), '不判輸');
   const c2 = await lobby(3); await wait(400); assert.ok(!c2.last('rk-active') && !c2.last('mm-found'), '自己離開的不會被拉回去');
   // 單獨關掉 4 對 4：入口旗標收起來、排隊中的取消、不能再排；別的模式照常；打到一半的照打
   const e = await lobby(5), f = await lobby(6); e.send({ k: 'mm-start', mode: '4v4' }); await until(() => e.last('mm-status')?.state === 'searching', '排 4 對 4'); fs.writeFileSync(env.FOUR_FILE, '{"on":false}');
   await until(() => e.last('state').c4 === 0, '入口收起來', 20000); await until(() => e.last('mm-status')?.state !== 'searching' || e.last('mm-error'), '排隊中的取消'); f.send({ k: 'mm-start', mode: '4v4' }); await until(() => /暫時關閉/.test(f.last('mm-error')?.reason), '不能再排');
   f.send({ k: 'mm-start', mode: '2v2' }); await until(() => f.last('mm-status')?.state === 'searching', '2 對 2 照常'); { const k = R[0].got.length; await wait(1000); assert.ok(R[0].got.length > k + 3, '打到一半的照打'); }
-  fs.writeFileSync(env.FOUR_FILE, '{"on":true}'); await until(() => e.last('state').c4 === 1, '再打開', 20000);
+  fs.writeFileSync(env.FOUR_FILE, '{on:true'); await until(() => log.includes('four.json 讀不懂'), '寫壞留紀錄', 20000); assert.equal(e.last('state').c4, 0, '寫壞當作關'); fs.writeFileSync(env.FOUR_FILE, '{"on":true}'); await until(() => e.last('state').c4 === 1, '再打開', 20000);
   clearInterval(acks); assert.ok(!/TypeError|ReferenceError/.test(log), log.slice(-900)); console.log('通過 組隊排隊、補電腦、開打、離開換電腦');
   console.log('PASS casual');
 } catch (e) { console.error(e?.stack || e, '\n', log.slice(-2500)); process.exitCode = 1; } finally { all.forEach(w => w.terminate()); srv.kill(); await wait(300); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 忽略 */ } process.exit(); }

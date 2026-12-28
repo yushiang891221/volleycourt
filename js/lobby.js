@@ -232,7 +232,7 @@ function connectLobby(){if(client||guest())return;startPresence();client=VBLobby
  if(m.k==='likes')window.PlayOneLobby?.setLikes?.(m.likes);   /* 12-16 自己的讚數（積分賽點讚） */
  if(m.k==='rk-active'){   /* 2026-12-10 使用者：積分賽還沒打完、關掉網頁又回來 → 直接帶回那場（電腦正在代打，回去就換回自己） */
   try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); } catch (_) { return; }
-  notify(m.plan?.cup?'你的比賽還在進行，帶你回到比賽…':'你的積分賽還在進行，帶你回到比賽…');
+  notify(m.plan?.cup||m.plan?.casual?'你的比賽還在進行，帶你回到比賽…':'你的積分賽還在進行，帶你回到比賽…');
   const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me,back:'1'});
   if(m.plan?.cup?.id)q.set('cup',String(m.plan.cup.id|0));   /* 12-17 盃賽 */
   VBLobby.carry(q);setTimeout(()=>{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;},1200);

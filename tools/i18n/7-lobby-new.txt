@@ -16,6 +16,7 @@
 大型盃賽還在載入，請稍後再試 | Tournaments are still loading. Try again shortly. | 大会を読み込み中です。少し待ってください
 等隊長開始配對 | Waiting for the leader to start | リーダーの開始待ち
 隊伍有 {n} 人，請選 6 對 6 | Your party has {0} players. Choose 6v6. | パーティーは{0}人です。6対6を選んでください
+隊伍有 {n} 人，請選 4 對 4 或 6 對 6 | Your party has {0} players. Choose 4v4 or 6v6. | パーティーは{0}人です。4対4か6対6を選んでください
 2 對 2 配對中 | Finding 2v2 | 2対2 マッチング中
 6 對 6 配對中 | Finding 6v6 | 6対6 マッチング中
 4 對 4 配對中 | Finding 4v4 | 4対4 マッチング中
