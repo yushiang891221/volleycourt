@@ -78,7 +78,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const INTRO = `location.pathname.endsWith('/index.html') && document.readyState === 'complete' && window.VBIntro && document.getElementById('intro').open`;
     const GATE = `!!document.querySelector('dialog.m-gate[open]')`, ROT = `!!document.querySelector('dialog.m-rotate[open]')`, h1 = () => ev(`document.querySelector('.m-gate h1').textContent`);
     const TRIALPAGE = `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`;
-    const press = (sel) => ev(`document.querySelector('${sel}').click()`);
+    const press = async (sel) => { await until('按鍵 ' + sel, `!!document.querySelector('${sel}')`); return ev(`document.querySelector('${sel}').click()`); };   // 12-29 GitHub 慢的時候，畫面先出來、按鍵晚一點點才有
     const top = (sel) => ev(`(() => { const e = document.querySelector('${sel}'), r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !!h && (h === e || e.contains(h)); })()`);
     const ok = (t) => console.log('過：' + at() + t);
     const run = (n) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(n));
