@@ -87,6 +87,11 @@ console.log('PASS tutorial v3: start position, stamina stage, landing-gated targ
  c.vbDoReceive({b,dx:fx*.4,dz:fz*.4},true);
  assert(b.v.y>8);assert(b.m.position.y+b.v.y*b.v.y/19.6>3.5,'rescue has height for the next player');f.api.stop();
 }
+{ // 12-28 接球段沒接過一顆發球 → 第 2 步第一顆是對面底線發過來的，第二顆照舊近的教練輕拋；沒接到再發一次
+ const f=lesson('recv',1),c=f.c,L=(b)=>c.toLocalOf(c.coach.court,b.m.position.x,b.m.position.z)[0]*c.coach.sg;
+ for(const k of [0,1]){const was=c.coach.ball;f.until(()=>c.coach.ball&&c.coach.ball!==was&&c.coach.ball.v.length()>1);const b=c.coach.ball;assert(L(b)<-8.5,'從對面底線後面發');assert(b.m.position.y>2,'發球的高度');f.until(()=>L(b)>0);assert(b.m.position.y>2.43,'要過網');f.until(()=>c.coach.settled);assert(L(b)>2&&L(b)<9,'落在玩家這邊 '+L(b));}
+ c.coach.repeat('recv',1,1);const was=c.coach.ball;f.until(()=>c.coach.ball&&c.coach.ball!==was&&c.coach.ball.v.length()>1);assert(L(c.coach.ball)>-5,'第二顆近的教練拋');f.api.stop();
+}
 console.log('PASS heavy standing reception misses the target; dive has no target and rises above 3.5m');
 { // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」先面向 4 號位 → 舉球三步教 4 直接舉、3 往右拖、2 用背舉；舊版、電腦照舊的說法
  const {create}=require('../js/tutorial.js'),old=globalThis.document;let touch=true,neu=true;

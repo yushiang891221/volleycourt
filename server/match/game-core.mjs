@@ -3660,7 +3660,7 @@ export function createGameCore(S = {}) {
     throwFrame(now) {
       const T = this.thrower; if (!T) return;
       const s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, k = T.t0 ? (now - T.t0) / this.feedMs() : 0, r = now - T.rel;
-      const hold = !this.demoS && this.next < Infinity && now >= this.next - 1500 || T.t0;   /* 示範時不拿球（示範的球從教練手上出去） */
+      const hold = !(this.srvT && !this.rep) /* 這顆是對面發球：近的教練手上沒球 */ && (!this.demoS && this.next < Infinity && now >= this.next - 1500 || T.t0);   /* 示範時不拿球（示範的球從教練手上出去） */
       const spike = !T.t0 && this.id === 'recv' && (this.toss || now < this.hitUntil);   // 站在箱子上扣球的教練：出手後換成拉弓、扣球（在 frame 裡）
       if (this.handSet()) avDrive(T.av, hold ? avMix(this.TP_HOLD, AVP.setReady, s(k / 0.6)) : r < 350 ? AVP.setPush : AVP.ready, T.t0 || r < 350 ? 0.6 : 0.2);
       else if (!spike) avDrive(T.av, hold ? (k < 0.5 ? avMix(this.TP_HOLD, this.TP_DIP, s(k / 0.5)) : avMix(this.TP_DIP, this.TP_UP, 0.6 * s((k - 0.5) / 0.5)))   /* 手到胸口～臉的高度就放球，手再順勢往上 */
@@ -3756,6 +3756,11 @@ export function createGameCore(S = {}) {
     // ---- 12-23 使用者「可以做回來，放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」
     // 接發球：對面底線的電腦拋球、發過來（拋球動作、球速、球路跟比賽裡的電腦一樣，數字同 engine/ai.js vmAiServeStep）
     SRV: { std: [13, 9.8, 0.22], float: [12.5, 9.8, 0.45], jfloat: [16, 9.8, 0.45], jump: [22.5, 14.3, 0.22] },   // [球速, 重力（上旋下墜快）, 過網多留的高度]
+    // 新手教學接球第 2 步（12-28）：第一顆是真的發球——對面底線的教練拋球、發過來，落在你旁邊；第二顆照舊輕拋
+    srvTeach() {
+      const target = this.recvTarget(1); target.y = 0; const g = new THREE.Group(); g.add(newBallMesh()); g.visible = false; scene.add(g); this.objects.push(g);
+      this.dropBall(); this.settled = true; this.failed = false; this.next = Infinity; if (this.thrower) this.thrower.t0 = 0; this.srvT.target = target; this.srvT.srv = { kind: 'std', jump: false, t0: performance.now(), ball: g };
+    },
     srvStart(now) {
       const d = this.drill, all = Object.keys(this.SRV), kind = this.SRV[d.variant] ? d.variant : all[Math.floor(Math.random() * all.length)];
       this.dropBall(); this.settled = true;
@@ -3765,13 +3770,13 @@ export function createGameCore(S = {}) {
       const g = new THREE.Group(); g.add(newBallMesh()); g.visible = false; scene.add(g); this.objects.push(g);
       d.srv = { kind, jump: kind[0] === 'j', t0: now, ball: g }; this.next = Infinity;
     },
-    srvFrame(now) {
-      const d = this.drill, S = d.srv, av = this.coach; if (!av) return;
+    srvFrame(now, av = this.coach, d = this.drill) {
+      const S = d.srv; if (!av) return;
       const net = this.world(0, 0), base = this.world(-9.7, 0), f = net.clone().sub(base).multiplyScalar(1 / 9.7);
       av.g.rotation.y = Math.atan2(f.x, f.z);
       if (!S) { const k = (now - (d.srvAt || -1e9)) / 1000; av.g.position.copy(base); if (d.srvJump && k < 0.45) { av.g.position.addScaledVector(f, 0.55); av.g.position.y = 0.75 * Math.max(0, 1 - (k / 0.45) ** 2); } avDrive(av, k < 0.3 ? AVP.spikeHit : AVP.ready, 0.45, 0, av.g.position.y > 0.05); return; }
       const R = AI_TOSS_REL, T = AI_TOSS_T[S.jump ? 1 : 0], e = (now - S.t0) / 1000, F = T - R, spin = S.kind === 'jump' || S.kind === 'std', y0 = S.jump ? 2.05 : 1.85, y1 = S.jump ? 3.25 : 2.4, f1 = S.jump ? 0.6 : 0.3;
-      if (e >= T) { this.srvHit(now, base.clone().addScaledVector(f, f1).setY(y1)); return; }
+      if (e >= T) { this.srvHit(now, base.clone().addScaledVector(f, f1).setY(y1), av, d); return; }
       const p0 = base.clone().addScaledVector(f, 0.36).setY(1.22), p1 = base.clone().addScaledVector(f, 0.33).setY(y0), v = f.clone().multiplyScalar((f1 - 0.33) / F); v.y = (y1 - y0 + 4.9 * F * F) / F;
       if (e < R) tossCarry(S.ball.position, p0, p1, v, e / R, R); else { const h = e - R; S.ball.position.copy(p1).addScaledVector(v, h); S.ball.position.y -= 4.9 * h * h; }
       S.ball.visible = true; av.g.position.copy(base);
@@ -3781,9 +3786,9 @@ export function createGameCore(S = {}) {
       if (e > T - 0.35) pz = avMix(pz, AVP.spikeHit, clamp((e - T + 0.35) / 0.25, 0, 1));
       avTossHand(av, S.ball, e, R, !spin); av._srvBall = e > T - 0.35 ? S.ball : null; avDrive(av, pz, 0.5, 0, air);
     },
-    srvHit(now, p) {
-      const d = this.drill, S = d.srv, [spd, g, margin] = this.SRV[S.kind], t = d.target;
-      S.ball.visible = false; this.objects = this.objects.filter((o) => o !== S.ball); S.ball.removeFromParent(); d.srv = null; d.srvAt = now; d.srvJump = S.jump; this.coach._srvBall = this.coach._toB = null;
+    srvHit(now, p, av, d) {
+      const S = d.srv, [spd, g, margin] = this.SRV[S.kind], t = d.target;
+      S.ball.visible = false; this.objects = this.objects.filter((o) => o !== S.ball); S.ball.removeFromParent(); d.srv = null; d.srvAt = now; d.srvJump = S.jump; av._srvBall = av._toB = null;
       const mesh = newBallMesh(); mesh.position.copy(p); ballsGroup.add(mesh);
       const v = serveVel(p, t.x, t.z, spd, g, this.court, 0, margin), b = { m: mesh, v, rest: 0 }, h = Math.hypot(v.x, v.z) || 1;
       if (S.kind === 'jump' || S.kind === 'std') b.spinW = new THREE.Vector3(v.z / h, 0, -v.x / h).multiplyScalar(S.kind === 'jump' ? 60 : 15);
@@ -4431,7 +4436,7 @@ export function createGameCore(S = {}) {
         else if (object.isGroup) tutGlowDrop(object);   /* 示範光帶 */
       }
       this.objects = []; this.ring = null; this.ball = null; this.next = 0;
-      this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.hitters=[];this.path=null;this.hitUntil=0;
+      this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.srvT=null;this.hitters=[];this.path=null;this.hitUntil=0;
       if (this.held) {
         this.held.removeFromParent(); if (walk.hold === this.held) walk.hold = null;
         this.held = null;
@@ -4477,6 +4482,7 @@ export function createGameCore(S = {}) {
         this.coach.g.position.copy(this.world(-1.6, 3.4 * this.sg)); this.ring = this.circle(this.world(BLKT_C.x, 0)); this.ring.visible = false;   // 舉球的教練、助跑扣球的教練（13-z-block-teach.js）
         this.blkN = index * 2; this.blkT = 0; this.hop = { y: 0, vy: 0, t: 0 }; this.hitters.push(this.avatar(this.world(-BLKC.back, blkcLane(this))));
       } else if (id !== 'atk') this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, setZ));   // 攻擊段不畫圈：以前圈在球掉下來的地方，會學成先走過去站著等
+      if (id === 'recv' && index === 1) { this.srvT = {}; this.hitters.push(this.avatar(this.world(-9.7, 0))); }
       this.throwBy(this.coach);
       return null;
     },
@@ -4556,6 +4562,7 @@ export function createGameCore(S = {}) {
       if (this.drill) { this.drillFrame(now); return; }
       if (this.coach) this.face(this.coach);   // 拋球／餵球的教練一直面向玩家
       if (this.toss && !this.toss.block) this.tossStep(now);
+      if (this.srvT) { const had = this.ball; this.srvFrame(now, this.hitters[0], this.srvT); if (this.ball !== had && this.ball) this.trajectory(this.ball.m.position, this.ball.v); }
       this.throwFrame(now);
       if (this.id === 'block' && this.hitters[0]) blkcFrame(this, now);
       if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.gndUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
@@ -4594,7 +4601,7 @@ export function createGameCore(S = {}) {
       if (this.id === 'move') return;
       if (!this.feedReady(now, locked() || coarse())) return;
       if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
-      this.back = 0; this.feed();
+      this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
     },
     pause() { this.paused = true; this.next = Infinity; },
     stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },

@@ -275,6 +275,19 @@ Esc 返回 | Esc to go back | Escで戻る
 球到手上　放開 | Ball at your hands　Let go | 手に来た　離す
 再按一次「舉球」　放開 | Press Set again　Let go | もう一度「トス」　離す
 你去舉　按住「舉球」 | You set　Hold Set | トスは君　「トス」長押し
+球來了，你去接　{}{}{}{}跑到黃圈 | Ball's coming, you pass　{0}{1}{2}{3} to the yellow ring | 来た、レシーブは君　{0}{1}{2}{3} で黄色い輪へ
+球快到了　按住{} | Almost here　Hold {0} | もう来る　{0} 長押し
+你去接　跑到黃圈 | You pass　Run to the yellow ring | レシーブは君　黄色い輪へ
+球來了，你去接　按住「接球」 | Ball's coming, you pass　Hold Pass | 来た、レシーブは君　「レシーブ」長押し
+球快到了　按住「接球」 | Almost here　Hold Pass | もう来る　「レシーブ」長押し
+你去接　按住「接球」 | You pass　Hold Pass | レシーブは君　「レシーブ」長押し
+要按住接球 | Hold Pass | 「レシーブ」長押し
+太晚按 | Too late | 遅い
+面向網子接 | Face the net | ネットを向く
+點一下{}　把球拋起來 | Tap {0}　Toss the ball | {0} を1回　トスを上げる
+球亮了　再點一下{} | It's lit　Tap {0} again | 光った　もう1回 {0}
+點一下「發球」　把球拋起來 | Tap Serve　Toss the ball | 「サーブ」を1回　トスを上げる
+球亮了　再點一下 | It's lit　Tap again | 光った　もう1回
 隊友打不到 | Teammate couldn't reach it | 味方が打てない
 要按舉球 | Use Set | トスを使う
 太慢去 | Too slow to get there | 行くのが遅い
@@ -393,10 +406,6 @@ Esc 返回 | Esc to go back | Escで戻る
 走到黃圈 | Go to the yellow circle | 黄色い円へ
 換你自己打 | Your turn | 自分で打ってみよう
 用左邊搖桿走到黃圈 | Use the left stick to reach the yellow circle | 左のスティックで黄色い円へ
-按亮的鍵 接球 | Press the lit button to pass | 光るボタンでレシーブ
-按亮的鍵 舉球 | Press the lit button to set | 光るボタンでトス
-按亮的鍵 扣球 | Press the lit button to spike | 光るボタンでスパイク
-按亮的鍵 發球 | Press the lit button to serve | 光るボタンでサーブ
 換你自己打 按住扣球起跳，放開打出去 | Your turn: hold Spike to jump, let go to hit | 自分で：「スパイク」長押しでジャンプ、離して打つ
 找不到球場，請重新整理 | No court found. Please refresh | コートが見つかりません。更新してください
 ## 練習選單、挑戰模式
