@@ -118,6 +118,7 @@ function teachServe(dt) {
 // ---- 球往哪裡飛：一律用算好的拋物線（T＝球飛幾秒；球的時間比真的慢，見 VB.ts）
 function teachFly(b, lx, lz, y, T) {
   const p = b.m.position, [x, z] = vmW(lx, lz); b.v.set((x - p.x) / T, (y - p.y) / T + 4.9 * T, (z - p.z) / T); b.acc = null; b.float = null; b.err = null;
+  if (b.lk === 'set') vbMarkSet(b);   // 舉球改了方向：地上的黃圈（扣的人會在那裡）跟著重算，不然留在原本要舉的地方（12-28 使用者「為什麼落點跟打的人位置不一樣」）
 }
 function teachPlan(kind, b) { TEACH.plan = { kind, b }; walk.recv = null; walk.ohQ = null; if (walk.setAim || walk.setQ) vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; }
 // 給玩家舉的球（12-28 第 3 項）：隊友一碰到球就出發。第一顆停三次，之後不停；自己舉出去、隊友打得到一次就算會，試三顆還沒做到就先往下教
@@ -216,7 +217,7 @@ function teachRally(dt) {
 // ---- 按鍵：只有「輪到教的那一下」和暫停時才攔（00-imports-setup.js 最早掛上，比遊戲自己的按鍵先收到）；移動、選單、其他時候照舊
 const TEACH_KEY = { v: 'recv', sf: 'set', oh: 'set', ' ': 'jump', b: 'block', atk: 'spike' }, TEACH_ACT = { bump: 'recv', set: 'set', spike: 'spike', block: 'block' };
 function teachInput(e) {
-  const T = TEACH, js = walk.jserve, sv = !!T && (/^(toss|hit)/.test(T.prompt) || !T.srv && T.on && !!js && !js.hit); if (!T || !(T.on || sv) || !walk.on || VBSettings.isOpen) return;   // sv＝正在教發球
+  const T = TEACH; if (!T) return;   /* 載入中就點畫面：walk 還沒準備好，先不碰 */ const js = walk.jserve, sv = /^(toss|hit)/.test(T.prompt) || !T.srv && T.on && !!js && !js.hit; if (!(T.on || sv) || !walk.on || VBSettings.isOpen) return;   // sv＝正在教發球
   const tg = e.target && e.target.closest ? e.target : null; let act = '';
   if (e.type === 'keydown') {
     if (/INPUT|TEXTAREA|SELECT/.test(tg?.tagName || '')) return;
