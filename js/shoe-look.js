@@ -27,11 +27,31 @@ export const SHOE_STYLES = [
   { n: '熔岩', g: 'curve1', c: { up: '#1B1819', mesh: '#2A2122', g: '#FF5A1F', gl: '#FFC247', heel: '#C9280F', col: '#FF5A1F', mid: '#1F1B1C', plate: '#FFB02E', sole: '#FF4A14', lace: '#FFB02E', dot: '#FFC247' } },
   { n: '香檳金', g: 'curve', c: { up: '#E8CF9A', mesh: '#DDBF82', g: '#FFF8E6', gl: '#B98A35', heel: '#C99C48', col: '#5A3F1C', mid: '#FFFBF0', plate: '#C99C48', sole: '#B98A35', lace: '#FFF8E6', dot: '#5A3F1C' } },
   { n: '薄荷', g: 'curve1', c: { up: '#C9F2E1', mesh: '#B4E8D3', g: '#FFFFFF', gl: '#3FBF95', heel: '#6FD6B2', col: '#1F7F62', mid: '#FFFFFF', plate: '#3FBF95', sole: '#FF9DB5', lace: '#FFFFFF', dot: '#FF9DB5' } },
+  { n: '潑漆', g: 'none', pat: 'splat', c: { up: '#F7F7F5', mesh: '#ECECEA', g: '#FF3D8B', gl: '#FFFFFF', heel: '#F7F7F5', col: '#1B1C22', mid: '#FFFFFF', plate: '#1B1C22', sole: '#FF3D8B', lace: '#1B1C22', dot: '#16B8F3' } },
+  { n: '豹紋', g: 'none', pat: 'leopard', c: { up: '#E6AE5E', mesh: '#E6AE5E', g: '#1B1512', gl: '#E6AE5E', heel: '#1B1512', col: '#1B1512', mid: '#FFF6E6', plate: '#1B1512', sole: '#1B1512', lace: '#1B1512', dot: '#E6AE5E' } },
+  { n: '鯊魚', g: 'none', pat: 'shark', c: { up: '#4E7FA3', mesh: '#4E7FA3', g: '#FFFFFF', gl: '#4E7FA3', heel: '#3A6485', col: '#1E3345', mid: '#F4F7F9', plate: '#3A6485', sole: '#1E3345', lace: '#F4F7F9', dot: '#D5213C' } },
 ];
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hex = (h) => { const c = new THREE.Color(h).getRGB({}, THREE.SRGBColorSpace); return [c.r, c.g, c.b]; };   // sRGB 0～1（貼圖本來就是 sRGB）
 const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+
+// 12-28 第 3 批：整雙鞋面的花紋。q＝鞋面上實際的位置（公尺左右），所以圖案不會在接縫斷掉
+const rand = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+const SPLAT = Array.from({ length: 120 }, (_, i) => ({ x: rand(i) * 0.31, y: 0.02 + rand(i + 191) * 0.09, z: (rand(i + 382) - 0.5) * 0.11, r: 0.005 + rand(i + 573) ** 1.7 * 0.021, p: rand(i + 364) * 6, c: hex(['#FF3D8B', '#FFD400', '#16B8F3', '#6A3DF0'][i % 4]) }));
+const PAT = {
+  splat: (c, u, r, s) => { const x = u * 0.3, y = r * 0.13, z = s * 0.05; for (const b of SPLAT) { const dx = x - b.x, dy = y - b.y, dz = z - b.z, d = Math.hypot(dx, dy, dz); if (d > b.r * 1.5) continue; const a = Math.atan2(dy, dx), R = b.r * (0.9 + 0.09 * Math.sin(a * 3 + b.p) + 0.07 * Math.sin(a * 7 + b.p * 2) + 0.5 * Math.max(0, Math.sin(a * 2 + b.p * 3) * Math.sin(a * 11 + b.p)) ** 6); c = mix(c, b.c, 1 - sm(R - 0.0008, R + 0.0008, d)); } return c; },
+  leopard: (c, u, r, s, y, H, heel) => { if (heel > 0.5) return c; c = LEO[2]; const G = 0.0175, q = [u * 0.3 / G, r * 0.13 / G, s * 0.05 / G], f = q.map(Math.floor); let best = 9, bi = 0, bx = 0, by = 0;
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const a = f[0] + i, b = f[1] + j, e = f[2] + k, n = a * 57 + b * 113 + e * 271 + 900, dx = q[0] - a - 0.2 - 0.6 * rand(n), dy = q[1] - b - 0.2 - 0.6 * rand(n + 0.37), dz = q[2] - e - 0.2 - 0.6 * rand(n + 0.71), d = Math.hypot(dx, dy, dz); if (d < best) { best = d; bi = n; bx = dx; by = dy; } }
+    const R = 0.42 + 0.1 * rand(bi + 0.5), w = 0.15, a = Math.atan2(by, bx), gap = Math.sin(a * 3 + rand(bi + 0.9) * 6) > -0.55 ? 1 : 0; c = mix(c, LEO[1], 1 - sm(R - 0.03, R + 0.03, best)); return mix(c, LEO[0], gap * sm(R - w - 0.04, R - w + 0.02, best) * (1 - sm(R + 0.04, R + 0.1, best))); },
+  // 鯊魚：藍灰的背、白肚子、鞋頭一張露牙齒的大嘴、側面眼睛和鰓
+  shark: (c, u, r, s, y, H) => { const v = y / H, side = Math.abs(s); c = mix(c, SHK.w, 1 - sm(0.2, 0.225, v + 0.05 * Math.sin(u * 9)));
+    const o = sm(0.56, 0.8, u), lo = 0.1, hi = lo + 0.62 * o; if (o > 0) { const inn = sm(lo - 0.02, lo + 0.01, v) * (1 - sm(hi - 0.01, hi + 0.02, v)); c = mix(c, SHK.k, sm(lo - 0.075, lo - 0.05, v) * (1 - sm(hi + 0.05, hi + 0.075, v)) * sm(0.56, 0.58, u)); c = mix(c, SHK.r, inn); const t = Math.abs((((u * 16 + s * 1.5) % 1) + 1) % 1 - 0.5) * 2, L = 0.25 * o; c = mix(c, SHK.w, inn * Math.max(1 - sm(0, 0.05, v - lo - L * t), 1 - sm(0, 0.05, hi - v - L * (1 - t)))); }
+    if (side > 0.2) { const ex = (u - 0.52) * 0.24, ey = (v - 0.7) * H * 0.105, d = Math.hypot(ex, ey * 1.25), lid = ey - ex * 0.55; c = mix(c, SHK.k, 1 - sm(0.0098, 0.0106, d)); c = mix(c, SHK.w, (1 - sm(0.0078, 0.0086, d)) * (1 - sm(0.002, 0.003, lid))); c = mix(c, SHK.k, 1 - sm(0.0032, 0.0038, Math.hypot(ex - 0.001, ey + 0.001)));
+      for (const g of [0.3, 0.345, 0.39]) c = mix(c, SHK.k, (1 - sm(0.005, 0.008, Math.abs(u - g - 0.03 * (v - 0.5)))) * sm(0.32, 0.36, v) * (1 - sm(0.66, 0.7, v))); }
+    return c; },
+};
+const LEO = [hex('#22160F'), hex('#C07A2C'), hex('#E6AE5E')], SHK = { w: hex('#FFFFFF'), k: hex('#14222E'), r: hex('#D5213C') };
 
 // 位置圖：每一點 [u 鞋跟 0→鞋頭 1, h 鞋底 0→鞋口 1, lat 內側 -1→外側 +1, ny 往上的程度]；mask 0＝沒有面、1＝鞋子、2＝襪子（右下角那塊，不畫）
 const POS = new WeakMap();
@@ -80,6 +100,7 @@ function paint(S, u, h, s, ny, r) {
     const pl = (0.62 - u) * 2.4 - m;   // 鞋跟硬片：後面高、往前斜下去
     c = mix(c, C.plate, sm(-0.05, 0.05, pl) * sm(0.02, 0.08, u) * sm(0.15, 0.3, m) * (s > 0.2 ? 1 : 0.6));
     c = mix(c, C.dot, band(m, 0.3, 0.55, 0.02) * band(u, 0.5, 0.56, 0.01) * (s > 0.3 ? 1 : 0));   // 外側小點綴
+    if (S.pat === 'splat') c = PAT.splat(c, u, r, s);
     return mix(c, [0.42, 0.43, 0.46], band(m, 0.9, 1.02, 0.015) * 0.85);   // 中底跟鞋面之間的縫線
   }
   const hu = Math.max(0, (h - 0.4) / 0.6);   // 鞋面上的高度 0～1（大約）
@@ -96,7 +117,8 @@ function paint(S, u, h, s, ny, r) {
   if (!lace) { c = mix(c, OV, sm(-0.003, 0.003, e1) * sm(0.3, 0.4, u)); c = mix(c, SEW, sew(e1) * sm(0.32, 0.42, u)); }
   const e2 = 0.12 + 0.14 * sm(0.88, 0.42, r) - u;   // 鞋跟硬片（後面整片、下面往前多包一點）
   c = mix(c, C.heel, sm(-0.003, 0.003, e2)); c = mix(c, SEW, sew(e2) * sm(0.95, 0.85, h));
-  if (!lace && side > 0.25) {
+  if (S.pat && !lace) c = PAT[S.pat](c, u, r, s, r - MIDr, Math.max(0.02, r / Math.max(0.05, h) - MIDr), sm(-0.003, 0.003, e2));
+  if (!lace && side > 0.25 && S.g !== 'none') {
     const stripe = (off, w, u0) => {   // 中心線：鞋跟這邊低、往鞋帶孔那邊彎上去
       const x = u - 0.31, yc = 0.4 + off + 0.8 * Math.sqrt(x * x + 0.004) + 0.36 * x;   // 從鞋帶孔斜斜往後下方，靠鞋跟那邊圓圓地轉彎往上翹
       const m = sm(u0 - 0.01, u0 + 0.02, u) * sm(0.66, 0.62, u);
