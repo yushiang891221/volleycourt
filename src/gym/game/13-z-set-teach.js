@@ -28,9 +28,10 @@ const settLeft = () => { const pr = vbPredict(SETT.b.m.position, SETT.b.v, EYE +
 const settDist = () => Math.hypot(SETT.at[0] - walk.x, SETT.at[1] - walk.z);
 const settFree = () => !(walk.air || walk.jumpPrep || walk.dive || walk.down > 0 || walk.serve || walk.jserve || walk.emote);   // 現在按舉球有沒有用（剛跳起來、撲倒時沒用：不能停在那裡等他按）
 const settHeld = () => !!(walk.setAim && !walk.setAim.shot);
-function settPush() {   // 正在往黃圈推嗎（停住時走路那段沒在跑，自己算；方向照畫面）
+const settPush = () => settPushTo(SETT.at);
+function settPushTo(at) {   // 正在往黃圈推嗎（停住時走路那段沒在跑，自己算；方向照畫面）
   const k = walk.keys, on = (...q) => (q.some((x) => k.has(x)) ? 1 : 0), f = on('w', 'arrowup') - on('s', 'arrowdown') - walk.joy.y, s = on('d', 'arrowright') - on('a', 'arrowleft') + walk.joy.x, m = Math.hypot(f, s); if (m < 0.3) return false;
-  const y = typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw, dx = SETT.at[0] - walk.x, dz = SETT.at[1] - walk.z, d = Math.hypot(dx, dz) || 1;
+  const y = typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw, dx = at[0] - walk.x, dz = at[1] - walk.z, d = Math.hypot(dx, dz) || 1;
   return ((-Math.sin(y) * f + Math.cos(y) * s) * dx + (-Math.cos(y) * f - Math.sin(y) * s) * dz) / m / d > 0.2;
 }
 // ---- 第一顆的走路：推對方向（手機＝按住舉球）才走，速度剛好趕上；其他時候站好

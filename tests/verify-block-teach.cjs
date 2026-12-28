@@ -1,0 +1,55 @@
+// 攔網教學（12-28 使用者「要做」、12-27「什麼時候要籃網 怎麼轉籃網手」）：照畫面做一定攔得到；第一顆停三次，第二顆不停；手不移就碰不到；沒做到只說一個詞
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const { engine, source, constSource } = require('./tutorial-engine.cjs');
+const RUN = 2.6, UP = 0.45;   // UP 對面離地到打到球幾秒
+function game(phone, at, stage) {
+  const f = engine(), c = f.c, W = c.walk, el = {}; let now = 5000; f.setTime(now);
+  c.$ = () => Object.assign(el, { hidden: false, style: {}, dataset: {}, clientWidth: 0 }); c.PHONE_VIEW = phone; c.LOBBY_MODE = false; c.window.__rkOn = false; c.roomSpectator = () => false; c.PF = { yaw: 0 }; c.pfCam = () => phone; c.VBSettings.values.keys = {}; c.VBSettings.keyName = String; c.esc = String;
+  c.staPay = () => 1; c.VB_BLOCK_WORD = {}; for (const n of ['recHit', 'vbPop', 'vbGradePop', 'buzz', 'vbHitStop', 'vbImpact', 'vbBlockFx']) c[n] = () => {}; c.gameRandom = () => 0.99; c.vmSay = () => {}; c.VM_OPT = {}; c.vbSetPhone = () => phone; c.vbManualSetCancel = () => {};
+  for (const n of ['vbBlockHands', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply', 'vbFwd']) if (typeof c[n] !== 'function' || n.startsWith('vbBlock')) vm.runInContext(source(n), c);
+  const court = c.state.items[0], sg = 1, put = (x, z) => c.toWorldOf(court, sg * x, z); [W.x, W.z] = put(at[0], at[1]); c.camera.position.set(W.x, c.EYE, W.z);
+  const [nx, nz] = put(0, at[1]); W.yaw = c.PF.yaw = Math.atan2(W.x - nx, W.z - nz); W.joy = { x: 0, y: 0 };
+  const m = new c.THREE.Mesh(), b = { m, v: new c.THREE.Vector3(), rest: 0, lk: 'set' }, [mx, mz] = put(-1.9, 0); m.position.set(mx, 2.4, mz); c.balls.push(b);
+  Object.assign(c.VM, { on: true, host: true, phase: 'rally', ball: b, six: false, c: court, t: 0, ai: new Map(), team: [['me', 'aiT'], ['ai1', 'ai2']], touch: { team: 1, n: 2, last: 'ai1' }, sc: [0, 0], poss: [null, null] }); c.NET.peers = new Map();
+  c.vmTeamOf = (id) => (id === 'me' || id === 'aiT' ? 0 : 1); c.vmPos = () => null; c.vmOnTouch = () => {}; c.vmGrade = () => {};
+  const words = [], seen = [], out = [], a = { y: 0, vy: 0 }; vm.runInContext('spkWord = this.W0', Object.assign(c, { W0: (w) => words.push(w) }));
+  c.O = { stage, c: court, sg, side: 1, el: null, ring: () => {}, att: () => a, done: (r) => out.push(r) }; c.B = b;
+  const side = vm.runInContext('blktStart(B, O); blktSide(O.c, O.sg)', c), [tx, tz] = put(-0.85, side * 1.7), T = 1.7, p = m.position; b.v.set((tx - p.x) / T, (3.2 - p.y) / T + 4.9 * T, (tz - p.z) / T); c.Z = side; vm.runInContext('blktSet(Z)', c);
+  const S = () => vm.runInContext('BLKT', c), left = () => vm.runInContext('blktLeft()', c); let shot = false, gone = 0;
+  const tick = (wall, input) => {
+    f.setTime(now += wall * 1000); const v0 = tick.v ?? c.performance.now(), dt = Math.min(0.05, ((tick.v = c.performance.now()) - v0) / 1000), held = c.blktTick(dt), s = S(); if (s && s.ui && s.ui !== seen.at(-1)) seen.push(s.ui); input(s, dt); if (held || !dt) return;
+    c.VB.dt = dt; const mv = s && !s.stage && ['run', 'wait'].includes(s.ph) ? c.blktGo(dt) : W.want || [0, 0]; if (!W.air) { W.x += mv[0] * dt; W.z += mv[1] * dt; }
+    c.vbAirStep(dt); c.vbBlockHands(dt); c.camera.position.set(W.x, c.EYE + (W.air ? W.air.y : 0), W.z);
+    const t = s ? left() : 0; if (s && !shot) { if (t < UP) { gone += dt; a.y = Math.max(0.01, 3.6 * gone - 4.9 * gone * gone); a.vy = 3.6 - 9.8 * gone; } if (t <= dt / 2) { shot = true; b.v.set(0, 0, 0); c.blktShot(b); } }
+    c.updateBalls(dt);
+  };
+  return { f, c, W, b, S, a, tick, left, seen, out, words, put, side };
+}
+const walk = (g, s, on) => { const { W } = g, dx = s.at[0] - W.x, dz = s.at[1] - W.z, d = Math.hypot(dx, dz); W.want = on && d > 0.12 ? [dx / d * RUN, dz / d * RUN] : [0, 0]; };
+const keys = (g, s, on) => { const { W } = g, y = W.yaw, dx = s.at[0] - W.x, dz = s.at[1] - W.z, f = -dx * Math.sin(y) - dz * Math.cos(y), r = dx * Math.cos(y) - dz * Math.sin(y); for (const [k, v] of [['w', f > 0.1], ['s', f < -0.1], ['d', r > 0.1], ['a', r < -0.1]]) on && v ? W.keys.add(k) : W.keys.delete(k); };
+const AT = [[4, 0], [5, -2.1], [3.5, 3], [1.7, 1.5], [1.6, -2], [5, 1]], FPS = { '60 張': () => 1 / 60, '20 張': () => 1 / 20, '一張 0.15～0.4 秒': (n) => 0.15 + ((n * 37) % 100) / 400 };
+for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of Object.entries(FPS)) {   // 第一顆：停三次，沒動就一直停著；照做一定攔到
+  const g = game(phone, at, 0), { W } = g, say = `${phone ? '手機' : '電腦'}、站在 ${at}、${fps}　`; let idle = 0, last = '', y = 0;
+  for (let i = 0; i < 6000 && !g.out.length; i++) g.tick(fr(i), (s) => {
+    if (!s) return; const u = s.ui || ''; if (u !== last) { last = u; idle = u.endsWith('!') && s.ph.endsWith('?') ? 30 : 0; y = g.b.m.position.y; } if (idle > 0) { idle--; assert.equal(g.b.m.position.y, y, '停住時球不能動'); return; }
+    keys(g, s, u === 'go!' || s.ph === 'run'); if (u === 'jump!' && s.ph === 'jump?') g.c.vbJump('block'); if (u === 'move!' && s.ph === 'move?') W.blkAim = Math.max(-0.5, Math.min(0.5, (W.blkAim || 0) + s.dir * 0.05));
+  });
+  assert.deepEqual(g.seen, ['go!', 'jump!', 'move!'], say + g.seen); assert(g.out[0]?.ok && g.out[0].hit.kind === 'stuff', say + JSON.stringify(g.out)); const [vx] = g.c.toLocalOf(g.c.VM.c, g.b.m.position.x + g.b.v.x, g.b.m.position.z + g.b.v.z); assert(vx < 0, say + '球要回對面');
+  if (process.env.SHOW) console.log(say, JSON.stringify(g.out[0]));
+}
+let n = 0, ok = 0; const bad = [];
+for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of Object.entries(FPS).slice(0, 2)) for (const late of [0.15, 0.25, 0.35]) {   // 第二顆：不停。看到字 late 秒後才動
+  const g = game(phone, at, 1), { W } = g; let since = 0, u0 = '', go = false, jump = false;
+  for (let i = 0; i < 6000 && !g.out.length; i++) g.tick(fr(i), (s, dt) => {
+    if (!s) return; const u = s.ui || ''; assert(!u.endsWith('!'), '第二顆不能停'); if (u !== u0) { u0 = u; since = 0; } since += dt; if (u === 'go' && since >= late) go = true; walk(g, s, go);
+    if (u === 'jump' && since >= late && !jump) { jump = true; g.c.vbJump('block'); } if (u === 'move' && since >= 0.05) W.blkAim = Math.max(-0.5, Math.min(0.5, (W.blkAim || 0) + s.dir * 6 * dt));
+  });
+  n++; if (g.out[0]?.ok) ok++; else bad.push(`${phone ? '手機' : '電腦'} ${at} ${fps} ${late}：${JSON.stringify(g.out[0])} ${g.words}`);
+}
+console.log(`不停的球照字做：${ok}／${n} 攔到`); if (process.env.SHOW) console.log(bad.join('\n')); assert(ok / n > 0.9, bad.slice(0, 5).join('\n'));
+for (const [why, plan] of [['沒站到他前面', {}], ['要按攔網', { run: 1 }], ['手沒移過去', { run: 1, jump: 0.15 }], ['跳太早', { run: 1, early: 1 }]]) {   // 沒做到只說一個詞
+  const g = game(false, [3.5, 1], 1); let t = 0; for (let i = 0; i < 4000 && !g.out.length; i++) g.tick(1 / 60, (s, dt) => { if (!s) return; walk(g, s, plan.run); if (s.up) t += dt; if (plan.jump && t >= plan.jump && !s.jumped || plan.early && g.left() < 1.1 && !s.jumped) g.c.vbJump('block'); });
+  assert.equal(g.out[0]?.ok, false, why); assert.equal(g.words.join(), why, JSON.stringify(g.out[0]));
+}
+{ const g = game(true, [4, 0], 0); g.c.NET.on = true; assert.equal(g.c.blktTick(1 / 60), false); assert.equal(g.S(), null); }   // 連線時不停時間
+console.log('verify-block-teach：全部通過');

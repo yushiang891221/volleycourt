@@ -35,7 +35,7 @@ const gameAccount = GUEST ? { signedIn: async () => null, accessToken: async () 
 const VS_AI = vsAi();   // 12-26 練習的「跟電腦打」：{ size: '2v2', lv: 1～5 }，不是就 null（13-z-vs-ai.js）
 if (TRIAL) trialStep('open');
 if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
-for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { spkInput(e); settInput(e); }, true);   // 助跑扣球、舉球教學（13-z-spike-teach.js、13-z-set-teach.js）；沒在教就什麼都不做
+for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { spkInput(e); settInput(e); blktInput(e); }, true);   // 助跑扣球、舉球、攔網教學（13-z-spike-teach.js、13-z-set-teach.js、13-z-block-teach.js）；沒在教就什麼都不做
 try { if (!DEV_LOCAL && !GUEST) await gameAccount.accessToken(); if (!GUEST && new URLSearchParams(location.search).has('trial')) throw new Error('有登入的人不進訪客的場'); } catch {
   if (new URLSearchParams(location.search).get('lobby') === '1') throw new Error('大廳球館：還沒登入');   /* 放在大廳背景時不要跳頁（不然大廳裡又套一個大廳） */
   keepRoom();   /* 點房間網址進來但還沒登入：登入後接回那個房間 */

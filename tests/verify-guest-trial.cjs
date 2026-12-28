@@ -165,6 +165,22 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
         if (${MOBILE}) { if (!aim && t < G.settPress) { aim = 1; pe('pointerdown'); } }
         else if (!aim && t <= s.need + 0.1) { aim = 1; W.yaw = Math.atan2(-(s.tgt[0] - W.x), -(s.tgt[1] - W.z)); W.pitch = 0.72; kb('keydown', K.sf); }
         if (aim === 1 && t < 0.06) { aim = 2; ${MOBILE} ? pe('pointerup') : kb('keyup', K.sf); } }; G.settPress = ${Number(process.env.PRESS) || 1.6}; go(); })()`);
+    // 12-28 攔網（13-z-block-teach.js）：會停的那顆用真的按鍵、滑鼠／手指（走到黃圈在頁面裡推）；不停的那幾顆看到字就做
+    const blkt = { seen: [] };
+    const blkStop = async (p) => {
+      if (p === 'go!') { await press('recv'); await press('block'); assert((await st()).held, '還沒走過去：按別的都不算'); await ev(`__gym.blktRun = 1`); return; }
+      if (p === 'jump!') { await press('recv'); assert((await st()).held, '按錯鍵要繼續等'); await press('block'); return; }
+      const d = await ev(`__gym.blkS()?.dir || 1`), [x, y] = await ev(`[innerWidth * .62, innerHeight * .4]`);
+      if (MOBILE) { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 5 }] }); for (let i = 1; i <= 6; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + d * i * 20, y, id: 5 }] }); await sl(30); } await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+      else for (let i = 1; i <= 8; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + d * i * 20, y }); await sl(30); }
+    };
+    await ev(`(() => { const G = __gym, W = G.walk, K = VBSettings.values.keys, kb = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c, key: c })), on = new Set(), log = G.blktLog = []; let last = null, ball = null, j = 0;
+      const keys = (want) => { for (const k of 'wasd') { const w = want.includes(k); if (w !== on.has(k)) { kb(w ? 'keydown' : 'keyup', K[k]); w ? on.add(k) : on.delete(k); } } if (${MOBILE}) { W.joy.x = want.includes('d') ? 1 : want.includes('a') ? -1 : 0; W.joy.y = want.includes('w') ? -1 : want.includes('s') ? 1 : 0; } };
+      const go = () => { requestAnimationFrame(go); const r = G.blkt; if (r && r !== last) { last = r; log.push({ s: r.stage, ok: r.ok, why: r.why, shot: r.shot, late: r.late && +r.late.toFixed(2), d: r.d && +r.d.toFixed(2), aim: +r.aim.toFixed(2) }); }
+        const s = G.blkS(); if (!s) { if (ball) { keys(''); ball = null; G.blktRun = 0; } return; } if (s.b !== ball) { ball = s.b; j = 0; }
+        if (s.stage || G.blktRun) { const y = G.PF?.on && G.pfCam() ? G.PF.yaw : W.yaw, dx = s.at[0] - W.x, dz = s.at[1] - W.z, f = -dx * Math.sin(y) - dz * Math.cos(y), q = dx * Math.cos(y) - dz * Math.sin(y); keys(s.d < 0.2 || W.air ? '' : (f > 0.12 ? 'w' : f < -0.12 ? 's' : '') + (q > 0.12 ? 'd' : q < -0.12 ? 'a' : '')); }
+        if (!s.stage) return; if (s.up && !j) { j = 1; if (${MOBILE}) for (const t of ['pointerdown', 'pointerup']) document.querySelector('#vpad button[data-act="block"]').dispatchEvent(new PointerEvent(t, { pointerId: 79, button: 0, pointerType: 'touch', bubbles: true, cancelable: true })); else { kb('keydown', K.b); kb('keyup', K.b); } }
+        if (s.jumped && W.air) W.blkAim = Math.max(-0.5, Math.min(0.5, (W.blkAim || 0) + s.dir * 0.12)); }; go(); })()`);
     const teachLog = [], T0 = Date.now(), holds = {}; let lastP = null, dirs = '', S;
     let ran = false;
     if (TEACH) for (; Date.now() - T0 < 460000; await sl(40)) {
@@ -189,6 +205,11 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       if (su) {   // 舉球停三次（手機兩次，人自己跑過去）：該去了、該按住、該放開
         await shot('教-舉-' + su.replace('!', '')); sett.seen.push(su); holds.set = 1; await setStop(su); await until(`照「${su}」做了接著走`, `!__gym.teach.clock.held || __gym.settUi !== '${su}'`, 8000).catch(async (e) => { throw new Error(e.message + '　' + JSON.stringify(await ev(`[__gym.settS(), __gym.settUi]`), (k, v) => k === 'b' ? undefined : v)); }); continue;
       }
+      const bu = await ev(`__gym.blkS() && __gym.blktUi`);
+      if (bu) {   // 攔網停三次：走到他前面、他跳了、手移過去
+        if (process.env.LATE) await ev(`__gym.teach.served = false`);   // 當成還沒輪過自己發球
+        await shot('教-攔-' + bu.replace('!', '')); blkt.seen.push(bu); holds.block = 1; await blkStop(bu); await until(`照「${bu}」做了接著走`, `!__gym.teach.clock.held || __gym.blktUi !== '${bu}'`, 8000).catch(async (e) => { throw new Error(e.message + '　' + await ev(`JSON.stringify({ ...__gym.blkS(), b: 0 })`)); }); if (bu !== 'go!') { await sl(120); await shot('教-攔了-' + bu.replace('!', '')); } continue;
+      }
       const k = S.plan; await sl(700); await shot('教-停-' + k); const S2 = await st();   // 沒按：球、電腦、自己、時間都不能動
       for (const q of ['t', 'me', 'ball', 'ai', 'now', 'sc', 'yaw']) assert.deepEqual(S2[q], S[q], `暫停時「${q}」不能動`);
       if (k === 'spike') {   // 停三次：該跑、該跳、該放開
@@ -200,13 +221,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       await ev(`dispatchEvent(new Event('blur')); dispatchEvent(new Event('resize')); document.dispatchEvent(new Event('visibilitychange'))`); assert((await st()).held, '切出去再回來還是停在同一刻');
       const under = await ev(`(() => { const e = document.elementFromPoint(innerWidth * .6, innerHeight * .55); return e ? e.tagName + '#' + e.id + '.' + e.className : '無'; })()`);
       if (!MOBILE) assert.doesNotMatch(under, /^(BUTTON|A|INPUT|DIALOG)#/, '點球場的位置被按鈕蓋住：' + under);
-      if (process.env.LATE && k === 'block') await ev(`__gym.teach.served = false`);   // 當成還沒輪過自己發球
       await press(k); await until(`按了「${k}」放開`, `!__gym.teach.clock.held`, 5000); const S3 = await st(); holds[k] = (holds[k] || 0) + 1;
-      if (k === 'block') {   // 攔網：按了先跳起來，對面扣下來才攔回去，球要落在對面、我們得分
-        const jump = await ev(`!!__gym.walk.air || __gym.teach.done.block`); assert(jump, '按了攔網要跳起來'); await sl(120); await shot('教-按了-block');
-        await until('攔到', `__gym.teach.done.block`, 20000); await shot('教-攔到'); await until('攔回對面落地得分', `__gym.vm.phase !== 'rally' && __gym.vm.srvTeam === 0`, 20000); assert.equal(await ev(`__gym.vm.sc.join()`), '0,0', '教的球不算分');
-        assert.match(teachLog.at(-1) || '', /block!/, '暫停時要提示攔網'); continue;
-      }
       assert(!S3.held && S3.done.includes(k), `按了「${k}」要接著走`);
       const mv = Math.hypot(S3.ball[0] - S.ball[0], S3.ball[1] - S.ball[1], S3.ball[2] - S.ball[2]), went = S3.t - S.t; assert(mv < 0.3 + went * 25, `恢復時球不能跳一格：${mv.toFixed(2)} 公尺、${went.toFixed(2)} 秒`);
       await sl(150); await shot('教-按了-' + k);
@@ -219,7 +234,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     if (TEACH) {
       console.log('教學過程：\n  ' + teachLog.join('\n  '));
-      assert(!S.on, '教學沒有教完'); assert.deepEqual(holds, { recv: 1, set: 1, spike: 1, block: 1 }, '接、攔各停一次，舉、扣停三次'); assert.equal(await ev(`__gym.teach.spkOk`), true, '不停的球照時間按要打得到：' + JSON.stringify(await ev(`[__gym.spk, __gym.spkLog]`))); assert.deepEqual(spk.seen.slice(0, 3), ['run!', 'jump!', 'rel!'], '扣球停三次：該跑、該跳、該放開'); console.log('舉球：' + sett.seen.join('、') + '　' + JSON.stringify(await ev(`__gym.settLog`))); assert.deepEqual([...new Set(sett.seen)], MOBILE ? ['go!', 'rel!'] : ['go!', 'press!', 'rel!'], '舉球停的順序'); assert.equal(await ev(`__gym.teach.setOk`), true, '不停的舉球照時間按，隊友要打得到'); S.order = S.done.filter((k) => k !== 'move'); assert.deepEqual(S.done.sort(), ['block', 'move', 'recv', 'set', 'spike']); assert(S.served, '發球要亮過一次、按了就發出去'); assert.equal(await ev(`__gym.vm.to`), 3, '教完打到 3 分');
+      assert(!S.on, '教學沒有教完'); assert.deepEqual(holds, { recv: 1, set: 1, spike: 1, block: 1 }, '接停一次，舉、扣、攔停三次'); assert.equal(await ev(`__gym.teach.spkOk`), true, '不停的球照時間按要打得到：' + JSON.stringify(await ev(`[__gym.spk, __gym.spkLog]`))); assert.deepEqual(spk.seen.slice(0, 3), ['run!', 'jump!', 'rel!'], '扣球停三次：該跑、該跳、該放開'); console.log('舉球：' + sett.seen.join('、') + '　' + JSON.stringify(await ev(`__gym.settLog`))); assert.deepEqual([...new Set(sett.seen)], MOBILE ? ['go!', 'rel!'] : ['go!', 'press!', 'rel!'], '舉球停的順序'); assert.equal(await ev(`__gym.teach.setOk`), true, '不停的舉球照時間按，隊友要打得到'); console.log('攔網：' + blkt.seen.join('、') + '　' + JSON.stringify(await ev(`__gym.blktLog`))); assert.deepEqual([...new Set(blkt.seen)], ['go!', 'jump!', 'move!'], '攔網停的順序'); assert.equal(await ev(`__gym.blktLog.some((r) => r.s && r.ok)`), true, '不停的攔網照字做要攔得到'); S.order = S.done.filter((k) => k !== 'move'); assert.deepEqual(S.done.sort(), ['block', 'move', 'recv', 'set', 'spike']); assert(S.served, '發球要亮過一次、按了就發出去'); assert.equal(await ev(`__gym.vm.to`), 3, '教完打到 3 分');
       assert.deepEqual(await ev(`['ai1', 'ai2', 'aiT'].map((k) => __gym.vm.ai.get(k).lv ?? null)`), vm.lv, '教完電腦要換回原本的強度');
       ok('走位、接球、舉球、攔網各教一次，助跑扣球停三次再自己做一次；沒按不會動、按錯不算、按對接著走，教完放手');
     }

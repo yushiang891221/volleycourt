@@ -1,0 +1,99 @@
+// ---------------------------------------------------------------- 攔網教學：什麼時候攔、對準誰、手往哪邊移（交接/新手教學重做_1227.md 第 4 項；12-28 使用者「要做」）
+// 12-27 使用者：「什麼時候要籃網 怎麼轉籃網手」
+//   第一顆停三次：對面舉球了 → 自己走到網前對準他 → 他跳了 → 按攔網 → 他往旁邊打 → 手移過去（stage 0）
+//   第二顆起不停，只亮信號（stage 1）：自己走到、自己跳、手自己移，碰到球才算會
+//   判定就是比賽的攔網（11-volley-control.js vbBlockTest）；這裡只決定對面舉到哪、往哪邊打：一律往場中間打，球過網時離身體 0.75～0.85 公尺（手不移就碰不到，要差 0.65 公尺內）
+var BLKT = null;
+const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.3, slow: 0.12 };   // x 站離網多遠；side 對面從左右哪裡扣；off 球離身體多遠（第一顆、之後）；aim 手要移多少；slow 手開始移以後時間多慢
+// 對面這一下舉到哪一邊：離玩家遠的那邊（一定要走），太遠就近的
+function blktSide(c, sg) { const [x, z] = toLocalOf(c, walk.x, walk.z), far = z > 0 ? -1 : 1; return Math.hypot(x - sg * BLKT_C.x, far * BLKT_C.side - z) < 4.2 ? far : -far; }
+// o：{ stage, c 球場, sg 我這邊, side 對面從哪邊扣, att()＝攻擊手（y 高度、vy）, el 字卡, ring(秀不秀, x, z), done(結果) }；b 還沒舉出來之前（對面剛接起來）也可以先叫，之後 blktSet
+function blktStart(b, o) {
+  blktStop(); const N = toWorldOf(o.c, 0, 0), A = toWorldOf(o.c, o.sg, 0);
+  BLKT = { b, ...o, ph: 'see', clock: teachClock(), net: Math.atan2(A[0] - N[0], A[1] - N[1]), t0: performance.now(), wall: 0, at: null, set: false, up: 0, jumped: 0, shot: 0, hit: null, d: 9, dir: 0, mv: [0, 0], ui: null };
+  blktSet(null); document.documentElement.classList.add('tc-blk');
+}
+function blktSet(side) {   // 要站的地方：攻擊手正前面、往場中間 0.25 公尺（才看得到他）
+  const S = BLKT; if (side) { S.side = side; S.set = true; S.t0 = performance.now(); } const at = toWorldOf(S.c, S.sg * BLKT_C.x, side ? S.side * (BLKT_C.side - 0.25) : 0); S.at = at;
+  const I = toWorldOf(S.c, 0, -S.side), O = toWorldOf(S.c, 0, 0), y = S.net; S.in = [I[0] - O[0], I[1] - O[1]]; S.dir = Math.sign(Math.cos(y) * S.in[0] - Math.sin(y) * S.in[1]) || 1;   // 場中間在畫面的右邊（1）還是左邊（-1）
+  S.yaw = S.net + S.dir * 0.22;   // 稍微看向攻擊手
+}
+function blktStop() { const S = BLKT; if (!S) return; blktUi(''); S.ring(false); BLKT = null; S.clock.go(); document.documentElement.classList.remove('tc-blk'); }
+const blktDist = () => Math.hypot(BLKT.at[0] - walk.x, BLKT.at[1] - walk.z);
+// 碰到就是攔死（比賽會看運氣：攔死、彈起來、被打手）：剛學會要看得到球被攔回去
+const blktKind = (b, kind) => (BLKT && BLKT.b === b ? 'stuff' : kind);
+const blktFree = () => !(walk.air || walk.jumpPrep || walk.dive || walk.down > 0 || walk.serve || walk.jserve || walk.emote);
+const blktAim = () => (walk.air && walk.air.block ? (walk.blkAim || 0) * BLKT.dir : 0);   // 手往球那邊移了多少
+const blktLeft = () => { const S = BLKT, pr = S.set ? vbPredict(S.b.m.position, S.b.v, 3.2) : null; return pr ? pr.t / (VB.ts || 1) : -1; };   // 還有幾秒他就會打到（真的秒）
+// ---- 第一顆的走路：推對方向才走，速度剛好趕上
+function blktGo(dt) {
+  const S = BLKT, dx = S.at[0] - walk.x, dz = S.at[1] - walk.z, d = Math.hypot(dx, dz), v = S.ph === 'run' ? clamp(d / Math.max(0.15, blktLeft() - 0.9), 1.8, 5) : S.ph === 'wait' ? 2.5 : 0, k = Math.min(1, dt * 12), w = d < 0.03 ? 0 : Math.min(v, d * 8);
+  S.mv = [S.mv[0] + ((d ? dx / d : 0) * w - S.mv[0]) * k, S.mv[1] + ((d ? dz / d : 0) * w - S.mv[1]) * k]; return S.mv;
+}
+// ---- 每格一次；回傳 true＝停住
+function blktTick(dt) {
+  const S = BLKT; if (!S) return false; const K = S.clock, W = K.real(), wd = Math.min(0.05, S.wall ? (W - S.wall) / 1000 : 0); S.wall = W;
+  if (!walk.on || NET.on || walk.sit) { blktStop(); return false; }
+  if (K.held) {
+    walk.yaw = S.vy; walk.pitch = S.vp; if (!blktDid()) return true;
+    blktUi(S.ph === 'slide' ? 'move' : '', S.ph === 'slide'); if (S.ph === 'slide') K.rate(BLKT_C.slow); else K.go(); return false;
+  }
+  if (blktOver() || RP.on) return false;
+  const a = S.att(), d = (S.d = blktDist()); if (S.set && a && a.y > 0 && !S.up) S.up = performance.now();
+  if (walk.air && walk.air.block && !S.jumped) S.jumped = performance.now(); if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
+  if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
+  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ S.ring(d > BLKT_C.near && !S.jumped, ...S.at); blktSignal(a, d); return false; }
+  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < BLKT_C.near) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
+  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at)) blktHold('go'); }
+  if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
+  if (S.ph === 'air' && S.shot) blktHold('move');
+  if (S.ph === 'slide') {   // 時間很慢：手照真的時間移過去，看得到手碰到球
+    const need = clamp(walk.blkAim || 0, -0.5, 0.5) - (walk.blkShift || 0), m = 1.6 * wd; walk.blkShift = (walk.blkShift || 0) + clamp(need, -m, m);
+    const [lx] = toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z); if ((walk.blkShift || 0) * S.dir < BLKT_C.aim - 0.02 && lx * S.sg > -0.25) blktHold('move');   // 手還沒到，球先停在網子那邊等
+  }
+  return K.held;
+}
+function blktHold(what) { const S = BLKT; S.ph = what + '?'; S.vy = walk.yaw; S.vp = walk.pitch; S.clock.hold(); blktUi(what, true); }
+function blktDid() {   // 停住時：做對了沒
+  const S = BLKT;
+  if (S.ph === 'go?') { if (!settPushTo(S.at)) return false; S.ph = 'run'; return true; }
+  if (S.ph === 'jump?') { if (!(walk.air?.block || walk.jumpPrep)) return false; S.ph = 'air'; return true; }
+  if (blktAim() < BLKT_C.aim) return false; S.ph = 'slide'; return true;
+}
+// ---- 他打下去那一刻（trialSteer）：球改往場中間打，過網時離玩家的身體 0.75～0.85 公尺
+function blktShot(b) {
+  const S = BLKT, [px, pz] = toLocalOf(S.c, b.m.position.x, b.m.position.z), [, z] = toLocalOf(S.c, walk.x, walk.z), p = b.m.position, up = walk.air ? walk.air.y : 0;
+  const tx = S.sg * 0.12, tz = clamp(z, -3, 3) - S.side * BLKT_C.off[S.stage ? 1 : 0], y = clamp(p.y - 0.05, NETS[state.net].h + 0.25, EYE + up + 0.95), T = clamp(Math.hypot(px - tx, pz - tz) / (S.stage ? 7.5 : 14), 0.06, 0.17), [wx, wz] = toWorldOf(S.c, tx, tz);
+  S.vin = b.v.length(); b.v.set((wx - p.x) / T, (y - p.y) / T + 4.9 * T, (wz - p.z) / T); b.acc = null; b.float = null; b.err = null; b.mine = false; S.shot = performance.now(); S.sd = blktDist();
+}
+// ---- 第二顆起：不停，該做的時候亮一下
+function blktSignal(a, d) { const S = BLKT; blktUi(S.jumped ? (S.land ? '' : 'move') : S.up ? 'jump' : d > BLKT_C.near ? 'go' : S.set ? 'wait' : ''); }
+function blktEvent(name, d, ball) { const S = BLKT; if (!S || name !== 'block' || ball !== S.b || S.hit) return; S.hit = { kind: d.kind, aim: d.aim, t: performance.now() }; S.ph = 'out'; S.clock.go(); blktDone(true, ''); }
+function blktOver() {
+  const S = BLKT, b = S.b; if (S.shot ? performance.now() - S.shot < 450 && !b.floorHit : balls.includes(b) && !b.floorHit && VM.phase === 'rally' && VM.ball === b) return false;
+  blktDone(false, !S.shot ? '' : !S.jumped ? (S.sd > 1.3 ? '沒站到他前面' : '要按攔網') : S.sd > 1.3 ? '沒站到他前面' : S.jumped - S.up < -100 || S.land ? '跳太早' : S.jumped - S.up > 450 || S.aimed ? '跳太慢' : '手沒移過去'); return true;
+}
+function blktDone(ok, why) {
+  const S = BLKT, r = { stage: S.stage, ok, why, shot: !!S.shot, hit: S.hit, late: S.up && S.jumped ? (S.jumped - S.up) / 1000 : null, d: S.sd, aim: walk.blkAim || 0 }, done = S.done; blktStop();
+  if (window.__gym) window.__gym.blkt = r; if (r.why) spkWord(r.why); done?.(r);
+}
+// ---- 畫面：一句短話
+function blktUi(k, hold = false) {
+  const S = BLKT; if (!S) return; const id = k ? k + (hold ? '!' : '') : ''; if (S.ui === id) return; S.ui = id; if (window.__gym) window.__gym.blktUi = id;
+  const ph = vbSetPhone(), root = document.documentElement, card = S.el?.querySelector('.tc-card'); root.classList.toggle('tc-hold', hold);
+  if (k) { root.dataset.sett = k; if (k === 'jump') root.dataset.tc = 'block'; else delete root.dataset.tc; } else { delete root.dataset.tc; delete root.dataset.sett; }
+  if (!card) return; card.hidden = !k; if (!k) return;
+  const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, e = key('b'), side = S.dir > 0, w = ['w', 'a', 's', 'd'].map(key).join('');
+  const pc = { 'go!': `對面要扣了，你去攔　${w}走到黃圈`, 'jump!': `他跳了　按${e}`, 'move!': side ? '手移向球　滑鼠往右' : '手移向球　滑鼠往左', go: '你去攔　走到黃圈', wait: `他一跳就按${e}`, jump: `按${e}`, move: side ? '滑鼠往右' : '滑鼠往左' };
+  const tp = { 'go!': '對面要扣了，你去攔　搖桿走到黃圈', 'jump!': '他跳了　按「攔網」', 'move!': side ? '手移向球　右半邊往右拖' : '手移向球　右半邊往左拖', go: '你去攔　走到黃圈', wait: '他一跳就按「攔網」', jump: '按「攔網」', move: side ? '右半邊往右拖' : '右半邊往左拖' };
+  card.innerHTML = `<b>${(ph ? tp : pc)[id]}</b>`;
+}
+// ---- 按鍵（00-imports-setup.js）：第一顆只有「攔網」有用，而且要等停住；空中拖、滑鼠照舊給遊戲
+function blktInput(e) {
+  const S = BLKT; if (!S || S.stage || !walk.on || walk.paused || VBSettings.isOpen || S.ph === 'out' || !(e.type === 'keydown' || e.type === 'pointerdown')) return;
+  const tg = e.target && e.target.closest ? e.target : null; let act = '';
+  if (e.type === 'keydown') { if (/INPUT|TEXTAREA|SELECT/.test(tg?.tagName || '')) return; act = TEACH_KEY[VBSettings.key(e)] || ''; }
+  else if (tg?.closest('button[data-act]')) act = TEACH_ACT[tg.closest('button[data-act]').dataset.act] || 'x';
+  else if (e.pointerType === 'mouse' && locked() /* 滑鼠還沒鎖住：讓他點一下鎖回來，不然移不了手 */ && !tg?.closest('button, a, input, select, dialog, [role="dialog"]')) act = 'x';
+  if (!act) return; e.preventDefault(); e.stopImmediatePropagation(); if (act === 'block' && S.ph === 'jump?' && !e.repeat) vbJump('block');
+}

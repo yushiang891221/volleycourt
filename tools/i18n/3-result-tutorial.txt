@@ -475,3 +475,23 @@ Esc 返回 | Esc to go back | Escで戻る
 按住「舉球」，另一指點「背舉」|舉給 2 號位 | Hold Set, tap Back set with another finger|Set to right | 「トス」長押し＋別の指で「バックトス」|ライトにトス
 按住舉球面向左邊 球到手上放開 | Hold Set to face left, let go when the ball arrives | トス長押しで左を向く ボールが来たら離す
 隊友在右邊 按住舉球，再點「背舉」 | Teammate on your right: hold Set, then tap Back set | 味方は右 トス長押し＋「バックトス」
+對面要扣了，你去攔 | They will spike: go block | 相手が打つ ブロックへ
+他跳了 按 | They jumped: press | 相手が跳んだ
+手移向球 滑鼠往右 | Hands to the ball: mouse right | 手をボールへ マウスを右
+手移向球 滑鼠往左 | Hands to the ball: mouse left | 手をボールへ マウスを左
+你去攔 走到黃圈 | Go block: yellow ring | ブロックへ 黄色い輪
+他一跳就按 | When they jump, press | 相手が跳んだらすぐ
+滑鼠往右 | Mouse right | マウスを右へ
+滑鼠往左 | Mouse left | マウスを左へ
+對面要扣了，你去攔 搖桿走到黃圈 | They will spike: go block. Stick to the yellow ring | 相手が打つ スティックで黄色い輪へ
+他跳了 按「攔網」 | They jumped: press Block | 相手が跳んだ「ブロック」を押す
+手移向球 右半邊往右拖 | Hands to the ball: drag right | 手をボールへ 右半分を右にドラッグ
+手移向球 右半邊往左拖 | Hands to the ball: drag left | 手をボールへ 右半分を左にドラッグ
+他一跳就按「攔網」 | When they jump, press Block | 相手が跳んだらすぐ「ブロック」
+按「攔網」 | Press Block | 「ブロック」を押す
+右半邊往右拖 | Drag right | 右半分を右にドラッグ
+右半邊往左拖 | Drag left | 右半分を左にドラッグ
+沒站到他前面 | Not in front of them | 相手の正面にいない
+要按攔網 | Press block | ブロックを押そう
+跳太慢 | Jumped too late | 跳ぶのが遅い
+手沒移過去 | Hands not on the ball | 手が届いていない

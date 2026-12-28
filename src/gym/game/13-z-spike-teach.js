@@ -18,7 +18,7 @@ function teachClock() {
     if (d && d.get && d.configurable) Object.defineProperty(Event.prototype, 'timeStamp', { ...d, get() { const t = d.get.call(this); return t > 0 ? Math.min(virt(Math.max(t, b)), P.now()) : t; } });
   } catch (e) { /* 改不了就算了，只影響紀錄 */ }
   const rate = (k) => { if (NET.on) k = 1; if (k === r) return; const n = real(); a = virt(n); b = n; r = k; };
-  return (GCLK = { get held() { return r === 0; }, rate, hold() { rate(0); }, go() { rate(1); } });
+  return (GCLK = { real, get held() { return r === 0; }, rate, hold() { rate(0); }, go() { rate(1); } });
 }
 // ---- 開始教一顆：球已經舉出去（spkBall 算好路線）。o：{ stage, c 球場, sg 我這邊, lz 左右位置, el 字卡放哪, glide 幫忙走回起點, done(結果) }
 function spkBall(b, c, sg, lz, T) {

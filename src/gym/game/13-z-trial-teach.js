@@ -24,8 +24,8 @@ function teachUi(k, hold = false) {
   const root = document.documentElement; root.classList.toggle('tc-hold', hold); if (k) root.dataset.tc = TEACH_BTN[k] || k; else delete root.dataset.tc;
   const card = T.el.querySelector('.tc-card'); card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = K.atk ? key('atk') : '<kbd class="long">滑鼠左鍵</kbd>';
-  const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', recv: key('v') + '接球', spike: mouse + '扣球', block: '對面跳起來，按' + key('b') + '攔網', serve: mouse + '發球', end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球' };
-  const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', spike: '按亮的鍵　扣球', block: '對面跳起來，按亮的鍵　攔網', serve: '按亮的鍵　發球', end: '換你自己打　按住扣球起跳，放開打出去', setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' };
+  const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', recv: key('v') + '接球', spike: mouse + '扣球', serve: mouse + '發球', end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球' };
+  const tp = { move: '用左邊搖桿走到黃圈', recv: '按亮的鍵　接球', spike: '按亮的鍵　扣球', serve: '按亮的鍵　發球', end: '換你自己打　按住扣球起跳，放開打出去', setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' };
   card.innerHTML = `<b>${(ph ? tp : pc)[k]}</b>`;
 }
 function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈；舉球教學給球會掉到哪
@@ -36,7 +36,7 @@ function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈�
 // ---- 學完、跳過
 function teachEnd(learned) {
   const T = TEACH; if (!T || !T.on) return;
-  T.on = false; VM.noScore = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; spkStop(); settStop(); T.clock.go(); teachRing(false); teachUi('');
+  T.on = false; VM.noScore = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; spkStop(); settStop(); blktStop(); T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on'); if (learned || T.quit) VM.freeHit = teachFree;
   if (learned) { T.learned = true; VM.to = TRIAL_RULES.taught; trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
@@ -59,12 +59,17 @@ function teachTick(dt) {
     STA.v = Math.max(STA.v, 0.9); T.mv = null; if (!VM.on || VM.phase === 'over') { settStop(); return false; }
     if (T.prompt) teachUi(''); if (T.ace > VM.t) teachAce(); const held = settTick(dt); if (SETT && !held && !SETT.stage && SETT.ph !== 'out') T.mv = settGo(settLeft(), dt); return held;
   }
+  if (BLKT) {   /* 攔網那一顆 */
+    STA.v = Math.max(STA.v, 0.9); T.mv = null; if (!VM.on || VM.phase === 'over') { blktStop(); return false; }
+    if (T.prompt) teachUi(''); const mate = VM.ai.get('aiT'); if (mate) mate.blk = null;   /* 這一顆是你攔：隊友先別上來 */
+    const held = blktTick(dt); if (BLKT && !held && !BLKT.stage && ['run', 'wait'].includes(BLKT.ph)) T.mv = blktGo(dt); return held;
+  }
   if (T.clock.held) { walk.yaw = T.yaw; walk.pitch = T.pitch; return true; }
   if (!T.seen && $('game-loading').hidden) { T.seen = performance.now(); trialStep('start'); }
   T.mv = null;
   if (!VM.on || VM.phase === 'over') { teachEnd(false); return false; }
   if (RP.on) return false;
-  if ((T.endWait || T.blkTry >= 4) && VM.phase !== 'rally') { teachEnd(true); return false; }
+  if ((T.endWait || T.blkAll >= 6) && VM.phase !== 'rally') { teachEnd(true); return false; }
   STA.v = Math.max(STA.v, 0.9);
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
@@ -125,9 +130,9 @@ const teachAce = () => { for (const a of VM.ai.values()) if (a.team === 1) { a.r
 function trialSteer(b, id, kind) {
   const T = TEACH; if (!T || kind === 'block') return;
   if (!T.on) { if (!T.served && kind === 'serve' && id === vmMe()) { T.served = true; teachUi(''); teachFly(b, -vmSide(0) * 6.5, 0, BALL_R, 1.7); VM.steer = null; } return; }
-  if (T.plan?.kind === 'block' && T.plan.air && vmTeamOf(id) === 1 && ['spike', 'tip', 'hit'].includes(kind)) { teachBlockBall(b); return; }   // 他跳起來了：這一扣打進他手裡
+  if (BLKT) { if (BLKT.set && !BLKT.shot && vmTeamOf(id) === 1 && ['spike', 'tip', 'hit'].includes(kind)) { blktShot(b); return; } if (BLKT.set || vmTeamOf(id) !== 1) blktDone(false, ''); }   // 他打下去了：這一扣往場中間打
   settTouch(id, kind); T.plan = null; const me = vmMe(), team = vmTeamOf(id), s = vmSide(team), tc = VM.touch, n = kind === 'serve' ? 0 : tc.team === team && !tc.serve ? tc.n + 1 : 1, D = T.done;
-  const toBlock = D.recv && D.set && D.spike && !D.block && (T.blkTry || 0) < 4;   // 前三個都會了：對面好好舉一顆、好好扣一顆給他攔（試四次還沒攔到就放手，不讓這場拖太久）
+  const toBlock = D.recv && D.set && D.spike && !D.block && (T.blkAll || 0) < 6;   // 前三個都會了：對面好好舉一顆、好好扣一顆給他攔（一直沒攔到就放手，不讓這場拖太久）
   if (id === me) { if (kind === 'serve') { T.served = true; teachUi(''); teachFly(b, -s * 6.5, 0, BALL_R, 1.7); } return; }
   const over = kind === 'serve' || n >= 3 || kind === 'spike' || kind === 'tip' || kind === 'hit';
   if (team === 0) {
@@ -139,39 +144,19 @@ function trialSteer(b, id, kind) {
   }
   if (!over) {
     if (n === 1) teachFly(b, s * 1.9, clamp(vmL(b.m.position.x, b.m.position.z)[1] * 0.4, -1.5, 1.5), 2.4, 1.5);
-    else if (toBlock) { const [, z] = vmL(b.m.position.x, b.m.position.z), a = vmPos(VM.team[1].find((x) => x !== id)); teachFly(b, s * 0.85, clamp(a ? a.z * 0.6 : z, -2, 2), 3.2, 1.7); }
-    if (toBlock) { teachPlan('block', b, b.m.position.clone()); T.plan.set = n === 2; }
+    if (toBlock && n === 1) blktStart(b, { stage: T.blk || 0, c: VM.c, sg: vmSide(0), side: 1, att: () => VM.ai.get(VM.poss[1]?.attacker), el: T.el, ring: teachRing, done: teachBlockDone });   // 對面接起來了：要來攔了
+    else if (toBlock) { const z = blktSide(VM.c, vmSide(0)); teachFly(b, s * 0.85, z * BLKT_C.side, 3.2, 1.7); if (BLKT) blktSet(z); }
     return;
   }
   if (TEACH_HIT.every((k) => D[k])) return;
   const who = D.recv ? 'aiT' : me, q = vmPos(who), from = b.m.position.clone(), s0 = vmSide(0), lx = s0 * clamp(q.x * s0 - 0.8, 3, 7), lz = clamp(q.z, -3.4, 3.4);   // 還沒學接球 → 打給玩家；學過了 → 打給隊友，他才能傳給玩家舉
   teachFly(b, lx, lz, who === me ? vbRecvHy() : 0.9, kind === 'serve' ? 1.9 : 1.6); if (who === me) teachPlan('recv', b, from);
 }
-// ---- 攔網：攻擊手扣下去那一刻，球改打向他的手；飛到手邊就攔回去（一定攔到，不用亂數）
-function teachBlockBall(b) {
-  const P = TEACH.plan, s = vmSide(0), [, z] = vmL(walk.x, walk.z), p = b.m.position; P.vin = Math.round(b.v.length() * 3.6);   // 字上寫他真的扣多快
-  const y = clamp(p.y - 0.05, NETS[state.net].h + 0.3, EYE + (walk.air ? walk.air.y : 0) + 0.95);
-  teachFly(b, s * 0.12, z, y, clamp(Math.hypot(vmL(p.x, p.z)[0], z - vmL(p.x, p.z)[1]) / 15, 0.05, 0.16)); b.mine = true; b.mineT = performance.now(); P.shot = VM.t;   // mineT：一般的攔網判斷先不要插手（vbBlockTest）
-}
-function teachBlock(dt) {
-  const T = TEACH, P = T.plan, b = P.b, s = vmSide(0), a = VM.ai.get(VM.poss[1]?.attacker);
-  if (P.shot != null) {
-    const [lx] = vmL(b.m.position.x, b.m.position.z);
-    if (lx * s < 0.02 && VM.t - P.shot < 0.3) return;
-    const [, z] = vmL(walk.x, walk.z), at = b.m.position, vin = P.vin, [x1, z1] = vmW(-s * 0.02, z);   // 兩手中間、網子上面
-    at.set(x1, Math.max(at.y, NETS[state.net].h + BALL_R + 0.05), z1); vbMine(b); b.spike = null; teachFly(b, -s * 2.6, clamp(z * 0.6, -2, 2), BALL_R, 0.42);
-    vbImpact(b, 'block', 1); vbHitStop(b, 1); vbBlockFx(at.clone(), 'stuff', true); vbPop(VB_BLOCK_WORD.stuff, `擋下 <b class="sp-k">${vin}</b><small>km/h</small>`, at.clone(), vin);
-    vmOnTouch(b, vmMe(), 'block'); b.blkDone = true; T.ace = VM.t + 2.5; T.plan = null; teachDone('block'); return;
-  }
-  const pr = P.set ? vbPredict(b.m.position, b.v, 3.2) : null; if (pr) P.z = vmL(pr.x, pr.z)[1];
-  if (P.set && !P.sg) { let o = null; for (const x of VM.ai.values()) if (x.team === 1 && x !== a) o = x; P.sg = o && o.z < (P.z ?? 0) ? -1 : 1; }
-  const z0 = (P.z ?? 0) + (P.sg || 0) * 0.35, [bx, bz] = vmW(s * 0.45, z0), [tx, tz] = vmW(-s * 3, z0 + (P.sg || 0) * 1.1); teachFace(   /* 往舉球的人那邊站偏、斜一點看：攻擊手才不會被自己擋住 */Math.atan2(-(tx - bx), -(tz - bz)), 0.2, dt);
-  if (P.air) { if (!walk.air) T.plan = null; return; }   // 落地了還沒扣過來：這球不算，下次再教
-  teachGo(bx, bz, P.set ? Math.max(0.3, (pr ? pr.t / (VB.ts || 1) : 0) - 0.6) : 1.6, dt, 5);
-  if (!P.set || !a || !(a.y > 0) || a.vy > 3.1) return;   // 對面離地了才停：看到他跳就是該按的時候
-  T.blkTry = (T.blkTry || 0) + 1;
-  if (Math.hypot(bx - walk.x, bz - walk.z) > 1.1 || a.vy < -1) { T.plan = null; return; }
-  T.yaw = walk.yaw; T.pitch = walk.pitch; T.clock.hold(); teachUi('block', true);
+// 攔網（12-28 第 4 項）：第一顆停三次，之後不停；自己走到、跳、手移過去碰到球一次就算會，試三顆還沒做到就先往下
+function teachBlockDone(r) {
+  const T = TEACH; if (!T || !T.on) return; T.blkAll = (T.blkAll || 0) + 1; if (r.ok) T.ace = VM.t + 2.5;
+  if (!r.stage) { if (r.ok) T.blk = 1; return; }
+  if (r.shot) T.blkTry = (T.blkTry || 0) + 1; if (r.ok) teachDone('block'); else if (T.blkTry >= 3) teachDone('block', false);
 }
 function teachDone(k, step = true) {
   const T = TEACH; T.done[k] = true; if (step) trialStep(k);
@@ -192,7 +177,6 @@ function teachRally(dt) {
     return;
   }
   const b = P.b; if (b !== VM.ball || !balls.includes(b) || b.floorHit) { T.plan = null; return; }
-  if (P.kind === 'block') { teachBlock(dt); return; }
   if (P.kind === 'spike') return;   // 助跑扣球自己管（spkTick）
   const y = vbRecvHy();
   const pr = vbPredict(b.m.position, b.v, y), hit = !pr || pr.t < 0.02, at = pr || b.m.position, t = pr ? pr.t / (VB.ts || 1) : 0;
@@ -207,7 +191,6 @@ function teachRally(dt) {
 // ---- 按了：從暫停的那一刻接著走，球照算好的路線出去
 function teachHit() {
   const T = TEACH, P = T.plan; if (!P) return; const b = P.b, k = P.kind, me = vmMe(), s = vmSide(0), mate = vmPos('aiT'), vin = b.v.length();
-  if (k === 'block') { T.clock.go(); teachUi(''); T.mv = T.v = [0, 0]; walk.vel = [0, 0]; vbJump('block'); P.air = true; return; }   // 按了就跳；球等對面扣下來（teachBlockBall）
   T.clock.go(); teachUi(''); vbMine(b); skill.dip = 0.05; hands.visible = true; b.spike = null;
   const from = b.m.position.clone(), fly = (lx, lz, y, t) => { const c = { m: { position: from }, v: new THREE.Vector3() }; teachFly(c, lx, lz, y, t); return c.v; };
   let v;
@@ -223,7 +206,7 @@ function teachInput(e) {
     if (/INPUT|TEXTAREA|SELECT/.test(tg?.tagName || '')) return;
     if (e.key === 'Enter' && T.on) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && T.seen && performance.now() - T.seen > 1000) teachSkip(); return; }   // 載入時、剛進場就按到 Enter（開始畫面也用 Enter 按開始）不算跳過
     act = TEACH_KEY[VBSettings.key(e)]; if (!act) return;
-  } else if (tg?.closest('#teach')) return;
+  } else if (BLKT || tg?.closest('#teach')) return;   // 攔網那一顆：空中要拖手，手指不能擋
   else if (tg?.closest('button[data-act]')) act = TEACH_ACT[tg.closest('button[data-act]').dataset.act] || 'x';
   else if (tg?.closest('button, a, input, select, dialog, [role="dialog"]')) return;   // 其他按鈕、選單照舊；空的地方點哪裡都算（小視窗的球場畫面沒有鋪滿整頁）
   else if (e.pointerType === 'mouse') act = e.button === 0 ? 'spike' : 'x';
@@ -232,7 +215,7 @@ function teachInput(e) {
     if (!q || !q.width || Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) > q.width * 0.8) { if (T.clock.held && e.clientX > innerWidth * 0.5) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     act = TEACH_ACT[document.documentElement.dataset.tc];
   }
-  if (SPK || SETT) return;   // 助跑扣球、舉球：按鍵由 spkInput、settInput 管
+  if (SPK || SETT || BLKT) return;   // 助跑扣球、舉球、攔網：按鍵由 spkInput、settInput、blktInput 管
   const want = T.plan ? T.plan.kind : T.prompt === 'serve' ? 'serve' : ''; if (!want) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
   if (want === 'serve') { if (act === 'spike' && walk.hold) startServe('std'); return; }
