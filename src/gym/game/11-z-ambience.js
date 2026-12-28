@@ -28,7 +28,8 @@ const ambMidi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 let AMB_T = 0;
 const ambRest = (ms = 10) => { if (AMB_T) globalThis.vbPerfJob?.('聲音', performance.now() - AMB_T); AMB_T = 0; return new Promise((r) => setTimeout(() => { AMB_T = performance.now(); r(); }, ms)); }, AMB_IR = {};
 // 12-29 正式站開局停頓：聲音一口氣做 40 毫秒以上（安卓最多），每次少畫 2～3 張 → 以前每 3～4 個人聲才休息一次，不管花了多久；改成做超過 6 毫秒就先讓畫面畫（做出來的聲音一模一樣）
-const ambPace = () => performance.now() - AMB_T > (VM.on ? 6 : 14) ? ambRest() : null;   // 還沒開打（選位、載入）放寬一點，早點做好
+const ambBusy = () => RP.on || VM.on && VM.phase === 'rally', ambHold = async () => { do await ambRest(ambBusy() ? 100 : 10); while (ambBusy()); };   // 做到一半開始來回了：停著，死球再接著做
+const ambPace = () => performance.now() - AMB_T > (VM.on ? 6 : 14) ? ambHold() : null;   // 還沒開打（選位、載入）放寬一點，早點做好
 // 球館殘響：跟擊球聲的 sfxIR 同一個算法，分小段做
 async function ambIR(ac, rt) {
   const sr = ac.sampleRate, len = Math.floor(sr * rt), b = ac.createBuffer(2, len, sr);
@@ -39,7 +40,7 @@ async function ambIR(ac, rt) {
   }
   return b;
 }
-async function ambIdle() { AMB_T = 0; await ambRest(VM.on ? 300 : 60); while (RP.on || (VM.on && VM.phase === 'rally')) await ambRest(250); }
+async function ambIdle() { AMB_T = 0; await ambRest(VM.on ? 300 : 60); while (ambBusy()) await ambRest(250); }
 async function ambRender(def) {
   const { sec, tail = 0, ch = 2, sr = 24000, verb = 0, rt = 1.8, seed = 1, peak = 0.9, loop = '', lp = 0, noiseSec = 2 } = def;
   const L = Math.round(sr * sec), T = Math.round(sr * tail), oc = new OfflineAudioContext(ch, L + T, sr), R = ambRng(seed);
@@ -47,9 +48,9 @@ async function ambRender(def) {
   await ambPace();
   let dest = oc.destination; if (lp) { const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; f.connect(dest); dest = f; }
   const inp = oc.createGain(); inp.connect(dest);
-  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); const ir = AMB_IR[rt + '|' + sr] ||= await ambIR(oc, rt); await ambRest(); cv.buffer = ir; await ambRest(); /* 這一下瀏覽器自己要算一陣子、切不開 → 前後都讓畫面先畫 */ g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
+  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); const ir = AMB_IR[rt + '|' + sr] ||= await ambIR(oc, rt); await ambHold(); cv.buffer = ir; await ambRest(); /* 這一下瀏覽器自己要算一陣子、切不開 → 前後都讓畫面先畫 */ g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
   const X = ambKit(oc, inp, R, nb, ch);
-  await ambRest(); await def.build(X, sec); await ambRest();
+  await ambHold(); await def.build(X, sec); await ambHold();
   AMB_T = 0; const buf = await oc.startRendering(); AMB_T = performance.now(); const out = AMB.ac.createBuffer(ch, L, sr);
   let pk = 0;
   for (let c = 0; c < ch; c++) {
@@ -94,9 +95,8 @@ function ambKit(oc, inp, R, nb, ch) {
   };
   X.applause = async (at, len, n, amp) => {
     for (let i = 0; i < n; i++) {
-      if (i) await ambPace();
       const rate = 3.2 + R() * 2.2, p = R() * 1.6 - 0.8, a0 = amp * (0.4 + R() * 0.6); let t = at + R() * 0.35;
-      while (t < at + len) { const k = (t - at) / len, env = k < 0.12 ? k / 0.12 : 1 - Math.pow((k - 0.12) / 0.88, 1.4); X.clap(t, a0 * Math.max(0, env), p); t += (1 / rate) * (0.85 + R() * 0.3); }
+      while (t < at + len) { const k = (t - at) / len, env = k < 0.12 ? k / 0.12 : 1 - Math.pow((k - 0.12) / 0.88, 1.4); X.clap(t, a0 * Math.max(0, env), p); await ambPace(); t += (1 / rate) * (0.85 + R() * 0.3); }
     }
   };
   // ---- 鼓組、樂器（音樂用）
@@ -277,7 +277,7 @@ function ambTick() {
   if (!AMB.prep && walk.on && NET.on && !vmIsPractice()) { AMB.prep = true; for (const k of AMB_CROWD) ambWant(k); }   // 還沒開賽就先做（聲音還沒解鎖也能做）
   if (AMB.ac.state !== 'running') return;
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
-  if (match && !AMB.match) { ambHeartReady(AMB.ac); for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
+  if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 12-29 心跳不先算：緊張的部分先不做、沒地方會播，用到時 ambHeart 自己算。一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
   AMB.match = match; if (!match) ambTense(0);
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
