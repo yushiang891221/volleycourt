@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { ARM_KIT as K, realLookOf } from './avatar-real.js';
+import { olShader } from './look-shade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 // 畫風：動漫風（預設，使用者 2026-12-02 看過對照圖後選的）；網址加 fphand=soft＝半寫實（只給比較用）
@@ -252,8 +253,8 @@ export function makeRealArms(look, kitArg) {
   root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (SOFT && m.isMeshToonMaterial) softMat(m, R.front, o === parts.Human ? 'skin' : o === parts.detail ? 'nail' : 'cloth', o === parts.Human ? skinInfo(o) : null); else fpMat(m, R.front, m.isMeshToonMaterial); });
   // 邊框：皮膚和袖子一樣粗
   const ink = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
-  ink.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0021;'); };
   ink.customProgramCacheKey = () => 'fpInk'; fpMat(ink, R.front, false, true); R.ink = ink;
+  { const f = ink.onBeforeCompile; ink.onBeforeCompile = (sh, r) => { f.call(ink, sh, r); olShader(sh, 0.0021, 'objectNormal'); sh.uniforms.uOlK = { value: 1 }; }; }   // 12-29 粗細照舊，但至少一個多像素（手機畫面小，指尖的線才不會斷）；要排在 fpMat 後面套，撐開之後才往後移
   if (!SOFT) for (const n of bare ? ['Human'] : ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
   root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
   K.patchLit(root, (R.sandy = { value: 0 }));

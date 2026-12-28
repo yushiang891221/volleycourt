@@ -22,7 +22,7 @@ import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, 
 import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, settleRest, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat, faceMerge, faceMat } from './far-merge.js';
-import { RAMP, SHADE, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat } from './look-shade.js';
+import { RAMP, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat, olShader, olSee, OL_CULL } from './look-shade.js';
 import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
@@ -38,29 +38,24 @@ export { REAL_HEADS };
 const TOON_RAMP = RAMP;   // 亮暗的坡度（look-shade.js，人和球共用）
 const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: TOON_RAMP, ...o });
 const OUTLINE = new Map();
-function outlineMat(w, skinned) {
-  const key = w + '|' + skinned; if (OUTLINE.has(key)) return OUTLINE.get(key);
+function outlineMat(w, skinned, back) {
+  const key = w + '|' + skinned + '|' + back; if (OUTLINE.has(key)) return OUTLINE.get(key);
   const m = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
-  m.onBeforeCompile = sh => {   // 粗細用參數傳（12-12 開局卡頓）：以前每種粗細各編譯一個著色程式
-    sh.uniforms.uOl = { value: w }; sh.uniforms.uOlK = SHADE.uOlK;
-    sh.vertexShader = 'uniform float uOl, uOlK;\n' + (skinned
-      ? sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * uOl * uOlK;')
-      : sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uOl * uOlK;'));
-  };
+  m.onBeforeCompile = sh => olShader(sh, w, skinned ? 'objectNormal' : 'normal', back);   // 粗細用參數傳（12-12 開局卡頓）：以前每種粗細各編譯一個著色程式
   m.customProgramCacheKey = () => 'ol' + skinned;
   OUTLINE.set(key, m); return m;
 }
 function makeOutline(o, w, mat) {
-  const m = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat || outlineMat(w, true)) : new THREE.Mesh(o.geometry, mat || outlineMat(w, false));
+  const m = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat || outlineMat(w, true)) : new THREE.Mesh(o.geometry, mat || outlineMat(w, false, o.userData.hair ? 0.03 : undefined));
   if (o.isSkinnedMesh) m.bind(o.skeleton, o.bindMatrix);
   m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
-  m.frustumCulled = false; o.parent.add(m); m.userData.of = o; OL_ALL.add(m);
+  m.frustumCulled = false; m.renderOrder = -1; m.onBeforeRender = olSee; o.parent.add(m); m.userData.of = o; OL_ALL.add(m); OL_OF.set(o, m);   // -1＝半透明的東西（網子、光圈）之前先畫
   return m;
 }
 // 12-16 效能（使用者「更即時更順暢」）：描邊是把整個身體、頭髮、球衣再畫一次（每個人的畫圖量變兩倍）。
 //   實測 2560×1440：3.3 公尺的人描邊佔 3774 個像素，5.7 公尺以外 0 個像素 → 照畫面高度和視角算，描邊比一個像素還細的人就不畫
 //   （門檻用 260 ＝實測「看不到」那一點以下，留餘裕）；本來就藏起來的（例如沒穿鞋）照舊藏
-const OL_ALL = new Set(), OL_P = new THREE.Vector3(); let olN = 0;
+const OL_ALL = new Set(), OL_OF = new WeakMap(), OL_P = new THREE.Vector3(); let olN = 0;
 // 12-17 使用者「手機更不燙、像電腦一樣順暢」：人物的零件都關了自動略過（動作會把身體帶離原本的範圍，three.js 算的範圍不準），
 //   所以畫面外（鏡頭後面、兩側）的人每張照樣整個算骨架、畫一遍 → 畫之前整個人（腳下往上 1 m 為中心、半徑 3 m，撲救、跳扣都包得住）不在畫面裡就這一張不畫，畫完馬上放回。
 //   只在沒有即時陰影時用（手機、平板）：電腦畫面外的人影子還會照進畫面
@@ -154,7 +149,7 @@ function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近�
   const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
   let lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; if (big && (nearBall || d < 2.5)) lv = 0; LOD.lv.set(r, lv); if (!lv) return;
   const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
-  for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
+  for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; const o = OL_OF.get(m); if (o && o.visible) { LOD.swap.push(o, o.geometry); o.geometry = g; } } }   // 黑邊跟著換：形狀不一樣會從身體裡冒出一點一點
   if (M) { for (const m of M.list) if (m !== H) { m.visible = false; RC_HID.push(m); } MG.swap.push(H, H.geometry, H.material); H.geometry = M.geo; H.material = M.mat; MG.n++; }
   const F = lv >= 2 && MG.on && MG.face && R && R.headF && R.headF.visible && faceMerge(R.headF, () => { const h = { material: faceMat(TOON_RAMP), isMesh: true }; patchLit({ traverse: (f) => f(h) }); return h.material; }, rcN);   // 12-28 遠處的臉 8 小片也併成一筆
   if (F) { const h = F.list[0]; for (const m of F.list) if (m !== h) { m.visible = false; RC_HID.push(m); } MG.swap.push(h, h.geometry, h.material); h.geometry = F.geo; h.material = F.mat; }
@@ -163,7 +158,7 @@ function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近�
 export function olCull(cam, h) {
   if (!cam || !(h > 0)) return;
   if (++olN % 600 === 0) for (const m of OL_ALL) { let r = m; while (r.parent) r = r.parent; if (!r.isScene) { m.visible = !!m.userData.of?.visible; OL_ALL.delete(m); } }   // 已經拿掉的人（還原成看得到，之後再放回場上也正常）（離開、換外觀）不再追蹤
-  const lim = h / (260 * Math.tan((cam.fov || 60) * Math.PI / 360));   // 超過這個距離就看不到描邊
+  const lim = h / (OL_CULL * 2 * Math.tan((cam.fov || 60) * Math.PI / 360));   // 超過這個距離就看不到描邊
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
   for (const m of OL_ALL) {
     const par = m.parent; if (!par) { OL_ALL.delete(m); continue; }
@@ -878,7 +873,7 @@ function limbPrep(T) {
 // 球褲：褲管會動；顏色、貼圖照原本的
 function shortsMats(R) {
   const U = R.sU = moveUniforms(), m = toon({ map: R.sho.t, side: THREE.DoubleSide }); m.onBeforeCompile = (sh) => { moveVert(sh, U); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.32, 0.31, 0.36);'); }; m.customProgramCacheKey = () => 'realShorts';
-  const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide })); ol.onBeforeCompile = (sh) => { moveVert(sh, U); sh.uniforms.uOlK = SHADE.uOlK; sh.vertexShader = 'uniform float uOlK;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0022 * uOlK;'); }; ol.customProgramCacheKey = () => 'realShortsOl';
+  const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide })); ol.onBeforeCompile = (sh) => { moveVert(sh, U); olShader(sh, 0.0022, 'objectNormal'); }; ol.customProgramCacheKey = () => 'realShortsOl';
   return { m, ol };
 }
 function jerseyMats(R) {
@@ -904,7 +899,7 @@ ${CLOTH_COLOR}`);
   };
   const m = toon({ map: R.jer.t }); m.onBeforeCompile = (sh, r) => { foldSoft(r); patch(sh, true); }; m.customProgramCacheKey = () => 'realJersey';   // 布有裡外兩層：只畫朝外的那一面（裡層只有從下擺、袖口看進去才看得到），動起來兩層擠在一起也不會穿出來
   const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide }));
-  ol.onBeforeCompile = sh => { patch(sh, false); sh.uniforms.uOlK = SHADE.uOlK; sh.vertexShader = 'uniform float uOlK;\nattribute vec4 cl;\nvarying float vIn;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vIn = cl.w; transformed += normalize(objectNormal) * 0.0022 * uOlK;'); sh.fragmentShader = 'varying float vIn;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vIn > 0.5) discard;'); };   /* 裡層不用黑邊（會從領口透出來） */
+  ol.onBeforeCompile = sh => { patch(sh, false); olShader(sh, 0.0022, 'objectNormal'); sh.vertexShader = 'attribute vec4 cl;\nvarying float vIn;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vIn = cl.w;'); sh.fragmentShader = 'varying float vIn;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vIn > 0.5) discard;'); };   /* 裡層不用黑邊（會從領口透出來） */
   ol.customProgramCacheKey = () => 'realJerseyOl';
   return { m, ol };
 }
