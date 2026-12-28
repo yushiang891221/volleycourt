@@ -9,8 +9,8 @@ const root = path.resolve(process.env.TREE || path.resolve(__dirname, '..')), D 
   let rs = 4242; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
   for (let gi = 0; gi < 12; gi++) {
     let clock = 1e5, last = '', w = null; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM; g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = 501 + gi * 977;
-    const o = g.vmL(0, 0), ex = g.vmL(1, 0), ez = g.vmL(0, 1), m = [ex[0] - o[0], ez[0] - o[0], ex[1] - o[1], ez[1] - o[1]], det = m[0] * m[3] - m[1] * m[2], toW = (x, z) => [((x - o[0]) * m[3] - (z - o[1]) * m[1]) / det, ((z - o[1]) * m[0] - (x - o[0]) * m[2]) / det];
     g.vmApplyRoomRules({ lv: 2, to: 15, bestOf: 1 }); g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(4).fill(null), Array(4).fill(null)]); for (const a of V.ai.values()) a.lv = 2;
+    const o = g.vmL(0, 0), ex = g.vmL(1, 0), ez = g.vmL(0, 1), m = [ex[0] - o[0], ez[0] - o[0], ex[1] - o[1], ez[1] - o[1]], det = m[0] * m[3] - m[1] * m[2], toW = (x, z) => [((x - o[0]) * m[3] - (z - o[1]) * m[1]) / det, ((z - o[1]) * m[0] - (x - o[0]) * m[2]) / det];
     const end = (id) => { if (!w) return; const r = R[w.k]; r[0]++; if (id) { r[1]++; if (V.rot[w.t].indexOf(id) < 2) R.back++; } w = null; };
     for (let i = 0; i < 60 * 900 && V.phase !== 'over'; i++) {
       clock += 1000 / 60; g.step(1 / 60); const T = V.touch, b = V.ball; if (V.phase !== 'rally' || !b) { end(null); last = ''; continue; }
