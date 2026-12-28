@@ -111,6 +111,7 @@ const LIST = [
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-credit-db', 'verify-cups-flow-db',
   'verify-emo-rally',   // 12-25 回合進行中能用的炫技、揮拳不妨礙打球
   'verify-dive-contact',   // 12-27 魚躍、側撲：回放和當下球都碰在手上
+  'verify-sample-switch',   // 12-28 樣板一球的開關：正式站關、測試站開
   'verify-dive-peer',   // 12-27 連線看別人撲救：人跟球同一個時間，碰球那刻在他本人的位置
   'verify-motion-1225',   // 12-25 練習打得到電腦、擊掌手往前不交叉、輔助手早一點收、蹲下來舉球
   'verify-emo-net',   // 12-25 體力圈比賽結束就收、炫技不能過網
