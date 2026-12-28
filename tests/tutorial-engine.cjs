@@ -134,6 +134,7 @@ function engine() {
   vm.createContext(c);
   vm.runInContext(gym.match(/const CAM_SPIKE_MAX = [^;]+;/)[0], c);
   vm.runInContext(gym.match(/const JSV = [^;]+;/)[0], c);
+  vm.runInContext('this.AI_TOSS_T=[0.95,1.05];this.AI_TOSS_REL=0.28;', c);   // 教練發球（接球段第 2 步）：跟 verify-free-drills 同一組
   for (const name of ['BLK_HW', 'PAN_WORD', 'RUN_JUMP', 'vbPlainJump', 'SPK_KMH', 'SPKTIP', 'RECV_PLAT', 'RECV_ARM', 'DIVE_PULL', 'vbSetReach']) vm.runInContext(constSource(name), c);   /* 攔網寬度、舉球碰得到的距離：用遊戲裡的定義 */
   vm.runInContext('Math.random = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();', c);   /* 固定亂數：教練落點每次一樣，測試結果穩定 */
   for (const name of ['toWorldOf', 'toLocalOf', 'courtAt', 'vbCourt', 'solveShot', 'vbPredict', 'vbFloatStep', 'vbPredictFx', 'vbMine', 'vbLaunch',
@@ -153,7 +154,8 @@ function engine() {
   c.window.VBTutorial = create({ now: () => time, storage: null, coach: c.coach });
   const api = c.window.VBTutorial;
   function tick(dt = 1 / 60, input = noop) {
-    time += dt * 1000; if (c.spkTick(dt)) { input(); return; }   /* 助跑扣球教學停住：這一格什麼都不更新（跟 14-loop.js 一樣） */
+    const v0 = c.performance.now(); time += dt * 1000; if (c.BLKT) dt = Math.max(0, Math.min(dt, (c.performance.now() - v0) / 1000));   /* 攔網教學有慢動作：照遊戲的時間走 */
+    if (c.BLKT ? c.blktTick(dt) : c.spkTick(dt)) { input(); return; }   /* 助跑扣球教學停住：這一格什麼都不更新（跟 14-loop.js 一樣） */
     c.staTick(dt);
     if (walk.serve) c.updateServe(dt);
     if (walk.jserve) c.updateJumpServe(dt);

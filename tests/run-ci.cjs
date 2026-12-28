@@ -41,7 +41,7 @@ const LIST = [
   'verify-vs-ai',   // 12-26 練習的「跟電腦打」：大廳選強度、進場直接開打、再打一場、不算戰績、不連線
   'verify-guest-lock',   // 12-24 訪客模式：哪些網址進得去、哪些功能鎖住
   // 體驗場邊打邊教（12-23）：教完五個動作一支，再進來照樣教／跳過／名牌一支。兩支放相鄰，GitHub 分台時會在不同台同時跑
-  'verify-guest-teach', 'verify-guest-again',
+  'verify-guest-teach', 'verify-guest-again', 'verify-one-rally',
   // 12-23 手機瀏覽器不用先加到主畫面就能體驗；測試站「用訪客身分測試」；正式站網域帶同樣參數不放行
   'verify-guest-phone',
   // 第一人稱看不穿身體（verify-fp-clip）：12-17 因為太慢移到本機跑；12-24 不量的格不畫 → 一種穿搭約 1 分鐘，拆三支搬回來（使用者「畫面在排隊的 等太久了」）。同一個提交每次量到的數字都一樣，紅了就是真的變了
@@ -79,7 +79,7 @@ const LIST = [
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump', 'verify-phone-serve',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
-  'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-spike-teach', 'verify-set-teach', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
+  'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-spike-teach', 'verify-set-teach', 'verify-block-teach', 'verify-recv-teach', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
   'verify-manual-controls', 'verify-srv-host', 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
@@ -145,7 +145,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
+const SLOW = { 'verify-one-rally': 360000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
@@ -159,7 +159,7 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-lobby-4v4': 90, 'verify-replay-pad': 70, 'verify-tap-multi': 70, 'verify-enter-gym': 40, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-one-rally': 150, 'verify-lobby-4v4': 90, 'verify-replay-pad': 70, 'verify-tap-multi': 70, 'verify-enter-gym': 40, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7, 'verify-third-over': 13 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

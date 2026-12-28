@@ -2494,9 +2494,9 @@ function vbBlockTest(b, h) {
   const top = cy + 0.95 + BLK_UP, netH = NETS[state.net].h;
   if (off > BLOCK_HALF + BALL_R || p.y > top + BALL_R || p.y < Math.min(cy + 0.2, netH - 0.05)) return;   // 從手上面過去＝被打過手（攻擊手跳得比你高、或你跳早跳晚了）；2026-12-01：以前低於眼睛上方 20 cm（跳最高時約 2.85 m）就不算，AI 的扣球多半在 2.7～2.9 m 過網，會直接穿過手臂 → 跟 AI 攔網一樣，網子上緣以上碰到手臂就算
   const vinK = Math.round(b.v.length() * 3.6), r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
-  let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
+  let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8); if (typeof blktKind === 'function') kind = blktKind(b, kind);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
-  tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
+  tutEv('block', { kind, aim: walk.blkAim || 0 }, b);
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
   if (kind !== 'soft') toast({ stuff: '攔網成功！', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
@@ -2764,10 +2764,12 @@ function vbRings() {
     const e = R.k * R.k * (3 - 2 * R.k);
     VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1);
   } else VB.ringGo = null;
-  const s = VB.setSpot, on = !!(s && now < s.until && balls.includes(s.b));
+  const s = VB.setSpot, on = !!(s && now < s.until && balls.includes(s.b)) && (!(VM.on && VM.six) || vbForMe(s));
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
 }
+// 12-28 使用者（新手教學第 8 項「要做」）：6 對 6 的黃圈只在球是舉給你時才出現；以前誰舉、連對面舉都有，新手會以為是給他的
+function vbForMe(s) { const t = vmTeamOf(vmMe()); return t >= 0 && (vmTouchNow() || {}).last !== vmMe() && Math.sign(vmL(s.x, s.z)[0]) === vmSide(t) && !pfOther(s); }
 function vbCue() {
   let cue = null; const touch = coarse();
   // 起跳：舉過來的球，算它掉到 2.9 m 還要多久；跟你起跳到最高點的時間差不多時提示「跳！」
@@ -3024,7 +3026,7 @@ async function vmGotResult(d) {
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
   if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
   if (VS_AI) { if (MR) MR.setTrialEnd({ home: trialHome, again: vsAiAgain }); else trialHome(); return; }   // 12-26 練習的「跟電腦打」：不算戰績、經驗、金幣、任務（使用者選的）
-  if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
+  if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP, spike: TRIAL && !spikedYet() && (() => { window.__leavingOk = true; VBExit('gym.html?site=bs-shenjing&practice=1&tutorial=atk'); }) }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
   // 12-24 使用者選「照算」：代打到打完＝中途離開，贏了不加分、也不給經驗。伺服器不會送戰績來，不要等 20 秒再寫「記錄失敗」
   if (d.subEnd) { MR?.setMatchRewardError(won && !/[?&](cup=\d+|mode=4v4)/.test(location.search) ? '電腦代打到打完，這場不加分也不給經驗' : '電腦代打到打完，這場不給經驗'); return; }
   try {

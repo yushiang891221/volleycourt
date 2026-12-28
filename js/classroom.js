@@ -13,7 +13,7 @@
     MB: ['中間手', '在中間打快攻，也負責攔網'], OPP: ['舉對', '站舉球員的對角，在右邊攻擊']
   };
   const FRONT = [1, 2, 3], BACK = [0, 5, 4];
-  let S, box, cur = null, page = 0, run = 0, timers = [], onClose = null, quiz = null, lastFocus = null;
+  let S, box, cur = null, page = 0, run = 0, timers = [], onClose = null, quiz = null, lastFocus = null, play = null;
   const later = (fn, sec) => { const r = run; timers.push(setTimeout(() => { if (r === run && S.on) fn(); }, sec * 1000)); };
   const cancel = () => { run++; timers.forEach(clearTimeout); timers = []; };
   const q = s => box.querySelector(s);
@@ -240,7 +240,8 @@
     if (!Q) {
       S.spots('base', true); S.reset(0); S.marks({}); S.tags('me', { me: '你' }); q('.cls-text').textContent = `答對 ${quiz.ok} 題，共 ${quiz.list.length} 題`; say('這一課上完了', 'ok'); quiz.lock = true;
       try { localStorage.setItem('vb.class.' + cur.id, '1'); } catch (_) { /* 存不了就算了 */ }
-      const nx = LESSONS[LESSONS.indexOf(cur) + 1]; keys((nx ? btn('more', '下一課', 'main') : '') + btn('list', '回課程', nx ? '' : 'main') + btn('again', '再上一次')); return;
+      const nx = LESSONS[LESSONS.indexOf(cur) + 1]; if (play && cur.id === 'position') { keys(btn('play', '去配對', 'main') + btn('again', '再上一次')); return; }   // 第一次打 6 對 6 先來看站位：兩課看完就回去配對
+      keys((nx ? btn('more', '下一課', 'main') : '') + btn('list', '回課程', nx ? '' : 'main') + btn('again', '再上一次')); return;
     }
     S.spots('base', true); S.marks({ nums: !Q.opts }); S.tags('me', { me: '你' }); quiz.miss = false; quiz.lock = false; Q.set();
     q('.cls-text').textContent = Q.q; say(Q.opts ? `第 ${quiz.i + 1} 題，選一個` : `第 ${quiz.i + 1} 題，點地上的號碼回答`); keys(Q.opts ? Q.opts.map(o => btn(...o)).join('') : six());
@@ -254,7 +255,7 @@
     later(() => keys(btn('next', quiz.i < quiz.list.length ? '下一題' : '看結果', 'main')), Q.turn || Q.after ? 2.4 : 0.8);
   }
   const QUIZ = { t: '換你試試', s: '', in() { quiz = { i: 0, ok: 0, miss: false, list: cur.pages[page].quiz() }; ask(); },
-    key(k) { if (k === 'next') ask(); else if (k === 'again') go(0); else if (k === 'list') home(); else if (k === 'more') start(LESSONS.indexOf(cur) + 1); else answer(/^\d$/.test(k) ? +k : k); }, pick(n) { answer(n); } };
+    key(k) { if (k === 'play') play(); else if (k === 'next') ask(); else if (k === 'again') go(0); else if (k === 'list') home(); else if (k === 'more') start(LESSONS.indexOf(cur) + 1); else answer(/^\d$/.test(k) ? +k : k); }, pick(n) { answer(n); } };
   const P = () => cur ? (cur.pages[page].quiz ? QUIZ : cur.pages[page]) : LIST;
 
   // 課程選單：鏡頭在場邊慢慢看全場
@@ -348,11 +349,12 @@
     document.body.appendChild(box);
   }
   root.VBClassroom = {
-    open(done) {
+    open(done, toPlay = null) {   // toPlay＝第一次打 6 對 6 帶過來的：直接從「輪轉」開始，看完「位置」按「去配對」
       S = root.VBClassStage; if (!S || (box && !box.hidden)) return false;
       if (!S.open(innerWidth > innerHeight ? 0.15 : 0)) return false;
-      if (!box) build(); onClose = done || null; lastFocus = document.activeElement; box.hidden = false; document.body.classList.add('cls-on');
+      if (!box) build(); play = toPlay; onClose = done || null; lastFocus = document.activeElement; box.hidden = false; document.body.classList.add('cls-on');
       addEventListener('keydown', onKey, true); addEventListener('keyup', eat, true); addEventListener('resize', fit);
+      if (play) { start(0); return true; }
       home(); q('.cls-les').focus({ preventScroll: true }); return true;
     },
 close, go, home, start, get page() { return page; }, lessons: LESSONS.map(l => [l.id, l.pages.length]), get answer() { return quiz && quiz.list[quiz.i] ? [].concat(quiz.list[quiz.i].a())[0] : 0; }, get last() { return quiz && !quiz.list[quiz.i]; }

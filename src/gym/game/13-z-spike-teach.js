@@ -18,7 +18,7 @@ function teachClock() {
     if (d && d.get && d.configurable) Object.defineProperty(Event.prototype, 'timeStamp', { ...d, get() { const t = d.get.call(this); return t > 0 ? Math.min(virt(Math.max(t, b)), P.now()) : t; } });
   } catch (e) { /* 改不了就算了，只影響紀錄 */ }
   const rate = (k) => { if (NET.on) k = 1; if (k === r) return; const n = real(); a = virt(n); b = n; r = k; };
-  return (GCLK = { get held() { return r === 0; }, rate, hold() { rate(0); }, go() { rate(1); } });
+  return (GCLK = { real, get held() { return r === 0; }, rate, hold() { rate(0); }, go() { rate(1); } });
 }
 // ---- 開始教一顆：球已經舉出去（spkBall 算好路線）。o：{ stage, c 球場, sg 我這邊, lz 左右位置, el 字卡放哪, glide 幫忙走回起點, done(結果) }
 function spkBall(b, c, sg, lz, T) {
@@ -119,7 +119,7 @@ function spkSignal(t) {
 }
 // ---- 遊戲的事件（tutEv）
 function spkEvent(name, d, ball) {
-  const S = SPK; if (!S) return;
+  const S = SPK; if (name === 'atk' && !(S && !S.stage) /* 停下來教的那顆不算 */ && d.air && !d.tip && d.hh >= SPK_C.minH && typeof spikedYet === 'function' && !spikedYet.on) spikedYet(true); if (!S) return;
   if (name === 'jump' && !d.block) { const v = walk.vel || [0, 0], [lx] = spkL(); S.jump = { t: spkLeft() + 0.1, v: v[0] * S.net[0] + v[1] * S.net[1], run: S.from == null ? 0 : S.from - lx, tRun: S.tRun }; if (S.from != null) SPK_RUN = S.dash; }
   else if (name === 'atk' && ball === S.b && !S.hit) { S.hit = { hh: d.hh || 0, tip: !!d.tip, air: !!d.air, zone: d.zone, km: d.km || 0 }; spkUi(''); S.clock.go(); S.onHit?.(ball); }
 }

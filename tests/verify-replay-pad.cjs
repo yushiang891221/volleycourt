@@ -93,6 +93,12 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await down(2, ...bump); await sl(80); await tap(3, ...blank); ok(await until(`!${RP}`, 4000), '點空白處照樣跳過'); ok(await back(), '跳過後：鍵都回來', await pad());
     ok(!(await until(RECV, 700)), '重播中才按住的「接」：跳過後不會自己伸手'); await up(2); await calm(); ok(same(p0, await pad()), '跳過後：位置大小跟原本一樣');
 
+    // ---- 12-28 看得到的「跳過」：重播中才出現、按一下就跳過，不蓋到動作鍵和 ☰
+    const SK = `(() => { const b = document.getElementById('rp-skip'), r = b.getBoundingClientRect(); return { see: b.hidden ? 0 : __see(b), at: [r.left + r.width / 2, r.top + r.height / 2], top: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, hit: [...document.querySelectorAll('#tmenu, #vpad button[data-act]')].some((q) => { const o = q.getBoundingClientRect(); return o.width && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; }) }; })()`;
+    ok((await ev(SK)).see === 0, '平常沒有「跳過」'); await play(); await until(`!__rp.HL.tr`, 5000); await sl(400); const k0 = await ev(SK); ok(k0.see > 0.9 && k0.top && k0.in && !k0.hit, '重播中：看得到「跳過」、按得到、沒蓋到別的鍵', k0);
+    if (process.env.SHOT) { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 }); fs.writeFileSync(path.join(process.env.SHOT, 'replay-skip.jpg'), Buffer.from(r.result.data, 'base64')); }
+    await tap(3, ...k0.at); ok(await until(`!${RP}`, 4000), '按「跳過」就跳過'); ok(await back() && (await ev(SK)).see === 0, '跳過後：鍵都回來、「跳過」收掉'); await calm();
+
     // ---- 中途硬收、播到一半出錯
     await play(); await ev(`__rp.hlAbort(); void 0`); ok(await back(), '重播中途硬收：鍵都回來', await pad()); await calm();
     await play(); await ev(`__rp.RP.A = null; void 0`); const t9 = Date.now(), b9 = await back(); ok(b9 && Date.now() - t9 < 1500, '重播播到一半出錯：馬上收掉、鍵都回來', [Date.now() - t9, await pad()]); await sl(400); const g9 = await ev(`__notes.filter((m) => /重播播到一半出錯/.test(m)).length`); ok(g9 === 1 && !errs.length && !await ev(`!!document.getElementById('err-box')`), '出錯只記一筆、沒有紅框蓋住按鍵', [g9, errs.slice(0, 2)]); await calm();

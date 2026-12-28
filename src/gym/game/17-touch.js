@@ -530,7 +530,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   //   每格直接看「現在是不是在重播」（RP.on），不靠開始／結束的通知：播完、跳過、中途斷掉、出錯，下一格就回來
   //   只變透明、不拿掉：位置大小不動；按到原本是鍵的地方照舊被鍵接走，亂按不會把精華跳掉
   //   重播中還按著的鍵一律當放開（手指沒離開也不會在播完時自己觸發）；搖桿的手指照舊記著，播完直接繼續走
+  // 12-28 使用者「手機重播時一直按」（一場按到 140 次）：以前要點球場空白處才會跳過、畫面上沒寫 → 右上角 ☰ 下面放一顆「跳過」；藏起來的動作鍵照舊按了不會跳
+  const skb = document.createElement('button'); skb.type = 'button'; skb.className = 'rp-skip'; skb.id = 'rp-skip'; skb.hidden = true; skb.textContent = '跳過'; $('tmenu').after(skb);
+  skb.addEventListener('click', () => hlSkip(false));
   const rpPad = () => {
+    { const no = !(RP.on && RP.hl && !RP.hl.rec && !HL.tr); if (skb.hidden !== no) skb.hidden = no; }
     const on = RP.on, hide = on && !document.body.classList.contains('tb-edit'); /* 正在調整按鍵：照樣看得到 */ if (pad.classList.contains('rp-hide') !== hide) { pad.classList.toggle('rp-hide', hide); joy.classList.toggle('rp-hide', hide); }
     if (on) for (const f of DROP) try { f(); } catch (er) { /* 一顆出錯不影響別顆 */ }
   };

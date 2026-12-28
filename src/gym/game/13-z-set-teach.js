@@ -28,9 +28,10 @@ const settLeft = () => { const pr = vbPredict(SETT.b.m.position, SETT.b.v, EYE +
 const settDist = () => Math.hypot(SETT.at[0] - walk.x, SETT.at[1] - walk.z);
 const settFree = () => !(walk.air || walk.jumpPrep || walk.dive || walk.down > 0 || walk.serve || walk.jserve || walk.emote);   // 現在按舉球有沒有用（剛跳起來、撲倒時沒用：不能停在那裡等他按）
 const settHeld = () => !!(walk.setAim && !walk.setAim.shot);
-function settPush() {   // 正在往黃圈推嗎（停住時走路那段沒在跑，自己算；方向照畫面）
+const settPush = () => settPushTo(SETT.at);
+function settPushTo(at) {   // 正在往黃圈推嗎（停住時走路那段沒在跑，自己算；方向照畫面）
   const k = walk.keys, on = (...q) => (q.some((x) => k.has(x)) ? 1 : 0), f = on('w', 'arrowup') - on('s', 'arrowdown') - walk.joy.y, s = on('d', 'arrowright') - on('a', 'arrowleft') + walk.joy.x, m = Math.hypot(f, s); if (m < 0.3) return false;
-  const y = typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw, dx = SETT.at[0] - walk.x, dz = SETT.at[1] - walk.z, d = Math.hypot(dx, dz) || 1;
+  const y = typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw, dx = at[0] - walk.x, dz = at[1] - walk.z, d = Math.hypot(dx, dz) || 1;
   return ((-Math.sin(y) * f + Math.cos(y) * s) * dx + (-Math.cos(y) * f - Math.sin(y) * s) * dz) / m / d > 0.2;
 }
 // ---- 第一顆的走路：推對方向（手機＝按住舉球）才走，速度剛好趕上；其他時候站好
@@ -51,6 +52,7 @@ function settTick(dt) {
   if (settHeld()) { S.aim = walk.setAim; S.pressed = true; } else if (S.aim && !walk.setQ && !S.hit && !S.rel) S.rel = { t, d };   // 放開了但沒碰到：記下放開那一刻
   if (settOver() || RP.on) return false;
   if (S.hit) return false;
+  if (S.stage > 1) return false;   // 「打一球」：什麼都不提示
   if (S.stage) { S.ring(!vbSetPhone() && d > SETT_C.near && !settHeld(), ...S.at); settSignal(t, d); return false; }
   // 第一顆：停三次
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } S.ring(true, ...S.at); settHold('go'); return true; }

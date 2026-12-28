@@ -9,7 +9,7 @@
     { id: 'serve', name: '發球', count: 4, enabled: true },
     { id: 'block', name: '攔網', count: 2, enabled: true }
   ];
-  const empty = () => ({ v: 3, done: {}, at: {}, updated: 0 });
+  const empty = () => ({ v: 3, done: {}, at: {}, sk: {}, updated: 0 });   // sk＝這段按過略過（12-28：略過不算學會）
   const copy = value => JSON.parse(JSON.stringify(value));
   const T = s => { const t = root.VBI18n ? root.VBI18n.t(s) : s; return root.VBSettings?.atkSwap ? root.VBSettings.atkSwap(t) : t; };   /* atkSwap：自己設了攻擊鍵，「左鍵」換成那顆 */   // 12-23 日文、英文：句子中間夾著按鍵標籤，整句先翻好再放上畫面（中文原樣）
   const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,6 +26,7 @@
       if (raw && raw.v === 3 && raw.done && raw.at && !Array.isArray(raw.done) && !Array.isArray(raw.at)) {
         for (const section of sections) {
           if (raw.done[section.id] === true) saved.done[section.id] = true;
+          if (raw.sk?.[section.id] === true) saved.sk[section.id] = true;
           const at = raw.at[section.id];
           if (Number.isInteger(at) && at >= 0 && at <= section.count) saved.at[section.id] = at;
         }
@@ -34,9 +35,9 @@
     } catch (_) { /* 壞資料當成空進度。 */ }
     let section = null, step = 0, phase = 'closed', since = 0, successAt = 0;
     let snapshot = null, previous = null, target = null, turn = 0, crouchTime = 0;
-    let misses = 0, seen = new Set(), failures = 0, dived = false, hint = '', skipped = false;
+    let misses = 0, seen = new Set(), failures = 0, dived = false, hint = '', skipped = false, passed = true;
     let menu, panel, button, dots, hud, lastMarkup = '';
-    let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0, landedSinceRep=true;
+    let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0;
     // 12-16 使用者「把新手教學舉後排的教學拿掉 然後前排就是234位置各舉一個成功這樣就好 後面就讓大家自己摸索了」：只剩 4、3、2 號位各一顆（快攻、後排、快球、第二球吊球都拿掉）
     const routes=[[[1,'high','4 號位']],[[2,'high3','3 號位']],[[3,'high','2 號位']]];
     // 每種球路怎麼舉（Q／E）：正面的點用 Q；在身後的點可以背對它用 E
@@ -53,14 +54,14 @@
       recv:{0:['','走到球的|落點圈'],1:['bump','一顆按「接」|一顆按「舉」上手接'],2:['bump','按住「接」|接扣球'],3:['dive','搖桿推向球|按「撲」']},
       atk:{0:['','先看球上去|停住再動'],1:['','這次不停|看提示做'],2:['','自己來|3 顆中 2 顆'],3:['spike','點「扣」起跳|空中再點＝吊球']},
       serve:{0:['','右半邊上下拖＝遠近|落點圈移進藍圈'],1:['spike','點一下「扣」原地拋|發亮再按「扣」'],2:['spike','按住過一半＝高拋|自動跳發'],3:['spike','按住不到一半＝矮拋|自動跳飄']},
-      block:{0:['block','對面扣球時|按「攔」'],1:['block','起跳後|左右拖曳封線']}};
+      block:{0:['','對面要扣了|你去攔'],1:['','這次不停|看提示做']}};
     // 12-16 電腦版也在每一步開始時閃大字（以前只有手機）；按鍵照玩家設定
     const kn=a=>String(key(a)).replace(/<[^>]+>/g,'');
     const PC_CUE=()=>({move:{0:'點畫面|鎖定滑鼠',1:'走進黃圈|各站 1 秒',2:'移動滑鼠|轉一圈',3:'看向黃圈|走進去',4:'按住 '+kn('shift')+'|衝刺跑光體力',5:'黃圈裡|按住 '+kn('crouch')+' 蹲',6:'按 '+kn('p')+'|切換視角'},
       recv:{0:'走到球的|落點圈',1:'一顆 '+kn('v')+'|一顆 '+kn('sf')+' 上手接',2:'按住 '+kn('crouch')+'＋'+kn('v')+'|接扣球',3:kn('shift')+'＋'+kn('v')+'|撲救'},
       atk:{0:'先看球上去|停住再動',1:'這次不停|看提示做',2:'自己來|3 顆中 2 顆',3:'空中按右鍵|吊球'},
       serve:{0:'滾輪＝遠近|落點圈移進藍圈',1:'點一下左鍵原地拋|發亮再按左鍵',2:'按住過一半＝高拋|起跳空中打',3:'按住不到一半＝矮拋|起跳空中打'},
-      block:{0:'對面扣球時|按 '+kn('b'),1:'起跳後|左右移滑鼠封線'}})[section?.id]?.[step];
+      block:{0:'對面要扣了|你去攔',1:'這次不停|看提示做'}})[section?.id]?.[step];
     // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」一律先面向 4 號位 → 4 直接舉、3 往右拖一點、2 用背舉（實測 2 號位用拖的來不及，背舉 4 球都到）；舊版、電腦照舊
     const neu=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.set4?.();
     const SET4=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'];
@@ -75,7 +76,7 @@
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
-    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) || section?.id==='atk' && step===2 ? 2 : 1;   /* 12-27 助跑扣球最後一步：3 顆中 2 顆 */
+    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) || section?.id==='atk' && step===2 || section?.id==='block' && step===1 ? 2 : 1;   /* 12-27 助跑扣球最後一步：3 顆中 2 顆 */
     // 12-19 使用者「專項練習改成挑戰模式」：四種一分鐘挑戰＋排行榜（代號 defense 沿用，送伺服器時叫 recv）
     const drills = { atk: '攻擊', block: '攔網', set: '舉球', defense: '接球' };
     const CHG = { atk: ['atk', '扣倒寶特瓶', '支'], block: ['block', 'Monster Block', '顆'], set: ['set', '舉進籃框', '顆'], defense: ['recv', '接起來', '顆'] };
@@ -142,6 +143,7 @@
         + (info.paused ? `<div class="pt-ch-big">${T('點畫面繼續')}</div>` : '')
         + (info.paused || touch() ? `<button type="button" class="pt-ch-quit" data-action="freeMenu">${T('換練習')}</button>` : '');
     }
+    const oneDone = () => { try { return storage?.getItem('vb.tutorial.one') === '1'; } catch { return false; } };
     let full = false, nextTimer = 0;   // full＝「新手教學」從頭走完六段（一段做完自動接下一段）
     const persist = () => {
       saved.updated = now();
@@ -191,8 +193,8 @@
           `按住左鍵不到一半放開＝矮拋，按 ${key(' ')} 起跳，空中按住左鍵、放開＝跳飄。`
         ],
         block: [
-          `站進網前黃圈，攻擊手扣球時按 ${key('b')} 起跳。`,
-          '起跳後左右移滑鼠，封直線或斜線。'
+          `球會停三次：走到黃圈、他跳了按 ${key('b')}、手往球移。`,
+          `不停了，看提示：走到黃圈、他一跳就按 ${key('b')}、手往球移。`
         ]
       };
       const touchTexts = {
@@ -200,7 +202,7 @@
         recv: { 1: '接 2 顆球：一顆按住「接」（會自己跑過去），另一顆按住「舉」上手接，球到時放開。', 2: '教練扣球：按住「接」，接起 2 顆。', 3: '接一顆快落地的球：搖桿往球那邊推一點，按「撲」撲過去。' },
         atk: { 0: '球會停三次：搖桿往前推、按住「扣球」跳、變金色放開。', 1: '不停了，看提示：跑、按住「扣球」跳、變金色放開。', 3: '點一下「扣」起跳，空中再點一下「扣」吊球。' },
         serve: { 0: '拿著球，右半邊左右拖＝方向、上下拖＝遠近，把落點圈移進藍圈（先近、再遠）。', 1: '點一下「扣」＝原地拋，球發亮再按「扣」站著打。', 2: '按住「扣」過一半放開＝高拋，會自動助跑起跳，空中按住「扣」、放開＝跳發。', 3: '按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。' },
-        block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
+        block: { 0: '球會停三次：搖桿走到黃圈、他跳了按「攔」、右半邊往球拖。', 1: '不停了，看提示：走到黃圈、他一跳就按「攔」、右半邊往球拖。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step<3) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
       if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()?T(SET4[step]).replace('|',' '):T(routeHow()));
@@ -271,7 +273,7 @@
         const fullLabel = !doneCount ? '開始完整教學' : first ? `繼續：${first.name}` : '再走一次完整教學';
         paint('lessons', back('open', '練習模式')
           + ptHead('TUTORIAL', '新手教學', `<div class="pt-prog">${sections.map(s => `<i class="${saved.done[s.id] ? 'on' : ''}"></i>`).join('')}<span>${doneCount}/${sections.length}</span></div>`)
-          + '<div class="pt-lessons">' + sections.map((s, i) => `<button type="button" class="pt-lesson${saved.done[s.id] ? ' done' : ''}" data-start="${s.id}" ${s.enabled ? '' : 'disabled'}><b>${String(i + 1).padStart(2, '0')}</b><span>${s.name}</span></button>`).join('') + '</div>'
+          + '<div class="pt-lessons">' + sections.map((s, i) => `<button type="button" class="pt-lesson${saved.done[s.id] ? ' done' : ''}" data-start="${s.id}" ${s.enabled ? '' : 'disabled'}><b>${String(i + 1).padStart(2, '0')}</b><span>${s.name}</span></button>`).join('') + `<button type="button" class="pt-lesson${oneDone() ? ' done' : ''}" data-action="one" style="grid-column:1/-1"><b>07</b><span>打一球</span></button></div>`   // 12-28 六段學完，連著打一次（13-z-one-rally.js）
           + `<div class="pt-foot"><button type="button" class="pt-go" data-action="full">${fullLabel}</button>${doneCount || Object.keys(saved.at).length ? '<button type="button" class="pt-link" data-action="reset">重設進度</button>' : ''}</div>`);
         return;
       }
@@ -297,8 +299,8 @@
       const next = sections[sections.indexOf(section) + 1];
       const body = phase === 'complete'
         ? full && next?.enabled
-          ? `<p>這段完成！馬上進入下一段：${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
-          : `<p>這段完成！${view().allDone ? '恭喜！六段教學全部完成。' : ''}</p>${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
+          ? `<p>${passed ? '這段完成！馬上進入下一段：' : '這段有略過，還不算會。下一段：'}${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
+          : `<p>${passed ? '這段完成！' : '這段有略過，還不算會。'}${view().allDone ? '六個動作都會了，最後連起來打一球。' : ''}</p>${view().allDone ? '<button data-action="one">打一球</button>' : ''}${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
         : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
       const head = full && section ? `新手教學 第 ${sections.indexOf(section) + 1}／${sections.length} 段・` : '';
       const markup = `<strong>${head}${T(section?.name || '')} ${step + 1}／${section?.count || 0}</strong>${body}`;
@@ -308,7 +310,7 @@
     function enter() {
       phase = 'running'; since = now(); previous = null; turn = 0; crouchTime = 0;
       misses = 0; seen = new Set(); failures = 0; dived = false; hint = ''; skipped = false;
-      reps=0;fraction=0;holdTime=0;turnMin=0;turnMax=0;looked=false;sprintSeen=false;repeatAt=0;landedSinceRep=true;
+      reps=0;fraction=0;holdTime=0;turnMin=0;turnMax=0;looked=false;sprintSeen=false;repeatAt=0;
       if (touchSkip()) { advance(); return; }
       target = coach.step?.(section.id, step, snapshot) || null;
       if (section.id === 'set') coach.route?.(route());   // 空中黃圈＋示範球路
@@ -344,25 +346,26 @@
       if (id === 'recv') return step === 3 ? touch() ? '球快掉到地上時才按「撲」，太早撲會撲空。' : `球快掉到地上時才按住 ${key('shift')} 再按 ${key('v')} 撲過去，太早撲會撲空。` : (touch() && step >= 1 ? '按住接球會自己跑過去，跑到了等球亮起來再放開。' : '等球靠近身體、亮起來再按，先看落點站好。');   // 12-22 接球輔助（比賽核心 95913dd：按住接球才自動跑，12-24 起手機一律開、固定 5 公尺；12-22 電腦版拿掉輔助，只手機提示）
       if (id === 'set') return '照「'+(route()?.[2]||'')+'」的方向看過去，力道條到亮色區塊、球到手上時放開 '+key('sf')+'／'+key('oh')+'。';
       if (id === 'atk') return '等球掉到頭頂前上方再起跳，起跳後再按左鍵。';
-      if (id === 'block') return `看教練：他一起跳你就按 ${key('b')}，跟他同時跳，手才來得及舉到網上。`;
+      if (id === 'block') return `他一跳就按 ${key('b')}，手往球移。`;
       if (id === 'serve') return '拿著球再按，發完等下一顆球回到手上。';
       return '再試一次。';
     }
     function succeed(skip = false) {
       if (phase !== 'running') return;
       if(!skip && coach.deferSuccess?.(()=>succeed()))return;
-      if (!(section?.id === 'block' && /攔網成功|碰到球/.test(hint))) hint = '';   // 做到了：清掉舊的失敗提示（攔網保留成功的那句）
+      if (!(section?.id === 'block' && /攔網成功/.test(hint))) hint = '';   // 做到了：清掉舊的失敗提示（攔網保留成功的那句）
       if(!skip){
         if(repeatAt)return;
-        reps++;fraction=1;landedSinceRep=false;coach.progress?.(1);coach.roundComplete?.();
+        reps++;fraction=1;coach.progress?.(1);coach.roundComplete?.();
         if(reps<required()){repeatAt=now()+850;hint='完成第 '+reps+' 次，準備下一次。';render();return;}
       }
-      skipped = skip; phase = 'success'; successAt = now(); coach.pause?.(); render();
+      skipped = skip; if (skip) saved.sk[section.id] = true; phase = 'success'; successAt = now(); coach.pause?.(); render();
     }
     function advance() {
       saved.at[section.id] = step + 1;
       if (step + 1 === section.count) {
-        saved.done[section.id] = true; phase = 'complete'; coach.stop?.(); persist();
+        const all = !saved.sk[section.id]; delete saved.sk[section.id]; if (all) saved.done[section.id] = true; else saved.at[section.id] = 0;   // 有略過：不算學會，下次從頭練這段（以前學會的照算）
+        passed = all; phase = 'complete'; coach.stop?.(); persist();
         const next = sections[sections.indexOf(section) + 1];
         if (full && next?.enabled) { clearTimeout(nextTimer); nextTimer = setTimeout(() => { if (phase === 'complete' && full) nextSection(); }, 2500); }   // 新手教學：2.5 秒後自動進下一段（滑鼠不放開，接著練）
         else coach.release?.();
@@ -397,11 +400,9 @@
         if (name === 'atk' && step === 3 && data.tip) succeed();
       }
       if (section.id === 'serve' && (step === 0 ? name === 'aim' : name === 'serve' && [null, ['std', 'float'], ['jump'], ['jfloat']][step].includes(data.type))) succeed();   // 12-16：①瞄準 ②站著打（原地拋或高拋都算）③跳發 ④跳飄
-      if (section.id === 'block') {
-        if(step===1 && name==='jump' && data.block)landedSinceRep=true;
-        if (name === 'block' && (step<=2 && (step!==1 || Math.abs(data.aim)>=.2) || step === 3 && data.mate === true)) {
-          hint = data.kind === 'stuff' ? '攔網成功！' : '碰到球了！'; succeed();
-        }
+      if (section.id === 'block') {   // 12-28 自己走到、他跳才跳、手移過去（13-z-block-teach.js 判好才送）；第二步 3 顆中 2 顆
+        if (name === 'block') { misses = 0; hint = '攔網成功！'; succeed(); }
+        else if (name === 'blockMiss') { hint = data.reason || ''; if (++misses >= 2) reps = 0; }
       }
       render();
     }
@@ -410,7 +411,6 @@
       snapshot = state;
       if (phase === 'success') { if (now() - successAt >= (skipped ? 800 : 1800)) advance(); return; }   // 做到了：停 1.8 秒讓球飛完、看清楚結果再換下一步（按跳過不用等）
       if (phase !== 'running') return;
-      if(!state.air)landedSinceRep=true;
       if(state.focused===false){holdTime=0;fraction=0;previous=null;coach.progress?.(0);render();return;}
       if(repeatAt){
         if(now()<repeatAt){previous={...state,time:now()};return;}
@@ -742,15 +742,16 @@
       };
       const lessons = () => { phase = 'lessons'; render(); };
       const vsai = () => { stop(); coach.release?.(); phase = 'vsai'; render(); };
-      const playAi = lv => import('./guest.js').then(m => { root.__leavingOk = true; root.location.href = m.vsAiUrl(lv); });   // 跟大廳同一個網址
-      const classroom = () => {   // 點了才下載；上完回到這個選單
-        const go = () => root.VBClassroom?.open(open);
+      const playAi = (lv, one) => import('./guest.js').then(m => { root.__leavingOk = true; root.location.href = m.vsAiUrl(lv, '2v2', one); });   // 跟大廳同一個網址
+      const toPlay = () => { try { sessionStorage.setItem('vb.next', '6v6'); } catch { /* 不能存：回大廳自己選 */ } root.__leavingOk = true; const u = root.VBLobby?.home?.() || 'index.html#lobby'; root.VBExit ? root.VBExit(u) : (root.location.href = u); };   // 大廳看到 vb.next 就直接停在 6 對 6
+      const classroom = (_, six) => {   // 點了才下載；上完回到這個選單
+        const go = () => root.VBClassroom?.open(open, six === true ? toPlay : null);
         if (root.VBClassroom) { go(); return; }
         if (classroom.busy) return; classroom.busy = true;
         const s = document.createElement('script'); s.src = 'js/classroom.js'; s.onload = () => { classroom.busy = false; go(); }; s.onerror = () => { classroom.busy = false; s.remove(); }; document.head.append(s);
       };
-      quick = { free: freeMenu, drill: setup, class: classroom };
-      const actions = { open, classroom, vsai, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
+      quick = { free: freeMenu, drill: setup, class: classroom, six: () => classroom(null, true) /* 第一次打 6 對 6 先看站位 */, atk: () => startOne('atk') /* 結算的「練扣球」 */ };
+      const actions = { open, one: () => playAi(1, true), classroom, vsai, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');
