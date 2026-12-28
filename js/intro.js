@@ -32,7 +32,7 @@
         // 12-23 使用者「開始遊戲那裏先改成不用選伺服器」：直接進大廳，連 js/servers.js pickServer 選的那台（選過的／清單第一台）
         // 沒登入時點了房間網址：登入完接回那個房間
         const room = account && await import('./guest-trial.js').then(m => m.takeRoom()).catch(() => null);
-        if (room) { VBGo(room); return; }
+        if (room) { const u = room; if (globalThis.VBGo) VBGo(u); else location.href = u; return; }
       } catch (err) {
         console.error('[進大廳] 失敗', err);   /* 看得到真正的原因 */
         stage = 'intro'; intro.hidden = false;
@@ -70,7 +70,7 @@
     if (stage !== 'intro') return;
     if (!o.url) { enterLobby(); return; }
     stage = 'trial'; cancelAnimationFrame(spinFrame); $('start').disabled = true; $('ball-start').disabled = true;
-    VBGo(o.url);
+    { const u = o.url; if (globalThis.VBGo) VBGo(u); else location.href = u; }
   }
   // 老玩家的入口：「開始遊戲」下面的「使用 Google 登入」（登入的人不顯示）
   function loginEntry() {

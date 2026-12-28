@@ -215,7 +215,7 @@ function roomInvited(m){
  const hide=()=>{clearTimeout(roomCardT);roomCardT=setTimeout(()=>c.remove(),30000);};c.onmouseenter=()=>clearTimeout(roomCardT);c.onmouseleave=hide;
  document.body.append(c);hide();ding();
 }
-function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mode:m.mode});if(m.host)q.set('host','1');VBLobby.carry(q);VBGo(`gym.html?${q}`);}
+function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mode:m.mode});if(m.host)q.set('host','1');VBLobby.carry(q);{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;}}
 // 真的進到大廳（登入、取好暱稱之後）才連上大廳名單：被別處登入踢回首頁的分頁、還沒登入的人不會掛在在線名單上
 let client=null;
 const guest=()=>!!window.VBGuest?.on;   // 12-24 訪客（沒登入）：不連大廳、不讀寫帳號資料、不問暱稱（js/guest.js）
@@ -235,7 +235,7 @@ function connectLobby(){if(client||guest())return;startPresence();client=VBLobby
   notify(m.plan?.cup?'你的比賽還在進行，帶你回到比賽…':'你的積分賽還在進行，帶你回到比賽…');
   const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me,back:'1'});
   if(m.plan?.cup?.id)q.set('cup',String(m.plan.cup.id|0));   /* 12-17 盃賽 */
-  VBLobby.carry(q);setTimeout(()=>{VBGo(`gym.html?${q}`);},1200);
+  VBLobby.carry(q);setTimeout(()=>{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;},1200);
  }
  if(m.k==='mm-found'){
   try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); }
@@ -243,7 +243,7 @@ function connectLobby(){if(client||guest())return;startPresence();client=VBLobby
   try { localStorage.setItem('po.lobby.page','home'); } catch (_) {}
   const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me});
   if(m.plan?.cup?.id)q.set('cup',String(m.plan.cup.id|0));   /* 12-17 盃賽：比賽頁知道這場是盃賽（結算顯示冠亞軍、沒有再打一場） */
-  if(m.host)q.set('host','1');VBLobby.carry(q);VBGo(`gym.html?${q}`);
+  if(m.host)q.set('host','1');VBLobby.carry(q);{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;}
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
  if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;window.VBPartyBridge.cr=!!m.cr;lfgButton(!!m.lfg);}
@@ -297,7 +297,7 @@ function dismissTutorial(){
 function enterPractice(tutorial=false){
  const q=new URLSearchParams({site:'bs-shenjing',practice:'1'});
  if(tutorial)q.set('tutorial','1');
- VBLobby.carry(q);VBGo(`gym.html?${q}`);
+ VBLobby.carry(q);{const u=`gym.html?${q}`;if(globalThis.VBGo)VBGo(u);else location.href=u;}
 }
 $('tutorial-dismiss').addEventListener('click',dismissTutorial);
 $('tutorial-start').addEventListener('click',()=>{dismissTutorial();enterPractice(true);});
