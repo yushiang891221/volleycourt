@@ -106,6 +106,8 @@ let base = '';
       await press(await b.at('.l2-ic[data-l2=info]')); await b.until('關於遊戲', `document.getElementById('about-game')?.open`); await sl(600); await b.shot(who + '-關於遊戲');
       assert.deepEqual(await b.ev(`[...document.querySelectorAll('#about-game .ag-row')].map((r) => [r.dataset.page, r.getAttribute('aria-current')])`), [['story', 'true'], ['promo', null], ['log', null]], who + '打開直接是創作想法，沒有首頁');
       assert.equal(await b.ev(`!!document.querySelector('#about-game a[href*="threads.com"], #about-game a[href*="line.me"]')`), false, '關於遊戲裡不再放 LINE、Threads');
+      // 12-28 更新紀錄改成打開關於遊戲才抓：點那一頁要看到每一條
+      await b.ev(`document.querySelector('#about-game .ag-row[data-page=log]').click()`); await b.until('更新紀錄', `document.querySelectorAll('#about-game [data-page-detail=log]:not([hidden]) .ag-log > li').length === ${JSON.parse(fs.readFileSync(path.join(root, 'assets/data/changelog.json'), 'utf8')).list.length}`); await b.shot(who + '-更新紀錄');
       await press(await b.at('.l2-ic[data-l2=info]')); await b.until('再按一次關掉', `!document.getElementById('about-game').open`); await b.until('看過紅點要熄', `document.querySelector('.l2-ic[data-l2=info] .l2-dot').hidden`);
       // 連結不真的開出去，只看有沒有算「去過」
       await b.ev(`document.addEventListener('click', (e) => { if (e.target.closest('a.l2-ic')) e.preventDefault(); }, true); Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!window.__away })`);
