@@ -8,13 +8,13 @@
   music.loop = true;
   music.preload = 'none';   // 12-05 流量：以前開頁就下載整首 5MB；現在第一次真的播放才開始邊下邊播（靜音的玩家完全不用下載）
   music.volume = 0;
-  let started = false, fadeTimer = 0, ducked = false, gv = null;
+  let started = false, fadeTimer = 0, ducked = false, gv = null, left = false;   // left＝正要進球館
   /* 12-17 使用者「手機音效設定好像是沒有作用的」「確保任何裝置 IOS ANDROID 都可以適用」：iPhone 的 <audio>.volume 一直是 1、程式調不動
      → 聲音接到 Web Audio 的音量鈕（GainNode）上，iPhone、安卓、電腦都調得動；不支援 Web Audio 才退回 .volume。別的檔也用（VBVol.wrap） */
   let AC = null;
   const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) try { AC = new C(); AC.addEventListener('statechange', woke); } catch (_) {} } if (AC && AC.state !== 'running') AC.resume().catch(() => {}); return AC; };
   function wrap(el) {
-    try { const c = ctx(); if (!c) throw 0; const src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = el.volume; src.connect(g).connect(c.destination); el.volume = 1; return { get v() { return g.gain.value; }, set v(x) { g.gain.value = Math.max(0, x); } }; }
+    try { const c = ctx(); if (!c) throw 0; const src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = el.volume; src.connect(g).connect(c.destination); el.volume = 1; return { g, get v() { return g.gain.value; }, set v(x) { g.gain.value = Math.max(0, x); } }; }
     catch (_) { return { get v() { return el.volume; }, set v(x) { el.volume = Math.max(0, Math.min(1, x)); } }; }
   }
   globalThis.VBVol = { wrap, ctx };
@@ -40,9 +40,17 @@
      第一次播之前換成雪地比賽那首聖誕歌（preload none，還沒下載過，換了不浪費）；只換一次，播到一半不換 */
   let picked = false;
   const pickSong = () => { if (picked) return; picked = true; if (globalThis.PO_LOBBY_VENUE === 'snow') music.src = 'assets/bgm/snow-rock-dj.mp3?v=1'; };
-  function resume(ms = 1200) { pickSong(); gv = gv || wrap(music); ctx(); return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
+  function resume(ms = 1200) { if (left) return Promise.resolve(); pickSong(); gv = gv || wrap(music); ctx(); return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
   // 別的畫面要放自己的音樂：duck(true) 大廳音樂淡出暫停，duck(false) 接著播
+  /* 12-28 使用者「按了之後有爆音，類似當機的音，然後拖一下才轉進 loading 畫面」：換頁時網頁很忙，用計時器一格一格淡出會停在半路，聲音斷在中間就變成爆音
+     → 淡出交給 Web Audio 自己跑（網頁再忙也會跑完），再把整個聲音關掉才換頁 */
+  function leave() {
+    if (left) return; left = true; clearInterval(fadeTimer);
+    try { if (gv?.g && AC?.state === 'running') { const p = gv.g.gain, t = AC.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(0, t + 0.07); } else setV(0); } catch (_) { setV(0); }
+    setTimeout(() => { if (!left) return; music.pause(); AC?.suspend?.().catch?.(() => {}); }, 110);
+  }
   globalThis.VBBgm = {
+    leave,
     duck(on) {
       ducked = !!on;
       if (!started) { if (!ducked) first(); return; }
@@ -73,6 +81,7 @@
   }
   function woke() { if (AC.state === 'running') first(); }   // 聲音開關醒了：還沒播就播
   function gesture(e) {
+    if (left) return;
     if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
     if (!started) first();
     else if (music.paused && target() > 0 && !document.hidden) { if (music.error) music.load(); resume(200).catch(() => {}); }   // 沒網路、來電打斷停掉的：再點一下接著播
@@ -98,8 +107,8 @@
     else if (target() > 0) resume(600).catch(() => {});
   });
   // 一按進房間、練習模式（開始載入下一頁）就淡出，不要等新頁面載完
-  addEventListener('beforeunload', () => { if (started) fadeTo(0, 400); });
+  addEventListener('beforeunload', () => { if (started) leave(); setTimeout(() => { left = false; if (started && music.paused && !document.hidden && target() > 0) resume(300).catch(() => {}); }, 6000); });   // 6 秒後還在這頁＝沒有真的離開
   addEventListener('pagehide', () => { clearInterval(fadeTimer); music.pause(); });
   // 從房間按「上一頁」回到大廳時（瀏覽器直接拿舊頁面出來），音樂接著播
-  addEventListener('pageshow', e => { if (e.persisted && started && !document.hidden && target() > 0) resume(600).catch(() => {}); });
+  addEventListener('pageshow', e => { if (e.persisted) left = false; if (e.persisted && started && !document.hidden && target() > 0) resume(600).catch(() => {}); });
 })();

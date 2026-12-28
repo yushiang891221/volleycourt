@@ -2,7 +2,7 @@
    設定、置物櫃（球衣與裝備）、好友、成就、球隊主頁、球衣設計器、遊戲裡的準備框／選位／練習選單／教學面板／載入畫面。大廳和遊戲都會載入。
    只改顏色、邊框、字，不動版面和功能。球隊主頁、設計器、教學的樣式是打開時才加進頁面的，所以選擇器前面加 html，確保蓋得過去。
    做法：深藍網點面板＋墨黑框＋錯位硬陰影；標題列是橘紅網點色帶、米白粗字；選中＝球黃；主按鈕＝球黃斜切。 */
-@import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');
+/* Anton 字型：大廳由 theme-playone.css、球館由 src/gym/shell.html 載。這裡不要再 @import：會擋住球館第一格畫面（12-28） */
 :root { --po-clay: #D8583A; --po-clay-d: #B9432A; --po-teal: #1E9489; --po-teal-d: #14736B; --po-sun: #FFB81C; --po-sun-d: #F29A00;
   --po-navy: #0B1B3A; --po-navy-2: #12264D; --po-blue: #1D3FB0; --po-cream: #FFF4DF; --po-ink: #101723;
   --act-bump: var(--po-clay); --act-set: var(--po-teal); --act-spike: var(--po-sun); --act-block: var(--po-blue);

@@ -330,7 +330,7 @@ function addPoint(side, flip) {
   else toast(`${flip ? '翻了一頁：' : ''}${side ? '客隊' : '主隊'}得分　主隊 ${a} : ${b} 客隊`);
   drawScore();
 }
-drawScore(); document.fonts?.load?.('400 100px Anton', '0').then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
+drawScore(); (globalThis.__fontCss || Promise.resolve()).then(() => document.fonts?.load?.('400 100px Anton', '0')).then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
 function closeModals() { $('pmodal').hidden = true; walk.paused = walkPauseWant(); updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
