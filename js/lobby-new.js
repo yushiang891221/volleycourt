@@ -10,7 +10,7 @@ import { devIcon, devKind } from './device-icon.js';
 import { installParty } from './lobby-party.js';
 import { tierOf, TIERS, PLACEMENT_GAMES } from './ranks.js';
 import './login-week.js';
-import './lobby-news.js?v=1227';
+import './lobby-news.js?v=1228';
 import { svg, jersey, STICKERS } from './lobby-art.js';
 import { shut, shutAll } from './lobby-kit.js';
 import { THREADS_URL, goFollow } from './follow-gift.js';

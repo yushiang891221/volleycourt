@@ -383,3 +383,11 @@ T 換頁 | T: next page | Tで次へ
 不能放網址 | Links aren't allowed | URLは使えません
 {}要 {n}～{n} 字 | {0*}: {1} to {2} characters | {0*}は{1}〜{2}文字です
 理由 | Reason | 理由
+看更多 | See more | もっと見る
+去打 4 對 4 | Play 4v4 | 4対4で遊ぶ
+去打積分賽 | Play Ranked | ランク戦へ
+去設定 | Open settings | 設定へ
+去造型間 | Open Style | コーデへ
+去開房間 | Open a room | ルームを作る
+去領禮物 | Get gifts | プレゼントへ
+去寫建議 | Send an idea | 意見を書く

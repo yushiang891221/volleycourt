@@ -1,42 +1,46 @@
-/* 12-07 大廳公告分則（像信箱）：左邊標題列表、右邊內容（js/lobby-news.js） */
+/* 大廳公告（js/lobby-news.js）：左邊一則一則、右邊大圖＋重點＋卡片＋看更多。新大廳的外框、左邊那排的大小在 css/lobby-kit.css */
 #lobby-news:has(.news-inbox) { width: min(860px, calc(100vw - 32px)); }
-.news-inbox { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 14px; margin-top: 14px; min-height: 300px; max-height: min(58vh, 520px); }
-/* 12-18：公告字一多，右邊內容整段溢出框外、最後幾行被「知道了，進入大廳」蓋住（格子的列高照內容長，max-height 擋不住）→ 左右兩欄自己限高、自己捲 */
-.news-inbox > .news-list, .news-inbox > .news-view { max-height: min(58vh, 520px); }
-.news-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 2px; }
-/* 每封信＝一張封底（js/lobby-news.js 畫的海報風背景）＋大標題 */
-.news-row { position: relative; display: flex; align-items: flex-end; justify-content: flex-start; gap: 8px; width: 100%; min-height: 92px; flex: 0 0 auto; padding: 10px 12px 18px; text-align: left; border: 3px solid var(--po-cream, #FFF4DF); border-radius: 10px; background: #D8583A center / cover no-repeat; color: var(--po-cream, #FFF4DF); font: 900 17px/1.2 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; overflow: hidden; opacity: .78; transition: transform .12s, opacity .12s, box-shadow .12s; }
-.news-row:hover { opacity: .95; }
-.news-row.on { opacity: 1; transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--po-sun, #FFB81C); outline: 2px solid var(--po-cream, #FFF4DF); outline-offset: -5px; }
-.news-tt { display: block; max-width: 80%; font: 900 21px/1.15 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif; letter-spacing: .04em; color: var(--po-cream, #FFF4DF); text-shadow: 3px 3px 0 var(--po-ink, #101723); }
-.news-row.dark .news-tt { color: #0B1B3A; text-shadow: 3px 3px 0 var(--po-cream, #FFF4DF); }
-.news-no { position: absolute; top: 8px; left: 10px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 4px; background: var(--po-ink, #101723); color: var(--po-cream, #FFF4DF); font: 400 14px/1 Anton, sans-serif; transform: skewX(-10deg); }
+.news-inbox { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 14px; margin-top: 14px; min-height: 300px; }
+.news-inbox > .news-list, .news-inbox > .news-view { max-height: min(58vh, 520px); overflow-y: auto; }
+.news-list { display: flex; flex-direction: column; gap: 6px; }
+.news-row { position: relative; display: flex; align-items: flex-end; width: 100%; min-height: 92px; flex: 0 0 auto; padding: 10px 12px; text-align: left; border: 0; background: #22345E center / cover no-repeat; color: #FFF4DF; cursor: pointer; overflow: hidden; }
+.news-row.on { box-shadow: inset 0 0 0 4px #FFB81C; }
+.news-row::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,14,30,.72), rgba(8,14,30,.1) 85%); }
+.news-row.on::before { background: linear-gradient(90deg, rgba(8,14,30,.62), rgba(8,14,30,0) 85%); inset: 4px; }
+.news-tt { position: relative; flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 5px; font: 900 21px/1.2 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif; color: #FFF4DF; }
+.news-tt small { font: 700 14px/1 'Noto Sans TC', sans-serif; color: #FFD978; }
 .news-dot { position: absolute; right: 9px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; display: none; }
 .news-row.unread .news-dot { display: block; }
-.news-view { overflow-y: auto; padding: 4px 16px 8px; border-left: 2px solid rgba(255,255,255,.14); }
-.news-page h3 { margin-top: 4px !important; }
-/* 12-14 使用者「手機接球改成最大的按鈕，要重點說明」：公告最上面的醒目一格，左邊是遊戲裡那顆接球鍵 */
-.news-page .news-hot { display: flex; align-items: center; gap: 14px; margin: 10px 0 14px; padding: 10px 14px; background: rgba(255,184,28,.13); border: 2px solid var(--po-sun, #FFB81C); border-radius: 10px; }
-.news-page .news-hot i { flex: 0 0 72px; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #FFF3B0; background: #D8583A url(../assets/img/touch/bump.webp) center / contain no-repeat; box-shadow: 0 0 16px rgba(255,184,28,.55); }
-.news-page .news-hot p { margin: 2px 0 !important; }
-.news-page .news-hot p:first-child b { color: var(--po-sun, #FFB81C); font-size: 19px; }
-.news-page .news-hot small { opacity: .75; font-size: 13px; }
-/* 12-14 更新公告最後的「其他更新」：小一點的條列 */
-.news-page .news-more-t { margin: 14px 0 4px; padding-top: 10px; border-top: 2px solid rgba(255,255,255,.14); }
-.news-page .news-more { margin: 0; padding-left: 1.2em; font-size: 15px; line-height: 1.75; opacity: .9; }
+/* 沒有圖的：海報底色＋網點＋大圓 */
+.nw-clay { --a: #D8583A; --b: #B9432A; --o: #FFF4DF; } .nw-navy { --a: #0B1B3A; --b: #1B3366; --o: #FFB81C; } .nw-teal { --a: #1E9489; --b: #14736B; --o: #D8583A; } .nw-sun { --a: #E09A10; --b: #C98200; --o: #FFF4DF; }
+#lobby-news :is(.nw-clay, .nw-navy, .nw-teal, .nw-sun) { background: radial-gradient(circle at 100% 50%, var(--o) 0 22%, transparent 22.4%), radial-gradient(var(--b) 3.5px, transparent 4px) 0 0 / 14px 14px, var(--a) !important; }
+/* 右邊 */
+.news-view { container-type: inline-size; }
+.news-page { font-family: 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif; color: #FFF4DF; }
+.nw-hero { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; min-height: 196px; box-sizing: border-box; padding: 18px 24px; background: #22345E center / cover no-repeat; }
+.nw-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,14,30,.88), rgba(8,14,30,.7) 42%, rgba(8,14,30,0) 80%); }
+.nw-htx { position: relative; max-width: 66%; }
+.nw-htx small { display: block; font: 700 15px/1 'Noto Sans TC', sans-serif; color: #FFD978; margin-bottom: 8px; }
+.nw-h { font-size: 31px; font-weight: 900; line-height: 1.2; }
+.nw-lead { text-wrap: balance; margin-top: 8px; font-size: 18px; font-weight: 700; line-height: 1.45; }
+#lobby-news .nw-go { all: unset; position: relative; box-sizing: border-box; height: 42px; padding: 0 24px; display: inline-flex; align-items: center; background: #FFB81C; color: #101723; font: 900 18px/1 'Noto Sans TC', sans-serif; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); cursor: pointer; white-space: nowrap; }
+#lobby-news .nw-go:hover { background: #FFC94A; } #lobby-news .nw-go:focus-visible { background: #FFF4DF; } #lobby-news .nw-go[hidden] { display: none; }
+.nw-cards { display: grid; gap: 10px; margin-top: 12px; }
+.nw-card { display: flex; align-items: center; gap: 14px; padding: 13px 16px 13px 14px; background: rgba(255,244,223,.1); }
+.nw-card > i { flex: 0 0 42px; height: 42px; display: grid; place-items: center; background: rgba(255,184,28,.18); color: #FFB81C; }
+.nw-card svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nw-card > div { min-width: 0; } .nw-card b { display: block; font-size: 19px; font-weight: 900; line-height: 1.3; color: #FFF4DF; }
+.nw-card span { display: block; text-wrap: pretty; margin-top: 3px; font-size: 15.5px; font-weight: 400; line-height: 1.5; color: #D5DCEA; } .nw-card a { color: #FFB81C; }
+.nw-more { margin-top: 10px; background: rgba(255,244,223,.06); } .nw-more summary { list-style: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; font-size: 16px; font-weight: 700; cursor: pointer; } .nw-more summary::-webkit-details-marker { display: none; }
+.nw-more summary::after { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg); } .nw-more[open] summary::after { transform: translateY(2px) rotate(225deg); } .nw-more summary:hover { color: #FFB81C; }
+.nw-more ul { margin: 0; padding: 2px 20px 14px 38px; font-size: 15.5px; line-height: 1.75; color: #D5DCEA; }
+.nw-card.say { grid-column: 1 / -1; } #lobby-news .nw-card.say span { margin: 0; font-size: 1.05em; color: #FFF4DF; }   /* 沒有小標的：作者的話 */
+@container (min-width: 560px) { .nw-cards { grid-template-columns: 1fr 1fr; } .nw-card:first-child:nth-last-child(odd) { grid-column: 1 / -1; } }   /* 單數時第一張放滿一排，右下才不會空一塊 */
+.m-touch .nw-hero { min-height: 124px; padding: 10px 16px; gap: 9px; } .m-touch .nw-htx { max-width: 68%; } .m-touch .nw-htx small { font-size: 12.5px; margin-bottom: 4px; } .m-touch .nw-h { font-size: 21px; } .m-touch .nw-lead { font-size: 14.5px; margin-top: 4px; line-height: 1.35; } .m-touch #lobby-news .nw-go, #lobby-news.m-full .nw-go { height: 34px; padding: 0 18px; font-size: 15.5px; }
+.m-touch .nw-cards { gap: 7px; margin-top: 8px; } .m-touch .nw-card { gap: 11px; padding: 8px 12px 8px 9px; } .m-touch .nw-card > i { flex-basis: 34px; height: 34px; } .m-touch .nw-card svg { width: 21px; height: 21px; } .m-touch .nw-card b { font-size: 16px; } .m-touch .nw-card span, .m-touch .nw-more ul { font-size: 14px; margin-top: 1px; line-height: 1.45; } .m-touch .news-tt { font-size: 17px; } .m-touch .news-tt small { font-size: 12.5px; }
+.m-touch:not(.m-tab) .nw-hero { flex-direction: row; align-items: center; justify-content: space-between; min-height: 76px; padding: 5px 16px; }   /* 手機矮：按鈕放右邊，下面才看得到卡片 */
+.m-touch:not(.m-tab) .nw-card { padding: 5px 12px 6px 9px; } .m-touch:not(.m-tab) .nw-lead { margin-top: 2px; }
+.m-tab .nw-hero { min-height: 176px; } .m-tab .nw-h { font-size: 27px; } .m-tab .nw-lead { font-size: 17px; } .m-tab .nw-card b { font-size: 18px; } .m-tab .nw-card span { font-size: 15.5px; }
 #news-open { position: relative; }
 #news-open.news-has-unread::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
-@media (max-width: 640px), (max-height: 480px) {
-  .news-inbox { grid-template-columns: 1fr; grid-template-rows: auto 1fr; max-height: none; }
-  .news-inbox > .news-list, .news-inbox > .news-view { max-height: none; }
-  .news-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
-  /* 12-14 使用者「手機上面那排字跟圖縮小，不要佔那麼多高」：190×76 → 124×44，字 21 → 13 */
-  .news-inbox { gap: 8px; margin-top: 6px; }
-  .news-list { gap: 8px; padding: 2px 4px 5px 2px; }
-  .news-row { flex: 0 0 auto; width: 124px; min-height: 44px; padding: 4px 8px 7px; border-width: 2px; border-radius: 7px; font-size: 13px; }
-  .news-row.on { transform: none; box-shadow: 2px 2px 0 var(--po-sun, #FFB81C); outline-width: 1px; outline-offset: -4px; }
-  .news-tt { max-width: 100%; font-size: 13px; letter-spacing: 0; white-space: normal; text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723); }
-  .news-row.dark .news-tt { text-shadow: 1.5px 1.5px 0 var(--po-cream, #FFF4DF); }
-  .news-dot { right: 5px; top: 5px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px #fff; }
-  .news-view { border-left: 0; border-top: 2px solid rgba(255,255,255,.14); padding: 2px 2px 10px; }
-}
+@media (max-width: 640px) { .news-inbox { grid-template-columns: 1fr; } .news-list { flex-direction: row; overflow-x: auto; } .news-row { width: 150px; min-height: 60px; } .news-tt { font-size: 15px; } .nw-htx { max-width: 100%; } }   /* 舊大廳的窄視窗 */
