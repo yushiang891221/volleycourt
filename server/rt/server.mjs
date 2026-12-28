@@ -12,7 +12,7 @@ import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
 import { isCasual, casualRating, casualAfter, createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter, placementFoe } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
-import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
+import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, playerCard, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
 import { createCupRooms } from '../shared/cup-room.mjs';   // 12-25 盃賽隊伍空間（戰術板、語音、預選位置）
 import { createCupWait, WATCH_MAX, WATCH_ID } from '../shared/cup-watch.mjs';   // 12-18 盃賽等候室＋觀眾
@@ -1085,8 +1085,10 @@ async function loadRatings(ws) {
   const hit = RATING_CACHE.get(p.player);
   if (hit && Date.now() - hit.at < RATING_TTL) p.ratings = { '2v2': hit.ratings['2v2'] && { ...hit.ratings['2v2'] }, '6v6': hit.ratings['6v6'] && { ...hit.ratings['6v6'] } };
   else {
-    const [a, b] = await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
-    p.ratings = { '2v2': a.get(p.player), '6v6': b.get(p.player) };
+    const card = await playerCard(p.player);   // 12-28 兩種積分＋讚數一次（supabase/095）；null＝還沒貼，照舊
+    const [a, b] = card ? [card, card] : await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
+    p.ratings = card ? card.ratings : { '2v2': a.get(p.player), '6v6': b.get(p.player) };
+    if (card && !card.failed) likeCacheSet(p.player, card.likes);
     if (RATING_CACHE.size > 5000) { const old = Date.now() - RATING_TTL; for (const [k, v] of RATING_CACHE) if (v.at < old) RATING_CACHE.delete(k); }
     if (!a.failed && !b.failed) RATING_CACHE.set(p.player, { at: Date.now(), ratings: { '2v2': p.ratings['2v2'] && { ...p.ratings['2v2'] }, '6v6': p.ratings['6v6'] && { ...p.ratings['6v6'] } } });
   }

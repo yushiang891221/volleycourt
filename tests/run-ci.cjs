@@ -20,6 +20,7 @@ const LIST = [
   // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
   'verify-traffic-budget',   // 12-25 流量把關：單檔太大、程式變太胖、新的連線沒登記；也確認打包拿掉註解後程式沒變
+  'verify-fewer-calls',   // 12-28 少叫資料庫：心跳換頁不多打、試玩步驟和台北讀積分一次（supabase/095）；沒貼照舊（不開瀏覽器）
   'verify-lobby-open',   // 12-28 進大廳的讀取合成一次：合起來跟一個一個讀一樣，沒貼 094、斷線都照舊（不開瀏覽器）
   'verify-lobby-open-page',   // 12-28 真的大廳頁：貼了 094 開一次大廳只打 6 次以內（約 40 秒）
   'verify-changelog',   // 12-28 更新紀錄搬到 assets/data/changelog.json：格式對、最新的在上面（不開瀏覽器）

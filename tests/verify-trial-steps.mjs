@@ -66,12 +66,12 @@ console.log('PASS 網頁：每台每步一次、沒體驗過的登入不算、�
 
 // ---- 2. 接口
 const env = { SUPABASE_SERVICE_ROLE_KEY: 'test-service' }; let rpc = [], dbOk = true;
-Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: async (url, o) => { rpc.push([String(url), JSON.parse(o.body)]); return { ok: dbOk }; } });
+Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: async (url, o) => { rpc.push([String(url), JSON.parse(o.body)]); return { ok: dbOk, status: dbOk ? 204 : 500 }; } });
 const post = async (body, { origin = 'https://playone.fyi', method = 'POST', e = env } = {}) => (await onRequest({ env: e, request: new Request('https://playone.fyi/api/trial', { method, headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': '203.0.113.9', 'cf-ipcountry': 'TW' }, body: method === 'GET' ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }) })).status;
 assert.equal(await post({ s: 'open', d: 'phone', env: 'test', who: 'abc' }), 204);
 assert.ok(rpc[0][0].endsWith('/rpc/trial_step')); assert.deepEqual(rpc[0][1], { p_step: 'open', p_dev: 'phone', p_env: 'prod' }, '只存三樣，多送的（who、env）和 IP、國家都不存');
 for (const s of ['move', 'recv', 'set', 'spike', 'block', 'free', 'doneT', 'doneS']) assert.equal(await post({ s, d: 'pc' }), 204, s + ' 要收'); rpc.splice(1);
-assert.equal(await post({ s: ['set', 'spike', 'set'], d: 'pad' }), 204); assert.deepEqual(rpc.splice(1).map((x) => x[1].p_step), ['set', 'spike'], '一包好幾步：每步各加一次、重複的只算一次');
+assert.equal(await post({ s: ['set', 'spike', 'set'], d: 'pad' }), 204); assert.deepEqual(rpc.splice(1).map((x) => x[1].p_steps), [['set', 'spike']], '一包好幾步：一次送、重複的只算一次（沒貼 095 的退回在 verify-fewer-calls）');
 assert.equal(await post({ s: 'open', d: 'pc' }, { origin: 'https://private-test.volleycourt-static.pages.dev' }), 204); assert.equal(rpc[1][1].p_env, 'test');
 rpc = [];
 for (const [want, ...a] of [[405, {}, { method: 'GET' }], [503, {}, { e: {} }], [403, { s: 'open', d: 'pc' }, { origin: '' }], [403, { s: 'open', d: 'pc' }, { origin: 'https://playone.fyi.evil.com' }], [403, { s: 'open', d: 'pc' }, { origin: 'null' }], [400, '壞掉'], [400, 'null'], [400, { s: 'x', d: 'pc' }], [400, { s: 'open', d: 'tv' }], [400, { s: ['亂寫'], d: 'pc' }], [413, { s: 'open', d: 'pc', x: 'a'.repeat(300) }]]) assert.equal(await post(...a), want, JSON.stringify(a).slice(0, 80));
