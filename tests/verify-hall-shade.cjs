@@ -22,8 +22,8 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
     assert.deepEqual(seen, [true, false, true, false, true, false, true, false], '球的凹凸要跟著切'); assert(/const BODY_SH = \{ on: false/.test(gym), '人形影子由開關打開');
     // 每個場地的燈都要說是哪個場地；開局、離開地圖要回到練球室的
     const src = fs.readdirSync(path.join(root, 'src/gym/game')).map((f) => rd('src/gym/game/' + f)).join('\n'); for (const k of ['arena', 'beach', 'snow', 'paddy', '']) assert(src.includes(`hallShade('${k}')`), '少了 ' + k); assert(src.includes("hallShade(MAPX.kind || '')"), '開局要設一次');
-    // 手機自動降畫質：第 2 階才收掉、升回清楚不跳回來、降了沒用才一起退回
-    const q = rd('src/gym/game/02-render-setup.js'), lite = q.slice(q.indexOf('function applyGameLite()')); assert(/if \(gameLite >= 2\) hallSlow\(true\)/.test(lite.slice(0, 1500))); assert.equal((q.match(/hallSlow\(false\)/g) || []).length, 1); assert(/gameLite = T\.from; if \(gameLite < 2\) hallSlow\(false\)/.test(q));
+    // 手機自動降畫質：第 1 階就收掉（清晰度最後才降）、打到一半升回清楚不跳回來、降了沒用一起退回、下一場順了才換回
+    const q = rd('src/gym/game/02-render-setup.js'), lite = q.slice(q.indexOf('function applyGameLite()')); assert(/if \(gameLite >= 1\) hallSlow\(true\)/.test(lite.slice(0, 1500))); assert.equal((q.match(/hallSlow\(false\)/g) || []).length, 2); assert(/if \(want\) \{ gtao\.enabled = false; if \(!gameLite\) hallSlow\(false\);/.test(q)); assert(/gameLite = T\.from; if \(gameLite < 1\) hallSlow\(false\)/.test(q));
     const fun = rd('src/gym/game/07-z-fun-mode.js'); assert.equal((fun.match(/HALL_SH\.dark = (true|false); hallShadeSet\(\)/g) || []).length, 2, '關燈、開燈都要叫');
     console.log('PASS 新受光：每個場地都開、各有微調，關燈和手機太慢自動收掉，收掉跟以前一樣');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

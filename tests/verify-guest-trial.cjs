@@ -1,4 +1,5 @@
 'use strict';
+// 12-29 手機比賽清晰度從 1.4 拉到 1.75 倍，GitHub 沒有顯示卡、用處理器畫會跟不上（扣球照時間按卻慢了）→ 這裡的手機螢幕設 1.4 倍，負擔跟以前一樣
 // 12-24 使用者「還是要變成不登入也能玩」（取代 12-23「玩 1 場後想玩下一場一定要用 Google 帳號」）「沒登入進去就先讓他直接體驗一場 2vs2」
 //   無畫面瀏覽器真的走一遍（外面的網路全部擋掉，只記下有沒有人想連）：
 //   1. 沒登入按「開始遊戲」→ 體驗場 → 打完 → 「再打一場」→ 第二場不教；結算有一句登入提醒、可以回大廳；體驗場全程沒有連資料庫、台北、大廳
@@ -63,7 +64,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (what, expression, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await ev(expression); } catch (_) { /* 正在換頁 */ } if (v) return v; await sl(200); } throw new Error(`等不到：${what}（現在在 ${await ev('location.href').catch(() => '?')}）${errs.length ? '；網頁錯誤：' + errs.slice(-3).join('｜') : ''}`); };
     const shot = async (n) => { if (!SHOT) return; const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(SHOT, { recursive: true }); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });   // 介面語言照瀏覽器選（js/i18n.js）：GitHub 的機器是英文的，固定台灣才會是中文
-    if (MOBILE) { await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
+    if (MOBILE) { await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1.4, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
     const PWA = MOBILE ? '&pwa=skip' : '';   // 手機要先加到主畫面才進得來：本機檢查跳過那一頁
     // store＝這台裝置原本存的東西（每一段都從乾淨的裝置開始）
     const fresh = async (store = {}) => { for (let n = 1; ; n++) try { await send('Page.navigate', { url: base + 'privacy.html' }); await until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`, 8000); break; } catch (e) { if (n >= 4) throw e; }   /* 上一頁是 3D 場、電腦又忙時會沒回應：再換一次（同 verify-guest-phone） */  await ev(`localStorage.clear(); sessionStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(store)})) localStorage.setItem(k, v)`); if (PWA) await ev(`sessionStorage.setItem('vb.pwa.skip', '1')`); outside = []; errs = []; };
@@ -83,7 +84,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       const p = await ev(`(() => { const a = document.getElementById('start').getBoundingClientRect(), b = document.getElementById('ts-login').getBoundingClientRect(); return { 開始下緣: Math.round(a.bottom), 登入上緣: Math.round(b.top), 登入下緣: Math.round(b.bottom), 高: innerHeight }; })()`);
       assert(p.登入上緣 >= p.開始下緣 && p.登入下緣 <= p.高 && p.登入下緣 - p.登入上緣 >= 20, `${w}×${h}：登入入口跟「開始遊戲」疊到或超出畫面 ${JSON.stringify(p)}`);
     }
-    if (MOBILE) await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); else await send('Emulation.clearDeviceMetricsOverride');
+    if (MOBILE) await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1.4, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); else await send('Emulation.clearDeviceMetricsOverride');
     startAt = await ev(`(() => { const r = document.getElementById('start').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     await ev(`document.getElementById('start').click()`);
     await until('進體驗場', `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`);
@@ -108,7 +109,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await arrive();
     await until('先教走位', `__gym.teach.prompt === 'move'`); await ev(`__gym.vm.whT = 0; __gym.walk.x = __gym.teach.ring.position.x; __gym.walk.z = __gym.teach.ring.position.z`);
     await until('球到面前暫停', `__gym.teach.clock.held && __gym.rectUi === 'go!'`, 60000);
-    if (MOBILE) { const T = await ev(`__gym.vm.t`); await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } }); await sl(500); await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await sl(500); assert(await ev(`__gym.teach.clock.held && __gym.vm.t === ${T}`), '轉直再轉橫還是停在同一刻'); }
+    if (MOBILE) { const T = await ev(`__gym.vm.t`); await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1.4, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } }); await sl(500); await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1.4, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await sl(500); assert(await ev(`__gym.teach.clock.held && __gym.vm.t === ${T}`), '轉直再轉橫還是停在同一刻'); }
     if (MOBILE) await ev(`document.querySelector('.tc-skip').click()`); else for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 });
     const sk = await ev(`(async () => { const g = __gym, t = g.vm.t, seen = []; for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (g.teach.prompt || g.teach.clock.held) seen.push(g.teach.prompt); } return { on: g.teach.on, went: g.vm.t > t || g.vm.phase !== 'rally', seen, lv: ['ai1', 'ai2', 'aiT'].map((k) => g.vm.ai.get(k).lv ?? null), skip: getComputedStyle(document.querySelector('.tc-skip')).display, cls: document.documentElement.className }; })()`);
     assert.equal(sk.on, false); assert(sk.went, '跳過後比賽要接著走'); assert.deepEqual(sk.seen, [], '跳過後不再提示、不再暫停'); assert.deepEqual(sk.lv, [null, null, 2]); assert.equal(sk.skip, 'none'); assert(!/tc-/.test(sk.cls), sk.cls);
