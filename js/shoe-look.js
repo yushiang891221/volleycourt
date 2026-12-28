@@ -42,7 +42,7 @@ const SPLAT = Array.from({ length: 120 }, (_, i) => ({ x: rand(i) * 0.31, y: 0.0
 const PAT = {
   splat: (c, u, r, s) => { const x = u * 0.3, y = r * 0.13, z = s * 0.05; for (const b of SPLAT) { const dx = x - b.x, dy = y - b.y, dz = z - b.z, d = Math.hypot(dx, dy, dz); if (d > b.r * 1.5) continue; const a = Math.atan2(dy, dx), R = b.r * (0.9 + 0.09 * Math.sin(a * 3 + b.p) + 0.07 * Math.sin(a * 7 + b.p * 2) + 0.5 * Math.max(0, Math.sin(a * 2 + b.p * 3) * Math.sin(a * 11 + b.p)) ** 6); c = mix(c, b.c, 1 - sm(R - 0.0008, R + 0.0008, d)); } return c; },
   leopard: (c, u, r, s, y, H, heel) => { if (heel > 0.5) return c; c = LEO[2]; const G = 0.0175, q = [u * 0.3 / G, r * 0.13 / G, s * 0.05 / G], f = q.map(Math.floor); let best = 9, bi = 0, bx = 0, by = 0;
-    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const a = f[0] + i, b = f[1] + j, e = f[2] + k, n = a * 57 + b * 113 + e * 271 + 900, dx = q[0] - a - 0.2 - 0.6 * rand(n), dy = q[1] - b - 0.2 - 0.6 * rand(n + 0.37), dz = q[2] - e - 0.2 - 0.6 * rand(n + 0.71), d = Math.hypot(dx, dy, dz); if (d < best) { best = d; bi = n; bx = dx; by = dy; } }
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const a = f[0] + i, b = f[1] + j, e = f[2] + k, n = a * 57 + b * 113 + e * 271 + 900, t = LEOC.get(n) || (LEOC.set(n, [a + 0.2 + 0.6 * rand(n), b + 0.2 + 0.6 * rand(n + 0.37), e + 0.2 + 0.6 * rand(n + 0.71)]), LEOC.get(n)), dx = q[0] - t[0], dy = q[1] - t[1], dz = q[2] - t[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d < best) { best = d; bi = n; bx = dx; by = dy; } }
     const R = 0.42 + 0.1 * rand(bi + 0.5), w = 0.15, a = Math.atan2(by, bx), gap = Math.sin(a * 3 + rand(bi + 0.9) * 6) > -0.55 ? 1 : 0; c = mix(c, LEO[1], 1 - sm(R - 0.03, R + 0.03, best)); return mix(c, LEO[0], gap * sm(R - w - 0.04, R - w + 0.02, best) * (1 - sm(R + 0.04, R + 0.1, best))); },
   // 鯊魚：藍灰的背、白肚子、鞋頭一張露牙齒的大嘴、側面眼睛和鰓
   shark: (c, u, r, s, y, H) => { const v = y / H, side = Math.abs(s); c = mix(c, SHK.w, 1 - sm(0.2, 0.225, v + 0.05 * Math.sin(u * 9)));
@@ -51,7 +51,7 @@ const PAT = {
       for (const g of [0.3, 0.345, 0.39]) c = mix(c, SHK.k, (1 - sm(0.005, 0.008, Math.abs(u - g - 0.03 * (v - 0.5)))) * sm(0.32, 0.36, v) * (1 - sm(0.66, 0.7, v))); }
     return c; },
 };
-const LEO = [hex('#22160F'), hex('#C07A2C'), hex('#E6AE5E')], SHK = { w: hex('#FFFFFF'), k: hex('#14222E'), r: hex('#D5213C') };
+const LEOC = new Map(), LEO = [hex('#22160F'), hex('#C07A2C'), hex('#E6AE5E')], SHK = { w: hex('#FFFFFF'), k: hex('#14222E'), r: hex('#D5213C') };
 
 // 位置圖：每一點 [u 鞋跟 0→鞋頭 1, h 鞋底 0→鞋口 1, lat 內側 -1→外側 +1, ny 往上的程度]；mask 0＝沒有面、1＝鞋子、2＝襪子（右下角那塊，不畫）
 const POS = new WeakMap();

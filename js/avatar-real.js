@@ -1359,14 +1359,11 @@ function decoMore(n, side, put, M) {
     const w = (t) => 0.0265 * Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * t)) ** 0.62 + 0.0004, nor = (t) => { const a = at(Math.max(0, t - 0.01)), b = at(Math.min(1, t + 0.01)), y = b[1] - a[1], z = b[2] - a[2], l = Math.hypot(y, z) || 1; return [0, z / l, -y / l]; };   // nor＝耳朵正面朝哪
     put(loft(at, (t) => [w(t), 0, 0], (t) => nor(t).map((q) => q * (0.0075 * w(t) / 0.0265 + 0.0004)), 26, 16), '#F8F4F1');
     put(loft((t) => { const q = 0.1 + 0.78 * t, a = at(q), m = nor(q); return a.map((v, i) => v + m[i] * 0.0058); }, (t) => [w(0.1 + 0.78 * t) * 0.6 * Math.sin(Math.PI * (0.06 + 0.88 * t)) ** 0.5, 0, 0], (t) => nor(0.1 + 0.78 * t).map((q) => q * 0.0032), 22, 14), '#F58FB0');
-  } else if (n === 7) {   // 鯊魚鰭
-    const f = (t) => -0.062 + 0.112 * t ** 1.45, b = (t) => 0.05 - 0.034 * Math.sin(Math.PI * t) + 0.012 * t;
-    put(loft((t) => [0, t < 0.12 ? -0.05 + t * 0.42 : 0.118 * t - 0.014, (f(t) + b(t)) / 2], (t) => [0, 0, Math.max(0.002, (b(t) - f(t)) / 2)], (t) => [0.02 * (1 - t) ** 0.7 + 0.002, 0, 0], 18, 20), '#3E7CA8', new THREE.Matrix4().makeScale(1.12, 1.12, 1.2));
-  } else if (n === 8) {   // 扶桑花
+  } else if (n === 7) {   // 扶桑花
     const k = 0.06; for (const a of [0.9, 2.7]) { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(k * 0.42, k * 0.4, k * 0.36, k * 1.1, 0, k * 1.45); s.bezierCurveTo(-k * 0.36, k * 1.1, -k * 0.42, k * 0.4, 0, 0); put(new THREE.ExtrudeGeometry(s, { depth: 0.002, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1, curveSegments: 8 }), '#1F8A4C', T(0, 0, -0.004, 0.1, 0, a)); }
     for (let i = 0; i < 5; i++) { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(-k * 0.32, k * 0.22, -k * 0.74, k * 0.6, -k * 0.48, k * 0.9); s.quadraticCurveTo(-k * 0.33, k * 0.87, -k * 0.25, k * 1.02); s.quadraticCurveTo(-k * 0.08, k * 0.94, k * 0.06, k * 1.05); s.quadraticCurveTo(k * 0.2, k * 0.93, k * 0.4, k * 0.95); s.bezierCurveTo(k * 0.7, k * 0.6, k * 0.32, k * 0.22, 0, 0); const m = T(0, 0, 0.002, 0, 0, i * Math.PI * 0.4).multiply(T(0, 0, 0, 0.34, 0.14, 0)); put(new THREE.ExtrudeGeometry(s, { depth: 0.0022, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 2, curveSegments: 8 }), '#F0205C', m); }
     put(egg(k * 0.2), '#8E0A30', T(0, 0, 0.004, 0, 0, 0, [1, 1, 0.6])); put(loft((t) => [0.012 * t * t, 0.012 * t * t, 0.036 * t], () => [0.0022, 0, 0], () => [0, 0.0022, 0], 6, 8), '#FFD23E'); for (const [x, y, z] of [[0.012, 0.012, 0.037], [0.007, 0.012, 0.031], [0.012, 0.006, 0.031], [0.005, 0.0, 0.026], [0.0, 0.006, 0.026]]) put(egg(0.0034, 8, 6), '#FFD23E', T(x, y, z));
-  } else if (n === 9) {   // 黃色小鴨：坐在頭頂
+  } else if (n === 8) {   // 黃色小鴨：坐在頭頂
     const Y = '#FFC400', put0 = put, K9 = new THREE.Matrix4().makeScale(1.4, 1.4, 1.4); put = (g, c, m) => put0(g, c, m ? K9.clone().multiply(m) : K9); put(egg(0.034), Y, T(0, 0.024, 0.004, 0, 0, 0, [0.95, 0.76, 1.2])); put(egg(0.0235), Y, T(0, 0.058, -0.017)); put(loft((t) => [0, 0.03 + 0.022 * t, 0.036 + 0.02 * t], (t) => [0.015 * (1 - t) + 0.001, 0, 0], (t) => [0, 0.009 * (1 - t) + 0.001, 0], 8, 12), Y);
     for (const s of [-1, 1]) { put(egg(0.017), Y, T(s * 0.029, 0.028, 0.009, 0.25, 0, 0, [0.36, 0.7, 1.15])); put(egg(0.0036, 10, 8), '#17181D', T(s * 0.0105, 0.064, -0.0375)); }
     put(egg(0.0105), '#F2690D', T(0, 0.054, -0.041, -0.12, 0, 0, [1.05, 0.36, 1.15]));
@@ -1409,13 +1406,12 @@ const DECO_POS = {
   1: { d: BOW_D, in: ring(0.022, 4), at: [[-0.05, 0], [0.05, 0], [-0.045, 0.028], [0.045, 0.028], [-0.045, -0.02], [0.045, -0.02], [-0.025, 0.02], [0.025, 0.02], [-0.03, -0.055], [0.03, -0.055], [0, 0.02], [0, -0.03]], out: 0.001, spin: -0.12 },
   2: { d: [[-0.62, 0.42, -0.62], [0.62, 0.42, -0.62]], in: ring(0.02, 4), at: [[0.034, -0.026], [0.045, -0.026], [0.034, -0.038], [-0.03, 0.026], [-0.04, 0.026], [-0.03, 0.036], [0, 0.022]], out: 0.004, spin: -0.1 },
   3: { d: [[-0.22, 1, -0.1]], in: ring(0.04, 4), at: ring(0.05, 12), out: -0.004, up: 1 },
-  // 第 3 批（12-28）：4 惡魔角、5 天使光環、6 兔耳、7 鯊魚鰭、8 扶桑花、9 黃色小鴨；pair＝左右各放一個
+  // 第 3 批（12-28）：4 惡魔角、5 天使光環、6 兔耳、7 扶桑花、8 黃色小鴨；pair＝左右各放一個
   4: { pair: 1, d: [[-0.5, 0.82, -0.34]], in: ring(0.012, 4), at: [], out: -0.004, up: 1 },
   5: { d: [[0, 1, 0]], in: ring(0.03, 4), at: ring(0.055, 12), out: 0.045, up: 1 },
   6: { pair: 1, d: [[-0.36, 0.95, -0.12]], in: ring(0.014, 4), at: [], out: -0.006, up: 1 },
-  7: { d: [[0, 1, -0.05]], in: ring(0.03, 4), at: [], out: -0.008, up: 1 },
-  8: { d: [[-0.8, 0.3, -0.5], [0.8, 0.3, -0.5]], in: ring(0.024, 4), at: ring(0.045, 10), out: 0.002, spin: 0.2 },
-  9: { d: [[0, 1, -0.05]], in: ring(0.025, 4), at: ring(0.045, 8), out: -0.006, up: 1 },
+  7: { d: [[-0.8, 0.3, -0.5], [0.8, 0.3, -0.5]], in: ring(0.024, 4), at: ring(0.045, 10), out: 0.002, spin: 0.2 },
+  8: { d: [[0, 1, -0.05]], in: ring(0.025, 4), at: ring(0.045, 8), out: -0.006, up: 1 },
 };
 function addDeco(gf, groups, Df, n) {
   const S = DECO_POS[n]; if (!S) return;
@@ -1492,8 +1488,8 @@ function bodyAcc(R, eq) {
 const TAG_GEO = new THREE.CylinderGeometry(0.012, 0.012, 0.0035, 20);
 // 第 3 批眼鏡（12-28）：8 愛心、9 星星、10 像素、11 夕陽風鏡（一整片）
 function glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }) {
-  const add = (geo, mat, x, y, zz, ro = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, zz); m.renderOrder = ro; g.add(m); return m; };
-  const arm = (s, ox, oz, y, mat) => { const ax = s * ax0, m = add(new THREE.BoxGeometry(th * 1.4, th * 1.6, Math.hypot(ax - ox, az - oz)), mat, (ox + ax) / 2, y, (oz + az) / 2); m.rotation.y = Math.atan2(ax - ox, az - oz); };
+  const L = new Map(), add = (geo, mat, x, y, zz, ro = 0, ry = 0) => { const m = geo.index ? geo.toNonIndexed() : geo.clone(); if (ry) m.rotateY(ry); m.translate(x, y, zz); if (!L.has(mat)) L.set(mat, { ro, list: [] }); L.get(mat).list.push(m); };   // 同一種材質最後合成一塊畫
+  const arm = (s, ox, oz, y, mat) => { const ax = s * ax0; add(new THREE.BoxGeometry(th * 1.4, th * 1.6, Math.hypot(ax - ox, az - oz)), mat, (ox + ax) / 2, y, (oz + az) / 2, 0, Math.atan2(ax - ox, az - oz)); };
   const tint = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
   if (kind < 10) {
     const k = r * (kind === 8 ? 1.3 : 1.55), shape = (q, S = new THREE.Shape()) => {
@@ -1512,6 +1508,7 @@ function glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }) {
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); lg.setIndex(I); lg.computeVertexNormals(); add(lg, mirrorLens(11), 0, 0, 0, 20);
     const pt = []; for (let i = 0; i <= N; i += 2) pt.push(V(P[i * 6], P[i * 6 + 1], P[i * 6 + 2])); const fm = accM(0xF6F6F2); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pt), 40, th * 0.95, 8), fm, 0, 0, 0); for (const s of [-1, 1]) arm(s, s * Math.sin(half) * R, cz - Math.cos(half) * R, ey + H * 0.38, fm);
   }
+  for (const [mat, { ro, list }] of L) { const n = list.reduce((a, q) => a + q.attributes.position.count, 0), geo = new THREE.BufferGeometry(); for (const [name, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = new Float32Array(n * w); let o = 0; for (const q of list) { A.set(q.attributes[name].array, o); o += q.attributes[name].array.length; } geo.setAttribute(name, new THREE.BufferAttribute(A, w)); } const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; g.add(m); }
 }
 // 眼鏡、帽子都照臉那顆頭的大小（VRoid 自己的座標：朝 -Z）
 function headAcc(L, Df, gf) {
