@@ -579,7 +579,7 @@ const four = { on: true }, FOUR_FILE = process.env.FOUR_FILE || '/etc/volleycour
 function loadFour() {
   let on = true; try { on = JSON.parse(fs.readFileSync(FOUR_FILE, 'utf8')).on !== false; } catch (_) { /* 沒有檔案＝開 */ }
   if (on === four.on) return; four.on = on; console.log('[一般] 4 對 4', on ? '開' : '關');
-  L.cast({ k: 'state', players: L.players(), rooms: L.publicRooms(), chats: L.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: on ? 1 : 0 });
+  L.castState();
 }
 setTimeout(loadFour, 0); setInterval(loadFour, 15e3).unref();
 const hash = (salt, password) => crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
@@ -620,9 +620,10 @@ const L = {
     this.save(); this.cast({ k: 'chat', chat }); return { ok: true };
   },
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
+  castState() { this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: four.on ? 1 : 0 }); },
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1, cr: 1, ct: 1, c4: four.on ? 1 : 0 });
+    this.save(); this.castState();
     return true;
   },
   weekly() {

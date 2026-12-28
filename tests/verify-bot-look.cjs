@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.joi
     assert.deepEqual(run({ bots }).bids, Object.fromEntries(ids.map((id, i) => [id, 'acc' + i])), '第一次送出的開賽資料就有每個電腦的帳號');
     assert.equal(run({}).bids, undefined, '沒有 AI 帳號的房間不帶');
   }
-  assert.match(read('server/rt/server.mjs'), /plan\.roster\[slot\] = \{ bid: b\.id,/);
+  assert.match(read('server/rt/server.mjs'), /plan\.roster\[slot\] = casual \? \{ bid: b\.id,.*? : \{ bid: b\.id,/);
   assert.match(read('src/gym/shell.html'), /A\.aiLook\(info\.bid \|\|/); assert.match(read('src/gym/game/07-net.js'), /aiLook\(plan\.roster\?\.\[slot\]\?\.bid \|\|/);
   assert.match(read('src/gym/game/13-match-6v6.js'), /VM_BOTS = d\.bids/); assert.match(read('src/gym/game/11-volley-control.js'), /aiLook\(r\.bid\)/);
   console.log('PASS 電腦球員：大廳、載入畫面、場上都照同一個帳號的外觀'); process.exit(0);
