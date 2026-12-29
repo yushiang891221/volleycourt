@@ -1361,7 +1361,7 @@ function vbDoOverheadReceive(o) {
   let note = result.note || target.note;
   const v = over ? (back ? vbOverVel(cp,ct,false,.6) : vbFacingOverVel(cp,ct,true,1-q)) : new THREE.Vector3((tx-cp.x)/T,(ty-cp.y)/T+4.9*T,(tz-cp.z)/T);
   vbMine(b); b.spike = null; pose = 'setPush'; hands.visible = true; walk.flash = .45; skill.dip = .05; staPay('overhead'); b.setTo = null;
-  const g = ct && !second && !vmThird() && !vbPep() && typeof vbRecvGrade === 'function' ? vbRecvGrade(ct, cp, v, vin, { bad: back }) : q;   /* 評分跟下手接球同一套 */
+  const g = ct && !second && !vmThird() && !vbPep() && typeof vbRecvGrade === 'function' ? vbRecvGrade(ct, cp, v, vin, { bad: back, raw: target.raw }) : q;   /* 評分跟下手接球同一套 */
   b.thirdOver = true; vbLaunch(b,cp,v,'set',g,true);
   vmOnTouch(b,vmMe(),'set'); if (!over && typeof vbRecvPop === 'function') vbRecvPop(b, vin); else vbFx(b,q);   /* 測試只抽出這個函式時沒有跳字 */
   if (second && q >= .32 && !over) { vbMarkSet(b); const P2 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P2) P2.fix = true; note = note || '上手舉高球（修正）'; }
@@ -1498,6 +1498,14 @@ function vbSecondAcc(dive, late, aim, armDeg) {
   const k = Math.abs(clamp((armDeg - RECV_ARM.best) / (RECV_ARM.from - RECV_ARM.best), -1, 1));
   return clamp(1 - (k - 0.08) / 0.6, 0, 1);
 }
+// 12-29 使用者「他接球也接超高是怎樣」：第一下最高點超過 base 的部分慢慢壓，再怎麼疊（抬平＋站著＋重球）也不超過 base＋room；落點、扣品質、評分照舊
+//   ty＝飛 T 秒時的高度；回傳新的 ty、T，far＝目標要跟著縮放幾倍（掉到地上的位置不變），raw＝壓之前的最高點（評分還是看這個）
+const RECV_TOP = { base: 3.5, room: 0.8, ohBase: 4, ohRoom: 0.3 };
+function vbRecvTop(y0, ty, T, base, room) {
+  const raw = y0 + Math.max(0, (ty - y0) / T + 4.9 * T) ** 2 / 19.6; if (raw <= base) return { T, ty, raw, far: 1 };
+  const top = base + room * (1 - Math.exp((base - raw) / room)), y = Math.min(ty, top - 0.05), T2 = Math.sqrt((top - y0) / 4.9) + Math.sqrt((top - y) / 4.9), fall = (h) => Math.sqrt((h - y0) / 4.9) + Math.sqrt((h - BALL_R) / 4.9);
+  return { T: T2, ty: y, raw, far: fall(raw) / T * T2 / fall(top) };
+}
 // 12-23 使用者「要改手感」：下手接快球看自己做得對不對，不擲骰子（以前 vbHardDefl 照機率被推走、慢球也有 1.5% 自己撞網；電腦球員照舊用 vbHardDefl）
 //   來球 43 km/h（12 m/s）以下不變，越快越嚴，90 km/h（25 m/s）最嚴。四件事各扣一點、加起來＝m：
 //     沒蹲低 stand、腳還在跑 run、球沒對正身體 lat、按 V 的時機 time（剛好 ±0.12 秒內不扣，手機 ±0.16 秒）
@@ -1595,8 +1603,9 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
   // Keep the rescue arc after quality/noise adjustments.
   if(dive){T=Math.max(T,1.65-0.45*lateK);ty=Math.max(ty,1.4-0.5*lateK);}   /* 撲救一樣撈起來（至少 1.65 秒）；撲太晚往後噴的比較低 */
   if (secK) { const y = Math.min(ty, 2.4), t = Math.sqrt(Math.max(0, SECOND_TOP - p.y) / 4.9) + Math.sqrt((SECOND_TOP - y) / 4.9); ty += (y - ty) * secK; T += (t - T) * secK; }   /* 第二下往後追：最高點固定 3.5 m；上面的亂數、手臂角度、撲救會改 ty、T，所以放最後 */
+  let raw = 0; if (ct && !pep && !second && !dive && !back && q >= 0.32) { const o = overhead ? overheadResult && overheadResult.kind !== 'perfect' : 1; if (o) { let far; ({ T, ty, raw, far } = vbRecvTop(p.y, ty, T, overhead ? RECV_TOP.ohBase : RECV_TOP.base, overhead ? RECV_TOP.ohRoom : RECV_TOP.room)); tx = p.x + (tx - p.x) * far; tz = p.z + (tz - p.z) * far; } }
   if(b.tutorialHeavy && !overhead && !dive && !(!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui'))){tx=walk.x+fx*10;tz=walk.z+fz*10;ty=.4;T=.8;note='重扣需要蹲低卸力';}
-  return {q, note, ct, second, tx, tz, ty, T, back, defl};
+  return {q, note, ct, second, tx, tz, ty, T, back, defl, raw};
 }
 // 接球的評分（跳字、光帶、音效）：跟控制球路的品質 q 分開，只看打出去的球（12-23 使用者「有沒有接到位跟球過去到舉球員手上的弧度應該才是主要標準，接下對方強扣之類的才是第二判斷」）
 //   主要：球掉到舉球高度 2.3 m 時離舉球區（網前 1.8 m、偏右 1.2 m）near 公尺內＝到位；最高點 low～high 公尺＝弧度好舉。兩個都有＝嗆司球
@@ -1604,8 +1613,8 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
 //   第二：來球 54 km/h（15 m/s）以上開始放寬，90 km/h（25 m/s）放到底（near ＋1 m、low −0.2 m）
 //   cap：手機遊戲幫忙跑位的上限（最多普通）
 const RECV_GR = { near: 2, nearHard: 1, low: 2.6, lowHard: 0.2, high: 5, min: 1.9 };
-function vbRecvGrade(ct, p, v, vin, { cap = 1, bad = false } = {}) {
-  const sg = Math.sign(ct.lx) || 1, R = RECV_GR, hard = Math.max(0, Math.min(1, (vin - 15) / 10)), top = p.y + Math.max(0, v.y) ** 2 / 19.6;
+function vbRecvGrade(ct, p, v, vin, { cap = 1, bad = false, raw = 0 } = {}) {
+  const sg = Math.sign(ct.lx) || 1, R = RECV_GR, hard = Math.max(0, Math.min(1, (vin - 15) / 10)), top = Math.max(raw, p.y + Math.max(0, v.y) ** 2 / 19.6);   // raw：接太高的球畫面上壓低了，評分照沒壓的算
   const L = vbPredict(p, v, 2.3) || vbPredict(p, v, 1), F = vbPredict(p, v, BALL_R); if (bad || !L || !F || top < R.min) return 0.3;
   const [lx, lz] = toLocalOf(ct.c, L.x, L.z), [fx, fz] = toLocalOf(ct.c, F.x, F.z), d = Math.hypot(lx * sg - 1.8, lz * sg + 1.2), near = R.near + R.nearHard * hard;
   if (lx * sg < 0.1) return 0.3;
@@ -1647,7 +1656,7 @@ function vbDoReceive(o, dive, armDeg = null) {
   pose = 'bumpHit'; hands.visible = true; walk.flash = 0.45; skill.dip = 0.05; staPay('bump');
   const over = ct && ((vmThird() && q >= 0.32) || back);   // 第三球：下手把球送高高的過網（落在對面深處）；太衝＝平平的直接回對面
   const vel = over ? (back ? vbOverVel(cp, ct, false, 0.6) : vbFacingOverVel(cp, ct, true, 1 - q)) : new THREE.Vector3((tx - cp.x) / T, (ty - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
-  const first = ct && !vbPep() && !second && !vmThird(), g = first && typeof vbRecvGrade === 'function' ? vbRecvGrade(ct, p, vel, vin, { cap, bad: back }) : q;   /* 第二下、第三下、跟陪練對碰照舊 */
+  const first = ct && !vbPep() && !second && !vmThird(), g = first && typeof vbRecvGrade === 'function' ? vbRecvGrade(ct, p, vel, vin, { cap, bad: back, raw: target.raw }) : q;   /* 第二下、第三下、跟陪練對碰照舊 */
   if (window.__gym && window.__gym.lastRecv) window.__gym.lastRecv.g = +g.toFixed(2);
   b.thirdOver = !dive; vbLaunch(b, cp, vel, 'bump', g, true);
   if (first && g >= 0.88 && vin > 15 && typeof vbRecvPraise === 'function') vbRecvPraise(p, clamp((vin - 15) / 10, 0, 1));
@@ -1673,15 +1682,26 @@ function vmPassRing() {
   const [x, z] = vmW(p.x, p.z); return { x, z };
 }
 function vmThird() { if (!VM.on || VM.phase !== 'rally') return false; const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc; return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] >= 2; }
+// 送過網要飛多久、落在對面多深（玩家第三下、推過網、電腦第三下共用）。12-29 使用者「為什麼他接球都飛超級高」：
+//   以前落點固定在對面 5～8 公尺，人貼著網時只能打 5～14 公尺高。現在最高點超過 OVER_TOP 就把落點拉近、過網餘裕縮小，一樣一定過網
+//   lx＝離網多遠、y0＝碰球高度、dep＝想落多深、clear＝過網那一刻的球心高度、Tmin＝最少飛多久
+const OVER_TOP = 4.8;
+function vbNetArc(lx, y0, dep, clear, Tmin) {
+  const x = Math.max(0.03, lx), low = Math.min(clear, NETS[state.net].h + BALL_R + 0.25), near = Math.min(dep, 0.8); let d, T;
+  for (let k = 0; k <= 20; k++) {
+    d = dep + (near - dep) * k / 20; const f = x / (x + d), y = clear + (low - clear) * k / 20;
+    T = Math.max(Tmin, Math.sqrt(Math.max(0, y - y0 - (BALL_R - y0) * f) / (4.9 * f * (1 - f))));
+    if (y0 + Math.max(0, (BALL_R - y0) / T + 4.9 * T) ** 2 / 19.6 <= OVER_TOP) break;
+  }
+  return { dep: d, T };
+}
 // 送過網的速度：high＝下手高弧線（過網 0.9 m 以上、落在對面 5～8 m），否則＝推平（剛好高過網 0.35 m、落在 5.5～8 m）
 // 過網那一刻的高度＝起點和終點連線的高度＋4.9·T²·f(1−f)（f＝走到網子的比例），照這個反推夠高的飛行時間
 function vbThirdOverVel(cp, ct, q) {
   const sg = vmSide(vmTeamOf(vmMe())), [lx] = toLocalOf(ct.c, cp.x, cp.z), poor = q < 0.32;
-  const dep = clamp(6.5 + rkGauss() * (1 - q), 4, 8.4);
+  const { dep, T } = vbNetArc(Math.abs(lx), cp.y, clamp(6.5 + rkGauss() * (1 - q), 4, 8.4), NETS[state.net].h + BALL_R + 0.6, 1.55);
   const z = clamp((gameRandom() - 0.5) * 5 + rkGauss() * (1 - q) * (poor ? 3 : 1), -4.1, 4.1);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：沒接好也落在對面場內（以前沒接好可能出邊線） */
   const [tx, tz] = toWorldOf(ct.c, -sg * dep, z);
-  const f = Math.abs(lx) / Math.max(0.001, Math.abs(lx) + dep), clear = NETS[state.net].h + BALL_R + 0.6;
-  const T = Math.max(1.55, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / Math.max(0.0001, 4.9 * f * (1 - f)))));
   return new THREE.Vector3((tx - cp.x) / T, (BALL_R - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
 }
 // 這條球路過不過得去：從兩根標誌桿中間、網子上面過，落在對面場內或邊線外 2.5 m 內，中途不撞天花板。sg＝自己在網子的哪一邊
@@ -1697,12 +1717,12 @@ function vbThirdCross(p, v, sg) {
 function vbThirdSafe(p, v) {
   if (!vmThird() || !VM.c || VM.ext) return v;
   const sg = vmSide(vmTeamOf(vmMe())), C = vbThirdCross(p, v, sg); if (C.ok) return v;
-  const aimed = C.vx < -0.3 && C.dep > 0, lx = Math.max(0.03, C.lx), top = NETS[state.net].h + BALL_R;
+  const aimed = C.vx < -0.3 && C.dep > 0, lx = Math.max(0.03, C.lx);
   const dep = aimed ? clamp(C.dep, 4, 8.2) : 5 + gameRandom() * 3, z = aimed ? clamp(C.z, -4, 4) : (gameRandom() - 0.5) * 5;
   let best = null;
-  for (const up of [0.6, 0.2]) for (const d of [dep, 6.5, 5, 3.5, 2.5, 1.5, 1]) {   // 離網太近、在標誌桿外側時要換近一點的落點才過得去
-    const f = lx / (lx + d), tz = clamp(C.lz + (clamp(C.lz + (z - C.lz) * f, -4.2, 4.2) - C.lz) / f, -4, 4), side = Math.abs(C.lz + (tz - C.lz) * f), [wx, wz] = vmW(-sg * d, tz);
-    const T = Math.max(1.55, Math.sqrt(Math.max(0, top + up - p.y - (BALL_R - p.y) * f) / (4.9 * f * (1 - f)))), vy = (BALL_R - p.y) / T + 4.9 * T;
+  for (const up of [0.6, 0.2]) for (const d0 of [dep, 6.5, 5, 3.5, 2.5, 1.5, 1]) {   // 離網太近、在標誌桿外側時要換近一點的落點才過得去
+    const { dep: d, T } = vbNetArc(lx, p.y, d0, NETS[state.net].h + BALL_R + up, 1.55), f = lx / (lx + d), tz = clamp(C.lz + (clamp(C.lz + (z - C.lz) * f, -4.2, 4.2) - C.lz) / f, -4, 4), side = Math.abs(C.lz + (tz - C.lz) * f), [wx, wz] = vmW(-sg * d, tz);
+    const vy = (BALL_R - p.y) / T + 4.9 * T;
     const bad = Math.max(0, side - 4.3) * 10 + Math.max(0, p.y + Math.max(0, vy) ** 2 / 19.6 - (C.H - BALL_R - 0.1));
     if (!best || bad < best.bad - 1e-6) best = { bad, v: new THREE.Vector3((wx - p.x) / T, vy, (wz - p.z) / T) };
     if (bad <= 0) return best.v;
@@ -1710,10 +1730,8 @@ function vbThirdSafe(p, v) {
   return best.v;
 }
 function vbOverVel(cp, ct, high, err = 0) {
-  const sg = Math.sign(ct.lx) || 1, [plx] = toLocalOf(ct.c, cp.x, cp.z), dep = (high ? 5 + Math.random() * 3 : 5.5 + Math.random() * 2.5) + rkGauss() * err * 2;
-  const [tx, tz] = toWorldOf(ct.c, -sg * clamp(dep, 3, 8.6), (Math.random() - 0.5) * 5 + rkGauss() * err * 2);
-  const f = clamp(Math.abs(plx) / (Math.abs(plx) + Math.abs(dep)), 0.05, 0.95), clear = NETS[state.net].h + (high ? 0.9 : 0.35);
-  const T = Math.max(high ? 1.55 : 0.8, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / (4.9 * f * (1 - f)))));
+  const sg = Math.sign(ct.lx) || 1, [plx] = toLocalOf(ct.c, cp.x, cp.z), { dep, T } = vbNetArc(Math.abs(plx), cp.y, clamp((high ? 5 + Math.random() * 3 : 5.5 + Math.random() * 2.5) + rkGauss() * err * 2, 3, 8.6), NETS[state.net].h + (high ? 0.9 : 0.35), high ? 1.55 : 0.8);
+  const [tx, tz] = toWorldOf(ct.c, -sg * dep, (Math.random() - 0.5) * 5 + rkGauss() * err * 2);
   return new THREE.Vector3((tx - cp.x) / T, (BALL_R - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
 }
 // 照你面向的方向送球（V 第三球下手送、E 推過網）：過網高度固定（high＝高 0.9 m、推平＝0.35 m），方向不幫你修——
@@ -1721,14 +1739,13 @@ function vbOverVel(cp, ct, high, err = 0) {
 function vbFacingOverVel(cp, ct, high, err = 0) {
   const [f0x, f0z] = vbFwd(), a = rkGauss() * err * 0.2, fx = f0x * Math.cos(a) - f0z * Math.sin(a), fz = f0x * Math.sin(a) + f0z * Math.cos(a);
   const sg = Math.sign(ct.lx) || 1, [plx] = toLocalOf(ct.c, cp.x, cp.z), toward = -sg * (toLocalOf(ct.c, cp.x + fx, cp.z + fz)[0] - plx);   // 每走 1 m 往對面靠近多少
-  const dep = (high ? 5 + Math.random() * 3 : 5.5 + Math.random() * 2.5) + rkGauss() * err * 2, clear = NETS[state.net].h + (high ? 0.9 : 0.35);
+  const { dep, T } = vbNetArc(Math.abs(plx), cp.y, Math.max(1, (high ? 5 + Math.random() * 3 : 5.5 + Math.random() * 2.5) + rkGauss() * err * 2), NETS[state.net].h + (high ? 0.9 : 0.35), high ? 1.55 : 0.8);
   if (toward > 0.12) {
-    const L = Math.min(16, (Math.abs(plx) + dep) / toward), f = clamp(Math.abs(plx) / (Math.abs(plx) + dep), 0.05, 0.95);
-    const T = Math.max(high ? 1.55 : 0.8, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / (4.9 * f * (1 - f)))));
+    const L = Math.min(16, (Math.abs(plx) + dep) / toward);
     return new THREE.Vector3((fx * L) / T, (BALL_R - cp.y) / T + 4.9 * T, (fz * L) / T);
   }
-  const L = high ? 6 : 5, T = high ? 1.55 : 0.9;   // 沒面向對面：照面向的方向送出去（不會過網）
-  return new THREE.Vector3((fx * L) / T, (BALL_R - cp.y) / T + 4.9 * T, (fz * L) / T);
+  const L = high ? 6 : 5, T0 = high ? 1.55 : 0.9;   // 沒面向對面：照面向的方向送出去（不會過網）
+  return new THREE.Vector3((fx * L) / T0, (BALL_R - cp.y) / T0 + 4.9 * T0, (fz * L) / T0);
 }
 // 舊版推球：身邊的球用雙手推平送過網（算一次觸球）
 function vmFreeBall() {
@@ -2584,10 +2601,22 @@ function vbFoeBall(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者：「一傳接起來 就不見了」「站哪裡的不用吧 但是球要有落點圈 就是隊友接到哪 跟對發打過來的意思一樣」：
    隊友一傳（我們這隊第一下、不是自己碰的）也畫白色落點圈；不把人帶過去（12-17 拿掉的藍圈是舉球員要站的位置，這裡只畫球掉到地上的地方） */
+/* 12-29 使用者「還是會沒有球落點的問題」：以前只看隊友的第一下。現在自己接起來的（以前整段沒有圈）、第二下用接的、第二下沒舉好的，掉在自己半場都畫；
+   舉得好、有人會去扣的照舊不畫（給你的有黃圈），第三下、發球、打過去的也不畫（救不了或不用救） */
 function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有這個函式，上面用 typeof 擋）
-  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || b.mine) return false;
-  const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
-  return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] === 1;
+  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || /^(serve|spike|tip|hit)$/.test(b.lk || '')) return false;
+  const me = vmTeamOf(vmMe()), T = vmTouchNow() || {}, wait = !!b.mine && (T.last !== vmMe() || !!T.blk && b.lk !== 'block');   // wait＝自己剛碰到，連線的紀錄還沒到
+  if (me < 0 || T.serve && !wait || T.team !== me && !wait) return false;
+  const n = T.team !== me || T.serve ? 1 : T.n + (wait ? 1 : 0); return n === 1 || n === 2 && (b.lk !== 'set' || vbSetOff(b));
+}
+// 沒舉好：掉到 2.5 公尺以下還沒有人扣，或一舉出去就看得出舉到標誌桿外、沒有隊友趕得到（電腦互打 400 顆有人扣的舉球，沒有一顆掉到 2.3 公尺以下才扣）
+function vbSetOff(b) {
+  if (b.v.y < 0 && b.m.position.y < 2.5) return true;
+  if (b.offT !== b.setT) {
+    b.offT = b.setT; const s = vbPredict(vbTruePos(b), b.v, 2.6, b), by = b.mine ? vmMe() : (vmTouchNow() || {}).last, [x, z] = s ? vmL(s.x, s.z) : [0, 0];
+    b.off = !s || Math.abs(z) > 5.2 || !VM.team[vmTeamOf(vmMe())].some((id) => { const q = id !== by && vmPosNow(id); return q && Math.hypot(q.x - x, q.z - z) < 1.2 + 3.2 * s.t; });
+  }
+  return b.off;
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
@@ -2600,12 +2629,14 @@ function vbDrillFeed(b) {
   const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
   return !b || (b === TUT_COACH.ball && !TUT_COACH.settled && !b.mine && !b.floorHit && (b.lk || '') === k);
 }
-function vbAssist(inputMag, dt) {
+/* only＝撲出去、倒在地上、舉球轉盤開著：只更新落點圈（以前這段時間完全沒算，圈停在舊的地方或整段沒有），不當成要接的球 */
+function vbAssist(inputMag, dt, only = false) {
   VB.target = null; VB.land = null;
   const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && !TUT_COACH.id;   // prac＝自由練習的自己玩（沒開陪練）
   if ((drill && !vbDrillFeed()) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;
   if (walk.hold || walk.sit) return null;
-  const ct = vbCourt(); if (!ct) return null;
+  /* 比賽中：追球追到場外、踩過中線，也照自己隊的半場算（以前離場太遠就整個沒有圈） */
+  const mt = VM.on && VM.c && typeof vmSide === 'function' ? vmTeamOf(vmMe()) : -1, ct = mt >= 0 ? { c: VM.c, lx: vmSide(mt) } : vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
@@ -2613,20 +2644,22 @@ function vbAssist(inputMag, dt) {
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
       feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed, foe = !far && typeof vbFoeBall === 'function' && vbFoeBall(b);
     if (drill && !feed) continue;
-    let only = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
-    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((only = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
+    let just = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((just = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
-    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; only = true; }
-    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
-    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (only && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
+    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; just = true; }
+    let pr = vbPredict(bp, b.v, 0.8, b); if (!pr && (mate || foe)) { pr = vbPredict(bp, b.v, BALL_R, b); just = true; }   /* 彈得很低、到不了腰高的球 */
+    if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5)) continue;
+    if (vbNetStop(ct.c, bp, b, pr)) { if (!mate) continue; const [l0, z0] = toLocalOf(ct.c, bp.x, bp.z), [l1, z1] = toLocalOf(ct.c, pr.x, pr.z), f = l0 / (l0 - l1), [x, z] = toWorldOf(ct.c, sg * 0.35, z0 + (z1 - z0) * f); pr = { t: pr.t, x, z, at: true }; }   /* 自己隊接去撞網的：會沿著網子掉下來，圈畫在網子底下 */
+    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (just && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
     const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr;
-    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe) continue; only = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
+    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe && !mate) continue; just = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
-    if (mate || only || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
+    if (mate || just || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
       if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
-  VB.target = best; VB.land = best ? null : land;
-  return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
+  VB.target = only ? null : best; VB.land = only ? best || land : best ? null : land;
+  return !only && typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
 }
 /* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
    - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：手機固定 5 m；電腦預設關、打開也是 5 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
@@ -2834,7 +2867,7 @@ function vbRings() {
   const now = performance.now(), w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
   const t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w; VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) {
-    const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
+    const pr = t.at ? t : vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
     R.k = clamp(R.k + ((on ? 1 : -1) * Math.min(100, now - R.t)) / 180, 0, 1); R.t = now; if (on) { R.x = w.x; R.z = w.z; }
     const e = R.k * R.k * (3 - 2 * R.k);
     VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); VB.ringEnd = { b: t.b, y: t.b.m.position.y, k: vbRingKey(t.b), t: now, end: 0 };

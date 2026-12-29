@@ -2,7 +2,7 @@
 // 由 tools 從 gym 搬過來：函式內容沒有改，只把用到的遊戲東西改成 G.名字（G 由使用的人提供，見 src/gym/game/13a-ai-engine.js）。
 // G 需要提供：BALL_R、JUMP_G、NET、NETS、ROLE_SUPER、THREE、V6_BASE、V6_NAME、VM、VM_LEVELS、balls、ballsGroup、clamp、netBallHit、newBallMesh、rkGauss、serveVel、sfx、staCfg、staCost、state、toast、vbClearAir、vbHardDefl、vbImpact、vbLaunch、vbMarkSet、vbShotVel、vm6Front、vm6Idx、vm6P、vmBallL、vmL、vmLv、vmMe、vmOnTouch、vmOppPos、vmPos、vmPositionSetters、vmPredL、vmPro、vmProLv、vmRoomClamp、vmServer、vmSide、vmSmallCount、vmSmallLabel、vmTeamOf、vmW、walk、gameRandom（比賽專用亂數）
 // 之後在伺服器上跑時，G 換成伺服器版本（沒有畫面，只有位置與規則）。
-export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmClaim","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmRoomClamp","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
+export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbNetArc","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmClaim","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmRoomClamp","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
 import { applyCard, applyRookie, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
 import { netGate } from './rules.js';
 export function createAi(G) {
@@ -1051,8 +1051,8 @@ export function createAi(G) {
     const b = G.VM.ball, [ax0, az0] = G.vmW(a.x, a.z); let [wx, wz] = G.vmW(targetX, targetZ);
     const p = kind === 'bump' ? b.m.position.clone() : b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + (kind === 'set' ? 2.35 : 0.75), az0).lerp(b.m.position, 0.25), 0.65);   /* 12-10：下手接球（含撲救）碰球點已經是前臂上 → 球從碰到的地方出發（以前往身體拉 65%，現在會看到球瞬間跳向胸口） */
     // 12-23 使用者「第三球只要碰到一定會回對方場上」→「一定送回對面」：over＝第三下救球，落點收在對面場內、時間照網高算（至少高過網 60 cm），跟玩家的 vbThirdOverVel 一樣
-    if (over) { const sd = G.vmSide(a.team), dep = G.clamp(-targetX * sd, 2.5, 8.4), [ox, oz] = G.vmW(-sd * dep, G.clamp(targetZ, -4.1, 4.1)), px = Math.abs(G.vmL(p.x, p.z)[0]), f = G.clamp(px / (px + dep), 0.02, 0.98);
-      wx = ox; wz = oz; T = Math.max(1.55, Math.sqrt(Math.max(0, G.NETS[G.state.net].h + G.BALL_R + 0.6 - p.y - (G.BALL_R - p.y) * f) / (4.9 * f * (1 - f)))); }
+    if (over) { const sd = G.vmSide(a.team), A = G.vbNetArc(Math.abs(G.vmL(p.x, p.z)[0]), p.y, G.clamp(-targetX * sd, 2.5, 8.4), G.NETS[G.state.net].h + G.BALL_R + 0.6, 1.55), dep = A.dep, [ox, oz] = G.vmW(-sd * dep, G.clamp(targetZ, -4.1, 4.1));
+      wx = ox; wz = oz; T = A.T; }   // 12-29 貼網時落點拉近，不再飛 5～12 公尺高
     b.mine = false; b.setT = kind === 'set' ? performance.now() : 0; aiPay(a, kind === 'set' ? 'set' : 'bump');
     if (kind === 'bump' && (pose === 3 || pose === 19) && b.m.position.y - a.y > 1.95) pose = 2;   // 12-10 使用者「電腦也要用正確部位碰球」：頭頂以上的球用下手墊，前臂（腰的高度）碰不到、手離球 30～55 cm → 畫成上手傳（姿勢 2）；球路、品質照舊
     a.pose = pose; a.swingT = 0.4; a.reactAt = G.VM.t + 0.25;

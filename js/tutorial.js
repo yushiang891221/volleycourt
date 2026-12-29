@@ -86,7 +86,7 @@
     const drillHints = { atk: '舉球員會舉各種球，扣倒越多寶特瓶越好。', block: '對面輪流扣球，攔死越多越好。', set: '把電腦傳來的球舉進 4 號位的籃框。', defense: '對面輪流扣球，接起來越多越好。' };
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     // 12-23 使用者「放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」：自由練習先選要練什麼，電腦一直餵；自己玩＝原本的自由練習
-    const FREE = { self: ['自己玩', 'drill'], atk: ['固定球路', 'atk'], fset: ['跑動舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
+    const FREE = { self: ['自己玩', 'drill'], atk: ['固定球路', 'atk'], fset: ['跑動舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'], own: ['自己發自己接', 'own'] };   // own＝12-29 使用者「自己發自己接」（13-z-self-rally.js）
     const SRVS = { mix: '隨機', std: '一般', float: '飄球', jfloat: '跳飄', jump: '跳發' };
     let freeK = 'self', srvK = 'mix', srvZone = 0, freeRun = false;
     let recvFirst = '', drill = 'atk', setType = '1-high', interval = 5, menuMarkup = '';
@@ -135,9 +135,20 @@
         + (big ? `<div class="pt-ch-big${info.state === 'count' ? ' n' : ''}">${big}</div>` : '')
         + (info.paused || touch() ? '<button type="button" class="pt-ch-quit" data-action="setup">結束挑戰</button>' : '');
     }
+    // 自己發自己接：現在這一段、第幾顆；五段都打完就換成結果
+    let ownRes = null;
+    function ownTick(info) {
+      if (info.done) { ownRes = info.done; hud.hidden = true; hudKey = ''; phase = 'own'; coach.stop?.(); coach.release?.(); render(); return; }
+      const key = ['o', info.k, info.n, info.paused, touch()].join('|'); if (key === hudKey) return; hudKey = key;
+      hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.remove('hurry');
+      hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${T(info.k)}</span><strong class="pt-ch-s">${info.n}<small>／${info.of}</small></strong></div>`
+        + (info.paused ? `<div class="pt-ch-big">${T('點畫面繼續')}</div>` : '')
+        + (info.paused || touch() ? `<button type="button" class="pt-ch-quit" data-action="freeMenu">${T('換練習')}</button>` : '');
+    }
     // 自由練習的上方小列：練什麼、成功幾顆、發球落在哪
     function freeTick() {
       const info = coach.drillInfo?.(); if (!info || !hud) return;
+      if (info.own) { ownTick(info); return; }
       const key = ['f', freeK, info.n, info.ok, info.note, info.paused, touch()].join('|'); if (key === hudKey) return; hudKey = key;
       const sub = freeK === 'atk' ? sets[setType].split('｜')[1] : freeK === 'fset' ? '' : freeK === 'srecv' ? SRVS[srvK] : srvZone ? srvZone + ' 號位' : '不指定';
       hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.remove('hurry');
@@ -229,7 +240,7 @@
       }
       { const act=touch()&&phase==='running'&&section?cueOf()[0]:''; for(const b of panel.ownerDocument.querySelectorAll('.vpad button[data-act]'))b.classList.toggle('tut-glow',!!act&&b.dataset.act===act); }
       panel.classList.toggle('vb-tut-mini',touch()&&['running','success'].includes(phase));
-      menu.hidden = !['menu','lessons','setup','result','free','vsai'].includes(phase);
+      menu.hidden = !['menu','lessons','setup','result','free','vsai','own'].includes(phase);
       panel.hidden = !['running', 'success', 'complete'].includes(phase);
       if (hud && phase !== 'drill') { hud.hidden = true; hudKey = ''; }
       // 12-19 練習面板改版（使用者「網頁感太重」）：背景球館不暗掉、剪影大圖卡、斜切色塊，跟大廳同一套
@@ -238,6 +249,12 @@
       const ptHead = (eye, t, extra = '') => `<header class="pt-head"><span class="pt-eye">${eye}</span><h2>${t}</h2>${extra}</header>`;
       const paint = (view, html) => { menu.dataset.view = view; if (html !== menuMarkup) { menu.innerHTML = html; menuMarkup = html; } };
       if (phase === 'drill') return;
+      if (phase === 'own' && ownRes) {
+        paint('own', back('freeMenu', '自由練習') + ptHead('RESULT', '自己發自己接')
+          + `<div class="pt-res"><div class="pt-res-n"><b>${ownRes.recv}</b><small>／5<br>接起來</small></div><div class="pt-res-n"><b>${ownRes.block}</b><small>／5<br>攔死</small></div><div class="pt-res-x"><span><small>最快發球</small><b>${ownRes.km || '—'}</b><i>km/h</i></span><span><small>最快扣球</small><b>${ownRes.spk || '—'}</b><i>km/h</i></span></div></div>`
+          + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginFree">再挑戰</button></div>');
+        return;
+      }
       if (phase === 'free') {
         const opts = (list, on, attr) => '<div class="pt-sets">' + list.map(([id, t, n = '']) => `<button type="button" data-${attr}="${id}" aria-pressed="${String(id) === String(on)}">${n ? `<b>${n}</b>` : ''}${t}</button>`).join('') + '</div>';
         const row = (t, html) => `<div class="pt-row"><span class="pt-lab">${t}</span>${html}</div>`;
@@ -566,6 +583,7 @@
         /* 12-20 使用者手機截圖：兩欄後左邊放不下四張固定寬的卡片，第四張「接球」跑到排行榜底下被蓋住 → 卡片在左欄裡等寬縮到放得下（不超過原本大小） */
         .pt-menu[data-view="setup"] .pt-drills { width: 100%; max-width: 100%; justify-content: center; }
         .pt-menu[data-view="setup"] .pt-drill { flex-shrink: 1; min-width: 0; }
+        .pt-menu[data-view="free"] .pt-drills { width: 100%; } .pt-menu[data-view="free"] .pt-drill { flex-shrink: 1; min-width: 0; } .pt-menu[data-view="free"] .pt-drill b { padding: 0 clamp(14px, 1.7vw, 26px); text-wrap: balance; }   /* 12-29 多一張「自己發自己接」：放不下就等寬縮小，長的名字分兩行 */
         @media (min-height: 561px) {   /* 電腦：右邊排行榜字放大 */
           .pt-menu[data-view="setup"] .pt-bhead span, .pt-menu[data-view="result"] .pt-bhead span { font-size: 19px; }
           .pt-menu[data-view="setup"] .pt-board li, .pt-menu[data-view="result"] .pt-board li { padding: 6px 0; font-size: 17px; }

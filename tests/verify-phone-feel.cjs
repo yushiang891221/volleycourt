@@ -49,6 +49,7 @@ const HOOKS = [
   ['15-boot.js', "get PF() { return typeof PF === 'undefined' ? null : PF; }, pfCam: () => typeof pfCam === 'function' && pfCam(), ", ''],
   ['13-match-6v6.js', "typeof pfCam === 'function' && pfCam() ? PF.yaw : walk.yaw /* 新視角：看的是畫面，不是身體 */", 'walk.yaw'],
   ['06-interact.js', "(typeof pfGate === 'function' && pfGate(location.hostname, location.search, true, null) != null ? 1.4 : 1.54)", '1.54'],   // 有新手感的手機：12-26 球不放大（鏡頭會推近）；12-28「球看不清楚」→ 1.4
+  ['13-z-self-rally.js', files['13-z-self-rally.js'].match(/  if \(typeof pfCam === 'function' && pfCam\(\)\) \{ pfCut\(\);[^\n]*\n/)[0], ''],   // 12-29 自己發自己接：換位置後畫面跟著面向出手的自己
   ['07-z-bonk.js', `((typeof okCam === 'function' && okCam()) || (${GUARD}))`, "typeof okCam === 'function' && okCam()"],
 ];
 // 12-26 使用者「後續新手機玩家都給它們用新的」：第一次打開的手機直接新版、不問；以前開過的照舊先試再問
