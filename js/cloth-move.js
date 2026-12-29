@@ -22,14 +22,14 @@ float legOut(vec3 p, vec3 n, vec3 a, vec3 b, vec3 o, float r, float fx) {   /* �
   r *= smoothstep(-0.16 - 0.06 * (fx + ex), 0.1, s / L) * (1.0 + 0.3 * fx + 0.55 * ex);
   vec3 pp = q - u * s, in1 = o - a; in1 -= u * dot(in1, u); float gap = max(length(in1), 1e-5); in1 /= gap; pp -= in1 * clamp(dot(pp, in1), 0.0, gap * 0.5);   /* 兩腿中間也算有東西撐著：下擺才不會中間凹一個尖角 */
   vec3 np = n - u * dot(n, u); float A = max(dot(np, np), 0.3), B = dot(pp, np), D = B * B - A * (dot(pp, pp) - r * r); if (r <= 0.0 || D <= 0.0) return 0.0;
-  return min(clamp((sqrt(D) - B) / A, 0.0, r), L * mix(1.0, 0.13, fx)) * smoothstep(0.0, 0.3, D / (A * r * r)) * (1.0 - smoothstep(0.6, 0.95, fx));   /* 蹲到最低：前面的布已經縮到大腿根，不用再頂 */ }
+  return min(clamp((sqrt(D) - B) / A, 0.0, r), L * mix(1.0, 0.13, fx)) * smoothstep(0.0, 0.3, D / (A * r * r)) * (1.0 - smoothstep(0.3, 0.65, fx));   /* 蹲低：前面的布已經縮到大腿根，不用再頂。12-30 從 0.6～0.95 提早：翻滾撲救完起身時一條腿全蹲、一條六七成，還在頂的那半片會翻進去變成一塊塊 */ }
 `;
 export const MOVE_GLSL = `#include <skinning_vertex>
  if (sway.x != 0.0) { float swR = length(swn); vec3 swN = (skinMatrix * vec4(swn, 0.0)).xyz; swN /= max(length(swN), 1e-6); float swL = step(0.0, position.x), swA = abs(sway.x);
    vec2 swQ = swn.xz / max(length(swn.xz), 1e-6); vec4 swW = vec4(max(swQ.x, 0.0), max(-swQ.x, 0.0), max(swQ.y, 0.0), max(-swQ.y, 0.0)); swW *= swW;
    vec3 swD = sway.x > 0.0 ? mix(uSway, uSwayB, swA) + cross(uTurn, swN) * swA + (uHem[0] * swW.x + uHem[1] * swW.y + uHem[2] * swW.z + uHem[3] * swW.w) * swA : mix(uLimB, uLimA, swL); float swP = sway.x > 0.0 ? uPuff.x : mix(uPuff.z, uPuff.y, swL);
    swD *= swA; transformed += swD - swN * min(0.0, dot(swD, swN) + swR) + swN * swP * swA * 0.8;
-   if (sway.x > 0.0) { vec2 swF = max(uFlex, 0.0); float swX = smoothstep(-0.5, 0.5, swQ.x); transformed += normalize((skinMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * swA * mix(swF.y, swF.x, swX) * smoothstep(-0.7, 0.35, swQ.y) * distance(uTh[0], uTh[1]) * 0.32; }   /* 大腿抬起來：前面和側邊的布往腰那邊縮上去，停在大腿根，不是整片被大腿頂出去 */
+   if (sway.x > 0.0) { vec2 swF = max(uFlex, 0.0); float swX = smoothstep(-0.5, 0.5, swQ.x); transformed += normalize((skinMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * swA * mix(swF.y, swF.x, swX) * smoothstep(-0.7, 0.35, swQ.y) * distance(uTh[0], uTh[1]) * 0.18; }   /* 12-30 0.32→0.18：大步蹲低時縮太高會露出肚子。大腿抬起來：前面和側邊的布往腰那邊縮上去，停在大腿根，不是整片被大腿頂出去 */
    if (sway.y + sway.z > 0.0) transformed += swN * max(legOut(transformed, swN, uTh[0], uTh[1], uTh[2], sway.y, uFlex.x), legOut(transformed, swN, uTh[2], uTh[3], uTh[0], sway.z, uFlex.y)); }`;
 // 四肢的布：離邊緣越近動越多，方向＝從骨頭往外。joints＝[起點, 終點]（零件自己的座標），side 1＝x 正的那邊；amt(i)＝這點動幾成；room＝邊緣可以往骨頭貼回去多少
 export function limbSway(g, joints, amt, room) {

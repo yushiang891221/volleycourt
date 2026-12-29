@@ -67,7 +67,7 @@
     let wasNeu=0; const how=()=>neu()?1:coach.pv?.setRaw?.()?2:0;
     const routesN=[[[2,'wheelQuick','快攻']],[[1,'flat','平快'],[1,'high','高球']],[[1,'high','4 號位'],[3,'high','2 號位（背舉）']]];
     const SET4=[['點一下「舉球」|低又快的快攻'],['按久一點再放|快又平的球','按到寫「高球」再放|又高又慢'],['按住「舉球」往左滑|球往左邊去','按住「舉球」往右滑|背舉到右邊']];
-    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['4 號位','3 號位','2 號位'].map(s=>'自己跑到球下，按住「舉球」|落點對準 '+s), oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 測試站選了舊舉球：教舊的 */
+    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['跑到球下會面向左邊|按住「舉球」給 4 號位','按住「舉球」往右拖|落點對準 3 號位','按住「舉球」再往右拖|落點對準 2 號位'], oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 測試站選了舊舉球：教舊的 */
     const set4=()=>{const a=SET4[step];return a[Math.min(a.length-1,reps)];};
     const did=d=>step===0?!!d.qw:step===1?(reps?d.k===3:d.k>=2):d.dir===(reps?'R':'L');
     const cueOf=()=>{ if(neu())return ['set',set4()]; if(old())return ['set',oldS()]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
