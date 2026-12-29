@@ -67,6 +67,13 @@ for (const teach of [{ on: true }, { on: false }]) { const g = game({ teach }); 
   { const g = prac({ pep: [6, -2] }); g.pull(-50, 0); g.sec(0.9); near(land(g, g.shot()).L[1], 3.3, 0.6, '對碰有拉＝照拉的'); }
   { const [x, z] = game({}).put(1.3, -2.6), o = { coach: { drill: { mode: 'set' }, chSetSpot: () => ({ name: '籃框', x, z, y: 3 }) } }, a = prac(o); a.pull(50, 0); a.sec(0.9); const l = land(a, a.shot()); near(l.L[0], 1.3, 0.02, '往籃框滑就對準籃框'); near(l.L[1], -2.6, 0.02, '往籃框滑就對準籃框'); const b = prac(o); b.pull(-50, 0); b.sec(0.9); assert(land(b, b.shot()).L[1] > 2, '滑錯邊不會自己進'); }
 }
+// 12-29 站到邊線外很遠（vbCourt() 是空的）：按著、放開、放開後球還沒到手，每一格都不能出錯，球照樣往自己這邊的 4 號位去；兩邊半場、比賽和練習都要
+for (const sg of [1, -1]) for (const on of [true, false]) for (const last of [true, false]) {
+  const o = { sg, on, x: 5, z: 9.5, ...(on ? {} : { mates: {}, second: false, six: false, mb: false }) }, g = game(o), far = () => { g.c.vbCourt = () => null; g.c.pfCt = () => (last ? { c: g.c.state.items[0], sg } : null); }, say = JSON.stringify({ sg, on, last });
+  if (!on) g.c.VM.c = null; far(); for (const s of [0.1, 0.33, 0.6, 0.9]) { g.sec(s); assert(g.shot()?.hold, '離場太遠也舉得出去 ' + say); } g.pull(-50, 0); g.step(); g.pull(50, 0); g.step(); g.pull(0, 0); g.step();
+  if (last) { const l = land(g, g.shot()); near(l.L[0], 1, 0.02, '站太遠還是舉到 4 號位 ' + say); near(l.L[1], 3.3, 0.02, '站太遠還是舉到 4 號位 ' + say); }
+  g.release(); for (let i = 0; i < 20; i++) g.step(); g.c.setHoldSwipe(30, 0); g.step(); assert(Number.isFinite(g.W.yaw) && Number.isFinite(g.W.setQ.manual.to.x), '放開後球還沒到手也不出錯 ' + say);
+}
 { const ctl = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-volley-control.js'), 'utf8'); for (const k of ['setHoldStep(0)', 'setHoldShot(a, secs)', 'setHoldFix(p, shot)', 'manual.hold ? SH_C.wait']) assert(ctl.includes(k), '沒接上 ' + k); }
 { const t = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8'); for (const k of ['setHoldSwipe(', 'setHoldNow()', 'setHoldPull(p, { clientX: p.x + dx']) assert(t.includes(k), '沒接上 ' + k); }
 console.log(`點一下 ${n} 種（6／4／2 對、隊友位置、滑的方向）都是 3.3 公尺以下的快球`);
