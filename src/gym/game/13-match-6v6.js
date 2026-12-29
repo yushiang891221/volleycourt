@@ -397,21 +397,45 @@ function vmMissStep(dt) {
   if (!VM.on || M.rd !== vmRoundNow() || VM.ball && balls.includes(VM.ball)) { vmMissClear(); return; }
   M.h += dt; tossDrop(M.m.position, M.p1, M.v, M.h);
 }
+/* 12-29 使用者「球整個掉下來了才發到，看起來像是用腳在發球」：以前拋球照對方的「現在」畫（扣掉延遲），可是打出去的消息還要一趟才到，這段時間球一直往下掉
+     （來回 300 毫秒＝低 1.3 公尺）→ 畫的時間改成「消息到的時間」：跟揮手、跳起來（07-net.js netPeerSnapshot 的 sv）、真的球同一個延遲。
+     k＝聽說他還在拋的最後一刻（拋了幾秒）、hit＝他打到的那一刻。t0 照舊是對方的現在：判越位、8 秒用的，不動 */
+const TOSS_WAIT = 0.35, tossY = (T, e) => T.p1.y + T.v.y * (e - JS_REL) - 4.9 * (e - JS_REL) * (e - JS_REL);   // 真的球還沒到，最多在手邊等幾秒
+function tossHeard(p2, T, now) {   // 這筆消息是拋出去幾秒時送的；lag＝這次拋球的消息平常晚多少（取比較早到的那四分之一）
+  const st = p2.netStamp != null && p2.netOffset != null ? p2.netStamp : null, at = st == null ? now : st + p2.netOffset;
+  T.off = st == null ? null : p2.netOffset; if (T.lates.length < 12) { T.lates.push(clamp(now - at, 0, 150)); T.lag = T.lates.slice().sort((a, b) => a - b)[T.lates.length >> 2]; }
+  return st == null ? null : (st - T.s0) / 1000;
+}
 function peerTossSync(p2, d, from) {
-  const q = d.tp, now = performance.now();
+  const q = d.tp, now = performance.now(), T0 = p2.tossP;
+  if (T0 && !T0.end) { const k = tossHeard(p2, T0, now) ?? (now - T0.r0) / 1000; if (d.ts) T0.k = Math.max(T0.k, k); else if (k > JS_REL && tossY(T0, k) > 1.15) { T0.hit = k; T0.h0 = null; } }   // 拋了沒打到是掉到 1 公尺才收，比那高＝打到了
   if (d.b && !d.ts && p2.tossP && p2.tossP.end) p2.tossP = null;   // 手上又拿到球了：地上那顆收掉
   if (Array.isArray(q) && q.length === 8 && q.every(Number.isFinite) && d.b && Math.hypot(q[0] - d.x, q[2] - d.z) < 3 && Math.hypot(q[3], q[4], q[5]) < 20) {
     const t0 = now - q[6] * 1000 - netLat(from) * 1000, T = p2.tossP;
-    if (T && !T.end && Math.abs(t0 - T.t0) < 600) { T.t0 = Math.min(T.t0, t0); return; }   // 同一次拋球：用最早到的那筆對時（比較準）
-    p2.tossP = { p0: p2.ball && p2.ball.visible ? p2.ball.position.clone() : new THREE.Vector3(...d.b), p1: new THREE.Vector3(q[0], q[1], q[2]), v: new THREE.Vector3(q[3], q[4], q[5]), t0, e: null, spin: !!q[7], end: 0 };
+    if (T && !T.end && Math.abs(t0 - T.t0) < 600) { T.t0 = Math.min(T.t0, t0); T.r0 = Math.min(T.r0, now - q[6] * 1000); return; }   // 同一次拋球：用最早到的那筆對時（比較準）
+    p2.tossP = { p0: p2.ball && p2.ball.visible ? p2.ball.position.clone() : new THREE.Vector3(...d.b), p1: new THREE.Vector3(q[0], q[1], q[2]), v: new THREE.Vector3(q[3], q[4], q[5]), t0, e: null, spin: !!q[7], end: 0, s0: p2.netStamp != null ? p2.netStamp - q[6] * 1000 : null, r0: now - q[6] * 1000, off: null, lates: [], lag: 0, k: q[6], hit: null, h0: null, w: 0 };
+    tossHeard(p2, p2.tossP, now);
   } else if (!d.ts && p2.tossP && !p2.tossP.end) { p2.tossP.end = now; p2.tossP.rd = vmRoundNow(); }   // 打出去了（或沒打到）
+}
+// 這一格畫到拋球的第幾秒（T.e）：照消息到的時間走；打到了、或球掉到手邊還沒有新消息＝放慢停在手邊，最多 TOSS_WAIT 秒，之後照常往下掉
+function peerTossTime(p2, T, now, dt) {
+  const want = (now - (T.off == null ? T.r0 : T.s0 + T.off + T.lag)) / 1000; if (T.e == null) { T.e = want; return; }
+  if (T.hit != null && (T.h0 != null || T.e + dt >= T.hit)) {
+    if (T.h0 == null) { T.h0 = Math.max(T.e, T.hit); T.gap = clamp(0.04 - (T.h0 - T.hit), 0.012, 0.04); T.ha = 0; }
+    T.ha += dt; const over = T.ha - TOSS_WAIT; T.e = over <= 0 ? Math.max(T.e, T.h0 + T.gap * (1 - Math.exp(-T.ha / T.gap))) : T.e + dt * Math.min(1, over / 0.15); return;
+  }
+  let step = dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
+  if (T.hit == null && !T.end && T.e > JS_REL && T.v.y < 9.8 * (T.e - JS_REL) && tossY(T, T.e) - (p2.y || 0) < 2.5) {   // 往下掉到手邊了
+    const r = T.w < TOSS_WAIT ? clamp(1 - (T.e - T.k - 0.1) / 0.04, 0, 1) : Math.min(1, (T.w - TOSS_WAIT) / 0.15); T.w += r < 1 ? dt : 0; step = T.w > TOSS_WAIT ? dt * r : Math.min(step, Math.max(step * r, 0));
+  }
+  T.e += step;
 }
 function peerTossDraw(p2, av, dt) {
   const T = p2.tossP; if (!T || !p2.ball) { av._toB = av._srvBall = null; return false; }
   const now = performance.now(), live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
   if (T.end && (live || (VM.on ? T.rd !== vmRoundNow() : now - T.end > 250))) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
   if (!T.end && now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
-  const want = (now - T.t0) / 1000; T.e = T.e == null ? want : T.e + dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
+  peerTossTime(p2, T, now, dt);
   const h = T.e - JS_REL, P = p2.ball.position;
   if (h < 0) tossCarry(P, T.p0, T.p1, T.v, T.e / JS_REL, JS_REL);
   else if (!tossDrop(P, T.p1, T.v, h)) { if (T.spin) p2.ball.rotateOnWorldAxis(TOSS_V.set(T.v.z, 0, -T.v.x).normalize(), dt * TOSS_SPIN); }
@@ -1522,6 +1546,7 @@ const TUT_COACH = {
     let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
     c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;
+    sp.visible = !coarse();   // 12-29 手機只留球旁邊跳出來的那一行（每顆都會跳），這塊剛好在「扣球」鍵底下、同樣的字出現兩次；地上的圈照舊
     g.position.set(x, 0, z); g.updateMatrixWorld(true);
   },
   // 從這個舉球點扣得到瓶子嗎：照玩家扣球同一套規則模擬（11-volley-control.js vbHitAttack）——

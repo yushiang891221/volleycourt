@@ -8,7 +8,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   const THREE = await import(pathToFileURL(path.join(root, 'server/node_modules/three/build/three.module.js')));
   const inter = rd('src/gym/game/06-interact.js'), six = rd('src/gym/game/13-match-6v6.js'), net = rd('src/gym/game/07-net.js');
   assert(net.includes('st.tp = [') && net.includes('peerTossSync(p2, d, from)') && net.includes('tossHandoff(d.event.actor)'), '拋球同步沒有接上');
-  const DECAY = +net.match(/b\.srvEase \? ([.\d]+) : \.08/)[1], REL = +inter.match(/JS_REL = ([.\d]+)/)[1];
+  const DECAY = +net.match(/b\.srvEase \? (\.\d+) :/)[1], REL = +inter.match(/JS_REL = ([.\d]+)/)[1];
   let now = 0, lat = 0.05; const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const mesh = () => Object.assign(new THREE.Object3D(), { visible: false });
   const ctx = { THREE, Math, Number, Array, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), netLat: () => lat, performance: { now: () => now }, JS_REL: REL, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105,
@@ -22,18 +22,18 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     lat = N.lat / 2; const p0 = V(9.5, 1.45, 0), p1 = V(9.2, 2.12, 0), v0 = V(-1.4, 7.6, 0), ball = V(0, 0, 0), HIT = REL + 1.35, hitV = V(-24, 2, 0);
     const toss = (t) => { if (t < REL) return ctx.carry(ball, p0, p1, v0, t / REL, REL).clone(); const h = t - REL; return p1.clone().addScaledVector(v0, h).add(V(0, -4.9 * h * h, 0)); };
     const hp = toss(HIT), fly = (t) => hp.clone().addScaledVector(hitV, (t - HIT) * 0.7), pk = [], jit = () => (rnd() < N.bad ? 0.05 + rnd() * 0.1 : rnd() * 0.012);
-    for (let t = 0, last = -1; t < HIT; t += dt) if (t - last >= 0.066) { last = t; const b = toss(t), q = { x: 9.5, z: 0, ts: 1, b: b.toArray().map((v) => +v.toFixed(2)) }; if (t < REL + 0.1) q.tp = [p1.x, p1.y, p1.z, v0.x, v0.y, v0.z, t, 1].map((v) => +v.toFixed(2)); pk.push({ at: t + lat + jit(), q }); }
-    pk.push({ at: HIT + lat + jit(), q: { x: 9.5, z: 0 } }); for (let i = 1; i < pk.length; i++) pk[i].at = Math.max(pk[i].at, pk[i - 1].at);
+    for (let t = 0, last = -1; t < HIT; t += dt) if (t - last >= 0.066) { last = t; const b = toss(t), q = { tm: t, x: 9.5, z: 0, ts: 1, b: b.toArray().map((v) => +v.toFixed(2)) }; if (t < REL + 0.1) q.tp = [p1.x, p1.y, p1.z, v0.x, v0.y, v0.z, t, 1].map((v) => +v.toFixed(2)); pk.push({ at: t + lat + jit(), q }); }
+    pk.push({ at: HIT + lat + jit(), q: { tm: HIT, x: 9.5, z: 0 } }); for (let i = 1; i < pk.length; i++) pk[i].at = Math.max(pk[i].at, pk[i - 1].at);
     const live = HIT + lat * 2 + jit(), av = {}, p2 = { id: 'o', x: 9.5, z: 0, y: 0, av, ball: mesh() }; p2.ball.position.copy(p0); p2.ball.visible = true;
     ctx.NET.peers = new Map([['o', p2]]); ctx.VM.ball = null; ctx.balls.length = 0; ctx.VM.phase = 'serve';
     let i = 0, err = null, prev = null, R = { toss: 0, gap: 0, off: 0, jump: 0, raw: 0 }, on = false;
     for (let t = 0; t < HIT + 0.6; t += dt) {
       now = 1000 + t * 1000;
-      while (i < pk.length && pk[i].at <= t) { const q = pk[i++].q; ctx.sync(p2, { ...q, b: q.b }, 'o'); }
+      while (i < pk.length && pk[i].at <= t) { const q = pk[i++].q; p2.netStamp = q.tm * 1000; p2.netOffset = Math.min(p2.netOffset ?? Infinity, now - p2.netStamp);   /* 跟 netPeerSnapshot 一樣對時 */ ctx.sync(p2, { ...q, b: q.b }, 'o'); }
       let P = null;
-      if (!on && t >= live) { on = true; const s = ctx.hand('o'); assert(s, '真的球出現時，找不到拋起來的球'); err = s.clone().sub(fly(t)); R.raw = err.length(); assert(R.raw < 6, '差太多，會直接跳過去'); ctx.VM.ball = { m: mesh() }; ctx.balls.push(ctx.VM.ball); ctx.VM.phase = 'rally'; P = s.clone(); }
+      if (!on && t >= live) { on = true; const s = ctx.hand('o'); assert(s, '真的球出現時，找不到拋起來的球'); R.low = hp.y - s.y; assert(s.y - 1 > 1.45, `打到時球掉到肩膀下面（${s.y.toFixed(2)} 公尺，本人打在 ${hp.y.toFixed(2)}）`);   /* 12-29 使用者「看起來像是用腳在發球」（跳起來約 1 公尺） */ err = s.clone().sub(fly(t)); R.raw = err.length(); assert(R.raw < 6, '差太多，會直接跳過去'); ctx.VM.ball = { m: mesh() }; ctx.balls.push(ctx.VM.ball); ctx.VM.phase = 'rally'; P = s.clone(); }
       else if (on) { err.multiplyScalar(Math.exp(-dt / DECAY)); P = fly(t).add(err); ctx.draw(p2, av, dt); assert(!p2.ball.visible, '同時有兩顆球'); }
-      else { ctx.draw(p2, av, dt); if (p2.ball.visible) P = p2.ball.position.clone(); if (P && t > 0.25 && t < HIT) R.off = Math.max(R.off, P.distanceTo(toss(t))); }
+      else { ctx.draw(p2, av, dt); if (p2.ball.visible) P = p2.ball.position.clone(); if (P && t > 0.25 && t - lat < HIT) R.off = Math.max(R.off, P.distanceTo(toss(t - lat))); }   /* 12-29：拋球照消息到的時間畫，跟真的打出去同一個延遲 */
       if (!P) R.gap++; else if (prev) { const s = P.distanceTo(prev); if (on) R.jump = Math.max(R.jump, s); else R.toss = Math.max(R.toss, s); }
       prev = P || prev;
     }

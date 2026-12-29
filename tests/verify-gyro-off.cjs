@@ -12,7 +12,7 @@ const code = line('  const gyroLive = ') + line('  const gyroWant = ') + line(' 
 function phone({ look = true, pf = false, ok = false } = {}) {   // look＝設定；pf＝新版第三人稱；ok＝簡單操作
   const T = { t: 5000 }, E = { T, motion: null, okMoved: 0,
     GYRO: { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: -1e9 }, VBSettings: { values: { gyroLook: look, gyroSens: 1, sensitivity: 1 } },
-    walk: { on: true, yaw: 1, pitch: 0, lookT: 0 }, VB: { aimDepth: 6 }, TOUCH: { aim: null }, RP: {}, SETM: {}, EMO: {}, GP: { state: 'ok' }, gbtn: { hidden: true, textContent: '' },
+    walk: { on: true, yaw: 1, pitch: 0, lookT: 0 }, VB: { aimDepth: 6 }, srvDrag() {}, TOUCH: { aim: null }, RP: {}, SETM: {}, EMO: {}, GP: { state: 'ok' }, gbtn: { hidden: true, textContent: '' },
     document: { body: { classList: { contains: () => false } }, querySelector: () => null }, screen: { orientation: { angle: 90 } }, window: {}, performance: { now: () => T.t },
     addEventListener: (k, f) => { if (k === 'devicemotion') E.motion = f; }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), uiT: (s) => s, setTimeout() {}, TAP_GAP: 100,
     okCam: () => ok, okAiming: () => ok, okAimAdd: () => { E.okMoved++; }, pfCam: () => pf, pfGyro: (y, p) => { E.walk.yaw += y; E.walk.pitch += p; }, touchAimOf: (dx, dy) => ({ dyaw: dx, pitch: dy }),
