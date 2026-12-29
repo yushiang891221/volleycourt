@@ -3,12 +3,12 @@
 //   力道自己算，球一定到那個點；不吸到隊友身上。放開就記住，球到手上時舉出去；還按著球就到了＝用當下那一段舉出去
 //   點一下、按一下下一定是又低又快的球（12-29 使用者「我只點一下而已還是沒有舉出A B 直接是高球」：以前中間手沒跳就自己改成高球）。有人跳起來＝0.28 秒送到他手上；沒有＝低球給跑得到的前排，最高 3.3 公尺
 //   方向：往左滑＝往 4 號位再過去一點的快攻、往右滑＝背後的快攻、往下＝後排低球；放開以後、球到手以前，手指在畫面上再滑還能改
-//   身體一開始面向左邊（沿著網子），往右就是背舉；畫面不跟著轉。只管手機新版比賽裡的第二下；第一人稱、電腦、舊版、接發球、第三下、練習和教學都照舊
-const SH_LIVE = false;   // 正式站：他試過說可以再改 true
+//   身體一開始面向左邊（沿著網子），往右就是背舉；畫面不跟著轉。只管手機新版比賽裡的第二下；第一人稱、電腦、舊版、接發球、第三下、練習場、正在教學時都照舊
+const SH_LIVE = true;   // 12-29 使用者試過：「第一部分手機都可以了都上正式」
 const SH_C = { t: [0.2, 0.45, 0.75] /* 按到幾秒換下一種 */, pull: 22 /* 轉手機要轉到幾個像素才算有拉 */, flick: 13 /* 手指滑幾個像素就算（12-29 使用者「我如果只能點一下下我怎麼分方向」：點的時候順手滑一下就好；手指按著抖大多在 8 以內；按久一點手指會滾，要多 3 個像素） */, top: 3.3 /* 點一下、還沒有人跳：球最高飛到幾公尺 */, reach: 1.3 /* 低球最多離隊友幾公尺 */, max: 60, gyro: 64 /* 轉手機 1 弧度＝拉幾個像素 */, back: 1.75 /* 離左邊超過幾弧度＝背舉 */, turn: 10, flat: [0.55, 0.05], high: [1.25, 0.04] /* 球飛幾秒：固定＋每公尺 */, wait: 3 /* 放開後最多等球幾秒 */, still: -0.5 /* 一直按著沒放：當成早這麼多秒，品質約 9 折 */ };
 const SH_ON = (() => { const L = typeof location === 'undefined' ? {} : location, q = /[?&]sethold=([01])(&|$)/.exec(L.search || ''), test = L.hostname === 'private-test.volleycourt-static.pages.dev'; return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1] === '1' : SH_LIVE || test; })();
 function setHoldUse(kind, back) {
-  return SH_ON && kind === 'set' && !back && VM.on && VM.phase === 'rally' && typeof pfCam === 'function' && pfCam() && !(typeof TRIAL !== 'undefined' && TRIAL) && !(typeof TEACH !== 'undefined' && TEACH) && !(typeof SETT !== 'undefined' && SETT) && !(VM.ext && vbExtMine());
+  return SH_ON && kind === 'set' && !back && VM.on && VM.phase === 'rally' && typeof pfCam === 'function' && pfCam() && !(typeof TEACH !== 'undefined' && TEACH && TEACH.on) /* 正在教的時候照舊；教完、略過以後跟正式比賽一樣，不然體驗場學的跟之後打的不同 */ && !(typeof SETT !== 'undefined' && SETT) && !(VM.ext && vbExtMine());
 }
 const setHoldK = (sec) => { let k = 0; while (k < 3 && sec >= SH_C.t[k]) k++; return k; };   // 0 A 快、1 B 快、2 平快、3 高球
 // 場上位置 → [離網幾公尺, 往 4 號位那邊幾公尺]，和倒過來
