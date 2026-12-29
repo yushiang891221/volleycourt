@@ -2801,7 +2801,7 @@ function vbRingsMake() {
 function vbRingKey(b) { const T = VM.on ? vmTouchNow() : null; return [b.lk, b.mine ? 1 : 0, T ? T.team : '', T ? T.n : '', T ? T.last : ''].join(); }
 function vbRingStay(now) {
   const K = VB.ringEnd; if (!K) return false; const b = K.b;
-  if (!balls.includes(b) || vbRingKey(b) !== K.k || K.y > 1.7 /* 不是掉到底才收的（跳起來、跑遠了） */ || RP.on) { VB.ringEnd = null; return false; }
+  if (!balls.includes(b) || !b.floorHit /* 連線判得分時，最後碰球的人會換掉，不是又有人碰到 */ && vbRingKey(b) !== K.k || K.y > 1.7 /* 不是掉到底才收的（跳起來、跑遠了） */ || RP.on) { VB.ringEnd = null; return false; }
   if (!K.end && (b.floorHit || b.v.y > 0 || now - K.t > 250)) K.end = now + 300;
   if (K.end && now >= K.end) { VB.ringEnd = null; return false; }
   return true;

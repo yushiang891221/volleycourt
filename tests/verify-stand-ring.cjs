@@ -33,6 +33,7 @@ for (const phone of [true, false]) {
   { const w = fast(); let gone = 0, lag = 0; w.go(80, (i) => { if (!b0(w) && !w.ring.visible && i) gone++; }); assert.equal(gone, 0, '球落地前圈不能先不見'); assert(!w.ring.visible, '最後要收掉'); }
   { const w = fast(); let after = 0; w.go(80, () => { }); const v = fast(); v.go(w.at + 1); after = v.go(40); assert(after >= 15 && after <= 20, '落地後留約 0.3 秒：' + after + ' 格'); assert(Math.hypot(v.ring.position.x - v.ball.floorHit[0], v.ring.position.z - 1) < 0.35, '圈停在球落地的地方'); }
   { const w = fast(); w.go(80); const v = fast(); v.go(w.at - 1); assert(v.ring.visible); v.ball.lk = 'bump'; v.ball.v.y = 6; v.ball.mine = true; v.step(); assert(!v.ring.visible, '接到了：圈馬上收'); assert.equal(v.go(20), 0); }
+  { const w = fast(); w.go(80); const v = fast(); v.go(w.at + 2); assert(v.ring.visible); v.ball.lk = 'bump'; const n = v.go(40); assert(n >= 13, '已經落地：連線判得分時紀錄會換人，圈照樣留滿 ' + n); }
   { const w = fast(); w.go(3); assert(w.ring.visible); w.c.walk.air = {}; assert.equal(w.go(3), 0, '跳起來才收的：不留'); }
   { const w = fast({ landing: false }); assert.equal(w.go(80), 0, '設定關掉：一格都不畫'); }
   { const w = fast(); w.go(80); const v = fast(); v.go(w.at + 3); assert(v.ring.visible); v.c.balls.length = 0; v.step(); assert(!v.ring.visible, '球收走圈也收'); }
