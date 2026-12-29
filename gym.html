@@ -24532,8 +24532,8 @@ function vbManualSetJumpers(ct) {
     const a = VM.ai.get(id), p = a ? null : NET.peers.get(id); if (!a && !p) continue;
     if (a ? a.blk || a.pose === 9 || a.tdFake || !(a.y > 0.02 || a.vy > 0) : p.pose === 9 || !((p.y || 0) > 0.3)) continue;
     const [x, z] = a ? (VM.host ? vmW(a.x, a.z) : [a.wx, a.wz]) : [p.x, p.z]; if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
-    const [lx, lz] = toLocalOf(ct.c, x, z); if (lx * sg < 0 || Math.abs(lx) > 2.6) continue;
-    const [wx, wz] = toWorldOf(ct.c, sg * clamp(Math.abs(lx) - 0.1, 0.7, 2.5), lz);
+    const [lx, lz] = toLocalOf(ct.c, x, z); if (lx * sg < 0 || Math.abs(lx) > 3.1) continue;   // 12-29 2.6 → 3.1：電腦中間手現在最遠會在離網 3.1 公尺起跳
+    const [wx, wz] = toWorldOf(ct.c, sg * clamp(Math.abs(lx) - 0.1, 0.7, 3), lz);
     list.push({ name: '快攻', x: wx, z: wz, y: 3.05, kind: 'quick', id });
   }
   return list;
