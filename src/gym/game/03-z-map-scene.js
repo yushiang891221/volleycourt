@@ -542,7 +542,7 @@ function mapBuildGround(sand) {
   const sunk = (i, j) => mapShoreD(xs[i], zs[j]) < -20;
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { if (!sn && sunk(i, j) && sunk(i + 1, j) && sunk(i, j + 1) && sunk(i + 1, j + 1)) continue; const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.raycast = () => {};
+  const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.userData.last = 50; o.raycast = () => {};   /* 12-29 沙、雪晚點畫：被人、道具擋住的地方不用算 */
   MAPX.gnd = { xs, zs, nx, nz, pos };
   return [o];
 }
