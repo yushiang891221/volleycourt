@@ -32,7 +32,7 @@ for (const [name, set] of Object.entries(STATE)) for (const k of KEYS) {
 if (process.env.SHOW) console.table(table);
 for (const [s, k] of [['倒地', ' '], ['倒地', 'mouse1'], ['倒地', 'mouse2'], ['倒地', 'v'], ['攔網中', 'sf'], ['死球', 'sf'], ['炫技中', 'mouse1'], ['觀戰', 'b']]) assert.equal(table[s][k], '抖', s + k);
 for (const [s, k] of [['來回中', 'v'], ['來回中', 'b'], ['來回中', ' '], ['剛起跳', 'mouse1'], ['來回中', 't']]) assert.equal(table[s][k], '有做', s + k);
-{ const g = game(); g.W.down = 2; for (let i = 0; i < 10; i++) { g.press('b'); g.wait(30); } assert.equal(g.fx.length, 2, '連按：抖完才再抖，不會一直閃 ' + g.fx.length); assert.equal(g.fx[0][2], 180); }
+{ const g = game(); g.W.down = 2; for (let i = 0; i < 10; i++) { g.press('b'); g.wait(30); } assert.equal(g.fx.length, 2, '連按：抖完才再抖，不會一直閃 ' + g.fx.length); assert.equal(g.fx[0][2], 260); }
 { const g = game(); g.W.keys.add('shift'); g.c.STA.v = 0.1; g.press('v'); assert(!g.W.dive && g.fx.some((x) => x[1] === 'sta'), '沒體力撲不出去：體力條要抖'); const h = game(); h.W.keys.add('shift'); h.W.down = 0.9; h.press('v'); assert(!h.fx.some((x) => x[1] === 'sta') && h.fx.some((x) => x[1] === 'wk-cross'), '倒地：只有準心抖，看得出差別'); }
 { const g = game(); g.c.STA.v = 0; g.c.STA.lock = true; for (let i = 0; i < 60; i++) { g.c.staWarn(); g.wait(16); } assert.equal(g.fx.length, 1, '一直按著跑：體力條只抖一次'); g.wait(500); g.c.staWarn(); assert.equal(g.fx.length, 2, '放開再跑：再抖一次'); }
 { const g = game({ early: true }); g.W.down = 0.9; g.c.EARLY.wait = true; g.press('v'); assert.equal(g.fx.length, 0, '先記住等站起來：不抖'); g.up('v'); assert.equal(g.fx.length, 1, '還沒站起來就放開＝沒做到，要抖'); }

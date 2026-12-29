@@ -82,10 +82,11 @@ let br, ws, prof;
     await ev(`ml.setRoom({ map: 'beach', fun: 'none' })`); ok(await ev(`document.querySelector('.ml-title').textContent === '一般模式' && document.querySelector('.ml-line').textContent.includes('沙灘') && document.querySelector('.ml-pic').src.endsWith('/beach.webp')`), '自訂房間：連上後換成房主選的沙灘');
     await ev(`ml.setRoom({ map: 'snow', fun: 'dark' })`); ok(await ev(`document.querySelector('.ml-title').textContent === '關燈' && document.querySelector('.ml').dataset.map === 'arena'`), '自訂房間：娛樂模式一律室內');
     // 進場前算的場地要跟遊戲真的抽到的一樣（算法各寫一份）
-    const src = fs.readFileSync(path.join(root, 'src/gym/game/03-z-map-scene.js'), 'utf8'), pool = src.match(/const MAP_POOL = \[[^\]]*\];/)[0], pick = src.match(/function mapRoomPick\(room\) \{.*\}/)[0];
-    const game = new Function(`${pool}${pick}return mapRoomPick;`)(), rooms = Array.from({ length: 300 }, (_, i) => `rk-${(i * 7919).toString(36)}-${i}`);
+    const src = fs.readFileSync(path.join(root, 'src/gym/game/03-z-map-scene.js'), 'utf8'), pool = src.match(/const MAP_POOL = [^;]*;/)[0], pick = src.match(/function mapRoomPick\(room, [^\n]*\}/)[0];
+    const [game, P4] = new Function(`${pool}${pick}return [mapRoomPick, MAP_POOL4];`)(), rooms = Array.from({ length: 300 }, (_, i) => `rk-${(i * 7919).toString(36)}-${i}`);
     const mine = await ev(`${JSON.stringify(rooms)}.map((r) => loadingMap(new URLSearchParams({ ranked: '1', room: r })))`);
-    ok(rooms.every((r, i) => (game(r) || 'arena') === mine[i]) && new Set(mine).size === 3, '積分賽：載入畫面的場地跟遊戲抽到的一樣（300 個房號）');
+    ok(rooms.every((r, i) => (game(r) || 'arena') === mine[i]) && new Set(mine).size === 2, '積分賽：載入畫面的場地跟遊戲抽到的一樣（300 個房號）');
+    const four = await ev(`${JSON.stringify(rooms)}.map((r) => loadingMap(new URLSearchParams({ ranked: '1', room: r, mode: '4v4' })))`); ok(rooms.every((r, i) => game(r, P4) === four[i]) && new Set(four).size === 2, '一般 4 對 4：載入畫面的場地跟遊戲抽到的一樣（雪地、稻田）');
     ok(await ev(`loadingMap(new URLSearchParams('ranked=1&room=a&cup=3')) === 'arena' && loadingMap(new URLSearchParams('practice=1')) === 'gym' && loadingMap(new URLSearchParams('trial=1')) === 'arena'`), '盃賽固定體育館、練習是練習館');
   }
   // 真的遊戲頁、手機 3D 開不起來：要看得到整句「關掉再開」

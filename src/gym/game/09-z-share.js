@@ -232,10 +232,10 @@ async function shareOpen(info) {
   const blobs = (await Promise.all(cvs.map((cv) => new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))))).filter(Boolean); if (!blobs.length) return;
   if (!SHARE.el) {
     const st = document.createElement('style'); st.textContent = `.sh-wrap{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;gap:18px;background:rgba(8,14,26,.86);padding:12px}
-.sh-wrap[hidden]{display:none}.sh-main{max-height:calc(100% - 24px);max-width:46vw;border:2px solid #FFF4DF;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
-.sh-pick{display:flex;flex-direction:column;gap:6px;max-height:calc(100% - 24px);overflow-y:auto}.sh-pick img{width:min(calc((100vh - 90px) / 5 / 1.78),84px);border:3px solid transparent;border-radius:5px;cursor:pointer;opacity:.6}.sh-pick img.on{border-color:#FFB81C;opacity:1}
-.sh-btns{display:flex;flex-direction:column;gap:10px}.sh-btns button,.sh-btns a{font:900 18px 'Noto Sans TC',sans-serif;padding:12px 22px;border:2px solid #101723;border-radius:6px;cursor:pointer;text-align:center;text-decoration:none;color:#101723;background:#FFF4DF}
-.sh-btns .go{background:#FFB81C}`;
+.sh-wrap[hidden]{display:none}.sh-main{max-height:calc(100% - 24px);max-width:46vw;box-shadow:var(--u-sh-panel)}
+.sh-pick{display:flex;flex-direction:column;gap:6px;max-height:calc(100% - 24px);overflow-y:auto}.sh-pick img{width:min(calc((100vh - 90px) / 5 / 1.78),84px);border:2px solid transparent;cursor:pointer;opacity:.6}.sh-pick img.on{border-color:var(--u-sun);opacity:1}
+.sh-btns{display:flex;flex-direction:column;gap:10px}.sh-btns button,.sh-btns a{font:900 18px 'Noto Sans TC',sans-serif;min-height:0;margin:0;padding:13px 30px;border:0;border-radius:0;clip-path:var(--po-cut);cursor:pointer;text-align:center;text-decoration:none;color:var(--u-cream);background:rgba(255,244,223,.16)}
+.sh-btns .go{background:var(--u-sun);color:var(--u-ink)}`;
     document.head.appendChild(st);
     SHARE.el = document.createElement('div'); SHARE.el.className = 'sh-wrap'; SHARE.el.innerHTML = '<div class="sh-pick"></div><img class="sh-main" alt="分享成績圖"><div class="sh-btns"><button type="button" class="go" data-sh="share">分享</button><a data-sh="dl" download="playone.jpg">下載</a><button type="button" data-sh="x">關閉</button></div>';
     document.body.appendChild(SHARE.el);
