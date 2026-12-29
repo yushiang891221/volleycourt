@@ -1221,7 +1221,7 @@ function updateJumpServe(dt) {
     else if (s.spin && tf > 0) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * TOSS_SPIN);   // 單手高拋：離手那一下撥出上旋，轉得很快；矮拋（飄球）完全不轉
     if (s.free && s.auto && !s.jumped && !walk.air && !walk.jumpPrep) {   // 手機：自動助跑、準時起跳
       const A = s.auto;
-      if (t >= A.go && t < A.up) { const [ux, uz, sp] = vbTossRun(s, dt), [nx, nz] = collide(walk.x + ux * sp * dt, walk.z + uz * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [ux * sp, uz * sp]; }
+      if (t >= A.go && t < A.up) { const [ux, uz, sp] = vbTossRun(s, dt), [nx, nz] = collide(walk.x + ux * sp * dt, walk.z + uz * sp * dt); walk.x = nx; walk.z = nz; s.mv = [ux * sp, uz * sp]; }   /* mv＝跑多快：05-walk.js 拿來畫跑步 */
       else if (t >= A.up) {
         walk.air = { y: 0, vy: A.vy, vx: 0, vz: 0, block: false, serve: true, t: 0, arms: true }; staPay('jserve'); hands.visible = true; pose = 'jumpUp';
         if (NET.on) { NET.jp = { s: (NET.jp ? NET.jp.s : 0) + 1, vy: +A.vy.toFixed(2), g: JUMP_G }; NET.forceSt = true; }   // 起跳送一次，別人自己算弧線（跟電腦版的 vbJump 一樣）
@@ -1338,19 +1338,32 @@ function vbTossAuto(s) {
   const VY = s.spin ? 4.5 : 3.6, up = VY / JUMP_G, H = EYE + 0.75 + (VY * VY) / (2 * JUMP_G);   // 跳到最高點時手的高度
   const vy = s.v0.y, D = vy * vy - 19.6 * (H - s.from.y), tf = D > 0 ? (vy + Math.sqrt(D)) / 9.8 : vy / 9.8 + 0.05;   // 球往下掉到那個高度的時間（拋太矮碰不到就用最高點）
   const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up);
-  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
+  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, hit: JS_REL + tf, fly: 0, toss: 0 };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
   // 12-28 使用者「手機發球好像都會失誤…用走的又飛不遠 所以球拋在場內就打不到」：站太靠底線，跑加飛都到不了 → 這顆拋近一點（高度、時間不變），一定搆得到
-  const [ux, uz, , d] = vbTossRun(s, 0), far = d - vbTossRoom(ux, uz) - TOSS_RUN.air * (s.auto.hit - tUp), vh = Math.hypot(s.v0.x, s.v0.z);
-  if (far > 0 && vh > 0) { const k = Math.max(0, 1 - far / tf / vh); s.v0.x *= k; s.v0.z *= k; }
+  const [ux, uz, , d] = vbTossRun(s, 0), room = vbTossRoom(ux, uz), R = TOSS_RUN, J = R[s.spin ? 'high' : 'low'], tA = s.auto.hit - tUp, far = d - room - R.air * tA, vh = Math.hypot(s.v0.x, s.v0.z);
+  // 12-29 使用者「跳發的時候怎麼不是衝刺啊」：以前拋完馬上走、整段一樣慢（約 2 m/s）→ 先看球，剩 J.t 秒才起跑、越跑越快（高拋最後約 4.8 m/s，矮拋約 3），起跳帶約 2.2 m/s 往前飛
+  //   真人兩腳起跳的跳發式扣球：助跑最快 4.3、離地剩 2.2 m/s（Huang 等 1999）。高拋太近沒得跑：後面有距離才拋遠一點，最多跟電腦版拉滿差不多（3 m）
+  const more = s.spin ? Math.min(J.v * Math.min(J.t, tUp - s.auto.go) / 2, room) + R.fly * tA - d : 0, add = far > 0 ? -far : Math.max(0, more), nd = d + add;
+  if (add && vh > 0) { const k = Math.max(0, 1 + add / tf / vh); s.v0.x *= k; s.v0.z *= k; }
+  s.auto.fly = Math.max(nd - room, Math.min(R.fly * tA, nd * 0.55)); s.auto.go = Math.max(s.auto.go, tUp - J.t); s.auto.toss = Math.min(JS_REL + 0.4, s.auto.go + 0.12);   // fly＝留給空中飛的距離、toss＝拋球的手放下來的時間
 }
 // 自動助跑、空中往前飛要多快 → [方向 x, z, 每秒幾公尺, 還差幾公尺]。每一格照現在的位置重算，張數少、轉了方向也會剛好到球後面
-//   地上跑多快，起跳帶一半往前飛；快踩線了就在線後起跳、剩下的用飛的（最多 2.3 m/s＝電腦版衝刺起跳的速度）
-const TOSS_RUN = { air: 2.3, keep: 0.5, run: 5, line: 9.12 };
+//   地上從 0 開始固定加速（越跑越快），最後一步最快；快踩線了就在線後起跳、剩下的用飛的（最多 2.3 m/s＝電腦版衝刺起跳的速度）
+const TOSS_RUN = { air: 2.3, fly: 2.2, run: 5, line: 9.12, high: { t: 0.66, v: 4.8, room: 1.6 }, low: { t: 0.5, v: 3.2, room: 0.8 } };
 function vbTossRun(s, dt) {
   const A = s.auto, tf = A.hit - JS_REL, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), hx = vbHandX(true);
   const dx = s.from.x + s.v0.x * tf - fx * 0.35 + fz * hx - walk.x, dz = s.from.z + s.v0.z * tf - fz * 0.35 - fx * hx - walk.z, d = Math.hypot(dx, dz), ux = d ? dx / d : 0, uz = d ? dz / d : 0;   // 身體要在的位置＝球減掉手的位置（vbHand）
   if (walk.air || s.t >= A.up) return [ux, uz, Math.min(TOSS_RUN.air, d / Math.max(0.03, A.hit - s.t)), d];
-  const left = Math.max(dt, A.up - s.t); return [ux, uz, Math.min(TOSS_RUN.run, d / (left + TOSS_RUN.keep * (A.hit - A.up)), vbTossRoom(ux, uz) / left), d];
+  const T = A.up - A.go, a = clamp(s.t - A.go, 0, T), b = Math.min(T, a + dt), room = vbTossRoom(ux, uz), g = Math.min(Math.max(0, d - A.fly), room);   // 還要跑 g 公尺：這一格跑的＝固定加速下 a→b 秒佔剩下的幾成
+  return [ux, uz, b > a ? Math.min(TOSS_RUN.run, g * (b + a) / (T * T - a * a), room / dt) : 0, d];
+}
+// 手機按住蓄力拋球時站太靠底線（沒有距離可以衝）：自己往後退幾步，跟真人發球前退後一樣 → [x, z]（1＝平常跑的速度）或 null。推著搖桿就聽玩家的
+//   往背後退，瞄的那條線不變；碰到邊線延長線就只往正後面退
+function vbTossBack() {
+  if (!VM.on || !walk.hold || !coarse() || Math.hypot(walk.joy.x, walk.joy.y) > 0.15) return null;
+  const c = vbTossVal(), z = c > TOSS.tap && vbServeSide(), fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); if (!z || vbTossRoom(fx, fz) >= TOSS_RUN[c >= TOSS.spin ? 'high' : 'low'].room) return null;
+  const [ax, az] = toLocalOf(z.c, walk.x, walk.z), [bx, bz] = toLocalOf(z.c, walk.x - fx, walk.z - fz), lx = bx - ax, lz = Math.abs(az) > 4.2 && (bz - az) * az > 0 ? 0 : bz - az; if (lx * z.sg < 0.3 || ax * z.sg > TOSS_RUN.line + 2.4) return null;
+  const [wx, wz] = toWorldOf(z.c, ax + lx, az + lz); return [(wx - walk.x) * 0.85, (wz - walk.z) * 0.85];
 }
 function vbTossRoom(ux, uz) {   // 往這個方向還能跑幾公尺才會踩線（起跳都在線後）
   const z = VM.on ? vbServeSide() : null; if (!z) return 99;

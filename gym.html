@@ -5,7 +5,7 @@
 <script>/* 離開球館一律走這裡。12-28 iPad、iPhone 第二次進球館閃退：瀏覽器會把上一頁整頁留著（量過每進出一次多約 200 MB）→ 觸控裝置用「取代」換頁，舊的球館就不會留；電腦照舊 */window.VBExit=(u)=>{if(matchMedia('(pointer: coarse)').matches)location.replace(u);else location.href=u;};</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
-<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
+<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><script src="js/press.js?v=1229" defer></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -10414,6 +10414,7 @@ function updateWalk(dt) {
   const my = typeof pfCam === 'function' && pfCam() ? PF.yaw : okCam() ? OK1.yaw : walk.yaw;   /* 遠鏡頭：搖桿照畫面的方向走，身體自己面向球 */
   const fx = -Math.sin(my), fz = -Math.cos(my), rx = Math.cos(my), rz = -Math.sin(my);
   let vx = (fx * f + rx * s), vz = (fz * f + rz * s);
+  { const b = walk.tossChg && typeof vbTossBack === 'function' ? vbTossBack() : null; if (b) { vx = b[0]; vz = b[1]; } }   /* 手機：站太靠底線，蓄力拋球時自己退幾步 */
   const mag = Math.hypot(vx, vz), game = staGame();
   // 比賽／陪練：平常跑 2.6 m/s、Shift 衝刺 4.9 m/s（耗體力）；導覽：走 1.7 m/s、Shift 跑 3.7 m/s
   const wantRun = k.has('shift') || walk.joyRun, sp0 = game ? (staSprint(wantRun && mag > 0.01 && !walk.air, dt) ? 4.9 : 2.6) : wantRun ? 3.74 : 1.7;
@@ -10443,6 +10444,7 @@ function updateWalk(dt) {
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : BLKT && !TRIAL ? blktMv(dt) : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
+  if (walk.jserve && walk.jserve.mv && !walk.jserve.hit && !walk.air) walk.vel = walk.jserve.mv;   /* 手機跳發自動助跑：已經在 updateJumpServe 走過了，這裡只給動作看速度 */
   if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
   // 12-07 使用者：往前撲完在地上原地 360 度轉 → 以前人物方向＝鏡頭方向，趴著時移滑鼠、鏡頭自動追球，整個人就跟著在地上轉
@@ -11783,7 +11785,7 @@ function updateJumpServe(dt) {
     else if (s.spin && tf > 0) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * TOSS_SPIN);   // 單手高拋：離手那一下撥出上旋，轉得很快；矮拋（飄球）完全不轉
     if (s.free && s.auto && !s.jumped && !walk.air && !walk.jumpPrep) {   // 手機：自動助跑、準時起跳
       const A = s.auto;
-      if (t >= A.go && t < A.up) { const [ux, uz, sp] = vbTossRun(s, dt), [nx, nz] = collide(walk.x + ux * sp * dt, walk.z + uz * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [ux * sp, uz * sp]; }
+      if (t >= A.go && t < A.up) { const [ux, uz, sp] = vbTossRun(s, dt), [nx, nz] = collide(walk.x + ux * sp * dt, walk.z + uz * sp * dt); walk.x = nx; walk.z = nz; s.mv = [ux * sp, uz * sp]; }   /* mv＝跑多快：05-walk.js 拿來畫跑步 */
       else if (t >= A.up) {
         walk.air = { y: 0, vy: A.vy, vx: 0, vz: 0, block: false, serve: true, t: 0, arms: true }; staPay('jserve'); hands.visible = true; pose = 'jumpUp';
         if (NET.on) { NET.jp = { s: (NET.jp ? NET.jp.s : 0) + 1, vy: +A.vy.toFixed(2), g: JUMP_G }; NET.forceSt = true; }   // 起跳送一次，別人自己算弧線（跟電腦版的 vbJump 一樣）
@@ -11900,19 +11902,32 @@ function vbTossAuto(s) {
   const VY = s.spin ? 4.5 : 3.6, up = VY / JUMP_G, H = EYE + 0.75 + (VY * VY) / (2 * JUMP_G);   // 跳到最高點時手的高度
   const vy = s.v0.y, D = vy * vy - 19.6 * (H - s.from.y), tf = D > 0 ? (vy + Math.sqrt(D)) / 9.8 : vy / 9.8 + 0.05;   // 球往下掉到那個高度的時間（拋太矮碰不到就用最高點）
   const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up);
-  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
+  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, hit: JS_REL + tf, fly: 0, toss: 0 };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
   // 12-28 使用者「手機發球好像都會失誤…用走的又飛不遠 所以球拋在場內就打不到」：站太靠底線，跑加飛都到不了 → 這顆拋近一點（高度、時間不變），一定搆得到
-  const [ux, uz, , d] = vbTossRun(s, 0), far = d - vbTossRoom(ux, uz) - TOSS_RUN.air * (s.auto.hit - tUp), vh = Math.hypot(s.v0.x, s.v0.z);
-  if (far > 0 && vh > 0) { const k = Math.max(0, 1 - far / tf / vh); s.v0.x *= k; s.v0.z *= k; }
+  const [ux, uz, , d] = vbTossRun(s, 0), room = vbTossRoom(ux, uz), R = TOSS_RUN, J = R[s.spin ? 'high' : 'low'], tA = s.auto.hit - tUp, far = d - room - R.air * tA, vh = Math.hypot(s.v0.x, s.v0.z);
+  // 12-29 使用者「跳發的時候怎麼不是衝刺啊」：以前拋完馬上走、整段一樣慢（約 2 m/s）→ 先看球，剩 J.t 秒才起跑、越跑越快（高拋最後約 4.8 m/s，矮拋約 3），起跳帶約 2.2 m/s 往前飛
+  //   真人兩腳起跳的跳發式扣球：助跑最快 4.3、離地剩 2.2 m/s（Huang 等 1999）。高拋太近沒得跑：後面有距離才拋遠一點，最多跟電腦版拉滿差不多（3 m）
+  const more = s.spin ? Math.min(J.v * Math.min(J.t, tUp - s.auto.go) / 2, room) + R.fly * tA - d : 0, add = far > 0 ? -far : Math.max(0, more), nd = d + add;
+  if (add && vh > 0) { const k = Math.max(0, 1 + add / tf / vh); s.v0.x *= k; s.v0.z *= k; }
+  s.auto.fly = Math.max(nd - room, Math.min(R.fly * tA, nd * 0.55)); s.auto.go = Math.max(s.auto.go, tUp - J.t); s.auto.toss = Math.min(JS_REL + 0.4, s.auto.go + 0.12);   // fly＝留給空中飛的距離、toss＝拋球的手放下來的時間
 }
 // 自動助跑、空中往前飛要多快 → [方向 x, z, 每秒幾公尺, 還差幾公尺]。每一格照現在的位置重算，張數少、轉了方向也會剛好到球後面
-//   地上跑多快，起跳帶一半往前飛；快踩線了就在線後起跳、剩下的用飛的（最多 2.3 m/s＝電腦版衝刺起跳的速度）
-const TOSS_RUN = { air: 2.3, keep: 0.5, run: 5, line: 9.12 };
+//   地上從 0 開始固定加速（越跑越快），最後一步最快；快踩線了就在線後起跳、剩下的用飛的（最多 2.3 m/s＝電腦版衝刺起跳的速度）
+const TOSS_RUN = { air: 2.3, fly: 2.2, run: 5, line: 9.12, high: { t: 0.66, v: 4.8, room: 1.6 }, low: { t: 0.5, v: 3.2, room: 0.8 } };
 function vbTossRun(s, dt) {
   const A = s.auto, tf = A.hit - JS_REL, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), hx = vbHandX(true);
   const dx = s.from.x + s.v0.x * tf - fx * 0.35 + fz * hx - walk.x, dz = s.from.z + s.v0.z * tf - fz * 0.35 - fx * hx - walk.z, d = Math.hypot(dx, dz), ux = d ? dx / d : 0, uz = d ? dz / d : 0;   // 身體要在的位置＝球減掉手的位置（vbHand）
   if (walk.air || s.t >= A.up) return [ux, uz, Math.min(TOSS_RUN.air, d / Math.max(0.03, A.hit - s.t)), d];
-  const left = Math.max(dt, A.up - s.t); return [ux, uz, Math.min(TOSS_RUN.run, d / (left + TOSS_RUN.keep * (A.hit - A.up)), vbTossRoom(ux, uz) / left), d];
+  const T = A.up - A.go, a = clamp(s.t - A.go, 0, T), b = Math.min(T, a + dt), room = vbTossRoom(ux, uz), g = Math.min(Math.max(0, d - A.fly), room);   // 還要跑 g 公尺：這一格跑的＝固定加速下 a→b 秒佔剩下的幾成
+  return [ux, uz, b > a ? Math.min(TOSS_RUN.run, g * (b + a) / (T * T - a * a), room / dt) : 0, d];
+}
+// 手機按住蓄力拋球時站太靠底線（沒有距離可以衝）：自己往後退幾步，跟真人發球前退後一樣 → [x, z]（1＝平常跑的速度）或 null。推著搖桿就聽玩家的
+//   往背後退，瞄的那條線不變；碰到邊線延長線就只往正後面退
+function vbTossBack() {
+  if (!VM.on || !walk.hold || !coarse() || Math.hypot(walk.joy.x, walk.joy.y) > 0.15) return null;
+  const c = vbTossVal(), z = c > TOSS.tap && vbServeSide(), fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); if (!z || vbTossRoom(fx, fz) >= TOSS_RUN[c >= TOSS.spin ? 'high' : 'low'].room) return null;
+  const [ax, az] = toLocalOf(z.c, walk.x, walk.z), [bx, bz] = toLocalOf(z.c, walk.x - fx, walk.z - fz), lx = bx - ax, lz = Math.abs(az) > 4.2 && (bz - az) * az > 0 ? 0 : bz - az; if (lx * z.sg < 0.3 || ax * z.sg > TOSS_RUN.line + 2.4) return null;
+  const [wx, wz] = toWorldOf(z.c, ax + lx, az + lz); return [(wx - walk.x) * 0.85, (wz - walk.z) * 0.85];
 }
 function vbTossRoom(ux, uz) {   // 往這個方向還能跑幾公尺才會踩線（起跳都在線後）
   const z = VM.on ? vbServeSide() : null; if (!z) return 99;
@@ -14621,7 +14636,7 @@ const SET_CODE = new Set([2, 20, 22, 23]);
 function setLowK() { return walk.air || walk.dive || walk.down > 0 ? 0 : clamp((walk.low || 0) / 0.45, 0, 1); }
 function avSetLow(P, k, push) { k = clamp(k || 0, 0, 1) * (push ? 0.75 : 1); const C = AVP.crouch; return k < 0.02 ? P : { ...avMix(P, { ...P, hip: C.hip, kn: C.kn, hab: C.hab, sp: P.sp + 0.25, gait: C.gait }, k), low: k }; }   /* 腿蹲低、背稍微前傾，手照舊；推出去時腿往上送 */
 const avSetPose = (code, t, low) => { const P = avPoseOf(code, t); return P && low > 0 && SET_CODE.has(code) ? avSetLow(P, low, P === AVP.setPush || P === AVP.setBack) : P; };
-function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17, thumb: 31, clap: 32, wall: 33 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? (walk.air.plain ? 30 : 5) : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air && !vbAirSet()) return walk.air.swung && !walk.charge ? 4 : walk.air.plain ? (walk.charge ? 30 : 29) : 5; /* 空中舉球（跳舉）：照舉球的手送 */ if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
+function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17, thumb: 31, clap: 32, wall: 33 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? (walk.air.plain ? 30 : 5) : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < (walk.jserve.auto ? walk.jserve.auto.toss : JS_REL + 0.4)) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air && !vbAirSet()) return walk.air.swung && !walk.charge ? 4 : walk.air.plain ? (walk.charge ? 30 : 29) : 5; /* 空中舉球（跳舉）：照舉球的手送 */ if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
 // WEB-018 network correction only.
 function netSmoothBall(b, dt, courts) {
   const p = b.m.position, before = p.clone();
@@ -19927,7 +19942,7 @@ async function coStart() {
 addEventListener('pagehide', () => { if (CO.on) try { CO.tx.close(); } catch (e) { /* ignore */ } });
 // ---- 每顆鍵都要有反應（12-29 使用者：「所有手機和電腦的按鍵都要確保按了能及時有反應 沒辦法的至少要有回饋」）
 // 做法：按下去之前記一次「我現在在做什麼」，按完再比一次。有動作、或有先記住等一下做＝不用管；什麼都沒變＝左右抖 3 點、0.18 秒、暗一下（跟大廳同一套樣子）
-//   手機抖那顆鍵；電腦抖準心；重播時抖「跳過」。沒體力時多抖體力條，跟倒地分得出來。不寫字；連按時抖完才會再抖
+//   手機抖那顆鍵；電腦抖準心；重播時抖「跳過」（沒有就抖記分板）。沒體力時多抖體力條，跟倒地分得出來。不寫字；連按時抖完才會再抖
 //   每顆鍵走同一個檢查：以後加新的動作鍵不用另外寫回饋（tests/verify-press.cjs 會看有沒有漏）
 const PRS = { ms: 180, at: new Map(), sprint: 0,
   act: ['v', 'oh', 'sf', 'b', ' ', 'atk', 't', 'item'],   // 電腦要檢查的鍵（還有滑鼠左右鍵）
@@ -19945,11 +19960,13 @@ function pressArm(el) { if (el && el.animate) el.animate([{ scale: 1 }, { scale:
 function pressSta() { pressShake($('sta')); }   // 沒體力（staWarn 叫）：體力條抖一下
 function pressStaRun() { const now = performance.now(); if (now - PRS.sprint > 300) pressSta(); PRS.sprint = now; }   // 一直按著跑：只在剛開始沒體力時抖一次
 function pressNo(el, k) { return el && el.id === 'wk-cross' ? pressShake(el, 5, 1.9) : pressShake(el); }   // 準心只有 22 點大：抖的時候放大才看得到
-const pressSkip = () => [$('rp-skip'), typeof HL !== 'undefined' && HL.skEl].find((e) => e && !e.hidden) || null;
+const pressSee = (...l) => l.find((e) => e && !e.hidden && e.getClientRects().length) || null, pressBoard = () => document.querySelector('#vm-hud .vm-sb');   // 真的看得到的那一個
+const pressSkip = () => pressSee($('rp-skip'), typeof HL !== 'undefined' && HL.skEl, pressBoard());   // 電腦一個人打時畫面上沒有「跳過」：抖記分板
+const pressAim = () => pressSee($('wk-cross'), pressBoard());   // 一鍵玩法、看盃賽時沒有準心：抖記分板
 // 電腦：這裡比其他按鍵程式早收到，先記下來；等大家都處理完（同一格）再比
 function pressPc(k) {
   const A = pressNow(), q = typeof EARLY !== 'undefined' ? EARLY.q : null, st = pressStuck();
-  setTimeout(() => { if (!walk.on || walk.paused || RP.on || VBSettings.isOpen) return; if (!pressDid(A, q, st)) pressNo($('wk-cross'), k); else if (walk.chargeArm && !walk.jumpPrep && pressNow().every((v, i, L) => v === A[i] || i === L.length - 1)) pressArm($('wk-cross')); }, 0);
+  setTimeout(() => { if (!walk.on || walk.paused || RP.on || VBSettings.isOpen) return; if (!pressDid(A, q, st)) pressNo(pressAim(), k); else if (walk.chargeArm && !walk.jumpPrep && pressNow().every((v, i, L) => v === A[i] || i === L.length - 1)) pressArm(pressAim()); }, 0);
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || !walk.on || VBSettings.isOpen || window.__rkOn) return;
@@ -19958,8 +19975,9 @@ addEventListener('keydown', (e) => {
   if (RP.on) { if (RP.hl && k !== 't') pressNo(pressSkip(), k); return; }
   if (!walk.paused) pressPc(k);
 }, true);
-addEventListener('keyup', (e) => { if (walk.on && !walk.paused && !RP.on && typeof EARLY !== 'undefined' && EARLY.wait && !EARLY.q && VBSettings.key(e) === 'v') pressNo($('wk-cross'), 'v'); }, true);   // 倒地時按 V 等站起來接，還沒站起來就放開＝這一下沒做
+addEventListener('keyup', (e) => { if (walk.on && !walk.paused && !RP.on && typeof EARLY !== 'undefined' && EARLY.wait && !EARLY.q && VBSettings.key(e) === 'v') pressNo(pressAim(), 'v'); }, true);   // 倒地時按 V 等站起來接，還沒站起來就放開＝這一下沒做
 addEventListener('pointerdown', (e) => {
+  if (RP.on && RP.hl && walk.on && e.button === 2 && e.pointerType !== 'touch') { pressNo(pressSkip()); return; }   // 重播按右鍵（左鍵是跳過）
   if (e.pointerType === 'touch' || (e.button !== 0 && e.button !== 2) || !walk.on || walk.paused || RP.on || window.__rkOn || !locked() || !vbClickOK()) return;
   pressPc(e.button === 2 ? 'mouse2' : 'mouse1');
 }, true);
@@ -25648,6 +25666,7 @@ function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LO
 // 我現在的全身姿勢：[姿勢, 這一格靠近的比例]
 // 助跑：有舉過來的球、你正往攻擊點跑（4 m 內、有速度）→ 手往後擺的程度（越接近攻擊點擺越後面）
 function vbApproachK() {
+  { const js = walk.jserve, A = js && !js.hit && !walk.air && js.auto; if (A) return js.t < A.go ? 0 : clamp((0.3 - (A.up - js.t)) / 0.16, 0, 1); }   /* 手機跳發：起跳前最後一步，雙手甩到後面 */
   const sp = VB.setSpot; if (walk.air || walk.swing || walk.hold || !sp || sp.jumped || performance.now() > sp.until || !balls.includes(sp.b)) return 0;
   const d = Math.hypot(sp.x - walk.x, sp.z - walk.z), v = walk.vel ? Math.hypot(walk.vel[0], walk.vel[1]) : 0;
   return d < 4 ? clamp((4.2 - d) / 2.4, 0, 1) * clamp((v - 1.0) / 1.2, 0, 1) : 0;
@@ -25681,7 +25700,7 @@ function myAvPose() {
     if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.gndUp, 0.85); return [walk.air ? avMix(base, walk.air.plain ? AVP.jpLead : AVP.airLead, vbLeadK(s2)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
     const e2 = s2.t - s2.doneT; return [e2 < 0.07 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (e2 - 0.07) / 0.2), 0.6];
   }
-  if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return [avTossPose(walk.jserve.t, JS_REL, !walk.jserve.spin), 0.6];   // 新發球：只有拋球這一下是固定動作，拋完自己跑
+  if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < (walk.jserve.auto ? walk.jserve.auto.toss : JS_REL + 0.4)) return [avTossPose(walk.jserve.t, JS_REL, !walk.jserve.spin), 0.6];   // 新發球：只有拋球這一下是固定動作，拋完自己跑
   if (walk.jserve && !walk.jserve.free && !walk.jserve.hit && !walk.air) {   // 跳發：中線高拋 → 看球 → 小碎步 → 左（大）→ 右（大、雙手往後）→ 左併上（照 06-interact 的 JS_MOVE 時間）
     const t = walk.jserve.t, ap = { ...AVP.approach, head: [-0.45, 0], gait: 0 };
     const K = [[0, AVP.hold], [0.16, AVP.jsPrep], [JS_REL, AVP.jsToss], [0.5, AVP.jsWatch], [0.62, AVP.jsShufR], [0.74, AVP.jsShufL], [0.86, AVP.jsShufR], [1.12, AVP.jsStepL], [1.34, AVP.jsStepR], [1.46, ap]];

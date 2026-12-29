@@ -8,11 +8,17 @@ function phoneServe(o) {
   c.CHG.full = 0.42; c.serveLaunch = (b, p, kind, q, aim, chg, how) => { hits.push({ kind, q, y: p.y, chg, early: how.early, d: p.distanceTo(c.vbHand(true)) }); };
   for (const n of ['TOSS', 'TOSS_SPIN']) vm.runInContext(constSource(n), c);
   for (const n of ['vbServeSide', 'vbServeZone', 'tossServe', 'vbTossAuto', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep', 'vbPrimaryDown', 'updateJumpServe', 'jumpServeHit']) vm.runInContext(source(n), c);
-  try { vm.runInContext(constSource('TOSS_RUN'), c); for (const n of ['vbTossRun', 'vbTossRoom']) vm.runInContext(source(n), c); } catch (_) { c.oldServe = true; /* 舊版沒有（拿舊的打包檔來比的時候） */ }
+  try { vm.runInContext(constSource('TOSS_RUN'), c); for (const n of ['vbTossRun', 'vbTossRoom', 'vbTossVal', 'vbTossBack']) vm.runInContext(source(n), c); } catch (_) { c.oldServe = true; /* 舊版沒有（拿舊的打包檔來比的時候） */ }
   c.VM = { on: o.match !== false, c: court, phase: 'serve', host: false }; W.joy = { x: 0, y: 0 };
   const lx0 = LINE + o.back; [W.x, W.z] = c.toWorldOf(court, sg * lx0, o.lz || 0);
   const to = o.face === 'L' ? [-9 * sg, -4.5] : o.face === 'R' ? [-9 * sg, 4.5] : [-9 * sg, o.lz || 0], T = c.toWorldOf(court, ...to); W.yaw = Math.atan2(W.x - T[0], W.z - T[1]) + (typeof o.face === 'number' ? o.face : 0);
   const ball = c.newBallMesh(); ball.position.set(W.x, 1.4, W.z); W.hold = ball; ball.getWorldPosition = (p) => p.set(W.x, 1.4, W.z); c.camera.position.set(W.x, c.EYE, W.z);
+  let backV = 0, aimOff = 0; if (o.back2) {   // 先照遊戲那樣按住蓄力：站太靠底線會自己往後退（05-walk.js 每格問 vbTossBack）
+    if (o.stick) W.joy.x = 1; const a0 = [W.x, W.z]; W.tossChg = { t0: c.performance.now() };
+    for (let q = 0; c.vbTossVal() < o.chg; q++) { const b = c.vbTossBack(); if (b) { const v = Math.hypot(...b) * 2.6; backV = Math.max(backV, v); W.x += b[0] * 2.6 * dt; W.z += b[1] * 2.6 * dt; } c.vbServeZone(); f.setTime(c.performance.now() + dt * 1000); }
+    aimOff = Math.abs((W.x - a0[0]) * Math.cos(W.yaw) - (W.z - a0[1]) * Math.sin(W.yaw));   /* 離原本瞄的那條線多遠（面向那條線照 vbServeAim 就是瞄的方向） */ W.tossChg = null; W.joy.x = 0; ball.position.set(W.x, 1.4, W.z); ball.getWorldPosition = (p) => p.set(W.x, 1.4, W.z); c.camera.position.set(W.x, c.EYE, W.z);
+  }
+  const from = c.toLocalOf(court, W.x, W.z)[0] * sg - LINE, run = [];
   c.tossServe(o.chg); const s = W.jserve, v0 = [s.v0.x, s.v0.y, s.v0.z]; let held = false, done = false, airT = 0, take = null, maxV = 0, land = null, py = null, step = 0;
   for (let i = 0; i < 6 / dt && W.jserve && !s.swung; i++) {
     f.setTime(c.performance.now() + dt * 1000); const x0 = W.x, z0 = W.z;
@@ -22,10 +28,10 @@ function phoneServe(o) {
     W.x += vx * dt; W.z += vz * dt; c.vbServeZone(); c.camera.position.set(W.x, c.EYE + c.vbAirStep(dt), W.z);
     if (o.turn && !s.hit) W.yaw += o.turn * dt;
     if (W.air) { airT += dt; if (!take) take = [c.toLocalOf(court, x0, z0)[0] * sg, Math.hypot(W.air.vx, W.air.vz)]; if (!done && !held && airT >= (o.press ?? 0.05)) { held = true; c.vbPrimaryDown(false); } if (held && !done && airT >= (o.press ?? 0.05) + (o.hold ?? 0.32)) { done = true; if (W.charge) c.vbChargeRelease(); } }
-    else if (!s.hit) maxV = Math.max(maxV, Math.hypot(W.x - x0, W.z - z0) / dt);
+    else if (!s.hit) { const v = Math.hypot(W.x - x0, W.z - z0) / dt; maxV = Math.max(maxV, v); run.push([s.t, v]); }
     c.vbSwingStep(dt);
     if (s.hit && land == null) land = c.toLocalOf(court, W.x, W.z)[0] * sg;
   }
-  return { ok: hits.length > 0 && hits[0].kind !== 'std', hit: hits[0] || null, take, maxV, at: land, says, dist: s && Math.hypot(s.v0.x, s.v0.z), v0, auto: s.auto };
+  return { ok: hits.length > 0 && hits[0].kind !== 'std', hit: hits[0] || null, take, maxV, at: land, says, dist: s && Math.hypot(s.v0.x, s.v0.z), v0, auto: s.auto, run, from, backV, aimOff };
 }
 module.exports = { phoneServe };
