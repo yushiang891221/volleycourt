@@ -361,9 +361,9 @@ function rpTrail(A, id, m, cutTo) {
     from = hit ? hit.t : -1; spike = !!hit && hit.kind === 'spike'; key = from;
   }
   from = Math.max(from, to - 2);
-  if (ld) {   /* 落地後光圈跟著球彈：壓扁那一下先收（圓圈會蓋在扁掉的球上），彈起來再亮回來；球停了就淡掉 */
-    const a = clamp((ld - 0.25) / 0.2, 0, 1), i = rpTrackIdx(T, RP.t - 0.15), j = rpTrackIdx(T, RP.t), mv = i >= 0 && j > i ? Math.hypot(T[j].x - T[i].x, T[j].y - T[i].y, T[j].z - T[i].z) / 0.15 : 0;
-    hf = Math.max(typeof rpsFade === 'function' ? rpsFade(m, from) : 1, a) * clamp((mv - 0.1) / 0.3, 0, 1);
+  if (ld) {   /* 落地後光圈跟著球彈；球停了就淡掉 */
+    const i = rpTrackIdx(T, RP.t - 0.15), j = rpTrackIdx(T, RP.t), mv = i >= 0 && j > i ? Math.hypot(T[j].x - T[i].x, T[j].y - T[i].y, T[j].z - T[i].z) / 0.15 : 0;
+    hf = clamp((mv - 0.1) / 0.3, 0, 1);
   }
   let tr = RP.trails.get(id);
   if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
@@ -419,7 +419,6 @@ function updateReplay(dt) {
   const A = RP.A; RP.dt = dt; RP.povAv = null;
   if (RP.hl) hlPace();
   if (!RP.on) return;
-  if (RP.hl && typeof rpsPace === 'function') rpsPace(dt);   // 12-29 重扣落地那一下放慢（09-y-replay-squash.js）
   rpHideLive();
   if (RP.playing) { RP.t += dt * RP.speed; if (RP.t >= A.dur) { RP.t = A.dur; rpSetPlay(false); if (RP.hl) { hlLeave(); return; } if (RP.recorder && RP.recorder.state === 'recording') RP.recorder.stop(); } }
   $('rp-time').value = RP.t; $('rp-clock').textContent = `${RP.t.toFixed(1)} / ${A.dur.toFixed(1)} 秒`;
@@ -450,8 +449,7 @@ function updateReplay(dt) {
     let m = RP.ballsM.get(id); if (!m) { m = sk ? rkBallMesh(sk) : newBallMesh(); RP.g.add(m); RP.ballsM.set(id, m); }
     m.visible = true; m.position.set(x + (q[1] - x) * k, y + (q[2] - y) * k, z + (q[3] - z) * k); live.add(id);
     { const TT = A.tracks.get(id), j = TT ? rpTrackIdx(TT, RP.t) : -1;   /* 球也照同一條曲線走（以前兩點之間直線移動，球路有稜角） */
-      if (j >= 0 && j < TT.length - 1 && !TT[j].held && !TT[j + 1].held && !TT[j + 1].cut) rpCurve(TT, j, clamp((RP.t - TT[j].t) / (TT[j + 1].t - TT[j].t), 0, 1), m.position); else if (j >= 0 && j === TT.length - 1 && !TT[j].held) m.position.set(TT[j].x, TT[j].y, TT[j].z);
-      if (!sk && typeof rpsBall === 'function') rpsBall(A, id, m, TT); }   /* 12-29 落地壓扁 */
+      if (j >= 0 && j < TT.length - 1 && !TT[j].held && !TT[j + 1].held && !TT[j + 1].cut) rpCurve(TT, j, clamp((RP.t - TT[j].t) / (TT[j + 1].t - TT[j].t), 0, 1), m.position); else if (j >= 0 && j === TT.length - 1 && !TT[j].held) m.position.set(TT[j].x, TT[j].y, TT[j].z); }
     if (sk === 'bd') { if (Math.hypot(q[1] - x, q[2] - y, q[3] - z) > 1e-3) m.lookAt(m.position.x + (q[1] - x), m.position.y + (q[2] - y), m.position.z + (q[3] - z)); }
     else if (spin > 0 && m.position.y > BALL_R + 0.03) {   // 照錄下來的轉速轉（上旋：轉軸水平、跟飛行方向垂直）；沒記轉速的（飄球、好的舉球）不轉
       const vx = q[1] - x, vz = q[3] - z, h = Math.hypot(vx, vz);
@@ -461,7 +459,7 @@ function updateReplay(dt) {
   for (const [id, m] of RP.ballsM) if (!live.has(id)) { m.visible = false; const tr = RP.trails.get(id); if (tr) tr.glow.visible = tr.core.visible = tr.halo.visible = false; }
   for (const mk of RP.marks) { const age = RP.t - mk.t; mk.o.visible = age >= 0 && age < mk.life; if (mk.o.visible && mk.o.material) mk.o.material.opacity = Math.min(1, 1.4 - age / mk.life); }
   // 鏡頭
-  if (RP.view === 'hl') { try { hlCamera(); if (typeof rpsCam === 'function') rpsCam(); } catch (e) { console.error('[得分精華] 鏡頭出錯', e); hlAbort(); return; } }
+  if (RP.view === 'hl') { try { hlCamera(); } catch (e) { console.error('[得分精華] 鏡頭出錯', e); hlAbort(); return; } }
   else if (RP.view === 'cam' && REC.cam) { camera.position.copy(REC.cam.p); camera.quaternion.copy(REC.cam.q); camera.fov = REC.cam.fov; }
   else if (RP.view === 'top') { const c = RP.topC || state.items.find((i) => CAT[i.type].court === 'vb') || { x: 0, z: 0 }; camera.position.set(c.x + 0.01, 24, c.z + 9); camera.lookAt(c.x, 0, c.z); camera.fov = 55; }
   else {
@@ -1051,7 +1049,7 @@ function hlLandCam(s) {
   const bo = s.landBo; if (!bo || RP.t < Math.max(bo.t - 0.55, s.hit != null ? s.hit + 0.15 : 0)) return false;   /* 12-23 重扣 0.4 秒就落地：以前擊球前就切走，看不到打的那一下 */
   const L = new THREE.Vector3(bo.x, 0.15, bo.z);
   if (!s.landCam) {
-    if (camera.position.distanceTo(L) < 7 && !(typeof rpsCut === 'function' && rpsCut(s, L)) /* 12-29 重扣落地壓扁要看得到：第一人稱、被人擋住也切 */) { s.landCam = false; return false; }   // 本來就拍得清楚：不切
+    if (camera.position.distanceTo(L) < 7) { s.landCam = false; return false; }   // 本來就拍得清楚：不切
     const C = s.court || VM.c || state.items.find((i) => CAT[i.type].court === 'vb') || { x: 0, z: 0, rot: 0 };
     const [lx, lz] = toLocalOf(C, bo.x, bo.z), sx = Math.sign(lx) || 1, sz = Math.sign(lz) || 1;
     const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
@@ -1061,7 +1059,7 @@ function hlLandCam(s) {
     let best = null, bd = -1;
     for (const side of [sz, -sz]) {   // 兩邊邊線各一台（落地點往網子 1.6 m、往邊線外 4.6 m）：挑離球彈跳路線遠的（以前球彈起來直接撞進鏡頭）
       const [x0, z0] = toWorldOf(C, lx - sx * 1.6, lz + side * 4.6), v = new THREE.Vector3(THREE.MathUtils.clamp(x0, Math.min(...xs) + 0.8, Math.max(...xs) - 0.8), 1.5, THREE.MathUtils.clamp(z0, Math.min(...zs) + 0.8, Math.max(...zs) - 0.8));
-      const d = away(v.x, v.z) - (side === sz ? 0 : 0.8) - (typeof rpsHit === 'function' && rpsHit() && rpsBlocked(v, L) ? 5 : 0);   // 差不多時用比較近的那邊；有人擋住就換邊
+      const d = away(v.x, v.z) - (side === sz ? 0 : 0.8);   // 差不多時用比較近的那邊
       if (d > bd) { bd = d; best = v; }
     }
     s.landCam = best;
