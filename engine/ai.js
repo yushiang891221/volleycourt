@@ -493,18 +493,19 @@ export function createAi(G) {
     a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { vmAiInRoom(a, 12, 7); a.x = sd * Math.max(a.x * sd, 0.35); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
       // 2026-12-06 使用者：人撞人要被撞開 → 兩個人互相靠近的速度夠快（1.6 m/s 以上）就往反方向彈開、站不穩 0.3 秒；跳起來的人不算
-      const bodies = []; for (const o of G.VM.ai.values()) if (o !== a) bodies.push([o.x, o.z, o.vx, o.vz, o.id, o.y > 0]);
-      for (const id of [...G.VM.team[0], ...G.VM.team[1]]) if (!G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) { const v = vmBodyVel(id, q); bodies.push([q.x, q.z, v.vx, v.vz, id, false]); } }
-      for (const [ox, oz, ovx, ovz, oid, oAir] of bodies) {
-        const ex = a.x - ox, ez = a.z - oz, e = Math.hypot(ex, ez); if (!(e > 0.001 && e < 0.9)) continue;
+      // 12-29 台北省計算：直接一個一個看，不再每人每格先列一張清單（順序、算式一樣）
+      const bump = (ox, oz, ovx, ovz, oid, oAir) => {
+        const ex = a.x - ox, ez = a.z - oz; if (ex > 0.9 || ex < -0.9 || ez > 0.9 || ez < -0.9) return; const e = Math.hypot(ex, ez); if (!(e > 0.001 && e < 0.9)) return;
         const nx = ex / e, nz = ez / e; if (e < 0.62) { a.x += nx * (0.62 - e) * 0.6; a.z += nz * (0.62 - e) * 0.6; }
         const vc = -((a.vx - (ovx || 0)) * nx + (a.vz - (ovz || 0)) * nz), bk = G.VM._bump || (G.VM._bump = new Map()), key = a.id + '>' + oid;
         // 撞到＝已經貼在一起（0.68 內），或照兩人靠近的速度、兩格內就會撞上（對方那邊可能先算到、先彈開了，這邊也要算得到）
-        if (e > 0.68 && e - vc * dt * 2 > 0.62) continue;
-        if (a.y > 0 || oAir || vc < 1.6 || G.VM.t - (bk.get(key) ?? -9) < 0.6) continue;
+        if (e > 0.68 && e - vc * dt * 2 > 0.62) return;
+        if (a.y > 0 || oAir || vc < 1.6 || G.VM.t - (bk.get(key) ?? -9) < 0.6) return;
         bk.set(key, G.VM.t); const k = Math.min(3, 0.55 * vc + 0.4), vn = a.vx * nx + a.vz * nz; if (vn < 0) { a.vx -= nx * vn; a.vz -= nz * vn; } a.vx += nx * k; a.vz += nz * k; a.kt = 0.3;   // 往對方衝的那部分速度先歸零，再往反方向彈
         if (G.VM.ai.has(oid) && String(a.id) < String(oid)) { const [wx, wz] = G.vmW((a.x + ox) / 2, (a.z + oz) / 2); G.sfx('body', Math.min(1.3, vc / 4), new G.THREE.Vector3(wx, 1, wz)); }   // 兩個 AI 撞在一起：只出一次聲；真人被撞的聲音由真人那邊出
-      }
+      };
+      for (const o of G.VM.ai.values()) if (o !== a) bump(o.x, o.z, o.vx, o.vz, o.id, o.y > 0);
+      for (const T of G.VM.team) for (const id of T) if (!G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) { const v = vmBodyVel(id, q); bump(q.x, q.z, v.vx, v.vz, id, false); } }
     }
     // 12-25 使用者「人穿過網子」：上面被人推開是在擋網子之後才算，會被推到網子上甚至過網 → 最後再擋一次（救標誌桿外側的球從柱子外面繞，不擋）
     if (a.ext) { const q = netGate(gx, gz, a.x, a.z, [[0, -5.5, 0, 5.5]], gx * sd > 0 ? 0.35 : 0.5); if (q) [a.x, a.z] = q; }   /* 自己這邊 0.35、在對面 0.5：再近的話下一步 vmExtClamp 會把他一次搬到柱子外面 */ else a.x = sd * Math.max(a.x * sd, 0.35);

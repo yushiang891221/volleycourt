@@ -97,7 +97,7 @@ const LIST = [
   'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-spike-teach', 'verify-set-teach', 'verify-set-hold', 'verify-press', 'verify-block-teach', 'verify-recv-teach', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
-  'verify-manual-controls', 'verify-srv-host', 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-gpu-queue', 'verify-perf-beat', 'verify-ao-half', 'verify-phone-heads', 'verify-body-build', 'verify-shoe-paint' /* 12-29 建人物底稿不停住畫面 */, 'verify-amb-pace', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
+  'verify-manual-controls', 'verify-srv-host', 'verify-srv-fast' /* 12-29 台北省計算：結果要跟原版一模一樣 */, 'verify-ws-sync-zlib' /* 12-29 訊息壓縮當場做 */, 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-gpu-queue', 'verify-perf-beat', 'verify-ao-half', 'verify-phone-heads', 'verify-body-build', 'verify-shoe-paint' /* 12-29 建人物底稿不停住畫面 */, 'verify-amb-pace', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',

@@ -41,6 +41,20 @@ export function createGameCore(S = {}) {
   const myTitle = S.myTitle || (() => null);
   const drawSpray = S.drawSpray || (() => null);
   const SPRAYS = S.SPRAYS || (() => null);
+  // 省計算用（tools/headless-fast.cjs）
+  const FAST_ROT = { r: NaN, c: 1, s: 0 };
+  function fastRot(deg) { const r = (deg * Math.PI) / 180; FAST_ROT.r = deg; FAST_ROT.c = Math.cos(r); FAST_ROT.s = Math.sin(r); return FAST_ROT; }
+  const FAST_ROOM = { items: null, n: -1, on: null, sand: null, b: null, list: null, B: null }, FAST_NETS = { items: null, n: -1, v: null }, FAST_SEGS = { items: null, n: -1, stow: -1, v: null }, FAST_ST = { skip: false };
+  function fastRoom() {
+    const F = FAST_ROOM, items = state.items;
+    if (F.items === items && F.n === items.length && F.on === BALL_OPEN.on && F.sand === BALL_OPEN.sand && F.b === state.building) return F;
+    F.items = items; F.n = items.length; F.on = BALL_OPEN.on; F.sand = BALL_OPEN.sand; F.b = state.building; F.list = []; F.B = hallBounds();
+    for (const it of items) {
+      const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || mapHidden(it.type) || (it.h || def.h || 0) < 0.35) continue;
+      const { w, d } = sizeOf(it), r = (it.rot * Math.PI) / 180; F.list.push({ it, x: it.x, z: it.z, c: Math.cos(r), s: Math.sin(r), hx: w / 2 + 0.26, hz: d / 2 + 0.26 });
+    }
+    return F;
+  }
   const GAME_RNG = { s: 0 };
   function gameRandom() { if (!GAME_RNG.s) return Math.random(); GAME_RNG.s = (GAME_RNG.s * 16807) % 2147483647; return GAME_RNG.s / 2147483647; }
   const fxRandom = (() => { let s = 1234567; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
@@ -284,7 +298,7 @@ export function createGameCore(S = {}) {
   const walk = { on: false, x: 0, z: 0, yaw: 0, pitch: -0.04, keys: new Set(), target: null, joy: { x: 0, y: 0 }, zoneKey: '', lastZ: 0, saved: null, look: null, off: new Set(), sit: null, hold: null, focus: null, lastF: 0, score: [0, 0], sets: [0, 0], drinks: 0, dark: false, open: new Set(), bags: new Map(), spike: null, paused: false, clickT: 0 };
   const EYE = 1.62;
   const STOW = new Set();
-  function solidSegs(ballOnly) {
+  function solidSegsFull(ballOnly) {
     const out = [];
     for (const it of state.items) {
       const def = CAT[it.type]; if (!def || STOW.has(it.id)) continue;
@@ -299,8 +313,9 @@ export function createGameCore(S = {}) {
     }
     return out;
   }
-  function toWorldOf(it, lx, lz) { const r = (it.rot * Math.PI) / 180; return [it.x + lx * Math.cos(r) + lz * Math.sin(r), it.z - lx * Math.sin(r) + lz * Math.cos(r)]; }
-  function toLocalOf(it, x, z) { const r = (it.rot * Math.PI) / 180, dx = x - it.x, dz = z - it.z; return [dx * Math.cos(r) - dz * Math.sin(r), dx * Math.sin(r) + dz * Math.cos(r)]; }
+    function solidSegs(ballOnly) { if (!ballOnly) return solidSegsFull(ballOnly); const F = FAST_SEGS, items = state.items; if (F.items !== items || F.n !== items.length || F.stow !== STOW.size) { F.v = solidSegsFull(true); F.items = items; F.n = items.length; F.stow = STOW.size; } return F.v; }
+  function toWorldOf(it, lx, lz) { const R = it.rot === FAST_ROT.r ? FAST_ROT : fastRot(it.rot); return [it.x + lx * R.c + lz * R.s, it.z - lx * R.s + lz * R.c]; }
+  function toLocalOf(it, x, z) { const R = it.rot === FAST_ROT.r ? FAST_ROT : fastRot(it.rot), dx = x - it.x, dz = z - it.z; return [dx * R.c - dz * R.s, dx * R.s + dz * R.c]; }
   function updateTweens(...a) { return S.updateTweens ? S.updateTweens(...a) : undefined; }
   function updateDoors(...a) { return S.updateDoors ? S.updateDoors(...a) : undefined; }
   function blockers() {
@@ -371,49 +386,7 @@ export function createGameCore(S = {}) {
   const FP_UA = 0.34, FP_FA = 0.32;
   const FP_SH = [0.19, -0.27, 0.06];
   const unitCyl = (rTop, rBot, seg = 16) => { const g = new THREE.CylinderGeometry(rTop, rBot, 1, seg, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5); return g; };
-  function mkArm(side) {
-    // side：-1 左手、1 右手
-    // 前臂：手肘（z=0）→ 手腕（z=1），整段長度用 scale.z 拉
-    const fore = new THREE.Group(); hands.add(fore);
-    const fm = new THREE.Mesh(unitCyl(0.042, 0.034), skinM); fore.add(fm);
-    const foreSl = new THREE.Mesh(unitCyl(0.05, 0.043), sleeveM); foreSl.scale.set(1, 1, 0.93); fore.add(foreSl);   // 長袖：蓋住前臂
-    const cuff = new THREE.Mesh(unitCyl(0.045, 0.045), trimM); cuff.position.z = 0.89; cuff.scale.set(1, 1, 0.07); fore.add(cuff);   // 長袖袖口
-    const band = new THREE.Mesh(unitCyl(0.04, 0.038), wristM); band.position.z = 0.8; band.scale.set(1, 1, 0.16); fore.add(band);   // 護腕
-    // 上臂：手肘（z=0）→ 肩膀（z=1）
-    const upper = new THREE.Group(); hands.add(upper);
-    const um = new THREE.Mesh(unitCyl(0.052, 0.044), skinM); upper.add(um);
-    const upSl = new THREE.Mesh(unitCyl(0.064, 0.058), sleeveM); upper.add(upSl);   // 袖子：從肩膀往手肘蓋（長度看袖型）
-    const upCuff = new THREE.Mesh(unitCyl(0.06, 0.06), trimM); upper.add(upCuff);   // 短袖袖口
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), skinM); hands.add(elbow);   // 手肘關節：前臂、上臂接起來不會有缺口
-    [fore, upper, elbow].forEach((o) => o.traverse((q) => { q.userData.noPick = true; q.castShadow = false; }));
-    const parts = { fm, foreSl, cuff, band, um, upSl, upCuff, elbow };
-    // 手：+z 是手指的方向，+y 是掌心
-    const hand = new THREE.Group(); hands.add(hand);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.088), skinM); palm.position.z = 0.044; hand.add(palm);
-    // 手指分兩節（指根關節＋中間關節）：彎曲分在兩個關節上，看起來像真的手指；c 彎曲、sp 張開（2026-11-24 舉球手要張開成碗狀）
-    const fingers = [];
-    [[-0.03, 0.068, 0.0085], [-0.01, 0.082, 0.0092], [0.01, 0.078, 0.009], [0.03, 0.062, 0.008]].forEach(([x, L, r]) => {
-      const g = new THREE.Group(); g.position.set(x * -side, 0, 0.086); hand.add(g);
-      const L1 = L * 0.52, L2 = L - L1;
-      const m1 = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, L1, 8), skinM); m1.rotation.x = Math.PI / 2; m1.position.z = L1 / 2; g.add(m1);
-      const kn = new THREE.Mesh(new THREE.SphereGeometry(r * 1.02, 8, 6), skinM); kn.position.z = L1; g.add(kn);
-      const j = new THREE.Group(); j.position.z = L1; g.add(j);
-      const m2 = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, L2, 8), skinM); m2.rotation.x = Math.PI / 2; m2.position.z = L2 / 2; j.add(m2);
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(r * 0.92, 8, 6), skinM); tip.position.z = L2; j.add(tip);
-      g.userData.spread = (x / 0.03) * 0.16 * -side; g.userData.j = j; fingers.push(g);
-    });
-    // 拇指在手的內側（掌心朝上、手指朝前時：右手拇指在右、左手在左 → 本地 -x／+x），也分兩節
-    const th = new THREE.Group(); th.position.set(-side * 0.04, 0.004, 0.026); th.rotation.y = -side * 0.85; hand.add(th);
-    const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.0098, 0.0115, 0.034, 8), skinM); tm.rotation.x = Math.PI / 2; tm.position.z = 0.017; th.add(tm);
-    const thj = new THREE.Group(); thj.position.z = 0.034; th.add(thj);
-    const tk = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 8, 6), skinM); thj.add(tk);
-    const tm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0088, 0.0098, 0.028, 8), skinM); tm2.rotation.x = Math.PI / 2; tm2.position.z = 0.014; thj.add(tm2);
-    const tt = new THREE.Mesh(new THREE.SphereGeometry(0.0088, 8, 6), skinM); tt.position.z = 0.028; thj.add(tt);
-    th.userData.j = thj;
-    hand.traverse((q) => { q.userData.noPick = true; });
-    const meshes = []; for (const o of [fore, upper, elbow, hand]) o.traverse((q) => { if (q.isMesh) meshes.push(q); });
-    return { side, fore, upper, hand, fingers, th, parts, meshes, cur: null };
-  }
+  function mkArm(side) { const G = () => new THREE.Group(), th = G(); th.userData.j = G(); return { side, fore: G(), upper: G(), hand: G(), fingers: [], th, parts: {}, meshes: [], cur: null }; }
   const armL = mkArm(-1), armR = mkArm(1);
   const FP_HD = new Set(['cock', 'swing', 'toss', 'toss2', 'jumpUp', 'jumpBack']), FP_FR = new THREE.Vector3();
   function fpFlip() { return FP_HD.has(pose) && myLeft(); }
@@ -621,7 +594,8 @@ export function createGameCore(S = {}) {
     return out.set(p0.x * a + p1.x * b + v0.x * c, p0.y * a + p1.y * b + v0.y * c, p0.z * a + p1.z * b + v0.z * c);
   }
   function ballShadowSync(...a) { return S.ballShadowSync ? S.ballShadowSync(...a) : undefined; }
-  function vbNetCourts() { return state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use); }
+  function vbNetCourtsFull() { return state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use); }
+    function vbNetCourts() { const F = FAST_NETS, items = state.items; if (F.items !== items || F.n !== items.length) { F.v = vbNetCourtsFull(); F.items = items; F.n = items.length; } return F.v; }
   function vbAntenna(b, c, from, lx, yc, lz) {
     const r = (c.rot * Math.PI) / 180, nx = Math.cos(r), nz = -Math.sin(r), vn = b.v.x * nx + b.v.z * nz, p = b.m.position;
     b.v.x -= 1.5 * vn * nx; b.v.z -= 1.5 * vn * nz; b.v.multiplyScalar(0.55); const back = Math.sign(from) * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back;
@@ -1937,7 +1911,7 @@ export function createGameCore(S = {}) {
     const L = p2.last; if (p2.posAt !== now && L && Number.isFinite(L.x) && Number.isFinite(L.z)) { p2.x = L.x; p2.z = L.z; p2.y = Number.isFinite(L.y) ? L.y : 0; }
     NET.softErr('peer', e);
   }
-  function netTick(dt, now) {
+  function netTickFull(dt, now) {
     if (!NET.on) return;
     /* 比賽每 5 秒量一次延遲；剛開賽的加入者先密集量 4 次（每 0.5 秒）校正跟房主的時鐘。房主是伺服器（srv）時它不算玩家，也要量（B5） */
     const srvHost = VM.on && !VM.host && VM.hostId === 'srv', calibrating = VM.on && !VM.host && VM.wire && (VM.wire.offsetN || 0) < 4;
@@ -1972,6 +1946,22 @@ export function createGameCore(S = {}) {
       try { netPeerTick(p2, dt, now, k); } catch (e) { netPeerFail(p2, now, e); }
     }
   }
+    function netTick(dt, now) {
+      if (!NET.on) return;
+      const L = NET.lastSent, host = VM.on && VM.host && VM.wire;
+      if (!host || !L || NET.forceSt || walk.hold || walk.serve || walk.jserve || walk.tossChg || walk.setAim || walk.setQ || document.hidden || !netFast() || L.p !== myPoseCode() || L.ts || L.qb || L.qw !== undefined || now - NET.lastSt > (VM.phase === 'rally' ? 66 : 100) || (NET.peers.size && now - NET.pingT > 5000)) {
+        FAST_ST.skip = !!host && !(now - (NET.aiFullAt || 0) > 2000);   // 這次狀態不帶電腦位置（組了也會被清掉）
+        try { netTickFull(dt, now); } finally { FAST_ST.skip = false; }
+        return;
+      }
+      const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
+      NET.vmPend = null; if (now - (NET.aiFullAt || 0) > 2000) NET.aiFullAt = now;
+      const k = 1 - Math.exp(-dt * 14);
+      for (const p2 of NET.peers.values()) {
+        if (!NET.softErr) { netPeerTick(p2, dt, now, k); continue; }
+        try { netPeerTick(p2, dt, now, k); } catch (e) { netPeerFail(p2, now, e); }
+      }
+    }
   const AIL = { on: !/[?&]noailook\b/.test(location.search), side: 0.87 };
   const AIS = { hold: 70, cu: 260, lead: 1.3, full: 0.55, up: 800, dip: 0.03 };
   function ailSetHold(b, kind, x, z) {
@@ -2208,21 +2198,14 @@ export function createGameCore(S = {}) {
   function staFree() { return (vmIsPractice() || !!VS_AI) && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
   const staKind = (v) => v < 0.3 ? 'low' : v <= 0.5 ? 'mid' : '';
   function staTick(dt) {
-    const on = staGame() && !RP.on && !staFree(), el = $('sta');
-    if (!on) { STA.v = 1; STA.lock = false; if (el && !el.hidden) el.hidden = true; return; }
-    if (performance.now() - STA.useT > 800) {
-      const live = window.__rkOn ? RK.phase === 'rally' : VM.on ? VM.phase === 'rally' : true, still = Math.hypot(...(walk.vel || [0, 0])) < 0.5;
-      const c = staCfg(), recovery = live ? (still ? c.regStill : c.regMove) : c.regDead;
-      STA.v = Math.min(1, STA.v + recovery / 100 * dt * (vmIsPractice() ? 5 : 1));
+      if (!(staGame() && !RP.on && !staFree())) { STA.v = 1; STA.lock = false; return; }
+      if (performance.now() - STA.useT > 800) {
+        const live = window.__rkOn ? RK.phase === 'rally' : VM.on ? VM.phase === 'rally' : true, still = Math.hypot(...(walk.vel || [0, 0])) < 0.5;
+        const c = staCfg(), recovery = live ? (still ? c.regStill : c.regMove) : c.regDead;
+        STA.v = Math.min(1, STA.v + recovery / 100 * dt * (vmIsPractice() ? 5 : 1));
+      }
+      if (STA.lock && STA.v >= 0.25) STA.lock = false;
     }
-    if (STA.lock && STA.v >= 0.25) STA.lock = false;
-    if (!el) return;
-    const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
-    el.hidden = false; if (STA.last - STA.v > 0.015) el.dataset.n = STA.n = STA.n === 1 ? 2 : 1;   // 跳、扣、撲一次扣一段：條彈一下（衝刺是慢慢扣，不彈）
-    STA.last = STA.v; STA.g = STA.g < STA.v ? STA.v : STA.g + (STA.v - STA.g) * Math.min(1, dt * (performance.now() - STA.useT < 250 ? 1.2 : 6)); if (STA.g - STA.v < 0.004) STA.g = STA.v;
-    const v = STA.v.toFixed(3), g = STA.g.toFixed(3), k = STA.lock ? 'lock' : staKind(STA.v);
-    if (el._v !== v) el.style.setProperty('--v', el._v = v); if (el._g !== g) el.style.setProperty('--g', el._g = g); if (el.dataset.k !== k) el.dataset.k = k;
-  }
   const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
   function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
   function vbPredict(p, v, y, ball = null) {
@@ -2722,18 +2705,20 @@ export function createGameCore(S = {}) {
   const vmW = (lx, lz) => toWorldOf(VM.c, lx, lz);
   const vmSide = (team) => (team === 0 ? VM.sg : -VM.sg);
   function vmTeamOf(id) { return VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; }
-  function vmBallL(b) { const [lx, lz] = vmL(b.m.position.x, b.m.position.z), r = (VM.c.rot * Math.PI) / 180; return { x: lx, y: b.m.position.y, z: lz, vx: b.v.x * Math.cos(r) - b.v.z * Math.sin(r), vy: b.v.y, vz: b.v.x * Math.sin(r) + b.v.z * Math.cos(r), g: 9.8 - (b.acc ? b.acc.y : 0) }; }
+  function vmBallL(b) { const p = b.m.position, v = b.v, [lx, lz] = vmL(p.x, p.z), R = VM.c.rot === FAST_ROT.r ? FAST_ROT : fastRot(VM.c.rot); return { x: lx, y: p.y, z: lz, vx: v.x * R.c - v.z * R.s, vy: v.y, vz: v.x * R.s + v.z * R.c, g: 9.8 - (b.acc ? b.acc.y : 0) }; }
   function vmPredL(B, y) { const a = -(B.g || 9.8) / 2, d = B.vy * B.vy - 4 * a * (B.y - y); if (d < 0) return null; const t = (-B.vy - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: B.x + B.vx * t, z: B.z + B.vz * t } : null; }
   function vmRoomClamp(lx, lz) {
-    let [x, z] = vmW(lx, lz);
-    for (const it of state.items) {
-      const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || mapHidden(it.type) || (it.h || def.h || 0) < 0.35) continue;
-      const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
-      if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
+      const C = VM.c, F = fastRoom(), L = F.list, R = C.rot === FAST_ROT.r ? FAST_ROT : fastRot(C.rot), cc = R.c, cs = R.s;
+      let x = C.x + lx * cc + lz * cs, z = C.z - lx * cs + lz * cc;
+      for (let i = 0; i < L.length; i++) {
+        const o = L[i], dx = x - o.x, dz = z - o.z, u = dx * o.c - dz * o.s, v = dx * o.s + dz * o.c;
+        if (Math.abs(u) < o.hx && Math.abs(v) < o.hz) [x, z] = o.hx - Math.abs(u) < o.hz - Math.abs(v) ? toWorldOf(o.it, Math.sign(u || 1) * o.hx, v) : toWorldOf(o.it, u, Math.sign(v || 1) * o.hz);
+      }
+      if (BALL_OPEN.on) {
+        if (BALL_OPEN.wet) { x = clamp(x, -17, 17); z = clamp(z, -12, 12); } else if (BALL_OPEN.sand) { x = clamp(x, -19, 19); z = clamp(z, -15.5, 13.8); } else [x, z] = arenaClamp(x, z, 0.5);
+      } else { const B = F.B; x = clamp(x, B.x0 + 0.4, B.x1 - 0.4); z = clamp(z, B.z0 + 0.4, B.z1 - 0.4); }
+      const dx = x - C.x, dz = z - C.z; return [dx * cc - dz * cs, dx * cs + dz * cc];
     }
-    if (BALL_OPEN.on) return BALL_OPEN.wet ? vmL(clamp(x, -17, 17), clamp(z, -12, 12)) /* 水田：田埂和稻子不上去 */ : BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
-    const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
-  }
   function vmClaim(id) {
     if (!id || VM.ai.has(id)) return false;
     if (id === vmMe()) return !!(walk.recv && walk.recv.hold) && !walk.air;
@@ -3052,7 +3037,7 @@ export function createGameCore(S = {}) {
   }
   function vmFxDrop(g) { if (typeof fxDrop === 'function') fxDrop(g); else if (g.parent) g.parent.remove(g); }
   function vmMark(...a) { return S.vmMark ? S.vmMark(...a) : undefined; }
-  function vmAiStep(...a) { return aiEngine().vmAiStep(...a); }
+  function vmAiStep(a, dt) { return aiEngine().vmAiStep(a, dt); }
   function vbBlockOutcome(off, low, pow, skill) {
     const centered = off < 0.4, edge = off > 0.42;
     if (low < 0.18 && gameRandom() < 0.45 + 0.35 * pow) return 'top';
@@ -3322,7 +3307,7 @@ export function createGameCore(S = {}) {
   function vmStatePayload() {
     const matchBall = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find(b => b.room);
     const watch = { t: VM.t, ball: matchBall ? matchBall.m.position.toArray() : null, rally: VM.srvSeq };
-    const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t]; });
+    const ai = FAST_ST.skip ? [] : [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t]; });
     return { watch, lz: [VM.langziMatch, VM.srvSeq], sc: VM.sc, ph: VM.phase, srv: vmServer(), ai, sg: VM.sg, six: VM.six ? { rot: VM.rot, sets: VM.sets, setNo: VM.setNo, rn: VM.rotN, tactics: VM.tactics } : undefined, s2: !VM.six && VM.bestOf > 1 ? [VM.sets[0], VM.sets[1], VM.setNo, VM.bestOf] : undefined,   /* 2 對 2 多局：局數、第幾局、幾戰幾勝 */ tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : undefined, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined, setter: VM.poss?.map(p=>p?.setter||null), gr: VM.grade ? [VM.grade.s, VM.grade.team, VM.grade.g, VM.grade.why] : undefined };
   }
   function vmWatchSnapshot(frame) {
@@ -4807,7 +4792,7 @@ export function createGameCore(S = {}) {
     get walk() { return walk; },
   };
   let AI_ENGINE = null;
-  function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi(AI_GAME)); }
+  function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi({ gameRandom, BALL_R, JUMP_G, NET, NETS, ROLE_SUPER, THREE, V6_BASE, V6_NAME, VM, VM_LEVELS, balls, ballsGroup, clamp, netBallHit, newBallMesh, rkGauss, serveVel, sfx, staCfg, staCost, get state() { return state; }, toast, vbClearAir, vbHardDefl, vbImpact, vbLaunch, vbMarkSet, vbShotVel, vm6Front, vm6Idx, vm6P, vmBallL, vmClaim, vmL, vmLv, vmMe, vmOnTouch, vmOppPos, vmPos, vmPositionSetters, vmPredL, vmPro, vmProLv, vmRoomClamp, vmServer, vmSide, vmSmallCount, vmSmallLabel, vmTeamOf, vmW, walk })); }
   let frameNo = 0, lastT = performance.now(), frameT = 0;
   function vmSmallCount() { const n = VM.six && VM.team?.[0]?.length; return n === 1 || n === 3 || n === 4 || n === 5 ? n : 0; }
   function vmPositionSetters(team) {

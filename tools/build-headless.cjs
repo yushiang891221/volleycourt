@@ -8,6 +8,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const req = require('node:module').createRequire(path.join(root, 'server/package.json'));
 const acorn = req('acorn'), walk = req('acorn-walk');
+const FASTER = require('./headless-fast.cjs');   // 12-29 台北版的省計算（結果一樣，只換 game-core.mjs，網頁不變）
 const dir = path.join(root, 'src/gym/game');
 const files = fs.readdirSync(dir).filter(f => /^\d+-.*\.js$/.test(f)).sort();
 const all = files.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
@@ -59,11 +60,19 @@ while (queue.length) {
   const t = top.get(n); if (STUB.includes(n) || n in REPLACE || t.kind === 'import') continue;
   for (const r of refs(t.decl || t.stmt)) queue.push(r);
 }
+// 電腦思考的 G（AI_GAME 全是 get X() { return X; }）：函式、const 直接放值，let／會被換掉的照舊每次去拿。有一個不是這種寫法就整個照舊
+const written = new Set(); walk.simple(ast, { AssignmentExpression(n) { for (const x of ids(n.left)) written.add(x); }, UpdateExpression(n) { for (const x of ids(n.argument)) written.add(x); } });
+const aiGame = (() => {
+  const P = top.get('AI_GAME')?.decl?.init?.properties; if (!P) return '';
+  const plain = P.every(p => p.kind === 'get' && p.key.type === 'Identifier' && p.value.body.body.length === 1 && p.value.body.body[0].type === 'ReturnStatement' && p.value.body.body[0].argument?.name === p.key.name);
+  if (!plain) return '';
+  return P.map(p => { const n = p.key.name, k = top.get(n)?.kind; return (k === 'const' || k === 'function' || k === 'import') && !written.has(n) ? n : `get ${n}() { return ${n}; }`; }).join(', ');
+})();
 // 照原本順序輸出；同一個 const 宣告有好幾個名字時，只留用得到的
 const out = [], done = new Set();
 for (const n of ast.body) {
   if (n.type === 'ImportDeclaration') continue;
-  if (n.type === 'FunctionDeclaration') { const name = n.id.name; if (!seen.has(name)) continue; out.push(STUB.includes(name) ? `function ${name}(...a) { return S.${name} ? S.${name}(...a) : ${STUB_DEFAULT[name] || 'undefined'}; }` : all.slice(n.start, n.end)); continue; }
+  if (n.type === 'FunctionDeclaration') { const name = n.id.name; if (!seen.has(name)) continue; out.push(STUB.includes(name) ? `function ${name}(...a) { return S.${name} ? S.${name}(...a) : ${STUB_DEFAULT[name] || 'undefined'}; }` : FASTER.fast(name, all.slice(n.start, n.end), acorn, { aiGame })); continue; }
   if (n.type === 'VariableDeclaration') {
     const keep = n.declarations.filter(d => ids(d.id).some(x => seen.has(x)));
     if (!keep.length) continue;
@@ -97,7 +106,7 @@ export function createGameCore(S = {}) {
   const matchMedia = env.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));   /* 12-06：網頁有 PHONE_VIEW＝matchMedia(...)，伺服器沒有這個函式會整個開不了賽 */
   const requestAnimationFrame = () => 0, addEventListener = () => {}, setTimeout = env.setTimeout || globalThis.setTimeout, clearTimeout = env.clearTimeout || globalThis.clearTimeout;
 ${other.map(n => n === 'CSS2DObject' ? `  const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };` : `  const ${n} = S.${n} || (() => null);`).join('\n')}
-${out.join('\n').replace(/^/gm, '  ')}
+${FASTER.HELPERS}${out.join('\n').replace(/^/gm, '  ')}
   // 一格比賽：跟網頁 drawFrame 裡比賽相關的順序一樣（體力 → 比賽 → 球）
   function step(dt) { staTick(dt); vmUpdate(dt); updateBalls(dt); }
   // 伺服器當房主時的一格：跟網頁 drawFrame 的順序一樣（連線送狀態 → 比賽 → 球 → 送比賽畫格）
@@ -110,7 +119,10 @@ ${out.join('\n').replace(/^/gm, '  ')}
 }
 `;
 acorn.parse(text, { ecmaVersion: 'latest', sourceType: 'module' });   // 產生的檔語法要對才寫出（12-12：網頁的畫面程式被拉進來，帶著最外層的 await，伺服器會開不起來）
-const file = path.join(root, 'server/match/game-core.mjs');
+if (process.argv.includes('--hash')) { console.log(JSON.stringify(Object.fromEntries(FASTER.seen))); process.exit(0); }
+if (FASTER.missed.length && !process.argv.includes('--plain')) console.warn('[省計算沒套用] ' + FASTER.missed.join('、') + '：原本的函式改過了，先用新的原版（結果對、比較慢）。見 tools/headless-fast.cjs');
+const plainAt = process.argv.indexOf('--plain');
+const file = plainAt > 0 ? path.resolve(process.argv[plainAt + 1]) : path.join(root, 'server/match/game-core.mjs');   // --plain 檔案：不套省計算的原版，給 tests/verify-srv-fast.cjs 比對
 if (process.argv.includes('--check')) {
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) { console.error('server/match/game-core.mjs 不是最新的：改了 src/gym 之後要跑 node tools/build-headless.cjs'); process.exit(1); }
   console.log('game-core.mjs 是最新的');
