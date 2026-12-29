@@ -604,7 +604,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
   // 12-29 使用者「該階段可能會要按的動作按鈕再放大一點」：對方打過來＝接、輪到我舉＝舉、舉給我＝扣、對面要扣而我在網前＝攔。最多一顆，拿不準就不放大
   //   只在原地變大（按得到的範圍一起變大），位置、功能不變；放大多少先看離旁邊的鍵和螢幕邊多遠，不會疊到；手指按著任何一顆鍵時都不變
-  const GROW = { max: 1.25, rest: 0.92, gap: 5 }; let gCur = '', gNew = '', gT = 0, gId = null, gW = 0, gAt = 0;
+  const GROW = { max: 1.25, rest: 0.92, gap: 5 }; let gCur = '', gNew = '', gT = 0, gId = null, gW = 0, gAt = 0, gQ = null;
   function setToMe() {   // 這一球舉給我：離攻擊點 6 公尺內，沒有別的隊友更近（剛舉球的人不算）
     const S = VB.setSpot, ct = vbCourt(), me = vmMe(); if (!S || !ct || performance.now() > S.until || S.b.mine || S.b.lk !== 'set' || !balls.includes(S.b) || toLocalOf(ct.c, S.x, S.z)[0] * ct.lx <= 0) return false;
     const d = Math.hypot(S.x - walk.x, S.z - walk.z), by = (vmTouchNow() || {}).last; if (d > 6) return false;
@@ -624,9 +624,15 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (TOUCH.press == null && gNew !== gCur && now - gT > 100) gCur = gNew; return gCur;
   }
   function growStep(k, id) {
-    if (TOUCH.press != null) return; const off = document.body.classList.contains('tb-edit') || document.body.classList.contains('one-key'), W = innerWidth * 1e4 + innerHeight, now = performance.now(); id = off ? 'off' : id + document.body.className; if (id === gId && gW === W && !(gAt && now > gAt)) return;
+    if (TOUCH.press != null) return; const off = document.body.classList.contains('tb-edit') || document.body.classList.contains('one-key'), W = HOST_BOX.w * 1e4 + HOST_BOX.h /* 問 innerWidth 也會逼它重排 */, now = performance.now(); id = off ? 'off' : id + document.body.className; if (id === gId && gW === W && !(gAt && now > gAt)) return;
+    gAt = id === gId && gW === W ? 0 : now + 300; gId = id; gW = W;   // 發球那顆大鍵縮回來時旁邊的還在動：0.3 秒後再量一次
+    if (!gQ) setTimeout(growSet, 0); gQ = { k, off };
+  }
+  // 12-29 使用者「扣球跟發球會頓一下」：碰球那一刻剛好換階段，馬上量每顆鍵會逼瀏覽器當場重新排版 → 等這張畫面排好、畫完再量（晚一張開始變大，看不出來）
+  function growSet() {
+    const { k, off } = gQ; gQ = null; if (TOUCH.press != null) { gId = null; return; }   // 剛好按下去：放開後再量
     const L = Object.values(btn).filter((b) => !b.hidden && b.offsetWidth), me = off ? null : btn[k], C = (b) => { const q = b.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2, r: b.offsetWidth / 2 * (+b.style.getPropertyValue('--k') || 1) }; };
-    gAt = id === gId && gW === W ? 0 : now + 300; gId = id; gW = W; let g = 1;   // 發球那顆大鍵縮回來時旁邊的還在動：0.3 秒後再量一次
+    let g = 1;
     if (me && L.includes(me)) { const m = C(me); g = Math.min(GROW.max, (Math.min(m.x, innerWidth - m.x, m.y, innerHeight - m.y) - 3) / m.r); for (const b of L) if (b !== me && !b.classList.contains('tgone')) { const o = C(b); g = Math.min(g, (Math.hypot(o.x - m.x, o.y - m.y) - o.r * (b.classList.contains('tdim') ? 0.82 : GROW.rest) - GROW.gap) / m.r); } g = Math.max(1, g); }
     for (const b of Object.values(btn)) { const v = g > 1 ? (b === me ? g.toFixed(3) : String(GROW.rest)) : ''; if (b.style.getPropertyValue('--g') !== v) v ? b.style.setProperty('--g', v) : b.style.removeProperty('--g'); }
   }

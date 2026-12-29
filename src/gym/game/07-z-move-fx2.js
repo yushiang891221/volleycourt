@@ -125,7 +125,7 @@ function moveFxBalls(dt) {
 }
 // ---------------------------------------------------------------- 扣球再爽一點（12-14 使用者「扣球扣下去還不夠爽」→「還要更強」）
 // 查到的弱點：球砸地的震動只算離鏡頭 7 公尺內，扣過去通常落在 8 公尺外＝砸地完全沒感覺；平常扣得不錯（q 0.6～0.75）只吃到四到六成的效果
-//   ① 打到：周圍暗一瞬間、鏡頭往前一頂拉近停住再彈開、邊緣衝出放射線、球停久一點再炸出去、聲音底下多一層重擊
+//   ① 打到：周圍暗一瞬間、鏡頭往前一頂拉近停住再彈開（12-29 起只在開著擊中停頓時才有）、邊緣衝出放射線、球停久一點再炸出去、聲音底下多一層重擊
 //   ② 球飛：後面拖一團火光、沿路甩出速度線、衝破兩圈氣環 ③ 砸地：不管多遠都重重震一下、落地聲又大又沉（不要地板爆炸）
 // 全部照打得多重（S 0～1）；輕輕帶過去的球沒有。只有「特效 新」有；自己的最大，別人的只有球。只有畫面和聲音，球速、判定、連線都沒動
 const SMASH = { t: 1, k: 0, hold: 0, roll: 0, snd: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, el: null, dark: null, on: false };
@@ -176,6 +176,7 @@ function smashFloor(b, p) {
 function smashCam(on) {
   const M = SMASH; if (!on) { if (M.on) { M.on = false; camera.position.sub(M.p); camera.quaternion.copy(M.q); camera.fov = M.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); } return; }
   if (reduceMotion || M.t > 0.6 || !walk.on || RP.on || !M.k) return;
+  if (M.k > 0 && !HSTOP.lv) return;   /* 打到那一下的往前頂只跟「擊中停頓」一起用。12-29 使用者關掉停頓後還是說「我剛用手機玩測試的發球扣球頓一下還是有奧」：鏡頭一格往前衝 0.5 公尺又放大，再停住 0.05～0.11 秒 → 飛出去的球在畫面上先倒退、變大三成，五格後才變回原來大小，看起來就是停一下。砸地那一下（k < 0）照舊 */
   const k = Math.abs(M.k), u = Math.max(0, M.t - M.hold), e = Math.exp(-u * 10), z = e * Math.cos(u * 15) * k, tp = tpActive();
   M.on = true; M.fov = camera.fov; M.q.copy(camera.quaternion); M.p.set(0, 0, 0); if (M.k > 0) M.p.copy(M.d).multiplyScalar((tp ? 0.55 : 0.09) * e * k);
   camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z * Math.min(1, M.fov / 75); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
