@@ -21516,11 +21516,14 @@ async function hlWipeRun(T) {
 // 現在：錄那一格時把每個人當下畫出來的整副骨架一起記進那一列（第 13 欄），重播照著擺；沒記到的（畫面外沒算、還沒載好）照舊用猜的
 //   第一人稱看自己：藏頭、手臂轉開是只給自己眼睛看的，記的是還沒改之前那一份 → 重播裡看到的是正常的人
 // 只動畫面：判定、連線都不看這裡。樣板開關（VBSettings.sample）關著時不記也不擺，跟以前一樣
-const RPZ = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample, m: new Map(), f: null, id: null, at: 0, tc: null, h: [null, null, null, null], hold: 0.35 };
+const RPZ = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample, m: new Map(), f: null, id: null, at: 0, n: -1, tc: null, h: [null, null, null, null], hold: 0.35 };
 // 碰球那一格一定要錄（平常一秒錄 30 格，碰球常常剛好夾在兩格中間，重播看起來球沒碰到手就轉彎）
 function rpzTouch() { const L = HL.touch, e = RPZ.on && L && L.length ? L[L.length - 1] : null; if (!e || e === RPZ.tc) return false; RPZ.tc = e; return true; }
+// 是不是同一張畫面看張數（frameNo），不能看過了幾毫秒：錄完到畫圖中間還有特效、鏡頭，真的在跑一定超過 0.1 毫秒，以前人和球的位置就一直沒補到（12-29 效能部門抓到）
+// 差幾秒用「這一張的時間」（跟錄影記的同一個）算，不能用 performance.now()：同一張裡也會一直走
+const rpzNow = () => (typeof vmWireNow === 'function' ? vmWireNow() : performance.now());
 function rpzMark(f, idOf) {   // 剛錄了一格：等一下（realSync）每個人擺好就記進這一格
-  RPZ.m.clear(); if (!RPZ.on) return; RPZ.f = f; RPZ.id = idOf; RPZ.at = performance.now();
+  RPZ.m.clear(); if (!RPZ.on) return; RPZ.f = f; RPZ.id = idOf; RPZ.at = rpzNow(); RPZ.n = frameNo;
   for (const r of f.p) { const id = r[0], a = id === 'me' ? TP.av : NET.peers.get(id)?.av || VM.ai.get(id)?.av || (id === 'npc' && VB.npc ? VB.npc.av : null); if (a) RPZ.m.set(a, r); }
 }
 function rpzTake(av) {
@@ -21528,12 +21531,12 @@ function rpzTake(av) {
   const b = R.skel.bones, n = b.length, q = new Int16Array(n * 4 + 4), o = R.root;
   for (let i = 0, j = 0; i <= n; i++) { const u = i < n ? b[i].quaternion : o.quaternion; q[j++] = Math.round(u.x * 32767); q[j++] = Math.round(u.y * 32767); q[j++] = Math.round(u.z * 32767); q[j++] = Math.round(u.w * 32767); }
   // d＝比那一格晚幾秒：遠處、畫面外的人隔幾格才算一次，算到的時候再補記（不補的話剛好每次都錯開，一直記不到）
-  const d = (performance.now() - RPZ.at) / 1000; r[12] = { q, x: o.position.x, y: o.position.y, z: o.position.z, d }; RPZ.m.delete(av);
-  if (d < 1e-4) { r[1] = av.g.position.x; r[2] = av.g.position.z; r[4] = av.g.rotation.y - Math.PI; }   // 人的位置也用畫面上這一格的，手才不會離球
+  const same = RPZ.n === frameNo, d = same ? 0 : (rpzNow() - RPZ.at) / 1000; r[12] = { q, x: o.position.x, y: o.position.y, z: o.position.z, d }; RPZ.m.delete(av);
+  if (same) { r[1] = av.g.position.x; r[2] = av.g.position.z; r[4] = av.g.rotation.y - Math.PI; }   // 人的位置也用畫面上這一格的，手才不會離球
 }
 // 每格人都擺好之後：這一格的球改成畫面上真的畫的位置（舉球時球會在手上停一下、第三人稱拿在手上的球，都是要畫的時候才移過去）
 function rpzEnd() {
-  const f = RPZ.f; if (!f || RP.on) return; RPZ.f = null; if (performance.now() - RPZ.at > 0.1) return;
+  const f = RPZ.f; if (!f || RP.on) return; RPZ.f = null; if (RPZ.n !== frameNo) return;
   const put = (m, P) => { const id = RPZ.id(m), r = f.b.find((q) => q[0] === id); if (r) { r[1] = P.x; r[2] = P.y; r[3] = P.z; } };
   for (const b of balls) put(b.m, typeof FPT !== 'undefined' && FPT.m === b.m ? FPT.raw : b.m.position);   // 自己第一人稱扣球時球畫在眼前（11-z-fp-touch.js），重播要記原本的位置
   const h = TP.av && TP.av._held; if (walk.hold && h && h.visible && TP.av.g.visible) put(walk.hold, h.getWorldPosition(new THREE.Vector3()));

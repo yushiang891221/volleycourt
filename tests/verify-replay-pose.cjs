@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
 (async () => {
   const THREE = await import(pathToFileURL(path.join(root, 'js/vendor/three-0.160.0/build/three.module.js')).href), src = read('src/gym/game/09-y-replay-pose.js');
   const make = (sample) => {
-    const c = vm.createContext({ THREE, Math, Map, Int16Array, Number, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), VBSettings: { sample }, now: 0, performance: { now: () => c.now }, HL: { touch: [], mine: [] }, RP: { on: false, t: 0, hl: null }, TP: { av: null }, NET: { peers: new Map() }, VM: { ai: new Map() }, VB: {}, walk: {}, balls: [], hlSeg: () => c.seg, PHONE_VIEW: false });
+    const c = vm.createContext({ THREE, Math, Map, Int16Array, Number, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), VBSettings: { sample }, now: 0, frameNo: 0, frameT: 0, vmWireNow: () => c.frameT, performance: { now: () => c.now }, HL: { touch: [], mine: [] }, RP: { on: false, t: 0, hl: null }, TP: { av: null }, NET: { peers: new Map() }, VM: { ai: new Map() }, VB: {}, walk: {}, balls: [], hlSeg: () => c.seg, PHONE_VIEW: false });
     vm.runInContext(src + '\nglobalThis.X = { RPZ, rpzTouch, rpzMark, rpzTake, rpzEnd, rpzFind, rpzApply, rpzTrim };', c); return c;
   };
   const N = 24, avatar = () => { const g = new THREE.Group(), o = new THREE.Group(), bones = []; g.add(o); let p = o; for (let i = 0; i < N; i++) { const b = new THREE.Bone(); b.position.set(0, 0.08, 0); p.add(b); bones.push(b); if (i % 6 !== 5) p = b; else p = o; } return { g, real: { root: o, skel: { bones } } }; };
@@ -17,7 +17,8 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
   const diff = (a, b) => Math.max(...a.map((p, i) => p.distanceTo(b[i])));
   const record = (c, every = 1, sec = 2, rec = 2) => {   // 60 張、每 rec 格錄一次；every＝這個人幾格才算一次
     const av = avatar(), F = []; c.TP.av = av;
-    for (let n = 0; n < sec * 60; n++) { c.now = n * 1000 / 60; const t = c.now / 1000; if (n % rec === 0) { const f = { t, b: [], p: [['me', t * 2, 1, 0, t - Math.PI, 0, '', '', null, 0, -1, null]] }; F.push(f); c.X.rpzMark(f, () => 0); } if (n % every === every - 1) { pose(av, t); c.X.rpzTake(av); } c.X.rpzEnd(); }
+    for (let n = 0; n < sec * 60; n++) { c.now = c.frameT = n * 1000 / 60; c.frameNo = n; const t = c.now / 1000; if (n % rec === 0) { const f = { t, b: [], p: [['me', t * 2, 1, 0, t - Math.PI, 0, '', '', null, 0, -1, null]] }; F.push(f); c.X.rpzMark(f, () => 0); } c.now += 4;   /* 錄完到畫圖中間時鐘會走（真的在跑就是這樣），不能因此漏掉 */
+      if (n % every === every - 1) { pose(av, t); c.X.rpzTake(av); } c.X.rpzEnd(); }
     return F;
   };
   const play = (c, F, av, t) => { c.RP.on = true; c.RP.t = t; let i = 0; while (i < F.length - 1 && F[i + 1].t <= t) i++; c.X.rpzFind(av, F, i, 'me'); av.real.skel.bones.forEach((b) => b.quaternion.identity()); av.g.updateMatrixWorld(true); c.X.rpzApply(av); return !!av._rpz; };
@@ -39,7 +40,11 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
   }
   {   // 碰球那一格、球的位置
     const c = make(true); assert.equal(c.X.rpzTouch(), false); c.HL.touch.push({ t: 1 }); assert.equal(c.X.rpzTouch(), true, '剛碰到球要多錄一格'); assert.equal(c.X.rpzTouch(), false, '同一下只多錄一次');
-    const m = { position: new THREE.Vector3(1, 2, 3) }, f = { t: 0, b: [[7, 0, 0, 0, 0, 0, 0]], p: [] }; c.balls.push({ m }); c.X.rpzMark(f, () => 7); c.X.rpzEnd(); assert.deepEqual([...f.b[0].slice(1, 4)], [1, 2, 3], '球要記畫面上畫的位置');
+    const m = { position: new THREE.Vector3(1, 2, 3) }, f = { t: 0, b: [[7, 0, 0, 0, 0, 0, 0]], p: [] }; c.balls.push({ m }); c.X.rpzMark(f, () => 7); c.now += 5; c.X.rpzEnd(); assert.deepEqual([...f.b[0].slice(1, 4)], [1, 2, 3], '球要記畫面上畫的位置（錄完到畫圖過了 5 毫秒也一樣）');
+    const f2 = { t: 0, b: [[7, 0, 0, 0, 0, 0, 0]], p: [] }; c.X.rpzMark(f2, () => 7); c.frameNo++; c.X.rpzEnd(); assert.deepEqual([...f2.b[0].slice(1, 4)], [0, 0, 0], '這一張沒畫、下一張才畫：不能拿下一張的球來補');
+    const av = avatar(), row = ['me', 0, 0, 0, 0, 0, '', '', null, 0, -1, null], row2 = [...row]; c.TP.av = av; av.g.position.set(3, 0, 4); av.g.rotation.y = 1;
+    c.X.rpzMark({ t: 0, b: [], p: [row] }, () => 0); c.now += 5; c.X.rpzTake(av); assert.deepEqual([row[1], row[2], row[12].d], [3, 4, 0], '同一張：人的位置用畫面上的、時間不差'); assert(Math.abs(row[4] - (1 - Math.PI)) < 1e-9);
+    c.X.rpzMark({ t: 0, b: [], p: [row2] }, () => 0); c.frameNo++; c.frameT += 16; c.now += 30; c.X.rpzTake(av); assert.equal(row2[1], 0, '下一張才算到：位置不動'); assert(Math.abs(row2[12].d - 0.016) < 1e-9, '下一張才算到：晚幾秒照畫面的時間算');
     c.HL.mine = Array.from({ length: 14 }, () => ({ frames: [{ p: [[...Array(12).fill(0), {}]] }] })); c.X.rpzTrim(); assert.equal(c.HL.mine.filter((x) => x.frames[0].p[0].length > 12).length, 10, '只留最新幾球的骨架');
   }
   { const c = make(false), F = record(c); assert(F.every((f) => f.p[0].length === 12), '開關關著不能多記'); assert.equal(play(c, F, avatar(), 0.5), false, '開關關著不能擺'); c.HL.touch.push({}); assert.equal(c.X.rpzTouch(), false, '開關關著不多錄'); }
