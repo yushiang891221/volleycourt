@@ -20,6 +20,8 @@ ok(/renderer\.setPixelRatio\(GL_LOW \? Math\.min\(window\.devicePixelRatio \|\| 
   ok(steps({ phone: true, crash: String(Date.now() - 60000) }) === '1.4,1.4,1.4,1.2' && steps({ phone: true, crash: String(Date.now() - 960000) }) === '1.75,1.6,1.4,1.2', '剛閃退過最多 1.4 倍，15 分鐘後恢復');
   ok(steps({ pad: true }) === '1,1,1,0.8' && run({ phone: false, dpr: 1 }) === 1 && run({ phone: false, dpr: 2, q: 'high' }) === 1.5 && run({ phone: true, dpr: 1 }) === 1, '平板、電腦、螢幕本來就 1 倍的不變'); }
 ok(/else \{ toast\([^\n]*window\.entryFail\?\.\('手機記憶體不足/.test(rs), '3 分鐘內第二次收回不再重整：載入畫面直接說手機記憶體不足（不會一直卡著）');
+// 12-29 收回後怎麼了要有紀錄：是不是剛從背景切回來、自己回來／重新載入／請玩家重開
+ok(/shownAt = Date\.now\(\); \}\);/.test(rs) && /\{ bg: shownAt \?/.test(rs) && ['重新載入', '請玩家自己重開', '自己回來'].every((k) => rs.includes("glNote('" + k + "')")) && /glNote\('自己回來'\); lost = false;/.test(rs), '被收回以後怎麼了會記下來');
 const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8');
 ok(g.includes('window.__glTrouble = ') && g.includes('!window.__glTrouble?.()'), 'gym.html 已重新打包');
 // 12-28 手機省 23 MB：頭的表情形狀載完只留眉毛要用的；有人改回整份留著，畫面看不出來 → 在這裡擋
