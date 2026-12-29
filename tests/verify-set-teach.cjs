@@ -3,12 +3,13 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const { engine, source, constSource } = require('./tutorial-engine.cjs');
 const RUN = 2.6;
 const HOLD = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8');
+const HELP = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/11-y-z-run-help.js'), 'utf8');   // 手機自動跑時搖桿怎麼算（12-30）
 function game(phone, at, stage, neu = false) {   // 自己在 at（離網、左右），隊友在後面剛接起來
   const f = engine(), c = f.c, W = c.walk, el = {}; let now = 5000; f.setTime(now);
   c.$ = () => Object.assign(el, { hidden: false, style: {}, dataset: {}, clientWidth: 0 }); c.PHONE_VIEW = phone; c.LOBBY_MODE = false; c.window.__rkOn = false; c.roomSpectator = () => false; c.PF = { yaw: 0 }; c.pfCam = () => phone; c.VBSettings.values.keys = {}; c.VBSettings.keyName = String; c.esc = String;
   for (const n of ['vbChgHud', 'vbManualSetHud', 'staPay', 'recHit', 'vbSetPop', 'vbGradePop', 'setMenuClose', 'buzz']) c[n] = () => {}; c.gameRandom = () => 0.99; c.vbOverheadIsAttack = () => false; c.vmCanBlock = () => false; c.MREC = { local: { sets: {} } }; c.vmSay = () => {}; c.fpBumpBall = () => null; c.VM_OPT = {};
   c.vbSetPhone = () => phone; if (phone) c.pfSetStart = () => { W.pitch = +/set: ([\d.]+), hit/.exec(constSource('PF_C'))[1]; }; for (const n of ['vbOverheadClosest', 'vbTruePos', 'vbTightUp', 'vmIsFirst']) try { vm.runInContext(source(n), c); } catch (_) { /* 沒有就用不到 */ }
-  c.vbTruePos ||= (b) => b.m.position; c.vbOwnSide = () => true; c.vbSetFeed = () => true; c.RCV_RUN = RUN; vm.runInContext(constSource('SET_RUN_M'), c); c.VB_REACH.set = +/set: ([\d.]+)/.exec(constSource('VB_REACH'))[1];
+  c.vbTruePos ||= (b) => b.m.position; c.vbOwnSide = () => true; c.vbSetFeed = () => true; c.RCV_RUN = RUN; vm.runInContext(constSource('SET_RUN_M'), c); c.STA = { v: 1 }; c.staSprint = (w) => w; vm.runInContext(HELP, c); c.VB_REACH.set = +/set: ([\d.]+)/.exec(constSource('VB_REACH'))[1];
   for (const n of ['On', 'Phase', 'Cancel', 'Prepare', 'Snap', 'Shot', 'Hand', 'Need', 'Jumpers', 'Spots', 'Steep', 'Tap', 'Assist', 'Aim', 'Name', 'Route', 'Vel', 'IsRecv', 'Ball', 'Landing', 'Move', 'Release', 'Miss', 'Step', 'Quality']) vm.runInContext(source('vbManualSet' + n), c);
   for (const n of ['vbSetRun4', 'vbSetRun', 'vbSetQueueBall', 'vbSetTight', 'vbTightCap', 'vbTightLean', 'vbDoManualSet']) vm.runInContext(source(n), c);
   const court = c.state.items[0], sg = 1, put = (x, z) => c.toWorldOf(court, sg * x, z); [W.x, W.z] = put(at[0], at[1]); c.camera.position.set(W.x, c.EYE, W.z);
@@ -24,7 +25,7 @@ function game(phone, at, stage, neu = false) {   // 自己在 at（離網、左�
   const tick = (wall, input) => {
     const dt = Math.min(0.05, wall); f.setTime(now += wall * 1000); const held = c.settTick(dt), s = S(); if (s && s.ui && s.ui !== seen.at(-1)) seen.push(s.ui); input(s, dt); if (held) return;
     c.VB.dt = dt; let mv = s && !s.stage && s.ph !== 'out' ? c.settGo(left(), dt) : null;
-    if (!mv) { const k = W.want || [0, 0], a = c.vbManualSetMove(k[0], k[1]) || [0, 0]; mv = [k[0] + a[0], k[1] + a[1]]; } W.x += mv[0] * dt; W.z += mv[1] * dt; c.camera.position.set(W.x, c.EYE, W.z); if (neu) c.setHoldStep(dt); c.vbManualSetStep(); c.updateBalls(dt);
+    if (!mv) { const k = W.want || [0, 0]; W.vel = k; const a = c.vbManualSetMove(k[0], k[1]) || [0, 0]; mv = a.only ? a : [k[0] + a[0], k[1] + a[1]]; } W.x += mv[0] * dt; W.z += mv[1] * dt; c.camera.position.set(W.x, c.EYE, W.z); if (neu) c.setHoldStep(dt); c.vbManualSetStep(); c.updateBalls(dt);
     if (W.setAim && !W.setAim.shot) c.vbSetRun4(W.setAim, (d) => { W.setAim.snap = (W.setAim.snap || 0) + d; });
     if (W.setAim && W.setAim.snap) { const d = W.setAim.snap * Math.min(1, dt * 8); W.yaw += d; W.setAim.snap -= d; }
   };

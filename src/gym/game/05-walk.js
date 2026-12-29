@@ -301,7 +301,7 @@ function updateWalk(dt) {
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; vbAssist(0, dt, true); }   // 舉球轉盤開著：腳站住，專心選球路
-  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
+  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt, as) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { if (as.only) { vx = vz = 0; walk.vel = [0, 0]; } /* 手機正在幫你跑：搖桿不再加上去（11-y-z-run-help.js） */ vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : BLKT && !TRIAL ? blktMv(dt) : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
   if (walk.jserve && walk.jserve.mv && !walk.jserve.hit && !walk.air) walk.vel = walk.jserve.mv;   /* 手機跳發自動助跑：已經在 updateJumpServe 走過了，這裡只給動作看速度 */
   if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */

@@ -18,7 +18,7 @@ const HOOKS = [
   ['11-volley-control.js', ` || !(${GUARD})) { o.b4 = null;`, ') { o.b4 = null;'],   // 12-28 自動跑過去的路上，4 號位的方向跟著人更新：只有新版第三人稱
   ['05-walk.js', "  if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */\n", ''],
   ['05-walk.js', `${GUARD} ? PF.yaw : okCam()`, 'okCam()'],
-  ['05-walk.js', ", pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as)", '; if (as)'],
+  ['05-walk.js', ", pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt, as) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as)", '; if (as)'],
   ['05-walk.js', `[qx, qz] = ${GUARD} ? pfRaw(vx, vz) : (typeof pcRaw === 'function' && pcRaw(vx, vz)) || [vx, vz], pv`, 'pv'],
   ['05-walk.js', 'Math.hypot(qx, qz)', 'Math.hypot(vx, vz)'], ['05-walk.js', 'pv[0] * qx + pv[1] * qz', 'pv[0] * vx + pv[1] * vz'], ['05-walk.js', 'walk.pv = [qx, qz]', 'walk.pv = [vx, vz]'],
   ['05-walk.js', `const fv = ${GUARD} ? pfIce(vx, vz, dt) : funWalkVel(vx, vz, dt);`, 'const fv = funWalkVel(vx, vz, dt);'],
@@ -34,7 +34,7 @@ const HOOKS = [
   ['17-touch.js', `    if (${GUARD}) { pfGyro(y * k, pt * k, Math.abs(y) + Math.abs(pt) > 6); return; }   /* 手感試玩版：平常＝轉畫面，要扣、舉、發＝瞄準 */\n`, ''],
   ['17-touch.js', `        p.pf = ${GUARD};   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */\n`, ''], ['17-touch.js', 'p.gyro || p.pf ? { view: true }', 'p.gyro ? { view: true }'], ['17-touch.js', 'p.man || (p.pf && walk.air) || SETM.m', 'p.man || SETM.m'],
   ['17-touch.js', files['17-touch.js'].match(/        if \(p\.pf && [^\n]*\n/)[0], ''], ['17-touch.js', "      move(p, dx, dy, e) {\n        // 發球（12-16", "      move(p, dx, dy) {\n        // 發球（12-16"],
-  ['11-volley-control.js', ` && !(${GUARD} && pfHelp(st, best))`, ''], ['11-volley-control.js', 'const run = st.run || RCV_RUN; let want = d < 0.04 ? 0 : run *', 'let want = d < 0.04 ? 0 : RCV_RUN *'], ['11-volley-control.js', 'lim = (run / 0.15)', 'lim = (RCV_RUN / 0.15)'],
+  ['11-y-z-run-help.js', "((typeof pfVel === 'function' && pfVel()) || (push ? [vx, vz] : [0, 0]))", '(push ? [vx, vz] : [0, 0])'],   // 12-30 自動跑從現在的速度接著跑
   ['11-z-spike-aim.js', files['11-z-spike-aim.js'].match(/  const gd = [^\n]*\n/)[0], ''], ['11-z-spike-aim.js', 'if ((!walk.air && !gd) || (walk.air && walk.air.block) ||', 'if (!walk.air || walk.air.block ||'], ['11-z-spike-aim.js', 'if (!gd && !balls.some(', 'if (!balls.some('],
   ['17-touch.js', `, kf = ${GUARD}, kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k`, ''], ['17-touch.js', '(e.clientY - p.my) * ky * 0.85', '(e.clientY - p.my) * k * 0.85'], ['17-touch.js', '(e.clientX - p.mx) * kx', '(e.clientX - p.mx) * k'],
   ['17-touch.js', " const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; }", ''],
@@ -109,7 +109,7 @@ function world(src, over = {}) {
     blank.add(k); return nil();
   }
   function ok(s) { try { new Function(s); return true; } catch { return false; } }
-  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfHelp, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfOther, pfSpike, pfFocus, pfFov, pfFovBase, pfWide, pfFall, pfPlace, pfBlend };`); Object.assign(E, L); }
+  if (src[PF_FILE]) { const L = run(`${PF_SRC}\nreturn { PF, PF_C, pfGate, pfMatch, pfThird, pfCam, pfShow, pfLabel, pfTap, pfDir, pfAiming, pfGyro, pfMine, pfVel, pfFace, pfKeep, pfBusy, pfSnap, pfCut, pfStep, pfLook, pfSetStart, pfBody, pfTurn, pfRun, pfRaw, pfIce, pfOther, pfSpike, pfFocus, pfFov, pfFovBase, pfWide, pfFall, pfPlace, pfBlend };`); Object.assign(E, L); }
   E.camera.rotation.order = 'YXZ';
   return { E: P, raw: E, T, log, blank, run };
 }

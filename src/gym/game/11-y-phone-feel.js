@@ -106,15 +106,7 @@ function pfGyro(y, p, big) {
   const o = PF.off, t = PF.offT; pfLook(-y); if (!big) PF.offT = t; PF.gy += okAng(PF.off - o); PF.tilt = clamp(PF.tilt + p, -0.4, 0.4);
 }
 function pfMine() { const s = VB.setSpot; return !!(s && performance.now() < s.until && !s.b.mine && balls.includes(s.b) && Math.hypot(s.x - walk.x, s.z - walk.z) < 6 && Math.sign(toLocalOf(pfCt().c, s.x, s.z)[0]) === pfCt().sg); }   // 這一球舉給我打
-// 12-26 使用者「接球好像沒什麼幫助」：按住「接」會自動跑到落點，但搖桿只要推著就整球不幫，手機上大家都是推著搖桿按 → 等於沒有。
-//   改成搖桿大致往落點推＝一起幫你跑到剛好的位置、到了就停住；往別的方向推＝照舊整球聽你的。回傳 true＝不算「自己來」
-function pfHelp(st, b) {
-  const [vx, vz] = walk.vel || [0, 0], s = Math.hypot(vx, vz); if (st.own || s < 0.01 || !(VB.assistM > 0)) return false;
-  const [fx, fz] = vbFwd(), dx = b.x - fx * RECV_PLAT.fwd - walk.x, dz = b.z - fz * RECV_PLAT.fwd - walk.z, d = Math.hypot(dx, dz), ux = vx / s, uz = vz / s;
-  if (d > 0.5 || !st.dir) { const bx = b.x - walk.x, bz = b.z - walk.z; if (ux * dx + uz * dz < 0.3 * d && ux * bx + uz * bz < 0.3 * Math.hypot(bx, bz)) return false; st.dir = [ux, uz]; /* 往球推、往要站的地方推都算 */ } else if (ux * st.dir[0] + uz * st.dir[1] < 0.5) return false;   // 快到了：手指還推著原本的方向不算，換方向才算
-  if (!st.pf && (st.go || b.d <= VB.assistM)) { st.pf = true; st.v = [...PF.v]; }   // 從現在的速度接著跑，不會頓一下
-  st.run = Math.max(RCV_RUN, s); return true;
-}
+const pfVel = () => (pfCam() ? [...(PF.hv || PF.v)] : null);   // 現在真的跑多快：自動跑從這裡接（11-y-z-run-help.js）
 function pfLook(d) { const m = pfSolo() || (!VM.on && TUT_COACH.id === 'move') ? 9 : Math.max(1.2, Math.abs(PF.off)); PF.off = m === 9 ? okAng(PF.off - d) : clamp(PF.off - d, -m, m);   /* 自己練球、走位課：可以轉一整圈 */ PF.offT = performance.now(); }   // 右半邊拖＝看旁邊；剛換過來時可能背對網子，不能一拖就跳回 1.2
 function pfSetStart() { if (!pfCam() || !PF.live) return; const n = PF.net + (pfPep() ? PF.off : 0), m = vmThird() ? 0.7 : 1.4; walk.yaw = n + clamp(okAng(walk.yaw - n), -m, m); walk.pitch = PF_C.set; }   // 按下「舉」：從一般高球開始
 function pfBody(dt) { pfTurn(dt); PF.by = walk.yaw; PF.bp = walk.pitch; }
@@ -138,9 +130,9 @@ function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身�
   let d = okAng(okYawTo(p.x, p.z) - n); if (Math.abs(d) > 2.6) d = Math.sign(okAng(walk.yaw - n) || 1) * m;   // 球在正後方：留在原本那一側，不左右翻
   const e = okAng(n + clamp(d, -m, m) - walk.yaw); if (Math.abs(e) > 0.35) ease(walk.yaw + e - Math.sign(e) * 0.35, 4);
 }
-function pfRun(vx, vz, dt) {   // 起步、煞車、轉向；第一格就動
+function pfRun(vx, vz, dt, as) {   // 起步、煞車、轉向；第一格就動
   if (!pfCam()) return null;
-  const R = VB.rcv; if (R && R.pf && R.go && !R.own && vbRcvHold()) { PF.ran = true; PF.raw = [0, 0]; PF.v = [0, 0]; PF.hv = [...R.v]; walk.vel = [0, 0]; return [0, 0]; }   // 正在幫你跑：速度全部由 vbRcvRun 給（跟放開搖桿時一樣）
+  if (as && as.only) { PF.ran = true; PF.raw = [0, 0]; PF.v = [0, 0]; PF.hv = [as[0], as[1]]; walk.vel = [0, 0]; return [0, 0]; }   // 正在幫你跑：速度全部由 vbRcvRun、vbSetRun 給；看這一格有沒有真的在帶，不看記號（舉球那段提早跳出時記號會留著）
   if (PF.hv) { PF.v = PF.hv; PF.hv = null; }   // 幫完：接著剛才的速度
   PF.ran = true; PF.raw = [vx, vz]; const C = PF_C, N = PF.wall, w = N ? Math.max(0, vx * N[0] + vz * N[1]) : 0, p = Math.min(w, C.kick);
   if (w > 0) { vx -= N[0] * w; vz -= N[1] * w; }   // 頂著網子：沿著網子的速度照常加，往網子那邊只輕輕頂著（才知道還擋不擋）
