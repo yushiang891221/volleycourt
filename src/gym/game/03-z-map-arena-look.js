@@ -4,24 +4,36 @@
 // 關燈模式要靠燈光和自發光（球照亮地板、發光的球場線）→ 那時候換回會吃燈光的地板（arenaDark）。
 const ARENA_SUN = [-23.4, 39, -20.8];   // 主光：從場邊斜後方照下來，人才有亮面、暗面
 const ARENA_LK = { cube: null, u: { value: null }, dirty: true, dark: false, floor: null, lit: null, n: 0, geo: null, a: null, k: null, v: new THREE.Vector3(), w: new THREE.Vector3() }, ARENA_REFL_N = 24;
+// 運動膠地墊的表面（12-29 使用者「地板材質要注意」）：2 公尺一張——紅綠＝顆粒的斜度、藍＝深淺、透明度＝捲材接縫（2 公尺一條）
+function arenaGrainTex() {
+  if (ARENA_LK.gr) return ARENA_LK.gr;
+  const N = 512, h = mapTileNoise(N, [[170, 0.5], [256, 0.5]], 31), q = mapTileNoise(N, [[4, 0.5], [10, 0.3], [24, 0.2]], 32), g = mapGrain(N, 33), d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, dx = h[y * N + (x + 1) % N] - h[i], dy = h[((y + 1) % N) * N + x] - h[i], e = Math.min(y, N - y);
+    d[i * 4] = clamp(128 + dx * 420, 0, 255); d[i * 4 + 1] = clamp(128 + dy * 420, 0, 255); d[i * 4 + 2] = clamp(128 + (q[i] - 0.5) * 150 + (g[i] - 0.5) * 70 + (h[i] - 0.5) * 50, 0, 255); d[i * 4 + 3] = e < 1.6 ? 255 : 0;
+  }
+  const t = ARENA_LK.gr = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = MAP_LITE ? 4 : 8; t.needsUpdate = true; return t;
+}
 function arenaFloorMat(map) {
   const m = new THREE.MeshBasicMaterial({ map });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uCube = ARENA_LK.u;
+    s.uniforms.uCube = ARENA_LK.u; s.uniforms.uGr = { value: arenaGrainTex() };
     s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     // q＝亮的中心（稍微偏主光那邊）；ed＝離擋板多遠（腳邊比較暗）；om＝場外；t＝倒影打到四周哪裡（把看台當成一個盒子算）
-    s.fragmentShader = 'varying vec3 vWp; uniform samplerCube uCube;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+    s.fragmentShader = 'varying vec3 vWp; uniform samplerCube uCube; uniform sampler2D uGr;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+      vec4 gr = texture2D(uGr, vWp.xz * 0.5); vec2 gs = gr.rg - 0.502;   /* 顆粒：深淺、朝主光那面亮一點、倒影被顆粒打散 */
+      diffuseColor.rgb *= (0.88 + 0.24 * gr.b + dot(gs, vec2(-0.42, -0.38))) * (1.0 - 0.2 * gr.a);
       vec2 q = (vWp.xz + vec2(1.8, 1.4)) / vec2(11.5, 8.0); float lp = exp(-dot(q, q)), ed = min(22.0 - abs(vWp.x), 17.0 - abs(vWp.z));
       vec3 li = mix(vec3(0.34, 0.40, 0.56), vec3(1.38, 1.24, 1.06), lp) * mix(0.55, 1.0, smoothstep(0.0, 1.6, ed));
-      vec3 V = normalize(vWp - cameraPosition), Rf = vec3(V.x, max(-V.y, 0.001), V.z), t3 = (sign(Rf) * vec3(24.0, 15.2, 19.0) - vec3(vWp.x, 0.0, vWp.z)) / Rf; float t = min(t3.x, min(t3.y, t3.z));
-      float fr = 0.035 + 0.55 * pow(1.0 - Rf.y, 4.0); vec3 env = textureLod(uCube, vWp + Rf * t - vec3(0.0, 1.2, 0.0), mix(2.6, 4.6, smoothstep(0.12, 0.45, Rf.y))).rgb;
+      vec3 V = normalize(vWp - cameraPosition), Rf = normalize(vec3(V.x + gs.x * 0.22, max(-V.y, 0.001), V.z + gs.y * 0.22)), t3 = (sign(Rf) * vec3(24.0, 15.2, 19.0) - vec3(vWp.x, 0.0, vWp.z)) / Rf; float t = min(t3.x, min(t3.y, t3.z));
+      float fr = (0.05 + 0.62 * pow(1.0 - Rf.y, 3.4)) * (0.75 + 0.5 * gr.b); vec3 env = textureLod(uCube, vWp + Rf * t - vec3(0.0, 1.2, 0.0), mix(1.8, 3.6, smoothstep(0.12, 0.5, Rf.y))).rgb;
       float om = max(smoothstep(8.99, 9.01, abs(vWp.x)), smoothstep(4.49, 4.51, abs(vWp.z)));
       vec3 cin = diffuseColor.rgb * vec3(0.543, 0.60, 0.205); cin = mix(vec3(dot(cin, vec3(0.3, 0.59, 0.11))), cin, 0.86) * 0.62;   /* 場內：陶紅壓成偏橘的深色，跟橘色、紅色球衣分得開 */
       cin = mix(cin, diffuseColor.rgb * 0.86, smoothstep(0.35, 0.6, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))));   /* 白線照樣白 */
-      outgoingLight = mix(cin, diffuseColor.rgb * 0.62 + vec3(0.0, 0.004, 0.012), om) * li * (1.0 - fr) + min(env, vec3(0.30)) * fr * 1.6;
+      outgoingLight = mix(cin, diffuseColor.rgb * 0.62 + vec3(0.0, 0.004, 0.012), om) * li * (1.0 - fr) + min(env, vec3(0.42)) * fr * 1.8;
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'arenaFloor'; return m;
+  m.customProgramCacheKey = () => 'arenaFloor2'; return m;
 }
 function arenaFloor() {
   const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d), U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * w / ARENA_MAT, U.getY(i) * d / ARENA_MAT);

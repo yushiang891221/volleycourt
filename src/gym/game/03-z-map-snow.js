@@ -36,16 +36,17 @@ function snowOldTracks(A, r) {
   for (let n = 0; n < 500; n++) { const [x, z] = inCourt(); hfBlob(x, z, 0.12 + r() * 0.14, 0.15 + r() * 0.2, r() * 6.28, 0.01 + r() * 0.025); }
 }
 function snowTex() {
-  const N = 512, h = mapTileNoise(N, [[4, 0.35], [16, 0.3], [64, 0.2], [256, 0.15]], 17), r = rnd32(18);
+  const N = 512, h = mapTileNoise(N, [[4, 0.36], [12, 0.26], [32, 0.09]], 17), gr = mapGrain(N, 19), r = rnd32(18);
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), img = c.createImageData(N, N), d = img.data;
   for (let i = 0; i < N * N; i++) {
-    let k = 0.94 + 0.1 * (h[i] - 0.5) + (r() - 0.5) * 0.05; const s = r();
-    if (s < 0.004) k = 1.06;   // 一點一點亮晶晶的冰晶
-    d[i * 4] = Math.min(255, 236 * k); d[i * 4 + 1] = Math.min(255, 242 * k); d[i * 4 + 2] = Math.min(255, 250 * k); d[i * 4 + 3] = 255;
+    let k = 0.95 + 0.1 * (h[i] - 0.35) + (gr[i] - 0.5) * 0.15, al = 255; const s = r();
+    if (s < 0.007) { k = 1.06; al = 130 + Math.floor(r() * 90); }   // 一點一點亮晶晶的冰晶
+    d[i * 4] = Math.min(255, 236 * k); d[i * 4 + 1] = Math.min(255, 242 * k); d[i * 4 + 2] = Math.min(255, 250 * k); d[i * 4 + 3] = al;
   }
   c.putImageData(img, 0, 0);
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  return { map, nor: mapNormalFrom(h, N, 6) };
+  for (let i = 0; i < h.length; i++) h[i] += (gr[i] - 0.5) * 0.2;
+  return { map, nor: mapNormalFrom(h, N, 7) };
 }
 // 天空（12-21 使用者「天空太亮 想要極光 但又不能暗到看不到球」）：剛入夜的深藍，地平線留一圈亮一點的藍（樹、看台的輪廓看得出來），
 //   星星、月亮；極光＝綠色的光幕、上緣帶一點紫：電腦是會慢慢飄的一層（snowAurora），手機直接畫在天空貼圖裡（不會動、不多畫一層）

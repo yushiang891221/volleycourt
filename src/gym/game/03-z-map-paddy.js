@@ -26,24 +26,25 @@ function paddyWater(nz) {
   U.sky.value.wrapS = THREE.RepeatWrapping;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(PADDY_OX * 2 + 2, PADDY_OZ * 2 + 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
     uniform sampler2D sky, nz; uniform vec2 uO; uniform float uT; ${NF ? `uniform vec4 uF[${NF}];` : ''} varying vec3 w;
-    vec3 sk(vec3 d){ return texture2D(sky, vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5), 1.0).rgb; }
+    vec3 sk(vec3 d){ return textureLod(sky, vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5), 1.2).rgb; }
     void main(){
       vec3 V = normalize(w - cameraPosition); vec2 p = w.xz;
-      vec4 a = texture2D(nz, p * 0.09), b = texture2D(nz, p * 0.31 + 0.37), c = texture2D(nz, p * 0.17 + uT * vec2(0.005, 0.0035)), e = texture2D(nz, p * 0.83 - uT * vec2(0.011, 0.008));
+      vec4 a = texture2D(nz, p * 0.09), b = texture2D(nz, p * 0.47 + 0.37), c = texture2D(nz, p * 0.17 + uT * vec2(0.005, 0.0035)), e = texture2D(nz, p * 0.83 - uT * vec2(0.011, 0.008));
       float mudN = a.r, mudF = b.g, silt = smoothstep(0.55, 0.85, b.r), rim = 1.0 - smoothstep(0.0, 1.6, min(uO.x - abs(p.x), uO.y - abs(p.y))), murk = 0.0;
-      vec2 s = (c.ba - 0.5) * 0.06 + (e.ba - 0.5) * 0.034;
+      vec2 s = (c.ba - 0.5) * 0.06 + (e.ba - 0.5) * 0.055;
       ${NF ? `for (int i = 0; i < ${NF}; i++) { if (uF[i].w <= 0.0) continue; vec2 d = p - uF[i].xy; float l = length(d), env = exp(-l * l / (uF[i].z * uF[i].z)) * uF[i].w; s += d / max(l, 0.02) * sin(l * 24.0 - uT * 9.0) * env * 0.13; murk = max(murk, env); }` : ''}
       vec3 N = normalize(vec3(s.x, 1.0, s.y)), R = reflect(V, N); R.y = abs(R.y) + 0.004;
       vec3 rc = sk(normalize(R)) * 1.05;
       vec2 sg = sign(R.xz), t2 = (uO - p * sg) / (abs(R.xz) + 1e-5); float t = min(t2.x, t2.y), hh = R.y * t; vec2 hit = p + R.xz * t;
-      float bank = t2.x < t2.y ? step(0.0, R.x) : step(0.0, R.z), al = t2.x < t2.y ? hit.y : hit.x, bn = texture2D(nz, hit * 0.21).g;
-      float who = texture2D(nz, vec2(al * 0.11, 0.3)).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
-      vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), texture2D(nz, vec2(al * 0.4, hh * 0.3)).r), smoothstep(0.18, 0.3, hh));
+      float bank = t2.x < t2.y ? step(0.0, R.x) : step(0.0, R.z), al = t2.x < t2.y ? hit.y : hit.x, bn = textureLod(nz, hit * 0.21, 1.5).g;   /* 指定用哪一層縮小圖：轉角兩邊查的地方差很遠，讓顯示卡自己挑會挑錯，水面上多一條彎彎的黑線 */
+      float who = textureLod(nz, vec2(al * 0.11, 0.3), 1.0).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
+      vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), textureLod(nz, vec2(al * 0.4, hh * 0.3), 1.0).r), smoothstep(0.18, 0.3, hh));
       rc = mix(rc, mix(rice, men, bank), 1.0 - smoothstep(top - 0.1, top + 0.05, hh));
       float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.04, 0.56, pow(1.0 - c0, 3.0)) * (1.0 - murk * 0.4) * (1.0 - silt * 0.22);
       rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.66) * vec3(0.78, 0.69, 0.56);
-      vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.112, 0.074, 0.038), mudN) * (0.74 + 0.52 * mudF); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
-      gl_FragColor = vec4(mix(mud, rc, F), 1.0);${PADDY_END}` }));
+      vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.126, 0.083, 0.042), smoothstep(0.2, 0.8, mudN)) * (0.70 + 0.6 * smoothstep(0.15, 0.85, mudF)); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
+      float sg2 = max(dot(R, vec3(0.455, 0.682, 0.573)), 0.0); vec3 sun = vec3(1.0, 0.93, 0.78) * (pow(sg2, 900.0) * 2.2 + pow(sg2, 40.0) * 0.07);   // 太陽在水面上的反光：小波紋打散成一點一點
+      gl_FragColor = vec4(mix(mud, rc, F) + sun, 1.0);${PADDY_END}` }));
   m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
 }
 // 遠景（assets/img/paddy/far.webp，Blender 算的一條長圖：仰角 -4.5～18 度，站在球場中間 2.1 公尺高看出去）：同一張圖，地平線以下投影在外面的田上、以上貼在一圈牆上

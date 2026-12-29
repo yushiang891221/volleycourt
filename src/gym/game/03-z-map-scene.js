@@ -97,21 +97,29 @@ function mapNormalFrom(h, N, k) {   // 高度 → 法線貼圖
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());   /* 12-17 手機 4（見 mapSandTex） */ return t;
 }
+// 一粒一粒的顆粒：每點亂數，再跟旁邊混一點（0～1，可以無縫重複）
+function mapGrain(N, seed) {
+  const r = rnd32(seed), a = new Float32Array(N * N), o = new Float32Array(N * N); for (let i = 0; i < a.length; i++) a[i] = r();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = ((y + 1) % N) * N, v = y * N, e = (x + 1) % N; o[v + x] = Math.min(1, Math.max(0, (a[v + x] * 0.52 + a[v + e] * 0.17 + a[u + x] * 0.17 + a[u + e] * 0.14 - 0.5) * 1.35 + 0.5)); }
+  return o;
+}
 // 沙子：細顆粒＋風吹的小波紋＋一點貝殼碎屑；一張 2.5 m
 function mapSandTex() {
-  const N = 512, h = mapTileNoise(N, [[4, 0.3], [16, 0.25], [64, 0.2], [256, 0.12], [512, 0.13]], 11), r = rnd32(12);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; h[i] += 0.07 * Math.sin(2 * Math.PI * (5 * x / N + 2 * y / N) + h[i] * 5); }
+  const N = 512, h = mapTileNoise(N, [[4, 0.34], [16, 0.2], [48, 0.07]], 11), r = rnd32(12);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; h[i] += 0.028 * Math.sin(2 * Math.PI * (9 * x / N + 4 * y / N) + h[i] * 9); }
+  const gr = mapGrain(N, 13);   // 12-29 使用者「地板材質要注意」：一粒一粒的細沙（以前中間大小的雜訊太重，近看像一條條蟲紋）
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), img = c.createImageData(N, N), d = img.data;
   for (let i = 0; i < N * N; i++) {
-    let k = 0.9 + 0.36 * (h[i] - 0.5) + (r() - 0.5) * 0.12, cr = 247, cg = 228, cb = 188;   // 12-11 使用者給熱帶海灘照片：淺米白的細沙（之前金黃太黃）
-    const s = r(); if (s < 0.012) { cr = 150; cg = 128; cb = 104; } else if (s < 0.022) { cr = 255; cg = 250; cb = 240; k = 1; }
-    d[i * 4] = Math.min(255, cr * k); d[i * 4 + 1] = Math.min(255, cg * k); d[i * 4 + 2] = Math.min(255, cb * k); d[i * 4 + 3] = 255;
+    let k = 0.9 + 0.3 * (h[i] - 0.4) + (gr[i] - 0.5) * 0.3 + (r() - 0.5) * 0.1, cr = 250, cg = 229, cb = 187;   // 12-11 使用者給熱帶海灘照片：淺米白的細沙（之前金黃太黃）
+    const s = r(); let al = 255; if (s < 0.02) { cr = 158; cg = 132; cb = 104; } else if (s < 0.032) { cr = 255; cg = 250; cb = 240; k = 1; } else if (s < 0.036) al = 130 + Math.floor(r() * 90);   // al＝會閃的石英粒（mapSandMat 用透明度那一格認，不另外加圖）
+    d[i * 4] = Math.min(255, cr * k); d[i * 4 + 1] = Math.min(255, cg * k); d[i * 4 + 2] = Math.min(255, cb * k); d[i * 4 + 3] = al;
   }
   c.putImageData(img, 0, 0);
   /* 12-17 使用者「降熱度又提升 FPS」：手機沙灘 6 對 6 清晰度降到 1.0 還是每秒約 30 格、體育館 1.4 就滿 60 → 沙灘多的是沙地：每個點讀約 18 次高度圖（坑影＋起伏），而且都是斜看加強銳利（各向異性）的讀法、沙地占畫面約 1/3。
      手機把斜看銳利度降一半：沙面、沙面法線 8 → 4，高度圖 4 → 2（本機逐點比對：最多差 14／255，差超過 6 的像素 0.03%）。坑影次數不再減（減到 3 次坑邊看得出來） */
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  return { map, nor: mapNormalFrom(h, N, 14) };
+  for (let i = 0; i < h.length; i++) h[i] += (gr[i] - 0.5) * 0.16;
+  return { map, nor: mapNormalFrom(h, N, 11) };
 }
 // 海浪：整數頻率的正弦波疊起來（才能無縫重複）
 function mapWaveTex() {
@@ -459,8 +467,8 @@ function mapSandMat(sand) {
   /* 12-17 使用者「怎麼讓手機更不燙」選「球場裡看不出差別的東西再簡化」：沙地每個像素都要往太陽方向看 8 次有沒有被坑邊擋住（約 26 次讀貼圖），
      沙子占沙灘畫面大半 → 12-24 先算好放進圖裡（hgFill），畫的時候讀 1 次；手機坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
   const SN = MAPX.kind === 'snow';
-  if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.5, 0.5); }
-  m.customProgramCacheKey = () => 'mapSand3' + (MAP_LITE ? 'L' : '') + (SN ? 'S' : '');
+  if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.6, 0.6); }
+  m.customProgramCacheKey = () => 'mapSand4' + (MAP_LITE ? 'L' : '') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec2 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -493,6 +501,9 @@ vec4 sandAt(vec2 w, vec2 gx, vec2 gy, float tf) {
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.74, 0.95), sh * max(hNear, 0.5) * 0.85) * (1.0 + clamp(hC * 2.0, -0.08, 0.03));` : `diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));`}
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
         diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
+      .replace('#include <opaque_fragment>', `{ float gq = 1.0 - diffuseColor.a; if (gq > 0.1) { vec3 gv = normalize(cameraPosition - vec3(vSW.x, 0.0, vSW.y));   // 一粒一粒閃：每一粒朝的方向不同，走動時亮的換別粒；遠處縮小圖混在一起自己就沒了
+        outgoingLight += vec3(${SN ? '0.85, 0.95, 1.1' : '1.0, 0.92, 0.75'}) * pow(max(0.0, sin(gq * 300.0 + dot(gv, vec3(37.0, 23.0, 41.0)))), 10.0) * ${SN ? '1.5' : '0.8'}; } }
+      #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 hg = vec3(-sS.x, 0.0, -sS.y) * 2.2 * (0.4 + 0.6 * hNear);
         normal = normalize(normal + mat3(viewMatrix) * hg); }`);

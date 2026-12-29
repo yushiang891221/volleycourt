@@ -3,7 +3,7 @@
 //   畫進一張 512×256 的小圖（顯示記憶體 0.5 MB），牆、地板、屋頂各查一次。太陽跟人的影子同一個方向，光斑都在邊線外；球場中間的亮度跟以前一樣，白線、球、人都不動。
 //   圖沒有變多：練球室的白線那層本來還貼一張水泥地的凹凸圖（1024×1024，顯示記憶體 5.3 MB，白線上看不出來）→ 樣板開著就不貼、也不下載。
 // 紅＝整體多亮（×1.6）、綠＝太陽、藍＝牆面不均勻。樣板開關（VBSettings.sample）關著時完全不碰材質，跟以前一模一樣。
-const GYM_LIT = CART_ON && typeof VBSettings !== 'undefined' && !!VBSettings.sample, GYM_LM = { tex: null, k: { value: 0 } };
+const GYM_LIT = CART_ON && typeof VBSettings !== 'undefined' && !!VBSettings.sample, GYM_LM = { tex: null, k: { value: 0 }, cube: null, cu: { value: null } };
 function gymLightTex() {
   if (GYM_LM.tex) return GYM_LM.tex;
   const t = GYM_LM.tex = texLoader.load('assets/img/practice/gym-light.webp', () => { GYM_LM.k.value = 1; window.wakeRender && window.wakeRender(600); });   // 圖還沒到之前照以前的亮度
@@ -17,13 +17,26 @@ const GYM_LM_UV = {
   float gs = abs(gn.z) > abs(gn.x) ? (gw.z < 0.0 ? gx : 61.0 + gx) : (gw.x > 0.0 ? 34.0 + gz : 95.0 + gz);
   vGymL = vec2(gs / 122.0, (204.5 + (1.0 - clamp(gw.y / 10.0, 0.0, 1.0)) * 47.0) / 256.0);`,
 };
+// 木地板上的亮光漆：把館的窗戶、柱子、牆先拍成一張很小的環境圖，照「看過去反射到哪面牆」查一次；每片木板的角度差一點點（用木板自己的深淺當角度，不多查圖），接縫不反光
+const GYM_VARNISH = `
+  vec3 rv = normalize(vGw - cameraPosition); float pk = diffuseColor.g - 0.30; vec3 rf = normalize(vec3(rv.x + pk * 0.05, max(-rv.y, 0.002), rv.z + pk * 0.16)), rt = (vec3(sign(rf.x) * 17.0, 11.0, sign(rf.z) * 13.5) - vec3(vGw.x, 0.0, vGw.z)) / rf; float rl = min(rt.x, min(rt.y, rt.z));
+  float rk = (0.06 + 0.78 * pow(1.0 - rf.y, 3.2)) * smoothstep(0.10, 0.24, diffuseColor.g);
+  outgoingLight = outgoingLight * (1.0 - rk * 0.75) + textureLod(gymCube, vGw + rf * rl - vec3(0.0, 3.0, 0.0), 1.3).rgb * rk;`;
+function gymEnvShot() {
+  if (GYM_LM.cube || renderer.getContext().isContextLost()) return;
+  const K = GYM_LM.cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); GYM_LM.cu.value = K.texture;
+  const hide = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== buildingGroup) { hide.push(o); o.visible = false; }
+  const cc = new THREE.CubeCamera(0.1, 60, K), bv = buildingGroup.visible; buildingGroup.visible = true; cc.position.set(0, 3, 0);
+  try { cc.update(renderer, scene); } catch (e) { console.warn('[練球室倒影]', e); } finally { buildingGroup.visible = bv; for (const o of hide) o.visible = true; }
+}
 function gymLightMat(m, kind) {
   if (m.userData.gymL) return; m.userData.gymL = kind;
   m.onBeforeCompile = (s) => {
+    const FL = kind === 'floor'; if (FL) s.uniforms.gymCube = GYM_LM.cu;
     s.uniforms.gymLM = { value: gymLightTex() }; s.uniforms.gymLK = GYM_LM.k;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec3 gw = (modelMatrix * vec4(transformed, 1.0)).xyz; ${GYM_LM_UV[kind]} }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL; uniform sampler2D gymLM; uniform float gymLK;')
-      .replace('#include <opaque_fragment>', `{ vec3 gl = texture2D(gymLM, vGymL).rgb; outgoingLight = mix(outgoingLight, outgoingLight * gl.r * 1.6 * (0.5 + gl.b) + diffuseColor.rgb * vec3(1.0, 0.84, 0.58) * gl.g * 1.5, gymLK); }\n#include <opaque_fragment>`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL;' + (FL ? ' varying vec3 vGw;' : '')).replace('#include <project_vertex>', `#include <project_vertex>\n{ vec3 gw = (modelMatrix * vec4(transformed, 1.0)).xyz; ${FL ? 'vGw = gw;' : ''} ${GYM_LM_UV[kind]} }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL; uniform sampler2D gymLM; uniform float gymLK;' + (FL ? ' varying vec3 vGw; uniform samplerCube gymCube;' : ''))
+      .replace('#include <opaque_fragment>', `{ vec3 gl = texture2D(gymLM, vGymL).rgb; outgoingLight = mix(outgoingLight, outgoingLight * gl.r * 1.6 * (0.5 + gl.b) + diffuseColor.rgb * vec3(1.0, 0.84, 0.58) * gl.g * 1.5, gymLK);${FL ? GYM_VARNISH : ''} }\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'gymL' + kind; m.needsUpdate = true;
 }
@@ -32,4 +45,5 @@ function gymLightOn() {   // 場館零件蓋好、合併之前叫一次（batchO
   for (const g of zonesGroup.children) g.traverse((o) => { if (o.isMesh && o.material.map && o.material.map === gymWoodMat?.map) gymLightMat(o.material, 'floor'); });
   winMat.emissive.set('#FFF6E4'); winMat.emissiveIntensity = 1.0; plasterMat.normalScale.set(0.8, 0.8);   // 光從窗戶來，窗戶要比牆亮；牆面粉刷的起伏看得到一點
   buildingGroup.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; if (m.normalMap && m.normalMap === roofSheetMat.normalMap) gymLightMat(m, 'roof'); else if (m.normalMap && m.normalMap === plasterMat.normalMap) gymLightMat(m, 'wall'); });
+  gymEnvShot();
 }
