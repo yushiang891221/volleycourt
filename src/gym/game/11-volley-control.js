@@ -2584,10 +2584,22 @@ function vbFoeBall(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者：「一傳接起來 就不見了」「站哪裡的不用吧 但是球要有落點圈 就是隊友接到哪 跟對發打過來的意思一樣」：
    隊友一傳（我們這隊第一下、不是自己碰的）也畫白色落點圈；不把人帶過去（12-17 拿掉的藍圈是舉球員要站的位置，這裡只畫球掉到地上的地方） */
+/* 12-29 使用者「還是會沒有球落點的問題」：以前只看隊友的第一下。現在自己接起來的（以前整段沒有圈）、第二下用接的、第二下沒舉好的，掉在自己半場都畫；
+   舉得好、有人會去扣的照舊不畫（給你的有黃圈），第三下、發球、打過去的也不畫（救不了或不用救） */
 function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有這個函式，上面用 typeof 擋）
-  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || b.mine) return false;
-  const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
-  return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] === 1;
+  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || /^(serve|spike|tip|hit)$/.test(b.lk || '')) return false;
+  const me = vmTeamOf(vmMe()), T = vmTouchNow() || {}, wait = !!b.mine && (T.last !== vmMe() || !!T.blk && b.lk !== 'block');   // wait＝自己剛碰到，連線的紀錄還沒到
+  if (me < 0 || T.serve && !wait || T.team !== me && !wait) return false;
+  const n = T.team !== me || T.serve ? 1 : T.n + (wait ? 1 : 0); return n === 1 || n === 2 && (b.lk !== 'set' || vbSetOff(b));
+}
+// 沒舉好：掉到 2.5 公尺以下還沒有人扣，或一舉出去就看得出舉到標誌桿外、沒有隊友趕得到（電腦互打 400 顆有人扣的舉球，沒有一顆掉到 2.3 公尺以下才扣）
+function vbSetOff(b) {
+  if (b.v.y < 0 && b.m.position.y < 2.5) return true;
+  if (b.offT !== b.setT) {
+    b.offT = b.setT; const s = vbPredict(vbTruePos(b), b.v, 2.6, b), by = b.mine ? vmMe() : (vmTouchNow() || {}).last, [x, z] = s ? vmL(s.x, s.z) : [0, 0];
+    b.off = !s || Math.abs(z) > 5.2 || !VM.team[vmTeamOf(vmMe())].some((id) => { const q = id !== by && vmPosNow(id); return q && Math.hypot(q.x - x, q.z - z) < 1.2 + 3.2 * s.t; });
+  }
+  return b.off;
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
@@ -2600,12 +2612,14 @@ function vbDrillFeed(b) {
   const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
   return !b || (b === TUT_COACH.ball && !TUT_COACH.settled && !b.mine && !b.floorHit && (b.lk || '') === k);
 }
-function vbAssist(inputMag, dt) {
+/* only＝撲出去、倒在地上、舉球轉盤開著：只更新落點圈（以前這段時間完全沒算，圈停在舊的地方或整段沒有），不當成要接的球 */
+function vbAssist(inputMag, dt, only = false) {
   VB.target = null; VB.land = null;
   const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && !TUT_COACH.id;   // prac＝自由練習的自己玩（沒開陪練）
   if ((drill && !vbDrillFeed()) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;
   if (walk.hold || walk.sit) return null;
-  const ct = vbCourt(); if (!ct) return null;
+  /* 比賽中：追球追到場外、踩過中線，也照自己隊的半場算（以前離場太遠就整個沒有圈） */
+  const mt = VM.on && VM.c && typeof vmSide === 'function' ? vmTeamOf(vmMe()) : -1, ct = mt >= 0 ? { c: VM.c, lx: vmSide(mt) } : vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
@@ -2613,20 +2627,22 @@ function vbAssist(inputMag, dt) {
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
       feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed, foe = !far && typeof vbFoeBall === 'function' && vbFoeBall(b);
     if (drill && !feed) continue;
-    let only = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
-    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((only = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
+    let just = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((just = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
-    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; only = true; }
-    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
-    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (only && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
+    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; just = true; }
+    let pr = vbPredict(bp, b.v, 0.8, b); if (!pr && (mate || foe)) { pr = vbPredict(bp, b.v, BALL_R, b); just = true; }   /* 彈得很低、到不了腰高的球 */
+    if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5)) continue;
+    if (vbNetStop(ct.c, bp, b, pr)) { if (!mate) continue; const [l0, z0] = toLocalOf(ct.c, bp.x, bp.z), [l1, z1] = toLocalOf(ct.c, pr.x, pr.z), f = l0 / (l0 - l1), [x, z] = toWorldOf(ct.c, sg * 0.35, z0 + (z1 - z0) * f); pr = { t: pr.t, x, z, at: true }; }   /* 自己隊接去撞網的：會沿著網子掉下來，圈畫在網子底下 */
+    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (just && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
     const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr;
-    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe) continue; only = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
+    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe && !mate) continue; just = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
-    if (mate || only || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
+    if (mate || just || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
       if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
-  VB.target = best; VB.land = best ? null : land;
-  return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
+  VB.target = only ? null : best; VB.land = only ? best || land : best ? null : land;
+  return !only && typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
 }
 /* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
    - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：手機固定 5 m；電腦預設關、打開也是 5 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
@@ -2834,7 +2850,7 @@ function vbRings() {
   const now = performance.now(), w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
   const t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w; VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) {
-    const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
+    const pr = t.at ? t : vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
     R.k = clamp(R.k + ((on ? 1 : -1) * Math.min(100, now - R.t)) / 180, 0, 1); R.t = now; if (on) { R.x = w.x; R.z = w.z; }
     const e = R.k * R.k * (3 - 2 * R.k);
     VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); VB.ringEnd = { b: t.b, y: t.b.m.position.y, k: vbRingKey(t.b), t: now, end: 0 };
