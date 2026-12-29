@@ -15,7 +15,7 @@ const count = {}, bytes = {}, warns = [], list = [];
 for (let r = 0; r < rooms; r++) {
   const M = { frame: null, msgs: 0 }, seats = [Array(n).fill(null), Array(n).fill(null)], ids = [];
   for (let i = 0; i < real; i++) { const id = 'p' + (i + 1); seats[i % 2][i >> 1] = id; ids.push(id); }
-  const m = new MatchHost((t, d) => { const s = JSON.stringify(d); count[t] = (count[t] || 0) + 1; bytes[t] = (bytes[t] || 0) + s.length; note(`${r} ${T.toFixed(3)} ${t} ${s}`); if (t === 'match-frame') M.frame = d; }, () => {}, (...a) => warns.push(a.map(x => x && x.stack || x).join(' ')));
+  const m = new MatchHost((t, d) => { const s = JSON.stringify(d); count[t] = (count[t] || 0) + 1; bytes[t] = (bytes[t] || 0) + s.length; note(`${r} ${T.toFixed(3)} ${t} ${s}`); if (t === 'match-frame') M.frame = d; }, () => {}, (...a) => warns.push(a.map(x => x && x.stack || x).join(' ')));   rs = seed0 * 131 + r + 1;   // 建 3D 零件（編號）也會抽亂數，建好才歸位：少建零件不該讓後面的比賽錯開
   m.start({ c: { id: 'c', x: 0, z: 0, rot: 0 }, sg: -1, six: n > 2, count: n, seats, names: Object.fromEntries(ids.map(i => [i, i])), requireFrameAck: real > 0, rules: { ...(arg('fun', '') ? { fun: arg('fun', '') } : {}), ...(arg('map', '') ? { map: arg('map', '') } : {}), speed: 0.7, count: n, lv: 1 + (seed0 + r) % 5, to: 25 } });
   m.g.GAME_RNG.s = seed0 * 1000 + r + 1; list.push({ m, ids, M });
 }

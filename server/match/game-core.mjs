@@ -4984,7 +4984,7 @@ export function createGameCore(S = {}) {
     get walk() { return walk; },
   };
   let AI_ENGINE = null;
-  function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi({ gameRandom, BALL_R, JUMP_G, NET, NETS, ROLE_SUPER, THREE, V6_BASE, V6_NAME, VM, VM_LEVELS, balls, ballsGroup, clamp, netBallHit, newBallMesh, rkGauss, serveVel, sfx, staCfg, staCost, get state() { return state; }, toast, vbClearAir, vbHardDefl, vbImpact, vbLaunch, vbMarkSet, vbShotVel, vm6Front, vm6Idx, vm6P, vmBallL, vmClaim, vmL, vmLv, vmMe, vmOnTouch, vmOppPos, vmPos, vmPositionSetters, vmPredL, vmPro, vmProLv, vmRoomClamp, vmServer, vmSide, vmSmallCount, vmSmallLabel, vmTeamOf, vmW, walk })); }
+  function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi({ gameRandom, BALL_R, JUMP_G, NET, NETS, ROLE_SUPER, THREE, V6_BASE, V6_NAME, VM, VM_LEVELS, balls, ballsGroup, clamp, netBallHit, newBallMesh, rkGauss, serveVel, sfx, staCfg, staCost, get state() { return state; }, toast, vbClearAir, vbHardDefl, vbImpact, vbLaunch, vbMarkSet, vbNetArc, vbShotVel, vm6Front, vm6Idx, vm6P, vmBallL, vmClaim, vmL, vmLv, vmMe, vmOnTouch, vmOppPos, vmPos, vmPositionSetters, vmPredL, vmPro, vmProLv, vmRoomClamp, vmServer, vmSide, vmSmallCount, vmSmallLabel, vmTeamOf, vmW, walk })); }
   let frameNo = 0, lastT = performance.now(), frameT = 0;
   function vmSmallCount() { const n = VM.six && VM.team?.[0]?.length; return n === 1 || n === 3 || n === 4 || n === 5 ? n : 0; }
   function vmPositionSetters(team) {
