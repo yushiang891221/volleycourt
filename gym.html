@@ -23857,7 +23857,7 @@ function vbReceive() {
   if (walk.emote?.keyframes) return;
   if (VM.on && walk.hold) { toast('拿著球：到發球區按左鍵發球', 1400); return; }
   if (walk.hold || skill.mode) { skillPress('bump'); return; }
-  if ((walk.keys.has('shift') || walk.joyRun) && !(typeof okOn === 'function' && okOn()) && vbDive()) return;   // 衝刺中按接球＝撲救（手機簡單操作：只有大鍵寫「撲」才撲）
+  if (walk.keys.has('shift') && !(typeof okOn === 'function' && okOn()) && vbDive()) return;   // 鍵盤：按著衝刺鍵按接球＝撲救。手機 12-29 使用者「每次移動按接球就是會撲接的動作」→ 搖桿推到底不算，要撲按「撲救」
   if (walk.dive || walk.down > 0) return;
   walk.recv = { t0: performance.now(), up: performance.now(), prev: null, hold: true }; walk.recvTilt = walk.recvAim = 0; pose = 'bump'; hands.visible = true;
 }
@@ -32625,7 +32625,7 @@ async function prepareCreatorShot() {
 
 // ---- WEB-026 手機操作（2026-11-17）：只在觸控裝置啟動，電腦（滑鼠）完全不跑這裡的任何東西
 //   畫面只留：左下搖桿、右下五顆鈕（扣（發）、撲、舉、接、攔）、右上 ☰ 選單
-//   搖桿：輕推＝走、推到邊緣＝跑；跑動中按「接」＝撲救（跟電腦 Shift＋V 一樣）
+//   搖桿：輕推＝走、推到邊緣＝跑；跑動中按「接」照樣是接球（12-29 以前會變成撲），要撲按「撲救」
 //   撲（12-26 使用者「跳在手機好像沒甚麼用是不是拿掉換成撲救」）：按下去就撲；搖桿有推（輕推也算）＝往那邊撲，沒推＝往球的落點，沒有球＝往前。位置大小沿用以前的「跳」
 //   要跳：「扣」「攔」自己會跳、「舉」遇到高球會跳；地上點一下「扣」＝起跳，空中再點一下＝吊球、再按住＝蓄力扣、改按「舉」＝跳舉
 //   扣：地上按住＝起跳＋蓄力；（沒有陀螺儀時）按住拖曳＝左右定方向、往上打長、往下扣釘；放開＝揮臂；在空中輕點一下＝吊球
@@ -33039,7 +33039,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (!p.wait || !ok() || walk.dive || walk.down > 0) return; p.wait = false;
       if (A === ACT.bump ? walk.recv || walk.hold || skill.mode : walk.setAim || SETM.m || walk.hold) return;
       tbAdd('join'); p.x = p.cx; p.y = p.cy; p.t = performance.now();
-      const run = walk.joyRun; walk.joyRun = false; A.down(p); walk.joyRun = run;   // 搖桿還推在「跑」：這裡是接，不是再撲一次
+      A.down(p);
     });
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     const drop = () => { w = null; if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); }; RELEASE.push(drop); DROP.push(drop);

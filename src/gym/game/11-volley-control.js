@@ -1355,7 +1355,7 @@ function vbReceive() {
   if (walk.emote?.keyframes) return;
   if (VM.on && walk.hold) { toast('拿著球：到發球區按左鍵發球', 1400); return; }
   if (walk.hold || skill.mode) { skillPress('bump'); return; }
-  if ((walk.keys.has('shift') || walk.joyRun) && !(typeof okOn === 'function' && okOn()) && vbDive()) return;   // 衝刺中按接球＝撲救（手機簡單操作：只有大鍵寫「撲」才撲）
+  if (walk.keys.has('shift') && !(typeof okOn === 'function' && okOn()) && vbDive()) return;   // 鍵盤：按著衝刺鍵按接球＝撲救。手機 12-29 使用者「每次移動按接球就是會撲接的動作」→ 搖桿推到底不算，要撲按「撲救」
   if (walk.dive || walk.down > 0) return;
   walk.recv = { t0: performance.now(), up: performance.now(), prev: null, hold: true }; walk.recvTilt = walk.recvAim = 0; pose = 'bump'; hands.visible = true;
 }

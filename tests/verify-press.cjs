@@ -40,6 +40,7 @@ for (const [s, k] of [['來回中', 'v'], ['來回中', 'b'], ['來回中', ' ']
 { const g = game(); g.c.RP.on = true; g.c.RP.hl = {}; g.c.$('rp-skip').gone = true; g.press('b'); assert.deepEqual(g.fx.map((x) => x[1]), ['記分板'], '電腦一個人打、畫面上沒有「跳過」：抖記分板'); }
 console.log(`過：電腦 ${n} 種（每顆鍵 × 每種情況）都有反應，連按不會一直閃，沒體力和倒地分得出來`);
 { const g = game(); g.c.$('wk-cross').gone = true; g.W.down = 2; g.press('b'); assert.deepEqual(g.fx.map((x) => x[1]), ['記分板'], '沒有準心的玩法：抖記分板'); }
+{ const g = game(); g.W.joyRun = true; g.press('v'); assert(!g.W.dive && g.W.recv?.hold, '手機搖桿推到底按「接」：就是接球，不會撲'); const k = game(); k.W.keys.add('shift'); k.press('v'); assert(k.W.dive, '鍵盤按著衝刺鍵按接球：照樣撲'); }
 // 新加的鍵要登記：不是會檢查的（act），就是自己看得到反應的（own，要寫是什麼反應）
 const g0 = game(), P = vm.runInContext('PRS', g0.c), all = [...st.slice(st.indexOf('const bindings = ['), st.indexOf('];', st.indexOf('const bindings = ['))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\['([^']+)','[^']*','[^']*'\]/g)].map((m) => m[1]); assert(all.length >= 24, '設定裡的鍵沒讀到 ' + all.length);
 for (const k of all) assert(P.act.includes(k) || P.own[k], `設定裡的鍵「${k}」沒有登記按下去的反應（08-z-press.js 的 act 或 own）`);
