@@ -1249,7 +1249,9 @@ async function attachHead(R, L) {
   for (const { f, geo } of pieces) {
     const m = new THREE.Mesh(geo, VMAT(f.mat));
     if (EYE_ON()) eyeMat(R, m.material, f.kind, geo);
-    if (f.kind === 'brow' || f.kind === 'line') { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; }   // 貼著臉皮的薄片：遠遠看也不會跟臉皮閃爍
+    const mouth = /FaceMouth/.test(f.mn);   // 嘴巴裡面（牙齒、舌頭）：12-29 以前跟睫毛一起往前推，側面看牙齒會透過臉皮變成白點。嘴巴不會張開 → 不往前推、塗成唇線的深色；不能整片拿掉，它塞著嘴唇的縫（拿掉遠看會看穿）
+    if (mouth) m.material.color.setRGB(skinW.r * 0.36, skinW.g * 0.2, skinW.b * 0.18);
+    if (f.kind === 'brow' || (f.kind === 'line' && !mouth)) { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; }   // 貼著臉皮的薄片：遠遠看也不會跟臉皮閃爍
     m.renderOrder = 10 + ({ skin: 0, white: 1, iris: 2, brow: 3, line: 3, hl: 4 })[f.kind]; m.frustumCulled = false; m.userData.kind = f.kind;
     if (f.kind === 'skin') { m.material.color.setRGB(skinW.r / base.r, skinW.g / base.g, skinW.b / base.b); if (FACE_OUTLINE) { gf.add(m); makeOutline(m, FACE_OUTLINE); continue; } }   /* 臉的外框線：下巴形狀看得出來 */
     if (/Eyeline|Eyelash/.test(f.mn) && f.mat.color.r < 0.8) m.material.color.set(/^M/.test(f.mn) ? '#8A756F' : '#4A3431');   /* 睫毛、眼線的貼圖是灰階，顏色在材質上（以前漏了，變成灰白色）；男生的眼睛淡一點，不像畫眼線；本來就是彩色貼圖的不動 */

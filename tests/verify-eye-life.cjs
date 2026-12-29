@@ -11,6 +11,8 @@ const root = path.resolve(__dirname, '..'), U = (f) => pathToFileURL(f).href, re
     for (const f of [E.EYE_ON, S.FORM_ON]) { delete globalThis.VBSettings; assert.equal(f(), false); globalThis.VBSettings = { sample: false }; assert.equal(f(), false); globalThis.VBSettings = { sample: true }; assert.equal(f(), true); }
     for (const [name, use, gate] of [['lidMorph', /lidMorph\(out/g, 'if (EYE_ON())'], ['eyeMat', /eyeMat\(R/g, 'if (EYE_ON())'], ['skinForm', /skinForm\(T/g, 'if (FORM_ON())'], ['formGlsl', /formGlsl\(sh\)/g, 'if (fm)'], ['eyeTick', /eyeTick\(EYE_C/g, 'if (EYE_C)']]) { const L = src.split('\n').filter((l) => use.test(l) && !/^import/.test(l)); assert.equal(L.length, 1, name + ' 應該只接一處'); assert(L[0].includes(gate), name + ' 要看開關'); }
     assert(!/attributes\.position\.(set|array)|P\.setXYZ/.test(read('js/skin-form.js')), '手腳深淺不能動到點的位置');
+    // 12-29 嘴邊小白點：嘴巴裡面那片不能跟睫毛一起往前推（牙齒會透過臉皮），也不能不畫（嘴唇的縫會看穿）
+    assert(src.includes("const mouth = /FaceMouth/.test(f.mn)") && src.includes("(f.kind === 'line' && !mouth)) { m.material.polygonOffset = true"), '嘴巴裡面不能往前推'); assert(!/isHiddenPart = .*Mouth/.test(src), '嘴巴裡面要畫，塞住嘴唇的縫');
     // 閉眼：上緣和下緣的點要碰在一起，嘴巴那邊不動
     const N = 24, rim = (s) => { const at = (k, h) => new T.Vector3(s * (0.015 + 0.03 * k / N), h * Math.sin(Math.PI * k / N), -0.08); return { pts: [...Array.from({ length: N + 1 }, (_, k) => at(k, 0.012)), ...Array.from({ length: N - 1 }, (_, k) => at(k + 1, -0.008))] }; }, rims = { 1: rim(1), '-1': rim(-1) };
     const pts = [...rims[1].pts, ...rims[-1].pts, new T.Vector3(0, -0.06, -0.08)], g = new T.BufferGeometry().setFromPoints(pts); E.lidMorph([{ f: { kind: 'skin', mn: 'Face_00_SKIN' }, geo: g }], rims, N);
