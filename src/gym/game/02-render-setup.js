@@ -5,6 +5,7 @@ const host = $('canvas-host');
    後製每張要多寫一張半精度暫存畫面＋轉色＋SMAA 三次，共約 4 次全畫面；手機顯示卡的多重取樣反鋸齒（antialias）幾乎不花力氣，邊一樣平順、不會糊 */
 const PHONE_DIRECT = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const renderer = new THREE.WebGLRenderer({ antialias: PHONE_DIRECT });
+cheapSkin(THREE.ShaderChunk);   // 12-29 骨架少算一半以上的乘法，結果一樣（要在任何材質編譯之前）
 {   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）；12-24 電腦也用
   const a = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', c = THREE.ShaderChunk.lights_fragment_maps;
   if (c.includes(a)) THREE.ShaderChunk.lights_fragment_maps = c.replace(a, 'radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
