@@ -1,8 +1,8 @@
 // 12-28 新手教學重做第 7、8 項（使用者「要做」）：第一次配對前問一次——還沒自己扣到過球：先練一下；第一次打 6 對 6：先看站位。
 //   什麼時候問在 js/lobby-new.js 的 firstAsk。選「直接打」馬上配對；關掉（Esc）就回大廳。回傳 'learn'／'play'／''
 const ASK = {
-  atk: ['先練一下扣球嗎？', '先練一下', 'c-atk', 'c-2v2'],
-  six: ['第一次打 6 對 6', '先看站位', 'c-class', 'c-6v6'],
+  atk: ['先練一下扣球嗎？', '先練一下', 'n-tut', 'n-2v2'],
+  six: ['第一次打 6 對 6', '先看站位', 'n-class', 'n-6v6'],
 };
 const CSS = `
 #first-ask { width: min(600px, calc(var(--m-w, 100vw) - 32px)); box-sizing: border-box; }

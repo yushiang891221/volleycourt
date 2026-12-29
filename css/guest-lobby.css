@@ -7,7 +7,7 @@ html.guest .l2-modes { --up: -1; }
 html.lb2.guest:not(.m-touch) .l2-modes { --h: 84px; --g: 12px; top: 112px; } html.lb2.guest:not(.m-touch) #l2 .l2-prac { top: 212px; }
 #l2 .l2-card.lk { filter: saturate(.35) brightness(.62); } #l2 .l2-card.lk:hover { filter: saturate(.5) brightness(.78); }
 #l2 .l2-card .tx small svg { width: 1.05em; height: 1.05em; margin-right: 4px; vertical-align: -.12em; stroke-width: 2.6; }
-#l2 [data-k=quick] .pw i { background-image: url(../assets/img/lobby2/c-2v2.webp); }
+#l2 [data-k=quick] .pw i { background-image: url(../assets/img/lobby2/n-2v2.webp); }
 html.guest .l2-live { display: none !important; }
 html.guest #l2 :is(.l2-ic, .l2-stk):has(> .g-lk) { opacity: .78; }
 html.guest #l2 .l2-stk > .g-lk { right: 8px; top: 2px; width: 30px; height: 30px; font-size: 18px; } html.guest #l2 .l2-mi > .g-lk { right: -5px; top: -7px; }

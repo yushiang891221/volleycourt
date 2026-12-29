@@ -284,7 +284,7 @@ async function drawJersey() {   // 貼紙用自己現在穿的顏色和號碼
 const badge = (k, n, cls) => { const s = mk('span', 'l2-st ' + cls); s.innerHTML = svg(k); s.append(num(n)); return s; };
 function drawMe() {
   if (guest()) {   // 訪客：名字＋登入（點下去就是登入）
-    const lv = mk('span', 'l2-lv g'), a = mk('span', 'l2-r1'), b = mk('span', 'l2-r2'), nm = mk('b', 'l2-name', nick()), box = mk('span', 'l2-rows'); lv.innerHTML = svg('fr'); nm.dataset.raw = '';
+    const lv = mk('span', 'l2-lv g'), a = mk('span', 'l2-r1'), b = mk('span', 'l2-r2'), nm = mk('b', 'l2-name', nick()), box = mk('span', 'l2-rows'); lv.innerHTML = svg('one'); nm.dataset.raw = '';
     a.append(nm); b.append(mk('span', 'l2-in', '登入')); box.append(a, b); me.title = window.VBGuest.LOGIN_TIP; me.replaceChildren(lv, box); return;
   }
   const p = P.cachedProgress() || {}, exp = P.expInLevel(p.exp || 0), lv = mk('span', 'l2-lv', String(P.levelOf(p.exp || 0)));
@@ -315,7 +315,7 @@ const T = [
 });
 // 12-26 使用者「全部拆出來不要選單了」「把LINE跟THREADS也都放在上面那一排 選相同風格的ICON」：原本收在選單裡的也排出來；手機、英日文用短字才放得下（長按、報讀還是全名）
 const LINE_GROUP = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA';   // 舊大廳 js/lobby-hud.js、js/lobby-mobile.js 也有一份，要一起改
-const brief = phone || (window.VBI18n?.lang || 'zh') !== 'zh', icon = (e, k, name, short) => { e.dataset.l2 = k; e.innerHTML = svg(k); e.append(mk('span', '', brief ? short || name : name)); if (short) { e.title = name; e.setAttribute('aria-label', name); } return e; };
+const brief = phone || (window.VBI18n?.lang || 'zh') !== 'zh', icon = (e, k, name, short) => { e.dataset.l2 = k; e.innerHTML = svg(k === 'pen' ? 'idea' : k); e.append(mk('span', '', brief ? short || name : name)); if (short) { e.title = name; e.setAttribute('aria-label', name); } return e; };
 const link = (k, name, url, title) => { const a = icon(mk('a', 'l2-ic'), k, name); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = title; return a; };
 const panel = (k, name, short, sel, id) => { const b = icon(btn('l2-ic'), k, name, short); b.onclick = flip(b, sel, () => $(id).click()); return b; };
 const mine = panel('me', '個人檔案', '檔案', '#profile-panel', 'profile-open'), about = panel('info', '關於遊戲', '關於', '#about-game', 'about-open'), pen = panel('pen', '匿名建議', '建議', '#feedback-panel', 'feedback-open'), X = [about, pen];   // 12-26 使用者「中間用一條線切開來」「跟遊戲本身有關的一邊 跟social media或是其他東西有關的一邊」：X＝線右邊
