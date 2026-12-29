@@ -92,7 +92,7 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
 }
 
 let cssP = null;
-const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1225c'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
+const loadCss = () => cssP ||= new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/look-room.css?v=1230'; l.onload = l.onerror = () => res(); document.head.append(l); setTimeout(res, 2500); });
 let syncT = 0;
 const syncAccount = (bad) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { await (await import('./account-flow.js')).syncAppearance(); } catch (x) { bad?.(x); } }, 300); };
 
