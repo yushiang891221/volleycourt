@@ -75,8 +75,9 @@ async function room4() {   // 四個人進房、準備、選位、台北開打
   for (const q of p) { q.R.toggleReady(); await until(() => p[0].R.snapshot.flow.ready.includes(q.id), '準備'); }
   p[0].R.begin(); await until(() => p.every(q => q.R.snapshot.flow.phase === 'pick'), '選位'); for (const [i, q] of p.entries()) q.R.pick(i);
   await until(() => p.every(q => q.on && q.frames > 3), () => '四個人都開打 ' + JSON.stringify(p.map(q => [q.on, q.frames])) + out.slice(-600), 12000);
-  assert.equal(starts(), n0 + 1); return { code, p, n0: n0 + 1, ses: p[0].ses };
+  await oneStart(n0); return { code, p, n0: n0 + 1, ses: p[0].ses };
 }
+const oneStart = async n0 => { await until(() => starts() > n0, '伺服器紀錄有開賽'); await sl(100); assert.equal(starts(), n0 + 1); };   // 12-30 比賽訊息不壓縮後，玩家會比「match start」那行紀錄更早收到開賽：等紀錄到了再數
 const same = (G, who, name) => { for (const q of who) { assert(q.on, `${name}：${q.id} 還在打`); assert.equal(q.ses, G.ses, `${name}：${q.id} 還是同一場`); assert.equal(q.local, 0, `${name}：沒有人改在自己電腦打`); } assert.equal(starts(), G.n0, `${name}：伺服器沒有重開`); assert(!all.some(q => G.p.includes(q) && q.sent.includes('srv-stop')), `${name}：沒有人叫伺服器停`); };
 const flowing = async (who, name) => { const f = who.map(q => q.frames); await until(() => who.every((q, i) => q.frames > f[i] + 5), () => name + '：資料一直來 ' + JSON.stringify(who.map((q, i) => q.frames - f[i])), 4000); };
 const oneHost = async (who, name) => until(() => who.filter(q => q.R.isHost).length === 1 && new Set(who.map(q => q.R.host)).size === 1, () => name + '：只有一個房主 ' + JSON.stringify(who.map(q => [q.id, q.R.host, q.R.isHost])), 9000);
@@ -106,7 +107,7 @@ try {
   }
   {   // 按下去那一刻房主自己斷線：不接手；連回來之後才請伺服器開
     const code2 = 'HE' + Date.now().toString(36).toUpperCase(), n0 = starts(), a = await page(code2, 'solo1', { creator: true }).open(); await until(() => a.R.isHost, '房主'); a.R.toggleReady(); a.R.begin(); a.cut(); a.R.pick(0);
-    await until(() => a.R.snapshot.flow.phase === 'playing', '自己這邊進入比賽', 7000); await sl(6500); assert.equal(a.local, 0, '自己斷線：不能在自己電腦開'); assert.equal(starts(), n0); a.back(); await until(() => a.on, '連回來請伺服器開', 20000); assert.equal(starts(), n0 + 1); assert.equal(a.local, 0);
+    await until(() => a.R.snapshot.flow.phase === 'playing', '自己這邊進入比賽', 7000); await sl(6500); assert.equal(a.local, 0, '自己斷線：不能在自己電腦開'); assert.equal(starts(), n0); a.back(); await until(() => a.on, '連回來請伺服器開', 20000); await oneStart(n0); assert.equal(a.local, 0);
     // 只有一個人：全部人都斷線，舊的伺服器會收掉房間 → 回來 9 秒左右收回等待，不會永遠停著
     a.cut(); await sl(2500); a.back(); await until(() => !a.c.VM.on && a.R.snapshot.flow.phase === 'waiting' || a.on && !a.c.NET.srvStalled && a.frames && performance.now() - a.c.VM.wire.rxAt < 300, '一個人斷線回來：接著打，或收回等待', 25000); assert.equal(a.local, 0);
     console.log('PASS 開賽時房主自己斷線不接手；一個人的房間斷線不會永遠停著'); a.quit();
