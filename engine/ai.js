@@ -432,6 +432,7 @@ export function createAi(G) {
         if (G.VM.touch.team !== a.team && G.VM.poss[a.team] && G.VM.poss[a.team].stage > 0) G.VM.poss[a.team] = null;   // 球剛從對面過來：重新分工
         const P = vmPossession(a.team, B);
         const w = P && vmDuty(P) !== a.id ? vmWaitSpot(a) : null; if (w) { a.tx = w.x; a.tz = w.z; MIND_OFF.set(a, G.VM.t); }
+        else if (P && vmMateQuick(a, P, B, sd)) { /* 真人要舉：靠過去準備、選了快攻就跳 */ }
         else if (P && G.VM.t >= a.reactAt) { if (vmDuty(P) === a.id) AI_BUSY.set(a, G.VM.t); vmAiRole(a, P, B, sd); }
       } else {
         // 球在對面：回防守位置；隊友在網前（AI 在攔網、或真人站在網前 2.2 m 內）→ 我退到後排中間補位，偏向攔網擋不到的斜線
@@ -1427,7 +1428,8 @@ export function createAi(G) {
     if (inv) { AI_BUSY.set(a, G.VM.t); if (G.VM.t >= a.reactAt) vmAiRole(a, P, B, sd); return; }
     { const w = vmWaitSpot(a); if (w) { a.run = false; a.appr = false; a.tx = w.x; a.tz = w.z; return; } }
     // 沒輪到碰球：發球還在飛＝留在接發球陣型；第一球還沒碰到＝守住位置；舉出去了＝圍到攻擊手旁邊 cover（被攔回來的球要救）；其他時候準備進攻
-    if (st === 1 && G.VM.role[a.id] === 'MB' && G.vm6Front(a.id) && P.passer !== a.id && P.setter && P.setter !== a.id && vm6Quick(a, P, B, sd)) { AI_BUSY.set(a, G.VM.t); return; }   // 舉球員是 AI 或真人都一樣：攔中先跳
+    if (G.vmSmallCount() && vmMateQuick(a, P, B, sd)) return;
+    if (st === 1 && G.VM.role[a.id] === 'MB' && G.vm6Front(a.id) && P.setter && P.setter !== a.id && (P.passer !== a.id || !G.VM.ai.has(P.setter)) && vm6Quick(a, P, B, sd)) { AI_BUSY.set(a, G.VM.t); return; }   // 舉球員是 AI 或真人都一樣：攔中先跳
     const f = st === 2 && P.attacker && P.attacker !== a.id ? vm6CoverSpot(a, P.attacker) : vm6Spot(a.team, a.id, G.VM.touch.serve ? 'serve' : st === 0 ? 'defense' : 'attack');
     a.run = false; a.appr = false;   // 接完球／沒被選為攻擊手時取消上一段助跑，正常補位
     if (f) { a.tx = f.x; a.tz = f.z; }
@@ -1469,26 +1471,55 @@ export function createAi(G) {
   /* 12-29 使用者「點一下就是給A快 長按一下下給B快」：真人舉球員選 B 快（自己的在 setAim.qb，連線的跟著狀態送來 qb）→ 中間手改跑到離舉球點約 2 m、偏 4 號位那邊起跳；
      離 4 號位太近（不到 1.4 m 的空間）、太晚才選（起跳前每秒 4 m 跑不到）就照 A 快：半路起跳會飄過頭，實測 99 球只扣到 26 球。球一律送到他跳起來的地方（vbManualSetTap） */
   const QUICK_B = { d: 2, max: 2.3, min: 1.4, run: 4 };
-  const vmWantB = function (id) { return id === G.vmMe() ? !!(G.walk.setAim?.qb || G.walk.setQ?.manual?.qb) : !!G.NET.peers.get(id)?.qb; };
+  /* 12-29 使用者「我只點一下而已還是沒有舉出A B 直接是高球」：量過，點一下時沒有人跳起來有三種——傳球離網 3 m 外整球取消、時間到了還差 1.6 m 就不跳、2～5 人的場根本沒有人會跑
+     → 真人舉球（電腦當舉球手的照舊）：離網 4.5 m 內都先跑，快攻點最遠離網 2.4 m；只要離球不到 3.2 m 就跳，球會送到他跳起來的地方。
+       C＝背後的快攻，跑到舉球點往 2 號位 1 m；選晚了跑不到就留在前面 */
+  const QUICK_H = { net: 4.5, near: 0.95, deep: 2.4, d: 3.2, c: 1, cMin: -3.3, tJ: 0.25, wait: 2.2, far: 3.1 };
+  const vmWantQ = function (id) {   // 真人舉球手選了哪一種快攻：A、B、C，沒選＝空字串（舊版只送 qb＝B 快）
+    const m = id === G.vmMe() ? { qw: G.walk.setAim?.qw || G.walk.setQ?.manual?.qw, qb: G.walk.setAim?.qb || G.walk.setQ?.manual?.qb } : G.NET.peers.get(id) || {};
+    return m.qw === 'A' || m.qw === 'B' || m.qw === 'C' ? m.qw : m.qb ? 'B' : '';
+  };
+  const vmQuickPt = function (a, P, pr, sd) {   // 真人舉球：這一下快攻在哪裡跳
+    const tx = sd * G.clamp(Math.abs(pr.x) - 0.1, QUICK_H.near, QUICK_H.deep), pL = pr.z / sd, w = vmWantQ(P.setter), go = (L) => Math.hypot(a.x - tx, a.z - sd * L) < (pr.t - 0.25) * QUICK_B.run + 0.35;
+    const bL = Math.min(pL + QUICK_B.d, QUICK_B.max), cL = pL - QUICK_H.c, B = w === 'B' && bL - pL >= QUICK_B.min && (P.qb === true || go(bL)), C = w === 'C' && cL >= QUICK_H.cMin && (P.qc === true || go(cL));
+    P.qb = B; P.qc = C; const qL = G.clamp(pL + 0.9, -2, 1.7);
+    return { x: tx, z: sd * (B ? bL : C ? cL : Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) };
+  };
   function vm6Quick(a, P, B, sd) {
     if (P.qk === undefined) P.qk = !G.VM.ai.has(P.setter) || G.gameRandom() < 0.5 ? a.id : null;   // 真人舉球時攔中一定先跳，讓你有快攻可以舉（12-25 使用者「舉快攻給 AI 他都來不及」：以前四次有一次不跳，球舉到中間沒有人）
     if (P.qk !== a.id) return false;
     const hum = !G.VM.ai.has(P.setter), hj = hum ? vmHumAir(P.setter) : null;   // 真人跳起來舉：碰球點跟著變高，攔中也要早一點跳
-    const pr = G.vmPredL(B, hum ? 2.0 + (hj ? G.clamp(hj.y, 0, 0.9) : 0) : 2.3); if (!pr || Math.abs(pr.x) > (hum ? 3.0 : 2.6)) { P.qk = null; return false; }   // 真人舉球員在額頭前碰球（比較低）   // 傳得不到位：不打快攻
+    const pr = G.vmPredL(B, hum ? 2.0 + (hj ? G.clamp(hj.y, 0, 0.9) : 0) : 2.3); if (!pr || Math.abs(pr.x) > (hum ? QUICK_H.net : 2.6)) { P.qk = null; return false; }   // 真人舉球員在額頭前碰球（比較低）   // 傳得不到位：不打快攻
     /* 12-18 玩家 Yolin「他很常跑到大砲位跳快攻」（大砲位＝4 號位）：快攻點＝舉球點往 4 號位那邊 0.9 m，第一球傳偏到左邊（真人接發常這樣）中間手就跟著跑到 4 號位起跳
        → 舉球點左右超出 -2.8～0.8 m（快攻點會超過 1.7 m）就不打快攻，照平常當誘敵、準備 */
     { const pL = pr.z / sd; if (!hum && (pL > 0.8 || pL < -2.8)) { if (a.y <= 0) { P.qk = null; return false; } } }
     if (a.y > 0) return true;
     if (P.qkJ) return false;   // 跳過了、落地了（舉球員沒舉給他）：照平常當誘敵、準備
-    const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), pL = pr.z / sd, qL = G.clamp(pL + 0.9, -2, 1.7), bL = Math.min(pL + QUICK_B.d, QUICK_B.max), goB = hum && bL - pL >= QUICK_B.min && vmWantB(P.setter) && (P.qb === true || Math.hypot(a.x - tx, a.z - sd * bL) < (pr.t - 0.25) * QUICK_B.run + 0.35), tz = (P.qb = goB) ? sd * bL : hum ? sd * (Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) : G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
-    const tJ = 0.25;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.48 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
+    const pt = hum ? vmQuickPt(a, P, pr, sd) : null, tx = hum ? pt.x : sd * Math.max(0.95, Math.abs(pr.x) - 0.1), tz = hum ? pt.z : G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
+    const tJ = QUICK_H.tJ;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.48 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
     // 真人舉球（2026-12-01 實測：起跳時離該站的地方 1.1～1.2 m、左右差 0.4～1.6 m，還沒跑到就跳了，真人沒辦法瞄）：早一點起跑，跑到定點就停住等起跳
     if (!a.run && pr.t - tJ > D / (hum ? 3.6 : 4.5) + (hum ? 0.2 : 0.05)) { a.tx = tx + sd * (hum ? 1.4 : 2.0); a.tz = tz; a.appr = false; }
     else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; if (hum && D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
-    if (a.run && pr.t < tJ && D > 1.6) { P.qk = null; a.run = false; a.appr = false; return false; }   // 12-18：時間到了還離快攻點 1.6 m 以上（跑不到）就不跳，以前在半路原地起跳（實測約一成的快攻離快攻點 2～2.6 m）；1～1.5 m 是正常助跑最後一步，照跳
+    if (a.run && pr.t < tJ && (hum ? !vmQuickIn(a, pr, sd) : D > 1.6)) { P.qk = null; a.run = false; a.appr = false; return false; }   // 12-18：時間到了還離快攻點 1.6 m 以上（跑不到）就不跳，以前在半路原地起跳（實測約一成的快攻離快攻點 2～2.6 m）；1～1.5 m 是正常助跑最後一步，照跳
     if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.2, 'jump', 0.25); a.pose = 5; a.run = false; a.appr = false; P.qkJ = true; }
     return true;
   }
+  const vmQuickIn = function (a, pr, sd) { return a.x * sd < QUICK_H.far && Math.hypot(a.x - pr.x, a.z - pr.z) < QUICK_H.d; };   // 從這裡跳，低快球送得到、也扣得過網
+  /* 2～5 人的場沒有中間手：真人要舉第二球時，最近的前排電腦（剛接完球的也可以）先靠到舉球點往 4 號位 2.2 m、離網 3～4 m 準備助跑（1.5 m 太近，4 對 4 平快會跑不到）；真人選了快攻（qw）才衝進去跳，沒選就留著打平快、高球 */
+  const vmMateQuick = function (a, P, B, sd) {
+    const V = G.VM, ids = V.team[a.team]; if (V.six ? G.vmSmallCount() < 2 : ids.length !== 2) return false;
+    if (P.stage !== 1 || !P.setter || P.setter === a.id || V.ai.has(P.setter) || !ids.includes(P.setter)) return false;
+    const hj = vmHumAir(P.setter), pr = G.vmPredL(B, 2.0 + (hj ? G.clamp(hj.y, 0, 0.9) : 0)); if (!pr || pr.x * sd < 0 || Math.abs(pr.x) > QUICK_H.net) return a.y > 0 && P.qk === a.id;
+    if (P.qk === undefined) { let best = null; for (const id of ids) { const o = V.ai.get(id); if (!o || id === P.setter || (V.six && !G.vm6Front(id))) continue; const d = Math.hypot(o.x - pr.x, o.z - pr.z); if (!best || d < best.d) best = { id, d }; } P.qk = best ? best.id : null; }
+    if (P.qk !== a.id) return false; if (a.y > 0) return true; if (P.qkJ) return false;
+    AI_BUSY.set(a, V.t); const pt = vmQuickPt(a, P, pr, sd), want = vmWantQ(P.setter);
+    if (!want) { const pL = pr.z / sd, L = pL + (pL > 1.8 ? -1 : 1) * QUICK_H.wait; a.run = a.appr = false; a.tx = sd * G.clamp(Math.abs(pr.x) + 1.6, 3, 4); a.tz = sd * L; return true; }
+    const D = Math.hypot(a.x - pt.x, a.z - pt.z);
+    if (!a.run && pr.t - QUICK_H.tJ > D / 3.6 + 0.2) { a.tx = pt.x + sd * 1.4; a.tz = pt.z; a.appr = false; }
+    else { a.run = true; a.tx = pt.x; a.tz = pt.z; a.appr = true; if (D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
+    if (pr.t < QUICK_H.tJ) { if (!vmQuickIn(a, pr, sd)) return true; a.vy = aiJump(a, 4.2, 'jump', 0.25); a.pose = 5; a.run = a.appr = false; P.qkJ = true; }
+    return true;
+  };
   function vm6CoverPlan(team, attId) {
     const P = G.VM.poss[team]; if (P?.cover?.att === attId && G.VM.t - P.cover.at < 0.15) return P.cover.map;
     const at = G.vmPos(attId); if (!at) return null;
