@@ -86,7 +86,7 @@
     const drillHints = { atk: '舉球員會舉各種球，扣倒越多寶特瓶越好。', block: '對面輪流扣球，攔死越多越好。', set: '把電腦傳來的球舉進 4 號位的籃框。', defense: '對面輪流扣球，接起來越多越好。' };
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     // 12-23 使用者「放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」：自由練習先選要練什麼，電腦一直餵；自己玩＝原本的自由練習
-    const FREE = { self: ['自己玩', 'drill'], atk: ['攻擊球路', 'atk'], fset: ['跑動舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'], own: ['自己發自己接', 'own'] };   // own＝12-29 使用者「自己發自己接」（13-z-self-rally.js）
+    const FREE = { self: ['自己玩', 'drill'], atk: ['固定球路', 'atk'], fset: ['跑動舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'], own: ['自己發自己接', 'own'] };   // own＝12-29 使用者「自己發自己接」（13-z-self-rally.js）
     const SRVS = { mix: '隨機', std: '一般', float: '飄球', jfloat: '跳飄', jump: '跳發' };
     let freeK = 'self', srvK = 'mix', srvZone = 0, freeRun = false;
     let recvFirst = '', drill = 'atk', setType = '1-high', interval = 5, menuMarkup = '';
@@ -261,7 +261,7 @@
         const gap = row('每球間隔', `<label class="pt-slide" style="--k:${(interval - 3) / 12}"><input type="range" name="gap" min="3" max="15" step="1" value="${interval}" aria-label="每球間隔"><b><span>${interval}</span><small>秒</small></b></label>`);   // 12-23 使用者「時間間隔不要用打字填入，用拉桿，才不會有網頁感」
         paint('free', back('open', '練習模式') + ptHead('FREE', '自由練習')
           + '<div class="pt-drills">' + Object.entries(FREE).map(([id, [label, img]]) => `<button type="button" class="pt-drill" data-free="${id}" aria-pressed="${id === freeK}" style="${pic(img)}"><span class="pt-pic"></span><b>${label}</b></button>`).join('') + '</div>'
-          + '<div class="pt-opts">' + (freeK === 'atk' ? row('電腦舉球', opts(Object.entries(sets).map(([id, t]) => { const [n, name] = t.split('｜'); return [id, name, n]; }), setType, 'set')) + gap
+          + '<div class="pt-opts">' + (freeK === 'atk' ? row('選一種球路', opts(Object.entries(sets).map(([id, t]) => { const [n, name] = t.split('｜'); return [id, name, n]; }), setType, 'set')) + gap
             : freeK === 'fset' ? gap
             : freeK === 'srecv' ? row('對面發球', opts(Object.entries(SRVS), srvK, 'srv')) + gap
             : freeK === 'serve' ? row('發到', opts([[0, '不指定'], ...[1, 2, 3, 4, 5, 6].map(n => [n, n + ' 號位'])], srvZone, 'zone')) : '') + '</div>'
@@ -309,7 +309,7 @@
         paint('menu', back('exit', '回大廳') + ptHead('PRACTICE', '練習模式')
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
-          + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
+          + card('freeMenu', 'teal', 'free', '自由練習', '固定球路、舉球、接發球、發球')
           + (root.VBGuest?.blocked('challenge') ? card('setup', 'blue', 'drill', '挑戰模式', root.VBGuest.LOCK_TEXT, `<em class="pt-badge">${root.VBGuest.LOCK_ICON}</em>`) : card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜'))   // 12-24 訪客鎖住：成績要寫排行榜
           + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + card('vsai', 'clay', 'block', '跟電腦打', '2 對 2，選強度')   // 12-26 使用者「練習模式少了一個」：大廳有、這裡沒有
@@ -631,8 +631,8 @@
         .pt-ch-quit { pointer-events: auto; padding: 8px 24px; border: 0; cursor: pointer; background: rgba(16,23,35,.85); color: #FFF4DF; font: 800 14px 'Noto Sans TC', sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
         .pt-ch-quit:hover { background: #D8583A; }
         .pt-ch.paused .pt-ch-quit { position: fixed; left: 50%; top: calc(42% + 9vh); transform: translateX(-50%); padding: 12px 34px; font-size: 17px; }
-        body:has(.pt-ch:not([hidden])) .vb-tut-entry { visibility: hidden; }
-        body:has(.pt-menu:not([hidden])) :is(#wk-keys, .sta, #vpad, #joy, #joy-zone, #po-testdock, .vb-tut-progress, #temo, #tview, .tgyro, .rc-fab) { visibility: hidden !important; }
+        body:is([data-show~="pt-ch"], #_[hidden]) .vb-tut-entry { visibility: hidden; }
+        body:is([data-show~="pt-menu"], #_[hidden]) :is(#wk-keys, .sta, #vpad, #joy, #joy-zone, #po-testdock, .vb-tut-progress, #temo, #tview, .tgyro, .rc-fab) { visibility: hidden !important; }
         /* 12-19 使用者「練習模式進去全部都縮在左下角、右邊全部空白 → 大一點放正中間」：畫面夠高時整組置中、跟著畫面放大（手機照下面的規則） */
         @media (min-height: 561px) {
           .pt-menu { align-items: center; justify-content: safe center; gap: 22px; background: radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, radial-gradient(ellipse at 50% 55%, rgba(11,27,58,.78), rgba(11,27,58,.55) 70%, rgba(11,27,58,.4)); }
@@ -707,9 +707,16 @@
           .pt-ch-t { min-width: 92px; padding: 2px 16px; font-size: 34px; } .pt-ch-s { min-width: 78px; padding: 2px 20px 2px 16px; font-size: 34px; } .pt-ch-s small { font-size: 12px; }
           .pt-ch-quit { padding: 5px 16px; font-size: 12px; }
         }
+        /* 12-29 玩家「上方會有幾顆球之類的…練跳發的時候都看不到球下落的狀態」、使用者指的是這塊牌子：手機、平板縮小，靠左排在聊天、炫技那一欄旁邊，上方正中間留給球 */
+        body.touch-ui .pt-ch { left: calc(max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) + 54px); right: auto; top: max(10px, env(safe-area-inset-top, 0px)); flex-flow: row wrap; align-items: center; gap: 4px; max-width: calc(50vw - max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) - 114px); }
+        body.touch-ui .pt-ch-bar { flex: none; filter: none; } body.touch-ui .pt-ch-bar > * { margin-left: -5px; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); } body.touch-ui .pt-ch-bar > :first-child { margin-left: 0; }
+        body.touch-ui .pt-ch-k { padding: 3px 13px; font-size: 13px; line-height: 1.15; } body.touch-ui .pt-ch-k small { font-size: 10px; letter-spacing: 0; }
+        body.touch-ui .pt-ch-t { min-width: 0; padding: 0 12px; font-size: 22px; } body.touch-ui .pt-ch-s { min-width: 0; padding: 0 14px 0 12px; font-size: 22px; } body.touch-ui .pt-ch-s small { margin-left: 2px; font-size: 11px; }
+        body.touch-ui .pt-ch-n, body.touch-ui .pt-ch-x span { padding: 2px 10px; font-size: 11px; } body.touch-ui :is(.pt-ch-n, .pt-ch-x) b { font-size: 13px; } body.touch-ui .pt-ch-x { gap: 4px; }
+        body.touch-ui .pt-ch:not(.paused) .pt-ch-quit { min-height: 30px; padding: 4px 13px; font-size: 12px; }
       `;
       document.head.append(style);
-      menu = document.createElement('section'); menu.className = 'pt-menu'; menu.setAttribute('aria-label', '新手教學選單');
+      menu = document.createElement('section'); menu.className = menu.id = 'pt-menu'; menu.setAttribute('aria-label', '新手教學選單');
       panel = document.createElement('section'); panel.className = 'vb-tut-panel'; panel.setAttribute('aria-label', '教學步驟');
       button = document.createElement('button'); button.type = 'button'; button.className = 'vb-tut-entry'; button.textContent = '練習模式'; button.dataset.ic = '◎'; button.onclick = open;
       cue=document.createElement('div');cue.className='vb-tut-cue';cue.setAttribute('aria-live','polite');document.body.append(cue);
@@ -725,7 +732,7 @@
         +'body.touch-ui .vpad button.tut-press{filter:brightness(1.6);box-shadow:0 0 0 .8vh #fff,0 0 4vh 1.5vh #fff!important;animation:none}'
         +'body.touch-ui .vpad button.tut-press::after{content:"▲";color:#fff;position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
-      hud = document.createElement('div'); hud.className = 'pt-ch'; hud.hidden = true;
+      hud = document.createElement('div'); hud.className = hud.id = 'pt-ch'; hud.hidden = true;
       for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup']) hud.addEventListener(type, (e) => { if (e.target.closest('button')) e.stopPropagation(); });
       document.body.append(menu, panel, dots, hud);
       const toolbar = document.querySelector('.walk-top');

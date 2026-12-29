@@ -1,5 +1,5 @@
 // 12-23 使用者「可以做回來，放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」
-//   接發球：對面會一直發、每種球都過網而且落在你這半場；發球：落在幾號位算得對；攻擊球路：選的球種真的舉到那裡
+//   接發球：對面會一直發、每種球都過網而且落在你這半場；發球：落在幾號位算得對；固定球路：選的球種真的舉到那裡
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { engine, constSource, source } = require('./tutorial-engine.cjs'), vm = require('node:vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -38,12 +38,18 @@ for (const side of [1, -1]) {
   for (let i = 0; i < 60 * 20 && T.drill.n < 2; i++) f.tick(1 / 60, () => { T.frame(); if (c.walk.hold && !c.walk.serve) c.startServe('std'); });
   assert.equal(T.drill.n, 2, '會一直給球'); assert.equal(T.drill.ok, 2); assert.equal(T.drill.note, '落在 5 號位'); T.stop(); assert.equal(c.walk.hold, null);
 }
-// ---- 攻擊球路：九種都舉得出來，到最高手點附近時在該在的那一邊
+// ---- 固定球路：九種都舉得出來，到最高手點附近時在該在的那一邊
 for (const [id, want] of [['1-high', 1], ['1-flat', 1], ['2-quick', 0], ['2-high3', 0], ['3-high', -1], ['3-flat', -1], ['4-high', 0], ['5-high', -1], ['6-high', 1]]) {
   const f = free(0), c = f.c, T = c.coach; let set = null; const real = c.vbSendSet; c.vbSendSet = (b, x, z, y, t, ...rest) => { set = { x, z, y, t }; return real(b, x, z, y, t, ...rest); };
   T.startDrill('atk', id, 3); for (let i = 0; i < 600 && !set; i++) f.tick(1 / 60, () => T.frame());
   assert(set, id + '：有舉出來'); const [lx, lz] = loc(c, [set.x, set.z]), L = lz * T.sg; assert(lx * T.sg > 0, id + '：在自己這邊');
   assert(want === 0 ? Math.abs(L) < 2.2 : Math.sign(L) === want && Math.abs(L) > 1.5, `${id}：左右對（${L.toFixed(1)}）`); T.stop();
+}
+// ---- 固定球路（12-29 使用者「應該是要寫固定球路」）：同一種球路每顆的出手點、速度、落點一模一樣，人站哪都一樣
+for (const side of [1, -1]) for (const id of ['1-high', '1-flat', '2-quick', '2-high3', '3-high', '4-high', '5-high', '6-high']) {
+  const f = free(37, side), c = f.c, T = c.coach, got = [], real = c.vbSendSet; c.vbSendSet = (b, x, z, y, t, ...rest) => { const p = b.m.position.clone(); real(b, x, z, y, t, ...rest); got.push([p.x, p.y, p.z, b.v.x, b.v.y, b.v.z, x, z, y, t].map((v) => v.toFixed(4)).join()); };
+  T.startDrill('atk', id, 3); for (let i = 0; i < 60 * 60 && got.length < 3; i++) { if (i % 170 === 0) [c.walk.x, c.walk.z] = c.toWorldOf(c.state.items[0], side * (3 + i % 3), i % 5 - 2); f.tick([1 / 60, 1 / 45, 1 / 90][i % 3], () => T.frame()); }
+  assert.equal(got.length, 3); assert.equal(new Set(got).size, 1, `${id}：每顆都一樣`); T.stop();
 }
 // ---- 跑動舉球（原本叫定點舉球，12-24 使用者改名）：每球拋到不同地方，而且跑得到；想舉哪就舉哪，舉起來就算，只寫舉到幾號位；沒舉到也會繼續給球
 for (const side of [1, -1]) {

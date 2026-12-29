@@ -74,7 +74,7 @@ function edgeSpot(s, A, B, W, H, u) {
 }
 function edgeMark(dt, q, W, H, fresh) {
   let el = EDGE.mk; if (!el) { el = EDGE.mk = document.createElement('u'); el.innerHTML = '<s></s>'; if (EDGE_PIC) el.appendChild(EDGE_PIC); EDGE.el.appendChild(el); }
-  const u = clamp(H * 0.092, 34, 50) / 34, m = 41 * u, A = W / 2 - m, B = H / 2 - m, L = edgeLoop(A, B); if (fresh) { EDGE.no = edgeBlocks(W, H, m, u); EDGE.s = null; }
+  const u = clamp(H * 0.06, 22, 33) / 34 /* 12-29 使用者「方向小球太大」：手機 36 → 23、電腦 50 → 33，箭頭跟著縮 */, m = 41 * u, A = W / 2 - m, B = H / 2 - m, L = edgeLoop(A, B); if (fresh) { EDGE.no = edgeBlocks(W, H, m, u); EDGE.s = null; }
   const to = edgeFree(edgeS(q.x, q.y, W, H, A, B), EDGE.s, EDGE.no, L); EDGE.s = EDGE.s == null ? to : EDGE.s + edgeWrap(to - EDGE.s, L) * (1 - Math.exp(-14 * dt));
   const [x, y] = edgeSpot(EDGE.s, A, B, W, H, u);
   el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(u * (1 + 0.1 * EDGE.k)).toFixed(3)})`; el.children[0].style.transform = `rotate(${Math.atan2(-q.y, q.x).toFixed(3)}rad)`;

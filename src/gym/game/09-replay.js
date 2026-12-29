@@ -363,7 +363,7 @@ function rpTrail(A, id, m, cutTo) {
   from = Math.max(from, to - 2);
   if (ld) {   /* 落地後光圈跟著球彈；球停了就淡掉 */
     const i = rpTrackIdx(T, RP.t - 0.15), j = rpTrackIdx(T, RP.t), mv = i >= 0 && j > i ? Math.hypot(T[j].x - T[i].x, T[j].y - T[i].y, T[j].z - T[i].z) / 0.15 : 0;
-    hf = clamp((mv - 0.1) / 0.3, 0, 1);
+    hf = Math.max(clamp((mv - 0.1) / 0.3, 0, 1), clamp(1 - (ld - (BALL_OPEN.wet ? 5 : TRAIL.hold / 1000)) * 2.2, 0, 1));   /* 跟比賽當下一樣：至少留 1 秒；水田球浮著晃，一直跟 */
   }
   let tr = RP.trails.get(id);
   if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
@@ -376,7 +376,7 @@ function rpTrail(A, id, m, cutTo) {
   if (i1 >= 0) {
     let segs = 0; for (let i = i0; i <= i1 && i + 1 < T.length; i++) segs += len(i);
     const sc = Math.min(1, (RP_TRAIL_CAP - 20) / Math.max(1, segs));
-    const put = (i, u) => out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: ink ? T[i].cd + (T[i + 1].cd - T[i].cd) * u : undefined });
+    const put = (i, u) => out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3()), m), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: ink ? T[i].cd + (T[i + 1].cd - T[i].cd) * u : undefined });
     for (let i = i0; i <= i1 && i + 1 < T.length; i++) {
       if (T[i + 1].cut) { out.length = 0; continue; }   /* 斷掉（瞬間換位置）：光帶從斷點之後重新開始 */
       if (T[i].held || T[i + 1].held) continue;
@@ -385,11 +385,11 @@ function rpTrail(A, id, m, cutTo) {
       for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; if (s2 && u <= a) continue; const w = Math.max(u, a); if (w < b) put(i, w); }
     }
     if (out.length) { const i = Math.min(i1, T.length - 2); put(i, clamp((to - T[i].t) / (T[i + 1].t - T[i].t), 0, 1)); }   /* 最後一點：現在的球（或落點） */
-    if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position);
+    if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position, m);
   }
   const R = tr.T; R.pts = out; R.fade = fade; R.land = ld > 0; R.landK = Math.min(1, ld / 0.18); R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); if (R.style) tr.halo.material.map = inkHaloTex(R.style);
   // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
-  tr.halo.visible = ld ? hf > 0 : out.length > 1; if (tr.halo.visible) { const p = ld ? vbTrailAt(m.position) : out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * (ld ? hf : fade); }
+  tr.halo.visible = ld ? hf > 0 : out.length > 1; if (tr.halo.visible) { const p = ld ? vbTrailAt(m.position, m) : out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * (ld ? hf : fade); }
   vbTrailBuild(R, tr.glow, TRAIL.haloR, 0.85, 0, to * 1000, true);
   vbTrailBuild(R, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, to * 1000, true);
 }
