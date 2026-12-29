@@ -8,11 +8,15 @@
   const css = document.createElement('style');   // 放在最前面的 @layer：裡面的 !important 贏過各面板自己的
   css.textContent = `@layer press {
     /* 12-29 使用者「目前沒有感受」：跟比賽的鍵同一套（src/gym/style.css 的 .ticon.on）＝按下去那一刻整顆換成米白、深色字、縮小，沒有過場；放開 0.28 秒彈回 */
-    [data-press] { background: #FFF4DF !important; color: #101723 !important; text-shadow: none !important; filter: none !important; scale: .88 !important; transition: none !important; } [data-press="w"] { scale: .95 !important; }
-    [data-press] :not(img, canvas, svg *) { color: #101723 !important; text-shadow: none !important; }
-    .l2-card[data-press], .l2-stk[data-press], .l2-m[data-press] { background: none !important; } .l2-stk[data-press] b { background: #FFF4DF !important; } .l2-stk[data-press] .art { filter: brightness(1.4) !important; }
+    [data-press]:where(:not([data-press="s"])) { background: #FFF4DF !important; color: #101723 !important; text-shadow: none !important; filter: none !important; scale: .88 !important; transition: none !important; } [data-press="w"] { scale: .95 !important; }
+    [data-press]:where(:not([data-press="s"])) :not(img, canvas, svg *) { color: #101723 !important; text-shadow: none !important; }
+    .l2-card[data-press], .l2-stk[data-press], .l2-m[data-press] { background: none !important; } .l2-stk[data-press] b { background: #FFB81C !important; } .l2-stk[data-press] .art { filter: brightness(1.4) !important; }
     .l2-card[data-press] :is(.o, .n), .l2-m[data-press] :is(.o, .n) { background: #FFF4DF !important; transition: none !important; } .l2-card[data-press] .pw { opacity: .45 !important; }   /* 有圖的大條：底換成米白，圖變淡，字才看得到 */
-    [data-up] { animation: po-up .28s cubic-bezier(.2,.9,.3,1) !important; } [data-up="w"] { animation-name: po-upw !important; }
+    [data-press] { outline: none !important; }   /* 手機以前的回饋（mobile-gate.js .tap-on）會再框一圈白色方框，斜切的鍵看起來很怪 */
+    /* 一整列的開關（設定）：整列變米白太大片，列只淡淡亮一下，變米白的是開關自己 */
+    [data-press="s"] { background: rgba(255,244,223,.14) !important; transition: none !important; } [data-press="s"] :is([type="checkbox"], [type="radio"]) { background: #FFF4DF !important; scale: .88 !important; transition: none !important; }
+    [data-up="s"] { animation: none !important; } [data-up="s"] :is([type="checkbox"], [type="radio"]) { animation: po-up .28s cubic-bezier(.2,.9,.3,1) !important; }
+    [data-up]:where(:not([data-up="s"])) { animation: po-up .28s cubic-bezier(.2,.9,.3,1) !important; } [data-up="w"] { animation-name: po-upw !important; }
     [data-busy] { opacity: .6 !important; cursor: progress !important; background-image: linear-gradient(#FFB81C, #FFB81C) !important; background-repeat: no-repeat !important; background-size: 34% 4px !important; animation: po-busy .8s ease-in-out infinite alternate !important; }
     button:disabled { pointer-events: none !important; }   /* 鎖住的鍵電腦瀏覽器不送滑鼠：讓後面那層收到，再看是不是按在它上面（dead） */
     [data-no] { --no: 7px; animation: po-no .26s linear !important; filter: grayscale(1) brightness(.5) !important; } [data-no="w"] { --no: 4px; }
@@ -44,7 +48,7 @@
   let held = null;
   function down(b) {
     if (b.closest('[data-press-off]')) return; if (held && held.b !== b) up(0);
-    const w = b.offsetWidth > 200; clearTimeout(b._pu); b.removeAttribute('data-up'); b.dataset.press = w ? 'w' : ''; held = { b, t: now() };
+    const c = b.matches('label') && b.control, w = c && b.contains(c) && c.offsetWidth > 8 && getComputedStyle(c).opacity > .1 ? 's' : b.offsetWidth > 200 ? 'w' : ''; clearTimeout(b._pu); b.removeAttribute('data-up'); b.dataset.press = w; held = { b, t: now() };
   }
   function up(min = 140) {
     const h = held; held = null; if (!h) return; const w = h.b.dataset.press || '';
