@@ -24,7 +24,7 @@ assert.match(css, /#tab-board \.tb-ping\.tb-sub \{/);
   assert.ok(!/tb-r me/.test(show()), '觀眾：沒有自己那列'); VM.team[0].push('wchAAAA11'); names.wchAAAA11 = '你'; assert.match(show(), /tb-r me">.*?你</);
   { const D = Object.fromEntries([...show().matchAll(/<span class="tb-n">(.*?)<\/span><i class="tb-d">(?:<span data-dev="(\w+)"><\/span>)?<\/i>/g)].map((m) => [m[1], m[2] || ''])); assert.deepEqual(D, { 阿凱: 'phone', 'AI・阿哲': '', 'AI 隊友': '', 你: 'pc', 小魚: 'pc', 'AI・AI小明': '' }, '真人看得到用什麼裝置，電腦和代打的沒有'); }
   for (const [half, c] of [[5, 'ok'], [50, 'mid'], [51, 'bad']]) { env.NET.lat.set('qa', half); assert.match(show(), new RegExp(`tb-ping ${c}">${half * 2}<`)); } env.NET.lat.clear(); VM.team[0].pop(); }
-assert.match(cw, /body:has\(#tab-board:not\(\[hidden\]\)\) #cw-bar \{ visibility: hidden; \}/, '計分板打開時換位子那條讓開');
+assert.match(cw, /body:is\(\[data-show~="tab-board"\], #_\[hidden\]\) #cw-bar \{ visibility: hidden; \}/, '計分板打開時換位子那條讓開');
 const start = cw.slice(cw.indexOf('function cwStart()'), cw.indexOf('function cwGone('));
 assert.match(start, /VBSettings\.session\?\.\(\{ nameTags: true \}\)/, '觀眾席看得到名牌，只有這一頁、不存');
 assert.match(m2, /setTagText\(el, vmBotTag\(name\)\)/, '場上名牌也標電腦');

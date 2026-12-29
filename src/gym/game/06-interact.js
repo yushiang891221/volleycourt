@@ -390,6 +390,10 @@ const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? (typeof pfGat
 const BALL_FAR = 1;   // 12-13 使用者：手機遠處的球先不要放大 → 關掉（要開回來改成 typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.7 : 1）
 function ballFarK(d) { return 1 + (BALL_FAR - 1) * clamp((d - 2.5) / 6.5, 0, 1); }
 function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * (BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1) - Math.max(0, BALL_R - y) /* 沙灘：畫得比較大的球也照比例埋進沙裡 */); }
+// 球在 (x, y, z) 時畫的比實際高多少：貼地抬高＋沙面高低＋水田浮在水面上。球、光圈、軌跡（比賽、重播）都用這一條，才會在同一個地方（使用者 12-29「稻田球落地之後的球光圈沒有跟著球」）
+function ballDrawUp(x, y, z, k = 1, m = null) {
+  return ballLift(y, k) + (y < BALL_R - 0.008 && m ? m.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(x, y, z) : 0);
+}
 // 落地壓扁（userData.wsq＝[橫向倍數, 高度倍數]）：在世界座標上下壓（球自己在轉也一樣是貼著地板扁下去），底部仍貼地
 const BALL_SAVE = new Float32Array(16);
 // 手碰球（avTouch）：畫的時候把球往手那邊挪一點，球面剛好貼在手上（userData.pull＝{x,y,z,t}；只在當格有效，物理位置不動）
@@ -399,7 +403,7 @@ function ballPullOff(m) { const p = m.userData.pd; if (p) { const e = m.matrixWo
 function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(e[12], e[13], e[14]) : 0), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
+  const d = ballDrawUp(e[12], e[13], e[14], k, this), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
   (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
   if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
@@ -1108,6 +1112,32 @@ function jumpServeVel(p, tx, tz, J, court, sg) {
   if (drop > 0.02) { const [l0] = toLocalOf(court, p.x, p.z), [l1] = toLocalOf(court, tx, tz); if (Math.sign(l0) !== Math.sign(l1)) { const t = Math.abs(l0 / (l0 - l1)) * Math.hypot(tx - p.x, tz - p.z) / (Math.hypot(v.x, v.z) || 1); v.y -= drop / Math.max(0.1, t); net = p.y + v.y * t - 0.5 * g * t * t < NETS[state.net].h + BALL_R; } }
   return { v, g, drop, net };
 }
+// 飄球出手前先算它會飄到哪，把方向和高度修回來（使用者 12-29「飄球都在完美時機打了卻還飄去界外或掛網」：以前瞄的時候沒算晃動，打得越完美晃越兇、越容易失誤）
+//   空中怎麼晃完全不變，只有起始方向和高度不一樣：落在瞄準點、過網至少高 15 公分、從兩根標誌桿中間過。晃到標誌桿外面的那種換一種晃法
+function serveFloatPath(p, v, F, court) {
+  const S = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, T: F.t }, b = { float: F }, h = 1 / 120, l0 = court ? toLocalOf(court, p.x, p.z)[0] : 0; let net = null;
+  for (let i = 1; i <= 600; i++) {
+    const x0 = S.x, y0 = S.y, z0 = S.z; vbFloatStep(S, b, h);
+    if (court && !net) { const [l, z] = toLocalOf(court, S.x, S.z); if (Math.sign(l) !== Math.sign(l0)) net = { t: i * h, y: Math.min(y0, S.y), z }; }
+    if (S.y <= BALL_R && S.y < y0) { const k = (y0 - BALL_R) / (y0 - S.y); return { t: (i - 1 + k) * h, x: x0 + (S.x - x0) * k, z: z0 + (S.z - z0) * k, net }; }
+  }
+  return null;
+}
+function serveFloatAim(p, v0, F, tx, tz, court) {
+  const cross = court && Math.sign(toLocalOf(court, p.x, p.z)[0]) !== Math.sign(toLocalOf(court, tx, tz)[0]), need = NETS[state.net].h + BALL_R + 0.15; let v = v0;
+  for (let n = 0; n < 8; n++) {
+    if (n) F.ph = Math.random() * 6.3;
+    v = v0.clone(); let e = 9, P = null;
+    for (let i = 0; i < 12; i++) {
+      P = serveFloatPath(p, v, F, court); if (!P) break;
+      e = Math.hypot(tx - P.x, tz - P.z); const low = cross ? (P.net ? need - P.net.y : 0.3) : 0; if (e < 0.05 && low <= 0) break;
+      if (low > 0) v.y += (low + 0.02) / Math.max(0.15, P.net ? P.net.t : 0.5);
+      v.x += (tx - P.x) / P.t; v.z += (tz - P.z) / P.t;
+    }
+    if (P && e < 0.3 && (!cross || (P.net && P.net.y >= need - 0.02 && Math.abs(P.net.z) < 4.5 - BALL_R - 0.1))) return v;
+  }
+  return v;
+}
 // 發球打出去：瞄準點＋誤差（打得越不準誤差越大；跳發最難控、站發最穩）；how＝跳發的拋球高度、手早到多久
 function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   const a = aim !== undefined ? aim : vbServeAim(), fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));   // 沒對著對面時就往前 13 m
@@ -1119,14 +1149,17 @@ function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   const C = type === 'jump' || type === 'jfloat' ? vbChargeOf(chg == null ? 0.55 : chg) : null, sweet = !!C && C.zone === 'sweet';
   if (C && C.sta > 1) staPay('jserve', C.sta - 1);   // 用力的跳發多耗體力
   const err = (1 - q) * 2.2 + { std: 0.25, float: 0.35, jump: 0.5, jfloat: 0.45 }[type] + (C ? C.err * 1.6 + (sweet ? 0 : 0.3) : 0); tx += rkGauss() * err * 0.6; tz += rkGauss() * err * 0.6;
+  const flt = type === 'float' || type === 'jfloat', good = flt && q >= 0.6 && (type === 'float' || sweet);   /* 飄球打正了（站著的都算、跳飄要停在金色） */
+  if (good && a && a.inside) { const [lx, lz] = toLocalOf(a.court, tx, tz); [tx, tz] = toWorldOf(a.court, clamp(lx, -8.8, 8.8), clamp(lz, -4.3, 4.3)); }   // 瞄在場內又打正：小誤差也不會把球帶出界
   const J = type === 'jump' ? jumpServePower({ ...(how || {}), y: p0.y, q, C }) : null, jv = J && jumpServeVel(p0, tx, tz, J, a && a.court, a && a.sg);
   const spd = J ? J.spd : { std: 13, float: 12.5, jfloat: 14 + 3 * q }[type], g = J ? jv.g : 9.8;
-  const v = J ? jv.v : serveVel(p0, tx, tz, spd, g, a && a.court, a && a.sg);
+  const F = flt ? { t: 0, w: 4.5 + Math.random() * 3, ph: Math.random() * 6.3, a: type === 'float' ? 4.5 : !C ? 5 : sweet ? 12 : C.zone === 'over' ? 7 : C.zone === 'light' ? 3.5 : 5 } : null;   // 飄球：沒有旋轉，空中左右上下亂晃（跳飄甜蜜點晃最兇）
+  let v = J ? jv.v : serveVel(p0, tx, tz, spd, g, a && a.court, a && a.sg); if (good) v = serveFloatAim(p0, v, F, tx, tz, a && a.court);
   if (window.__gym) window.__gym.lastServe = { type, q: +q.toFixed(2), chg, zone: C && C.zone, spd: +v.length().toFixed(1), want: +spd.toFixed(1), g: +g.toFixed(1), P: J && +J.P.toFixed(2), f: J && J.f, drop: J && +jv.drop.toFixed(2), y: +p0.y.toFixed(2) };
   const b = { m: ball, v, rest: 0, spike: a ? { c: a.court, sg: a.sg } : null, serve: true };
   if (type === 'jump' || type === 'std') { const hv = Math.hypot(v.x, v.z) || 1, sq = typeof q === 'number' ? q : 0.8; b.spinW = new THREE.Vector3(v.z / hv, 0, -v.x / hv).multiplyScalar(type === 'jump' ? 45 + 45 * J.P : 15); }   /* 跳發強上旋、一般發球輕上旋；飄球不轉 */
   if (type === 'jump') b.acc = new THREE.Vector3(0, 9.8 - g, 0);   // 上旋：下墜比一般快（打得越好轉越快、掉越快）
-  if (type === 'float' || type === 'jfloat') b.float = { t: 0, w: 4.5 + Math.random() * 3, ph: Math.random() * 6.3, a: type === 'float' ? 4.5 : !C ? 5 : sweet ? 12 : C.zone === 'over' ? 7 : C.zone === 'light' ? 3.5 : 5 };   // 飄球：沒有旋轉，空中左右上下亂晃（跳飄甜蜜點晃最兇）
+  if (F) b.float = F;
   ball.userData.ball = b; balls.push(b);
   tutEv('serve', { type, zone: C && C.zone }, b);
   if (NET.on) netBallHit(b, 'serve');

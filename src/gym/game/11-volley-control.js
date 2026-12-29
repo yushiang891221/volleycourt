@@ -271,13 +271,13 @@ function fpHitStep(dt) {
 //   現在落地後，從打出去到落地那一段停在原地 1 秒再淡掉（彈起來之後不接著畫，同時只留一條）；光圈跟著球彈，球停住才淡掉。下一球發球前球一收走就全部收掉
 const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45, hold: 1000 /* 落地後軌跡停多久（毫秒） */ };
 const TR_V = new THREE.Vector3(), TR_S = new THREE.Vector3(), TR_D = new THREE.Vector3(), TR_P = new THREE.Vector3();
-function vbTrailAt(p) { const v = p.clone(); v.y += ballLift(p.y); return v; }   /* 跟畫面上的球對齊（貼近地面的球畫的時候有往上抬） */
+function vbTrailAt(p, m) { const v = p.clone(); v.y += ballDrawUp(p.x, p.y, p.z, 1, m); return v; }   /* 跟畫面上的球對齊（貼近地面的球畫的時候有往上抬） */
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
 function vbTrailHead(b) {
   const v = b.m.position.clone();
   netPocket(b, vmWireShown(b, v));
   const U = b.m.userData; if (U.lock && U.pull) v.set(v.x + U.pull.x, v.y + U.pull.y, v.z + U.pull.z);
-  v.y += ballLift(v.y); return v;
+  v.y += ballDrawUp(v.x, v.y, v.z, 1, b.m); return v;
 }
 function vbTrailColor(q) { return new THREE.Color(q >= 0.88 ? '#FFCF33' : q >= 0.6 ? '#45F0A0' : '#FF4560'); }
 function vbTrailTex() {   // 橫切面的柔邊：中間不透明、兩邊漸漸透明
@@ -352,7 +352,7 @@ function vbTrailStart(b, q, kind) {
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const T = { b, q, kind, pts: [{ p: vbTrailAt(vmWireShown(b, b.m.position.clone())), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
+  const T = { b, q, kind, pts: [{ p: vbTrailAt(vmWireShown(b, b.m.position.clone()), b.m), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
   TRAIL.list.push(T); vbTrailDress(T);
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
@@ -366,7 +366,7 @@ function vbTrailDress(T) {
 function vbTrailEnd(T, rate) { if (T.live || T.hold) { T.live = false; T.hold = false; T.rate = rate; } }
 function vbTrailLand(b, p) {   // 這顆球第一次碰地：p＝落點。軌跡停在這裡，之後只有光圈跟著球
   for (const T of TRAIL.list) if (T.b === b && T.live) {
-    const P = T.pts, last = P[P.length - 1], at = vbTrailAt(p), now = performance.now(), d = at.distanceTo(last.p); if (d > 0.01) P.push({ p: at, t: now, s: last.s + d }); if (P.length > TRAIL.max) P.shift();
+    const P = T.pts, last = P[P.length - 1], at = vbTrailAt(p, b.m), now = performance.now(), d = at.distanceTo(last.p); if (d > 0.01) P.push({ p: at, t: now, s: last.s + d }); if (P.length > TRAIL.max) P.shift();
     for (const O of TRAIL.list) if (O !== T && O.hold) { O.hold = false; O.rate = 2.2; }
     T.live = false; T.hold = true; T.land = now; T.rate = 2.2; T.hf = 1;
   }
@@ -399,9 +399,10 @@ function vbTrailStep(dt) {
       const gone = !b.m.parent || !balls.includes(b), d = dt || 0.016; if (gone) { T.hold = false; T.rate = Math.max(T.rate, 6); }
       if (T.hold && now - T.land > TRAIL.hold) T.hold = false;
       if (!T.hold) T.fade = Math.max(0, T.fade - d * T.rate);
-      if (T.land) { if (T.noHalo) T.hf = 0; else if (gone || b.rest > 0.05 || now - T.land > 5000 || (p.y < BALL_R + 0.06 && !b.floorHeld /* 連線等裁判判落地：速度先歸零，球還在低低彈 */ && b.v.lengthSq() < 0.04)) T.hf = Math.max(0, T.hf - d * (gone ? 6 : 2.2)); }
+      if (T.land) { if (T.noHalo) T.hf = 0; else if (gone || now - T.land > 5000 || (!T.hold && !BALL_OPEN.wet /* 水田：球停了還浮在水面上晃，光圈繼續跟；沙灘、雪地：球一碰地就不動，光圈至少跟軌跡一起留 1 秒 */) && (b.rest > 0.05 || p.y < BALL_R + 0.06 && !b.floorHeld /* 連線等裁判判落地：速度先歸零，球還在低低彈 */ && b.v.lengthSq() < 0.04)) T.hf = Math.max(0, T.hf - d * (gone ? 6 : 2.2)); }
       if (T.fade <= 0 && !(T.hf > 0)) { vbTrailDrop(T); continue; }
     }
+    if (T.hold && BALL_OPEN.sand && !BALL_OPEN.wet) { const e = vbTrailHead(b), l = P[P.length - 1].p; if (Math.hypot(e.x - l.x, e.z - l.z) < 0.3) l.copy(e); }   /* 沙灘、雪地：球陷下去，軌跡尾端跟著 */
     if (T.land) T.landK = Math.min(1, (now - T.land) / 180);
     vbTrailBuild(T, T.glow, TRAIL.haloR, 0.85, 0, T.land || now);
     vbTrailBuild(T, T.core, TRAIL.haloR * 0.45, 0.2, 0.15, T.land || now);   /* 中間一條疊加的亮芯，讓光帶有發光感 */

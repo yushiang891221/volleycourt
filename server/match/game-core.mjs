@@ -339,6 +339,9 @@ export function createGameCore(S = {}) {
   const BALL_FAR = 1;
   function ballFarK(d) { return 1 + (BALL_FAR - 1) * clamp((d - 2.5) / 6.5, 0, 1); }
   function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * (BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1) - Math.max(0, BALL_R - y) /* 沙灘：畫得比較大的球也照比例埋進沙裡 */); }
+  function ballDrawUp(x, y, z, k = 1, m = null) {
+    return ballLift(y, k) + (y < BALL_R - 0.008 && m ? m.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(x, y, z) : 0);
+  }
   const BALL_SAVE = new Float32Array(16);
   const LIVE_BALLS = new Set(), LIVE_AVS = new Set();
   function ballPullOn(m) { LIVE_BALLS.add(m); const p = m.userData.pull, e = m.matrixWorld.elements; if (p && p.t > (touchPass.prev || 0)) {   /* 只用這一格算出來的（上一次畫之後才設的） */ e[12] += p.x; e[13] += p.y; e[14] += p.z; m.userData.pd = p; } }
@@ -346,7 +349,7 @@ export function createGameCore(S = {}) {
   function ballLiftBefore(_r, _s, cam) {
     ballPullOn(this);
     const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-    const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(e[12], e[13], e[14]) : 0), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
+    const d = ballDrawUp(e[12], e[13], e[14], k, this), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
     (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
     if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
     if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
@@ -3859,11 +3862,12 @@ export function createGameCore(S = {}) {
       d.up = false; this.drillFinish(now, true);
     },
     drillSet(ball, from, now) {   // 舉球員把球從 from 舉到選好的攻擊點
-      const d = this.drill;
+      const d = this.drill, same = !d.ch;
+      if (same) { from = this.world(1, -2.3 * this.sg, 2.1); ball.m.position.copy(from); }   // 12-29 玩家建議、使用者「應該是要寫固定球路」：自由練習每顆都從同一點舉出來，高度、速度、位置才會一樣（以前照球那一格飛到哪，每顆差一點）；挑戰照舊換位置
       const [lx, lz] = toLocalOf(this.court, from.x, from.z);
       const spot = vbSpot({ lx: this.sg }, d.slot, lx, lz, d.variant);
       if (d.slot === 2 && d.variant !== 'high3') {
-        const [playerX, playerZ] = toLocalOf(this.court, walk.x, walk.z);
+        const [playerX, playerZ] = same ? [1.2 * this.sg, 0] : toLocalOf(this.court, walk.x, walk.z);   // 固定球路：快攻也固定在網前中間，不跟著人跑
         spot.lx = this.sg * clamp(playerX * this.sg - 0.1, 0.7, 1.4);
         spot.lz = clamp(playerZ, -4, 4);
         spot.y = 3.05;
