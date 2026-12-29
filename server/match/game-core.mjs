@@ -3862,11 +3862,12 @@ export function createGameCore(S = {}) {
       d.up = false; this.drillFinish(now, true);
     },
     drillSet(ball, from, now) {   // 舉球員把球從 from 舉到選好的攻擊點
-      const d = this.drill;
+      const d = this.drill, same = !d.ch;
+      if (same) { from = this.world(1, -2.3 * this.sg, 2.1); ball.m.position.copy(from); }   // 12-29 玩家建議、使用者「應該是要寫固定球路」：自由練習每顆都從同一點舉出來，高度、速度、位置才會一樣（以前照球那一格飛到哪，每顆差一點）；挑戰照舊換位置
       const [lx, lz] = toLocalOf(this.court, from.x, from.z);
       const spot = vbSpot({ lx: this.sg }, d.slot, lx, lz, d.variant);
       if (d.slot === 2 && d.variant !== 'high3') {
-        const [playerX, playerZ] = toLocalOf(this.court, walk.x, walk.z);
+        const [playerX, playerZ] = same ? [1.2 * this.sg, 0] : toLocalOf(this.court, walk.x, walk.z);   // 固定球路：快攻也固定在網前中間，不跟著人跑
         spot.lx = this.sg * clamp(playerX * this.sg - 0.1, 0.7, 1.4);
         spot.lz = clamp(playerZ, -4, 4);
         spot.y = 3.05;

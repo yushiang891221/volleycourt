@@ -129,7 +129,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       svg += `<g data-n="${g.at + i}"><path class="f" d="M${pt(g.r0, a0)}L${pt(g.r1, a0)}${arc}L${pt(g.r0, a1)}A${g.r0} ${g.r0} 0 0 0 ${pt(g.r0, a0)}Z"/><path class="a" d="M${pt(g.r1, a0)}${arc}"/></g>`;
     }
     el.innerHTML = `<svg aria-hidden="true">${svg}</svg>`;
-    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); el.append(c); });
+    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); c.insertAdjacentHTML('beforeend', EMO_LOCK); el.append(c); });
     name.style.left = cx + R + 24 + 'px'; name.style.top = cy + 64 + 'px'; name.hidden = true; el.append(name); menu.append(el);
     EMO.menu = { all: w, w, pages: 1, page: 0, pick: null, fan: { cx, cy, R, rings, el, name } }; menu.hidden = false; emoMenuOff(); return true;
   };

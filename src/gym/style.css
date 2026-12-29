@@ -355,38 +355,37 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 /* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機是扇形 */
 .emo-menu { --d: clamp(270px, 42vh, 460px); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); z-index: 12; }
 .ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 10px rgba(0,0,0,.3)); }
-.ew-ring .f { fill: rgba(15,23,36,.46); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; }
-.ew-ring .n { fill: none; stroke: #FFF4DF; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFF4DF; opacity: 0; }
-.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.68); }
-.emo-menu[data-pick="0"] .s0 .f, .emo-menu[data-pick="1"] .s1 .f, .emo-menu[data-pick="2"] .s2 .f, .emo-menu[data-pick="3"] .s3 .f { fill: rgba(23,179,163,.78); }
-.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #5FF0D8; stroke-width: 9; }
+.ew-ring .f { fill: rgba(255,244,223,.9); stroke: #101723; stroke-width: 2.4; } .ew-ring .a { fill: none; stroke: #101723; stroke-width: 3; }   /* 12-29 使用者「炫技表 不論能不能用全部都是黑色的」：能用＝米白、指到＝黃、不能用＝淡淡的深色加鎖 */
+.ew-ring .n { fill: none; stroke: #FFB81C; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFB81C; opacity: 0; }
+.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.3); stroke: rgba(255,244,223,.3); }
+.emo-menu[data-pick="0"]:not([data-lock~="0"]) .s0 .f, .emo-menu[data-pick="1"]:not([data-lock~="1"]) .s1 .f, .emo-menu[data-pick="2"]:not([data-lock~="2"]) .s2 .f, .emo-menu[data-pick="3"]:not([data-lock~="3"]) .s3 .f { fill: #FFB81C; }
+.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #FFF4DF; stroke-width: 9; }
 .emo-menu[data-pick="0"] .s0 :is(.n, .p), .emo-menu[data-pick="1"] .s1 :is(.n, .p), .emo-menu[data-pick="2"] .s2 :is(.n, .p), .emo-menu[data-pick="3"] .s3 :is(.n, .p) { opacity: 1; }
-.emo-menu.off .ew-ring { filter: grayscale(1); }
-/* 12-25 回合進行中不能用的那幾格變暗 */
-.emo-menu[data-no~="0"] .s0 .f, .emo-menu[data-no~="1"] .s1 .f, .emo-menu[data-no~="2"] .s2 .f, .emo-menu[data-no~="3"] .s3 .f { fill: rgba(15,23,36,.72); }
-.emo-menu:not(.off) button.no .ew-c, .emo-menu:not(.off) .fan .no { opacity: .3; filter: grayscale(1); }
+/* 12-25 回合進行中不能用的那幾格：變淡加鎖。名字不能叫 data-no，js/press.js 會把整圈壓黑 */
+.emo-menu[data-lock~="0"] .s0 .f, .emo-menu[data-lock~="1"] .s1 .f, .emo-menu[data-lock~="2"] .s2 .f, .emo-menu[data-lock~="3"] .s3 .f { fill: rgba(15,23,36,.42); stroke: rgba(255,244,223,.45); }
+.emo-menu .no :is(svg, canvas):not(.lk *) { opacity: .35; filter: grayscale(1); } .emo-menu button.no .ew-c b { color: rgba(255,244,223,.75); }
+.emo-menu .lk { display: none; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: calc(var(--d) * .17); height: calc(var(--d) * .17); align-items: center; justify-content: center; color: #FFF4DF; } .emo-menu .no .lk { display: flex; } .emo-menu .lk svg { width: 62%; height: 62%; stroke-width: 2.6; filter: drop-shadow(0 0 2px #101723) drop-shadow(0 1px 2px #101723); }
+.emo-menu .spr .lk { width: calc(var(--d) * .25); height: calc(var(--d) * .25); }
 .emo-menu button { min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; box-shadow: none; }
 .emo-menu button[data-emo] { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }   /* 整片扇形都點得到 */
 .emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }
 .emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
 .ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
-.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); }
 .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
-.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
+.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; color: #101723; }
 .emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
 .emo-menu button.emo-pg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15,23,36,.55); color: #FFF4DF; font-weight: 800; font-size: 14px; line-height: 1; }
 .emo-pg svg { width: auto; height: 52%; }
 .ew-x { position: absolute; left: 50%; top: calc(100% + 14px); transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 7px; white-space: nowrap; color: #FFF4DF; font-weight: 800; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .ew-x kbd { padding: 2px 7px; border: 2px solid rgba(255,244,223,.8); border-radius: 4px; background: rgba(15,23,36,.6); color: #FFF4DF; font: inherit; font-size: 13px; }
-.emo-menu.off .ew-c { opacity: .45; filter: grayscale(1); }
 body:not(.touch-ui):is([data-show~="emo-2"], ._[hidden][hidden]) .walk-ui .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
 body:is([data-show~="emo-menu"], #_[hidden]) .label-layer, body:not(.touch-ui):is([data-show~="emo-menu"], #_[hidden]) .walk-ui #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
 /* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
 body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
-.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
-.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; }
-.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
-.emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
+.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(255,244,223,.9); stroke: #101723; stroke-width: 2; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: #FFB81C; } .fan g.on .a { stroke: #FFF4DF; stroke-width: 6; } .fan g.no .f { fill: rgba(15,23,36,.42); stroke: rgba(255,244,223,.45); } .fan g.no.on .a { stroke: rgba(255,244,223,.8); stroke-width: 4; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; } .fan .lk { inset: 0; left: 0; transform: none; width: auto; height: auto; } .fan .lk svg { width: 24px; height: 24px; }
+.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 4px; background: #FFB81C; color: #101723; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
 /* 舉球轉盤：選項平均分在一圈 360 度上，滑鼠往哪個方向拖就選哪個 */
 .set-wheel { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 12; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 24px rgba(0,0,0,.35); }
