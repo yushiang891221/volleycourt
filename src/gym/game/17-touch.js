@@ -543,6 +543,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 12-28 使用者「手機重播時一直按」（一場按到 140 次）：以前要點球場空白處才會跳過、畫面上沒寫 → 右上角 ☰ 下面放一顆「跳過」；藏起來的動作鍵照舊按了不會跳
   const skb = document.createElement('button'); skb.type = 'button'; skb.className = 'rp-skip'; skb.id = 'rp-skip'; skb.hidden = true; skb.textContent = '跳過'; $('tmenu').after(skb);
   skb.addEventListener('click', () => hlSkip(false));
+  for (const b of [gbtn, vbtn, sbtn, ebtn, $('tfeel'), $('tlay'), $('rp-skip')]) if (b) b.dataset.busyOff = '';   // 12-29 比賽一直在送資料：大廳的 js/press.js 不要把這幾顆當成「處理中」（動作鍵、☰ 寫在 shell.html）
   const rpPad = () => {
     { const no = !(RP.on && RP.hl && !RP.hl.rec && !HL.tr); if (skb.hidden !== no) skb.hidden = no; }
     const on = RP.on, hide = on && !document.body.classList.contains('tb-edit'); /* 正在調整按鍵：照樣看得到 */ if (pad.classList.contains('rp-hide') !== hide) { pad.classList.toggle('rp-hide', hide); joy.classList.toggle('rp-hide', hide); }
