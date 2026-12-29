@@ -182,17 +182,17 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
 const COST = {
-  'verify-lobby-press': 223, 'verify-guest-teach': 181, 'verify-entry-fail-page': 162, 'verify-tap-multi': 162, 'verify-dist-play': 157, 'verify-guest-trial': 157, 'verify-one-rally': 154,
-  'verify-room-host-drop': 147, 'verify-guest-teach-block': 127, 'verify-lobby-4v4': 124, 'verify-loading-gl': 118, 'verify-vs-ai': 117, 'verify-phone-feel': 115, 'verify-cup-flex-ui': 111,
-  'verify-guest-phone': 111, 'verify-guest-teach-spike': 109, 'verify-cup-cut-page': 94, 'verify-first-ask': 92, 'verify-classroom-3d-3': 91, 'verify-lobby-devices': 84,
-  'verify-fp-clip-2': 80, 'verify-classroom-3d-2': 78, 'verify-fp-clip-1': 75, 'verify-classroom-3d-1': 64, 'verify-tap-quick': 60, 'verify-ai-three-reports': 59, 'verify-fp-clip-3': 59,
-  'verify-net-gate': 53, 'verify-replay-pad': 53, 'verify-ai-four-short': 49, 'verify-guest-again': 49, 'verify-ai-quick': 48, 'verify-casual': 48, 'verify-guest-abuse': 48,
-  'verify-guest-net': 46, 'verify-ai-touch-together': 45, 'verify-ui-sound': 44, 'verify-ai-human-mates': 40, 'verify-set-owner': 40, 'verify-issues-ui': 38, 'verify-lobby-open-page': 37,
-  'verify-enter-gym': 36, 'verify-guest-wait': 36, 'verify-lobby-news': 36, 'verify-move-poses': 36, 'verify-touch-hold': 36, 'verify-ai-six-zones': 34, 'verify-room-rejoin': 34,
-  'verify-lobby-top': 33, 'verify-title-music': 31, 'verify-ai-serve-net': 19, 'verify-ai-mind': 11, 'verify-daily-panel': 11, 'verify-ext-save': 9, 'verify-third-over': 9,
-  'verify-web020': 9, 'verify-controls-ui': 8, 'verify-manual-set-match': 8, 'verify-chat-week': 7, 'verify-issues-db': 7, 'verify-issues-api': 6, 'verify-ai-attack-routing': 5,
-  'verify-press': 5, 'verify-sim-touch': 5, 'verify-srv-host': 5, 'verify-ai-quick-set': 4, 'verify-ai-takeover': 4, 'verify-ai-yield': 4, 'verify-block-landing': 4,
-  'verify-engine-ball': 4, 'verify-hi5-offcourt': 4, 'verify-left-hand': 4, 'verify-recv-grade': 4, 'verify-replay-float': 4, 'verify-self-rally': 4 }, COST_DEF = 2;
+  'verify-lobby-press': 260, 'verify-guest-teach': 230, 'verify-entry-fail-page': 163, 'verify-tap-multi': 162, 'verify-dist-play': 160, 'verify-guest-trial': 152, 'verify-one-rally': 146,
+  'verify-room-host-drop': 144, 'verify-guest-teach-block': 134, 'verify-phone-feel': 129, 'verify-lobby-4v4': 122, 'verify-loading-gl': 119, 'verify-vs-ai': 116, 'verify-guest-phone': 113,
+  'verify-cup-flex-ui': 111, 'verify-guest-teach-spike': 108, 'verify-first-ask': 95, 'verify-cup-cut-page': 94, 'verify-classroom-3d-3': 86, 'verify-classroom-3d-2': 79,
+  'verify-fp-clip-2': 76, 'verify-lobby-devices': 76, 'verify-fp-clip-1': 72, 'verify-classroom-3d-1': 63, 'verify-enter-gym': 62, 'verify-fp-clip-3': 62, 'verify-net-gate': 59,
+  'verify-ai-three-reports': 53, 'verify-guest-net': 49, 'verify-ai-four-short': 48, 'verify-guest-again': 46, 'verify-tap-quick': 46, 'verify-casual': 45, 'verify-guest-abuse': 45,
+  'verify-title-music': 42, 'verify-move-poses': 39, 'verify-ai-quick': 38, 'verify-issues-ui': 38, 'verify-lobby-news': 38, 'verify-replay-pad': 38, 'verify-ui-sound': 38,
+  'verify-ai-touch-together': 37, 'verify-lobby-open-page': 36, 'verify-guest-wait': 35, 'verify-touch-hold': 34, 'verify-lobby-top': 33, 'verify-room-rejoin': 31,
+  'verify-ai-six-zones': 29, 'verify-ai-human-mates': 28, 'verify-ai-serve-net': 15, 'verify-set-owner': 13, 'verify-daily-panel': 11, 'verify-third-over': 9, 'verify-ai-mind': 8,
+  'verify-controls-ui': 8, 'verify-issues-db': 8, 'verify-ext-save': 7, 'verify-web020': 7, 'verify-issues-api': 6, 'verify-sim-touch': 6, 'verify-ai-quick-set': 5, 'verify-chat-week': 5,
+  'verify-press': 5, 'verify-self-rally': 5, 'verify-ai-attack-routing': 4, 'verify-ai-takeover': 4, 'verify-ai-yield': 4, 'verify-block-landing': 4, 'verify-left-hand': 4,
+  'verify-recv-grade': 4, 'verify-replay-float': 4 }, COST_DEF = 2;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
   for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }

@@ -2196,7 +2196,7 @@ function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
   const b = s.b, shot = s.manual, R = vbSetReach(b);
   if (s.wait && !shot.hold && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
-  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || (s.wait ? s.ms = (s.ms || 0) + (VB.dt || 1 / 60) * 1000 /* 12-29 照遊戲的時間數：手機很卡時球飛得比時鐘慢，照時鐘會球還沒到就算沒碰到 */ : performance.now() - s.t0) > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
+  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || (s.ms = (s.ms || 0) + (VB.dt || 1 / 60) * 1000 /* 照遊戲的時間數，不看時鐘：很卡時球飛得比時鐘慢，照時鐘會球還沒到就算沒碰到（12-29 手機提早放開、12-30 全部：一格卡超過半秒，放得準也被算太晚） */) > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (shot.tap && !shot.hold && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H, shot.qb); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
   if (s.wait) { const pr = vbPredict(b.m.position, b.v, H.y); if (pr && pr.t > (VB.dt || 1 / 60) * 0.5) return; }   // 手機提早放開記著的：球掉到手的高度前先不碰（可能還在跑過去）

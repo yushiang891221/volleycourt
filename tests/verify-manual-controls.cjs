@@ -266,6 +266,15 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   console.log('PASS 手機新版按「舉」先面向 4 號位，背舉、接發球、舊版照舊');
 }
 {
+  // 12-30 GitHub 慢機器：放開舉球後等球碰到手的時間照遊戲走的時間數，不看時鐘。一格卡 550 毫秒時球只走 0.05 秒，放得準不能被判「沒碰到球」；球真的沒來，一樣 0.5 秒（手機 0.7 秒）就算沒碰到
+  const go=(phone,raw,come)=>{const f=fixture(),c=f.c;c.coarse=()=>phone;c.vbSetPhone=()=>phone;c.pfCam=()=>phone;c.vbManualSetSnap=()=>0;c.VM.on=true;c.VM.phase='rally';let r='',now=1000,t=0;c.vbDoManualSet=()=>{r='碰到';};c.vbManualSetMiss=(k,n)=>{r=n;c.walk.setQ=null;};
+    const b=ballAt(c,0,.6,0,-2),p=b.m.position;f.setTime(now);c.vbManualSetPrepare(false);c.walk.setAim.chargingAt=now-350;c.vbManualSetRelease();assert(c.walk.setQ,'放開要記著等球');
+    while(!r&&t<3){const dt=Math.min(.05,raw);now+=raw*1000;f.setTime(now);t+=dt;c.VB.dt=dt;if(come){const h=dt*.7;p.y+=b.v.y*h-4.9*h*h;b.v.y-=9.8*h;}c.vbManualSetStep();}return {r,t};};
+  for(const phone of [false,true]){for(const raw of [1/60,1/20,.55,.9])assert.equal(go(phone,raw,true).r,'碰到',`一格 ${raw.toFixed(2)} 秒，放得準要碰得到`);
+    const n=go(phone,1/60,false);assert.equal(n.r,'沒碰到球');assert(Math.abs(n.t-(phone?.7:.5))<.04,'球沒來：等多久照舊 '+n.t);}
+  console.log('PASS 機器很卡時舉球放得準也碰得到，球沒來照舊算沒碰到');
+}
+{
   // 背舉仰頭：只疊在畫面上，不改瞄準；0.9 秒內回正；按別的動作更快收回
   const {c}=fixture();c.walk.setAim=null;c.walk.pitch=.5;c.walk.backLook={t:0};let top=0,n=0,r;
   while((r=c.vbBackLook(1/60))&&n++<100)top=Math.max(top,r.pitch);assert(Math.abs(top-.55)<1e-9);assert.equal(c.walk.pitch,.5);assert(n>66&&n<=70);assert.equal(r?r.roll:0,0);assert.equal(c.walk.backLook,null);
