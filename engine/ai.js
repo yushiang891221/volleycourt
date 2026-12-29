@@ -34,17 +34,37 @@ export function createAi(G) {
     let best = s0 || null; for (const id of G.VM.team[team]) if (id !== passer && G.VM.ai.has(id) && (!best || far(id) < far(best) - 1.5)) best = id;
     return best;
   }
+  /* 12-29 使用者「跳發的時候怎麼不是衝刺啊」：電腦跳發、跳飄也助跑——先站到底線後面，拋球、看球，越跑越快，在底線後起跳，往前飛著打。
+     換誰發球那一刻就決定這球怎麼發（才知道要不要站後面），失誤率、球速、落點的算法照舊；後面沒地方跑（小場地）就照以前原地跳
+     x＝離網幾公尺開始、T＝拋球到打幾秒、t0＝看球看到幾秒才起步、v＝起跳前跑多快、air＝空中往前多快；畫面拋的球在 13-match-6v6.js AI_TOSS_RUN，數字要一起改 */
+  const SRV_RUN = { x: 11.9, min: 11.4, T: 1.7, t0: 0.45, up: 0.45, v: 4, air: 2.2 }, SRV_T = new WeakMap();
+  const srvJump = function (type) { return type === 'jump' || type === 'jfloat'; };
+  const vmSrvType = function (a) {
+    const c = SRV_T.get(a), k = G.VM.srvSeq; if (c && c.k === k) return c;
+    const L = aiLv(a), rk = aiBrain(a).srvRisk, S0 = L.serve || {}, S = { jump: (S0.jump || 0) * rk, jfloat: (S0.jfloat || 0) * rk, float: S0.float || 0 }, rt = G.gameRandom();
+    const n = { k, type: a.slow ? 'std' : rt < S.jump ? 'jump' : rt < S.jump + S.jfloat ? 'jfloat' : rt < S.jump + S.jfloat + S.float ? 'float' : 'std', x: 0 };
+    if (srvJump(n.type)) { const sd = G.vmSide(a.team), x = G.vmRoomClamp ? G.vmRoomClamp(sd * SRV_RUN.x, a.tz)[0] * sd : SRV_RUN.x; if (x >= SRV_RUN.min) n.x = x; }
+    SRV_T.set(a, n); return n;
+  };
+  const vmSrvBack = function (a, sd) {   // 發球前站到後面；拋完看球時留在原地
+    if (G.VM.phase !== 'serve' || G.vmServer() !== a.id) return;
+    if (a.srvPlan) { if (a.srvPlan.run) { a.tx = a.x; a.tz = a.z; } return; }
+    const n = vmSrvType(a); if (n.x) a.tx = sd * n.x;
+  };
+  const vmSrvRun = function (a, sd) {   // 助跑：越跑越快；起跳後往前飛
+    const P = a.srvPlan; if (!P || !P.run || a.kt > 0) return;
+    const e = G.VM.t - P.t0, u = G.clamp((e - SRV_RUN.t0) / (SRV_RUN.T - SRV_RUN.up - SRV_RUN.t0), 0, 1); a.vx = -sd * (P.jumped ? SRV_RUN.air : SRV_RUN.v * u); a.vz = 0;
+  };
   function vmAiServe(a) {
-    const sd = G.vmSide(a.team), err = G.gameRandom(), L = aiLv(a), rk = aiBrain(a).srvRisk, S0 = L.serve || {}, S = { jump: (S0.jump || 0) * rk, jfloat: (S0.jfloat || 0) * rk, float: S0.float || 0 }, rt = G.gameRandom();
-    const type = a.slow ? 'std' : rt < S.jump ? 'jump' : rt < S.jump + S.jfloat ? 'jfloat' : rt < S.jump + S.jfloat + S.float ? 'float' : 'std', sweet = (type === 'jump' || type === 'jfloat') && G.gameRandom() < L.sweet;
+    const sd = G.vmSide(a.team), err = G.gameRandom(), L = aiLv(a), sv = vmSrvType(a), type = sv.type, run = !!sv.x && Math.abs(a.x) > SRV_RUN.min - 0.4, sweet = srvJump(type) && G.gameRandom() < L.sweet;
     const g0 = vmPickGap(a, sd, 3, 8.3, 3.6); let tx = g0.tx, tz = g0.tz, net = false;
     const outK = type === 'jump' ? (sweet ? 1 : 1.8) : 1;   // 跳發比較容易失誤（沒打到甜蜜點更容易）
     if (err < L.out * 0.8 * outK) { if (G.gameRandom() < 0.5) tx = -sd * (9.6 + G.gameRandom() * 1.5); else tz = Math.sign(tz || 1) * (4.9 + G.gameRandom()); }
     else if (err < (L.out * 0.8 + L.net) * outK) net = true;   // 太平，掛網
-    const jumpH = type === 'jump' || type === 'jfloat';
+    const jumpH = srvJump(type);
     // 12-10 使用者「看隊友拋球都沒看到球從手上離開到發出去」：以前打的那一刻才在空中生出球。改成先拋球（AI_TOSS 秒、pose 25／跳發 26，畫面照這個畫拋起來的球），
     //   跳發在打之前 0.45 秒起跳（跳到最高點打），時間到才真的發出去；發球的球路、失誤率照舊
-    a.srvPlan = { type, sweet, tx, tz, net, t0: G.VM.t, jumped: false }; a.pose = jumpH ? 26 : 25; a.swingT = AI_TOSS[jumpH ? 1 : 0] + 0.2;
+    a.srvPlan = { type, sweet, tx, tz, net, run, t0: G.VM.t, jumped: false }; a.pose = jumpH ? 26 : 25; a.swingT = (run ? SRV_RUN.T : AI_TOSS[jumpH ? 1 : 0]) + 0.2;
   }
   // 12-28 使用者「積分賽爛的電腦跟體驗賽的電腦 扣球速要超慢 可能還會送嗆司回來」（12-23 體驗場固定 32 km/h＝AI_SLOW_SPK，還是太快）：對手多軟（0～1）。體驗場對面（a.slow）＝1，積分賽低分照菜鳥程度（ai-brain.js applyRookie 的 soft），其他人都是 0
   //   扣球：軟 1 約 27～30 km/h，一條高過網的弧線，揮臂照平常；球路往中後場（短球飛得太快，新手來不及）
@@ -55,7 +75,7 @@ export function createAi(G) {
   function vmAiServeStep(a) {
     const P = a.srvPlan; if (!P) return;
     if (G.VM.phase !== 'serve' || G.vmServer() !== a.id) { a.srvPlan = null; a.pose = 0; a.swingT = 0; a.bs = 0; return; }
-    const { type, sweet, tx: tx0, tz: tz0, net } = P, jumpH = type === 'jump' || type === 'jfloat', e = G.VM.t - P.t0, T = AI_TOSS[jumpH ? 1 : 0];
+    const { type, sweet, tx: tx0, tz: tz0, net } = P, jumpH = srvJump(type), e = G.VM.t - P.t0, T = P.run ? SRV_RUN.T : AI_TOSS[jumpH ? 1 : 0];
     if (jumpH && !P.jumped && e >= T - 0.45 && a.y <= 0) { P.jumped = true; a.vy = aiJump(a, 4.2, 'jserve'); }   // 跳發／跳飄：跳起來在空中打
     a.bs = (type === 'jump' || type === 'std' ? -1 : 1) * Math.max(0.01, e);   // 拋了幾秒（負的＝會轉的高拋）：跟著位置一起送，加入者的拋球才對得上真的發出去的時間（12-14）
     if (e < T) return;
@@ -430,6 +450,7 @@ export function createAi(G) {
     }
     vmSeeHit(a, b, live); vmAiTurn(a, sd, b, live, dt);
     vmMind(a, sd, b, live);   // 沒輪到碰球：自己決定（12-24）
+    vmSrvBack(a, sd);
     if (blind && !downNow && a.y <= 0) { a.tx = bx; a.tz = bz; }   // 隔著布、煙：照原本要去的地方走，還不知道要改去哪
     // 動作狀態由引擎收尾，不能依賴網頁繪圖（伺服器不執行 vmRenderAi）。
     const possession = G.VM.poss[a.team];
@@ -456,6 +477,7 @@ export function createAi(G) {
       if (ice) { const v = Math.hypot(a.vx, a.vz); if (v > 5.5) { a.vx *= 5.5 / v; a.vz *= 5.5 / v; } }
     }
     if (a.y <= 0 && !(a.kt > 0)) vmBrake(a);
+    vmSrvRun(a, sd);
     a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { vmAiInRoom(a, 12, 7); a.x = sd * Math.max(a.x * sd, 0.35); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
       // 2026-12-06 使用者：人撞人要被撞開 → 兩個人互相靠近的速度夠快（1.6 m/s 以上）就往反方向彈開、站不穩 0.3 秒；跳起來的人不算
