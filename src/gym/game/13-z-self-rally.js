@@ -9,7 +9,7 @@ const SELF_N = 5, SELF_TRY = 3;
 // mode＝借用哪一種練習的規則（落點圈、按鍵）；far＝站在發球的對面；ev＝哪些動作算打到；x＝站離網多遠
 const SELF_STAGE = [
   { k: '發球', mode: 'serve', x: 11.5, ev: ['serve'] }, { k: '接自己發的球', mode: 'srecv', far: true, x: 6.5, ev: ['recv', 'set'] },
-  { k: '舉自己接的球', mode: 'fset', far: true, x: 2, ev: ['set', 'recv'] }, { k: '扣自己舉的球', mode: 'atk', far: true, x: 4.2, ev: ['atk'] }, { k: '攔自己扣的球', mode: 'block', x: 1, ev: ['block'] },
+  { k: '舉自己接的球', mode: 'fset', far: true, x: 1.6, ev: ['set', 'recv'] }, { k: '扣自己舉的球', mode: 'atk', far: true, x: 4.2, ev: ['atk'] }, { k: '攔自己扣的球', mode: 'block', x: 1, ev: ['block'] },
 ], SELF_LK = [null, 'bump', 'set', 'spike'];
 const SELF = { S: null, hooked: false };
 const selfId = (o) => o.uuid, selfMe = (f) => f.p.find((r) => r[0] === 'me');
@@ -30,8 +30,14 @@ function selfStage(T, k) {
   const S = T.drill.own, now = performance.now(); T.clearStep();
   Object.assign(S, { st: k, i: 0, tries: 0, now: null, roll: null, play: null, fly: null, av: null, toss: 0, out: 0, buf: [], miss: null, near: null, last: now });
   const G = SELF_STAGE[k], r = k > 2 && S.got[k - 1][0]; T.drill.mode = G.mode; T.sg = G.far ? -S.sg : S.sg; T.settled = true;
-  T.place(G.x, r ? selfLane(T, k, r) : 0); T.next = now + 900;
-  if (k) { selfAvatar(T, S); S.at = now + 1800; }
+  T.place(G.x, r ? selfLane(T, k, r) : k === 2 ? -1.2 * T.sg : 0); T.next = now + 900;
+  if (k) { selfAvatar(T, S); selfFace(T, k, S.av.g.position); S.at = now + 1800; }
+}
+// 換好位置那一下面向哪裡（之後都自己轉）：舉球＝接球的自己和 4 號位中間，兩邊都看得到；扣球＝面網，往舉球的自己偏一點，不會被手機按鍵擋住
+function selfFace(T, k, p) {
+  if (k !== 2 && k !== 3) return;
+  const to = (q) => Math.atan2(walk.x - q.x, walk.z - q.z), way = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), a = k === 2 ? to(T.world(1.6, 3.3 * T.sg)) : walk.yaw, d = way(a, to(p));
+  walk.yaw = a + (k === 2 ? d / 2 : clamp(d, -0.45, 0.45)); camera.rotation.set(0, walk.yaw, 0, 'YXZ');
 }
 // 扣、攔一開始站在第一顆會到的那一路
 function selfLane(T, k, r) { const q = k === 3 ? vbPredict(r.p, r.v, 2.9, r) || r.p : r.p; return clamp(toLocalOf(T.court, q.x, q.z)[1], -3.8, 3.8); }
@@ -74,7 +80,7 @@ function selfEvent(T, name, data, ball) {
   if (S.st === 0) { T.owned.add(ball); T.ball = ball; T.settled = false; T.next = Infinity; T.held = null; }
   else if (ball !== T.ball || !S.fly || S.fly.hit) return;
   else { S.fly.hit = performance.now(); S.fly.ok = S.st === 1 ? selfCanSet(T, ball) : S.st === 2 ? selfCanHit(T, ball) : S.st === 4 && data.kind === 'stuff'; if (S.st === 4) return; }
-  S.now = selfShot(ball, data.type || name); S.now.km = data.km || Math.round(ball.v.length() * 3.6); S.roll = { list: S.now.roll };
+  S.now = selfShot(ball, data.type || name); S.now.km = data.tip ? 0 : data.km || Math.round(ball.v.length() * 3.6); S.roll = { list: S.now.roll };
 }
 // 接起來的球舉得到嗎：掉到手的高度時在自己這邊、離場不遠、來得及跑過去
 function selfCanSet(T, b) {
@@ -160,4 +166,5 @@ function selfPose(S, P, dt) {
 }
 // 上方那條牌子：現在這一段、第幾顆；打完＝結果
 function selfInfo(T) { const S = T.drill.own; return { own: true, k: SELF_STAGE[S.st].k, n: Math.min(S.i + 1, SELF_N), of: SELF_N, paused: !locked() && !coarse(), done: S.done }; }
+const selfNoPick = () => !!TUT_COACH.drill?.own;   // 這裡的球不能撿起來（不然下一段手上還拿著球），也不跳撿球的提示
 function selfStop() { SELF.S = null; }

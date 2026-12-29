@@ -85,6 +85,7 @@ for (const side of [1, -1]) for (const lazy of [false, true]) {
   while (!S.done) {
     assert(c.performance.now() - n0 < 900000, '走得完'); for (let i = 0; i < 2400 && !S.done && !(S.fly && T.ball !== b); i++) g.step(); if (S.done) break;
     b = T.ball; const k = S.st, r = S.got[k - 1][S.i]; if (!names.includes(k)) { names.push(k); assert.equal(T.drillInfo().k, NAME[k]); assert.equal(Math.sign(loc(c, c.walk)[0]), k === 4 ? side : -side, NAME[k] + '：站對邊'); assert.equal(T.sg, k === 4 ? side : -side); }
+    if (k === 2 && S.i === 0) { const see = Math.atan2(c.walk.x - S.av.g.position.x, c.walk.z - S.av.g.position.z) - c.walk.yaw; assert(Math.cos(see) > 0.5, '舉球那段看得到接球的自己'); }
     assert(b.m.position.distanceTo(r.p) < 0.6 && !b.mine, '球從自己剛剛碰球的地方出來'); assert.equal(b.lk || '', ['', 'bump', 'set', 'spike'][k - 1]);
     if (k === 3) assert.equal(c.VB.setSpot?.b, b, '扣自己舉的：有黃圈');
     if (!lazy) {
@@ -97,6 +98,8 @@ for (const side of [1, -1]) for (const lazy of [false, true]) {
   }
   assert.deepEqual(names, [1, 2, 3, 4]); assert.equal(S.done.recv, lazy ? 0 : 5); assert.equal(S.done.block, lazy ? 0 : 4, '攔死才算'); assert.equal(S.done.spk, lazy ? 0 : 88); assert(S.done.km > 40); T.stop(); assert.equal(c.balls.length, 0);
 }
+// ---- 吊球不算最快扣球
+{ const g = make(), { T } = g; T.startDrill('own'); const S = T.drill.own, b = { m: g.c.newBallMesh(), v: new g.c.THREE.Vector3(3, 3, 0) }; Object.assign(S, { st: 3, fly: { hit: 0 } }); T.ball = b; T.event('atk', { tip: true, km: 0 }, b); assert.equal(S.now.km, 0); S.fly.hit = 0; T.event('atk', { km: 91 }, b); assert.equal(S.now.km, 91); T.stop(); }
 // ---- 只在這台跑；選單、牌子、三種語言都接上
 const own = read('src/gym/game/13-z-self-rally.js'), tut = read('js/tutorial.js');
 assert(!/NET\.tx|fetch\(|\.rpc\(|gameAccount|localStorage/.test(own.replace(/\/\/.*$/gm, '')), '不連線、不讀資料庫');

@@ -583,7 +583,7 @@
         /* 12-20 使用者手機截圖：兩欄後左邊放不下四張固定寬的卡片，第四張「接球」跑到排行榜底下被蓋住 → 卡片在左欄裡等寬縮到放得下（不超過原本大小） */
         .pt-menu[data-view="setup"] .pt-drills { width: 100%; max-width: 100%; justify-content: center; }
         .pt-menu[data-view="setup"] .pt-drill { flex-shrink: 1; min-width: 0; }
-        .pt-menu[data-view="free"] .pt-drills { width: 100%; } .pt-menu[data-view="free"] .pt-drill { flex-shrink: 1; min-width: 0; } .pt-menu[data-view="free"] .pt-drill b { padding: 0 14px; text-wrap: balance; }   /* 12-29 多一張「自己發自己接」：放不下就等寬縮小，長的名字分兩行 */
+        .pt-menu[data-view="free"] .pt-drills { width: 100%; } .pt-menu[data-view="free"] .pt-drill { flex-shrink: 1; min-width: 0; } .pt-menu[data-view="free"] .pt-drill b { padding: 0 clamp(14px, 1.7vw, 26px); text-wrap: balance; }   /* 12-29 多一張「自己發自己接」：放不下就等寬縮小，長的名字分兩行 */
         @media (min-height: 561px) {   /* 電腦：右邊排行榜字放大 */
           .pt-menu[data-view="setup"] .pt-bhead span, .pt-menu[data-view="result"] .pt-bhead span { font-size: 19px; }
           .pt-menu[data-view="setup"] .pt-board li, .pt-menu[data-view="result"] .pt-board li { padding: 6px 0; font-size: 17px; }

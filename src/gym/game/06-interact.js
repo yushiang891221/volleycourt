@@ -95,7 +95,7 @@ function updateFocus() {
   // 上場比賽時不找旁邊能按 F 的東西：第三人稱一次要往 12 個方向掃整座球館（約 4 毫秒、每 0.09 秒一次），打球時會一頓一頓（2026-11-30）；撿球在下面另外判斷
   walk.focus = walk.spike || (VM.on && VM.phase !== 'over' && vmTeamOf(vmMe()) >= 0) ? null : tpActive() ? tpFocus() : pickTargets(centerRay, 3.4);
   // 球很小，準星不一定對得準：走到球旁邊 1.5 m 內、大概面向它，也算看著它
-  if (VM.on) { if (walk.focus?.kind === 'ball') walk.focus = null; }   /* 12-23 使用者「手機會在比賽中看到球的時候跳出撿起球的按鈕」：比賽中本來就不能撿（pickBall 會擋），提示也不出現 */
+  if (VM.on || typeof selfNoPick === 'function' && selfNoPick()) { if (walk.focus?.kind === 'ball') walk.focus = null; }   /* 12-23 使用者「手機會在比賽中看到球的時候跳出撿起球的按鈕」：比賽中本來就不能撿（pickBall 會擋），提示也不出現 */
   else if (!walk.spike && !walk.hold && (!walk.focus || walk.focus.kind !== 'item')) {
     const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); let best = null;
     for (const b of balls) { const dx = b.m.position.x - walk.x, dz = b.m.position.z - walk.z, d = Math.hypot(dx, dz); if (d < 1.5 && (d < 0.4 || (dx * fx + dz * fz) / d > 0.35) && (!best || d < best.d)) best = { b, d }; }
@@ -111,7 +111,7 @@ function updateFocus() {
   else if (walk.sit) t = '站起來';
   else if (walk.focus && walk.focus.kind === 'ball') t = walk.focus.label;   /* 只寫「撿起球」 */
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
-  else if (!window.VBTutorial?.active) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
+  else if (!window.VBTutorial?.active || typeof selfNoPick === 'function' && selfNoPick()) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
   else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
   const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = uiAtk(t);
   const cartButton = $('wk-cart');
