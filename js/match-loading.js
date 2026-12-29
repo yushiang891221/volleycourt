@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { decodeLook } from './avatar-toy.js';
-import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';
+import { makePlayer, readyShoe, syncReal, realReadyOf, preloadReal } from './avatar-real.js';
 import { teamKit, readWornJersey } from './appearance.js';
 import { safeRenderer } from './gl-safe.js';
 import { devIcon, devKind } from './device-icon.js';   // 12-18 名條旁邊的裝置小圖示
@@ -148,7 +148,7 @@ export async function mountMatchLoading(root, { map = 'arena', mode = '', title 
   }
   async function shoot(p, look) {
     const own = p.info.me ? readWornJersey() : p.info.id ? window.rankedPeerTj?.(p.info.id) : null;   // 12-07 使用者：有自己的球衣（個人、球隊、限量 T）比賽也直接穿；沒有才穿隊服
-    const av = makePlayer(decodeLook(look), own || teamKit(p.t), 1); await realReadyOf(av); if (dead) return;
+    const L = decodeLook(look), kit = own || teamKit(p.t); await readyShoe(L, kit); if (dead) return; const av = makePlayer(L, kit, 1); await realReadyOf(av); if (dead) return;
     av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); av.g.rotation.y = p.t ? -0.22 : 0.22; sc.add(av.g);   // 稍微轉向中間，兩隊面對面
     av.g.updateMatrixWorld(true); syncReal(av, 1 / 30); av.g.updateMatrixWorld(true);
     av.g.traverse((o) => { if (o.userData.of) o.visible = o.userData.of.visible; });   // 12-25 描邊：球場那邊每一格都照「離球場鏡頭多遠」開關描邊，會把這裡的也關掉 → 拍之前照本來的樣子打開

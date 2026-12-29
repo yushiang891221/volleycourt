@@ -1403,6 +1403,9 @@ body.touch-ui .vpad button.tb.hitok { filter: brightness(1.35) saturate(1.2); }
 body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid #FFB81C; box-shadow: 0 0 18px rgba(255,184,28,.85); pointer-events: none; animation: tbHit .45s ease-out forwards; }
 @keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }
+/* 12-29 舉球試用版：按著時外圈四格＝現在是哪一種球（11-y-z-set-hold.js） */
+body.touch-ui .vpad button.tb[data-sh]::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; --o: #FFB81C; --e: rgba(16,23,35,.55); background: conic-gradient(var(--o) 0 82deg, transparent 0 90deg, var(--s2, var(--e)) 0 172deg, transparent 0 180deg, var(--s3, var(--e)) 0 262deg, transparent 0 270deg, var(--s4, var(--e)) 0 352deg, transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+body.touch-ui .vpad button.tb:is([data-sh="2"], [data-sh="3"], [data-sh="4"])::before { --s2: #FFB81C; } body.touch-ui .vpad button.tb:is([data-sh="3"], [data-sh="4"])::before { --s3: #FFB81C; } body.touch-ui .vpad button.tb[data-sh="4"]::before { --s4: #FFB81C; }
 /* 12-21 比賽語音（07-z-voice.js）：左邊中間一排；耳機＝開關，打開才出現麥克風（按住講話）和隊友名單（點名字單獨靜音，講話時亮） */
 .walk-ui > .vc { position: absolute; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: 34%; z-index: 30; display: flex; flex-flow: row wrap; align-items: center; gap: 6px; max-width: 150px; pointer-events: none; }   /* 12-22 使用者「讓他們左右並排在小地圖下面」：耳機、麥克風並排，隊友名單排在下一行 */
 .walk-ui > .vc > .vc-list { flex-basis: 100%; }

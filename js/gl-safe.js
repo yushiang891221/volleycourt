@@ -46,3 +46,31 @@ export function trackUses(THREE, r) {
     for (const m of [].concat(o.material || [])) { used.add(m); for (const k in m) if (m[k]?.isTexture) used.add(m[k]); }
   });
 }
+
+// 要用顯示卡準備、讀圖的一個一個來（12-29 商店左邊的人和右邊的小圖同時準備，互相等，一次停 1 秒）
+let line = Promise.resolve();
+export const lane = (fn) => { const p = line.then(fn); line = p.catch(() => {}); return p; };
+/* 12-28 比賽中補拍隊友頭像（小地圖、Tab 看板）會停一下：新開的畫面第一次畫要編譯著色程式、送貼圖，直接畫的話整個遊戲停著等（慢 4 倍模擬停 1.1 秒）
+   → 先交給顯示卡在背景編譯，貼圖一張一張送，都好了才畫。最多等 4 秒（畫面被收回時永遠不會好），等不到就照以前直接畫。
+   每張會晚約 1 秒才好，所以比賽中（opt.soft）、商店和造型間的小圖這樣做；排行榜照舊 */
+// root＝還沒放進 scene 的人物，先準備好再放進去
+export async function warmDraw(r, scene, camera, root = scene) {
+  const t0 = performance.now(), rest = () => new Promise((ok) => setTimeout(ok, 16)), tex = new Set();
+  try {
+    r.extensions?.has('EXT_texture_filter_anisotropic'); r.capabilities?.getMaxAnisotropy();   // three 第一次送貼圖會問顯示卡這兩件：正在編譯時問會停著等 0.4～0.8 秒，所以先問好（問過會記住）
+    const L = []; root.traverseVisible((o) => { if (o.material) L.push(o); });   // 只準備看得到的
+    for (const o of L) { const t = performance.now(); r.compile({ traverse: (f) => f(o), traverseVisible() {} }, camera, scene); if (performance.now() - t > 3) await rest(); }   // 一件一件交出去，中間讓遊戲先畫
+    L.forEach((o) => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && m[k].image) tex.add(m[k]); });
+    for (const x of tex) { await rest(); r.initTexture(x); }
+    while (performance.now() - t0 < 4000 && !r.info.programs.every((p) => p.isReady())) await rest();
+    for (const p of r.info.programs) { if (!p.isReady()) break; const t = performance.now(); p.getUniforms(); p.getAttributes(); if (performance.now() - t > 4) await rest(); }
+  } catch (e) { /* 照以前直接畫 */ }
+}
+// 畫完馬上取圖，程式會停著等顯示卡畫好（上面那種模擬 0.2 秒）→ 先等顯示卡說好了再取；最多等 1 秒
+export async function drawn(r) {
+  try {
+    const gl = r.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    for (const t = performance.now(); performance.now() - t < 1000 && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED;) await new Promise((ok) => setTimeout(ok, 16));
+    gl.deleteSync(s);
+  } catch (e) { /* 照以前直接取 */ }
+}

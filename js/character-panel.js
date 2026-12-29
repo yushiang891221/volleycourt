@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { decodeLook, preloadAvatars } from './avatar-toy.js';
 import { normReal } from './real-look.js';
-import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
+import { makePlayer, readyShoe, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
 import { readLook, myLookCode, lobbyKit } from './appearance.js';
 import { uiIcon } from './ui-icons.js';
 import { artIcon } from './art-icons.js';
-import { safeRenderer, idleRenderer, trackUses } from './gl-safe.js';
+import { safeRenderer, idleRenderer, trackUses, warmDraw, drawn } from './gl-safe.js';
 
 // 造型間（js/look-room.js）：捏臉、球衣、配件、球鞋、排球、炫技都在同一個畫面
 export const openEquipPanel = () => import('./look-room.js').then((m) => m.openLookRoom());
@@ -29,37 +29,16 @@ function previewLights(scene) {
   const fill = new THREE.DirectionalLight('#FFE6CC', 0.8); fill.position.set(-3, 2, 3); scene.add(fill);
 }
 const previewNow = (img, code, opt) => PREVIEW_R.use((getR) => previewDraw(img, code, opt, getR));
-/* 12-28 比賽中補拍隊友頭像（小地圖、Tab 看板）會停一下：新開的畫面第一次畫要編譯著色程式、送貼圖，直接畫的話整個遊戲停著等（慢 4 倍模擬停 1.1 秒）
-   → 先交給顯示卡在背景編譯，貼圖一張一張送，都好了才畫。最多等 4 秒（畫面被收回時永遠不會好），等不到就照以前直接畫。
-   每張會晚約 1 秒才好，所以只有比賽中（opt.soft）這樣做；大廳、排行榜照舊 */
-async function warmDraw(r, scene, camera) {
-  const t0 = performance.now(), rest = () => new Promise((ok) => setTimeout(ok, 16)), tex = new Set();
-  try {
-    const L = []; scene.traverseVisible((o) => { if (o.material) L.push(o); });   // 只準備看得到的
-    for (const o of L) { const t = performance.now(); r.compile({ traverse: (f) => f(o), traverseVisible() {} }, camera, scene); if (performance.now() - t > 3) await rest(); }   // 一件一件交出去，中間讓遊戲先畫
-    L.forEach((o) => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && m[k].image) tex.add(m[k]); });
-    for (const x of tex) { await rest(); r.initTexture(x); }
-    while (performance.now() - t0 < 4000 && !r.info.programs.every((p) => p.isReady())) await rest();
-    for (const p of r.info.programs) { if (!p.isReady()) break; const t = performance.now(); p.getUniforms(); p.getAttributes(); if (performance.now() - t > 4) await rest(); }
-  } catch (e) { /* 照以前直接畫 */ }
-}
-// 畫完馬上取圖，程式會停著等顯示卡畫好（上面那種模擬 0.2 秒）→ 先等顯示卡說好了再取；最多等 1 秒
-async function drawn(r) {
-  try {
-    const gl = r.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-    for (const t = performance.now(); performance.now() - t < 1000 && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED;) await new Promise((ok) => setTimeout(ok, 16));
-    gl.deleteSync(s);
-  } catch (e) { /* 照以前直接取 */ }
-}
 async function previewDraw(img, code, opt, getR) {
   if (!img.isConnected && !opt.offscreen) return;
   const look = decodeLook(code), sex = look.sex === 1 ? 1 : 0; await Promise.all([preloadAvatars(sex), preloadReal(sex)]).catch(() => {});   // 12-29 只準備這個人的性別：以前男女兩份都建，慢手機多停一倍、多下載約 1.2 MB
+  const kit = opt.jersey === undefined ? lobbyKit() : opt.jersey || 'orange'; if (!opt.head) await readyShoe(look, kit);   // 大頭照看不到鞋子
   const W = opt.w || 240, H = opt.h || 300;
   const previewR = getR();
   previewR.setSize(W, H);
   const scene = new THREE.Scene(); if (opt.bg === 'clear') previewR.setClearColor(0x000000, 0); else scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底；clear＝透明 */
   previewLights(scene);
-  const av = makePlayer(look, opt.jersey === undefined ? lobbyKit() : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
+  const av = makePlayer(look, kit); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
   syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   const camera = new THREE.PerspectiveCamera(32, W / H, .05, 20);
   if (opt.head) {
