@@ -126,7 +126,7 @@ let base = '';
       const at = await b.ev(`(() => { const t = document.elementFromPoint(${x}, ${y}); return (t ? t.tagName + '.' + (t.id || t.className) : '沒有') + '、開著 ' + [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(); })()`);
       console.log(`    送到 ${Math.round(n.got ? Date.now() - t9 : -1)} 毫秒內｜收到後 ${n.no ? Math.round(n.no - n.got) : '沒有抖'} 毫秒抖｜${n.why || '沒說原因'}｜底下 ${at}`); assert(n.got, '沒收到手指'); assert(n.no && n.no - n.got < 100, '不能按的：0.1 秒內要抖一下'); assert.equal(n.why, '金幣不夠', '不能按的：說原因'); await b.shot('不能按'); await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); log('處理中、不能按');
     }
-    if (bad.length) console.log('沒有回饋的：\n  ' + bad.join('\n  ')); assert.equal(bad.length, 0, `${bad.length} 顆鍵按了沒有回饋：${bad.slice(0, 8).map((x) => x.split('　點到')[0]).join('｜')}`);
+    if (bad.length) console.log('沒有回饋的：\n  ' + bad.join('\n  ')); assert.equal(bad.length, 0, `${bad.length} 顆鍵按了沒有回饋：${bad.slice(0, 6).join('｜').slice(0, 1200)}`);
   });
   console.log('PASS 每顆鍵按了都有回饋'); process.exit(0);
 })().catch((e) => { console.log('FAIL', e.stack || e); process.exit(1); });
