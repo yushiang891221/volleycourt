@@ -974,6 +974,7 @@ body.touch-ui:not(.touch-more) #room-ready-list { display: none; }
 body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }   /* 12-15 準備框不再藏進 ☰（使用者「不要把那個準備藏去右上角三條線的裡面」），改放上方中間，見下方 .walk-ui #room-flow */
 body.touch-ui.touch-more #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); right: max(10px, env(safe-area-inset-right, 0px)); }
 body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 46vw; }
+body.touch-ui .walk-ui .wk-act.srv-tip { left: calc(max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) + 54px); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 72px); bottom: auto; transform: none; max-width: calc(50vw - max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) - 114px); pointer-events: none; }
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
 .joy-zone { display: none; position: absolute; left: 0; top: 22%; bottom: 0; width: 45%; touch-action: none; }
 body.touch-ui .walk-ui:not([hidden]) .joy-zone { display: block; }
@@ -8221,7 +8222,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { fly.keys.delete(e.key.toLowerCase()); });
 addEventListener('blur', () => fly.keys.clear());
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (walk.on && walk.hold && (VM.on || vbCourt())) { e.preventDefault(); VB.aimDepth = clamp((VB.aimDepth ?? 6) + (e.deltaY < 0 ? 0.25 : -0.25), 2.5, 9.6); return; }   // 發球深淺：滾輪往上＝打深
+  if (walk.on && walk.hold && (VM.on || vbCourt())) { e.preventDefault(); srvWheel(e); return; }   // 發球深淺：滾輪往上＝打深
   if (!fly.on || walk.on || mode !== '3d') return;
   e.preventDefault();
   const fwd = new THREE.Vector3().subVectors(controls.target, camera.position).normalize().multiplyScalar(-Math.sign(e.deltaY) * 0.8);
@@ -10718,7 +10719,15 @@ function tpFocus() {
   }
   return null;
 }
+// 12-29 練習發球的手機提示：短短一句、排在左上牌子下面（以前整條蓋在人身上，後半句伸到「舉球」鍵底下）。拋過兩次就不再出現，這支手機記著
+const SRV_TIP = { n: null, was: false };
+function srvTip() {
+  if (SRV_TIP.n == null) try { SRV_TIP.n = Number(localStorage.getItem('vb.srvtip')) || 0; } catch (e) { SRV_TIP.n = 0; }
+  const js = !!walk.jserve; if (js && !SRV_TIP.was && SRV_TIP.n < 2 && coarse()) { SRV_TIP.n++; try { localStorage.setItem('vb.srvtip', SRV_TIP.n); } catch (e) { /* 不能存：只記這一頁 */ } }
+  SRV_TIP.was = js; return SRV_TIP.n < 2 && window.VBTutorial?.view().phase === 'drill' ? '按住扣球拋球　跳起來再按' : '';   // 新手教學的每一課自己有說明，不重複寫
+}
 function updateFocus() {
+  const tip = srvTip();
   centerRay.setFromCamera(new THREE.Vector2(0, 0), camera);
   // 上場比賽時不找旁邊能按 F 的東西：第三人稱一次要往 12 個方向掃整座球館（約 4 毫秒、每 0.09 秒一次），打球時會一頓一頓（2026-11-30）；撿球在下面另外判斷
   walk.focus = walk.spike || (VM.on && VM.phase !== 'over' && vmTeamOf(vmMe()) >= 0) ? null : tpActive() ? tpFocus() : pickTargets(centerRay, 3.4);
@@ -10735,13 +10744,13 @@ function updateFocus() {
   else if (!window.VBTutorial?.active && (skill.mode || walk.hold || walk.serve)) t = '';   /* 12-07 使用者：操作說明不顯示（新手教學才顯示）；撿球、坐下這種能按的照留 */
   else if (skill.mode) t = '按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開';
   else if (walk.serve) t = '';
-  else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打' : '按「扣」把球打出去') : vbAtServeLine() ? '按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
+  else if (walk.hold) t = coarse() ? (vbAtServeLine() ? tip : '按「扣」把球打出去') : vbAtServeLine() ? '按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
   else if (walk.sit) t = '站起來';
   else if (walk.focus && walk.focus.kind === 'ball') t = walk.focus.label;   /* 只寫「撿起球」 */
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
   else if (!window.VBTutorial?.active || typeof selfNoPick === 'function' && selfNoPick()) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
   else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
-  const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = uiAtk(t);
+  const btn = $('wk-act'); btn.hidden = !t; btn.classList.toggle('srv-tip', !!t && t === tip); if (t) $('wk-act-t').textContent = uiAtk(t);
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
   { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== uiT(t)) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
@@ -11617,13 +11626,24 @@ function updateWind(dt) {
   }
 }
 // ---- 發球瞄準：轉頭左右＝方向；遠近＝電腦滾輪、手機上下拖（12-16 起手機也不再用抬頭：抬頭越高圈越往下沉，被手上的球擋住）；拿著球時對面場上畫一個圈（黃＝場內、灰＝出界）
+// 12-29 使用者看朋友玩：「他是發球發超遠」「而且只有他」：遠近會記到下一球，以前每次往上滑、觸控板每滑一下都再加遠，最遠到 9.6（底線是 9）→ 推到底之後每一球都瞄在界外
+//   現在最遠停在場內；手指小滑不算；滾輪照滾的量算。上一次的遠近照舊記著
+const SRV_D = { lo: 2.5, hi: 8.7, dead: 14, px: 0.015, notch: 0.25, burst: 0.5, at: 0, sum: 0 };
+const srvDepth = (v) => (VB.aimDepth = clamp(v, SRV_D.lo, SRV_D.hi));
+const srvDrag = (from, dy) => srvDepth(from - Math.sign(dy) * Math.max(0, Math.abs(dy) - SRV_D.dead) * SRV_D.px);   // from＝這一下開始時的遠近；往上拖＝遠
+function srvWheel(e, now = performance.now()) {   // 滑鼠滾一格＝0.25 公尺；觸控板一連串小事件照量加，一次滑動最多 0.5 公尺
+  const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode ? 100 : 1); if (!d) return;
+  if (Math.abs(d) >= 50) { srvDepth((VB.aimDepth ?? 6) - Math.sign(d) * SRV_D.notch * clamp(Math.round(Math.abs(d) / 100), 1, 3)); return; }
+  if (now - SRV_D.at > 200) SRV_D.sum = 0; SRV_D.at = now;
+  const s = clamp(SRV_D.sum - d / 100 * SRV_D.notch, -SRV_D.burst, SRV_D.burst); srvDepth((VB.aimDepth ?? 6) + s - SRV_D.sum); SRV_D.sum = s;
+}
 function vbServeAim() {
   let court = null, sg = 1, lx = 0, lz = 0;
   for (const c of vbNetCourts()) { const [x, z] = toLocalOf(c, walk.x, walk.z); if (Math.abs(x) > 14 || Math.abs(z) > 7) continue; court = c; sg = Math.sign(x) || 1; lx = x; lz = z; break; }
   if (!court) return null;
   const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [ax, az] = toLocalOf(court, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
   if (dlx * -sg < 0.05) return null;   // 沒有面向對面
-  // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～9.6 m
+  // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～8.7 m（SRV_D）
   const depth = VB.aimDepth ?? 6, k = (-sg * depth - lx) / dlx, tlz = lz + dlz * k, [tx, tz] = toWorldOf(court, -sg * depth, tlz);
   // 球要從兩根標誌桿中間過網：直線路徑在網子那裡的位置超過 ±4.5 m＝從標誌桿外過網（犯規）
   const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
@@ -21490,7 +21510,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - l.sx, e.clientY - l.sy) > 5) l.moved = true;
   const sens = (e.pointerType === 'touch' ? 0.006 : 0.0042) * VBSettings.values.sensitivity;
   if (okAiming()) { okAimAdd(dx, dy); return; }   /* 輪到自己扣、舉、發：拖右半邊＝移動落點圈 */
-  if (e.pointerType === 'touch' && walk.hold && !walk.air && (VM.on || vbCourt())) { walk.yaw -= dx * sens; VB.aimDepth = clamp((VB.aimDepth ?? 6) - dy * 0.02, 2.5, 9.6); return; }   /* 12-16 手機拿著球：右半邊左右拖＝方向、上下拖＝發多遠（鏡頭不抬頭，落點圈才不會被手上的球擋住） */
+  if (e.pointerType === 'touch' && walk.hold && !walk.air && (VM.on || vbCourt())) { walk.yaw -= dx * sens; if (l.hb !== walk.hold) { l.hb = walk.hold; l.hy = e.clientY - dy; l.hd = VB.aimDepth ?? 6; } srvDrag(l.hd, e.clientY - l.hy); return; }   /* 12-16 手機拿著球：右半邊左右拖＝方向、上下拖＝發多遠（鏡頭不抬頭，落點圈才不會被手上的球擋住） */
   if (e.pointerType === 'touch' && walk.air && walk.air.block) { walk.blkAim = clamp((walk.blkAim || 0) + dx * 0.004, -0.5, 0.5); return; }   /* 12-27 手機攔網中也不能轉視角：右半邊拖＝左右移動雙手，跟電腦一樣 */
   if (typeof pfCam === 'function' && pfCam() && !walk.hold && !walk.setAim && !walk.air) { pfLook(dx * sens); return; }   /* 手感試玩版：拖＝畫面左右看；瞄準、空中照舊 */
   if (okCam() && !walk.hold) { OK1.off = clamp(OK1.off - dx * sens, -1.2, 1.2); OK1.offT = performance.now(); return; }   /* 遠鏡頭：拖右半邊＝左右看，放開慢慢轉回來 */
@@ -30185,6 +30205,7 @@ const TUT_COACH = {
     let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
     c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;
+    sp.visible = !coarse();   // 12-29 手機只留球旁邊跳出來的那一行（每顆都會跳），這塊剛好在「扣球」鍵底下、同樣的字出現兩次；地上的圈照舊
     g.position.set(x, 0, z); g.updateMatrixWorld(true);
   },
   // 從這個舉球點扣得到瓶子嗎：照玩家扣球同一套規則模擬（11-volley-control.js vbHitAttack）——
@@ -33380,7 +33401,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       move(p, dx, dy, e) {
         // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
         const gy = p.gyro && gyroWant();   // 按著的時候才關掉：這一下就改回拖曳
-        if (p.hold) { if (!gy) walk.yaw = p.yaw - dx * 0.005; VB.aimDepth = clamp(p.depth - dy * 0.02, 2.5, 9.6); return; }
+        if (p.hold) { if (!gy) walk.yaw = p.yaw - dx * 0.005; srvDrag(p.depth, dy); return; }
         if (p.pf && !gy) { if (p.mx == null) { if (Math.hypot(dx, dy) < 14) return; p.mx = e.clientX; p.my = e.clientY; } const k = 0.008 * VBSettings.values.sensitivity; walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.6, -1.2, 1.1); walk.lookT = performance.now(); p.mx = e.clientX; p.my = e.clientY; return; }
         if (gy) return;   // 轉手機瞄準時，手指不小心滑動不算
         TOUCH.aim = touchAimOf(dx, dy);
@@ -33675,7 +33696,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (on) for (const f of DROP) try { f(); } catch (er) { /* 一顆出錯不影響別顆 */ }
   };
   // 每格：當下該按的鈕亮起來、「傳」只在閒逛拿球時出現、☰ 和橫放提示
-  const HOT = { jump: 'spike' /* 沒有「跳」了：該跳的時候亮「扣」（按住就會跳） */, hit: 'spike', set: 'set', block: 'block' };
+  const HOT = { ready: 'spike' /* 12-29 寫著「準備起跳」時也亮「扣」（以前亮「接」） */, jump: 'spike' /* 沒有「跳」了：該跳的時候亮「扣」（按住就會跳） */, hit: 'spike', set: 'set', block: 'block' };
   const btn = Object.fromEntries([...pad.querySelectorAll('button[data-act]')].map((b) => [b.dataset.act, b]));
   const portrait = matchMedia('(orientation: portrait)');
   let last = '';
@@ -33690,9 +33711,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;
     let hot = HOT[k] || '';
     if (!hot && walk.hold) hot = 'spike';
+    const ph = touchPhase();
+    if (!hot && ph && ph.k === 'third' && (ph.prac || setToMe())) hot = 'spike';   // 舉給我的球：亮「扣」，不亮「接」
     else if (!hot && VB.target && !walk.recv && !walk.hold && !walk.air) hot = 'bump';
     const id = hot + (walk.hold && !VM.on ? '|p' : '');
-    const ph = touchPhase(), gk = growPick(touchNext(ph, hot));
+    const gk = growPick(touchNext(ph, hot));
     const id2 = id + '|' + (ph ? ph.k : '') + '|' + gk;
     if (id2 !== last) {
       last = id2;
@@ -33717,7 +33740,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     return !(VM.team[vmTeamOf(me)] || []).some((id) => { const p = id && id !== me && id !== by && vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
   }
   function touchNext(ph, hot) {
-    if (!ph) return hot; if (ph.k === 'serve') return 'spike';   // 練習：亮哪顆就哪顆
+    if (!ph) return hot; if (ph.prac) return ph.main; if (ph.k === 'serve') return 'spike';   // 練習：亮哪顆就哪顆
     if (VM.phase !== 'rally' || walk.dive || walk.down > 0) return '';
     if (walk.air) return hot === 'spike' && !walk.air.block ? 'spike' : '';
     if (ph.k === 'second') { const T = VM.team[vmTeamOf(vmMe())] || [], by = (vmTouchNow() || {}).last; return by === vmMe() ? '' : hot === 'set' || vbIsSetter() || T.length === 2 ? 'set' : ''; }   // 自己接起來的不能再碰；兩個人的隊伍，隊友接了就一定是我舉
@@ -33757,8 +33780,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）
      自己拿球發球：只留一顆大「發」；等對方發球：接、舉；球從對面來：接、舉（站網前才亮攔）；自己隊第一下後：舉、扣；第二下後：扣、舉、接
      只在比賽（VM）裡作用；練習、閒逛、調整按鍵時全部照舊 */
+  // 12-29 練習、挑戰裡也分「這一下該按哪顆」，跟比賽同一刻亮同一顆：球舉給你＝扣球；教練把球傳給你舉＝舉球
+  function pracPhase() {
+    const d = typeof TUT_COACH !== 'undefined' && TUT_COACH.drill, b = d && !TUT_COACH.settled && TUT_COACH.ball; if (!b || walk.hold || document.body.classList.contains('tb-edit')) return null;
+    if (d.mode === 'atk' && b.lk === 'set') return { k: 'third', prac: true, main: 'spike', lit: ['set', 'bump', 'dive'] };
+    if ((d.mode === 'set' || d.mode === 'fset') && b.lk === 'bump') return { k: 'second', prac: true, main: 'set', lit: ['spike', 'dive'] };
+    return null;
+  }
   function touchPhase() {
-    if (!VM.on || roomSpectator() || document.body.classList.contains('tb-edit')) return null;
+    if (!VM.on) return pracPhase();
+    if (roomSpectator() || document.body.classList.contains('tb-edit')) return null;
     if (walk.hold || (walk.jserve && !walk.jserve.hit)) return { k: 'serve', main: 'spike', lit: [] };   // 12-14：拋完到打出去也算發球，「發」留在原地（不然手指下面會變成「接」，球打不出去）
     const me = vmTeamOf(vmMe());
     const net = () => { const ct = vbCourt(); return !!ct && Math.abs(ct.lx) < 1.6; };
