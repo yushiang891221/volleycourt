@@ -2,24 +2,28 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {create}=require('../js/tutorial.js');
 require('./engine-for-tests.cjs').installAi(vm);
 const gym=fs.readFileSync(path.join(__dirname,'../gym.html'),'utf8').replaceAll('\r\n','\n');
+const sourceMemo = new Map();   // 同一支檢查會抽很多次：找過的記起來（12-29，30 秒 → 幾秒）
 function source(name) {
+  if (sourceMemo.has(name)) return sourceMemo.get(name);
   const start = gym.indexOf('function ' + name + '(');
   assert(start >= 0, name);
   const lines = gym.slice(start).split('\n');
   for (let count = 1; count < lines.length; count++) {
     const body = lines.slice(0, count).join('\n');
-    try { new vm.Script(body); return body; } catch (_) { /* 函式尚未完整。 */ }
+    try { new vm.Script(body); sourceMemo.set(name, body); return body; } catch (_) { /* 函式尚未完整。 */ }
   }
   throw Error(name);
 }
 // 一行 const 定義（例如 const BLK_HW = 0.55, BLK_UP = 0.1;）：照遊戲原本的寫法抽出來，不要自己抄數字
+const constSourceMemo = new Map();   // 同一支檢查會抽很多次：找過的記起來（12-29，30 秒 → 幾秒）
 function constSource(name) {
+  if (constSourceMemo.has(name)) return constSourceMemo.get(name);
   const start = gym.indexOf('\nconst ' + name + ' = ');
   assert(start >= 0, name);
   const lines = gym.slice(start + 1).split('\n');
   for (let count = 1; count < lines.length; count++) {
     const body = lines.slice(0, count).join('\n');
-    try { new vm.Script(body); return body; } catch (_) { /* 定義尚未完整。 */ }
+    try { new vm.Script(body); constSourceMemo.set(name, body); return body; } catch (_) { /* 定義尚未完整。 */ }
   }
   throw Error(name);
 }

@@ -3,8 +3,8 @@
 //   五顆鍵、判定公式、送出的資料都不改；關掉（舊）＝每個掛點都走原本那一行
 //   掛點都寫 typeof pfCam === 'function' && pfCam()：檢查程式常只抽一個函式出來跑，沒有這個檔也要照舊
 var PF = { test: false, ask: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, fk: 0, fv: 0, hb: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0, fov: 0, hs: 0 };
-const PF_C = { fov: 60, fovW: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 2.4, sHigh: 5.2, sFov: 51.5, sLow: 0.13, bHand: 2.3, bFov: 58.2, bBack: 1.25, sSide: 0.7, sPre: 0.42, sPreT: 0.4, sOut: 5, sKick: 0.12, setG: 1.25, focus: 0.75, fDown: 0.17 };   // 12-28 使用者「手機扣球的視角跟視野可以再調整更好」（三種裡選乙）：sPreT＝球快到打點時就先慢慢升高，不再等起跳那 0.3 秒才一口氣升；sLow 0.07→0.13＝再低頭一點，打到時全身、球、對面空的地方都在畫面裡；sOut 7→5＝放回來慢一點。高度、推近多少不變
-// bFov 50→52.3、sFov 44→46.1：12-27 使用者「攔網跟打攻擊視角聚焦縮小個5%」（人和手小 5%）；同一天再說「攔網跟扣球如果現在是51.5%的話改成 45%」→ 58.2、51.5（扣球推近 45%；攔網是對著手、量法不同，跟著小一樣多）；bBack 1.1→1.25：「攔網也要不要拉那麼近啦」「視野再大一點點就好」；spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
+const PF_C = { fov: 60, fovW: 75, back: 4.2, near: 1.4, high: 1.8, max: 6.6, side: 0.5, y0: 1.35, yk: 0.3, down: -0.1, up: 0.42, lead: 0.2, aim: 0.6, wide: 1, kick: 1.0, acc: 24, brk: 28, plant: 60, set: 0.42, hit: -0.16, dump: 0.35, spray: -0.45, sBack: 2.4, sHigh: 5.2, sFov: 51.5, sLow: 0.13, bHand: 2.3, bFov: 61.5, bBack: 1.25, sSide: 0.7, sPre: 0.42, sPreT: 0.4, sOut: 5, sKick: 0.12, setG: 1.25, focus: 0.75, fDown: 0.17 };   // 12-28 使用者「手機扣球的視角跟視野可以再調整更好」（三種裡選乙）：sPreT＝球快到打點時就先慢慢升高，不再等起跳那 0.3 秒才一口氣升；sLow 0.07→0.13＝再低頭一點，打到時全身、球、對面空的地方都在畫面裡；sOut 7→5＝放回來慢一點。高度、推近多少不變
+// bFov 50→52.3、sFov 44→46.1：12-27 使用者「攔網跟打攻擊視角聚焦縮小個5%」（人和手小 5%）；同一天再說「攔網跟扣球如果現在是51.5%的話改成 45%」→ 58.2、51.5（扣球推近 45%；攔網是對著手、量法不同，跟著小一樣多）；12-29 使用者「攔網縮放再拉遠一點點 一點點就好」：bFov 58.2→61.5（手小 6.5%）；bBack 1.1→1.25：「攔網也要不要拉那麼近啦」「視野再大一點點就好」；spray＝噴漆往下看多少（腳前約 3.4 公尺的地上；牆比較近就噴牆）
 // 只有這個測試網址（連帶編號的部署網址都不算）的手機才有；本機要自己加 ?feel=1／0，平常的檢查照舊量舊手感。回傳 null＝沒有這個功能、true／false＝一開始是新／舊
 function pfGate(host, search, phone, saved) {
   const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
@@ -102,7 +102,7 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
 function pfBlk() { return !!((walk.air && walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind === 'block')); }
 function pfAiming() { const a = walk.air || walk.jumpPrep; return !!(walk.hold || walk.chargeArm || (walk.setAim && !walk.setAim.shot) || (a && !a.block && a.kind !== 'block')); }
 function pfGyro(y, p, big) {
-  if (pfAiming()) { const k = walk.setAim ? PF_C.setG : 1; walk.yaw += y * k; walk.pitch = clamp(walk.pitch + p * k, -1.2, 1.1); if (big) walk.lookT = performance.now(); return; }
+  if (pfAiming()) { const k = walk.setAim ? PF_C.setG : 1; if (typeof setHoldGyro === 'function' && setHoldGyro(y * k)) return; walk.yaw += y * k; walk.pitch = clamp(walk.pitch + p * k, -1.2, 1.1); if (big) walk.lookT = performance.now(); return; }
   const o = PF.off, t = PF.offT; pfLook(-y); if (!big) PF.offT = t; PF.gy += okAng(PF.off - o); PF.tilt = clamp(PF.tilt + p, -0.4, 0.4);
 }
 function pfMine() { const s = VB.setSpot; return !!(s && performance.now() < s.until && !s.b.mine && balls.includes(s.b) && Math.hypot(s.x - walk.x, s.z - walk.z) < 6 && Math.sign(toLocalOf(pfCt().c, s.x, s.z)[0]) === pfCt().sg); }   // 這一球舉給我打

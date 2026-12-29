@@ -403,15 +403,18 @@ function body3(bd, look, tj, mine, bot) {
   if (bodies[key]) return put(bodies[key]);
   waiting.set(bd, { key, look, tj, mine, put }); if (bodyReady) drawBodies();
 }
-let bodyBusy = false;
+let bodyBusy = false, touched = 0; addEventListener('pointerdown', () => { touched = performance.now(); }, { capture: true, passive: true });
 async function drawBodies() {
   if (bodyBusy) return; bodyBusy = true;
+  // 12-29 放慢 4 倍量到停 2 秒：玩家正在按、面板開著時先不拍（隊伍畫面要看，照拍）；soft＝在背景準備好再畫（js/character-panel.js 的 warmDraw）
+  const calm = async () => { while (root.classList.contains('teaming') ? false : performance.now() - touched < 3000 || document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 500)); };
   try {
+    await calm();
     const [{ preview }, { wornFromNet }] = await Promise.all([import('./character-panel.js'), import('./appearance.js')]);
     while (waiting.size && !document.hidden) {
-      const [bd, h] = waiting.entries().next().value; waiting.delete(bd); if (!bd.isConnected) continue;
+      await calm(); if (!waiting.size) break; const [bd, h] = waiting.entries().next().value; waiting.delete(bd); if (!bd.isConnected) continue;
       if (!bodies[h.key]) {
-        const im = new Image(); await preview(im, h.look, { w: PX, h: PX, bust: true, bg: 'clear', offscreen: true, ...(h.mine ? {} : { jersey: wornFromNet(h.tj) || 'orange' }) });
+        const im = new Image(); await preview(im, h.look, { w: PX, h: PX, bust: true, bg: 'clear', offscreen: true, soft: () => true, ...(h.mine ? {} : { jersey: wornFromNet(h.tj) || 'orange' }) });
         if (!im.src) continue; await im.decode().catch(none);
         const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(im, 0, 0, PX, PX);
         const keys = Object.keys(bodies); while (keys.length > 8) delete bodies[keys.shift()];

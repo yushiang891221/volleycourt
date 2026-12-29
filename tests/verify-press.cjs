@@ -1,0 +1,50 @@
+'use strict';
+// 每顆鍵都要有反應（src/gym/game/08-z-press.js，12-29 使用者「所有手機和電腦的按鍵都要確保按了能及時有反應 沒辦法的至少要有回饋」）
+//   電腦：真的按鍵程式（09-replay.js）＋真的起跳、撲救、接球、抬手、揮臂，每顆鍵 × 每種情況：不是有做就是準心會抖，不能兩樣都沒有、也不能兩樣都有
+//   手機：每顆動作鍵都走同一個檢查；新加的鍵沒登記就不過
+const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+const { engine, source } = require('./tutorial-engine.cjs');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n'), SRC = read('src/gym/game/08-z-press.js'), touch = read('src/gym/game/17-touch.js'), rep = read('src/gym/game/09-replay.js'), st = read('js/settings.js');
+const KD = (() => { const i = rep.indexOf("addEventListener('keydown', (e) => {\n  if (!walk.on || VBSettings.isOpen) return;"), j = rep.indexOf('\n}, true);', i); assert(i > 0 && j > i, '找不到電腦的按鍵程式'); return rep.slice(i, j + 10); })();
+function game({ early = false } = {}) {
+  const f = engine(), c = f.c, W = c.walk, on = {}, later = [], fx = []; let now = 5000; f.setTime(now);
+  const mk = (id) => ({ id, hidden: false, dataset: {}, textContent: '', classList: { toggle() {}, add() {}, remove() {} }, animate(k, o) { fx.push([k[0].translate ? '抖' : '縮', id, o.duration]); } }), E = {}; c.$ = (id) => E[id] || (E[id] = mk(id));
+  const no = () => {}; Object.assign(c, { addEventListener: (t, h) => (on[t] ||= []).push(h), setTimeout: (h, ms) => { later.push([ms || 0, h]); return later.length; }, clearTimeout: no, matchMedia: () => ({ matches: false }), VBSettings: { values: { sensitivity: 1, keys: {} }, key: (e) => e.k, isOpen: false },
+    RP: { on: false }, HL: {}, EMO: { menu: null }, SETM: { m: null }, IT: { hold: null }, roomSpectator: () => false, roomViewLock: () => false, vbClickOK: () => true, locked: () => true, okOn: () => false, vbManualSetOn: () => true, vbManualSetCancel() { W.setAim = null; }, vbManualSetHud: no, vbChgHud: no, vbOverheadCancel: no, vbTossStart() { W.tossChg = { t: 0 }; }, itUse: no, vbSetPhone: () => false, vbDivePush: () => null, vmTeamOf: () => 0, skillPress: no, togglePracticeCart: no, closeReplay: no, netSubbed: () => false, practiceKeysRender: no, atkKeyDown() { c.vbPrimaryDown(false); }, vbHandVec: no, EARLY: { on: early, q: null, wait: false } });
+  c.emoMenuOpen = () => { if (W.dive || W.down > 0) return; c.EMO.menu = {}; }; c.window.innerWidth = 1366; Object.assign(c.STA, { v: 1, lock: false, warnT: -1e9, useT: 0 });
+  Object.assign(c.VM, { on: true, phase: 'rally', team: [['me', 'a'], ['b', 'd']], ai: new Map(), poss: [], touch: { team: 0, n: 1, last: 'a' } });
+  vm.runInContext(SRC, c); for (const n of ['vbPrimaryDown', 'vbChargeStart', 'vbManualSetPrepare', 'staWarn', 'staGame', 'staUse', 'vbDive', 'vbReceive', 'vbJump', 'vbAttack']) vm.runInContext(source(n), c); vm.runInContext(KD, c);
+  c.staFree = () => false; c.staCost = (k) => (k === 'dive' ? 0.39 : 0.05);
+  const ev = (t, o) => { for (const h of on[t] || []) h({ preventDefault() {}, stopPropagation() {}, target: null, repeat: false, code: '', key: '', ...o }); }, flush = () => { for (const q of later.splice(0)) if (!q[0]) q[1](); };
+  const wait = (ms) => { f.setTime(now += ms); };
+  return { c, W, fx, wait, ev, press(k) { if (k === 'mouse1' || k === 'mouse2') { const b = k === 'mouse1' ? 0 : 2; ev('pointerdown', { button: b, pointerType: 'mouse' }); c.vbPrimaryDown(b === 2); } else ev('keydown', { k }); flush(); }, up(k) { ev('keyup', { k }); flush(); } };
+}
+const air = (block) => ({ y: 0.5, vy: 2, vx: 0, vz: 0, g: 8.4, block, t: 0.2 }), STATE = {
+  來回中: () => {}, 等別人發球: (g) => { g.c.VM.phase = 'serve'; }, 死球: (g) => { g.c.VM.phase = 'dead'; }, 剛起跳: (g) => { g.W.air = air(false); }, 攔網中: (g) => { g.W.air = air(true); }, 起跳前: (g) => { g.W.jumpPrep = { t: 0, kind: 'attack' }; },
+  撲出去: (g) => { g.W.dive = { t: 0.1, vx: 0, vz: 0 }; }, 倒地: (g) => { g.W.down = 0.9; }, 炫技中: (g) => { g.W.emote = { keyframes: [] }; }, 坐著: (g) => { g.W.sit = {}; }, 觀戰: (g) => { g.c.roomSpectator = () => true; g.c.vbClickOK = () => false; } };
+const vis = (g) => { const W = g.W, C = g.c, stuck = W.dive || W.down > 0 || W.emote; return [W.air, W.jumpPrep, W.dive, W.recv, W.setAim, stuck ? null : W.charge, stuck ? null : W.swing, W.tossChg, C.EMO.menu, C.SETM.m]; };
+const KEYS = ['v', 'sf', 'oh', 'b', ' ', 'atk', 't', 'item', 'mouse1', 'mouse2']; let n = 0; const table = {};
+for (const [name, set] of Object.entries(STATE)) for (const k of KEYS) {
+  const g = game(); set(g); const a = vis(g); g.press(k); if (name === '觀戰' && k.startsWith('mouse')) continue;   // 觀戰點畫面是換視角
+  const b = vis(g), did = b.some((v, i) => v !== a[i] && v) || !!(g.W.jumpPrep && g.W.chargeArm) /* 0.1 秒內就離地開始蓄力 */, shook = g.fx.some((x) => x[0] === '抖' && x[1] === 'wk-cross'), arm = g.fx.some((x) => x[0] === '縮'); n++;
+  assert(did || shook || arm, `${name}按「${k}」：完全沒反應`); assert(!(shook && (did || arm)), `${name}按「${k}」：有做卻又抖，看不懂`); (table[name] ||= {})[k] = did ? '有做' : arm ? '準心縮' : '抖';
+}
+if (process.env.SHOW) console.table(table);
+for (const [s, k] of [['倒地', ' '], ['倒地', 'mouse1'], ['倒地', 'mouse2'], ['倒地', 'v'], ['攔網中', 'sf'], ['死球', 'sf'], ['炫技中', 'mouse1'], ['觀戰', 'b']]) assert.equal(table[s][k], '抖', s + k);
+for (const [s, k] of [['來回中', 'v'], ['來回中', 'b'], ['來回中', ' '], ['剛起跳', 'mouse1'], ['來回中', 't']]) assert.equal(table[s][k], '有做', s + k);
+{ const g = game(); g.W.down = 2; for (let i = 0; i < 10; i++) { g.press('b'); g.wait(30); } assert.equal(g.fx.length, 2, '連按：抖完才再抖，不會一直閃 ' + g.fx.length); assert.equal(g.fx[0][2], 180); }
+{ const g = game(); g.W.keys.add('shift'); g.c.STA.v = 0.1; g.press('v'); assert(!g.W.dive && g.fx.some((x) => x[1] === 'sta'), '沒體力撲不出去：體力條要抖'); const h = game(); h.W.keys.add('shift'); h.W.down = 0.9; h.press('v'); assert(!h.fx.some((x) => x[1] === 'sta') && h.fx.some((x) => x[1] === 'wk-cross'), '倒地：只有準心抖，看得出差別'); }
+{ const g = game(); g.c.STA.v = 0; g.c.STA.lock = true; for (let i = 0; i < 60; i++) { g.c.staWarn(); g.wait(16); } assert.equal(g.fx.length, 1, '一直按著跑：體力條只抖一次'); g.wait(500); g.c.staWarn(); assert.equal(g.fx.length, 2, '放開再跑：再抖一次'); }
+{ const g = game({ early: true }); g.W.down = 0.9; g.c.EARLY.wait = true; g.press('v'); assert.equal(g.fx.length, 0, '先記住等站起來：不抖'); g.up('v'); assert.equal(g.fx.length, 1, '還沒站起來就放開＝沒做到，要抖'); }
+{ const g = game(); g.c.RP.on = true; g.c.RP.hl = {}; g.c.$('rp-skip').hidden = false; g.press('b'); assert.deepEqual(g.fx.map((x) => x[1]), ['rp-skip'], '重播中按動作鍵：抖「跳過」'); }
+console.log(`過：電腦 ${n} 種（每顆鍵 × 每種情況）都有反應，連按不會一直閃，沒體力和倒地分得出來`);
+// 新加的鍵要登記：不是會檢查的（act），就是自己看得到反應的（own，要寫是什麼反應）
+const g0 = game(), P = vm.runInContext('PRS', g0.c), all = [...st.slice(st.indexOf('const bindings = ['), st.indexOf('];', st.indexOf('const bindings = ['))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\['([^']+)','[^']*','[^']*'\]/g)].map((m) => m[1]); assert(all.length >= 24, '設定裡的鍵沒讀到 ' + all.length);
+for (const k of all) assert(P.act.includes(k) || P.own[k], `設定裡的鍵「${k}」沒有登記按下去的反應（08-z-press.js 的 act 或 own）`);
+// 手機：動作鍵只有一個入口，按下去前後各看一次；不能按的時候（暫停、重播）也有回饋；倒地先按著、沒等到就放開也有
+const down = touch.slice(touch.indexOf('    const down = (e) => {'), touch.indexOf("    b.addEventListener('pointerdown', down);")); assert(down.length > 500);
+const at = (s) => { const i = down.indexOf(s); assert(i > 0, '手機按鍵少了 ' + s); return i; }; assert(at('PA = pressNow()') < at('EK = earlyPad(b, A') && at('A.down && A.down(p)') < down.lastIndexOf('pressNo(b,'), '順序不對');
+assert(/if \(!ok\(\)\) \{ if \(walk\.on && !window\.__rkOn\) pressNo\(RP\.on \? pressSkip\(\) : b/.test(down)); assert(/if \(q\.wait && [^;]*pressNo\(b/.test(touch));
+const shell = read('src/gym/shell.html'), acts = [...shell.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]); assert.deepEqual([...new Set(acts)].sort(), ['block', 'bump', 'dive', 'pass', 'set', 'spike'], '新的動作鍵：先確定按下去有反應，再加進這裡');
+for (const m of shell.matchAll(/<button[^>]*data-act=[^>]*>/g)) { assert(/data-press-off/.test(m[0]) && /data-busy-off/.test(m[0]), '動作鍵要跟大廳的 press.js 分開：' + m[0]); assert(!/data-why|title=/.test(m[0]), '比賽中不跳字：' + m[0]); }
+console.log('過：手機每顆動作鍵都走同一個檢查；設定裡每顆鍵都有登記');

@@ -5,7 +5,7 @@
 //   第一次建立角色也是這個畫面（openLookRoom({ create: true })），只先選性別和整套，想細改再按「自己改」。
 import * as THREE from 'three';
 import { preloadAvatars, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js';
-import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
+import { makePlayer, readyShoe, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
 import { REAL_OPTIONS, faceList, hairList, eyeList, browList, dyeOk, dyeTop, dyeYaw } from './real-look.js';
 import { CUTS, decodeJersey } from './jersey.js';
 import { SHOP, canWear, ownsShop, shopOpen, signedIn } from './shop-own.js';
@@ -16,7 +16,7 @@ import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-lo
 import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, ownedSprays } from './spray.js';
 import { emoIcon, WHEEL_RING, WHEEL_MOUSE } from './emote-icons.js';
-import { safeRenderer, trackUses } from './gl-safe.js';
+import { safeRenderer, trackUses, warmDraw, lane } from './gl-safe.js';
 import { spec, specDye, shotUrl, diskLoad, lazyShots, lights, eyeAt } from './look-shot.js';
 import * as T from './look-draft.js';
 
@@ -85,7 +85,7 @@ export function makeStage(host) {   // 中間那個人（商店試穿也用）�
   return {
     pose(k) { if (k === pose) return; pose = k; if (av) applyStaticPose(av, PREVIEW_POSES[k], av._h); ask(); },   // 站姿：手微微張開不會插進褲子；選慣用手時擺扣球
     look(p, t = null) { if (p !== part || t !== turn) { part = p; turn = t; yaw = 0; zoom = 1; } ask(); },   // t：固定從哪邊看（染髮轉到看得出來的角度）
-    wear(D) { const n = ++gen; return Promise.all([preloadAvatars(D.L.sex), preloadReal(D.L.sex)]).then(async () => { if (n !== gen) return; const a = makePlayer(T.lookOf(D), T.kitArg(D.kit)); a._h = D.L.hand; applyStaticPose(a, PREVIEW_POSES[pose], a._h); await realReadyOf(a); if (n !== gen || dead) { dropPlayer(a); return; } if (av) { note(av.g); scene.remove(av.g); dropPlayer(av); } av = a; applyStaticPose(a, PREVIEW_POSES[pose], a._h); scene.add(a.g); syncReal(a); a.g.updateMatrixWorld(true); H = eyeAt(a).y; host.dataset.on = ''; ask(); realFontsOf(a).then(ask); }).catch((e) => console.warn('[造型間] 人物載入失敗', e)); },   // 載好才換上，中間不會空一下
+    wear(D) { const n = ++gen; return Promise.all([preloadAvatars(D.L.sex), preloadReal(D.L.sex)]).then(async () => { if (n !== gen) return; const look = T.lookOf(D), kit = T.kitArg(D.kit); await readyShoe(look, kit); if (n !== gen || dead) return; const a = makePlayer(look, kit); a._h = D.L.hand; applyStaticPose(a, PREVIEW_POSES[pose], a._h); await realReadyOf(a); if (!av && n === gen && !dead) await lane(() => warmDraw(r, scene, cam, a.g));   /* 12-29 剛打開的第一個人：在背景準備好才放上去（以前停 2 秒）；換裝照舊馬上換 */ if (n !== gen || dead) { note(a.g); dropPlayer(a); return; } if (av) { note(av.g); scene.remove(av.g); dropPlayer(av); } av = a; applyStaticPose(a, PREVIEW_POSES[pose], a._h); scene.add(a.g); syncReal(a); a.g.updateMatrixWorld(true); H = eyeAt(a).y; host.dataset.on = ''; ask(); realFontsOf(a).then(ask); }).catch((e) => console.warn('[造型間] 人物載入失敗', e)); },   // 載好才換上，中間不會空一下
     ask, get av() { return av; }, view: () => ({ part, now, H }),
     dispose() { dead = true; gen++; cancelAnimationFrame(raf); ro.disconnect(); if (av) { note(av.g); dropPlayer(av); av = null; } r._forget(); r.dispose(); r.forceContextLoss(); cv.remove(); delete host.dataset.on; },
   };

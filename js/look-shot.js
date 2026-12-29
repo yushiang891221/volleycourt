@@ -2,9 +2,9 @@
 //   只把「跟這張小圖有關的」放進鑰匙（例如髮型只看性別、膚色、髮色），換別的部位不會害整頁重拍。
 import * as THREE from 'three';
 import { preloadAvatars, encodeEquip, lookFromReal, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js';
-import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
+import { makePlayer, readyShoe, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
 import { REAL_DEFAULTS, normReal, encodeReal, dyeYaw } from './real-look.js';
-import { safeRenderer, idleRenderer, trackUses } from './gl-safe.js';
+import { safeRenderer, idleRenderer, trackUses, warmDraw, drawn, lane } from './gl-safe.js';
 
 // 鏡頭：[相機離目標多遠（右、上、前）, 看的點離目標多遠]；at＝對準哪裡：eye 兩眼中間、hand 右手、finger 右手中指、elbow 右手肘、沒寫＝離地高度（女生自動矮一點）
 const CAM = {
@@ -58,13 +58,15 @@ export const shoot = (s) => { const u = shotUrl(s); return u ? Promise.resolve(u
 async function draw(s, getR) {
   const key = keyOf(s); if (CACHE.has(key)) return CACHE.get(key);
   await Promise.all([preloadAvatars(s.look.sex), preloadReal(s.look.sex)]).catch(() => {});
+  const look = lookFromReal(s.look, s.eq); await readyShoe(look, s.kit);
   const r = getR(), scene = new THREE.Scene(); scene.background = new THREE.Color(s.bg || BG); lights(scene);
-  const av = makePlayer(lookFromReal(s.look, s.eq), s.kit); applyStaticPose(av, PREVIEW_POSES.idle, s.look.hand); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
+  const av = makePlayer(look, s.kit); applyStaticPose(av, PREVIEW_POSES.idle, s.look.hand); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   if (s.bald) av.g.traverse((o) => { if (o.userData.hair) o.visible = false; });
   const c = CAM[s.at] || CAM.torso, o = c.at ? aim(av, c.at) : new THREE.Vector3(), k = c.at || !s.look.sex ? 1 : 0.94;
   const cam = new THREE.PerspectiveCamera(30, 1, 0.02, 20); cam.position.set(o.x + c.p[0], o.y + c.p[1] * k, o.z + c.p[2]); cam.lookAt(o.x + c.t[0], o.y + c.t[1] * k, o.z + c.t[2]);
   if (s.yaw != null) { const z = o.z - 0.05; cam.position.set(o.x + Math.sin(s.yaw) * 0.82, o.y + 0.08, z + Math.cos(s.yaw) * 0.82); cam.lookAt(o.x, o.y, z); }
-  r.render(scene, cam); let url = r.domElement.toDataURL('image/webp', 0.86); if (!url.startsWith('data:image/webp')) url = r.domElement.toDataURL('image/jpeg', 0.88);
+  // 12-29 先在背景準備好再畫、等顯示卡畫好再讀圖：以前一張停 0.3～0.4 秒、第一張停 2 秒多。大家共用一張畫布，中間會讓畫面動，所以一張一張輪
+  const url = await lane(async () => { await warmDraw(r, scene, cam); r.render(scene, cam); await drawn(r); const u = r.domElement.toDataURL('image/webp', 0.86); return u.startsWith('data:image/webp') ? u : r.domElement.toDataURL('image/jpeg', 0.88); });
   r._note(av.g); dropPlayer(av);
   CACHE.set(key, url); diskSave(key, url); return url;
 }

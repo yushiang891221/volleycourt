@@ -820,13 +820,13 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vpad button.tb.on { opacity: 1; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .9)); filter: brightness(1.3); }
 .vpad button.tb[hidden] { display: none; }
 /* 12-12 比賽中照當下亮該按的鍵（17-touch.js touchPhase）：暗＝半透明縮小但照樣按得到；tmain＝最該按的那顆；tgone＝發球時其他鍵先藏起來 */
-body.touch-ui .vpad button.tb { transition: opacity .18s, filter .18s, transform .18s; }
+body.touch-ui .vpad button.tb { transition: opacity .18s, filter .18s, transform .22s; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1))); }   /* --g＝這個階段最可能要按的那顆放大多少（17-touch.js growStep，12-29 使用者「該階段可能會要按的動作按鈕再放大一點」）；以前亮的 1.08～1.1 倍都改由它管 */
 body.touch-ui .vpad button.tb.tdim:not(.on) { opacity: .3; filter: grayscale(.6); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .82)); }
-body.touch-ui .vpad button.tb.tmain:not(.on):not(.hot) { opacity: 1; border-color: #FFF3B0; box-shadow: 0 0 0 3px rgba(242,183,5,.5); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * 1.08)); }
+body.touch-ui .vpad button.tb.tmain:not(.on):not(.hot) { opacity: 1; border-color: #FFF3B0; box-shadow: 0 0 0 3px rgba(242,183,5,.5); }
 body.touch-ui .vpad button.tb-spike.tmain:not(.on):not(.hot) { box-shadow: 0 0 0 3px rgba(255,255,255,.55), 0 0 18px rgba(242,183,5,.6); }
 body.touch-ui .vpad button.tb.tgone:not(.on) { opacity: 0; pointer-events: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .6)); }
 /* 12-18 使用者「按鍵的 feedback 要明顯一點」：按下那一刻馬上縮、變亮、白色外圈發光，再往外擴散一圈白環（不等 0.18 秒的過場） */
-body.touch-ui .vpad button.tb.on { transition-duration: 0s; opacity: 1; filter: brightness(1.5) saturate(1.15); border-color: #fff; box-shadow: 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.65); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); }
+body.touch-ui .vpad button.tb.on { transition-duration: 0s; opacity: 1; filter: brightness(1.5) saturate(1.15); border-color: #fff; box-shadow: 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.65); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1) * .84)); }
 body.touch-ui .vpad button.tb.on::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid #fff; pointer-events: none; animation: tbPop .38s ease-out forwards; }
 @keyframes tbPop { from { transform: scale(1); opacity: .95; } to { transform: scale(1.5); opacity: 0; } }
 .tmenu { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; font-size: 22px; line-height: 1; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
@@ -1397,12 +1397,15 @@ body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-rat
 @keyframes tbRip { from { transform: scale(.4); opacity: .4; } to { transform: scale(5); opacity: 0; } }
 /* 放開：從縮小彈回來，稍微超過一點再回原大小 */
 body.touch-ui .vpad button.tb.rel:not(.on) { animation: tbRel .24s cubic-bezier(.3,1.6,.5,1); }
-@keyframes tbRel { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); } to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)); } }
+@keyframes tbRel { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1) * .84)); } to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1))); } }
 /* 真的碰到球：金色光圈往外擴、整顆亮一下 */
 body.touch-ui .vpad button.tb.hitok { filter: brightness(1.35) saturate(1.2); }
 body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid #FFB81C; box-shadow: 0 0 18px rgba(255,184,28,.85); pointer-events: none; animation: tbHit .45s ease-out forwards; }
 @keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }
+/* 12-29 舉球試用版：按著時外圈四格＝現在是哪一種球（11-y-z-set-hold.js） */
+body.touch-ui .vpad button.tb[data-sh]::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; --o: #FFB81C; --e: rgba(16,23,35,.55); background: conic-gradient(var(--o) 0 82deg, transparent 0 90deg, var(--s2, var(--e)) 0 172deg, transparent 0 180deg, var(--s3, var(--e)) 0 262deg, transparent 0 270deg, var(--s4, var(--e)) 0 352deg, transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+body.touch-ui .vpad button.tb:is([data-sh="2"], [data-sh="3"], [data-sh="4"])::before { --s2: #FFB81C; } body.touch-ui .vpad button.tb:is([data-sh="3"], [data-sh="4"])::before { --s3: #FFB81C; } body.touch-ui .vpad button.tb[data-sh="4"]::before { --s4: #FFB81C; }
 /* 12-21 比賽語音（07-z-voice.js）：左邊中間一排；耳機＝開關，打開才出現麥克風（按住講話）和隊友名單（點名字單獨靜音，講話時亮） */
 .walk-ui > .vc { position: absolute; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: 34%; z-index: 30; display: flex; flex-flow: row wrap; align-items: center; gap: 6px; max-width: 150px; pointer-events: none; }   /* 12-22 使用者「讓他們左右並排在小地圖下面」：耳機、麥克風並排，隊友名單排在下一行 */
 .walk-ui > .vc > .vc-list { flex-basis: 100%; }
