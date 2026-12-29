@@ -860,7 +860,7 @@ body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(s
 body.touch-ui .hl-tag b{font-size:12px}body.touch-ui .hl-tag small{display:none}
 body.touch-ui .hl-skip{font-size:15px}
 .hl-tag .hl-x{display:none;font-style:normal}body.touch-ui .hl-tag.rec{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:38%;transform:translateX(-50%);pointer-events:auto}body.touch-ui .hl-tag.rec .hl-x{display:grid;place-items:center;width:26px;height:26px;margin-left:4px;border-radius:50%;background:rgba(255,244,223,.18);font-size:14px}
-body:has(.hl-tag:not([hidden])) .temo{display:none!important}
+body:is([data-show~="hl-tag"], ._[hidden]) .temo{display:none!important}
 .hl-skip{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:61;font:400 22px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}`;
   document.head.appendChild(st);
 }

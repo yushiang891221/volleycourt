@@ -597,6 +597,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && (gk && ph.k !== 'serve' ? gk : ph.main) === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
+      pad.classList.toggle('pm', !!pad.querySelector('.tmain, .hot'));   /* 有沒有主要的那顆（樣式用；以前寫 :has 很貴） */
       pad.classList.toggle('srv', !!ph && ph.k === 'serve'); padText();
       btn.pass.hidden = !(walk.hold && !VM.on);
     }

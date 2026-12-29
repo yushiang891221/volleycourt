@@ -1190,7 +1190,7 @@ function vbPop(l1, l2, at = null, kmh = null, col = '') {
   const { cv } = viewBox(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
   const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
+  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.firstChild.data = Math.round(kmh * (1 - (1 - f) ** 3)); /* 只改字的內容：整個換掉會讓整頁重查一遍 */ if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
   k.textContent = '0'; requestAnimationFrame(up);
 }
 function vbSpikeShow(kmh, h, S, at = null) {
