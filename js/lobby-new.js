@@ -419,7 +419,7 @@ async function drawBodies() {
     while (waiting.size && !document.hidden) {
       await calm(); if (!waiting.size) break; const [bd, h] = waiting.entries().next().value; waiting.delete(bd); if (!bd.isConnected) continue;
       if (!bodies[h.key]) {
-        const im = new Image(); await preview(im, h.look, { w: PX, h: PX, bust: true, bg: 'clear', offscreen: true, soft: () => true, ...(h.mine ? {} : { jersey: wornFromNet(h.tj) || 'orange' }) });
+        const im = new Image(); await (await import('./gl-safe.js')).lane(() => preview(im, h.look, { w: PX, h: PX, bust: true, bg: 'clear', offscreen: true, soft: () => true, ...(h.mine ? {} : { jersey: wornFromNet(h.tj) || 'orange' }) }));
         if (!im.src) continue; await im.decode().catch(none);
         const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(im, 0, 0, PX, PX);
         const keys = Object.keys(bodies); while (keys.length > 8) delete bodies[keys.shift()];

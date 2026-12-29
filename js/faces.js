@@ -24,7 +24,7 @@ async function run() {
       const L = im.dataset.look; let url = all()[L];
       if (!url) {
         preview ||= (await import('./character-panel.js')).preview;
-        const t = new Image(); await preview(t, L, { w: PX, h: PX, head: true, jersey: 'orange', offscreen: true, soft: () => true });
+        const t = new Image(); await (await import('./gl-safe.js')).lane(() => preview(t, L, { w: PX, h: PX, head: true, jersey: 'orange', offscreen: true, soft: () => true }));   // 跟造型、商店的小圖排同一隊
         if (t.src) { await t.decode().catch(() => {}); const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(t, 0, 0, PX, PX); url = c.toDataURL('image/webp', .85); keep(L, url); }
       }
       for (const o of Q) if (o.dataset.look === L) { if (url) o.src = url; else o.dataset.look = ''; }   // 畫不出來就留第一個字
