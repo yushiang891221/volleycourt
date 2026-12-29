@@ -10,10 +10,14 @@ const settNew = () => vbSetPhone() && typeof setHoldUse === 'function' && setHol
 const SETT_C = { ang: 62, look: 0.35, near: 0.45, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
 const settPitch = () => { const p = 20 + (SETT_C.ang - 35) * 35 / 40; return (vbSetPhone() ? 10 + (p - 20) / 1.4 : p) * Math.PI / 180; };   // vbManualSetShot 反過來：要抬頭幾度
 // 隊友這一下送到網前哪裡：離玩家 2～3.4 公尺（一定要跑，又跑得到）；球多高照要跑多遠
-function settBall(b, c, sg, first) {
-  const [qx, qz] = toLocalOf(c, walk.x, walk.z), x = sg * 1.7; let z = 0, best = 9;
+function settSpot(c, sg) {   // [離網, 左右, 玩家離那裡多遠]
+  const [qx, qz] = toLocalOf(c, walk.x, walk.z), x = sg * 1.7; let z = 0, best = 99;
   for (const k of [-1.4, -0.7, 0, 0.7, 1.4]) { const d = Math.hypot(x - qx, k - qz), e = Math.abs(d - 2.7) + Math.abs(k) * 0.1; if (e < best) { best = e; z = k; } }
-  const d = Math.hypot(x - qx, z - qz), T = clamp((d / SETT_C.run + (first ? 1.1 : 1.45)) * VB.ts, 1.4, 1.95), p = b.m.position, [wx, wz] = toWorldOf(c, x, z), y = EYE + 0.3;
+  return [x, z, Math.hypot(x - qx, z - qz)];
+}
+const settFar = (c, sg) => settSpot(c, sg)[2] > 6;   // 太遠：球最久飛 2.8 秒，這麼遠怎麼跑都來不及（人還站在底線後面）
+function settBall(b, c, sg, first) {
+  const [x, z, d] = settSpot(c, sg), T = clamp((d / SETT_C.run + (first ? 1.1 : 1.45)) * VB.ts, 1.4, 1.95), p = b.m.position, [wx, wz] = toWorldOf(c, x, z), y = EYE + 0.3;
   b.v.set((wx - p.x) / T, (y - p.y) / T + 4.9 * T, (wz - p.z) / T); b.acc = null; b.float = null; b.err = null;
 }
 // o：{ stage, c 球場, sg 我這邊, el 字卡, ring(秀不秀, x, z), done(結果) }

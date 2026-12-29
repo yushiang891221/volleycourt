@@ -78,4 +78,14 @@ for (const [why, plan] of [['太慢去', {}], ['要按舉球', { run: 1 }], ['�
   const g = game(true, [4, 0], 1); g.S().hit = { q: 1, n: 1 }; g.c.settTouch('aiT', 'spike'); assert(g.out[0].ok && g.out[0].mate); const k = game(true, [4, 0], 1); k.S().hit = { q: 1, n: 1 }; k.c.settTouch('ai1', 'bump'); assert.equal(k.out[0].why, '隊友打不到');
   const n = game(true, [4, 0], 0); n.c.NET.on = true; assert.equal(n.c.settTick(1 / 60), false); assert.equal(n.S(), null);
 }
+{   // 12-30 效能錯誤回報：剛發完球還站在底線後面（離落點 9.8 公尺），怎麼跑都到不了 → 這球不教、不算試過，隊友直接送過去；之後先帶他走回來。最多等三次
+  const g = game(false, [11, 1.5], 1), { c, W } = g, far = (x, z) => { [W.x, W.z] = g.put(x, z); return vm.runInContext('settFar(O.c, O.sg)', c); };
+  assert.equal(far(11.4, 0), true); assert.equal(far(9.5, 3), true); for (const [x, z] of [...AT, [5.5, 2.8], [5.5, -2.8], [7.6, 1]]) assert.equal(far(x, z), false, '跑得到的地方照舊教：' + [x, z]);
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/13-z-trial-teach.js'), 'utf8'), at = src.indexOf('function trialSteer('), body = src.slice(at, src.indexOf('\n}', at) + 2);
+  const T = { on: true, done: {}, srv: 2 }, log = []; let away = true;
+  const steer = new Function('TEACH', 'BLKT', 'settTouch', 'rectTouch', 'vmMe', 'vmTeamOf', 'vmSide', 'VM', 'settFar', 'teachFly', 'teachSetBall', 'teachSpikeBall', 'BALL_R', body + '; return trialSteer;')(T, null, () => {}, () => {}, () => 'me', () => 0, () => 1, { c: null, touch: { team: 1, n: 1 } }, () => away, (b, x, z) => log.push('送過去 ' + x), () => log.push('教'), () => log.push('扣'), 0.105);
+  steer({}, 'aiT', 'bump'); assert.deepEqual(log, ['送過去 -6']); assert.equal(T.setTry, undefined, '不算試過'); assert.equal(T.far, 1);
+  away = false; steer({}, 'aiT', 'bump'); assert.equal(log.at(-1), '教', '走回來就教'); away = true; for (let i = 0; i < 3; i++) steer({}, 'aiT', 'bump'); assert.deepEqual(log.slice(2), ['送過去 -6', '送過去 -6', '教'], '一直不過來：第四次照教，不會卡在這一課');
+  assert.match(src, /\(D\.recv \|\| T\.rcv \|\| T\.far\) && !D\.spike/, '跳過以後球在對面時先帶他走回來');
+}
 console.log('verify-set-teach：全部通過');
