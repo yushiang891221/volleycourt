@@ -102,6 +102,10 @@ console.log('PASS heavy standing reception misses the target; dive has no target
   let now=0,did=null;const t=create({storage:null,now:()=>now,settings:()=>null,coach:{step:()=>null,start:()=>true,pv:{set4:()=>true,setDid:()=>did}}});t.start('set');
   const go=(d,w)=>{did=d;t.emit('set',{n:2});const v=t.view();assert.deepEqual([v.step,v.reps,v.phase],w,JSON.stringify([d,v.step,v.reps,v.phase]));for(let i=0;i<2;i++){now+=2000;t.frame({});}};
   go({k:3,qw:'',dir:''},[0,0,'running']);go({k:0,qw:'A',dir:''},[0,1,'success']);go({k:0,qw:'A',dir:''},[1,0,'running']);go({k:2,qw:'',dir:''},[1,1,'running']);go({k:2,qw:'',dir:''},[1,1,'running']);assert.match(t.view().instruction,/高球/);go({k:3,qw:'',dir:''},[1,2,'success']);go({k:3,qw:'',dir:'R'},[2,0,'running']);go({k:3,qw:'',dir:'L'},[2,1,'running']);go({k:0,qw:'C',dir:'R'},[2,2,'success']);}
+ { // 12-30 測試站可以換回舊舉球：字教舊的、照舊的算；上到一半換，那一步馬上照新選的重教
+  let now=0,o=true,routed=null;const t=create({storage:null,now:()=>now,settings:()=>null,coach:{step:()=>null,start:()=>true,route:r=>{routed=r;},pv:{set4:()=>!o,setOld:()=>o,setDid:()=>({k:0,qw:'A',dir:''})}}});t.start('set');
+  assert.match(t.view().instruction,/面向 4 號位 球到手上放開/);assert.equal(routed[2],'4 號位');t.emit('set',{n:2});assert.equal(t.view().phase,'running','舊的看舉到幾號位');
+  o=false;now+=100;t.frame({});assert.match(t.view().instruction,/點一下「舉球」/);assert.equal(routed[2],'快攻');t.emit('set',{n:2});assert.equal(t.view().phase,'success');}
  neu=false;for(const x of run())assert.match(x,/力道到亮色區/);
  neu=true;touch=false;for(const x of run())assert.doesNotMatch(x,/往左滑|「舉球」/);
  globalThis.document=old;console.log('PASS 舉球課：手機新版教比賽那一套（點一下、按久、往哪滑），照做會過；舊版和電腦照舊');

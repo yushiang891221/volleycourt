@@ -16,14 +16,15 @@ const MODES = {
 };
 function env(m, o = {}) {
   const W = { on: true, joy: null }, c = { console, Math, performance, document: { querySelector: () => null }, location: { hostname: 'playone.fyi', search: '' }, walk: W, RP: { on: false }, LOBBY_MODE: false, TRIAL: false, TEACH: null, SETT: null, SPK: null, BLKT: null, RECT: null, practiceRoom: false, NET: { on: false }, skill: {}, VB: {}, TUT_COACH: {}, PHONE_VIEW: true, TP: { manual: null }, PF: { on: true, want: true },
-    VBSettings: { values: { ...SETS, ...o.set } }, roomViewLock: () => o.lock || null, roomSpectator: () => false, vmTeamOf: () => 0, vmMe: () => 'me', vbExtMine: () => false, vbCourt: () => ({ c: court, lx: 3 }), vbPep: () => ({ x: 0, z: 0 }), ...m }; c.window = c; vm.createContext(c);
+    VBSettings: { values: { ...SETS, ...o.set }, setOld: !!o.old }, roomViewLock: () => o.lock || null, roomSpectator: () => false, vmTeamOf: () => 0, vmMe: () => 'me', vbExtMine: () => false, vbCourt: () => ({ c: court, lx: 3 }), vbPep: () => ({ x: 0, z: 0 }), ...m }; c.window = c; vm.createContext(c);
   if (o.pc) { c.PF.on = false; c.PHONE_VIEW = false; }
   for (const n of ['tpActive', 'pfPrac', 'pfPracT', 'pfMatch', 'pfCam', 'earlyTeach', 'setHoldUse']) vm.runInContext(fn(n), c);
-  vm.runInContext(/^const SH_LIVE = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const SH_ON = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0], c); return c;
+  vm.runInContext(/^const SH_LIVE = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const SH_ON = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const setHoldOn = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0], c); return c;
 }
 const bad = [];
 for (const [name, m] of Object.entries(MODES)) {
   for (const feel of [null, true]) { const c = env(m, { set: { feel } }); if (!c.setHoldUse('set', false)) bad.push(`${name}（手感 ${feel === null ? '沒選過' : '新'}）：手機舉球不是比賽那一套`); }
+  if (env(m, { old: true }).setHoldUse('set', false)) bad.push(`${name}：測試站選了舊舉球，這裡還是新的`);
   for (const o of [{ lock: 'first' }, { first: true }]) { const c = env(m, o); if (o.first) c.TP.manual = false; if (c.tpActive() || !c.setHoldUse('set', false)) bad.push(`${name}（第一人稱）：手機舉球不是比賽那一套`); }
   for (const pc of [false, true]) for (const third of [true, false]) { const c = env(m, { pc, set: { third } }); if (!!c.tpActive() !== third) bad.push(`${name}（${pc ? '電腦' : '手機'}，設定${third ? '開' : '關'}）：預設視角跟比賽不一樣`); }
   for (const pc of [false, true]) { const c = env(m, { pc }); if (c.earlyTeach() !== !!m.teaching) bad.push(`${name}（${pc ? '電腦' : '手機'}）：早一點按${m.teaching ? '教學中不該算' : '沒有算'}`); }
@@ -32,6 +33,6 @@ assert.deepEqual(bad, []);
 for (const [n, s] of [['setHoldUse', fn('setHoldUse')], ['pfMatch', fn('pfMatch')]]) assert.doesNotMatch(s.replace(/\/\*.*?\*\/|\/\/.*$/gm, ''), /TEACH|SETT|TRIAL/, n + ' 不能再把某一種模式排除掉');
 { // 教學、提示的字：手機不能再教「按住＝力道、拖一點、另一指點背舉」那套舊的
   const tut = fs.readFileSync(path.join(__dirname, '../js/tutorial.js'), 'utf8'), st = read('13-z-set-teach.js');
-  assert.match(tut, /點一下「舉球」/); assert.match(tut, /往右滑/); assert.doesNotMatch(tut, /往右拖一點|另一指點「背舉」/); assert.match(st, /settNew\(\) \? \{ 'go!': '[^']*點一下「舉球」'/);
+  assert.match(tut, /點一下「舉球」/); assert.match(tut, /往右滑/); assert.doesNotMatch(tut.replace(/const SET4O=\[.*?\], old/, ''), /往右拖一點|另一指點「背舉」/); assert.match(st, /settNew\(\) \? \{ 'go!': '[^']*點一下「舉球」'/);
 }
 console.log(`verify-same-set：${Object.keys(MODES).length} 種模式，手機舉球同一套（第一人稱也是）、電腦手機的預設視角都照設定、早一點按都算（教學中除外）`);
