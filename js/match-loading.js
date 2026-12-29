@@ -57,12 +57,12 @@ const CSS = `
 
 const MAP_NAME = { arena: '體育館', beach: '沙灘', snow: '雪地', paddy: '稻田', gym: '' }, FUN_NAME = { none: '一般模式', dark: '關燈', cloth: '黑布', items: '道具' };
 // 這場在哪裡打：進場前就算得出來。積分賽用房號抽，算法要跟 src/gym/game/03-z-map-scene.js 的 mapRoomPick／mapPicked 一模一樣（tests/verify-loading-gl.cjs 會比對）
-const MAP_POOL = ['', 'beach', 'snow'];
+const MAP_POOL = ['', 'beach'], MAP_POOL4 = ['snow', 'paddy'];   // 12-29 使用者：積分賽＝室內、沙灘；一般 4 對 4＝雪地、稻田
 export function loadingMap(q) {
   const k = q.get('map'), indoor = q.has('practice') && !q.has('vsai') ? 'gym' : 'arena';
   if (Object.hasOwn(MAP_NAME, k)) return k;
   if (q.get('ranked') !== '1' || !q.get('room') || /^\d+$/.test(q.get('cup') || '')) return indoor;
-  let h = 2166136261; for (const ch of String(q.get('room'))) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length] || indoor;
+  const pool = q.get('mode') === '4v4' ? MAP_POOL4 : MAP_POOL; let h = 2166136261; for (const ch of String(q.get('room'))) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return pool[(h >>> 0) % pool.length] || indoor;
 }
 // 自訂房間：房主選的場地、玩法（房間設定 { map, fun }）；加入別人的房間要連上才知道 → 先只寫「自訂房間」
 export const roomLoading = (code, r) => { const fun = r?.fun || 'none', map = fun === 'none' && ['beach', 'snow', 'paddy'].includes(r?.map) ? r.map : 'arena'; return { map, mode: r ? '自訂房間' : '', title: r ? FUN_NAME[fun] || FUN_NAME.none : '自訂房間', line: [['房號', code], ...(r ? [MAP_NAME[map]] : [])] }; };
