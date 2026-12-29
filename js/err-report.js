@@ -135,7 +135,7 @@
     const save = () => {
       if (gone) return;
       try {
-        const cover = document.getElementById('game-loading'), g = api.ctx ? api.ctx() : null;
+        const cover = document.getElementById('game-loading'), g = api.ctx ? { ...api.ctx(), ...(api.more ? api.more() : null) } : null;   // more＝只存在這個記號裡的（14-loop.js），其他紀錄不帶
         localStorage.setItem(PRE + tab, JSON.stringify({ at: Date.now(), t0, page, ver: VER, hid: document.visibilityState === 'hidden' ? 1 : 0, ld: cover && !cover.hidden ? Math.round(window.__mlState?.value || 0) : undefined, x: { ...tr, sa, nl: document.readyState && document.readyState !== 'complete' ? 1 : undefined }, c: g || undefined }));
       } catch (e) { /* 這次沒記到就算了 */ }
     };
