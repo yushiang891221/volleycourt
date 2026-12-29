@@ -255,7 +255,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     if (chatOf !== who.id || !$q('.fr-chat .fr-send')) {
       chatOf = who.id; chatMsgs = []; lastId = 0; drawn = false;
       $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><button type="button" class="fr-icon" data-op="card" aria-label="回好友資料">${IC.back}</button><b>${esc(who.nickname)}</b></div><div class="fr-msgs"></div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
-      $q('.fr-chat input').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } };
+      $q('.fr-chat input').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } };
     }
     let got; try { got = await fetchMsgs(who); } catch (x) { msg(x.message); return false; }
     if (sel !== who || chatOf !== who.id) return false;   // 讀的時候換了別的好友
@@ -270,7 +270,10 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     const f = list.find((x) => x.id === who.id); if (f && f.unread) { f.unread = 0; drawList(); refreshBadge(); }
     return fresh;
   };
-  const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(), who = sel; if (!t || !who) return; try { await call('dm_send', { p_to: who.id, p_body: t }); inp.value = ''; msg(''); if (pushOn()) window.VBPartyBridge.send({ k: 'dm-ping', to: who.id }); idle = 0; await drawChat(true); } catch (x) { msg(x.message); } };
+  const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(), who = sel; if (!t || !who) return; inp.value = '';   /* 12-30 使用者「enter按太快 會重複發好幾次同樣訊息」：先清空再送，不等伺服器回 */
+    try { await call('dm_send', { p_to: who.id, p_body: t }); msg(''); if (pushOn()) window.VBPartyBridge.send({ k: 'dm-ping', to: who.id }); idle = 0; } catch (x) { if (sel === who && inp.isConnected && !inp.value) inp.value = t;   /* 沒送成：字放回去 */ msg(x.message); return; }
+    await drawChat(true);
+  };
   $q('[data-add]').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $q('[data-op=add]').click(); } };
   d._selectFriend = async nickname => { selectedName = nickname; tab = 'friends'; await load(); await drawRight(true); };
   d.onclick = async (e) => {

@@ -364,7 +364,9 @@ export async function openTeamHub({ api, progress } = {}) {
       unpost: () => run(async () => { if (!confirm('刪除這則公告？')) return; await call('unpost', +id); await reload(); }),
       pin: () => run(async () => { await call('pin', { id: +id, pinned: b.dataset.pinned === 'true' }); await reload(); }),
       donate: () => run(async () => { const n = Math.floor(+v('#th-amount')); if (!(n >= 1)) throw new Error('請輸入金額'); if (!confirm(`捐 ${n.toLocaleString()} 金幣給球隊？`)) return false; await call('donate', n); await reload(); }, '✓ 謝謝你的捐款！'),
-      say: () => run(async () => { const inp = $q('#th-say'), t = inp.value.trim(); if (!t) return; await call('say', t); inp.value = ''; await pullChat(); inp.focus(); }),
+      say: () => run(async () => { const inp = $q('#th-say'), t = inp.value.trim(); if (!t) return; inp.value = '';   /* 12-30 先清空再送：Enter 按太快會重複送 */
+        try { await call('say', t); } catch (x) { const i = $q('#th-say'); if (i && !i.value) i.value = t; throw x; }   /* 沒送成：字放回去 */
+        await pullChat(); $q('#th-say')?.focus(); }),
       buy: () => run(async () => { if (!confirm(`用 ${(+b.dataset.price).toLocaleString()} 球隊資金購買「${name}${b.dataset.arg ? ' ' + b.dataset.arg : ''}」？`)) return false; await call('buy', { item: id, arg: b.dataset.arg || null }); await reload(); }, '✓ 購買完成'),
       crest: () => {
         const own = (team.badges || []).filter((x) => x.startsWith('c1.')), price = (team.badges || []).length && !own.length ? 0 : 1000;   // 跟 supabase/080 一樣：買過舊徽章的第一次免費
@@ -404,7 +406,7 @@ export async function openTeamHub({ api, progress } = {}) {
   });
   dlg.addEventListener('change', (e) => { if (e.target.id === 'th-open') run(async () => { await call('open', e.target.checked); await reload(); }); });
   dlg.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.isComposing) return;   // 注音選字中按 Enter 不送出
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.isComposing || e.keyCode === 229) return;   // 注音選字中按 Enter 不送出
     e.preventDefault();   // 不擋的話，在輸入框按 Enter 會變成按到「←」把整頁關掉
     const op = { 'th-q': 'search', 'th-say': 'say', 'th-name': 'create' }[e.target.id]; if (op) $q(`[data-op=${op}]`)?.click();
   });
