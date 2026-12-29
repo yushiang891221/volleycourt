@@ -162,6 +162,7 @@ let ACT = null, ACT_LOADING = null;
 export function loadAct() {
   if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=21'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
+    { const k = j.seq && j.seq.fwd && j.seq.fwd.d.find(q => q[0] === 0.2); if (k) k[1] = Math.max(k[1], -0.28); }   // 12-29 使用者「撲救反應感覺不夠即時」：魚躍起手的弓箭步，髖以前落後遊戲位置 45 公分（人已經往前、身體還留在後面）→ 28 公分
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
   return ACT_LOADING;
@@ -286,9 +287,16 @@ function diveMeet(av, R, dt, want, dir, ds, adv) {
   const d = goal.sub(M.s), L = d.length(), mx = K.speed * (av._dvm > K.max ? 1.3 : 1) * dt; if (L > mx) d.setLength(mx);
   M.s.add(d); want.add(M.s); return M;
 }
+// 12-29 撲救按下去下一格就開始動（以前晚 0.06 秒），站著突然撲時手會一格跳 60 公分 → 前 0.16 秒手臂每節每秒最多轉 22 弧度，還是很快但看得到過程
+const ARM_LIM = ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r'];
+function armLimit(av, R, dt, on) {
+  const B = R.B, L = R.dvArm || (R.dvArm = ARM_LIM.map(n => B[n] ? B[n].quaternion.clone() : null)); let hit = false;
+  ARM_LIM.forEach((n, i) => { const b = B[n]; if (!b || !L[i]) return; if (on) { const a = L[i].angleTo(b.quaternion), m = 22 * Math.min(dt, 0.05); if (a > m) { b.quaternion.copy(L[i].slerp(b.quaternion, m / a)); hit = true; } } L[i].copy(b.quaternion); });
+  if (hit) R.root.updateMatrixWorld(true);
+}
 export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
-  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
+  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) { if (!V && !av._fpv) armLimit(av, R, dt, false); return 0; }
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
   let yaw = 0, gw = 0, dd = 0, rw = 0, rl = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1; const tf0 = av._ft || 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
@@ -464,5 +472,6 @@ export function actStep(av, R, dt, low, bump) {
       if (tgt <= phi) break; rotW(hb, ax, (tgt - phi) * Math.min(1, fa * 1.5));
     }
   }
+  if (!V && !av._fpv && av._fOn) armLimit(av, R, dt, tf0 < 0.16);
   return fa;
 }

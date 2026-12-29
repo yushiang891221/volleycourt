@@ -1528,6 +1528,8 @@ function gesStep(av, P, sp = 0) {
   if (P.ges) av._ges = { k: P.ges, t: P.gt || 0, w: Math.min(1, w0 + dt / 0.13), at: now, mv: clamp(sp / 0.8, 0, 1) };   // mv＝正在走：腳不要自己踩
   else { G.w -= dt / 0.2; G.t += dt; G.at = now; if (G.w <= 0) av._ges = null; }
 }
+// 12-29 使用者「撲救反應感覺不夠即時」：動作前面 0.05 秒幾乎站著不動 → 從 0.04 秒那裡開始播，到 0.2 秒（蹬出去）追平，碰球、落地、起身的時間都不變
+const diveT = (t) => (t < 0.2 ? t + 0.04 * (1 - (t / 0.2) ** 2) : t);
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
   gesStep(av, P, sp);
@@ -1541,9 +1543,9 @@ function avDrive(av, P, k, sp = 0, air = false) {
   const now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - (av._t || now - 16)) / 1000) * rpDiveK(av)); av._t = now;   /* 精華開頭速度是 0：不能變 0，下面會拿來除（0÷0 之後這個人整場都看不到） */
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = av.fall, fT = F ? clamp(F.a, 0, 1) : 0;
-  if (F && !av._fOn) av._ft = 0; av._fOn = !!F;
+  if (F && !av._fOn) av._ft = av._fr = 0; av._fOn = !!F;
   av._fa = (av._fa || 0) + (fT - (av._fa || 0)) * (1 - Math.exp(-dt * (fT > (av._fa || 0) ? 9 : 3.2)));
-  if (F) { av._fd = F.d; av._ff = F.fish; av._ft = F.t != null ? F.t : (av._ft || 0) + dt; }
+  if (F) { av._fd = F.d; av._ff = F.fish; av._fr = F.t != null ? F.t : (av._fr || 0) + dt; av._ft = F.fish === 'slip' ? av._fr : diveT(av._fr); }
   const fa = av._fa, fd = av._fd || 0, ft = av._ft || 0;
   const DK = fa > 0.01 ? avDiveKey(fd, ft, av._ff) : null;
   if (DK) avDiveBall(av, dt); else if (av._db || av._dvp) { av._db = null; av._dbw = 0; av._dbT = null; av._dvp = null; }

@@ -1381,6 +1381,14 @@ function vbRecvHands(dt) {
   walk.recvTilt = (walk.recvTilt || 0) + clamp(d, -m, m);
 }
 // 撲救：往最近一顆來球會掉到地上的地方撲（5 m 內），接的範圍變大、可以撈到很低的球，但回球品質打八折
+// 現在往哪推（搖桿、方向鍵）→ [場上 x, 場上 z, 有多往前 1＝正前方、0＝正左右、-1＝往後]；沒推＝null。方向照畫面，跟走路用同一個算法
+function vbDivePush() {
+  const J = walk.joy || {}, K = walk.keys, on = (a, b) => (K.has(a) || K.has(b) ? 1 : 0);
+  let x = J.x || 0, y = J.y || 0; if (Math.hypot(x, y) < 0.15) { x = on('d', 'arrowright') - on('a', 'arrowleft'); y = on('s', 'arrowdown') - on('w', 'arrowup'); }
+  const m = Math.hypot(x, y); if (m < 0.15) return null;
+  const a = typeof pfCam === 'function' && pfCam() ? PF.yaw : typeof okCam === 'function' && okCam() ? OK1.yaw : walk.yaw, fx = -Math.sin(a), fz = -Math.cos(a);
+  return [(fx * -y - fz * x) / m, (fz * -y + fx * x) / m, -y / m];
+}
 //   dir（12-26 手機「撲」鍵）：搖桿推的方向。跟球的落點差 35 度以內＝就是要撲那顆，直接往落點；差更多＝照搖桿撲（落點在那一側就撲到最近的地方）。沒給＝照舊
 function vbDive(dir = null) {
   if (walk.emote?.keyframes) return false;
@@ -1390,11 +1398,15 @@ function vbDive(dir = null) {
   let far = 2;   // 沒有球可以撲：撲出去多遠
   if (dir && tx != null) { const al = (tx - walk.x) * dir[0] + (tz - walk.z) * dir[1]; if (al < bd * 0.82) { tx = tz = null; far = Math.max(far, al); } }
   if (!staUse(staCost('dive', vmMe()))) return false;
+  const pu = dir || (typeof vbDivePush === 'function' ? vbDivePush() : null);
   const [fx, fz] = dir || vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : far) / 0.4, 3.5, 7.5);
   walk.dive = { t: 0, vx: (dx / d) * sp, vz: (dz / d) * sp }; walk.bodyYaw = walk.yaw;   // 身體方向從這一刻鎖住（diveDir 是相對這個方向算的）
   walk.diveDir = Math.atan2(dx * -Math.cos(walk.yaw) + dz * Math.sin(walk.yaw), dx * -Math.sin(walk.yaw) + dz * -Math.cos(walk.yaw));   // 撲的方向（身體座標）：決定往前魚躍還是側倒
   // 魚躍只用在球在正前方（40 度內）、或球在 3 m 外而且不在身後（轉身撲過去）；球在左右兩側、或在身後 → 側倒滾翻（往球那一側）
-  { const ad = Math.abs(walk.diveDir); walk.diveFish = ad <= 0.7 || (tx != null && d >= 3 && ad <= 2.1); if (!walk.diveFish) walk.diveDir = (Math.sin(walk.diveDir) < 0 ? -1 : 1) * Math.PI / 2; }
+  // 12-29 使用者「我常常要往前撲 結果方向加撲救變成往側滾」：手機新視角的身體會自己轉去看球，照身體算就常常變成側倒 → 往前、斜前推（畫面上 65 度內）一定是魚躍，身體轉向撲的方向；真的往左右、往後推才照舊
+  //   側倒時身體在 0.15 秒內轉到「撲的方向剛好在正側面」（by；以前身體斜斜地往旁邊滑）
+  { const r = walk.diveDir, ad = Math.abs(r), front = !!pu && pu[2] > 0.42 && (dx * pu[0] + dz * pu[1]) / d > 0.35; walk.diveFish = front || ad <= 0.7 || (tx != null && d >= 3 && ad <= 2.1);
+    if (walk.diveFish) { const h = walk.yaw + Math.sign(r) * Math.max(0, ad - 0.7); walk.dive.ax = [-Math.sin(h), -Math.cos(h)]; } else { walk.diveDir = (Math.sin(r) < 0 ? -1 : 1) * Math.PI / 2; walk.dive.by = walk.yaw + r - walk.diveDir; } }   // ax＝碰球的手往哪伸（vbRecvZone）：40 度內跟以前一模一樣，再斜的才跟著轉過去（模擬 9600 球：沒有一個方向變難接）
   walk.recv = { t0: performance.now(), prev: null, dive: true }; pose = 'bump'; hands.visible = true;
   tutEv('dive', {});
   return true;
@@ -1407,7 +1419,7 @@ const RECV_PLAT = { fwd: 0.80, hyStand: 1.08, hyCrouch: 0.70 };
 function vbRecvHy() { return (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? RECV_PLAT.hyCrouch : RECV_PLAT.hyStand; }
 // 接球碰得到的範圍（vbRecvStep 判定用；12-17 第一人稱看自己的身體時，手臂平台先擺到之後會碰到球的那一點：11-z-fp-body.js）
 function vbRecvZone(r) {
-  const [fx0, fz0] = vbFwd(), dv = walk.dive, fwd = r.dive ? 0.55 : RECV_PLAT.fwd;   // 12-23 起手不左右伸：碰球點固定在身體正前方
+  const dv = walk.dive, [fx0, fz0] = (r.dive && dv && dv.ax) || vbFwd() /* 魚躍：手往撲的方向伸，不是身體本來朝的方向（12-29） */, fwd = r.dive ? 0.55 : RECV_PLAT.fwd;   // 12-23 起手不左右伸：碰球點固定在身體正前方
   const ex = r.dive && dv && dv.ex ? dv.ex : [0, 0];   // 12-09 魚躍後段減速變少、位置多跑一點：碰球的手照以前的位置算（接得到的範圍不變）
   const cx = walk.x - ex[0] + fx0 * fwd, cz = walk.z - ex[1] + fz0 * fwd;
   const R = r.dive ? 0.6 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : vbRecvHy();
@@ -1579,7 +1591,7 @@ function vbRecvPraise(p, k) {
   try { if (SFX.on && SFX.ctx) sfxPlay(SFX.ctx, 'bump', 1, 0.7 * k, 0); } catch (e) { /* 不支援就安靜 */ }
 }
 function vbDoReceive(o, dive, armDeg = null) {
-  const b = o.b, p = b.m.position.clone(), [fx, fz] = vbFwd(), front = o.dx * fx + o.dz * fz, vin = b.v.length();
+  const b = o.b, p = b.m.position.clone(), [fx, fz] = (dive && walk.dive && walk.dive.ax) || vbFwd(), front = o.dx * fx + o.dz * fz, vin = b.v.length();
   const lat = o.pcx != null ? Math.abs((p.x - o.pcx) * -fz + (p.z - o.pcz) * fx) : Math.abs(o.dx * -fz + o.dz * fx);   // 按住 V：球離手臂平台中心左右差多少
   // 球路：慢球偏 30 cm 內都算正對，25 m/s 的重扣只剩 15 cm；擊球那一刻腳還在跑＝沒站穩、卸不了力
   const tol = 0.3 - 0.15 * clamp((vin - 10) / 15, 0, 1), onLine = lat <= tol && front >= 0, run = Math.hypot(...(walk.vel || [0, 0]));
@@ -3170,7 +3182,7 @@ function myAvPose() {
   if (walk.emote?.keyframes) return [emoKeySample(walk.emote.k, (performance.now() - walk.emote.t0) / 1000, walk.emote.dir).pose, 1];
   const fast = 0.55, k = 0.3, game = VM.on || VB.npc;
   if (walk.sit) return [AVP.sit, 0.3];   // 坐下（大廳第三人稱看得到）
-  if ((walk.dive && walk.dive.t > 0.06) || walk.down > 0) { const dp = avDivePose(walk.diveDir || 0, !walk.dive); return [!walk.dive && walk.down < 0.3 && walk.diveFish !== 'slip' ? avMix(dp, AVP.ready, 1 - walk.down / 0.3) : dp, fast]; }   // 撲出去→倒地→撐起來（跟 av.fall 一樣撲出去 0.06 秒後才換，不然新角色兩手先往上甩一下才接動捕）
+  if (walk.dive || walk.down > 0) { const dp = avDivePose(walk.diveDir || 0, !walk.dive); return [!walk.dive && walk.down < 0.3 && walk.diveFish !== 'slip' ? avMix(dp, AVP.ready, 1 - walk.down / 0.3) : dp, fast]; }   // 撲出去→倒地→撐起來。跟下面的 av.fall 要同一格換，不然新角色兩手先往上甩一下才接動捕；12-29 使用者「撲救反應感覺不夠即時」：以前晚 0.06 秒才換 → 按下去下一格就換
   if (walk.emote && performance.now() < walk.emote.until) return [emoPose(walk.emote.k, (performance.now() - walk.emote.t0) / 1000), k];   // 擊掌、嘲諷
   if (walk.air && walk.air.block) return [avBlockPose(walk.blkShift || 0), fast];   // 攔網：雙手跟著滑鼠往左右移
   if (walk.swing) {   // 揮臂：還沒碰到球＝拉弓；碰到之後 0.07 秒是擊球那一下、接著收到身體另一側
@@ -3238,7 +3250,7 @@ function tpBegin(dt) {
   const av = TP.av, k = 1 - Math.exp(-dt * 14), E = camera.position.clone(), air = walk.air ? walk.air.y : 0;
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
-  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
+  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = walk.dive || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
   else lifeSolo(av);   // 練習模式：防守墊步

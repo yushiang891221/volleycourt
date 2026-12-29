@@ -40,7 +40,7 @@ console.log('PASS 點兩下＝吊球、點一下再按住＝蓄力扣、手指�
 
 const dive = (yaw, dir, ball) => { const { c, walk } = engine(); walk.x = 12; walk.z = 2; walk.yaw = yaw; c.staUse = () => true; if (ball) { const b = { m: new c.THREE.Mesh(), v: new Vector(0, -1, 0), rest: 0 }; b.m.position.set(12 + ball[0], 2, 2 + ball[1]); c.balls.push(b); } assert(c.vbDive(dir)); const v = walk.dive; return { a: Math.atan2(v.vx, v.vz) * 180 / Math.PI, s: Math.hypot(v.vx, v.vz) }; };
 const off = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180), deg = (d) => Math.atan2(d[0], d[1]) * 180 / Math.PI;
-{ const c = vm.createContext({ walk: { joy: { x: 0, y: 0 }, yaw: 0 }, okCam: () => false, OK1: {}, PF: {} }); vm.runInContext(cut(touch, '  const touchDiveDir = ', '  // 五顆鈕').replace('const touchDiveDir', 'var touchDiveDir'), c);
+{ const c = vm.createContext({ walk: { joy: { x: 0, y: 0 }, yaw: 0, keys: new Set() }, okCam: () => false, OK1: {}, PF: {} }); vm.runInContext(source('vbDivePush'), c); vm.runInContext(cut(touch, '  const touchDiveDir = ', '  // 五顆鈕').replace('const touchDiveDir', 'var touchDiveDir'), c);
   assert.equal(c.touchDiveDir(), null, '沒推＝沒有方向'); c.walk.joy = { x: 0.05, y: 0.05 }; assert.equal(c.touchDiveDir(), null, '手指抖一下不算推');
   for (const yaw of [0, 0.7, 2.4, -1.9]) for (const [x, yy, want, nm] of [[0, -1, 0, '前'], [0, 1, Math.PI, '後'], [-1, 0, Math.PI / 2, '左'], [1, 0, -Math.PI / 2, '右'], [0, -0.2, 0, '輕推前'], [0.2, 0, -Math.PI / 2, '輕推右']]) {
     c.walk.yaw = yaw; c.walk.joy = { x, y: yy }; const d = [...c.touchDiveDir()], w = [-Math.sin(yaw + want), -Math.cos(yaw + want)]; assert(off(deg(d), deg(w)) < 0.01, `搖桿${nm}方向錯`);
