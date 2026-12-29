@@ -28,6 +28,7 @@ const AI_GAME = {
   get vbImpact() { return vbImpact; },
   get vbLaunch() { return vbLaunch; },
   get vbMarkSet() { return vbMarkSet; },
+  get vbNetArc() { return vbNetArc; },
   get vbShotVel() { return vbShotVel; },
   get vm6Front() { return vm6Front; },
   get vm6Idx() { return vm6Idx; },
