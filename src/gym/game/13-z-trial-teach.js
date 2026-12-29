@@ -164,7 +164,10 @@ function trialSteer(b, id, kind) {
   const over = kind === 'serve' || n >= 3 || kind === 'spike' || kind === 'tip' || kind === 'hit';
   if (team === 0) {
     if (kind === 'serve') teachFly(b, -s * 6.5, 0, BALL_R, 1.7);
-    else if (!over && n === 1 && !D.set) teachSetBall(b);
+    else if (!over && n === 1 && !D.set) {
+      if (settFar(VM.c, s) && (T.far || 0) < 3) { T.far = (T.far || 0) + 1; teachFly(b, -s * 6, 0, BALL_R, 1.7); }   // 人還在底線後面（剛發完球）：跑不到，這球不教也不算試過，隊友直接送過去；下一次先幫他走回來再教。最多等三次
+      else teachSetBall(b);
+    }
     else if (!over && !D.spike) teachSpikeBall(b);
     else if (toBlock && !over && n === 1) teachFly(b, -s * 6, 0, BALL_R, 1.7);   // 等著教攔網：隊友直接送過去，讓對面來扣
     return;
@@ -217,7 +220,7 @@ function teachRally(dt) {
   if (T.ace > VM.t) teachAce();
   if (!P) {
     teachUi(''); const D = T.done, q = vmPos(vmMe()), x = q.x * vmSide(0), k = walk.keys;   // 等著教扣球、舉球：剛發完球還在底線外，球在對面時先幫他走回來（自己有推就聽他的），不然舉起來才走一定來不及
-    if ((D.recv || T.rcv) && !D.spike && !walk.air && x > (D.set ? SPK_C.x0 : 5) + 0.5 && vmL(VM.ball?.m.position.x ?? 0, VM.ball?.m.position.z ?? 0)[0] * vmSide(0) < 0 && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((c) => k.has(c)) && Math.hypot(walk.joy.x, walk.joy.y) < 0.3) { const [gx, gz] = vmW(vmSide(0) * (D.set ? SPK_C.x0 : 5), clamp(q.z, -2.8, 2.8)); teachGo(gx, gz, 1, dt); } else T.v = [0, 0];
+    if ((D.recv || T.rcv || T.far) && !D.spike && !walk.air && x > (D.set ? SPK_C.x0 : 5) + 0.5 && vmL(VM.ball?.m.position.x ?? 0, VM.ball?.m.position.z ?? 0)[0] * vmSide(0) < 0 && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((c) => k.has(c)) && Math.hypot(walk.joy.x, walk.joy.y) < 0.3) { const [gx, gz] = vmW(vmSide(0) * (D.set ? SPK_C.x0 : 5), clamp(q.z, -2.8, 2.8)); teachGo(gx, gz, 1, dt); } else T.v = [0, 0];
     return;
   }
   const b = P.b; if (b !== VM.ball || !balls.includes(b) || b.floorHit) T.plan = null;   // 助跑扣球自己管（spkTick）
