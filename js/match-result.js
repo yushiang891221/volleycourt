@@ -15,64 +15,64 @@ function css() {
 /* 12-29 介面質感大升級第一塊（交接/質感大升級/介面樣式.md）：跟大廳同一套透明深色。
    顏色只留給評分那條和等級；一次只有一顆黃的主要按鈕；手機字最小 11。位置和按鍵功能跟以前一樣
    12-18 使用者：背景不壓暗、面板半透明（再說「不夠透明」→ .52）、「看球場」收起來只留一顆叫回來 */
-#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: transparent; padding: 16px; font-family: inherit; color: var(--ui-tx); }
+#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: transparent; padding: 16px; font-family: inherit; color: var(--u-cream); --cell: rgba(8,14,30,.42); --bx: rgba(255,244,223,.14); }
 #mr-panel[hidden], #mr-panel [hidden] { display: none !important; }
-.mr-box { width: min(1100px, 100%); max-height: 100%; overflow: auto; background: rgba(12,20,42,.52); padding: 0 22px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.35); text-shadow: 0 1px 2px rgba(0,0,0,.6); --bd: var(--po-sun); --bt: var(--po-ink); animation: mrIn .2s cubic-bezier(.2,.9,.3,1); scrollbar-width: thin; scrollbar-color: rgba(255,244,223,.35) transparent; }
-.mr-box.lost { --bd: var(--po-blue); --bt: var(--ui-tx); }
+.mr-box { width: min(1100px, 100%); max-height: 100%; overflow: auto; background: rgba(12,20,42,.52); padding: 0 var(--u-s4) var(--u-s3); box-shadow: var(--u-sh-panel); text-shadow: 0 1px 2px rgba(0,0,0,.6); --bd: var(--u-sun); --bt: var(--u-ink); animation: mrIn var(--u-open) var(--u-ease); scrollbar-width: thin; scrollbar-color: rgba(255,244,223,.35) transparent; }
+.mr-box.lost { --bd: var(--po-blue); --bt: var(--u-cream); }
 @keyframes mrIn { from { opacity: 0; transform: translateY(10px); } }
-.mr-box button { min-height: 0; margin: 0; border: 0; border-radius: 0; font: inherit; font-weight: 900; color: var(--ui-tx); background: var(--ui-bx); text-shadow: none; cursor: pointer; white-space: nowrap; transition: transform .12s, filter .12s; }
+.mr-box button { min-height: 0; margin: 0; border: 0; border-radius: 0; font: inherit; font-weight: 900; color: var(--u-cream); background: var(--bx); text-shadow: none; cursor: pointer; white-space: nowrap; transition: transform var(--u-press), filter var(--u-press); }
 .mr-box button:hover { filter: brightness(1.12); } .mr-box button:active { transform: scale(.94); filter: brightness(1.3); } .mr-box button:disabled { cursor: default; opacity: .6; transform: none; }
-.mr-box button:focus-visible, .mr-rank .row:focus-visible { outline: 2px solid var(--ui-tx); outline-offset: 1px; }
+.mr-box button:focus-visible, .mr-rank .row:focus-visible { outline: 2px solid var(--u-cream); outline-offset: 1px; }
 /* 標題帶：贏＝球黃，輸＝藍 */
-.mr-head { display: flex; align-items: center; gap: 18px; margin: 0 -22px; padding: 10px 22px; background: var(--bd); color: var(--bt); text-shadow: none; }
-.mr-grade { flex: none; width: 76px; height: 66px; display: grid; place-items: center; background: var(--po-ink); color: var(--gc); font: 400 50px/1 Anton, sans-serif; clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); }
-.mr-ttl { min-width: 0; } .mr-ttl h3 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: .04em; line-height: 1.15; }
-.mr-ttl p { margin: 2px 0 0; font-size: 14px; font-weight: 700; } .mr-ttl p b { margin: 0 6px; font: 400 24px/1.2 Anton, sans-serif; letter-spacing: .04em; vertical-align: -3px; }
-.mr-mvp, .mr-tag, .mr-best-loser { display: inline-block; padding: 1px 10px; background: var(--po-ink); color: var(--po-sun); font-size: 14px; font-weight: 900; line-height: 1.6; letter-spacing: .04em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .mr-best-loser { color: #A9C2FF; }
-.mr-spk { margin-left: auto; text-align: right; line-height: 1.25; font-size: 14px; font-weight: 700; } .mr-spk b { font: 400 34px/1 Anton, sans-serif; } .mr-spk small { display: block; font-size: 12.5px; }
+.mr-head { display: flex; align-items: center; gap: var(--u-s4); margin: 0 calc(var(--u-s4) * -1); padding: var(--u-s2) var(--u-s4); background: var(--bd); color: var(--bt); text-shadow: none; }
+.mr-grade { flex: none; width: 76px; height: 66px; display: grid; place-items: center; background: var(--u-ink); color: var(--gc); font: 400 50px/1 Anton, sans-serif; clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); }
+.mr-ttl { min-width: 0; } .mr-ttl h3 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--u-s2); font-size: var(--u-f6); font-weight: 900; letter-spacing: .04em; line-height: 1.15; }
+.mr-ttl p { margin: 2px 0 0; font-size: var(--u-f2); font-weight: 700; } .mr-ttl p b { margin: 0 6px; font: 400 24px/1.2 Anton, sans-serif; letter-spacing: .04em; vertical-align: -3px; }
+.mr-mvp, .mr-tag, .mr-best-loser { display: inline-block; padding: 1px 10px; background: var(--u-ink); color: var(--u-sun); font-size: var(--u-f2); font-weight: 900; line-height: 1.6; letter-spacing: .04em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .mr-best-loser { color: #A9C2FF; }
+.mr-spk { margin-left: auto; text-align: right; line-height: 1.25; font-size: var(--u-f2); font-weight: 700; } .mr-spk b { font: 400 34px/1 Anton, sans-serif; } .mr-spk small { display: block; font-size: var(--u-f2); }
 .mr-score { margin-left: auto; padding-left: 18px; border-left: 1px solid currentColor; text-align: center; } .mr-spk + .mr-score { margin-left: 0; }
-.mr-score b { display: block; font: 400 56px/.95 Anton, sans-serif; } .mr-score small { font-size: 12.5px; font-weight: 700; }
-.mr-head button { flex: none; padding: 7px 14px; font-size: 14px; background: var(--po-ink); color: var(--ui-tx); clip-path: var(--po-cut); } .mr-head .mr-peek { align-self: flex-start; }
+.mr-score b { display: block; font: 400 56px/.95 Anton, sans-serif; } .mr-score small { font-size: var(--u-f2); font-weight: 700; }
+.mr-head button { flex: none; padding: 7px 14px; font-size: var(--u-f2); background: var(--u-ink); color: var(--u-cream); clip-path: var(--po-cut); } .mr-head .mr-peek { align-self: flex-start; }
 /* 三欄：戰力｜評分＋數據｜名單 */
-.mr-cols { display: grid; grid-template-columns: 240px minmax(0, 1fr) 262px; gap: 20px; margin-top: 16px; align-items: start; }
-.mr-cols h4, .mr-rank h5 { margin: 0 0 8px; font-size: 14px; font-weight: 900; line-height: 1.3; }
+.mr-cols { display: grid; grid-template-columns: 240px minmax(0, 1fr) 262px; gap: var(--u-s4); margin-top: var(--u-s3); align-items: start; }
+.mr-cols h4, .mr-rank h5 { margin: 0 0 var(--u-s2); font-size: var(--u-f3); font-weight: 900; line-height: 1.3; }
 .mr-hex svg { width: 100%; height: auto; display: block; }
-.mr-mixbar { display: flex; gap: 2px; height: 16px; background: var(--ui-cell); }
+.mr-mixbar { display: flex; gap: 2px; height: 16px; background: var(--cell); }
 .mr-mixbar span { height: 100%; transition: width .7s; }
-.mr-mixleg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.mr-mixleg div { min-width: 0; } .mr-mixleg span { display: block; font-size: 12.5px; color: var(--ui-mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mr-mixleg span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: var(--c); }
-.mr-mixleg b { font: 400 24px/1.15 Anton, sans-serif; } .mr-mixleg small { color: var(--ui-mu); font-size: 12.5px; margin-left: 2px; }
-.mr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 14px 0 0; }
-.mr-stats div { min-width: 0; padding: 7px 11px 6px; background: var(--ui-cell); } .mr-stats .wide { grid-column: span 2; }
-.mr-stats b { display: block; font: 400 24px/1.15 Anton, sans-serif; } .mr-stats small { display: block; color: var(--ui-mu); font-size: 12.5px; line-height: 1.4; }
-.mr-stats em { margin-left: 4px; font: 800 12.5px/1 'Noto Sans TC', sans-serif; vertical-align: 4px; } .mr-box .up { color: var(--ui-up); } .mr-box .dn, .mr-box .down { color: var(--ui-dn); }
-.mr-say { margin: 12px 0 0; font-size: 14px; line-height: 1.6; } .mr-say p { margin: 0; } .mr-say p + p { margin-top: 2px; } .mr-say b { margin-right: 10px; }
-.mr-reward { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-size: 14px; } .mr-reward b { white-space: nowrap; } .mr-reward small { color: var(--ui-mu); font-size: 12.5px; }
-.mr-reward .lv { flex: 1; } .mr-reward .lv i { display: block; height: 6px; background: var(--ui-cell); overflow: hidden; margin-top: 4px; } .mr-reward .lv i span { display: block; height: 100%; background: var(--po-sun); transition: width .8s; }
+.mr-mixleg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--u-s2); margin-top: var(--u-s2); }
+.mr-mixleg div { min-width: 0; } .mr-mixleg span { display: block; font-size: var(--u-f2); color: var(--u-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mr-mixleg span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: var(--c); }
+.mr-mixleg b { font: 400 24px/1.15 Anton, sans-serif; } .mr-mixleg small { color: var(--u-sub); font-size: var(--u-f2); margin-left: 2px; }
+.mr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--u-s1); margin: var(--u-s3) 0 0; }
+.mr-stats div { min-width: 0; padding: 7px 11px 6px; background: var(--cell); } .mr-stats .wide { grid-column: span 2; }
+.mr-stats b { display: block; font: 400 24px/1.15 Anton, sans-serif; } .mr-stats small { display: block; color: var(--u-sub); font-size: var(--u-f2); line-height: 1.4; }
+.mr-stats em { margin-left: 4px; font: 900 var(--u-f1)/1 'Noto Sans TC', sans-serif; vertical-align: 4px; } .mr-box .up { color: var(--u-plus); } .mr-box .dn, .mr-box .down { color: var(--u-minus); }
+.mr-say { margin: var(--u-s3) 0 0; font-size: var(--u-f2); line-height: 1.6; } .mr-say p { margin: 0; } .mr-say p + p { margin-top: 2px; } .mr-say b { margin-right: 10px; }
+.mr-reward { display: flex; align-items: center; gap: var(--u-s3); margin-top: var(--u-s3); font-size: var(--u-f2); } .mr-reward b { white-space: nowrap; } .mr-reward small { color: var(--u-sub); font-size: var(--u-f2); }
+.mr-reward .lv { flex: 1; } .mr-reward .lv i { display: block; height: 6px; background: var(--cell); overflow: hidden; margin-top: 4px; } .mr-reward .lv i span { display: block; height: 100%; background: var(--u-sun); transition: width .8s; }
 .mr-reward .mr-login { padding: 8px 18px; clip-path: var(--po-cut); }
 /* 名單：名字優先，讚和加好友只放圖 */
-.mr-rank { display: flex; flex-direction: column; gap: 14px; }
-.mr-rank .row { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 9px 0 6px; background: var(--ui-cell); border-bottom: 1px solid var(--ui-ln); font-size: 14px; cursor: pointer; transition: background .12s; }
-.mr-rank .row:hover { background: rgba(255,244,223,.14); } .mr-rank .row.me { font-weight: 900; } .mr-rank .row.on { background: rgba(255,184,28,.24); box-shadow: inset 3px 0 0 var(--po-sun); }
+.mr-rank { display: flex; flex-direction: column; gap: var(--u-s3); }
+.mr-rank .row { display: flex; align-items: center; gap: var(--u-s2); height: 32px; padding: 0 9px 0 6px; background: var(--cell); border-bottom: var(--u-line); font-size: var(--u-f2); cursor: pointer; transition: background var(--u-press); }
+.mr-rank .row:hover { background: rgba(255,244,223,.14); } .mr-rank .row.me { font-weight: 900; } .mr-rank .row.on { background: rgba(255,184,28,.24); box-shadow: inset 3px 0 0 var(--u-sun); }
 .mr-rank .g { flex: none; width: 20px; text-align: center; color: var(--gc, #fff); font: 400 18px/1 Anton, sans-serif; }
-.mr-rank .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .mr-tag, .mr-rank .mr-best-loser { flex: none; padding: 0 8px; font-size: 12.5px; line-height: 1.5; }
+.mr-rank .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .mr-tag, .mr-rank .mr-best-loser { flex: none; padding: 0 8px; font-size: var(--u-f1); line-height: 1.5; }
 .mr-rank .s { flex: none; min-width: 24px; text-align: right; font: 400 18px/1 Anton, sans-serif; font-variant-numeric: tabular-nums; }
-.mr-rank .mr-ai { flex: none; color: var(--ui-mu); font-size: 12.5px; font-weight: 800; }
+.mr-rank .mr-ai { flex: none; color: var(--u-sub); font-size: var(--u-f1); font-weight: 900; }
 .mr-rank button { position: relative; flex: none; width: 30px; height: 24px; padding: 0; display: grid; place-items: center; } .mr-rank button::after { content: ''; position: absolute; inset: -4px -3px; }   /* 好按：按得到的範圍比圖大 */
 .mr-rank button svg, .mr-ok { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.mr-rank button + button { margin-left: -2px; } .mr-rank .mr-like.on, .mr-rank .mr-friend.ok { background: var(--po-sun); color: var(--po-ink); opacity: 1; }
-.mr-rank .mr-aff { flex: none; color: var(--po-sun); font-size: 12.5px; font-weight: 800; white-space: nowrap; }   /* 12-16 好友默契 */
-.mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 20px; background: var(--po-sun); color: var(--po-ink); font-weight: 900; font-size: 14px; clip-path: var(--po-cut); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; text-shadow: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+.mr-rank button + button { margin-left: -2px; } .mr-rank .mr-like.on, .mr-rank .mr-friend.ok { background: var(--u-sun); color: var(--u-ink); opacity: 1; }
+.mr-rank .mr-aff { flex: none; color: var(--u-sun); font-size: var(--u-f1); font-weight: 900; white-space: nowrap; }   /* 12-16 好友默契 */
+.mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 20px; background: var(--u-sun); color: var(--u-ink); font-weight: 900; font-size: var(--u-f2); clip-path: var(--po-cut); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; text-shadow: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 /* 最下面：積分、按鈕（黃的只有一顆：繼續打，沒有就是確定） */
-.mr-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 16px; }
-.mr-ranked { flex: 1 1 300px; min-width: 0; padding: 8px 14px; background: var(--ui-cell); font-size: 16px; font-weight: 700; } .mr-ranked .up, .mr-ranked .down { font-weight: 900; } .mr-ranked strong { color: var(--po-sun); } .mr-ranked .mr-why { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 400; color: var(--ui-mu); } .mr-ranked .mr-shield { color: var(--po-sun); font-size: 14px; }
-.mr-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.mr-btns button { height: 42px; padding: 0 22px; font-size: 16px; clip-path: var(--po-cut); } .mr-btns [data-hldl] { background: var(--ui-bx) !important; color: var(--ui-tx) !important; border: 0 !important; margin: 0 !important; }
-.mr-btns .mr-go, .mr-btns [data-close]:not(.mr-leave) { background: var(--po-sun); color: var(--po-ink); }
-.mr-again-note { color: var(--ui-mu); font-size: 14px; } .mr-again-note:empty { display: none; }
+.mr-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--u-s2) var(--u-s3); margin-top: var(--u-s3); }
+.mr-ranked { flex: 1 1 300px; min-width: 0; padding: 8px 14px; background: var(--cell); font-size: var(--u-f3); font-weight: 700; } .mr-ranked .up, .mr-ranked .down { font-weight: 900; } .mr-ranked strong { color: var(--u-sun); } .mr-ranked .mr-why { display: block; margin-top: 1px; font-size: var(--u-f2); font-weight: 400; color: var(--u-sub); } .mr-ranked .mr-shield { color: var(--u-sun); font-size: var(--u-f2); }
+.mr-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--u-s2); margin-left: auto; }
+.mr-btns button { height: 44px; padding: 0 var(--u-s4); font-size: var(--u-f4); clip-path: var(--po-cut); } .mr-btns [data-hldl] { background: var(--bx) !important; color: var(--u-cream) !important; border: 0 !important; margin: 0 !important; }
+.mr-btns .mr-go, .mr-btns [data-close]:not(.mr-leave) { background: var(--u-sun); color: var(--u-ink); }
+.mr-again-note { color: var(--u-sub); font-size: var(--u-f2); } .mr-again-note:empty { display: none; }
 .mr-unpeek { display: none; }
 #mr-panel.peek { pointer-events: none; } #mr-panel.peek .mr-box { display: none; }
-#mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 10px 26px; border: 0; border-radius: 0; clip-path: var(--po-cut); background: var(--po-sun); color: var(--po-ink); font: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
+#mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 10px 26px; border: 0; border-radius: 0; clip-path: var(--po-cut); background: var(--u-sun); color: var(--u-ink); font: inherit; font-size: var(--u-f3); font-weight: 900; cursor: pointer; }
 /* 12-18 使用者（手機實拍）「背景太多東西，這樣看不太懂，但我想要保留透明的部分」：結算開著時，後面的按鍵、名牌、狀態字、測試鍵先藏起來，只留球場和人 */
 body:has(#mr-panel:not([hidden])) #walk-ui, body:has(#mr-panel:not([hidden])) .label-layer, body:has(#mr-panel:not([hidden])) #po-testdock { visibility: hidden !important; }
 /* 窄的電腦視窗：名單放到下面 */
@@ -93,13 +93,13 @@ body:has(#mr-panel:not([hidden])) #walk-ui, body:has(#mr-panel:not([hidden])) .l
   .mr-stats { gap: 4px; margin-top: 7px; } .mr-stats div { padding: 3px 7px 2px; } .mr-stats b { font-size: 17px; } .mr-stats small { font-size: 11px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .mr-stats em { font-size: 11px; vertical-align: 2px; }
   .mr-reward { margin-top: 7px; font-size: 12px; gap: 10px; } .mr-reward small { font-size: 11px; } .mr-reward .lv i { height: 4px; margin-top: 2px; } .mr-reward .mr-login { font-size: 12px; }
   .mr-rank { align-self: stretch; justify-content: center; min-height: 0; overflow-y: auto; gap: 8px; } .mr-rank h5 { margin: 0 0 3px; font-size: 12px; }
-  .mr-rank .row { height: 30px; font-size: 12px; gap: 5px; } .mr-rank .g, .mr-rank .s { font-size: 14px; } .mr-rank .mr-tag, .mr-rank .mr-best-loser, .mr-rank .mr-ai, .mr-rank .mr-aff { font-size: 11px; padding: 0 5px; }
-  .mr-foot { flex: none; margin-top: 8px; gap: 6px 10px; } .mr-ranked { flex-basis: 250px; padding: 3px 10px; font-size: 13px; } .mr-ranked .mr-why, .mr-ranked .mr-shield { font-size: 11px; margin: 0; }
-  .mr-btns { flex-wrap: nowrap; gap: 6px; } .mr-btns button { height: 36px; padding: 0 15px; font-size: 13px; } .mr-again-note { font-size: 11px; }
+  .mr-rank .row { height: 30px; font-size: 12px; gap: 5px; border-bottom-width: 1px; } .mr-rank .g, .mr-rank .s { font-size: 14px; } .mr-rank .mr-tag, .mr-rank .mr-best-loser, .mr-rank .mr-ai, .mr-rank .mr-aff { font-size: 11px; padding: 0 5px; }
+  .mr-foot { flex: none; margin-top: 8px; gap: 6px 10px; } .mr-ranked { flex-basis: 250px; padding: 3px 10px; font-size: 14px; } .mr-ranked .mr-why, .mr-ranked .mr-shield { font-size: 11px; margin: 0; }
+  .mr-btns { flex-wrap: nowrap; gap: 6px; } .mr-btns button { height: 36px; padding: 0 14px; font-size: 14px; } .mr-again-note { font-size: 11px; }
   /* 6 對 6：12 個人一頁看完；放不下的手機右欄自己捲 */
   .mr-rank.big { gap: 3px; justify-content: flex-start; } .mr-rank.big h5 { margin: 0; font-size: 11px; line-height: 14px; } .mr-rank.big .row { height: 18px; } .mr-rank.big button { height: 17px; width: 28px; } .mr-rank.big button::after { inset: -1px -3px; } .mr-rank.big svg { width: 13px; height: 13px; }
 }
-@media (max-height: 560px) and (max-width: 780px) and (orientation: landscape) { .mr-btns button { padding: 0 11px; } .mr-rank button { width: 26px; } .mr-ranked { flex-basis: 200px; } }
+@media (max-height: 560px) and (max-width: 780px) and (orientation: landscape) { .mr-btns button { padding: 0 10px; font-size: 12px; } .mr-rank button { width: 26px; } .mr-ranked { flex-basis: 200px; } }
 @media (max-height: 560px) and (max-width: 700px) and (orientation: landscape) {   /* 最小的手機：六角圖小到看不清楚，讓給數據和名單 */
   .mr-hex { display: none; } .mr-cols { grid-template-columns: minmax(0, 1fr) 226px; } .mr-ranked { flex-basis: 180px; } .mr-btns button { font-size: 12px; padding: 0 9px; }
 }

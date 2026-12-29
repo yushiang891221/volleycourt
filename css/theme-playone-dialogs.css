@@ -13,9 +13,7 @@
   --pl-gold: #FFB81C; --pl-gold-l: #FFD36B; --pl-gold-d: #F29A00; --pl-blue: #1E9489; --pl-cyan: #5FD3C5;
   --pl-text: #FFF4DF; --pl-text-2: #EADFC8; --pl-mute: #A9B6D1; --pl-dim: #6F7DA0; --pl-green: #5FD3C5; --pl-red: #FF8A73;
   --pl-line: rgba(255,244,223,.18); --pl-line-2: rgba(255,244,223,.12); --pl-panel: rgba(11,27,58,.95);
-  --pl-sport: 'Anton', 'Noto Sans TC', sans-serif;
-  /* 大廳和比賽共用（12-29，交接/質感大升級/介面樣式.md）：格子、可按的淡底、分隔線、字、次要字、加分、扣分 */
-  --ui-cell: rgba(8,14,30,.42); --ui-bx: rgba(255,244,223,.14); --ui-ln: rgba(255,244,223,.16); --ui-tx: #FFF4DF; --ui-mu: #C9D3E6; --ui-up: #6FE0D2; --ui-dn: #FF9C88; }
+  --pl-sport: 'Anton', 'Noto Sans TC', sans-serif; }
 
 /* ---------- 共用外框：深藍網點、墨黑框、米白貼紙邊、錯位陰影 ---------- */
 html .vb-settings, html #equip-panel, html #friends-panel, html #ach-panel, html #team-hub, html #jersey-designer, html #room-pick, html .vb-tut-menu {
