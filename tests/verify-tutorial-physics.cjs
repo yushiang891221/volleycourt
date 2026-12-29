@@ -79,9 +79,12 @@ for (const mode of ['atk', 'set', 'block', 'defense']) {
       sim.walk.x = player.x; sim.walk.z = player.z;
       for (let i = 0; i < 200 && quickBall.lk !== 'set'; i++) { sim.tick(); coach.frame(); }
       assert.equal(quickBall.lk, 'set');
-      const expected = coach.world(1.1, lane);
+      const expected = coach.world(1.1, 0);
       assert(Math.abs(env.VB.setSpot.x - expected.x) < 1e-6);
-      assert(Math.abs(env.VB.setSpot.z - expected.z) < 1e-6, '快攻依觸球時玩家位置舉球');
+      assert(Math.abs(env.VB.setSpot.z - expected.z) < 1e-6, '自由練習的固定球路：快攻固定在網前中間，人站哪都一樣（12-29 使用者「應該是要寫固定球路」）');
+      // 挑戰照舊：快攻看玩家在哪就舉到哪
+      const ch = coach.world(1.1, lane); coach.drill.ch = {}; coach.drillSet(quickBall, quickBall.m.position.clone(), 0); coach.drill.ch = null;
+      assert(Math.abs(env.VB.setSpot.x - ch.x) < 1e-6 && Math.abs(env.VB.setSpot.z - ch.z) < 1e-6, '挑戰的快攻依觸球時玩家位置舉球');
     }
   }
   coach.stop(); assert.equal(env.balls.length, 0); assert.equal(coach.objects.length, 0);
