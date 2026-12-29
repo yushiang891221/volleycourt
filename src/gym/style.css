@@ -859,6 +859,7 @@ body.touch-ui:not(.touch-more) #room-ready-list { display: none; }
 body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }   /* 12-15 準備框不再藏進 ☰（使用者「不要把那個準備藏去右上角三條線的裡面」），改放上方中間，見下方 .walk-ui #room-flow */
 body.touch-ui.touch-more #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); right: max(10px, env(safe-area-inset-right, 0px)); }
 body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 46vw; }
+body.touch-ui .walk-ui .wk-act.srv-tip { left: calc(max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) + 54px); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 72px); bottom: auto; transform: none; max-width: calc(50vw - max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) - 114px); pointer-events: none; }
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
 .joy-zone { display: none; position: absolute; left: 0; top: 22%; bottom: 0; width: 45%; touch-action: none; }
 body.touch-ui .walk-ui:not([hidden]) .joy-zone { display: block; }

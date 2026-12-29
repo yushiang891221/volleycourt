@@ -595,7 +595,7 @@ export function createGameCore(S = {}) {
     if (!court) return null;
     const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [ax, az] = toLocalOf(court, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
     if (dlx * -sg < 0.05) return null;   // 沒有面向對面
-    // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～9.6 m
+    // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～8.7 m（SRV_D）
     const depth = VB.aimDepth ?? 6, k = (-sg * depth - lx) / dlx, tlz = lz + dlz * k, [tx, tz] = toWorldOf(court, -sg * depth, tlz);
     // 球要從兩根標誌桿中間過網：直線路徑在網子那裡的位置超過 ±4.5 m＝從標誌桿外過網（犯規）
     const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
@@ -4140,6 +4140,7 @@ export function createGameCore(S = {}) {
       let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
       c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;
+      sp.visible = !coarse();   // 12-29 手機只留球旁邊跳出來的那一行（每顆都會跳），這塊剛好在「扣球」鍵底下、同樣的字出現兩次；地上的圈照舊
       g.position.set(x, 0, z); g.updateMatrixWorld(true);
     },
     // 從這個舉球點扣得到瓶子嗎：照玩家扣球同一套規則模擬（11-volley-control.js vbHitAttack）——
