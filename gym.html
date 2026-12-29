@@ -5,7 +5,7 @@
 <script>/* 離開球館一律走這裡。12-28 iPad、iPhone 第二次進球館閃退：瀏覽器會把上一頁整頁留著（量過每進出一次多約 200 MB）→ 觸控裝置用「取代」換頁，舊的球館就不會留；電腦照舊 */window.VBExit=(u)=>{if(matchMedia('(pointer: coarse)').matches)location.replace(u);else location.href=u;};</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
-<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
+<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><script src="js/press.js?v=1229" defer></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -19927,7 +19927,7 @@ async function coStart() {
 addEventListener('pagehide', () => { if (CO.on) try { CO.tx.close(); } catch (e) { /* ignore */ } });
 // ---- 每顆鍵都要有反應（12-29 使用者：「所有手機和電腦的按鍵都要確保按了能及時有反應 沒辦法的至少要有回饋」）
 // 做法：按下去之前記一次「我現在在做什麼」，按完再比一次。有動作、或有先記住等一下做＝不用管；什麼都沒變＝左右抖 3 點、0.18 秒、暗一下（跟大廳同一套樣子）
-//   手機抖那顆鍵；電腦抖準心；重播時抖「跳過」。沒體力時多抖體力條，跟倒地分得出來。不寫字；連按時抖完才會再抖
+//   手機抖那顆鍵；電腦抖準心；重播時抖「跳過」（沒有就抖記分板）。沒體力時多抖體力條，跟倒地分得出來。不寫字；連按時抖完才會再抖
 //   每顆鍵走同一個檢查：以後加新的動作鍵不用另外寫回饋（tests/verify-press.cjs 會看有沒有漏）
 const PRS = { ms: 180, at: new Map(), sprint: 0,
   act: ['v', 'oh', 'sf', 'b', ' ', 'atk', 't', 'item'],   // 電腦要檢查的鍵（還有滑鼠左右鍵）
@@ -19945,11 +19945,13 @@ function pressArm(el) { if (el && el.animate) el.animate([{ scale: 1 }, { scale:
 function pressSta() { pressShake($('sta')); }   // 沒體力（staWarn 叫）：體力條抖一下
 function pressStaRun() { const now = performance.now(); if (now - PRS.sprint > 300) pressSta(); PRS.sprint = now; }   // 一直按著跑：只在剛開始沒體力時抖一次
 function pressNo(el, k) { return el && el.id === 'wk-cross' ? pressShake(el, 5, 1.9) : pressShake(el); }   // 準心只有 22 點大：抖的時候放大才看得到
-const pressSkip = () => [$('rp-skip'), typeof HL !== 'undefined' && HL.skEl].find((e) => e && !e.hidden) || null;
+const pressSee = (...l) => l.find((e) => e && !e.hidden && e.getClientRects().length) || null, pressBoard = () => document.querySelector('#vm-hud .vm-sb');   // 真的看得到的那一個
+const pressSkip = () => pressSee($('rp-skip'), typeof HL !== 'undefined' && HL.skEl, pressBoard());   // 電腦一個人打時畫面上沒有「跳過」：抖記分板
+const pressAim = () => pressSee($('wk-cross'), pressBoard());   // 一鍵玩法、看盃賽時沒有準心：抖記分板
 // 電腦：這裡比其他按鍵程式早收到，先記下來；等大家都處理完（同一格）再比
 function pressPc(k) {
   const A = pressNow(), q = typeof EARLY !== 'undefined' ? EARLY.q : null, st = pressStuck();
-  setTimeout(() => { if (!walk.on || walk.paused || RP.on || VBSettings.isOpen) return; if (!pressDid(A, q, st)) pressNo($('wk-cross'), k); else if (walk.chargeArm && !walk.jumpPrep && pressNow().every((v, i, L) => v === A[i] || i === L.length - 1)) pressArm($('wk-cross')); }, 0);
+  setTimeout(() => { if (!walk.on || walk.paused || RP.on || VBSettings.isOpen) return; if (!pressDid(A, q, st)) pressNo(pressAim(), k); else if (walk.chargeArm && !walk.jumpPrep && pressNow().every((v, i, L) => v === A[i] || i === L.length - 1)) pressArm(pressAim()); }, 0);
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || !walk.on || VBSettings.isOpen || window.__rkOn) return;
@@ -19958,8 +19960,9 @@ addEventListener('keydown', (e) => {
   if (RP.on) { if (RP.hl && k !== 't') pressNo(pressSkip(), k); return; }
   if (!walk.paused) pressPc(k);
 }, true);
-addEventListener('keyup', (e) => { if (walk.on && !walk.paused && !RP.on && typeof EARLY !== 'undefined' && EARLY.wait && !EARLY.q && VBSettings.key(e) === 'v') pressNo($('wk-cross'), 'v'); }, true);   // 倒地時按 V 等站起來接，還沒站起來就放開＝這一下沒做
+addEventListener('keyup', (e) => { if (walk.on && !walk.paused && !RP.on && typeof EARLY !== 'undefined' && EARLY.wait && !EARLY.q && VBSettings.key(e) === 'v') pressNo(pressAim(), 'v'); }, true);   // 倒地時按 V 等站起來接，還沒站起來就放開＝這一下沒做
 addEventListener('pointerdown', (e) => {
+  if (RP.on && RP.hl && walk.on && e.button === 2 && e.pointerType !== 'touch') { pressNo(pressSkip()); return; }   // 重播按右鍵（左鍵是跳過）
   if (e.pointerType === 'touch' || (e.button !== 0 && e.button !== 2) || !walk.on || walk.paused || RP.on || window.__rkOn || !locked() || !vbClickOK()) return;
   pressPc(e.button === 2 ? 'mouse2' : 'mouse1');
 }, true);
