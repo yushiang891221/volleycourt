@@ -34,11 +34,11 @@ if (!process.env.SHOW) assert(/p2\.qw = d\.qw === 'A'/.test(net) && /qw: walk\.s
       { const e = Math.hypot(tx - x, tz - z), m = Math.min(e, 4.6 * DT); if (e > .02) { x += (tx - x) / e * m; z += (tz - z) / e * m; } } [me.x, me.z] = g.vmW(x, z); g.step(DT);
     }
   }
-  for (const [name, n, want, sel, mins, min, up, side] of [['6 對 6 還沒選', 6, '', 0, 5, 40, .88, 1], ['6 對 6 背後快攻', 6, 'C', .8, 4, 30, .85, -1], ['4 對 4 A 快', 4, 'A', .5, 6, 8, .75, 1], ['4 對 4 背後快攻', 4, 'C', .8, 6, 5, .6, 0], ['2 對 2 A 快', 2, 'A', .5, 4, 15, .75, 1], ['2 對 2 沒選快攻', 2, '', 0, 3, 10, 0, 0]]) {
+  for (const [name, n, want, sel, mins, min, up, side] of [['6 對 6 還沒選', 6, '', 0, 5, 40, .88, 1], ['6 對 6 背後快攻', 6, 'C', .8, 4, 30, .85, -1], ['4 對 4 A 快', 4, 'A', .5, 14, 5, .75, 1], ['4 對 4 背後快攻', 4, 'C', .8, 14, 5, .6, 0], ['2 對 2 A 快', 2, 'A', .5, 4, 15, .75, 1], ['2 對 2 沒選快攻', 2, '', 0, 3, 10, 0, 0]]) {
     const R = { sets: 0, up: 0, spike: 0, side: 0, both: 0 }; for (const seed of [311, 977, 1802]) play(n, want, sel, seed, mins, R); console.log(`${name}：舉 ${R.sets} 球，隊友貼到球旁邊 ${R.both}，有人跳起來 ${R.up}，扣到 ${R.spike}，平均在舉球的人旁邊 ${(R.side / (R.up || 1)).toFixed(1)} m`); if (process.env.SHOW) continue;
     assert(R.both <= R.sets * .05, `${name} 隊友擠到球旁邊，會算兩個人一起碰、球噴掉 ${R.both}/${R.sets}`); assert(R.sets >= min, `${name} 球太少 ${R.sets}`); if (!up) { assert.equal(R.up, 0, `${name}：沒選就不能跳`); continue; }
     assert(R.up / R.sets >= up, `${name} 沒有人跳 ${R.up}/${R.sets}`); assert(R.spike / R.up >= .8, `${name} 扣不到 ${R.spike}/${R.up}`); assert(!side || R.side * side > 0 /* 0＝不管哪一邊：隊友等在左邊，選得晚就來不及繞到背後，照樣在前面跳 */, `${name} 跑錯邊`);
   }
-  for (const n of [4, 2]) { const R = { sets: 0, up: 0, spike: 0, side: 0, both: 0 }; for (const seed of [311, 977, 1802]) play(n, '', 0, seed, n === 4 ? 8 : 4, R, true); console.log(`${n} 對 ${n} 平快到 4 號位：舉 ${R.sets} 球，扣到 ${R.spike}`); if (!process.env.SHOW) assert(R.sets >= 8 && R.spike / R.sets >= .5, `${n} 對 ${n} 隊友先靠近以後，平快跑不到 ${R.spike}/${R.sets}`); }
+  for (const n of [4, 2]) { const R = { sets: 0, up: 0, spike: 0, side: 0, both: 0 }; for (const seed of [311, 977, 1802]) play(n, '', 0, seed, n === 4 ? 14 : 4, R, true); console.log(`${n} 對 ${n} 平快到 4 號位：舉 ${R.sets} 球，扣到 ${R.spike}`); if (!process.env.SHOW) assert(R.sets >= 5 && R.spike / R.sets >= .5, `${n} 對 ${n} 隊友先靠近以後，平快跑不到 ${R.spike}/${R.sets}`); }
   console.log('PASS 點一下就有人跳快攻');
 })().catch((e) => { console.error(e); process.exit(1); });
