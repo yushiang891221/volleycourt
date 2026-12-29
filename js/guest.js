@@ -61,10 +61,12 @@ const MORE = LOCAL ? ['site', 'debug', 'touchsim', 'pwa', 'real', 'lobby', 'cf']
 const TUT = { 1: 'tutorial', atk: 'tutorial', free: 'drill', class: 'class', six: 'class' };   // six＝第一次打 6 對 6 先看站位；atk＝結算的「練扣球」直接進攻擊那一段   // 挑戰模式（drill）要登入
 const ROOM = /^G[0-9A-F]{20}$/;   // 訪客房號（server/rt/guest-rooms.mjs 開的）；真正的守門在台北：要有座位的票，走另一條網址
 // 12-26 練習的「跟電腦打」：practice=1&vsai=2v2&lv=1～5（有登入、沒登入都用這個，在自己這台打、不算戰績）。上次選的強度記在這台
+// 12-29 測試站專用：gym.html?site=bs-shenjing&practice=1&vsai=6v6&lv=3＝6 對 6、你當舉球員，在自己這台算（試 A 快／B 快，不用等台北換）。正式站打不開，也沒有按鈕
+const SIX_TRY = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname || '');
 export const VS_AI_SIZES = ['2v2'];   // 6v6 比賽頁已經接好，先不開：11 個電腦都在手機上算，12-26 模擬手機量到每格時間是 2 對 2 的兩倍（28→54 ms）
 export function vsAi(search = location.search) {
   const q = new URLSearchParams(search), size = q.get('vsai'), lv = q.get('lv');
-  return q.get('practice') === '1' && VS_AI_SIZES.includes(size) && /^[1-5]$/.test(lv) ? { size, lv: +lv } : null;
+  return q.get('practice') === '1' && (VS_AI_SIZES.includes(size) || (size === '6v6' && SIX_TRY)) && /^[1-5]$/.test(lv) ? { size, lv: +lv } : null;
 }
 export function vsAiUrl(lv, size = '2v2', one = false) {   // one＝新手教學最後的「打一球」，不改上次選的強度
   try { if (one); else if (lv) localStorage.setItem('vb.vsai', String(lv)); else lv = localStorage.getItem('vb.vsai'); } catch { /* 不能存：用新手 */ }
