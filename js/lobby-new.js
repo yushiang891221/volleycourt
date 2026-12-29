@@ -478,7 +478,7 @@ form.addEventListener('submit', e => {
   if (ch === 'party' && !inParty()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (ch !== 'team') { const s = sel(); if (s) s.value = ch; return; }   // 大廳、房間：js/lobby.js 送
   e.preventDefault(); e.stopImmediatePropagation(); const t = input.value.trim(); if (!t) return;
-  input.value = ''; P.teamApi('say', t).then(() => pullTeam(true)).catch(x => toast(x?.message || '球隊聊天送出失敗'));
+  input.value = ''; P.teamApi('say', t).then(() => pullTeam(true)).catch(x => { if (ch === 'team' && !input.value) input.value = t; toast(x?.message || '球隊聊天送出失敗'); });
 }, true);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeMate(); if (document.activeElement === input) input.blur(); setBig(false); return; }
