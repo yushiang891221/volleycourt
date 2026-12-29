@@ -20,8 +20,8 @@ function pfPrac() {
   if (!PF.psg || PF.psg.c !== ct.c || (Math.abs(ct.lx) > 1 && Math.sign(ct.lx) !== PF.psg.sg)) PF.psg = { c: ct.c, sg: Math.sign(ct.lx) || 1 };   // 繞到對面才換邊，站在網子旁邊不來回跳
   return PF.psg;
 }
-// 手機練習以前一律先給第一人稱（只有比賽先給第三人稱）→ 用新手感的人練習也先給第三人稱；看教練示範時照舊第一人稱，自己才不會擋住
-function pfPracT() { return PF.on && !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
+// 手機練習以前一律先給第一人稱（只有比賽先給第三人稱）→ 練習也先給第三人稱（12-29 起電腦、舊手感也一樣，照設定「預設第三人稱」）；看教練示範時照舊第一人稱，自己才不會擋住
+function pfPracT() { return !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
 const pfPep = () => !VM.on && !!(VB.npc && vbPep());   // 陪練對碰：對象不一定在網子那邊，照畫面的方向
 const pfSolo = () => !VM.on && !TUT_COACH.id;   // 自己練球：沒有教練、沒有隊伍
 function pfCt() { return VM.on ? { c: VM.c, sg: vmSide(vmTeamOf(vmMe())) } : pfPrac() || PF.ct; }
@@ -38,7 +38,7 @@ function pfPh() {   // 比賽的階段；練習：拿著球＝發球、有球在
   if (VM.on) return VM.phase; if (walk.hold || walk.jserve || walk.serve) return 'serve';
   return pfBall() || walk.air || walk.jumpPrep || walk.chargeArm ? 'rally' : TUT_COACH.id && TUT_COACH.id !== 'move' ? 'serve' : 'dead';
 }
-function pfMatch() { return !walk.sit && !LOBBY_MODE && (!TRIAL || VBSettings.values.feel === true) /* 新手機玩家第一場就用新的 */ && !roomSpectator() && (VM.on ? !!VM.c && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && vmTeamOf(vmMe()) >= 0 : !!pfPrac()); }
+function pfMatch() { return !walk.sit && !LOBBY_MODE && !roomSpectator() && (VM.on ? !!VM.c && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && vmTeamOf(vmMe()) >= 0 : !!pfPrac()); }
 function pfThird() { const k = roomViewLock(); return k ? k === 'third' : TP.manual != null ? TP.manual : !!VBSettings.values.third; }   // 選的是不是第三人稱（跟 tpActive 一樣，但重播、暫停時不變，按鈕的字才不會跳）
 function pfCam() { return !!PF && PF.on && walk.on && pfMatch() && tpActive(); }
 function pfShow() { return PF.test && PF.ask && walk.on && !window.__rkOn && pfMatch() && roomViewLock() !== 'first'; }   // 按鈕：第一人稱也看得到（手機開賽是第一人稱，不然找不到）；房主規定第一人稱就收起來

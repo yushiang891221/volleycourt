@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const { engine, source, constSource } = require('./tutorial-engine.cjs');
 const RUN = 2.6;
-function game(phone, at, stage) {   // 自己在 at（離網、左右），隊友在後面剛接起來
+const HOLD = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8');
+function game(phone, at, stage, neu = false) {   // 自己在 at（離網、左右），隊友在後面剛接起來
   const f = engine(), c = f.c, W = c.walk, el = {}; let now = 5000; f.setTime(now);
   c.$ = () => Object.assign(el, { hidden: false, style: {}, dataset: {}, clientWidth: 0 }); c.PHONE_VIEW = phone; c.LOBBY_MODE = false; c.window.__rkOn = false; c.roomSpectator = () => false; c.PF = { yaw: 0 }; c.pfCam = () => phone; c.VBSettings.values.keys = {}; c.VBSettings.keyName = String; c.esc = String;
   for (const n of ['vbChgHud', 'vbManualSetHud', 'staPay', 'recHit', 'vbSetPop', 'vbGradePop', 'setMenuClose', 'buzz']) c[n] = () => {}; c.gameRandom = () => 0.99; c.vbOverheadIsAttack = () => false; c.vmCanBlock = () => false; c.MREC = { local: { sets: {} } }; c.vmSay = () => {}; c.fpBumpBall = () => null; c.VM_OPT = {};
@@ -15,6 +16,7 @@ function game(phone, at, stage) {   // 自己在 at（離網、左右），隊�
   const [mx, mz] = put(6, 2), m = new c.THREE.Mesh(), b = { m, v: new c.THREE.Vector3(), rest: 0, lk: 'bump' }; m.position.set(mx, 0.9, mz); c.balls.push(b);
   Object.assign(c.VM, { on: true, host: true, phase: 'rally', ball: b, six: false, c: court, t: 0, ai: new Map(), team: [['me', 'aiT'], ['ai1', 'ai2']], touch: { team: 0, n: 1, last: 'aiT' }, sc: [0, 0], poss: [null, null] }); c.NET.peers = new Map();
   c.vmSecond = () => true; c.vmTeamOf = (id) => (id === 'me' || id === 'aiT' ? 0 : 1); c.vmPos = () => null; c.vmW = (x, z) => c.toWorldOf(court, x, z); c.vmL = (x, z) => c.toLocalOf(court, x, z); c.vmGrade = () => {};
+  if (neu) { c.location = { hostname: 'playone.fyi', search: '' }; c.okAng = (a) => Math.atan2(Math.sin(a), Math.cos(a)); c.PF.net = c.PF.yaw; c.PF.on = true; c.pfMatch = () => true; c.TOUCH = { on: false }; c.vmMe = () => 'me'; c.vmThird = () => false; c.vmSmallCount = () => 2; c.vbExtMine = () => false; c.vbQuickBOk = () => false; c.vmPos = (id) => (id === 'aiT' ? { x: 3, z: 2 } : null); vm.runInContext(HOLD, c); }
   const words = []; c.spkWord = (w) => words.push(w); vm.runInContext('spkWord = this.spkWord', c); const seen = [], out = []; c.O = { stage, c: court, sg, el: null, ring: () => {}, done: (r) => out.push(r) }; c.B = b;
   vm.runInContext('settBall(B, O.c, O.sg, !O.stage); settStart(B, O)', c);
   const S = () => vm.runInContext('SETT', c), left = () => vm.runInContext('settLeft()', c), press = () => c.vbManualSetPrepare(false), up = () => { c.settInput({ type: 'keyup' }); c.vbManualSetRelease(); };
@@ -22,7 +24,7 @@ function game(phone, at, stage) {   // 自己在 at（離網、左右），隊�
   const tick = (wall, input) => {
     const dt = Math.min(0.05, wall); f.setTime(now += wall * 1000); const held = c.settTick(dt), s = S(); if (s && s.ui && s.ui !== seen.at(-1)) seen.push(s.ui); input(s, dt); if (held) return;
     c.VB.dt = dt; let mv = s && !s.stage && s.ph !== 'out' ? c.settGo(left(), dt) : null;
-    if (!mv) { const k = W.want || [0, 0], a = c.vbManualSetMove(k[0], k[1]) || [0, 0]; mv = [k[0] + a[0], k[1] + a[1]]; } W.x += mv[0] * dt; W.z += mv[1] * dt; c.camera.position.set(W.x, c.EYE, W.z); c.vbManualSetStep(); c.updateBalls(dt);
+    if (!mv) { const k = W.want || [0, 0], a = c.vbManualSetMove(k[0], k[1]) || [0, 0]; mv = [k[0] + a[0], k[1] + a[1]]; } W.x += mv[0] * dt; W.z += mv[1] * dt; c.camera.position.set(W.x, c.EYE, W.z); if (neu) c.setHoldStep(dt); c.vbManualSetStep(); c.updateBalls(dt);
     if (W.setAim && !W.setAim.shot) c.vbSetRun4(W.setAim, (d) => { W.setAim.snap = (W.setAim.snap || 0) + d; });
     if (W.setAim && W.setAim.snap) { const d = W.setAim.snap * Math.min(1, dt * 8); W.yaw += d; W.setAim.snap -= d; }
   };
@@ -55,6 +57,17 @@ for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of 
     if (held && W.setAim && g.left() < 0.03 + dt / 2) g.up();
   }); }
   assert(shot && shot.q > 0.6 && shot.off < 0.8, say + JSON.stringify([shot, g.out, g.words, g.seen])); if (process.env.SHOW) console.log(say, JSON.stringify(shot));
+}
+// 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：手機教的就是比賽那一套。第一顆停一次，點一下（停住時按下就放開也算）或按久都舉得出去；第二顆按久一點＝高球到 4 號位
+for (const stage of [0, 1]) for (const at of AT) for (const [fps, fr] of Object.entries(FPS)) for (const hold of stage ? [0.9] : [0, 0.12, 0.9]) {
+  const g = game(true, at, stage, true), { W } = g, say = `手機新按法：第 ${stage + 1} 顆、站在 ${at}、${fps}、按 ${hold} 秒　`; let shot = null, idle = stage ? 0 : 20, down = 0, done = false, wall = 0;
+  for (let i = 0; i < 4000 && !shot && !g.out.length; i++) g.tick(wall = fr(i), (s) => {
+    if (!s) return; if (s.hit) { let top = g.b.m.position.y; const v = g.b.v; top += Math.max(0, v.y) ** 2 / 19.6; shot = { q: s.hit.q, off: miss(g), top, k: g.c.setHoldDid().k }; return; } const u = s.ui || '';
+    if (!done && u === (stage ? 'go' : 'go!')) { if (idle-- > 0) return; g.press(); assert(W.setAim, '按了要有反應 ' + say); done = true; if (!hold) { g.up(); return; } }
+    if (done && W.setAim && !W.setAim.shot && (down += wall) >= hold) g.up();
+  });
+  assert.deepEqual(g.seen, [stage ? 'go' : 'go!'], say); assert(shot && shot.q > 0.7, say + JSON.stringify([shot, g.out, g.words]));
+  if (hold < 0.2) assert(shot.top < 3.45, '點一下＝低快 ' + say + shot.top); else assert(shot.off < 0.8 && shot.k >= (wall > 0.05 ? 2 : 3) && shot.top > (shot.k === 3 ? 4.5 : 3.5), '按久＝高球到 4 號位 ' + say + JSON.stringify(shot)); assert.deepEqual(g.words, [], say);
 }
 for (const [why, plan] of [['太慢去', {}], ['要按舉球', { run: 1 }], ['沒放開', { run: 1, hold: 1 }], ['太早放開', { run: 1, tap: 1 }]]) {   // 沒做到只說一個詞
   const g = game(false, [5.5, 0], 1), { W } = g; for (let i = 0; i < 2000 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; if (plan.run) { const dx = s.at[0] - W.x, dz = s.at[1] - W.z, d = Math.hypot(dx, dz); W.want = d > 0.15 ? [dx / d * RUN, dz / d * RUN] : [0, 0]; } const t = g.left(); if ((plan.hold || plan.tap) && t < 0.8 && t > 0.7 && !W.setAim) g.press(); if (plan.tap && t < 0.5 && W.setAim) g.up(); });

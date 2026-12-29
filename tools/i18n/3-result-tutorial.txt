@@ -487,9 +487,6 @@ Esc 返回 | Esc to go back | Escで戻る
 最高打點 | Highest contact | 最高打点
 最佳 {} | Best {0} | ベスト {0}
 未設定 | Not set | 未設定
-按住「舉球」面向 4 號位|球到手上放開 | Hold Set to face the left side|Let go when the ball reaches your hands | 「トス」長押しでレフトを向く|ボールが手に来たら離す
-按住「舉球」往右拖一點|舉給 3 號位 | Hold Set and drag a little right|Set to middle | 「トス」長押しで少し右へ|センターにトス
-按住「舉球」，另一指點「背舉」|舉給 2 號位 | Hold Set, tap Back set with another finger|Set to right | 「トス」長押し＋別の指で「バックトス」|ライトにトス
 點一下舉球是快攻 按久變高球 | Tap Set for a quick, hold for a high set | トスを軽く押すと速攻 長押しで高いトス
 隊友在右邊 按舉球往右滑 | Teammate on your right: press Set, swipe right | 味方は右 トスを押して右へスワイプ
 對面要扣了，你去攔 | They will spike: go block | 相手が打つ ブロックへ
@@ -512,3 +509,13 @@ Esc 返回 | Esc to go back | Escで戻る
 要按攔網 | Press block | ブロックを押そう
 跳太慢 | Jumped too late | 跳ぶのが遅い
 手沒移過去 | Hands not on the ball | 手が届いていない
+點一下「舉球」|低又快的快攻 | Tap Set|A low, fast quick set | 「トス」をタップ|低くて速いクイック
+按久一點再放|快又平的球 | Hold a little, then let go|A fast, flat set | 少し長く押して離す|速くて平らなトス
+按到寫「高球」再放|又高又慢 | Hold until it says High, then let go|High and slow | 「オープン」と出たら離す|高くてゆっくり
+按住「舉球」往左滑|球往左邊去 | Hold Set and slide left|The ball goes left | 「トス」長押しで左へスライド|ボールは左へ
+按住「舉球」往右滑|背舉到右邊 | Hold Set and slide right|Back set to the right | 「トス」長押しで右へスライド|右へバックトス
+2 號位（背舉） | Right side (back set) | ライト（バックトス）
+放開以後不用再按，球到手上會自己舉出去。 | After you let go, the set goes out when the ball reaches your hands. | 離したらもう押さなくてOK。ボールが手に来たら自動でトスします。
+按住「舉球」往籃框滑，寫「高球」再放。 | Hold Set, slide toward the basket, let go at High. | 「トス」長押しでかごの方へスライドし、「オープン」で離す。
+隊友接到了，你去舉　點一下「舉球」 | Your teammate got it, you set　Tap Set | 味方が拾った、トスは君　「トス」をタップ
+你去舉　這次按久一點，舉高球 | You set　Hold longer this time for a high set | トスは君　今度は長く押して高いトス

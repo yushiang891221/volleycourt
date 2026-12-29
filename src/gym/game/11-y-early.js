@@ -11,7 +11,7 @@ function earlyLeft() {
   if (walk.dive) return walk.dive.t > 0 ? 9 : 0;
   return Math.max(0, walk.down || 0);
 }
-function earlyTeach() { return !!((typeof SPK !== 'undefined' && SPK) || (typeof SETT !== 'undefined' && SETT) || (typeof BLKT !== 'undefined' && BLKT) || (typeof RECT !== 'undefined' && RECT) || (typeof TEACH !== 'undefined' && TEACH)); }   // 教學自己管什麼時候算
+function earlyTeach() { return !!((typeof SPK !== 'undefined' && SPK) || (typeof SETT !== 'undefined' && SETT) || (typeof BLKT !== 'undefined' && BLKT) || (typeof RECT !== 'undefined' && RECT) || (typeof TEACH !== 'undefined' && TEACH && TEACH.on)); }   // 教學自己管什麼時候算；教完、按跳過以後跟正式比賽一樣
 function earlySide() { const b = VM.on && VM.ball, t = b ? vmTeamOf(vmMe()) : -1; return t < 0 ? 0 : Math.sign(vmL(b.m.position.x, b.m.position.z)[0]) * vmSide(t); }   // 1＝球在我這邊、-1＝在對面
 function earlyTouch() { const T = VM.on && vmTouchNow(); return T ? [T.team, T.n, T.last].join() : ''; }
 function earlyBad(q) {
