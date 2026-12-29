@@ -20,8 +20,8 @@ function css() {
 .mr-box { width: min(1100px, 100%); max-height: 100%; overflow: auto; background: rgba(12,20,42,.52); padding: 0 var(--u-s4) var(--u-s3); box-shadow: var(--u-sh-panel); text-shadow: 0 1px 2px rgba(0,0,0,.6); --bd: var(--u-sun); --bt: var(--u-ink); animation: mrIn var(--u-open) var(--u-ease); scrollbar-width: thin; scrollbar-color: rgba(255,244,223,.35) transparent; }
 .mr-box.lost { --bd: var(--po-blue); --bt: var(--u-cream); }
 @keyframes mrIn { from { opacity: 0; transform: translateY(10px); } }
-.mr-box button { min-height: 0; margin: 0; border: 0; border-radius: 0; font: inherit; font-weight: 900; color: var(--u-cream); background: var(--bx); text-shadow: none; cursor: pointer; white-space: nowrap; transition: transform var(--u-press), filter var(--u-press); }
-.mr-box button:hover { filter: brightness(1.12); } .mr-box button:active { transform: scale(.94); filter: brightness(1.3); } .mr-box button:disabled { cursor: default; opacity: .6; transform: none; }
+.mr-box button { min-height: 0; margin: 0; border: 0; border-radius: 0; font: inherit; font-weight: 900; color: var(--u-cream); background: var(--bx); text-shadow: none; cursor: pointer; white-space: nowrap; }   /* 按下去的樣子由 js/press.js 統一管 */
+.mr-box button:hover { filter: brightness(1.12); } .mr-box button:disabled { cursor: default; opacity: .6; transform: none; }
 .mr-box button:focus-visible, .mr-rank .row:focus-visible { outline: 2px solid var(--u-cream); outline-offset: 1px; }
 /* 標題帶：贏＝球黃，輸＝藍 */
 .mr-head { display: flex; align-items: center; gap: var(--u-s4); margin: 0 calc(var(--u-s4) * -1); padding: var(--u-s2) var(--u-s4); background: var(--bd); color: var(--bt); text-shadow: none; }

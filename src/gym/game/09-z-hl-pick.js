@@ -25,7 +25,7 @@ function hlPickCss() {
 @keyframes hlpIn{from{opacity:0;transform:translateY(10px)}}
 .hlp-head{position:relative;isolation:isolate;flex:none;display:flex;align-items:center;gap:var(--u-s2);height:56px;margin:0 calc(var(--u-s4)*-1);padding:0 var(--u-s4)}.hlp-head::before{content:'';position:absolute;z-index:-1;inset:-4px -12px 0;background:var(--u-ink);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%)}
 .hlp-head h3{margin:0;flex:1;min-width:0;font-size:var(--u-f6);font-weight:900;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hlp-box button{min-height:0;margin:0;border:0;border-radius:0;clip-path:var(--po-cut);background:rgba(255,244,223,.16);color:var(--u-cream);font:inherit;font-weight:900;cursor:pointer;white-space:nowrap;transition:transform var(--u-press),filter var(--u-press)}.hlp-box button:hover{filter:brightness(1.12)}.hlp-box button:active{transform:scale(.94);filter:brightness(1.3)}.hlp-box button[hidden]{display:none}
+.hlp-box button{min-height:0;margin:0;border:0;border-radius:0;clip-path:var(--po-cut);background:rgba(255,244,223,.16);color:var(--u-cream);font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}.hlp-box button:hover{filter:brightness(1.12)}.hlp-box button[hidden]{display:none}
 .hlp-head button{height:38px;padding:0 18px;font-size:var(--u-f3)}
 .hlp-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:rgba(255,244,223,.35) transparent}
 .hlp-list h4{margin:var(--u-s2) 0 0;font-size:var(--u-f2);font-weight:700;color:var(--u-sub)}
