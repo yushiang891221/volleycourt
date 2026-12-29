@@ -25,7 +25,8 @@ console.log('PASS 重播不會多一顆停在半空中的球');
   assert.deepEqual(lod({ on: false }), [true, '比賽的球', 0], '比賽中照舊');
   const h = lod({ on: true, hl: {}, ballsM }); assert.deepEqual(h.slice(0, 2), [true, '精華的球']); assert(Math.abs(h[2] - 1) < 0.01, '視角跟比賽一樣＝不換算'); assert(lod({ on: true, hl: {}, ballsM }, 40)[2] < 0.5, '鏡頭拉近：遠處的人也算近');
   assert.equal(lod({ on: true, hl: {}, ballsM, recorder: { state: 'recording' } })[0], false, '錄影片用完整版'); assert.equal(lod({ on: true, ballsM })[0], false, '手動重播用完整版');
-  const av = read('js/avatar-real.js'), fn = cut(av, 'function lodApply(').replace(/\n  const P = lodParts[\s\S]*/, '\n return lv; }'), at = (d, near, big) => new Function('LOD', `${fn}; return lodApply({}, ${d}, ${near}, ${big});`)({ mode: 3, lv: new Map() });
-  assert.deepEqual([at(2, false, true), at(4, false, true), at(8, false, true), at(15, false, true), at(15, true, true)], [undefined, 1, 2, 3, undefined], '精華：最近的、球旁邊的人完整版'); assert.deepEqual([at(3, false, false), at(8, false, false), at(15, false, false), at(15, true, false)], [1, 2, 3, 2], '比賽中照舊');
+  const av = read('js/avatar-real.js'), fn = cut(av, 'function lodApply(').replace(/\n  const P = lodParts[\s\S]*/, '\n return lv; }'), at = (d, near, big) => new Function('LOD', 'MG', `${fn}; return lodApply({}, ${d}, ${near}, ${big});`)({ mode: 3, lv: new Map() }, { nb: +av.match(/\bnb: ([\d.]+)/)[1] });
+  assert.deepEqual([at(2, false, true), at(4, false, true), at(8, false, true), at(15, false, true), at(15, true, true)], [undefined, 1, 2, 3, undefined], '精華：最近的、球旁邊的人完整版'); assert.deepEqual([at(3, false, false), at(8, false, false), at(15, false, false), at(6, true, false), at(9, true, false), at(15, true, false)], [1, 2, 3, 1, 2, 3], '比賽中：球旁邊的人離鏡頭 7 公尺內才用精細的，再遠跟同距離的其他人一樣');
+  { const run = new Function('LOD', 'MG', `${fn}; const r = {}; return (d, near) => lodApply(r, d, near, false);`)({ mode: 3, lv: new Map() }, { nb: 7 }); assert.deepEqual([6, 7.2, 6.8, 7.4, 8, 7.2, 6.8, 6.2].map((d) => run(d, true)), [1, 1, 1, 1, 2, 2, 2, 1], '7 公尺附近來回跑：維持原本那份，不會一直換'); }
   console.log('PASS 精華只有遠處的人用簡化模型，錄影片維持完整版');
 }

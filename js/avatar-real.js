@@ -148,11 +148,12 @@ function lodStep() {
   while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
-const LOD_R = new WeakMap(), MG = { on: true, face: true, swap: [], n: 0 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
+const LOD_R = new WeakMap(), MG = { on: true, face: true, swap: [], n: 0, nb: 7 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
 function lodReady(geo, lv) { const g = lodGeo(geo, lv); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
 function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近鏡頭的、球旁邊的人用完整版，其他跟比賽中一樣
   const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
   const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
+  if (m3 && !big && nearBall && d > (prev >= 2 ? MG.nb - 0.5 : MG.nb + 0.5)) nearBall = false;   // 12-30 降溫：離鏡頭 7 公尺以上（6.5～7.5 維持原本那份，助跑時不來回換），球旁邊的人也跟同距離的其他人一樣畫；球飛過來不會換模型（以前球在哪、哪邊兩三個人就換成精細的）
   let lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; if (big && (nearBall || d < 2.5)) lv = 0; LOD.lv.set(r, lv); if (!lv) return;
   const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
   for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; const o = OL_OF.get(m); if (o && o.visible) { LOD.swap.push(o, o.geometry); o.geometry = g; } } }   // 黑邊跟著換：形狀不一樣會從身體裡冒出一點一點
