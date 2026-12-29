@@ -1192,6 +1192,12 @@ function pong(ws) {
   if (ws.pingN <= 10 && ws.readyState === 1 && alive(ws)) ws.send('pong');
 }
 const DEFLATE = { threshold: 512, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 6, memLevel: 7 }, serverNoContextTakeover: false };   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。12-20 視窗 2KB→8KB、壓縮 3→6 級（使用者「好」，台北照流量扣錢）：本機 6 對 6 比賽資料少一半，每條連線多約 24KB 記憶體。不可設 clientMaxWindowBits：iPhone Safari／Firefox 沒帶這個參數會被回 400、整個大廳連不上 */
+// 12-29 使用者「今天晚上延遲超重」：台北一顆核心忙的時候，比賽訊息全擠在壓縮那條隊伍裡等（一次只壓 10 則），來回延遲跳到半秒，連 pong 也排在後面 → 比賽（/room、訪客房）送出的不壓縮，大廳照舊壓
+//   流量約 3 倍。想改回壓縮不用重開：/etc/volleycourt/deflate.json 寫 {"room":1}（可加 "min":2048＝這個大小以上才壓），20 秒內生效；刪掉檔案＝不壓
+const ZIP_FILE = process.env.DEFLATE_FILE || '/etc/volleycourt/deflate.json', ZIP = { room: false, min: 512 };
+function readZip() { let j = {}; try { j = JSON.parse(fs.readFileSync(ZIP_FILE, 'utf8')) || {}; } catch (_) { /* 沒有檔、寫壞了＝不壓 */ } const room = j.room === 1 || j.room === true, min = Number.isFinite(j.min) ? j.min : 512; if (room !== ZIP.room || min !== ZIP.min) { Object.assign(ZIP, { room, min }); console.log('[連線] 比賽訊息', room ? `壓縮（${min} 以上）` : '不壓縮'); } }
+readZip(); setInterval(readZip, 20000).unref();
+const roomWs = ws => { const f = ws.send; ws.send = function (data, o, cb) { if (typeof o === 'function') { cb = o; o = undefined; } return f.call(this, data, { compress: ZIP.room && data.length >= ZIP.min, ...o }, cb); }; return ws; };
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: DEFLATE, autoPong: false, handleProtocols: () => 'volleycourt' });
 // ---- 12-24 訪客模式：/guest（排隊，server/shared/guest-queue.mjs）、/guest-room/房號（比賽，要有那個座位的票）。
 //   訪客沒有登入通行證，所以不經過 verifiedPlayer；/lobby、/room 照舊一定要登入，訪客進不去。有帳號的人也進不了訪客房（/room/ 遇到訪客房號直接擋）
@@ -1209,7 +1215,7 @@ function guestUpgrade(req, socket, head, url, reject) {
   const code = url.pathname.slice('/guest-room/'.length), me = url.searchParams.get('id') || '';
   const why = guestGate.admit(ip) || (room ? null : guestGate.closed()); if (why) return reject(why === 'off' || why === 'maint' ? 503 : 429, 'Unavailable');
   if (room && !guestRooms.seatOk(code, me, key)) return reject(403, 'Forbidden');   // 房間不在、不是這個座位、票不對
-  gwss.handleUpgrade(req, socket, head, ws => {
+  gwss.handleUpgrade(req, socket, head, ws => { roomWs(ws);
     guestGate.enter(ip); ws.on('close', () => guestGate.leave(ip)); ws.on('error', () => {});
     if (room) { guestRooms.join(ws, code, me); return; }
     ws.meta = { ip }; let t = 0, n = 0; const count = () => { const now = Date.now(); if (now - t > 10000) { t = now; n = 0; } if (++n > 30) ws.terminate(); };   // 排隊用不到幾則
@@ -1242,7 +1248,7 @@ server.on('upgrade', async (req, socket, head) => {
       const t = url.searchParams.get('token');
       if (!/^[\w-]{8,40}$/.test(id) || !/^[\w-]{24,80}$/.test(t || '')) return reject(400, 'Bad Request');
       wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); L.join(ws, id, t, player, url.searchParams.get('pd') === '1'); });   // 超大訊息、斷線的錯誤要接住
-    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomEnter(ws, m[1], id, player, url.searchParams.get('b') === '1', url.searchParams.get('re') === '1').catch(e => { console.warn('[房間] 進房失敗', e && e.message); ws.close(1011, 'join failed'); }); });
+    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomEnter(roomWs(ws), m[1], id, player, url.searchParams.get('b') === '1', url.searchParams.get('re') === '1').catch(e => { console.warn('[房間] 進房失敗', e && e.message); ws.close(1011, 'join failed'); }); });
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
 keepAlive(wss); keepAlive(gwss);
