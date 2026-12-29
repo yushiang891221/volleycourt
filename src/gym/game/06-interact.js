@@ -997,13 +997,24 @@ function updateWind(dt) {
   }
 }
 // ---- 發球瞄準：轉頭左右＝方向；遠近＝電腦滾輪、手機上下拖（12-16 起手機也不再用抬頭：抬頭越高圈越往下沉，被手上的球擋住）；拿著球時對面場上畫一個圈（黃＝場內、灰＝出界）
+// 12-29 使用者看朋友玩：「他是發球發超遠」「而且只有他」：遠近會記到下一球，以前每次往上滑、觸控板每滑一下都再加遠，最遠到 9.6（底線是 9）→ 推到底之後每一球都瞄在界外
+//   現在最遠停在場內；手指小滑不算；滾輪照滾的量算。上一次的遠近照舊記著
+const SRV_D = { lo: 2.5, hi: 8.7, dead: 14, px: 0.015, notch: 0.25, burst: 0.5, at: 0, sum: 0 };
+const srvDepth = (v) => (VB.aimDepth = clamp(v, SRV_D.lo, SRV_D.hi));
+const srvDrag = (from, dy) => srvDepth(from - Math.sign(dy) * Math.max(0, Math.abs(dy) - SRV_D.dead) * SRV_D.px);   // from＝這一下開始時的遠近；往上拖＝遠
+function srvWheel(e, now = performance.now()) {   // 滑鼠滾一格＝0.25 公尺；觸控板一連串小事件照量加，一次滑動最多 0.5 公尺
+  const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode ? 100 : 1); if (!d) return;
+  if (Math.abs(d) >= 50) { srvDepth((VB.aimDepth ?? 6) - Math.sign(d) * SRV_D.notch * clamp(Math.round(Math.abs(d) / 100), 1, 3)); return; }
+  if (now - SRV_D.at > 200) SRV_D.sum = 0; SRV_D.at = now;
+  const s = clamp(SRV_D.sum - d / 100 * SRV_D.notch, -SRV_D.burst, SRV_D.burst); srvDepth((VB.aimDepth ?? 6) + s - SRV_D.sum); SRV_D.sum = s;
+}
 function vbServeAim() {
   let court = null, sg = 1, lx = 0, lz = 0;
   for (const c of vbNetCourts()) { const [x, z] = toLocalOf(c, walk.x, walk.z); if (Math.abs(x) > 14 || Math.abs(z) > 7) continue; court = c; sg = Math.sign(x) || 1; lx = x; lz = z; break; }
   if (!court) return null;
   const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [ax, az] = toLocalOf(court, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
   if (dlx * -sg < 0.05) return null;   // 沒有面向對面
-  // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～9.6 m
+  // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～8.7 m（SRV_D）
   const depth = VB.aimDepth ?? 6, k = (-sg * depth - lx) / dlx, tlz = lz + dlz * k, [tx, tz] = toWorldOf(court, -sg * depth, tlz);
   // 球要從兩根標誌桿中間過網：直線路徑在網子那裡的位置超過 ±4.5 m＝從標誌桿外過網（犯規）
   const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
