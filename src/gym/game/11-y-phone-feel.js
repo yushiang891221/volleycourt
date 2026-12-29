@@ -108,7 +108,7 @@ function pfGyro(y, p, big) {
 function pfMine() { const s = VB.setSpot; return !!(s && performance.now() < s.until && !s.b.mine && balls.includes(s.b) && Math.hypot(s.x - walk.x, s.z - walk.z) < 6 && Math.sign(toLocalOf(pfCt().c, s.x, s.z)[0]) === pfCt().sg); }   // 這一球舉給我打
 const pfVel = () => (pfCam() ? [...(PF.hv || PF.v)] : null);   // 現在真的跑多快：自動跑從這裡接（11-y-z-run-help.js）
 function pfLook(d) { const m = pfSolo() || (!VM.on && TUT_COACH.id === 'move') ? 9 : Math.max(1.2, Math.abs(PF.off)); PF.off = m === 9 ? okAng(PF.off - d) : clamp(PF.off - d, -m, m);   /* 自己練球、走位課：可以轉一整圈 */ PF.offT = performance.now(); }   // 右半邊拖＝看旁邊；剛換過來時可能背對網子，不能一拖就跳回 1.2
-function pfSetStart() { if (!pfCam() || !PF.live) return; const n = PF.net + (pfPep() ? PF.off : 0), m = vmThird() ? 0.7 : 1.4; walk.yaw = typeof setRawOn === 'function' && setRawOn() && !vmThird() ? PF.yaw /* 沒有輔助：從畫面正前方開始，看哪裡就先舉哪裡 */ : n + clamp(okAng(walk.yaw - n), -m, m); walk.pitch = PF_C.set; }   // 按下「舉」：從一般高球開始
+function pfSetStart() { if (typeof setRawStart === 'function' && setRawStart()) return; if (!pfCam() || !PF.live) return; const n = PF.net + (pfPep() ? PF.off : 0), m = vmThird() ? 0.7 : 1.4; walk.yaw = typeof setRawOn === 'function' && setRawOn() && !vmThird() ? PF.yaw /* 沒有輔助、接發球上手：從畫面正前方開始 */ : n + clamp(okAng(walk.yaw - n), -m, m); walk.pitch = PF_C.set; }   // 按下「舉」：從一般高球開始
 function pfBody(dt) { pfTurn(dt); PF.by = walk.yaw; PF.bp = walk.pitch; }
 function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身，不移動、不動畫面）
   if (pfKeep() || BONK.on.has(vmMe())) return;   // 揮拳那一下：面向打的人，不轉走
@@ -124,6 +124,7 @@ function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身�
   }
   if (pfMine() && !walk.recv) return ease(n + clamp(PF.off, -PF_C.wide, PF_C.wide), 8);   // 要攻擊：面向畫面前方
   if (walk.swing || walk.charge || now < (walk.contactUntil || 0)) return;
+  const R = typeof setRawFace === 'function' ? setRawFace() : null; if (R && R.d < SET_RAW.near) return ease(R.yaw, 12);   // 沒有輔助的舉球：跑到了身體先面向左邊（4 號位），畫面不動
   const T = VB.target, b = T ? T.b : pfBall() && balls.includes(pfBall()) && pfBall().rest < 0.2 ? pfBall() : null; if (!b) return ease(n, 4);
   const p = b.m.position, m = vmThird() ? 0.7 : 1.3; if (Math.hypot(p.x - walk.x, p.z - walk.z) < 1.5) return;
   if (T) return ease(n + clamp(okAng(okRecvYaw(b, n) - n), -m, m), 6);   // 來球：面向球飛來的方向

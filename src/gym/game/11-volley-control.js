@@ -2104,7 +2104,7 @@ function vbManualSetLanding() {
 // 輕輕帶到球下面（每秒最多 1.3 m，按住 Q／E 時 2 m）：照剩下的時間慢慢靠過去，最後一小段自己會減速停好；
 //   往反方向走就完全不拉，往球走或橫著走時幫一半；球在 2.5 m 外要自己先跑過去。碰得到的範圍沒有變大，球也不會被拉過來
 function vbManualSetMove(vx, vz) {
-  if (typeof setRawOn === 'function' && setRawOn()) { VB.srun = null; const L = VB.assist && vbManualSetLanding(), H = L && vbManualSetHand(); if (L) VB.stand = { b: L.b, x: walk.x + L.x - H.x, z: walk.z + L.z - H.z, t: performance.now() }; return null; }   // 沒有輔助那一種：自己跑到球下，只把圈畫在要站的地方（11-y-z-set-raw.js）
+  if (typeof setRawOn === 'function' && setRawOn()) { VB.srun = null; const L = vbManualSetLanding(), H = L && vbManualSetHand(); if (L) VB.stand = { b: L.b, x: walk.x + L.x - H.x, z: walk.z + L.z - H.z, t: performance.now() }; return null; }   // 沒有輔助那一種：自己跑到球下，只把圈畫在要站的地方（11-y-z-set-raw.js）
   if (!VB.assist) return null;
   const L = vbManualSetLanding();
   if (typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW && typeof vbSetRun === 'function') return vbSetRun(L, vx, vz);   // 手機：A 自動跑到球下（電腦照舊下面）
@@ -2701,6 +2701,7 @@ function vmMySet() {
 function vbCamAssist(dt) {
   if (typeof pfCam === 'function' && pfCam()) return pfBody(dt);
   if (typeof okCam === 'function' && okCam()) return;   /* 遠鏡頭：身體方向由 okStep 管 */
+  if (typeof setRawTurn === 'function' && setRawTurn(dt)) return;   // 沒有輔助那一種：跑到了先面向左邊（11-y-z-set-raw.js）
   if (SETM.m || walk.setAim || walk.setQ?.manual) return;
   if (!VBSettings.values.cameraAssist) return;
   if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || performance.now() < (walk.contactUntil || 0)) return;
