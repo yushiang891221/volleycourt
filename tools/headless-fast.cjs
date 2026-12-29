@@ -49,8 +49,13 @@ const FAST = {
     }
     if (STA.lock && STA.v >= 0.25) STA.lock = false;
   }`,
-  // 第一人稱的手臂模型：台北不畫，開一場就要做幾十個 3D 零件（開賽那一下佔一半時間，全部比賽都要等）→ 只留空的架子
-  mkArm: `function mkArm(side) { const G = () => new THREE.Group(), th = G(); th.userData.j = G(); return { side, fore: G(), upper: G(), hand: G(), fingers: [], th, parts: {}, meshes: [], cur: null }; }`,
+  // 第一人稱的手臂模型：台北不畫，開一場就要做幾十個 3D 零件（開賽那一下佔一半時間，全部比賽都要等）→ 不做形狀，只留骨架
+  //   12-30 GitHub 抓到：自己坐在位子上、輪到發球時還是會擺手、把球掛到手上（applyPose、grabBall）→ 名字、掛在誰底下、位置都要跟原本一樣，只是沒有形狀
+  mkArm: `function mkArm(side) {
+    const G = (up) => { const g = new THREE.Group(); up.add(g); return g; }, fore = G(hands), upper = G(hands), elbow = G(hands), hand = G(hands), parts = { fm: G(fore), foreSl: G(fore), cuff: G(fore), band: G(fore), um: G(upper), upSl: G(upper), upCuff: G(upper), elbow }, th = G(hand), thj = G(th);
+    th.position.set(-side * 0.04, 0.004, 0.026); th.rotation.y = -side * 0.85; thj.position.z = 0.034; th.userData.j = thj;
+    return { side, fore, upper, hand, fingers: [], th, parts, meshes: [], cur: null };
+  }`,
   vmAiStep: `function vmAiStep(a, dt) { return aiEngine().vmAiStep(a, dt); }`,
   vmStatePayload: src => src.replace('const ai = [...VM.ai.values()].map(', 'const ai = FAST_ST.skip ? [] : [...VM.ai.values()].map('),
   // 每格都把整份狀態組好再決定要不要送，一秒 60 次只送十幾次 → 這一格確定不送，就只做「不送也會發生」的那幾件事；要送的那格照原版
