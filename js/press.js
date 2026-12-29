@@ -86,6 +86,7 @@
     const u = String(q?.url || q), post = /post|put|patch|delete/i.test(o?.method || q?.method || ''); if (!post && !/supabase|\/api\//.test(u)) return p;   // 圖片、模型不算
     const ok = wait(b, post); p.then(ok, ok); return p;
   };
+  if (/\/gym(\.html)?$/.test(location.pathname)) return;   // 比賽頁一秒送很多次，跟按鍵無關：只看 fetch
   const S = WebSocket.prototype.send;
   WebSocket.prototype.send = function () { const b = sync ? mine() : null; if (b) { const ok = wait(b, true); this.addEventListener('message', ok, { once: true }); setTimeout(ok, 3000); } return S.apply(this, arguments); };
 })();
