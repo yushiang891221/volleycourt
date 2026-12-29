@@ -44,10 +44,24 @@ function mapSoftReset() {
   MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = null;
   HF.tex?.dispose(); HF.tex = null; HF.h = HF.base = HF.base0 = null /* 三份一起清：只清一份，換到沒有沙雪凹凸的稻田時會拿空的來挖線、出錯（12-26） */; HF.rects.length = 0;
 }
+// 12-30 換場地時把舊的還給顯示卡（使用者「手機又開始會燙」、iPhone 打久了當掉）：以前舊場館、舊天空、換下來的球員服裝只是不用了，沒有放掉，同一頁換越多次場地佔越多
+//   場上還在用的、快取裡之後又用到的都不會壞：放掉的只是顯示卡那一份，再用到會自己重送。都在載入畫面後面做
+function mapFree(old) {
+  const live = new Set(), done = new Set(), each = (o, f) => {
+    f(o.skeleton); f(o.geometry);
+    for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) f(m[k]); for (const k in m.uniforms || {}) if (m.uniforms[k]?.value?.isTexture) f(m.uniforms[k].value); f(m); }
+  };
+  const use = (r) => r.traverse((o) => each(o, (x) => live.add(x))); use(scene); for (const av of REAL_AVS) if (av.g) use(av.g);
+  live.add(scene.background); live.add(scene.environment);
+  const drop = (x) => { if (x && !live.has(x) && !done.has(x)) { done.add(x); x.dispose?.(); } };
+  for (const r of old) if (r?.isTexture) drop(r); else r?.traverse?.((o) => { each(o, drop); if (o.isInstancedMesh) o.dispose(); });
+}
 function mapSwitch(kind) {
   kind = MAP_KINDS.has(kind) ? kind : mapIndoor();
   if ((MAPX.kind ?? '') === kind) return false;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();
+  const old = [MAPX.g, ...[...itemObjs.values()].flatMap((g) => [...g.children])], wore = [...REAL_AVS].map((av) => [av, av.real?.root]);
+  if (mapSoft(kind) && MAPX.softKind !== kind) old.push(MAPX.sky, MAPX.htTex, HF.tex);
   if (MAPX.g) {
     scene.remove(MAPX.g);
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); o.userData.farTex?.dispose(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
@@ -62,6 +76,8 @@ function mapSwitch(kind) {
   setRealDirt(kind); setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
   setRealWinter(kind === 'snow'); for (const av of REAL_AVS) realSetWinter(av, kind === 'snow');   // 雪地冬裝：長袖＋緊身褲
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
+  for (const [av, r] of wore) if (r && av.real?.root !== r) old.push(r);   // 換冬裝＝整個人重做一套，舊的那套
+  try { mapFree(old); } catch (e) { console.warn('[換場地放記憶體]', e); }
   if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
   window.wakeRender?.(500);
   return true;
