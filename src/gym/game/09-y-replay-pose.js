@@ -20,7 +20,8 @@ function rpzMark(f, idOf) {   // 剛錄了一格：等一下（realSync）每個
 function rpzCalm(av, r) {
   if (!PHONE_VIEW || av === TP.av) return false;
   if (av._tk || av._srvBall || av.fall || (av._db && av._dbw > 0.05) || r[3] > 0.02) av._rpzB = RPZ.at;
-  const b = VM.ball; if (!b || !b.m || RPZ.at - (av._rpzB ?? -1e9) < 600) return false;
+  if (RPZ.at - (av._rpzB ?? -1e9) < 600) return false;
+  const b = VM.ball; if (!b || !b.m) return true;   // 等發球、死球：場上沒有球，站著的人不用密（真的打一場有一半以上是這種時間）
   const x = b.m.position.x - av.g.position.x, z = b.m.position.z - av.g.position.z, v = b.v; return Math.hypot(x, z) > 4.5 && !(v && Math.hypot(x + v.x * 0.6, z + v.z * 0.6) < 4.5);
 }
 function rpzTake(av) {

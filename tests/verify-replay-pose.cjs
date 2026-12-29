@@ -35,11 +35,11 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
     assert.equal(miss, 0, `每 ${every} 格算一次的人不能漏記`); assert(m < 0.1, `每 ${every} 格算一次（差 ${(m * 100).toFixed(1)} 公分）`);
   }
   {   // 12-29 手機省計算：安靜、離球遠的人一秒約記 15 次；自己、碰球、撲救、在空中、剛做完的、球在附近或快飛到的照舊每格記
-    const go = (o = {}) => { const c = make(true, !o.pc), av = avatar(), id = 'p1', F = [], ev = o.every || 1; Object.assign(av, o.av); const B = { m: { position: new THREE.Vector3() }, v: new THREE.Vector3(o.come ? -14 : 0, 0, 0) }; c.VM.ball = B; if (o.me) c.TP.av = av; else c.NET.peers.set(id, { av });
+    const go = (o = {}) => { const c = make(true, !o.pc), av = avatar(), id = 'p1', F = [], ev = o.every || 1; Object.assign(av, o.av); const B = { m: { position: new THREE.Vector3() }, v: new THREE.Vector3(o.come ? -14 : 0, 0, 0) }; c.VM.ball = o.none ? null : B; if (o.me) c.TP.av = av; else c.NET.peers.set(id, { av });
       for (let n = 0; n < 120; n++) { c.now = c.frameT = n * 1000 / 60; c.frameNo = n; const t = c.now / 1000; if (n % 2 === 0) { const f = { t, b: [], p: [[o.me ? 'me' : id, t * 2, 1, o.y || 0, t - Math.PI, 0, '', '', null, 0, -1, null]] }; F.push(f); c.X.rpzMark(f, () => 0); } c.now += 4;
         if (o.till) av._tk = t < o.till ? 'spike' : ''; B.m.position.set(t * 2 + (o.near ? 3 : o.come ? 9 : 12), 2, 1); if (n % ev === ev - 1) { pose(av, t); c.X.rpzTake(av); } c.X.rpzEnd(); } return { c, F, G: F.filter((f) => f.p[0][12]) }; };
-    assert.equal(go().G.length, 30, '安靜的人一秒記 15 次');
-    for (const [k, o] of Object.entries({ 電腦: { pc: 1 }, 自己: { me: 1 }, 離球近: { near: 1 }, 球快飛到: { come: 1 }, 正在碰球: { av: { _tk: 'spike' } }, 撲救: { av: { _db: {}, _dbw: 1 } }, 在空中: { y: 0.3 } })) assert.equal(go(o).G.length, 60, `${k}要每一格都記`);
+    assert.equal(go().G.length, 30, '安靜的人一秒記 15 次'); assert.equal(go({ none: 1 }).G.length, 30, '等發球、死球沒有球：安靜的人也一秒記 15 次');
+    for (const [k, o] of Object.entries({ 電腦: { pc: 1 }, 自己: { me: 1 }, 離球近: { near: 1 }, 球快飛到: { come: 1 }, 正在碰球: { av: { _tk: 'spike' } }, 撲救: { av: { _db: {}, _dbw: 1 } }, 在空中: { y: 0.3 }, 發球的人: { none: 1, av: { _srvBall: {} } } })) assert.equal(go(o).G.length, 60, `${k}要每一格都記`);
     { const G = go({ till: 1 }).F.filter((f) => f.t > 0.95 && f.t < 1.55); assert(G.every((f) => f.p[0][12]), '剛碰完球 0.6 秒內要每一格都記'); }
     for (const every of [1, 2, 3, 4, 5, 6]) {   // 隔著記＋本來就隔幾格才算一次：不能漏、記到的都是自己那一份
       const { c, F, G } = go({ every }), A = avatar(), L = avatar(); let m = 0; assert.equal(new Set(G.map((f) => f.p[0][12].q)).size, G.length, '每一格的骨架各自一份');
