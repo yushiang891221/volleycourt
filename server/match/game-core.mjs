@@ -386,7 +386,11 @@ export function createGameCore(S = {}) {
   const FP_UA = 0.34, FP_FA = 0.32;
   const FP_SH = [0.19, -0.27, 0.06];
   const unitCyl = (rTop, rBot, seg = 16) => { const g = new THREE.CylinderGeometry(rTop, rBot, 1, seg, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5); return g; };
-  function mkArm(side) { const G = () => new THREE.Group(), th = G(); th.userData.j = G(); return { side, fore: G(), upper: G(), hand: G(), fingers: [], th, parts: {}, meshes: [], cur: null }; }
+  function mkArm(side) {
+      const G = (up) => { const g = new THREE.Group(); up.add(g); return g; }, fore = G(hands), upper = G(hands), elbow = G(hands), hand = G(hands), parts = { fm: G(fore), foreSl: G(fore), cuff: G(fore), band: G(fore), um: G(upper), upSl: G(upper), upCuff: G(upper), elbow }, th = G(hand), thj = G(th);
+      th.position.set(-side * 0.04, 0.004, 0.026); th.rotation.y = -side * 0.85; thj.position.z = 0.034; th.userData.j = thj;
+      return { side, fore, upper, hand, fingers: [], th, parts, meshes: [], cur: null };
+    }
   const armL = mkArm(-1), armR = mkArm(1);
   const FP_HD = new Set(['cock', 'swing', 'toss', 'toss2', 'jumpUp', 'jumpBack']), FP_FR = new THREE.Vector3();
   function fpFlip() { return FP_HD.has(pose) && myLeft(); }
