@@ -428,6 +428,9 @@ Esc 返回 | Esc to go back | Escで戻る
 舉到 後排 5 號位 | Set to back left | バックレフトへトス
 舉到 後排 6 號位 | Set to back middle | バックセンターへトス
 舉到 後排 1 號位 | Set to back right | バックライトへトス
+自己發自己接 | Face yourself | 自分のサーブを受ける
+接自己發的球 | Receive your own serve | 自分のサーブをレシーブ
+最快發球 | Fastest serve | 最速サーブ
 接發球 | Serve receive | サーブレシーブ
 飄球 | Float | フローター
 跳飄 | Jump float | ジャンプフローター

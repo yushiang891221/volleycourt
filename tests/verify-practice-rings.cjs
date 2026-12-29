@@ -34,7 +34,7 @@ for (const side of [1, -1]) for (const [mode, [type, kind]] of Object.entries(MO
   const b = [...seen.keys()].pop(); assert(c.vbDrillFeed({ ...b, mine: true }) === false); T.stop();
 }
 // 攻擊、發球、攔網不用這個圈（攻擊有黃圈、發球有瞄準圈、攔網不用接）；其他的都要在表裡
-const NO_RING = ['atk', 'serve', 'block'], c = load(0, 1).c, known = new Set([...NO_RING, ...Object.keys(c.DRILL_FEED)]);
+const NO_RING = ['atk', 'serve', 'block', 'own'] /* own＝自己發自己接：發的那段算 serve、接的那段算 srecv（13-z-self-rally.js），表裡已經有 */, c = load(0, 1).c, known = new Set([...NO_RING, ...Object.keys(c.DRILL_FEED)]);
 const list = (name) => [...new RegExp(`const ${name} = \\{([^\\n]*)\\};`).exec(js)[1].matchAll(/(\w+): \[?'/g)].map((m) => m[1]);
 const all = [...list('FREE').filter((k) => k !== 'self'), ...list('drills')];
 assert(all.length >= 8, '讀得到練習清單：' + all); for (const k of all) assert(known.has(k), `新的練習「${k}」沒有登記落點圈：會飛過來要碰的加進 DRILL_FEED，不用的加進這支檢查的 NO_RING`);

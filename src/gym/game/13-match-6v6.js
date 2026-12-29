@@ -1065,6 +1065,7 @@ const TUT_COACH = {
     T.t0 = 0; T.rel = now; T.ball.visible = false; return p;
   },
   startDrill(mode, setType, interval, opts = {}) {
+    if (mode === 'own') return selfStart(this);
     if (!this.start('drill')) return false;
     const [slot, variant] = setType.split('-');
     this.drill = { mode, slot: Number(slot) === 6 ? 7 : Number(slot), variant,
@@ -1259,7 +1260,7 @@ const TUT_COACH = {
     d.awaitingSet = false;
     d.poseUntil = now + 500;
   },
-  drillInfo() { const d = this.drill; return d && !d.ch ? { n: d.n, ok: d.ok, note: d.note, paused: !locked() && !coarse() } : null; },
+  drillInfo() { const d = this.drill; if (d?.own) return selfInfo(this); return d && !d.ch ? { n: d.n, ok: d.ok, note: d.note, paused: !locked() && !coarse() } : null; },
   drillFrame(now) {
     const d = this.drill, ball = this.ball;
     if (d.mode === 'serve') { this.drillServe(now); return; }
@@ -1923,6 +1924,7 @@ const TUT_COACH = {
   event(name, data, ball) {
     if ((this.id === 'atk' && this.index < 3 || this.id === 'block') && !this.drill) return false;   // 助跑扣球、攔網自己判（atkDone）
     if (this.drill?.ch) { this.chEvent(name, data, ball); return false; }
+    if (this.drill?.own) { selfEvent(this, name, data, ball); return false; }   // 自己發自己接（13-z-self-rally.js）
     if (this.drill) {
       if (this.drill.mode === 'serve') { if (name === 'serve' && ball) { this.owned.add(ball); this.ball = ball; this.settled = false; this.next = Infinity; this.held = null; } return false; }
       if (this.drill.mode === 'srecv') { if (!this.settled && ball === this.ball && (name === 'recv' || name === 'set')) this.drillFinish(performance.now(), true); return false; }   // 上手接（Q）也算
@@ -1950,6 +1952,7 @@ const TUT_COACH = {
     tutAimArrow(this); this.demoFrame();
     if (this.paused || !this.id) return;
     const now = performance.now();
+    if (this.drill?.own) { selfFrame(this, now); return; }
     if (this.drill) { this.drillFrame(now); return; }
     if (this.coach) this.face(this.coach);   // 拋球／餵球的教練一直面向玩家
     if (this.toss && !this.toss.block) this.tossStep(now);
@@ -1995,7 +1998,7 @@ const TUT_COACH = {
     this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
   },
   pause() { this.paused = true; this.next = Infinity; },
-  stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
+  stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
   release() { unlockMouse(); walk.keys.clear(); }
 };
 
