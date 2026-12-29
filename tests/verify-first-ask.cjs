@@ -92,7 +92,7 @@ let base = '';
     const c4 = (on) => b.ev(`(() => { VBPartyBridge.c4 = ${on}; dispatchEvent(new CustomEvent('vb-rooms', { detail: { rooms: [], connected: true } })); })()`);
     const click = (sel) => b.ev(`document.querySelector(${JSON.stringify(sel)}).click()`), asked = () => b.ev(`document.querySelector('#first-ask')?.open ? document.querySelector('#first-ask h2').textContent : ''`);
     const none = { '2v2': { rating: 500, placed: 0 }, '6v6': { rating: 500, placed: 0 } };
-    const ready = async (r) => { await b.ev(`(() => { window.__m = []; window.__go = ''; PlayOneLobby.onStartMatch = (k) => __m.push(k); window.VBGo = (u) => { __go = u; }; ${r ? `PlayOneLobby.setRatings(${JSON.stringify(r)})` : ''} })()`); };
+    const ready = async (r) => { await b.ev(`(() => { Object.defineProperty(VBPartyBridge, 'ready', { configurable: true, get: () => true, set() {} }); VBPartyBridge.c4 = true; window.__m = []; window.__go = ''; PlayOneLobby.onStartMatch = (k) => __m.push(k); window.VBGo = (u) => { __go = u; }; ${r ? `PlayOneLobby.setRatings(${JSON.stringify(r)})` : ''} })()`); };
     const pickGo = async (k) => { await b.ev(`(() => { const q = document.querySelector('#l2'); if (q.dataset.pick !== 'rank') document.querySelector('[data-k=rank]').click(); })()`); await sl(120); await click(`#l2 [data-k="${k}"]`); await sl(120); await click('.l2-go'); await b.until('問或配對', `!!document.querySelector('#first-ask')?.open || __m.length > 0`, 15000); await sl(250); };
     const got = () => b.ev(`__m.splice(0).join()`);
     if (!PART || PART === 'pc' || PART === 'phone') for (const [p, w, h, langs] of [['pc', 1280, 720, ['zh']], ['phone', 667, 375, ['zh', 'en', 'ja']]]) for (const lang of langs) {

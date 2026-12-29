@@ -24,8 +24,9 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text) => { const b = mk('button', cls, text); b.type = 'button'; return b; };
 const phone = de.classList.contains('m-touch');
 const NAME = { '2v2': '2 對 2', '4v4': '4 對 4', '6v6': '6 對 6' }, SIZE = { '2v2': 2, '4v4': 4, '6v6': 6 };
-// 12-28 使用者「還是只做4VS4的一般模式」「就是不是積分但也是用匹配的方式」：台北支援（state 的 c4）才出現；分數、段位、護盾都不顯示
-const casual = () => mode === '4v4', has4 = () => !guest() && !!window.VBPartyBridge?.c4;
+// 12-28 使用者「還是只做4VS4的一般模式」「就是不是積分但也是用匹配的方式」：分數、段位、護盾都不顯示
+//   12-29 使用者「第一次載入都不會出現…關掉公告才出現」：一開始就放著，不等台北連上；台北說關掉（state 的 c4＝false）才拿掉
+const casual = () => mode === '4v4', has4 = () => !guest() && window.VBPartyBridge?.c4 !== false;
 const guest = () => !!window.VBGuest?.on, locked = k => !!k && !!window.VBGuest?.blocked(k);   // 訪客（js/guest.js）；按鈕上的 data-g＝功能代號，鎖住的由 js/guest-lobby.js 攔點擊
 const nick = () => (guest() ? window.VBGuest.name : window.VBSettings?.values.nickname || '球友');
 const toast = t => window.VBPartyBridge?.notify(t);
@@ -127,7 +128,7 @@ function lockSub(b, t) {   // 海報下面的小字；鎖住的換成鎖頭＋�
 }
 // 幾間房在等人（js/lobby.js renderRooms 發的）
 let rooms = [];
-addEventListener('vb-rooms', e => { rooms = e.detail.rooms; if (de.classList.contains('l2-c4') !== has4()) { arrange(); drawRank(); } drop4(); const n = rooms.filter(r => r.status !== 'playing' && r.count < r.max).length; sub('room', n ? `${n} 間在等人` : ''); });
+addEventListener('vb-rooms', e => { rooms = e.detail.rooms; if (de.classList.contains('l2-c4') !== has4()) { arrange(); drawRank(); } drop4(); setTimeout(resume, 400); const n = rooms.filter(r => r.status !== 'playing' && r.count < r.max).length; sub('room', n ? `${n} 間在等人` : ''); });
 // 最近一場比賽、要不要報名／報到（js/cup.js drawTab 發的）
 addEventListener('vb-cup-tab', e => {
   const { next, need, live } = e.detail; S.cup.querySelector('.l2-dot').hidden = !need || guest();
@@ -157,7 +158,7 @@ function zoom(k) {
 }
 const tooMany = () => { const n = members.length; return toast(`隊伍有 ${n} 人，請選 6 對 6`); };
 // 台北把 4 對 4 關掉：一個人的話換回 2 對 2（還在排隊的等取消了再換）
-const drop4 = () => { if (!has4() && casual() && !partyId && !searching()) { joined = false; setMode('2v2'); } };
+const drop4 = () => { if (!has4() && casual() && !partyId && !searching()) { if (joined) toast('4 對 4 暫時沒開'); pend = ''; joined = false; setMode('2v2'); } };
 // 新手教學重做第 7、8 項：第一次按開始配對問一次（js/first-ask.js）。戰績還沒讀到、有隊友、打過的人都不問；問過就記住，不再問
 const flag = k => { try { return localStorage.getItem(k) === '1'; } catch { return true; } };   // 不能存的瀏覽器：不問，免得每次都問
 const games = k => Number(ratings?.[k]?.placed) || 0;
@@ -178,8 +179,14 @@ function begin(k) {
   if (!canLead()) return toast('等隊長開始配對');
   if (members.length > SIZE[k]) return tooMany();
   if (k !== mode) { api.onMode(k); if (!partyId) setMode(k); }
+  if (!online()) { pend = k; joined = true; return drawRank(); }
   api.onStartMatch(k);
 }
+// 12-29 還沒連上台北就按開始配對：先寫「連線中」（可以取消），連上自動繼續
+let pend = '';
+const online = () => !!window.VBPartyBridge?.ready && window.VBPartyBridge.c4 !== undefined;   // 台北回了第一包才算
+function resume() { if (!pend || !online()) return; const k = pend; pend = ''; if (k === '4v4' && !has4()) toast('4 對 4 暫時沒開'); else if (canLead() && !searching()) begin(k); drawRank(); }
+addEventListener('vb-party-ready', () => setTimeout(resume, 400));   // 斷線又連上：等隊伍的資料先回來
 function drawRank(moved) {
   root.dataset.pick = pick; rank.dataset.f = focus || '';
   rank.hidden = pick !== 'rank'; prac.hidden = pick !== 'free'; goBox.hidden = !focus; go.disabled = !canLead(); go.textContent = canLead() ? '開始配對' : '等隊長開始';
@@ -225,10 +232,10 @@ const mmN = mk('span', 'l2-mm-n'), mmT = mk('b', 'l2-mm-t'), seg = mk('div', 'l2
 const tag4 = mk('span', 'l2-4t', NAME['4v4']); tag4.append(mk('small', '', '一般模式'));
 const swap = btn('l2-btn gy l2-sw', '換模式'); swap.onclick = () => setAway(true);
 const segs = ['2v2', '6v6'].map(k => { const b = btn('', NAME[k]); b.dataset.m = k; b.onclick = () => { if (k === mode) return; if (!canLead()) return toast('只有隊長可以換'); if (members.length > SIZE[k]) return tooMany(); api.onMode(k); if (!partyId) setMode(k); }; seg.append(b); return b; });
-go2.onclick = () => start(mode); cancel.onclick = () => api.onCancelMatch(mode);
+go2.onclick = () => start(mode); cancel.onclick = () => { if (pend) { pend = ''; return drawRank(); } api.onCancelMatch(mode); };
 quit.onclick = () => {
   leaving = setTimeout(() => { leaving = 0; drawRank(); }, 4000);   // 先把面板拉回來，不等伺服器回；4 秒還沒離開就照實際的顯示
-  if (away) setAway(false); if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); joined = false; pick = ''; focus = null; note(''); settle(); drawRank();
+  if (away) setAway(false); if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); pend = ''; joined = false; pick = ''; focus = null; note(''); settle(); drawRank();
 };
 // 12-28 使用者「第一次玩一般模式4VS4時要有一個站位表」：內容在 js/four-guide.js（比賽管理做），第一次開始排自動打開，之後按這顆
 const guide = btn('l2-btn gy l2-gd', '站位表'), four = (first) => import('./four-guide.js').then(m => { if (!first || !m.seenFourGuide()) m.openFourGuide(); }).catch(() => { if (!first) toast('暫時無法開啟，請稍後再試'); });
@@ -236,9 +243,9 @@ guide.onclick = () => four(false);
 bar.append(mmN, mmT, tag4, seg, go2, cancel, guide, swap, quit);
 // 揪團：js/lobby.js 連上伺服器後把按鈕放進聊天框 → 搬到「開始配對」和「退出隊伍」中間（12-24 使用者）；不是隊長、滿了、配對中不顯示
 function drawLfg() {
-  const b = $('lfg-post'); lfg1.hidden = !b || searching() || !canLead() || !focus || members.length >= SIZE[focus]; if (!b) return;
+  const b = $('lfg-post'); lfg1.hidden = !b || searching() || pend || !canLead() || !focus || members.length >= SIZE[focus]; if (!b) return;
   if (b.parentNode !== bar) { b.className = 'l2-btn l2-lfg'; go2.after(b); b.addEventListener('click', () => { setCh('lfg'); }); }   // 揪團卡出現在聊天的揪團那頁
-  b.hidden = searching() || !canLead() || members.length >= SIZE[mode];
+  b.hidden = searching() || pend || !canLead() || members.length >= SIZE[mode];
 }
 new MutationObserver(drawLfg).observe($('chat'), { childList: true });
 function drawBar() {
@@ -248,10 +255,11 @@ function drawBar() {
     if (t && root.querySelector('.l2-chat.big') && document.activeElement !== input) setBig(false);   // 從揪團那頁按「加入」：聊天收起來，才看得到隊友（正在打字就不收）
     if (t) { bodyReady = true; drawParty(); squad.classList.remove('in'); void squad.offsetWidth; squad.classList.add('in'); clearTimeout(drawBar.t); drawBar.t = setTimeout(() => squad.classList.remove('in'), 900); }
   }
+  if (on) pend = ''; const wt = !!pend, hid = on || wt;
   guide.hidden = !casual() || !on;   // 沒在排時下面那排還有揪團和換模式，放不下：配對中才放站位表
-  mmN.hidden = mmT.hidden = cancel.hidden = !on; go2.hidden = on; seg.hidden = on || casual(); tag4.hidden = on || !casual(); swap.hidden = on || !canLead() || !(partyId || members.length > 1) || !(has4() || casual()); go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';
+  mmN.hidden = cancel.hidden = !hid; mmT.hidden = !on; go2.hidden = hid; seg.hidden = hid || casual(); tag4.hidden = on || !casual(); swap.hidden = hid || !canLead() || !(partyId || members.length > 1) || !(has4() || casual()); go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';
   for (const b of segs) b.setAttribute('aria-pressed', String(b.dataset.m === mode));
-  drawLfg();
+  drawLfg(); if (wt) mmN.textContent = '連線中…';
   if (on) { mmN.textContent = `${NAME[mode]} 配對中`; mmT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 }
 const noteEl = $('match-note'); noteEl.className = 'l2-note'; bar.append(noteEl);
