@@ -93,12 +93,16 @@ console.log('PASS tutorial v3: start position, stamina stage, landing-gated targ
  c.coach.repeat('recv',1,1);const was=c.coach.ball;f.until(()=>c.coach.ball&&c.coach.ball!==was&&c.coach.ball.v.length()>1);assert(L(c.coach.ball)>-5,'第二顆近的教練拋');f.api.stop();
 }
 console.log('PASS heavy standing reception misses the target; dive has no target and rises above 3.5m');
-{ // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」先面向 4 號位 → 舉球三步教 4 直接舉、3 往右拖、2 用背舉；舊版、電腦照舊的說法
+{ // 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：手機舉球課教比賽那一套：點一下快攻、按久平快和高球、往左右滑；舊版、電腦照舊的說法
  const {create}=require('../js/tutorial.js'),old=globalThis.document;let touch=true,neu=true;
  globalThis.document={body:{classList:{contains:()=>touch}}};
  const run=()=>{let now=0;const t=create({storage:null,now:()=>now,settings:()=>null,coach:{step:()=>null,start:()=>true,pv:{set4:()=>neu}}}),r=[];t.start('set');for(let i=0;i<3;i++){r.push(t.view().instruction);t.skip();now+=900;t.frame({});}return r;};
- const a=run();assert.match(a[0],/面向 4 號位/);assert.match(a[1],/往右拖一點 舉給 3 號位/);assert.match(a[2],/點「背舉」 舉給 2 號位/);
+ const a=run();assert.match(a[0],/點一下「舉球」 低又快的快攻/);assert.match(a[1],/按久一點再放/);assert.match(a[2],/往左滑/);
+ { // 真的照做會過關，做錯不會過、也不會退回去
+  let now=0,did=null;const t=create({storage:null,now:()=>now,settings:()=>null,coach:{step:()=>null,start:()=>true,pv:{set4:()=>true,setDid:()=>did}}});t.start('set');
+  const go=(d,w)=>{did=d;t.emit('set',{n:2});const v=t.view();assert.deepEqual([v.step,v.reps,v.phase],w,JSON.stringify([d,v.step,v.reps,v.phase]));for(let i=0;i<2;i++){now+=2000;t.frame({});}};
+  go({k:3,qw:'',dir:''},[0,0,'running']);go({k:0,qw:'A',dir:''},[0,1,'success']);go({k:0,qw:'A',dir:''},[1,0,'running']);go({k:2,qw:'',dir:''},[1,1,'running']);go({k:2,qw:'',dir:''},[1,1,'running']);assert.match(t.view().instruction,/高球/);go({k:3,qw:'',dir:''},[1,2,'success']);go({k:3,qw:'',dir:'R'},[2,0,'running']);go({k:3,qw:'',dir:'L'},[2,1,'running']);go({k:0,qw:'C',dir:'R'},[2,2,'success']);}
  neu=false;for(const x of run())assert.match(x,/力道到亮色區/);
- neu=true;touch=false;for(const x of run())assert.doesNotMatch(x,/往右拖一點|另一指點|「舉球」/);
- globalThis.document=old;console.log('PASS 舉球課：手機新版教先面向 4 號位、右拖、背舉；舊版和電腦照舊');
+ neu=true;touch=false;for(const x of run())assert.doesNotMatch(x,/往左滑|「舉球」/);
+ globalThis.document=old;console.log('PASS 舉球課：手機新版教比賽那一套（點一下、按久、往哪滑），照做會過；舊版和電腦照舊');
 }
