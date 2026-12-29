@@ -430,6 +430,10 @@ Esc 返回 | Esc to go back | Escで戻る
 舉到 後排 1 號位 | Set to back right | バックライトへトス
 自己發自己接 | Face yourself | 自分のサーブを受ける
 接自己發的球 | Receive your own serve | 自分のサーブをレシーブ
+舉自己接的球 | Set your own pass | 自分のレシーブをトス
+扣自己舉的球 | Spike your own set | 自分のトスをスパイク
+攔自己扣的球 | Block your own spike | 自分のスパイクをブロック
+攔死 | Stuff blocks | シャットアウト
 最快發球 | Fastest serve | 最速サーブ
 接發球 | Serve receive | サーブレシーブ
 飄球 | Float | フローター

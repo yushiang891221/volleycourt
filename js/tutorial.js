@@ -135,7 +135,7 @@
         + (big ? `<div class="pt-ch-big${info.state === 'count' ? ' n' : ''}">${big}</div>` : '')
         + (info.paused || touch() ? '<button type="button" class="pt-ch-quit" data-action="setup">結束挑戰</button>' : '');
     }
-    // 自己發自己接：現在這一段、第幾顆；五顆都打完就換成結果
+    // 自己發自己接：現在這一段、第幾顆；五段都打完就換成結果
     let ownRes = null;
     function ownTick(info) {
       if (info.done) { ownRes = info.done; hud.hidden = true; hudKey = ''; phase = 'own'; coach.stop?.(); coach.release?.(); render(); return; }
@@ -251,7 +251,7 @@
       if (phase === 'drill') return;
       if (phase === 'own' && ownRes) {
         paint('own', back('freeMenu', '自由練習') + ptHead('RESULT', '自己發自己接')
-          + `<div class="pt-res"><div class="pt-res-n"><b>${ownRes.recv}</b><small>／5<br>接起來</small></div><div class="pt-res-x"><span><small>最快發球</small><b>${ownRes.km || '—'}</b><i>km/h</i></span></div></div>`
+          + `<div class="pt-res"><div class="pt-res-n"><b>${ownRes.recv}</b><small>／5<br>接起來</small></div><div class="pt-res-n"><b>${ownRes.block}</b><small>／5<br>攔死</small></div><div class="pt-res-x"><span><small>最快發球</small><b>${ownRes.km || '—'}</b><i>km/h</i></span><span><small>最快扣球</small><b>${ownRes.spk || '—'}</b><i>km/h</i></span></div></div>`
           + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginFree">再挑戰</button></div>');
         return;
       }
