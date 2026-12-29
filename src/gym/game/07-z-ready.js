@@ -2,6 +2,7 @@
 // 使用者 12-28「先做樣板一球」：以前沒輪到的人直直站著、手垂著，落地膝蓋彎一點就走
 // 只有樣板開關開著才有 LIFE.ready（js/settings.js sample，正式站關）；關著時 lifePose 完全照舊。擺姿勢在 js/avatar-ready.js
 // 每格算給一個人：av._rd＝{ w 預備姿勢幾成, s 時間快慢（重播慢動作）, sp 走多快, look 看哪裡, n 第幾次落地, k 落地多重, r 這個人的習慣 0～1 }
+//   12-29 省計算：站姿和預備之間只看壓低幾成 → 分 512 段，每段算一次存著大家共用（一段不到 0.1 度，下一步還會再順過；拿到的人只能讀、不能改）
 if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P, sp, air) => {
   if (!av.real || av._fpv || (av === TP.av && FPBODY.act)) { av._rd = null; return P; }   // 第一人稱看自己：不動，鏡頭不能跟著晃
   const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, up: 0 });
@@ -30,5 +31,5 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
   X.lo += (lo - X.lo) * Math.min(1, dt * (lo > X.lo ? 5 : 8));
   const idle = !air && !av.fall && (P === AVP.idle || P.rest);
   X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
-  return idle && X.lo > 0.02 ? { ...avMix(AVP.idle, AVP.ready, X.lo), rest: true } : P;
+  return idle && X.lo > 0.02 ? (LIFE.rm ||= [])[X.i = Math.round(X.lo * 512)] || (LIFE.rm[X.i] = { ...avMix(AVP.idle, AVP.ready, X.i / 512), rest: true }) : P;
 };
