@@ -53,13 +53,13 @@ async function drawn(r) {
 }
 async function previewDraw(img, code, opt, getR) {
   if (!img.isConnected && !opt.offscreen) return;
-  await Promise.all([preloadAvatars(), preloadReal()]).catch(() => {});
+  const look = decodeLook(code), sex = look.sex === 1 ? 1 : 0; await Promise.all([preloadAvatars(sex), preloadReal(sex)]).catch(() => {});   // 12-29 只準備這個人的性別：以前男女兩份都建，慢手機多停一倍、多下載約 1.2 MB
   const W = opt.w || 240, H = opt.h || 300;
   const previewR = getR();
   previewR.setSize(W, H);
   const scene = new THREE.Scene(); if (opt.bg === 'clear') previewR.setClearColor(0x000000, 0); else scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底；clear＝透明 */
   previewLights(scene);
-  const av = makePlayer(decodeLook(code), opt.jersey === undefined ? lobbyKit() : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
+  const av = makePlayer(look, opt.jersey === undefined ? lobbyKit() : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
   syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   const camera = new THREE.PerspectiveCamera(32, W / H, .05, 20);
   if (opt.head) {

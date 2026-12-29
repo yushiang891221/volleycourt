@@ -17,7 +17,7 @@ export const lobes = (q) => 0.5 + 0.5 * (0.5 * Math.sin(3 * q + 0.6) + 0.42 * Ma
 const st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // g 球衣幾何（位置會改）、arm[i] 那一點有多少是袖子、cz 身體中心的 z、y0～yT 下擺到胸口上緣、yA 腋下高度、k 模型單位換公尺
-export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
+export async function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }, rest = () => {}) {   // rest＝做到一半讓畫面動一下（avatar-real.js tplRest）
   const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array, h = STEP / k, NY = Math.ceil((yT - y0) / h) + 1, T2 = Math.PI * 2;
   const r0 = new Float32Array(NA * NY), at = (a, j) => ((a % NA) + NA) % NA + j * NA;
   // 現在的表面：每個方向、每個高度最外面那一層有多遠
@@ -31,6 +31,7 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     if (!ok.length) { for (let a = 0; a < NA; a++) r0[at(a, j)] = j ? r0[at(a, j - 1)] : 0.12 / k; continue; }
     for (let q = 0; q < ok.length; q++) { const a = ok[q], b = q + 1 < ok.length ? ok[q + 1] : ok[0] + NA; for (let m = a + 1; m < b; m++) r0[at(m, j)] = r0[at(a, j)] + (r0[at(b, j)] - r0[at(a, j)]) * (m - a) / (b - a); }
   }
+  await rest();
   // 1. 繞一圈拉平（平面上的凸包）
   const r1 = new Float32Array(r0.length);
   for (let j = 0; j < NY; j++) {
@@ -62,6 +63,7 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     for (let a = 0; a < NA; a++) { const q = a / NA * T2, s = Math.sin(q) ** 2; G[at(a, j)] = K * (e * (LOOSE.fb * (1 - s) + LOOSE.side * s) + fl * LOOSE.flare + LOOSE.fold * e ** 1.5 * lobes(q)); R[at(a, j)] += G[at(a, j)] / k; }
   }
   const read = (A, q, y) => { const u = q / T2 * NA, a = Math.floor(u), f = u - a, v = Math.max(0, Math.min(NY - 1.001, (y - y0) / h)), j = Math.floor(v), e = v - j; return (A[at(a, j)] * (1 - f) + A[at(a + 1, j)] * f) * (1 - e) + (A[at(a, j + 1)] * (1 - f) + A[at(a + 1, j + 1)] * f) * e; };
+  await rest();
   // 裡外兩層：模型是「外層的點＋同樣數量的裡層點」接在一起；不是這種排法時才看點的方向
   const half = p.count >> 1; let pair = 0; for (let i = 0; i < half; i += 7) if (n.getX(i) * n.getX(i + half) + n.getY(i) * n.getY(i + half) + n.getZ(i) * n.getZ(i + half) < -0.8) pair++;
   const twin = p.count % 2 === 0 && pair > half / 7 * 0.8, W = new Float32Array(p.count), inn = new Uint8Array(p.count);
@@ -76,6 +78,7 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     let nx = (sn - cs * ra) * sg, ny = -ry * sg, nz = (cs + sn * ra) * sg, L = Math.hypot(nx, ny, nz);
     nx = n.getX(i) + (nx / L - n.getX(i)) * w; ny = n.getY(i) + (ny / L - n.getY(i)) * w; nz = n.getZ(i) + (nz / L - n.getZ(i)) * w; L = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / L, ny / L, nz / L);
   }
+  await rest();
   unfold(p, ix, W, inn, cz, (i, q, y) => {
     const sn = Math.sin(q), cs = Math.cos(q), r = read(R, q, y) - (inn[i] ? GAP / k : 0), dq = T2 / NA, ra = (read(R, q + dq, y) - read(R, q - dq, y)) / (2 * dq) / read(R, q, y), ry = (read(R, q, y + h) - read(R, q, y - h)) / (2 * h), sg = inn[i] ? -1 : 1, nx = (sn - cs * ra) * sg, ny = -ry * sg, nz = (cs + sn * ra) * sg, L = Math.hypot(nx, ny, nz);
     p.setXYZ(i, sn * r, y, cz + cs * r); n.setXYZ(i, nx / L, ny / L, nz / L);
@@ -92,7 +95,7 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
     keep.push(a, b, c);
   }
   g.setIndex(keep);
-  softBend(g, W, cz, y0, k);
+  await rest(); softBend(g, W, cz, y0, k); await rest();
   const room = new Float32Array(p.count); for (let i = 0; i < p.count; i++) if (W[i] > 0) room[i] = W[i] * read(G, Math.atan2(p.getX(i), p.getZ(i) - cz), p.getY(i)); return room;
 }
 // 原本模型上摺起來的布（男生左側腋下到下擺一整條）壓平之後前後兩片疊在一起，邊緣一格一格、下擺缺一角（12-26）→ 把摺子攤開：
