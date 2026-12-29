@@ -1845,6 +1845,7 @@ function vbManualSetPrepare(back = false) {
   }
   if (typeof pfSetStart === 'function') pfSetStart();
   walk.setAim = { back, chargingAt: performance.now(), shot: false, snap: vbSetPhone() ? vbManualSetSnap() : 0 }; pose = 'set'; hands.visible = true;
+  if (typeof setHoldStep === 'function') setHoldStep(0);   // 手機舉球試用版（11-y-z-set-hold.js）
   vbChgHud(); vbManualSetHud();
 }
 // 12-16 使用者「手機舉球沒那麼好舉，蠻困難的」：量到等球時鏡頭對著傳來的球（朝後場），4 號位常偏 40～60 度，手機要按著舉往左拖一大段。
@@ -1957,6 +1958,7 @@ function vbManualSetTap(p, qb = false) {
 // 找最接近的球路，回傳修正後的方向和球速（角度不動；抬頭看很高時舉得更直，見 vbManualSetSteep）。hit＝修正後真的會經過那個點；bands＝這個方向上每個點需要的力道（畫在力道條上）
 function vbManualSetAssist(p, shot, recv = false) {
   if (shot.tap && !recv) { const Q = vbManualSetTap(p, shot.qb); if (Q) return Q; }
+  if (shot.hold && !recv) return setHoldFix(p, shot);
   const top = 75 * Math.PI / 180, high = shot.angle > top + 1e-6, S = high || (!recv && shot.angle > Math.PI / 3) ? vbManualSetSteep(p, shot, recv) : null;
   const fix = vbManualSetAim(p, high ? { ...shot, angle: top } : shot, recv); fix.angle = shot.angle;
   if (fix.hit && high) fix.angle = top;
@@ -2095,8 +2097,9 @@ function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
   if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
-  const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
-  if (!near || near.t > (qb ? 2 : 1)) { vbManualSetCancel(); return true; }
+  if (typeof setHoldStep === 'function') setHoldStep(0);
+  const secs = (performance.now() - a.chargingAt) / 1000, manual = (typeof setHoldShot === 'function' && setHoldShot(a, secs)) || vbManualSetShot(a.back, secs), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
+  if (!near || near.t > (manual.hold ? SH_C.wait : qb ? 2 : 1)) { vbManualSetCancel(); return true; }
   let miss = '';
   const early = vbSetPhone() && near.t > 0.45;   /* 12-22 使用者「先做a,b 只給手機」B：手機提早放開不算失敗，記著等球到手上自動推出去（品質照早多少扣一點，vbManualSetQuality）；還在跑過去的球 2 秒內、其他 1 秒內，再早照舊只是收手 */
   if (near.t > (vbSetPhone() ? 0.45 : 0.3) && !early) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
@@ -2104,7 +2107,7 @@ function vbManualSetRelease() {
   else if (near.t < 0 && near.dist > R) miss = `太晚了（晚 ${(-near.t).toFixed(2)} 秒）：球已經掉下去了`;
   else if (near.t < 0 && vbManualSetIsRecv(near.b) && near.b.v.y < 0 && near.b.m.position.y < vbManualSetHand().y - 0.2) miss = '球已經掉下來了，上手接不到';   /* 12-11 使用者：接球時球已經掉過手的高度就不能上手（漏接） */
   if (miss) { vbManualSetMiss(a.back, miss); return true; }
-  manual.err = -near.t; a.shot = true; if (vbSetPhone() && !a.back && manual.seconds < 0.22 && typeof pfCam === 'function' && pfCam()) manual.tap = true;   // 點一下：見 vbManualSetTap
+  manual.err = manual.still ? SH_C.still : -near.t; a.shot = true; if (vbSetPhone() && !manual.hold && !a.back && manual.seconds < 0.22 && typeof pfCam === 'function' && pfCam()) manual.tap = true;   // 點一下：見 vbManualSetTap
   if (a.qb && !a.back && vbQuickBOk()) manual.tap = manual.qb = true;   // B 快
   walk.setQ = { n: a.back ? 3 : 1, v: 'manual', manual, t0: performance.now(), b: near.b, vel: near.b.v.clone(), wait: early ? (near.t + 0.3) * 1000 : 0 };
   vbManualSetHud();
@@ -2145,7 +2148,7 @@ function vbManualSetMiss(back, note) {
 function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
   const b = s.b, shot = s.manual, R = vbSetReach(b);
-  if (s.wait && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
+  if (s.wait && !shot.hold && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
   if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || performance.now() - s.t0 > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (shot.tap && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H, shot.qb); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
@@ -2234,7 +2237,7 @@ function vbDoManualSet(b, shot) {
 function vbManualSetHud() {
   const el = $('set-charge'), a = walk.setAim; if (!el) return;
   el.hidden = !a; if (!a) return;
-  const shot = walk.setQ?.manual || vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000);
+  const secs = (performance.now() - a.chargingAt) / 1000, shot = (typeof setHoldHud === 'function' && setHoldHud(a, secs)) || walk.setQ?.manual || vbManualSetShot(a.back, secs); if (shot.hold) el.hidden = true;   // 力道自己算：不用力道條
   const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b), recv = kind === 'recv', over = kind === 'over', p = vbManualSetHand(), fix = vbManualSetAssist(p, shot, recv), ang = over ? shot.angle : fix.angle ?? shot.angle, charging = shot.tap ? !!fix.tap : shot.seconds > 0.1;
   $('set-charge-fill').style.width = `${(shot.fraction * 100).toFixed(0)}%`;
   const title = $('set-charge-title'), names = [...new Set(fix.bands.map((s) => s.name))].join('／');
@@ -2326,8 +2329,8 @@ function vbManualSetPathFade() {
   const L = VB.setPath; if (!L || !L.g.visible) return;
   const dt = VB.dt || 1 / 60; L.t += dt; L.fade = clamp(L.fade + (L.on ? dt / 0.1 : -dt / 0.25), 0, 1);
   if (!L.on && L.fade <= 0) { L.g.visible = false; return; }
-  const U = L.ribbon.material.uniforms; U.uTime.value = L.t; U.uFade.value = L.fade; U.uTail.value = 1 - L.mix; U.uColor.value.copy(L.gold).lerp(L.mint, L.mix);
-  const k = 0.5 + 0.5 * Math.sin(L.t * 5); L.ring.material.color.copy(L.mint); L.ring.material.opacity = L.fade * (0.75 + 0.25 * k); L.ring.scale.setScalar(0.62 + 0.06 * k);
+  const big = typeof setHoldBig === 'function' ? setHoldBig(L) : null, mint = big || L.mint, U = L.ribbon.material.uniforms; U.uTime.value = L.t; U.uFade.value = L.fade; U.uTail.value = 1 - L.mix; U.uColor.value.copy(L.gold).lerp(mint, L.mix);
+  const k = 0.5 + 0.5 * Math.sin(L.t * 5); L.ring.material.color.copy(mint); L.ring.material.opacity = L.fade * (0.75 + 0.25 * k); L.ring.scale.setScalar((big ? 1.05 : 0.62) + 0.06 * k);
   L.floor.material.opacity = L.fade * (1 - L.mix) * 0.55;
 }
 function vbSet(n, v = null, menu = false) {
@@ -2369,7 +2372,8 @@ function vbSetTimeRing() {
 function vbSetStep() {
   vbSetLowStep();
   if (vbSetPhone()) { vbTightHop(); vbSetTimeRing(); }
-  const sa = walk.setAim; if (sa && !sa.shot && typeof vbSetRun4 === 'function') vbSetRun4(sa, (d) => { sa.snap = (sa.snap || 0) + d; });
+  if (typeof setHoldStep === 'function') setHoldStep(VB.dt || 1 / 60);
+  const sa = walk.setAim; if (sa && !sa.shot && !sa.hold && typeof vbSetRun4 === 'function') vbSetRun4(sa, (d) => { sa.snap = (sa.snap || 0) + d; });
   if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();

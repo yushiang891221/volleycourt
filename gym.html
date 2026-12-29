@@ -1517,6 +1517,9 @@ body.touch-ui .vpad button.tb.hitok { filter: brightness(1.35) saturate(1.2); }
 body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid #FFB81C; box-shadow: 0 0 18px rgba(255,184,28,.85); pointer-events: none; animation: tbHit .45s ease-out forwards; }
 @keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }
+/* 12-29 舉球試用版：按著時外圈四格＝現在是哪一種球（11-y-z-set-hold.js） */
+body.touch-ui .vpad button.tb[data-sh]::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; --o: #FFB81C; --e: rgba(16,23,35,.55); background: conic-gradient(var(--o) 0 82deg, transparent 0 90deg, var(--s2, var(--e)) 0 172deg, transparent 0 180deg, var(--s3, var(--e)) 0 262deg, transparent 0 270deg, var(--s4, var(--e)) 0 352deg, transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+body.touch-ui .vpad button.tb:is([data-sh="2"], [data-sh="3"], [data-sh="4"])::before { --s2: #FFB81C; } body.touch-ui .vpad button.tb:is([data-sh="3"], [data-sh="4"])::before { --s3: #FFB81C; } body.touch-ui .vpad button.tb[data-sh="4"]::before { --s4: #FFB81C; }
 /* 12-21 比賽語音（07-z-voice.js）：左邊中間一排；耳機＝開關，打開才出現麥克風（按住講話）和隊友名單（點名字單獨靜音，講話時亮） */
 .walk-ui > .vc { position: absolute; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: 34%; z-index: 30; display: flex; flex-flow: row wrap; align-items: center; gap: 6px; max-width: 150px; pointer-events: none; }   /* 12-22 使用者「讓他們左右並排在小地圖下面」：耳機、麥克風並排，隊友名單排在下一行 */
 .walk-ui > .vc > .vc-list { flex-basis: 100%; }
@@ -24248,6 +24251,7 @@ function vbManualSetPrepare(back = false) {
   }
   if (typeof pfSetStart === 'function') pfSetStart();
   walk.setAim = { back, chargingAt: performance.now(), shot: false, snap: vbSetPhone() ? vbManualSetSnap() : 0 }; pose = 'set'; hands.visible = true;
+  if (typeof setHoldStep === 'function') setHoldStep(0);   // 手機舉球試用版（11-y-z-set-hold.js）
   vbChgHud(); vbManualSetHud();
 }
 // 12-16 使用者「手機舉球沒那麼好舉，蠻困難的」：量到等球時鏡頭對著傳來的球（朝後場），4 號位常偏 40～60 度，手機要按著舉往左拖一大段。
@@ -24360,6 +24364,7 @@ function vbManualSetTap(p, qb = false) {
 // 找最接近的球路，回傳修正後的方向和球速（角度不動；抬頭看很高時舉得更直，見 vbManualSetSteep）。hit＝修正後真的會經過那個點；bands＝這個方向上每個點需要的力道（畫在力道條上）
 function vbManualSetAssist(p, shot, recv = false) {
   if (shot.tap && !recv) { const Q = vbManualSetTap(p, shot.qb); if (Q) return Q; }
+  if (shot.hold && !recv) return setHoldFix(p, shot);
   const top = 75 * Math.PI / 180, high = shot.angle > top + 1e-6, S = high || (!recv && shot.angle > Math.PI / 3) ? vbManualSetSteep(p, shot, recv) : null;
   const fix = vbManualSetAim(p, high ? { ...shot, angle: top } : shot, recv); fix.angle = shot.angle;
   if (fix.hit && high) fix.angle = top;
@@ -24498,8 +24503,9 @@ function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
   if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
-  const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
-  if (!near || near.t > (qb ? 2 : 1)) { vbManualSetCancel(); return true; }
+  if (typeof setHoldStep === 'function') setHoldStep(0);
+  const secs = (performance.now() - a.chargingAt) / 1000, manual = (typeof setHoldShot === 'function' && setHoldShot(a, secs)) || vbManualSetShot(a.back, secs), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
+  if (!near || near.t > (manual.hold ? SH_C.wait : qb ? 2 : 1)) { vbManualSetCancel(); return true; }
   let miss = '';
   const early = vbSetPhone() && near.t > 0.45;   /* 12-22 使用者「先做a,b 只給手機」B：手機提早放開不算失敗，記著等球到手上自動推出去（品質照早多少扣一點，vbManualSetQuality）；還在跑過去的球 2 秒內、其他 1 秒內，再早照舊只是收手 */
   if (near.t > (vbSetPhone() ? 0.45 : 0.3) && !early) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
@@ -24507,7 +24513,7 @@ function vbManualSetRelease() {
   else if (near.t < 0 && near.dist > R) miss = `太晚了（晚 ${(-near.t).toFixed(2)} 秒）：球已經掉下去了`;
   else if (near.t < 0 && vbManualSetIsRecv(near.b) && near.b.v.y < 0 && near.b.m.position.y < vbManualSetHand().y - 0.2) miss = '球已經掉下來了，上手接不到';   /* 12-11 使用者：接球時球已經掉過手的高度就不能上手（漏接） */
   if (miss) { vbManualSetMiss(a.back, miss); return true; }
-  manual.err = -near.t; a.shot = true; if (vbSetPhone() && !a.back && manual.seconds < 0.22 && typeof pfCam === 'function' && pfCam()) manual.tap = true;   // 點一下：見 vbManualSetTap
+  manual.err = manual.still ? SH_C.still : -near.t; a.shot = true; if (vbSetPhone() && !manual.hold && !a.back && manual.seconds < 0.22 && typeof pfCam === 'function' && pfCam()) manual.tap = true;   // 點一下：見 vbManualSetTap
   if (a.qb && !a.back && vbQuickBOk()) manual.tap = manual.qb = true;   // B 快
   walk.setQ = { n: a.back ? 3 : 1, v: 'manual', manual, t0: performance.now(), b: near.b, vel: near.b.v.clone(), wait: early ? (near.t + 0.3) * 1000 : 0 };
   vbManualSetHud();
@@ -24548,7 +24554,7 @@ function vbManualSetMiss(back, note) {
 function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
   const b = s.b, shot = s.manual, R = vbSetReach(b);
-  if (s.wait && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
+  if (s.wait && !shot.hold && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
   if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || performance.now() - s.t0 > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (shot.tap && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H, shot.qb); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
@@ -24637,7 +24643,7 @@ function vbDoManualSet(b, shot) {
 function vbManualSetHud() {
   const el = $('set-charge'), a = walk.setAim; if (!el) return;
   el.hidden = !a; if (!a) return;
-  const shot = walk.setQ?.manual || vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000);
+  const secs = (performance.now() - a.chargingAt) / 1000, shot = (typeof setHoldHud === 'function' && setHoldHud(a, secs)) || walk.setQ?.manual || vbManualSetShot(a.back, secs); if (shot.hold) el.hidden = true;   // 力道自己算：不用力道條
   const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b), recv = kind === 'recv', over = kind === 'over', p = vbManualSetHand(), fix = vbManualSetAssist(p, shot, recv), ang = over ? shot.angle : fix.angle ?? shot.angle, charging = shot.tap ? !!fix.tap : shot.seconds > 0.1;
   $('set-charge-fill').style.width = `${(shot.fraction * 100).toFixed(0)}%`;
   const title = $('set-charge-title'), names = [...new Set(fix.bands.map((s) => s.name))].join('／');
@@ -24729,8 +24735,8 @@ function vbManualSetPathFade() {
   const L = VB.setPath; if (!L || !L.g.visible) return;
   const dt = VB.dt || 1 / 60; L.t += dt; L.fade = clamp(L.fade + (L.on ? dt / 0.1 : -dt / 0.25), 0, 1);
   if (!L.on && L.fade <= 0) { L.g.visible = false; return; }
-  const U = L.ribbon.material.uniforms; U.uTime.value = L.t; U.uFade.value = L.fade; U.uTail.value = 1 - L.mix; U.uColor.value.copy(L.gold).lerp(L.mint, L.mix);
-  const k = 0.5 + 0.5 * Math.sin(L.t * 5); L.ring.material.color.copy(L.mint); L.ring.material.opacity = L.fade * (0.75 + 0.25 * k); L.ring.scale.setScalar(0.62 + 0.06 * k);
+  const big = typeof setHoldBig === 'function' ? setHoldBig(L) : null, mint = big || L.mint, U = L.ribbon.material.uniforms; U.uTime.value = L.t; U.uFade.value = L.fade; U.uTail.value = 1 - L.mix; U.uColor.value.copy(L.gold).lerp(mint, L.mix);
+  const k = 0.5 + 0.5 * Math.sin(L.t * 5); L.ring.material.color.copy(mint); L.ring.material.opacity = L.fade * (0.75 + 0.25 * k); L.ring.scale.setScalar((big ? 1.05 : 0.62) + 0.06 * k);
   L.floor.material.opacity = L.fade * (1 - L.mix) * 0.55;
 }
 function vbSet(n, v = null, menu = false) {
@@ -24772,7 +24778,8 @@ function vbSetTimeRing() {
 function vbSetStep() {
   vbSetLowStep();
   if (vbSetPhone()) { vbTightHop(); vbSetTimeRing(); }
-  const sa = walk.setAim; if (sa && !sa.shot && typeof vbSetRun4 === 'function') vbSetRun4(sa, (d) => { sa.snap = (sa.snap || 0) + d; });
+  if (typeof setHoldStep === 'function') setHoldStep(VB.dt || 1 / 60);
+  const sa = walk.setAim; if (sa && !sa.shot && !sa.hold && typeof vbSetRun4 === 'function') vbSetRun4(sa, (d) => { sa.snap = (sa.snap || 0) + d; });
   if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
@@ -26222,7 +26229,7 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
 function pfBlk() { return !!((walk.air && walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind === 'block')); }
 function pfAiming() { const a = walk.air || walk.jumpPrep; return !!(walk.hold || walk.chargeArm || (walk.setAim && !walk.setAim.shot) || (a && !a.block && a.kind !== 'block')); }
 function pfGyro(y, p, big) {
-  if (pfAiming()) { const k = walk.setAim ? PF_C.setG : 1; walk.yaw += y * k; walk.pitch = clamp(walk.pitch + p * k, -1.2, 1.1); if (big) walk.lookT = performance.now(); return; }
+  if (pfAiming()) { const k = walk.setAim ? PF_C.setG : 1; if (typeof setHoldGyro === 'function' && setHoldGyro(y * k)) return; walk.yaw += y * k; walk.pitch = clamp(walk.pitch + p * k, -1.2, 1.1); if (big) walk.lookT = performance.now(); return; }
   const o = PF.off, t = PF.offT; pfLook(-y); if (!big) PF.offT = t; PF.gy += okAng(PF.off - o); PF.tilt = clamp(PF.tilt + p, -0.4, 0.4);
 }
 function pfMine() { const s = VB.setSpot; return !!(s && performance.now() < s.until && !s.b.mine && balls.includes(s.b) && Math.hypot(s.x - walk.x, s.z - walk.z) < 6 && Math.sign(toLocalOf(pfCt().c, s.x, s.z)[0]) === pfCt().sg); }   // 這一球舉給我打
@@ -26412,6 +26419,88 @@ function pcRun(vx, vz, dt) {   // 05-walk.js：站在地上走路時每格叫；
   P.v = d <= l ? [vx, vz] : [a + dx / d * l, b + dz / d * l]; P.cmd = [...P.v]; return [...P.v];
 }
 function pcRaw(vx, vz) { return PCR.raw && (vx || vz) ? [vx - PCR.v[0] + PCR.raw[0], vz - PCR.v[1] + PCR.raw[1]] : [vx, vz]; }   // 鞋子「唧」照按鍵的速度算，跟以前一樣
+// ---- 手機舉球試用版（12-29 使用者：「舉球按鈕應該是 按下去的順序越久 點一下a 按一下下b 繼續壓著左邊平快 繼續壓著左邊高球 然後舉球往哪個方向拉就是面向哪邊舉這顆球」）
+//   按多久＝哪一種球：A 快 → B 快 → 平快 → 高球（壓到最後停在高球）。手指往畫面哪個方向拉＝球往場上那個方向去：左、右、往上＝中間、往下＝後排；不拉＝左邊那一排
+//   力道自己算，球一定到那個點；不吸到隊友身上。放開就記住，球到手上時舉出去；還按著球就到了＝用當下那一段舉出去
+//   身體一開始面向左邊（沿著網子），往右就是背舉；畫面不跟著轉。只管手機新版比賽裡的第二下；第一人稱、電腦、舊版、接發球、第三下、練習和教學都照舊
+const SH_LIVE = false;   // 正式站：他試過說可以再改 true
+const SH_C = { t: [0.2, 0.45, 0.75] /* 按到幾秒換下一種 */, pull: 22 /* 手指拉幾個像素才算有拉 */, max: 60, gyro: 64 /* 轉手機 1 弧度＝拉幾個像素 */, back: 1.75 /* 離左邊超過幾弧度＝背舉 */, turn: 10, flat: [0.55, 0.05], high: [1.25, 0.04] /* 球飛幾秒：固定＋每公尺 */, wait: 3 /* 放開後最多等球幾秒 */, still: -0.5 /* 一直按著沒放：當成早這麼多秒，品質約 9 折 */ };
+const SH_ON = (() => { const L = typeof location === 'undefined' ? {} : location, q = /[?&]sethold=([01])(&|$)/.exec(L.search || ''), test = L.hostname === 'private-test.volleycourt-static.pages.dev'; return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1] === '1' : SH_LIVE || test; })();
+function setHoldUse(kind, back) {
+  return SH_ON && kind === 'set' && !back && VM.on && VM.phase === 'rally' && typeof pfCam === 'function' && pfCam() && !(typeof TRIAL !== 'undefined' && TRIAL) && !(typeof TEACH !== 'undefined' && TEACH) && !(typeof SETT !== 'undefined' && SETT) && !(VM.ext && vbExtMine());
+}
+const setHoldK = (sec) => { let k = 0; while (k < 3 && sec >= SH_C.t[k]) k++; return k; };   // 0 A 快、1 B 快、2 平快、3 高球
+// 場上位置 → [離網幾公尺, 往 4 號位那邊幾公尺]，和倒過來
+function setHoldL(x, z) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, x, z); return [lx * sg, lz * sg]; }
+function setHoldW(l, w) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1; return toWorldOf(ct.c, sg * l, sg * w); }
+function setHoldPt(l, w, k, T) {
+  const [x, z] = setHoldW(l, w), back = l > 2, nm = back ? ['後排 5 號位', '後排 6 號位', '後排 1 號位'] : ['4 號位', '3 號位', '2 號位'];
+  return { name: nm[w > 1.65 ? 0 : w < -1.65 ? 2 : 1], x, z, y: back ? 3 : 2.95, kind: 'set', k, T };
+}
+const setHoldPulled = (h) => Math.hypot(h.x + h.g, h.y) >= SH_C.pull * (h.on ? 0.55 : 1);
+function setHoldLate(l, w) {   // 兩個人的隊伍：平快時隊友還離很遠，就飛久一點讓他跑得到（不然往右平快 12 球只打到 3 球）
+  const T = VM.team[vmTeamOf(vmMe())] || [], id = T.length === 2 && T.find((i) => i && i !== vmMe()), p = id && vmPos(id); if (!p) return 0;
+  const [x, z] = vmW(p.x, p.z), [pl, pw] = setHoldL(x, z); return 0.35 + Math.hypot(pl - l - 0.4, pw - w) / 3.6;
+}
+function setHoldTo(h, H) {   // 這一下要舉到哪裡
+  const [hl, hw] = setHoldL(H.x, H.z), k = h.k;
+  if (h.on) {   // 畫面的方向 → 場上的方向；沿著前排、後排兩條線找最接近那個方向的點，哪裡都停得住
+    const px = h.x + h.g, a = PF.yaw, rx = Math.cos(a), rz = -Math.sin(a), fx = -Math.sin(a), fz = -Math.cos(a), [el, ew] = setHoldL(H.x + rx * px - fx * h.y, H.z + rz * px - fz * h.y), want = Math.atan2(ew - hw, el - hl); let best = null;
+    for (const [l, m, c] of [[1, 3.3, 0], [3, 3, 0.45]]) for (let w = -m; w <= m + 1e-6; w += 0.05) { const dl = l - hl, dw = w - hw; if (Math.hypot(dl, dw) < (k < 3 ? 0.8 : 0.3)) continue; const s = Math.abs(okAng(Math.atan2(dw, dl) - want)) + c; if (!best || s < best.s) best = { s, l, w }; }
+    return setHoldPt(best.l, best.w, k < 3 ? 2 : 3, k < 3 ? setHoldLate(best.l, best.w) : 0);
+  }
+  if (k >= 2) return setHoldPt(1, 3.3, k, k < 3 ? setHoldLate(1, 3.3) : 0);
+  const me = vmMe(), T = (VM.team[vmTeamOf(me)] || []).filter((id) => id && id !== me && (!VM.six || vm6Front(id)));
+  if (VM.six && !vmSmallCount() && T.some((id) => VM.role[id] === 'MB')) return setHoldPt(1, 0, 3);   // 中間手沒跳起來：中間高球
+  let near = null; for (const id of T) { const p = vmPos(id); if (!p) continue; const [x, z] = vmW(p.x, p.z), [l, w] = setHoldL(x, z), d = Math.hypot(x - H.x, z - H.z); if (!near || d < near.d) near = { d, l, w }; }
+  if (!near) return setHoldPt(1, hw > 0 ? -1.5 : 1.5, 2);
+  const w = clamp(near.w, -3.3, 3.3); return setHoldPt(1, w, 2, 0.35 + Math.hypot(near.l - 1.4, near.w - w) / 3.6);   // 沒有中間手：給最近的隊友低球，他離得遠就飛久一點
+}
+function setHoldFix(p, shot) {   // 剛好到那個點的力道和角度
+  const to = shot.to, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), F = to.k >= 3 ? SH_C.high : SH_C.flat, hi = SH_C.high[0] + SH_C.high[1] * d, T = to.quick || Math.min(hi, Math.max(F[0] + F[1] * d, to.T || 0, d < 1 ? 1 : 0)), vh = d / T, vy = (to.y - p.y) / T + 4.9 * T, speed = Math.hypot(vh, vy);
+  return { yaw: d < 0.05 ? shot.yaw : Math.atan2(-dx, -dz), speed, angle: Math.atan2(vy, vh), spot: to, dy: 0, dv: 0, low: false, lv: 0.25, hit: true, bands: [{ name: to.name, speed }] };
+}
+const setHoldYaw = (to, H) => Math.atan2(-(to.x - H.x), -(to.z - H.z));
+function setHoldFace(to, H) {   // [身體面向哪裡, 是不是背舉]
+  const [x, z] = setHoldW(1, 3.3), [ax, az] = setHoldW(1, -3.3), left = Math.atan2(-(x - ax), -(z - az)), y = Math.hypot(to.x - H.x, to.z - H.z) < 0.5 ? left : setHoldYaw(to, H), back = Math.abs(okAng(y - left)) > SH_C.back;
+  return [back ? y + Math.PI : y, back];
+}
+const setHoldTurn = (yaw, dt) => { walk.yaw += okAng(yaw - walk.yaw) * (1 - Math.exp(-SH_C.turn * dt)); };
+function setHoldStep(dt) {   // 每格（vbSetStep）、按下那一刻、放開那一刻
+  const a = walk.setAim, q = walk.setQ && walk.setQ.manual;
+  if (q) { if (q.hold && !(q.tap && vbManualSetTap(vbManualSetHand(), q.qb))) setHoldTurn(setHoldFace(q.to, vbManualSetHand())[0], dt); return; }
+  if (!a || a.shot) return;
+  const n = vbManualSetBall(), kind = vbManualSetPhase(n && n.b);
+  if (!setHoldUse(kind, a.back)) { if (a.hold) { a.hold = null; a.qb = false; if (kind === 'over') a.snap = okAng(PF.net - walk.yaw); } return; }   // 有人先碰了、變成第三下：轉回網子送過去
+  const h = a.hold || (a.hold = { x: 0, y: 0, g: 0, on: false, k: 0 }), H = vbManualSetHand(), k = setHoldK((performance.now() - a.chargingAt) / 1000);
+  if (k !== h.k && TOUCH.on && navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* ignore */ }
+  h.k = k; h.on = setHoldPulled(h); a.snap = 0; a.qb = k === 1 && !h.on && typeof vbQuickBOk === 'function' && vbQuickBOk(); h.to = setHoldTo(h, H);
+  setHoldTurn(setHoldFace(h.k < 2 && !h.on ? setHoldPt(1, 3.3, 2) : h.to, H)[0], dt);
+  if (dt > 0 && n && n.t <= dt * 1.5 && n.dmin <= vbSetReach(n.b)) { h.still = true; vbManualSetRelease(); }   // 球到手上了還按著
+}
+function setHoldShot(a, sec) {   // 放開時這一下怎麼舉；null＝照舊
+  const h = !a.back && a.hold; if (!h || !h.to) return null;
+  const H = vbManualSetHand(), [face, back] = setHoldFace(h.to, H), tap = h.k < 2 && !h.on;
+  return { hold: true, back, seconds: sec, fraction: h.k / 3, speed: 7, yaw: back ? face - Math.PI : face, angle: 1, to: h.to, tap, k: h.k, still: !!h.still };
+}
+function setHoldHud(a, sec) {   // 畫面上的點和線：A、B 快還沒有人跳起來時，先標在他會跳的地方（近 → B 點 → 左邊）
+  const s = walk.setQ && walk.setQ.manual ? walk.setQ.manual.hold && walk.setQ.manual : setHoldShot(a, sec); if (!s) return null;
+  if (!s.tap) return s;
+  const H = vbManualSetHand(), B = s.k === 1 && typeof vbQuickBOk === 'function' && vbQuickBOk();
+  if (vbManualSetTap(H, B)) return { ...s, qb: B };
+  if (s.to.k !== 3) return { ...s, tap: false, seconds: 1 };   // 沒有中間手：真的要給的那個人
+  const [l, w] = setHoldL(H.x, H.z); return { ...s, tap: false, seconds: 1, to: { ...setHoldPt(Math.max(0.95, l - 0.1), Math.min(w + (B ? 2 : 0.9), 2.3), 2, 0), y: 3.05, quick: B ? 0.36 : 0.28 } };
+}
+function setHoldPull(p, e) {   // 手指拉：從按下去的地方算；拉超過 max 起點跟著走，要換方向不用拉回來
+  const a = walk.setAim, h = a && !a.shot && !a.back ? a.hold : null; if (!h) return false;
+  if (p.hx == null) { p.hx = p.x; p.hy = p.y; } let x = e.clientX - p.hx, y = e.clientY - p.hy; const m = Math.hypot(x, y);
+  if (m > SH_C.max) { p.hx += x * (1 - SH_C.max / m); p.hy += y * (1 - SH_C.max / m); x *= SH_C.max / m; y *= SH_C.max / m; }
+  const s = clamp(VBSettings.values.sensitivity || 1, 0.6, 1.8); h.x = x * s; h.y = y * s; return true;
+}
+function setHoldGyro(y) { const a = walk.setAim, h = a && !a.shot && !a.back ? a.hold : null; if (!h) return false; h.g = clamp(h.g - y * SH_C.gyro, -SH_C.max, SH_C.max); return true; }   // 轉手機＝左右拉
+function setHoldBack() { const a = walk.setAim, h = a && !a.shot && !a.back ? a.hold : null; if (!h) return false; h.g = h.g > SH_C.pull ? 0 : SH_C.max; return true; }   // 點「背舉」＝往右拉；再點一次＝取消
+function setHoldSeg() { const a = walk.setAim; return a && a.hold && !a.back ? a.hold.k + 1 : 0; }   // 舉球鍵外圈亮幾格
+function setHoldBig(L) { if (L.on) L.hold = !!((walk.setAim && walk.setAim.hold) || (walk.setQ && walk.setQ.manual && walk.setQ.manual.hold)); if (L.hold && !L.hot) { L.hot = new THREE.Color('#FF6A00'); const m = L.ring.material; m.fog = m.toneMapped = false; m.needsUpdate = true; } return L.hold ? L.hot : null; }   // 試用版的點大一點、橘色（薄荷綠在天空前面看不清楚）；放開後淡掉時不變色
 // ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi（音樂 12-06 改成真實曲子）
 //   全部在自己電腦用 WebAudio 合成（不下載音檔、不多傳任何連線訊息）：只靠現有的發球哨、得分事件、碰球聲觸發
 //   音量：主音量 ×「觀眾與環境」（觀眾、記分板）或 ×「音樂」（DJ、緊張鼓點、lo-fi），在設定的音效分頁調
@@ -32733,7 +32822,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         if (!touchCallTime() && !walk.air && !walk.hold && touchHighBall()) {
           vbJump('attack'); if (walk.jumpPrep) walk.jumpPrep.set = true;   /* 為了舉球跳的：手感試玩版的扣球鏡頭不拉 */
           p.jw = true; const t0 = performance.now();
-          const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
+          const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; if (walk.setAim.hold) walk.setAim.chargingAt = p.rel ? performance.now() - p.rel + t0 : t0; if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
           requestAnimationFrame(wait); return;
         }
         if (!touchCallTime()) {   // 12-01：跟電腦的 Q 一樣（正舉、上手接球、第三球送過網）
@@ -32747,13 +32836,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       },
       move(p, dx, dy, e) {
         if (p.man) {   // 拖曳＝轉視角瞄準（左右＝方向、往上拖＝高球）
-          if (!walk.setAim || walk.setAim.shot) return;
+          if (!walk.setAim || walk.setAim.shot || (typeof setHoldPull === 'function' && setHoldPull(p, e))) return;
           const k = 0.005 * VBSettings.values.sensitivity, kf = typeof pfCam === 'function' && pfCam(), kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k;   /* 12-27 使用者「舉球…靈敏度要高一點點」：左右 1.6→2、上下 1→1.25 倍，轉手機 1.25 倍 */
           walk.yaw -= (e.clientX - p.mx) * kx; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
           p.mx = e.clientX; p.my = e.clientY; return;
         }
         if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
-      up(p) { if (p.jw) { p.rel = true; return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
+      up(p) { if (p.jw) { p.rel = performance.now(); return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
     },
     pass: { down() { passToFacing(); } },
   };
@@ -32941,7 +33030,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 按住「舉」時，另一隻手指點畫面＝換背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
     if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !walk.setAim.back && e.clientX >= innerWidth * 0.58 && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {   // 12-16 使用者圈的：右邊 42%（按鍵那一塊）才是背舉區   // 12-16 使用者：正舉不用點 → 只能換成背舉、不再換回來
-      e.preventDefault(); e.stopPropagation(); walk.setAim.back = true; walk.setAim.snap = vbManualSetSnap(true); buzz(); vbManualSetHud(); return;
+      e.preventDefault(); e.stopPropagation(); if (typeof setHoldBack === 'function' && setHoldBack()) { buzz(); return; } walk.setAim.back = true; walk.setAim.snap = vbManualSetSnap(true); buzz(); vbManualSetHud(); return;
     }
     if (TOUCH.setId == null || e.pointerId === TOUCH.setId || !SETM.m || !SETM.m.all) return;
     e.preventDefault(); e.stopPropagation(); setWheelOpen(1 - SETM.page);
@@ -32990,7 +33079,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const on = walk.on && !window.__rkOn;
     menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; } const em = $('temo'); if (em) { em.hidden = !on; if (!on) emoMenuClose(false); } const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
-    for (const f of RESUME) f(); markStep(); okTick();
+    for (const f of RESUME) f(); markStep(); okTick(); { const s = typeof setHoldSeg === 'function' ? setHoldSeg() : 0, v = s ? String(s) : ''; if ((btn.set.dataset.sh || '') !== v) v ? btn.set.dataset.sh = v : delete btn.set.dataset.sh; }   // 舉球試用版：外圈分四格
     { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !sa.back && !document.body.classList.contains('one-key') ? 'b' : '';   // 背舉區：按住舉、還沒換背舉才出現（12-16 使用者：只要背舉、正舉不用點）
       if (flip.dataset.k !== f) { flip.dataset.k = f; flip.hidden = !f; } }
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;
