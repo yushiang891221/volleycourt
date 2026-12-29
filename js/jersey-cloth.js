@@ -19,11 +19,12 @@ export function clothAttrs(T, g, shoulder, cz) {
     for (const a of nb.keys()) M.set(a, [p.getX(a), p.getY(a), p.getZ(a)]); const O = new Map(M);
     for (let it = 0; it < 14; it++) { const Q = new Map(); for (const [a, L] of nb) { const v = M.get(a), m = [0, 1, 2].map((c) => L.reduce((t, b) => t + M.get(b)[c], 0) / L.length), w = L.length === 2 ? 0.5 : 0; Q.set(a, v.map((x, c) => x + (m[c] - x) * w)); } for (const [a, v] of Q) M.set(a, v); }
     const D = [...nb.keys()].map((a) => [O.get(a), M.get(a).map((x, c) => x - O.get(a)[c])]);
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let w = 0, dx = 0, dy = 0, dz = 0, m = 1e9; for (const [q, d] of D) { const r2 = ((x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2) * k * k; m = Math.min(m, r2); const e = 1 / (r2 + 4e-6) ** 1.5; w += e; dx += d[0] * e; dy += d[1] * e; dz += d[2] * e; } const f = 1 - st(0.004, 0.035, Math.sqrt(m)); if (f > 0) p.setXYZ(i, x + dx / w * f, y + dy / w * f, z + dz / w * f); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let w = 0, dx = 0, dy = 0, dz = 0, m = 1e9; for (const [q] of D) m = Math.min(m, ((x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2) * k * k); if (!(1 - st(0.004, 0.035, Math.sqrt(m)) > 0)) continue;   /* 離領口遠的不會動：不用算要移多少 */
+      for (const [q, d] of D) { const r2 = ((x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2) * k * k; const e = 1 / (r2 + 4e-6) ** 1.5; w += e; dx += d[0] * e; dy += d[1] * e; dz += d[2] * e; } const f = 1 - st(0.004, 0.035, Math.sqrt(m)); if (f > 0) p.setXYZ(i, x + dx / w * f, y + dy / w * f, z + dz / w * f); }
     p.needsUpdate = true; }
-  const low = Math.min(...S.hem.map(([a]) => p.getY(a))), P = (i) => [p.getX(i), p.getY(i), p.getZ(i)], segs = (L) => L.map(([a, b]) => [...P(a), ...P(b)]), N = segs(S.neck), C = segs(S.cuff), o = new Float32Array(p.count * 4);
-  const near = (L, x, y, z) => { let m = 1e9; for (const [ax, ay, az, bx, by, bz] of L) { const ex = bx - ax, ey = by - ay, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey + (z - az) * ez) / (ex * ex + ey * ey + ez * ez || 1))), dx = x - ax - ex * t, dy = y - ay - ey * t, dz = z - az - ez * t; m = Math.min(m, dx * dx + dy * dy + dz * dz); } return Math.sqrt(m) * k; };
-  for (let i = 0; i < p.count; i++) { const [x, y, z] = P(i); o[i * 4] = near(N, x, y, z); o[i * 4 + 1] = near(C, x, y, z); o[i * 4 + 2] = (y - low) * k; o[i * 4 + 3] = i >= half ? 1 : 0; }   // 第四個：1＝裡層（從下擺、袖口看進去的那一面，畫暗）
+  const low = Math.min(...S.hem.map(([a]) => p.getY(a))), P = (i) => [p.getX(i), p.getY(i), p.getZ(i)], segs = (L) => Float64Array.from(L.flatMap(([a, b]) => { const u = P(a), v = P(b), e = v.map((x, c) => x - u[c]); return [...u, ...e, e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1]; })), N = segs(S.neck), C = segs(S.cuff), o = new Float32Array(p.count * 4);
+  const near = (L, x, y, z) => { let m = 1e9; for (let q = 0; q < L.length; q += 7) { const ax = L[q], ay = L[q + 1], az = L[q + 2], ex = L[q + 3], ey = L[q + 4], ez = L[q + 5], t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey + (z - az) * ez) / L[q + 6])), dx = x - ax - ex * t, dy = y - ay - ey * t, dz = z - az - ez * t; m = Math.min(m, dx * dx + dy * dy + dz * dz); } return Math.sqrt(m) * k; };
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); o[i * 4] = near(N, x, y, z); o[i * 4 + 1] = near(C, x, y, z); o[i * 4 + 2] = (y - low) * k; o[i * 4 + 3] = i >= half ? 1 : 0; }   // 第四個：1＝裡層（從下擺、袖口看進去的那一面，畫暗）
   g.setAttribute('cl', new THREE.BufferAttribute(o, 4)); T.neckNear ||= (x, y, z) => near(N, x, y, z);
   if (!T.cloth) { // 肩膀、袖子的方向、領口邊、腋下（模型座標，x 都算正的那邊）
     const c = new THREE.Vector3(); let n = 0; for (const [a] of S.cuff) if (p.getX(a) * shoulder.x > 0) { c.add(new THREE.Vector3(Math.abs(p.getX(a)), p.getY(a), p.getZ(a))); n++; } c.divideScalar(Math.max(1, n));
@@ -86,10 +87,10 @@ export function reNormal(g, want) {
 //   模型是手張開的樣子做的，手放下來腋下前面的布會折進去、下面的衣身又往外撐，看起來像胸部往兩邊擠；肩膀的布又高又寬，像墊肩
 //   → 在「手放下」的樣子裡把腋下前後的折痕抹平、肩膀順著斜下去，再換算回模型原本的樣子。每個性別載入時算一次，之後不花時間
 export const REST = { drop: { m: 0.02, f: 0.014 }, tuck: 0.012, side: { m: 0.015, f: 0.004 }, ball: 0.3 };
-export function settleRest(T, pose) {
+export async function settleRest(T, pose, rest = () => {}) {   // rest＝做到一半讓畫面動一下
   pose(); const S = {}, vA = new THREE.Vector3(); for (const s of ['l', 'r']) { const w = T.B['upperarm_' + s].getWorldPosition(new THREE.Vector3()); S[w.x < 0 ? -1 : 1] = w; }
   const drop = REST.drop[T.s], sx = Math.abs(S[1].x), M = new THREE.Matrix4(), acc = new Float32Array(16);
-  for (const o of [T.parts.jersey, T.parts.jerseyLong, T.parts.Human]) { if (!o) continue;
+  for (const o of [T.parts.jersey, T.parts.jerseyLong, T.parts.Human]) { if (!o) continue; await rest();
     const g = o.geometry, p = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = p.count, cloth = o !== T.parts.Human, half = n >> 1, nm = o.skeleton.bones.map((b) => /^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(b.name));
     o.skeleton.update(); const bm = o.skeleton.boneMatrices, P = new Float32Array(n * 3), D = new Float32Array(n * 3), arm = new Float32Array(n), m3 = new THREE.Matrix3(), post = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse), e13 = o.matrixWorld.elements[13], ky = o.matrixWorld.elements[5];
     const mat = (i) => {   // 手放下時這一點從模型搬到畫面的方法
