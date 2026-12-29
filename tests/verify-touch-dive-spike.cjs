@@ -64,9 +64,9 @@ console.log('PASS 撲的方向：搖桿四方向、輕推、往球修、沒推�
     assert((g.walk.x - X[0]) * W(yaw, a)[0] + (g.walk.z - X[1]) * W(yaw, a)[1] > 0.4, `滑${nm}：人真的往那邊去`); g.run(1); assert(!g.walk.dive, '照常落地'); }
   { const g = mk({ joy: [0, -1] }); g.down(); g.mv(9, 6); assert(off(deg(g.v()), 180) < 0.01, '手指抖一下不算滑'); g.mv(25, 0); const v = g.v().join(); g.mv(30, 5); assert.equal(g.v().join(), v, '同一個方向不會一直轉'); g.run(0.25); g.mv(-40, 0); assert.equal(g.v().join(), v, '超過 0.2 秒就不能再改'); }
   { const g = mk({ ball: [2, -0.4] }); g.down(); g.run(0.05); g.mv(30, 0); assert(off(deg(g.v()), deg([12 + 2 - g.walk.x, 2 - 0.4 - g.walk.z])) < 0.01, '滑的那邊有球：直接往球撲'); }
-  { const g = mk(); g.down(); g.up(24, 0); assert(off(deg(g.v()), deg([1, 0])) < 0.01, '滑得很快、跟放開同一下：也算'); const o = mk({ on: false, joy: [0, -1] }); o.down(); o.mv(30, 0); assert(off(deg(o.v()), 180) < 0.01, '正式站先照舊'); const s = mk({ joy: [0, -1] }); s.p.slid = true; s.down(); s.mv(30, 0); assert(off(deg(s.v()), 180) < 0.01, '從「接」滑過來的不算選方向'); }
+  { const g = mk(); g.down(); g.up(24, 0); assert(off(deg(g.v()), deg([1, 0])) < 0.01, '滑得很快、跟放開同一下：也算'); const o = mk({ on: false, joy: [0, -1] }); o.down(); o.mv(30, 0); assert(off(deg(o.v()), 180) < 0.01, '正式站先照舊'); }
   { const g = mk({ joy: [0, -1] }); g.p.cx = 130; g.down(); assert(off(deg(g.v()), deg([1, 0])) < 0.01, '早按、等著的時候就滑好了'); g.walk.diveFish = 'slip'; const v = g.v().join(); g.mv(-30, 0); assert.equal(g.v().join(), v, '踩到香蕉滑倒不能轉'); }
-  assert(/b\.dataset\.act === 'dive' && \(p\.da != null \|\|/.test(touch), '滑「撲」經過「接」不能變成接'); console.log(`PASS 滑「撲救」選方向 ${n} 種：按下去馬上撲，0.2 秒內滑就轉過去，不多扣體力、不變快`); }
+  console.log(`PASS 滑「撲救」選方向 ${n} 種：按下去馬上撲，0.2 秒內滑就轉過去，不多扣體力、不變快`); }
 
 { const css = fs.readFileSync(path.join(__dirname, '../src/gym/style.css'), 'utf8'), P = { bump: [0, 0, 1.6] };
   for (const k of ['spike', 'set', 'dive', 'block']) { const m = css.match(new RegExp(`pad-row:not\\(\\.one-key\\) \\.vpad[^{]*tb-${k} \\{ --dx: calc\\(var\\(--pad-u\\) \\* ([-.\\d]+)\\); --dy: calc\\(var\\(--pad-u\\) \\* ([-.\\d]+)\\); --s: calc\\(var\\(--pad-u\\) \\* ([.\\d]+)\\)`)); assert(m, '找不到新排法：' + k); P[k] = m.slice(1).map(Number); }

@@ -166,7 +166,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-lobby-press': 540000 /* 碰五百多顆鍵 */, 'verify-lobby-news': 420000, 'verify-one-rally': 480000, 'verify-guest-teach-block': 540000, 'verify-guest-teach-spike': 540000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
+const SLOW = { 'verify-touch-hold': 360000, 'verify-lobby-press': 540000 /* 碰五百多顆鍵 */, 'verify-lobby-news': 420000, 'verify-one-rally': 480000, 'verify-guest-teach-block': 540000, 'verify-guest-teach-spike': 540000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
@@ -188,7 +188,7 @@ const COST = {
   'verify-fp-clip-2': 76, 'verify-lobby-devices': 76, 'verify-fp-clip-1': 72, 'verify-classroom-3d-1': 63, 'verify-enter-gym': 62, 'verify-fp-clip-3': 62, 'verify-net-gate': 59,
   'verify-ai-three-reports': 53, 'verify-guest-net': 49, 'verify-ai-four-short': 48, 'verify-guest-again': 46, 'verify-tap-quick': 46, 'verify-casual': 45, 'verify-guest-abuse': 45,
   'verify-title-music': 42, 'verify-move-poses': 39, 'verify-ai-quick': 38, 'verify-issues-ui': 38, 'verify-lobby-news': 38, 'verify-replay-pad': 38, 'verify-ui-sound': 38,
-  'verify-ai-touch-together': 37, 'verify-lobby-open-page': 36, 'verify-guest-wait': 35, 'verify-touch-hold': 34, 'verify-lobby-top': 33, 'verify-room-rejoin': 31,
+  'verify-ai-touch-together': 37, 'verify-lobby-open-page': 36, 'verify-guest-wait': 35, 'verify-touch-hold': 120 /* 12-30 加每顆鍵互滑，估的 */, 'verify-lobby-top': 33, 'verify-room-rejoin': 31,
   'verify-ai-six-zones': 29, 'verify-ai-human-mates': 28, 'verify-ai-serve-net': 15, 'verify-set-owner': 13, 'verify-daily-panel': 11, 'verify-third-over': 9, 'verify-ai-mind': 8,
   'verify-controls-ui': 8, 'verify-issues-db': 8, 'verify-ext-save': 7, 'verify-web020': 7, 'verify-issues-api': 6, 'verify-sim-touch': 6, 'verify-ai-quick-set': 5, 'verify-chat-week': 5,
   'verify-press': 5, 'verify-self-rally': 5, 'verify-ai-attack-routing': 4, 'verify-ai-takeover': 4, 'verify-ai-yield': 4, 'verify-block-landing': 4, 'verify-left-hand': 4,
