@@ -43,6 +43,22 @@ const root = path.resolve(__dirname, '..'), three = pathToFileURL(path.join(root
     const Lh = play('spike', '_spk', { left: true }); assert(Math.sign(near(Lh, 0.22).sh) === -Math.sign(near(H, 0.22).sh), '左撇子左右相反');
     assert(near(play('spike', '_spk', { tilt: -0.6, bend: 1.8 }), 0.22).lean > -0.62, '本來就往後仰的（電腦球員）不再加');
     for (const [a, b] of [['set', '_snd'], ['spike', '_spk'], ['bump', '_rcv']]) { for (const x of play(a, b, { fp: true })) assert(Math.abs(x.hip - 1) < 1e-9 && Math.abs(x.lean) < 1e-9, '第一人稱不動'); for (const x of play(a, b, { spd: 0 })) assert(Object.values(x).every(Number.isFinite), '重播停住那一格不能壞'); }
-    assert.strictEqual(POWER.on, true); console.log('接、舉、扣：腿先出力、身體跟上、手最後到；碰球那一刻回到原位 通過');
+    // 攔網（12-29）：腿先蹬直才離地 → 碰球前收腹往前壓 → 打完放鬆；沒有球來也不會僵住。身體照遊戲的跳法往上（腳跟著整個人離地，這裡的整副骨架一起往上移）
+    const blk = (o = {}) => { const M = make(0, 0.2), all = [M.R.root, ...Object.values(M.B)], base = all.map((b) => [b.position.clone(), b.quaternion.clone()]), hz = o.hz || 60, out = [];
+      for (let i = 0; i <= hz * 1.5; i++) { all.forEach((b, j) => { b.position.copy(base[j][0]); b.quaternion.copy(base[j][1]); }); const t = i / hz, jy = Math.max(0, 4.3 * t - 4.5 * t * t), T0 = o.ball ? 0.3 - t : 9, A = { st: jy > 0 ? 1 : 0, on: T0 > 0 && T0 < 0.3, t: Math.max(0, T0), push: T0 <= 0 && T0 > -0.5 ? -T0 : -1 };
+        M.R.root.position.y += jy * 1.15; M.g.updateMatrixWorld(true); const h0 = 1 + jy * 1.15, hand0 = wpos(M.B.upperarm_r);
+        powerStep({ g: M.g, _tk: A.st ? 'block' : null, _fpv: o.fp, _spd: o.spd, _blk: A, _spk: { push: -1 }, _rcv: {}, _snd: { push: -1 } }, M.R, 1 / hz, 1, jy, K); M.g.updateMatrixWorld(true);
+        const p = wpos(M.B.pelvis), n = wpos(M.B.neck_01).sub(p), k = wpos(M.B.calf_r), kn = k.clone().sub(wpos(M.B.thigh_r)).angleTo(wpos(M.B.foot_r).sub(k)); out.push({ t, jy, dip: h0 - p.y, foot: wpos(M.B.foot_r).y, lean: Math.atan2(n.z, n.y), kn, hd: wpos(M.B.upperarm_r).distanceTo(hand0) }); }
+      return out; };
+    for (const hz of [30, 60, 120]) {
+      const E = blk({ hz }), H = blk({ hz, ball: true }), at2 = (L, t) => L.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), E0 = blk({ hz, fp: true });
+      assert(most(E, 'dip').dip > 0.08 && most(E, 'dip').t < 0.12, `攔網起跳先蹲 ${most(E, 'dip').dip} ${most(E, 'dip').t}`); assert(at2(E, 0.034).foot < 0.14, `腿蹬直之前腳還在地上 ${at2(E, 0.034).foot}`); assert(Math.abs(at2(E, 0.21).dip) < 0.02, '蹬完身體照原本的高度，不會跳比較低');
+      assert(E.filter((x) => x.foot > 0.45 && x.t < 0.14).every((x) => x.kn < 0.55), `腳離地時腿是伸直的 ${E.filter((x) => x.foot > 0.45 && x.t < 0.14).map((x) => x.kn.toFixed(2))}`);
+      assert(at2(H, 0.3).lean > 0.08, `碰球那一刻收腹往前壓 ${at2(H, 0.3).lean}`); assert(at2(H, 0.12).lean < 0.06, '球還沒來不先壓'); assert(most(E, 'lean').lean > 0.05, '沒有球來，最高點也往前壓一下'); assert(most(H, 'lean').lean < 0.25, '不會彎過頭');
+      for (const L of [E, H]) { for (let i = 1; i < L.length; i++) assert(Math.abs(L[i].lean - L[i - 1].lean) * hz < 3.2, `身體不會一格跳過去 ${L[i].t} ${(L[i].lean - L[i - 1].lean) * hz}`); const z = L[L.length - 1]; assert(Math.abs(z.dip) < 0.003 && Math.abs(z.lean) < 0.003, '落地後完全回到原本的樣子'); }
+      for (const x of E0) assert(Math.abs(x.dip) < 1e-9 && Math.abs(x.lean) < 1e-9, '第一人稱攔網不動');
+    }
+    for (const x of blk({ ball: true, spd: 0 })) assert(Object.values(x).every(Number.isFinite), '重播停住不能壞');
+    assert.strictEqual(POWER.on, true); console.log('接、舉、扣、攔：腿先出力、身體跟上、手最後到；碰球那一刻回到原位 通過');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 })().catch((e) => { console.error(e); process.exit(1); });

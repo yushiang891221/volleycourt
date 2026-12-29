@@ -5,7 +5,7 @@
 <script>/* 離開球館一律走這裡。12-28 iPad、iPhone 第二次進球館閃退：瀏覽器會把上一頁整頁留著（量過每進出一次多約 200 MB）→ 觸控裝置用「取代」換頁，舊的球館就不會留；電腦照舊 */window.VBExit=(u)=>{if(matchMedia('(pointer: coarse)').matches)location.replace(u);else location.href=u;};</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
-<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><script src="js/press.js?v=1229b" defer></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
+<script src="js/err-report.js?v=1227"></script><script src="js/i18n.js"></script><script src="js/press.js?v=1229c" defer></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/ui-base.css">
 <link rel="stylesheet" href="css/settings.css">
@@ -386,7 +386,7 @@ details.more[open] > summary { margin-bottom: 10px; }
 .stage-top > button, .stage-top .seg { border-color: var(--hl); box-shadow: 0 2px 0 rgba(31,36,48,.08); }
 .stage-top button { background: var(--sheet); }
 .stage-hint { position: absolute; left: 12px; bottom: 12px; margin: 0; font-size: 12px; color: var(--soft); background: rgba(14,23,36,.88); border: 1px solid var(--rule); padding: 6px 9px; max-width: calc(100% - 24px); z-index: 3; }
-.toast { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); background: #ECE7DC; color: #0E1724; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 9px 14px; font-size: 13px; max-width: min(90%, 460px); text-align: center; z-index: 40; }
+.toast { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); background: rgba(12,20,42,.9); color: var(--u-cream); border-radius: var(--u-r); box-shadow: var(--u-sh-float); padding: var(--u-s2) var(--u-s4); font-size: var(--u-f3); font-weight: 700; line-height: 1.5; max-width: min(90%, 460px); text-align: center; z-index: 40; }
 .tag { font-family: var(--font-body); font-size: 11px; font-weight: 700; color: var(--ink); background: rgba(248,244,236,.92); border: 1px solid rgba(31,36,48,.35); padding: 1px 6px; white-space: nowrap; transform: translateY(-4px); }
 .tag.court { background: var(--accent); color: var(--accent-ink); border-color: var(--hl); }
 .tag.zone { background: transparent; border: 0; font-size: 12px; letter-spacing: .14em; color: var(--ink); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper); }
@@ -426,7 +426,7 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 /*   2026-12-23 使用者「重做，至少要跟發球一樣好看」：跟 #wk-toss（發球拋法）同一種海報風。外層只管位置（跟著手），.cg-a 管斜切和彈一下 */
 .wk-chg { position: absolute; left: 0; top: 0; width: 32px; height: 170px; z-index: 30; pointer-events: none; }
 .cg-a { position: absolute; inset: 0; transform: skewX(-6deg); transform-origin: 50% 100%; }
-.cg-b { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #FFF4DF; background: #101723; box-shadow: 5px 5px 0 #101723; overflow: hidden; }
+.cg-b { position: absolute; inset: 0; box-sizing: border-box; border: 2px solid var(--u-cream); background: var(--u-ink); box-shadow: var(--u-sh-float); overflow: hidden; }
 .cg-b i { position: absolute; left: 0; right: 0; display: block; width: auto; margin: 0; box-sizing: border-box; }
 .cg-b b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; box-sizing: border-box; border-top: 3px solid #FFF4DF; background: repeating-linear-gradient(-45deg, rgba(255,244,223,.2) 0 6px, transparent 6px 12px) #1E9489; }
 .cg-b .sw { bottom: 60%; height: 13.3%; background: rgba(255,184,28,.55); border: solid #FFB81C; border-width: 2px 0; }
@@ -597,12 +597,12 @@ body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
    u＝剛用掉的那一段（留白一下再縮，看得到這一下花多少）、i＝剩下的、s＝累到不能跑時，回到這裡才能再衝 */
 .sta { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(380px, 65vw); height: 24px; pointer-events: none !important; z-index: 7; }
 .sta-a { position: absolute; inset: 0; transform: skewX(-14deg); transform-origin: 50% 100%; }
-.sta-b { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #FFF4DF; background: #101723; box-shadow: 5px 5px 0 #101723; overflow: hidden; }
+.sta-b { position: absolute; inset: 0; box-sizing: border-box; border: 2px solid var(--u-cream); background: var(--u-ink); box-shadow: var(--u-sh-float); overflow: hidden; }
 .sta-b i, .sta-b u { position: absolute; inset: 0; transform-origin: 0 50%; }
 .sta-b u { background: #FFF4DF; transform: scaleX(var(--g, 1)); }
 .sta-b i { background: repeating-linear-gradient(-45deg, rgba(255,244,223,.2) 0 6px, transparent 6px 12px) #1E9489; clip-path: inset(0 calc(100% - var(--v, 1) * 100%) 0 0); }
 .sta-b s { position: absolute; top: 0; bottom: 0; left: 25%; width: 3px; background: #FFF4DF; display: none; }
-.sta b { position: absolute; left: 0; bottom: calc(100% + 5px); padding: 4px 9px 5px; background: #101723; color: #FFF4DF; font: 900 15px/1 'Noto Sans TC', sans-serif; white-space: nowrap; transform-origin: 0 100%; }
+.sta b { position: absolute; left: 0; bottom: calc(100% + 5px); padding: 4px 9px 5px; background: var(--u-ink); color: var(--u-cream); font: 900 var(--u-f2)/1 'Noto Sans TC', sans-serif; white-space: nowrap; transform-origin: 0 100%; }
 .sta[data-k="mid"] .sta-b i { background-color: #FFB81C; } .sta[data-k="mid"] b { color: #FFB81C; }
 .sta[data-k="low"] .sta-b i, .sta[data-k="lock"] .sta-b i { background-color: #E5483C; }
 .sta[data-k="low"] .sta-b, .sta[data-k="lock"] .sta-b { border-color: #FF8A7E; }
@@ -619,13 +619,13 @@ body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 .walk-ui.rk .sta { bottom: 78px; }
 @media (pointer: coarse) { .sta { bottom: auto; top: 56px; width: min(300px, 60vw); } .walk-ui.rk .sta { bottom: auto; top: 108px; } }
 /* 排球時機提示 */
-.vb-cue { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 6px 18px; border-radius: 999px; font-size: 24px; font-weight: 900; letter-spacing: .04em; color: #fff; background: rgba(15,23,36,.55); pointer-events: none !important; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.vb-cue { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); padding: var(--u-s1) 26px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); font-size: 24px; font-weight: 900; letter-spacing: .04em; color: var(--u-cream); background: rgba(12,20,42,.74); pointer-events: none !important; }
 .vb-cue[hidden] { display: none !important; }
-.vb-cue[data-k="ready"] { font-size: 16px; opacity: .8; }
-.vb-cue[data-k="jump"] { background: #30A46C; animation: cuePop .25s ease-out; }
-.vb-cue[data-k="hit"] { background: #F2B705; color: #1B2638; animation: cuePop .2s ease-out; }
-.vb-cue[data-k="block"] { background: #3E63DD; animation: cuePop .25s ease-out; }
-.vb-cue[data-k="set"] { background: #8E4EC6; animation: cuePop .2s ease-out; }
+.vb-cue[data-k="ready"] { font-size: var(--u-f3); }
+.vb-cue[data-k="jump"] { background: var(--u-teal); animation: cuePop .25s ease-out; }
+.vb-cue[data-k="hit"] { background: var(--u-sun); color: var(--u-ink); animation: cuePop .2s ease-out; }
+.vb-cue[data-k="block"] { background: var(--u-blue); animation: cuePop .25s ease-out; }
+.vb-cue[data-k="set"] { background: var(--u-clay); animation: cuePop .2s ease-out; }
 @keyframes cuePop { from { transform: translate(-50%, -50%) scale(1.4); } to { transform: translate(-50%, -50%) scale(1); } }
 .walk-ui.rk .vb-cue, .walk-ui.rk .vb-keycue { display: none !important; }
 /* 比賽中的大按鍵提示：這一球可以做什麼（灰色按鍵＋動作，直排在畫面右側；例如對方發球過來＝「V 接球」） */
@@ -898,8 +898,8 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
 .vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
 /* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
-.wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); }
-.wk-keys span { background: var(--pl-well); border: 1.5px solid var(--po-ink); border-bottom: 3px solid var(--po-ink); border-radius: 4px; }
+.wk-keys { background: rgba(12,20,42,.8); color: var(--u-cream); border: 0; border-radius: var(--u-r); box-shadow: var(--u-sh-float); }
+.wk-keys span { background: rgba(255,244,223,.14); border: 0; border-radius: var(--u-r); }
 .wk-keys kbd { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .03em; }
 .wk-keys small, .wk-keys p { color: var(--pl-text-2); }
 .wk-keys p kbd { color: var(--po-sun); }
@@ -983,7 +983,7 @@ body.touch-ui .vb-tut-panel > strong { font-size: 14px; }
 body.touch-ui .vb-tut-panel p { margin: 2px 0 4px; }
 body.touch-ui .vb-tut-panel button { font-size: 12px; padding: 3px 8px; }
 body.touch-ui .sta { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); width: min(200px, 28vw); height: 18px; }
-body.touch-ui .sta b { left: auto; right: calc(100% + 7px); bottom: 50%; margin-bottom: -11px; transform-origin: 100% 50%; font-size: 13px; } body.touch-ui .sta-b { border-width: 2px; box-shadow: 3px 3px 0 #101723; }
+body.touch-ui .sta b { left: auto; right: calc(100% + 7px); bottom: 50%; margin-bottom: -11px; transform-origin: 100% 50%; font-size: 13px; }
 /* 練習模式面板在手機上會蓋住 ☰，所以面板右上角放「回大廳」（2026-12-01 使用者回報手機進練習模式出不去）；電腦版右上角本來就按得到，不顯示 */
 body.touch-ui .vb-tut-menu .vb-tut-exit { display: block; position: absolute; top: 18px; right: 24px; min-height: 44px; margin: 0; padding: 8px 18px; font-size: 15px; }
 body.touch-ui .vb-tut-progress { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 24px); padding: 4px 10px; }
@@ -1014,7 +1014,7 @@ body.touch-ui .vb-tut-panel button { padding: 3px 8px; font-size: 11px; }
 body.touch-ui .vb-tut-progress { padding: 3px 9px; gap: 6px; font-size: 11px; }
 body.touch-ui .vb-tut-progress i { width: 10px; height: 10px; border-width: 1.5px; }
 body.touch-ui .vb-tut-menu, body.touch-ui .vb-settings { zoom: .8; }
-body.touch-ui .toast { font-size: 11px; padding: 5px 10px; max-width: min(60%, 360px); }
+body.touch-ui .toast { font-size: 13px; padding: 6px 14px; max-width: min(60%, 360px); }
 body.touch-ui .sta { width: min(200px, 34vw); height: 16px; }
 body.touch-ui .sta b { font-size: 12px; }
 body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom: max(40px, env(safe-area-inset-bottom, 0px)); }
@@ -1125,7 +1125,7 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   }
   body.touch-ui .room-size { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
   body.touch-ui .room-size input { grid-column: 1 / -1; width: 100%; }
-  body.touch-ui .toast { max-width: min(52vw, 340px); font-size: 11px; }
+  body.touch-ui .toast { max-width: min(52vw, 340px); font-size: 13px; }
 
   body.touch-ui .joy {
     --joy-d: clamp(84px, 22vh, 106px); left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
@@ -21158,7 +21158,7 @@ function hlButton(show) {
   if (!HL.mine.length) return;
   if (!HL.btn) {
     HL.btn = document.createElement('div'); HL.btn.style.cssText = 'position:fixed;right:18px;bottom:96px;z-index:60;display:flex;gap:6px';
-    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:4px;border:2px solid #101723;background:#FFB81C;color:#101723;font:900 16px Noto Sans TC,sans-serif;box-shadow:0 0 0 2px #FFF4DF,4px 4px 0 2px rgba(16,23,35,.55);cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:4px;border:2px solid #101723;background:#0B1B3A;color:#FFF4DF;cursor:pointer">✕</button>';
+    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="height:44px;padding:0 20px;border:0;border-radius:0;clip-path:var(--po-cut);background:var(--u-sun);color:var(--u-ink);font:900 18px Noto Sans TC,sans-serif;cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(12,20,42,.9);color:var(--u-cream);font-size:16px;cursor:pointer">✕</button>';
     HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlPickOpen(); });
     document.body.appendChild(HL.btn);
   }
@@ -21169,7 +21169,7 @@ function hlButton(show) {
 function hlPanelBtn(box, panel) {
   if (!box || !panel || !HL.mine.length || box.querySelector('[data-hldl]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.dataset.hldl = '1';
-  b.style.cssText = 'background:#FFB81C;color:#101723;border:2px solid #101723;font-weight:900;margin-right:auto';
+  b.style.cssText = 'background:var(--u-sun);color:var(--u-ink);border:0;border-radius:0;clip-path:var(--po-cut);font-weight:900;margin-right:auto';
   b.textContent = `我的得分精華（${HL.mine.length} 球）`;
   b.addEventListener('click', () => { if (hlPickOpen(() => { panel.hidden = false; })) panel.hidden = true; });
   box.prepend(b);
@@ -21651,24 +21651,27 @@ function hlBusy() { if (RP.on || (VM.on && VM.phase !== 'over')) { toast('比賽
 function hlPickCss() {
   if (document.getElementById('hlp-css')) return;
   const st = document.createElement('style'); st.id = 'hlp-css';
-  st.textContent = `#hl-pick{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(8,12,22,.45);font-family:inherit}
+  st.textContent = `#hl-pick{position:fixed;inset:0;z-index:80;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(6,12,26,.28);font-family:inherit}
 #hl-pick[hidden]{display:none}
-.hlp-box{width:min(620px,100%);max-height:min(640px,100%);display:flex;flex-direction:column;box-sizing:border-box;padding:0 18px 14px;border-top:5px solid #F2B705;border-radius:4px;background:rgba(14,22,38,.94);color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.4)}
-.hlp-head{display:flex;align-items:center;gap:12px;padding:12px 0 10px}.hlp-head h3{margin:0;flex:1;font-size:22px;font-weight:900;letter-spacing:.04em}
-.hlp-box button{min-height:0;border:0;border-radius:4px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}
-.hlp-head button{padding:7px 14px;font-size:14px;background:rgba(255,255,255,.14);color:#DDE3EC}
-.hlp-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border-top:1px solid rgba(255,255,255,.16)}
-.hlp-list h4{margin:10px 0 2px;font-size:12px;font-weight:700;color:#C8D0DC}
-.hlp-row{display:flex;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.1);cursor:pointer}
-.hlp-row:hover{background:rgba(255,255,255,.05)}
-.hlp-row input{flex:none;width:20px;height:20px;margin:0;accent-color:#F2B705;cursor:pointer}
-.hlp-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:900}
-.hlp-row span{flex:none;font-size:14px;color:#C8D0DC;font-variant-numeric:tabular-nums}
-.hlp-row span.sc{min-width:52px;text-align:right;font:400 17px/1 Anton,sans-serif;color:#fff}
-.hlp-row button{flex:none;padding:7px 20px;font-size:14px;background:#1E9489;color:#FFF4DF}
-.hlp-foot{display:flex;justify-content:flex-end;padding-top:12px}
-.hlp-foot button{padding:10px 24px;font-size:16px;background:#F2B705;color:#0E1626}.hlp-foot button:disabled{background:rgba(255,255,255,.14);color:#9AA5B5;cursor:default}
-@media (max-height:480px){.hlp-head{padding:7px 0 6px}.hlp-head h3{font-size:17px}.hlp-head button{padding:5px 12px;font-size:12.5px}.hlp-row{padding:5px 4px}.hlp-row b{font-size:14.5px}.hlp-row span{font-size:12px}.hlp-row span.sc{font-size:15px}.hlp-row button{padding:6px 18px;font-size:13px}.hlp-box{padding:0 14px 8px}.hlp-foot{padding-top:7px}.hlp-foot button{padding:7px 20px;font-size:14px}}`;
+.hlp-box{position:relative;width:min(660px,calc(100% - 24px));max-height:min(640px,100%);display:flex;flex-direction:column;box-sizing:border-box;padding:0 var(--u-s4) var(--u-s3);isolation:isolate;color:var(--u-cream);animation:hlpIn var(--u-open) var(--u-ease)}
+.hlp-box::before{content:'';position:absolute;z-index:-1;inset:38px 0 0;background:rgba(12,20,42,.9);box-shadow:var(--u-sh-panel)}
+@keyframes hlpIn{from{opacity:0;transform:translateY(10px)}}
+.hlp-head{position:relative;isolation:isolate;flex:none;display:flex;align-items:center;gap:var(--u-s2);height:56px;margin:0 calc(var(--u-s4)*-1);padding:0 var(--u-s4)}.hlp-head::before{content:'';position:absolute;z-index:-1;inset:-4px -12px 0;background:var(--u-ink);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.hlp-head h3{margin:0;flex:1;min-width:0;font-size:var(--u-f6);font-weight:900;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hlp-box button{min-height:0;margin:0;border:0;border-radius:0;clip-path:var(--po-cut);background:rgba(255,244,223,.16);color:var(--u-cream);font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}.hlp-box button:hover{filter:brightness(1.12)}.hlp-box button[hidden]{display:none}
+.hlp-head button{height:38px;padding:0 18px;font-size:var(--u-f3)}
+.hlp-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:rgba(255,244,223,.35) transparent}
+.hlp-list h4{margin:var(--u-s2) 0 0;font-size:var(--u-f2);font-weight:700;color:var(--u-sub)}
+.hlp-row{display:flex;align-items:center;gap:var(--u-s3);min-height:54px;padding:0 4px;border-bottom:var(--u-line);cursor:pointer}
+.hlp-row:hover{background:rgba(255,244,223,.06)}
+.hlp-row input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--u-sun);cursor:pointer}
+.hlp-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--u-f4);font-weight:900}
+.hlp-row span{flex:none;font-size:var(--u-f2);color:var(--u-sub);font-variant-numeric:tabular-nums}
+.hlp-row span.sc{min-width:52px;text-align:right;font:400 var(--u-f4)/1 Anton,sans-serif;color:var(--u-cream)}
+.hlp-row button{flex:none;height:38px;padding:0 22px;font-size:var(--u-f3)}
+.hlp-foot{display:flex;justify-content:flex-end;padding-top:var(--u-s3)}
+.hlp-foot button{height:44px;padding:0 24px;font-size:var(--u-f4);background:var(--u-sun);color:var(--u-ink)}.hlp-foot button:disabled{background:rgba(255,244,223,.12);color:var(--u-sub);cursor:default;transform:none;filter:none}
+@media (max-height:480px){.hlp-head{height:42px}.hlp-head h3{font-size:20px}.hlp-head button{height:32px;font-size:var(--u-f2)}.hlp-row{min-height:42px}.hlp-row b{font-size:var(--u-f3)}.hlp-row span{font-size:var(--u-f1)}.hlp-row span.sc{font-size:var(--u-f3)}.hlp-row button{height:32px;font-size:var(--u-f2)}.hlp-box{padding-bottom:8px}.hlp-foot{padding-top:8px}.hlp-foot button{height:36px;font-size:var(--u-f3)}}`;
   document.head.appendChild(st);
 }
 function hlPickDraw() {
@@ -21958,10 +21961,10 @@ async function shareOpen(info) {
   const blobs = (await Promise.all(cvs.map((cv) => new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))))).filter(Boolean); if (!blobs.length) return;
   if (!SHARE.el) {
     const st = document.createElement('style'); st.textContent = `.sh-wrap{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;gap:18px;background:rgba(8,14,26,.86);padding:12px}
-.sh-wrap[hidden]{display:none}.sh-main{max-height:calc(100% - 24px);max-width:46vw;border:2px solid #FFF4DF;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
-.sh-pick{display:flex;flex-direction:column;gap:6px;max-height:calc(100% - 24px);overflow-y:auto}.sh-pick img{width:min(calc((100vh - 90px) / 5 / 1.78),84px);border:3px solid transparent;border-radius:5px;cursor:pointer;opacity:.6}.sh-pick img.on{border-color:#FFB81C;opacity:1}
-.sh-btns{display:flex;flex-direction:column;gap:10px}.sh-btns button,.sh-btns a{font:900 18px 'Noto Sans TC',sans-serif;padding:12px 22px;border:2px solid #101723;border-radius:6px;cursor:pointer;text-align:center;text-decoration:none;color:#101723;background:#FFF4DF}
-.sh-btns .go{background:#FFB81C}`;
+.sh-wrap[hidden]{display:none}.sh-main{max-height:calc(100% - 24px);max-width:46vw;box-shadow:var(--u-sh-panel)}
+.sh-pick{display:flex;flex-direction:column;gap:6px;max-height:calc(100% - 24px);overflow-y:auto}.sh-pick img{width:min(calc((100vh - 90px) / 5 / 1.78),84px);border:2px solid transparent;cursor:pointer;opacity:.6}.sh-pick img.on{border-color:var(--u-sun);opacity:1}
+.sh-btns{display:flex;flex-direction:column;gap:10px}.sh-btns button,.sh-btns a{font:900 18px 'Noto Sans TC',sans-serif;min-height:0;margin:0;padding:13px 30px;border:0;border-radius:0;clip-path:var(--po-cut);cursor:pointer;text-align:center;text-decoration:none;color:var(--u-cream);background:rgba(255,244,223,.16)}
+.sh-btns .go{background:var(--u-sun);color:var(--u-ink)}`;
     document.head.appendChild(st);
     SHARE.el = document.createElement('div'); SHARE.el.className = 'sh-wrap'; SHARE.el.innerHTML = '<div class="sh-pick"></div><img class="sh-main" alt="分享成績圖"><div class="sh-btns"><button type="button" class="go" data-sh="share">分享</button><a data-sh="dl" download="playone.jpg">下載</a><button type="button" data-sh="x">關閉</button></div>';
     document.body.appendChild(SHARE.el);
