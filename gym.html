@@ -19095,7 +19095,7 @@ function moveFxBalls(dt) {
 }
 // ---------------------------------------------------------------- 扣球再爽一點（12-14 使用者「扣球扣下去還不夠爽」→「還要更強」）
 // 查到的弱點：球砸地的震動只算離鏡頭 7 公尺內，扣過去通常落在 8 公尺外＝砸地完全沒感覺；平常扣得不錯（q 0.6～0.75）只吃到四到六成的效果
-//   ① 打到：周圍暗一瞬間、鏡頭往前一頂拉近停住再彈開、邊緣衝出放射線、球停久一點再炸出去、聲音底下多一層重擊
+//   ① 打到：周圍暗一瞬間、鏡頭往前一頂拉近停住再彈開（12-29 起只在開著擊中停頓時才有）、邊緣衝出放射線、球停久一點再炸出去、聲音底下多一層重擊
 //   ② 球飛：後面拖一團火光、沿路甩出速度線、衝破兩圈氣環 ③ 砸地：不管多遠都重重震一下、落地聲又大又沉（不要地板爆炸）
 // 全部照打得多重（S 0～1）；輕輕帶過去的球沒有。只有「特效 新」有；自己的最大，別人的只有球。只有畫面和聲音，球速、判定、連線都沒動
 const SMASH = { t: 1, k: 0, hold: 0, roll: 0, snd: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, el: null, dark: null, on: false };
@@ -19146,6 +19146,7 @@ function smashFloor(b, p) {
 function smashCam(on) {
   const M = SMASH; if (!on) { if (M.on) { M.on = false; camera.position.sub(M.p); camera.quaternion.copy(M.q); camera.fov = M.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); } return; }
   if (reduceMotion || M.t > 0.6 || !walk.on || RP.on || !M.k) return;
+  if (M.k > 0 && !HSTOP.lv) return;   /* 打到那一下的往前頂只跟「擊中停頓」一起用。12-29 使用者關掉停頓後還是說「我剛用手機玩測試的發球扣球頓一下還是有奧」：鏡頭一格往前衝 0.5 公尺又放大，再停住 0.05～0.11 秒 → 飛出去的球在畫面上先倒退、變大三成，五格後才變回原來大小，看起來就是停一下。砸地那一下（k < 0）照舊 */
   const k = Math.abs(M.k), u = Math.max(0, M.t - M.hold), e = Math.exp(-u * 10), z = e * Math.cos(u * 15) * k, tp = tpActive();
   M.on = true; M.fov = camera.fov; M.q.copy(camera.quaternion); M.p.set(0, 0, 0); if (M.k > 0) M.p.copy(M.d).multiplyScalar((tp ? 0.55 : 0.09) * e * k);
   camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z * Math.min(1, M.fov / 75); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -23131,7 +23132,7 @@ function vbWarmFx() {
     let p = null; try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); } finally { renderer.setRenderTarget(rt); }
     if (p && p.then) p.then(done, done); else done();
   } catch (e) { done(); console.warn('[預先準備]', e); }
-  vbWarmPeople();
+  vbWarmPeople(); if (typeof vbHitWarm === 'function') vbHitWarm();
   globalThis.vbPerfJob?.('準備', performance.now() - wt0);
 }
 // 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
@@ -23802,15 +23803,18 @@ const SPK_POP_CSS = `
 @keyframes spkPop{0%,72%{transform:translate(0,-50%);opacity:1}100%{transform:translate(0,-80%);opacity:0}}
 @keyframes spkSlide{0%{transform:translateX(-1.2em);opacity:0}30%{opacity:1}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.spk-pop,.spk-pop .sp-row{animation:none}}`;
+// 12-29 使用者「扣球跟發球會頓一下」：樣式放進網頁、字問畫布在哪，都會逼瀏覽器在碰球那一張當場重新排版 → 樣式先放好、第一個字先藏著做一次（11-z-hit-warm.js），畫布位置用共用的 viewBox()
+function vbPopCss() { if ($('spk-pop-css')) return; const st = document.createElement('style'); st.id = 'spk-pop-css'; st.textContent = SPK_POP_CSS; document.head.appendChild(st); }
+function vbPopWarm() { vbPopCss(); const el = document.createElement('div'); el.className = 'spk-pop'; el.style.visibility = 'hidden'; el.innerHTML = '<span class="sp-in"><span class="sp-row"><b class="sp-k">0123456789</b><small>km/h</small></span><span class="sp-row">站發</span></span>'; document.body.appendChild(el); setTimeout(() => el.remove(), 200); }
 // 跳字（扣球、舉球、接球、攔網共用）：l1 第一行、l2 第二行；kmh＝第一行裡的時速從 0 跳上去；col＝第二行顏色
 function vbPop(l1, l2, at = null, kmh = null, col = '') {
-  if (!$('spk-pop-css')) { const st = document.createElement('style'); st.id = 'spk-pop-css'; st.textContent = SPK_POP_CSS; document.head.appendChild(st); }
+  vbPopCss();
   document.querySelectorAll('.spk-pop').forEach((e) => e.remove());
   const el = document.createElement('div'); el.className = 'spk-pop';
   el.innerHTML = `<span class="sp-in"><span class="sp-row">${l1}</span>${l2 ? `<span class="sp-row"${col ? ` style="color:${col}"` : ''}>${l2}</span>` : ''}</span>`;
   let x = 0.55, y = 0.3;   // 碰球點在畫面上的位置（看不到就放右上）
   if (at && camera) { const v = lensNdc(at.clone().project(camera)); if (v.z < 1 && v.z > -1) { x = clamp((v.x + 1) / 2 + 0.03, 0.08, 0.7); y = clamp((1 - v.y) / 2, 0.14, 0.7); } }   // 字的左邊貼著球（手）旁邊
-  const cv = renderer.domElement.getBoundingClientRect(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
+  const { cv } = viewBox(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
   const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
@@ -27658,6 +27662,34 @@ function gpuLate(now) {
 function gpuMark(now) {
   if (!GPUQ.on || PHONE_VIEW && gameFast) { GPUQ.q.length = 0; return; }
   const gl = renderer.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) GPUQ.q.push({ s, t: now });
+}
+// ---------------------------------------------------------------- 第一次碰球要用的東西先跑過一遍
+// 12-29 使用者「然後我發現扣球跟發球會頓一下欸」：開打後第一次發球停 0.16～0.2 秒（電腦模擬手機、慢 4 倍），是黃字、光帶、特效、聲音、算球路的程式都第一次跑，擠在同一張畫面。
+//   vbWarmFx 做完後，在背景一小件一小件先跑（一件之間隔 60 毫秒，對打中、重播中先等著），載入畫面不等它。
+//   都在地板下 50 公尺、500 公尺外做，音量 0；不碰分數、體力、場上的球，也不送連線資料
+const HITWARM = { on: false };
+function vbHitWarm() {
+  if (HITWARM.on) return; HITWARM.on = true;
+  const at = new THREE.Vector3(500, -50, 500), v = new THREE.Vector3(14, 3, 0), m = new THREE.Object3D(), b = { m, v, rest: 0, fake: true }; m.position.copy(at);
+  let snd = 0;
+  const jobs = [
+    () => vbPopWarm(),
+    () => { const p = new THREE.Vector3(-9, 3.2, 0); for (let i = 0; i < 3; i++) { const C = vbChargeOf(0.8), J = jumpServePower({ toss: 0.8, y: 3.2, q: 0.9, C }); jumpServeVel(p, 6, 0, J, null, 0); serveVel(p, 6, 0, 13, 9.8, null, 0); vbShotVel(p, 6, 0, 22); } },
+    () => { vbTrailStart(b, 0.9, 'serve'); vbTrailStart(b, 0.9, 'spike'); },
+    () => { moveFxHit('serve', 0.95, at, v, b); moveFxHit('spike', 0.95, at, v, b); b.smash = null; },
+    () => { vbScreenFlash(0); if (MFX.on && MFX.lv === 2 && !reduceMotion) smashLines(0, false, 0); },   // 亮度 0：只是先做好那兩層
+    () => {   // 錄音還沒載好就晚點再來（最多等 20 秒）；音量 0，聽不到
+      if (!SFX.on || !SFX.ctx) return false; if (!SFX.rec) return ++snd < 40;
+      const s = SMASH.snd; SMASH.snd = 0; try { for (const k of ['serve', 'spike']) sfxPlay(SFX.ctx, k, 0.8, 0, 0); } finally { SMASH.snd = s; } return false;
+    },
+  ];
+  const next = () => {
+    if (!jobs.length) return;
+    if (!walk.on || RP.on || (VM.on && VM.phase === 'rally')) { setTimeout(next, 300); return; }
+    let again = false; try { again = jobs[0]() === true; } catch (e) { console.warn('[預先準備] 第一次碰球', e); }
+    if (!again) jobs.shift(); setTimeout(next, again ? 500 : 60);
+  };
+  setTimeout(next, 60);
 }
 // ---- 扣球空中瞄準圈（12-19 玩家匿名建議「攻擊是要瞄準球還是瞄準地板？都是靠感覺在抓球」→ 使用者選「空中瞄準圈」）
 //   扣球落點本來就是瞄地板：左右＝面向（準星）方向，遠近＝碰球那一刻低頭多少（vbHitAttack：平視網後 6.6 m、往下看約 35 度＝網後 2 m）。
@@ -33416,7 +33448,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
   // 12-29 使用者「該階段可能會要按的動作按鈕再放大一點」：對方打過來＝接、輪到我舉＝舉、舉給我＝扣、對面要扣而我在網前＝攔。最多一顆，拿不準就不放大
   //   只在原地變大（按得到的範圍一起變大），位置、功能不變；放大多少先看離旁邊的鍵和螢幕邊多遠，不會疊到；手指按著任何一顆鍵時都不變
-  const GROW = { max: 1.25, rest: 0.92, gap: 5 }; let gCur = '', gNew = '', gT = 0, gId = null, gW = 0, gAt = 0;
+  const GROW = { max: 1.25, rest: 0.92, gap: 5 }; let gCur = '', gNew = '', gT = 0, gId = null, gW = 0, gAt = 0, gQ = null;
   function setToMe() {   // 這一球舉給我：離攻擊點 6 公尺內，沒有別的隊友更近（剛舉球的人不算）
     const S = VB.setSpot, ct = vbCourt(), me = vmMe(); if (!S || !ct || performance.now() > S.until || S.b.mine || S.b.lk !== 'set' || !balls.includes(S.b) || toLocalOf(ct.c, S.x, S.z)[0] * ct.lx <= 0) return false;
     const d = Math.hypot(S.x - walk.x, S.z - walk.z), by = (vmTouchNow() || {}).last; if (d > 6) return false;
@@ -33436,9 +33468,15 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (TOUCH.press == null && gNew !== gCur && now - gT > 100) gCur = gNew; return gCur;
   }
   function growStep(k, id) {
-    if (TOUCH.press != null) return; const off = document.body.classList.contains('tb-edit') || document.body.classList.contains('one-key'), W = innerWidth * 1e4 + innerHeight, now = performance.now(); id = off ? 'off' : id + document.body.className; if (id === gId && gW === W && !(gAt && now > gAt)) return;
+    if (TOUCH.press != null) return; const off = document.body.classList.contains('tb-edit') || document.body.classList.contains('one-key'), W = HOST_BOX.w * 1e4 + HOST_BOX.h /* 問 innerWidth 也會逼它重排 */, now = performance.now(); id = off ? 'off' : id + document.body.className; if (id === gId && gW === W && !(gAt && now > gAt)) return;
+    gAt = id === gId && gW === W ? 0 : now + 300; gId = id; gW = W;   // 發球那顆大鍵縮回來時旁邊的還在動：0.3 秒後再量一次
+    if (!gQ) setTimeout(growSet, 0); gQ = { k, off };
+  }
+  // 12-29 使用者「扣球跟發球會頓一下」：碰球那一刻剛好換階段，馬上量每顆鍵會逼瀏覽器當場重新排版 → 等這張畫面排好、畫完再量（晚一張開始變大，看不出來）
+  function growSet() {
+    const { k, off } = gQ; gQ = null; if (TOUCH.press != null) { gId = null; return; }   // 剛好按下去：放開後再量
     const L = Object.values(btn).filter((b) => !b.hidden && b.offsetWidth), me = off ? null : btn[k], C = (b) => { const q = b.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2, r: b.offsetWidth / 2 * (+b.style.getPropertyValue('--k') || 1) }; };
-    gAt = id === gId && gW === W ? 0 : now + 300; gId = id; gW = W; let g = 1;   // 發球那顆大鍵縮回來時旁邊的還在動：0.3 秒後再量一次
+    let g = 1;
     if (me && L.includes(me)) { const m = C(me); g = Math.min(GROW.max, (Math.min(m.x, innerWidth - m.x, m.y, innerHeight - m.y) - 3) / m.r); for (const b of L) if (b !== me && !b.classList.contains('tgone')) { const o = C(b); g = Math.min(g, (Math.hypot(o.x - m.x, o.y - m.y) - o.r * (b.classList.contains('tdim') ? 0.82 : GROW.rest) - GROW.gap) / m.r); } g = Math.max(1, g); }
     for (const b of Object.values(btn)) { const v = g > 1 ? (b === me ? g.toFixed(3) : String(GROW.rest)) : ''; if (b.style.getPropertyValue('--g') !== v) v ? b.style.setProperty('--g', v) : b.style.removeProperty('--g'); }
   }

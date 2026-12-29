@@ -505,7 +505,7 @@ function vbWarmFx() {
     let p = null; try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); } finally { renderer.setRenderTarget(rt); }
     if (p && p.then) p.then(done, done); else done();
   } catch (e) { done(); console.warn('[預先準備]', e); }
-  vbWarmPeople();
+  vbWarmPeople(); if (typeof vbHitWarm === 'function') vbHitWarm();
   globalThis.vbPerfJob?.('準備', performance.now() - wt0);
 }
 // 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
@@ -1176,15 +1176,18 @@ const SPK_POP_CSS = `
 @keyframes spkPop{0%,72%{transform:translate(0,-50%);opacity:1}100%{transform:translate(0,-80%);opacity:0}}
 @keyframes spkSlide{0%{transform:translateX(-1.2em);opacity:0}30%{opacity:1}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.spk-pop,.spk-pop .sp-row{animation:none}}`;
+// 12-29 使用者「扣球跟發球會頓一下」：樣式放進網頁、字問畫布在哪，都會逼瀏覽器在碰球那一張當場重新排版 → 樣式先放好、第一個字先藏著做一次（11-z-hit-warm.js），畫布位置用共用的 viewBox()
+function vbPopCss() { if ($('spk-pop-css')) return; const st = document.createElement('style'); st.id = 'spk-pop-css'; st.textContent = SPK_POP_CSS; document.head.appendChild(st); }
+function vbPopWarm() { vbPopCss(); const el = document.createElement('div'); el.className = 'spk-pop'; el.style.visibility = 'hidden'; el.innerHTML = '<span class="sp-in"><span class="sp-row"><b class="sp-k">0123456789</b><small>km/h</small></span><span class="sp-row">站發</span></span>'; document.body.appendChild(el); setTimeout(() => el.remove(), 200); }
 // 跳字（扣球、舉球、接球、攔網共用）：l1 第一行、l2 第二行；kmh＝第一行裡的時速從 0 跳上去；col＝第二行顏色
 function vbPop(l1, l2, at = null, kmh = null, col = '') {
-  if (!$('spk-pop-css')) { const st = document.createElement('style'); st.id = 'spk-pop-css'; st.textContent = SPK_POP_CSS; document.head.appendChild(st); }
+  vbPopCss();
   document.querySelectorAll('.spk-pop').forEach((e) => e.remove());
   const el = document.createElement('div'); el.className = 'spk-pop';
   el.innerHTML = `<span class="sp-in"><span class="sp-row">${l1}</span>${l2 ? `<span class="sp-row"${col ? ` style="color:${col}"` : ''}>${l2}</span>` : ''}</span>`;
   let x = 0.55, y = 0.3;   // 碰球點在畫面上的位置（看不到就放右上）
   if (at && camera) { const v = lensNdc(at.clone().project(camera)); if (v.z < 1 && v.z > -1) { x = clamp((v.x + 1) / 2 + 0.03, 0.08, 0.7); y = clamp((1 - v.y) / 2, 0.14, 0.7); } }   // 字的左邊貼著球（手）旁邊
-  const cv = renderer.domElement.getBoundingClientRect(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
+  const { cv } = viewBox(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
   const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
