@@ -41,7 +41,7 @@ const root = process.env.TREE || path.resolve(__dirname, '..'), D = path.join(ro
     return R;
   }
   for (const n of [2, 4]) {
-    const S = {}; for (const mode of ['go', 'stop', 'net', 'late']) { S[mode] = { all: 0, ai: 0 }; for (let i = 0; i < (mode === 'late' && n === 2 ? 20 : n === 2 ? 6 : 5); i++) { const r = play(n, 311 + i * 7919, i % n, mode); S[mode].all += r.all; S[mode].ai += r.ai; } }
+    const S = {}; for (const mode of ['go', 'stop', 'net', 'late']) { S[mode] = { all: 0, ai: 0 }; for (let i = 0; i < (mode === 'late' ? (n === 2 ? 20 : 40) /* 5 場只有 20 幾球，碰巧就會不過；60 場量：改前 43%、改後 16% */ : n === 2 ? 6 : 5); i++) { const r = play(n, 311 + i * 7919, i % n, mode); S[mode].all += r.all; S[mode].ai += r.ai; } }
     const f = (m) => `${S[m].ai}/${S[m].all}`, q = (m) => S[m].ai / S[m].all; console.log(`${n} 對 ${n}：真人跑去接，電腦接走 ${f('go')}；真人跑一下停住，電腦補 ${f('stop')}；真人跑去網前，電腦接 ${f('net')}；他慢半拍、電腦先衝到球旁邊 ${f('late')}`);
     if (process.env.SHOW) continue; assert(S.go.all >= 12 && S.stop.all >= 10 && S.net.all >= 40, '球太少');
     assert(q('go') <= 0.1, `${n} 對 ${n}：真人跑去接，電腦還是搶 ${f('go')}`); assert(q('stop') >= (n === 2 ? 0.8 : 0.6), `${n} 對 ${n}：真人停下來，電腦沒補 ${f('stop')}`); assert(q('net') >= 0.6, `${n} 對 ${n}：真人跑去網前，電腦讓開不接 ${f('net')}`);

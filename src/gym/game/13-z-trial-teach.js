@@ -91,10 +91,10 @@ function teachTick(dt) {
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
 }
-// 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候舉球按一下就好，放手以後才是真的操作（11-y-z-set-hold.js：按多久選哪種球、往哪滑就舉到哪）
+// 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候只教點一下、按久一點；往哪滑放手以後才講（11-y-z-set-hold.js）。12-29 按跳過的人、「打一球」的人也看得到
 //   → 放手後前三次隊友傳給你舉時，看隊友在哪一邊講怎麼舉；球舉出去就收
 function teachSet() {
-  const T = TEACH, tc = VM.touch, mine = T.learned && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof pfCam === 'function' && pfCam();
+  const T = TEACH, tc = VM.touch, mine = (T.learned || T.skip) && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof setHoldUse === 'function' && setHoldUse('set', false);
   if (!mine) { if (T.setOn) { T.setOn = false; if (T.prompt === 'setL' || T.prompt === 'setR') { T.endAt = 0; teachUi(''); } } return; }
   if (T.setOn || (T.setN || 0) >= 3) return;
   const a = vmPos(tc.last), me = vmPos(vmMe()); if (!a || !me) return;

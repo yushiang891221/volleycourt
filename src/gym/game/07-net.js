@@ -2205,19 +2205,20 @@ function emoMenuFill() {
   const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
   Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, no: null, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
   m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'), c = document.createElement('span'), t = document.createElement('b'), w = wheelInfo(k); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.setAttribute('aria-label', w.name);
-    c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); b.append(c); menu.append(b); });
+    c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); c.insertAdjacentHTML('beforeend', EMO_LOCK); b.append(c); menu.append(b); });
   menu.dataset.empty = [0, 1, 2, 3].filter((i) => !m.w[i]).join(' '); menu.dataset.pages = m.pages;
   if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = `${m.page + 1}/2`; b.setAttribute('aria-label', '換頁'); b.innerHTML = EMO_MOUSE + `<span>${m.page + 1}/2</span>`; menu.append(b); }
   emoMenuOff(); emoMenuDraw();
 }
 // 滾輪圖示（中間換頁提示）；噴漆縮圖畫一次就留著
 const EMO_MOUSE = '<svg viewBox="0 0 24 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5 12 2l4 3.5"/><rect x="5" y="9" width="14" height="22" rx="7"/><path d="M12 14v5" stroke-width="3"/><path d="M8 34.5 12 38l4-3.5"/></svg>';
+const EMO_LOCK = `<i class="lk">${uiIcon('lock')}</i>`;   // 不能用的那格才看得到
 const emoPics = new Map();
 function emoSprayPic(id) { let c = emoPics.get(id); if (!c) emoPics.set(id, c = drawSpray(id, 160)); return c; }
-function emoMenuOff() {   /* 球拋出去後不能用的那幾格變暗；全部不能用就整圈變灰 */
+function emoMenuOff() {   /* 球拋出去後不能用的那幾格變淡、加鎖 */
   const m = EMO.menu; if (!m) return; const el = $('emo-menu'), no = m.w.map((k) => !!k && emoKeyBlocked(vmMe(), k)), key = no.map(Number).join('');
   el.classList.toggle('off', no.some(Boolean) && m.w.every((k, i) => !k || no[i])); if (m.no === key) return; m.no = key;
-  el.dataset.no = no.map((x, i) => (x ? i : '')).filter((x) => x !== '').join(' '); for (const x of el.querySelectorAll('[data-emo], [data-n]')) x.classList.toggle('no', no[x.dataset.slot ?? x.dataset.n]);
+  el.dataset.lock = no.map((x, i) => (x ? i : '')).filter((x) => x !== '').join(' '); for (const x of el.querySelectorAll('[data-emo], [data-n]')) x.classList.toggle('no', no[x.dataset.slot ?? x.dataset.n]);
 }
 function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
 function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const src = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-volley-control.js'), 'utf8');
 const fn = (name) => { const i = src.indexOf('function ' + name + '('); assert(i >= 0, name); const lines = src.slice(i).split('\n'); for (let n = 1; n < lines.length; n++) { const body = lines.slice(0, n).join('\n'); try { new vm.Script(body); return body; } catch {} } throw name; };
 const line = (s) => { const i = src.indexOf(s); assert(i >= 0, s); return src.slice(i, src.indexOf('\n', i)); };
-const code = [line('const RCV_RUN'), line('const SET_RUN_M'), line('const DRILL_FEED'), ...['vbPredict', 'vbManualSetOn', 'vbManualSetHand', 'vbSetFeed', 'vbCoachPass', 'vbManualSetLanding', 'vbSetRun', 'vbManualSetMove', 'vbCamAssist'].map(fn)].join('\n');
+const code = [line('const RCV_RUN'), line('const SET_RUN_M'), line('const DRILL_FEED'), ...['vbPredict', 'vbManualSetOn', 'vbManualSetHand', 'vbSetFeed', 'vbCoachPass', 'vbManualSetLanding', 'vbSetRun', 'vbManualSetMove', 'vmMySet', 'vbCamAssist'].map(fn)].join('\n');
 const V = (x, y, z) => ({ x, y, z, lengthSq() { return this.x ** 2 + this.y ** 2 + this.z ** 2; } });
 
 // 一球飛完，回傳人被帶走幾公尺、鏡頭轉幾度（球照遊戲用 0.7 倍速）
@@ -13,7 +13,7 @@ function fly({ coach, from = [6, 1.9, 0], to = [1, 2.1, -2.3], sec = 1.5, lk = '
   const c = { Math, VB: { ts: 0.7, assist: true, dt: 1 / 60, setSpot: null, target: null }, VM: match ? { on: true, phase: 'rally', ball: b } : { on: false }, LOBBY_MODE: false, window: {}, performance: { now: () => c.t * 1000 + 1000 }, t: 0,
     walk: { on: true, x: me[0], z: me[1], yaw: Math.PI / 2, pitch: 0, setAim: held ? {} : null }, camera: { position: { y: 1.62 } }, balls: [b], PHONE_VIEW: phone, SETM: {}, skill: {}, VBSettings: { values: { cameraAssist: true } },
     vbCourt: () => ({ c: {}, lx: c.walk.x, lz: c.walk.z }), toLocalOf: (_, x, z) => [x, z], vbTruePos: (q) => q.p, vbFwd: () => [-Math.sin(c.walk.yaw), -Math.cos(c.walk.yaw)], vbSetPhone: () => phone, vbFramePitch: () => 0,
-    roomSpectator: () => false, vmMe: () => 1, vmSecond: () => !!match, vbIsSetter: () => match === 'setter', THREE: { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } } } };
+    roomSpectator: () => false, vmMe: () => 1, vmTeamOf: () => 0, vmSecond: () => !!match, vbIsSetter: () => match === 'setter', THREE: { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } } } };
   c.TUT_COACH = coach ? { id: 'drill', index: 0, drill: null, ...coach, ball: own ? b : null } : { id: null, drill: null, ball: null };
   vm.createContext(c); vm.runInContext(code, c);
   let go = 0, turn = 0; const dt = 1 / 60;

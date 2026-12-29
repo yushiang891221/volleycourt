@@ -2,6 +2,7 @@
 ROOM_UI = createRoomFlowUI({getRoom:()=>ROOM,me:vmMe,name:id=>id===vmMe()?(NET.name || VBSettings.values.nickname || '你'):NET.peers.get(id)?.n || '球友',release:()=>{unlockMouse();walk.keys.clear();},ready:roomReady,start:roomStart});
 if (new URLSearchParams(location.search).has('practice') && !VS_AI) {
   ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,mainCourt:roomMainCourt,sideOf:roomSideOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
+  TUT_COACH.pv ||= { third: () => pfPracT() && pfThird(), noArrow: () => false, end() {} };   // 電腦：練習也先給第三人稱（12-29）→ 餵球的人站旁邊；手機的在 17-touch.js 換掉
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
   tutorialScript.onload = () => {

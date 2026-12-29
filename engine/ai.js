@@ -213,12 +213,12 @@ export function createAi(G) {
     const q = G.vmPos(duty), dh = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99, lost = dh - 1.0 > 4.8 * p.t + 0.2;   // 真人用衝的也到不了
     if (best.e > p.t + 0.35 && !lost) return P;   // 電腦也來不及：不搶
     if (!vmHumCould(duty, B, P) && (lost || p.t <= best.e + 0.25)) { S[team] = { key, hum: duty, to: best.id }; give(best.id); }
-    else S[team] = { key, wait: best.id, p };   // 真人還沒動：最近的電腦先靠過來等（HUM_HIS.stop 外）
+    else S[team] = { key, wait: best.id, p, r: P.stage ? 1.8 : HUM_HIS.stop };   // 真人還沒動：最近的電腦先靠過來等（HUM_HIS.stop 外）
     return P;
   };
   const vmWaitSpot = function (a) {
     const w = G.VM._hb && G.VM._hb[a.team]; if (!w || w.wait !== a.id) return null;
-    const dx = a.x - w.p.x, dz = a.z - w.p.z, d = Math.hypot(dx, dz); return d <= HUM_HIS.stop ? { x: a.x, z: a.z } : { x: w.p.x + dx / d * HUM_HIS.stop, z: w.p.z + dz / d * HUM_HIS.stop };
+    const dx = a.x - w.p.x, dz = a.z - w.p.z, d = Math.hypot(dx, dz); return d <= w.r ? { x: a.x, z: a.z } : { x: w.p.x + dx / d * w.r, z: w.p.z + dz / d * w.r };   /* 只有接對面來的球等在 2 m；舉球、扣球照舊 1.8（12-29：也改成 2 時，4 對 4 真人沒去打、電腦補第三下常打壞：每 100 分從 31 分變 42 分） */
   };
   const vmBrake = function (a) {   // 不要撞上真人隊友：越靠近，往他那邊衝的速度越小（1.3 m 外不管），左右照跑
     for (const id of G.VM.team[a.team]) { if (G.VM.ai.has(id)) continue; const q = G.vmPos(id); if (!q) continue;

@@ -62,10 +62,13 @@
       atk:{0:'先看球上去|停住再動',1:'這次不停|看提示做',2:'自己來|3 顆中 2 顆',3:'空中按右鍵|吊球'},
       serve:{0:'滾輪＝遠近|落點圈移進藍圈',1:'點一下左鍵原地拋|發亮再按左鍵',2:'按住過一半＝高拋|起跳空中打',3:'按住不到一半＝矮拋|起跳空中打'},
       block:{0:'對面要扣了|你去攔',1:'這次不停|看提示做'}})[section?.id]?.[step];
-    // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：手機新版按「舉」一律先面向 4 號位 → 4 直接舉、3 往右拖一點、2 用背舉（實測 2 號位用拖的來不及，背舉 4 球都到）；舊版、電腦照舊
+    // 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：舉球課改教比賽那一套（11-y-z-set-hold.js）：點一下快攻 → 按久平快、高球 → 往哪滑就往哪去（往右＝背舉）。電腦、舊版照舊教 4、3、2 號位
     const neu=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.set4?.();
-    const SET4=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'];
-    const cueOf=()=>{ if(neu())return ['set',SET4[step]]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+    const routesN=[[[2,'wheelQuick','快攻']],[[1,'flat','平快'],[1,'high','高球']],[[1,'high','4 號位'],[3,'high','2 號位（背舉）']]];
+    const SET4=[['點一下「舉球」|低又快的快攻'],['按久一點再放|快又平的球','按到寫「高球」再放|又高又慢'],['按住「舉球」往左滑|球往左邊去','按住「舉球」往右滑|背舉到右邊']];
+    const set4=()=>{const a=SET4[step];return a[Math.min(a.length-1,reps)];};
+    const did=d=>step===0?!!d.qw:step===1?(reps?d.k===3:d.k>=2):d.dir===(reps?'R':'L');
+    const cueOf=()=>{ if(neu())return ['set',set4()]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
       return section?.id==='set'&&!!routes[step]?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){
@@ -75,8 +78,8 @@
       cue.innerHTML='<b>'+escape(text).split('|').join('<br>')+'</b>';
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
-    const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
-    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) || section?.id==='atk' && step===2 || section?.id==='block' && step===1 ? 2 : 1;   /* 12-27 助跑扣球最後一步：3 顆中 2 顆 */
+    const route=()=>{const r=(neu()?routesN:routes)[step];return r?.[Math.min(r.length-1,reps)];};
+    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? (neu()?routesN:routes)[step].length : section?.id==='recv' && [1,2].includes(step) || section?.id==='atk' && step===2 || section?.id==='block' && step===1 ? 2 : 1;   /* 12-27 助跑扣球最後一步：3 顆中 2 顆 */
     // 12-19 使用者「專項練習改成挑戰模式」：四種一分鐘挑戰＋排行榜（代號 defense 沿用，送伺服器時叫 recv）
     const drills = { atk: '攻擊', block: '攔網', set: '舉球', defense: '接球' };
     const CHG = { atk: ['atk', '扣倒寶特瓶', '支'], block: ['block', 'Monster Block', '顆'], set: ['set', '舉進籃框', '顆'], defense: ['recv', '接起來', '顆'] };
@@ -205,7 +208,7 @@
         block: { 0: '球會停三次：搖桿走到黃圈、他跳了按「攔」、右半邊往球拖。', 1: '不停了，看提示：走到黃圈、他一跳就按「攔」、右半邊往球拖。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step<3) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
-      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()?T(SET4[step]).replace('|',' '):T(routeHow()));
+      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()?T(set4()).replace('|',' '):T(routeHow()));
       if (touch() && touchTexts[section.id]?.[step]) return T(touchTexts[section.id][step]) + (goal && ' ' + T(goal.trim()));
       return T(texts[section.id]?.[step] || '') + (goal && ' ' + T(goal.trim()));
     }
@@ -263,7 +266,7 @@
         }
         paint('setup', '<div class="pt-chmain">' + back('open', '練習模式') + ptHead('CHALLENGE', '挑戰模式', '<span class="pt-min">60<small>秒</small></span>')
           + '<div class="pt-drills">' + Object.entries(drills).map(([id, label]) => { const b = best(id); return `<button type="button" class="pt-drill" data-drill="${id}" aria-pressed="${id === drill}" style="${pic(DPIC[id])}"><span class="pt-pic"></span>${b.all ? `<em class="pt-best">${b.all}</em>` : ''}<b>${label}<small>${CHG[id][1]}</small></b></button>`; }).join('') + '</div>'
-          + `<p class="pt-hint">${drillHints[drill]}</p>`
+          + `<p class="pt-hint">${drill==='set'&&touch()&&coach.pv?.set4?.()?'按住「舉球」往籃框滑，寫「高球」再放。':drillHints[drill]}</p>`
           + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">開始挑戰</button></div></div>'
           + boardHtml(drill));
         return;
@@ -344,6 +347,7 @@
     function missHint() {   // 每段自己的失敗提示（按鍵照玩家設定）
       const id = section?.id;
       if (id === 'recv') return step === 3 ? touch() ? '球快掉到地上時才按「撲」，太早撲會撲空。' : `球快掉到地上時才按住 ${key('shift')} 再按 ${key('v')} 撲過去，太早撲會撲空。` : (touch() && step >= 1 ? '按住接球會自己跑過去，跑到了等球亮起來再放開。' : '等球靠近身體、亮起來再按，先看落點站好。');   // 12-22 接球輔助（比賽核心 95913dd：按住接球才自動跑，12-24 起手機一律開、固定 5 公尺；12-22 電腦版拿掉輔助，只手機提示）
+      if (id === 'set' && neu()) return '放開以後不用再按，球到手上會自己舉出去。';
       if (id === 'set') return '照「'+(route()?.[2]||'')+'」的方向看過去，力道條到亮色區塊、球到手上時放開 '+key('sf')+'／'+key('oh')+'。';
       if (id === 'atk') return '等球掉到頭頂前上方再起跳，起跳後再按左鍵。';
       if (id === 'block') return `他一跳就按 ${key('b')}，手往球移。`;
@@ -386,10 +390,11 @@
         else if (name === 'recv' && (step === 2 && data.crouch || step === 3 && dived && data.dive)) succeed();
       }
       if (section.id === 'set' && name === 'set') {
-        const wanted=route();
+        const wanted=route(),mine=neu()?coach.pv.setDid?.():null;
         // 2026-12-02 使用者：中間快攻舉進去了沒算——快攻只看號位（2 號、不是 3 號位高球），球種代號不一定是 wheelQuick
         const hit=w=>w && data.n===w[0];   /* 12-16 只剩前排三個號位：舉到那個號位就算（高球、平球、快攻都算） */   /* 12-09 使用者：舉進圈了但抬頭角度不同（平／高）就不算 → 電腦也只看號位 */
-        if(hit(wanted))succeed();
+        if(mine?did(mine):hit(wanted))succeed();
+        else if(mine){ hint=set4().replace('|','　'); const [ic,t]=cueOf(); showCue(t,ic); }
         else { hint='這顆要舉到「'+(wanted?.[2]||'')+'」，請照提示再試一次。'; if(neu()){ const [ic,t]=cueOf(); showCue(t,ic); } }   /* 手機看不到這行字：舉錯地方就把大字再秀一次 */
       }
       if (section.id === 'atk') {

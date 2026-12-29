@@ -1240,6 +1240,7 @@ const TUT_COACH = {
     const d = this.drill, p = ball.m.position; if (!(ball.floorHit || ball.rest > 0.3 || ball.v.y < 0 && p.y < 2.9)) return;
     const [x, z] = toLocalOf(this.court, p.x, p.z); let best = 2;
     for (const [n, v, name] of this.FSET_AT) { const s = vbSpot({ lx: this.sg }, n, x, z, v), r = Math.hypot(s.lx - x, s.lz - z); if (r < best) { best = r; d.note = '舉到 ' + name; } }
+    if (this.pv?.setDid?.()?.qw) d.note = '快攻';   // 手機點一下＝快攻，不看號位
     d.up = false; this.drillFinish(now, true);
   },
   drillSet(ball, from, now) {   // 舉球員把球從 from 舉到選好的攻擊點

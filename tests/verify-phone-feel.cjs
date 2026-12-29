@@ -13,7 +13,6 @@ let n = 0; let t0 = Date.now(); const pass = (m) => { n++; console.log('PASS ' +
 const HOOKS = [
   ['11-volley-control.js', ' && !pfOther(s); }', '; }'],   // 12-28 6 對 6 黃圈只給要打的人：別的隊友站得近就不是給我（vbForMe）
   ['13-z-spike-teach.js', `${GUARD} ? PF.yaw : walk.yaw; return ((`, 'walk.yaw; return (('],   // 12-27 助跑扣球教學：停住時「往前推」照畫面的方向算（跟 05-walk.js 一樣）
-  ['13-z-trial-teach.js', ` && ${GUARD};\n  if (!mine)`, ';\n  if (!mine)'],   // 12-27 體驗場放手後教怎麼舉：只有新版第三人稱按「舉」才先面向 4 號位
   ['15-boot.js', `py: ${GUARD} ? PF.yaw : walk.yaw`, 'py: walk.yaw'],
   ['13-z-set-teach.js', `${GUARD} ? PF.yaw : walk.yaw, dx = at[0]`, 'walk.yaw, dx = at[0]'],   // 12-28 舉球教學：跑向黃圈的方向照畫面算
   ['11-volley-control.js', ` || !(${GUARD})) { o.b4 = null;`, ') { o.b4 = null;'],   // 12-28 自動跑過去的路上，4 號位的方向跟著人更新：只有新版第三人稱
@@ -44,6 +43,7 @@ const HOOKS = [
   ['07-z-bonk.js', `  if (${GUARD}) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */\n`, ''],
   ['07-z-spray.js', `${GUARD} ? pfDir(PF_C.spray) : camera`, 'camera'], ['07-z-fun-items3.js', `${GUARD} ? pfDir(0) : camera`, 'camera'],
   ['11-volley-control.js', " || (typeof pfPracT === 'function' && pfPracT())", ''],
+  ['14-loop.js', "  TUT_COACH.pv ||= { third: () => pfPracT() && pfThird(), noArrow: () => false, end() {} };   // 電腦：練習也先給第三人稱（12-29）→ 餵球的人站旁邊；手機的在 17-touch.js 換掉\n", ''],
   ['11-volley-control.js', ` if (vbSetPhone() && !manual.hold && !a.back && manual.seconds < 0.22 && ${GUARD}) manual.tap = true;`, ''],   // 12-27 點一下「舉」＝給跳快攻的中間手
   ['11-volley-control.js', `  if (!back && kind !== 'recv' && ${GUARD}) { const s = vbManualSetSpots(false).find((k) => k.name === '4 號位'), y = s && Math.hypot(s.x - p.x, s.z - p.z) >= 0.5 ? Math.atan2(-(s.x - p.x), -(s.z - p.z)) - walk.yaw : null; if (y != null) return Math.atan2(Math.sin(y), Math.cos(y)); }`, ''],   // 12-27 按「舉」先面向 4 號位
   ['15-boot.js', "get PF() { return typeof PF === 'undefined' ? null : PF; }, pfCam: () => typeof pfCam === 'function' && pfCam(), ", ''],
@@ -181,7 +181,7 @@ function same(a, b, name) {
   { // 推著跑也按得到：另一根手指按著搖桿時瀏覽器不送 click（12-26 真的開比賽量到），所以手指放開就換
     const s = files['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), body = s.slice(i, s.indexOf('  // 噴漆（12-07）', i)), on = {}, T = { t: 1000 }, VS = { values: { feel: null } }, PF = {}, TC = {}, TP = { manual: null }, W = {}; let n = 0, chg = null;
     const fb = { addEventListener: (k, f) => { on[k] = f; }, getBoundingClientRect: () => ({ left: 650, right: 714, top: 8, bottom: 52 }) };
-    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_VIEW', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', 'TUT_COACH', 'TP', 'walk', 'pfPracT', 'pfCam', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t }, TC, TP, W, () => true, () => true);
+    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_VIEW', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', 'TUT_COACH', 'TP', 'walk', 'pfPracT', 'pfCam', 'setHoldDid', 'SH_ON', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t }, TC, TP, W, () => true, () => true);
     // 練習教練掛上來的三件事：走位課教完換回第三人稱（別的課、別的步驟照玩家選的）；沒按住「舉」不畫瞄準箭頭
     TP.manual = false; TC.pv.end({ id: 'recv', index: 6 }); TC.pv.end({ id: 'move', index: 5 }); assert.equal(TP.manual, false); TC.pv.end({ id: 'move', index: 6 }); assert.equal(TP.manual, null, '走位課最後按了視角：下一課換回第三人稱'); assert(TC.pv.noArrow()); W.setAim = {}; assert(!TC.pv.noArrow()); assert(TC.pv.third());
     const e = (id, x = 680, y = 30) => ({ pointerId: id, clientX: x, clientY: y, stopPropagation() {} });
@@ -207,7 +207,7 @@ function same(a, b, name) {
     E.TP.manual = false; assert.equal(E.pfLabel(), '手感 舊', '按「視角」回第一人稱：沒在用，字要是舊'); assert(!E.pfCam()); assert(E.pfShow());
     E.TP.manual = true; for (const k of ['paused']) { E.walk[k] = true; assert.equal(E.pfLabel(), '手感 新', '暫停時字不跳'); E.walk[k] = false; } E.RP.on = true; assert.equal(E.pfLabel(), '手感 新', '重播時字不跳'); E.RP.on = false;
     E.ROOM_VIEW.rule = 'first'; assert(!E.pfShow(), '房主規定第一人稱：收起來'); assert(!E.pfCam()); E.ROOM_VIEW.rule = 'third'; E.TP.manual = false; assert(E.pfShow() && E.pfCam()); E.pfTap(); assert.equal(E.PF.want, false, '規定第三人稱：照樣換新舊'); E.ROOM_VIEW.rule = 'free'; E.TP.manual = true;
-    for (const [m, f, g] of [['觀戰', (e) => { e.vmTeamOf = () => -1; }], ['不在比賽', (e) => { e.VM.on = false; }], ['大廳', (e) => { e.LOBBY_MODE = true; }], ['體驗場', (e) => { e.TRIAL = true; }], ['教學', (e) => { e.TUT_COACH.id = 'recv'; }], ['練習', (e) => { e.TUT_COACH.drill = {}; }]]) { const q = newOn().E; assert(q.pfShow() && q.pfCam()); f(q); assert(!q.pfShow() && !q.pfCam(), m + '：沒有按鈕、不能開著'); }
+    for (const [m, f, g] of [['觀戰', (e) => { e.vmTeamOf = () => -1; }], ['不在比賽', (e) => { e.VM.on = false; }], ['大廳', (e) => { e.LOBBY_MODE = true; }], ['教學', (e) => { e.TUT_COACH.id = 'recv'; }], ['練習', (e) => { e.TUT_COACH.drill = {}; }]]) { const q = newOn().E; assert(q.pfShow() && q.pfCam()); f(q); assert(!q.pfShow() && !q.pfCam(), m + '：沒有按鈕、不能開著'); }
     { const q = world(files).E; assert(!q.pfShow(), '不是測試站：沒有按鈕'); }
     pass('按鈕：第一人稱也看得到、按了換第三人稱＋新手感；字跟真的在用的一樣；規定第一人稱、觀戰、練習、大廳都收起來');
   }
@@ -274,7 +274,7 @@ function same(a, b, name) {
       return out; };
     const acts = { 跑: (E) => { E.walk.joy = { x: 0.7, y: -0.5 }; }, 接: (E, T, b) => { E.walk.recv = { hold: true, t0: T.t }; E.VB.target = { b, x: 4, z: 0, t: 1, d: 2 }; }, 攔: (E) => { E.walk.air = { block: true, y: 0, vx: 0, vz: 0, vy: 0 }; }, 等著打: (E, T, b) => { b.lk = 'set'; E.VB.setSpot = { x: 2 * Math.sign(E.walk.x), z: 1, y: 3, until: T.t + 1500, b }; }, 舉: (E) => { E.walk.setAim = { shot: false }; } };
     for (const [m, act] of Object.entries(acts)) for (const sg of [1, -1]) { const ref = go('比賽', act, sg); for (const kind of ['專項', '課', '自己練']) { const r = go(kind, act, sg); r.forEach((v, i) => v.forEach((q, j) => near(q, ref[i][j], 1e-9, `${kind}／${m}／第 ${i} 格第 ${j} 個`))); } }
-    { const { E } = mk('專項'); E.TP.manual = null; assert(E.tpActive() && E.pfCam(), '練習也先給第三人稱'); E.TUT_COACH.demoS = {}; assert(!E.tpActive(), '看示範：第一人稱'); E.TUT_COACH.demoS = null; E.TP.manual = false; assert(!E.tpActive(), '自己按「視角」換第一人稱照玩家的'); E.TP.manual = null; E.PF.on = false; assert(!E.tpActive(), '選舊手感：練習照舊第一人稱'); }
+    { const { E } = mk('專項'); E.TP.manual = null; assert(E.tpActive() && E.pfCam(), '練習也先給第三人稱'); E.TUT_COACH.demoS = {}; assert(!E.tpActive(), '看示範：第一人稱'); E.TUT_COACH.demoS = null; E.TP.manual = false; assert(!E.tpActive(), '自己按「視角」換第一人稱照玩家的'); E.TP.manual = null; E.PF.on = false; assert(E.tpActive() && !E.pfCam(), '電腦、選舊手感：練習也先給第三人稱（12-29）'); E.VBSettings.values.third = false; assert(!E.tpActive(), '設定關掉「預設第三人稱」就是第一人稱'); E.VBSettings.values.third = true; }
     { const { E } = mk('專項'); assert(E.pfCam() && E.pfShow()); E.TUT_COACH.demoS = {}; assert(!E.pfCam(), '教練示範：人站在旁邊看，照舊鏡頭'); }
     { const { E, T } = mk('自己練'); E.pfStep(1 / 60); for (let i = 0; i < 60; i++) E.pfLook(0.1); near(Math.abs(E.okAng(E.PF.off + 6)), 0, 1e-9, '自己練：可以轉一整圈'); E.pfLook(-6); const y = E.PF.yaw; assert(E.pfCam()); E.walk.x = -5; E.PF.px = -5; T.t += 16; E.pfStep(1 / 60); near(E.okAng(E.PF.yaw - y), E.okAng(E.PF.net + E.PF.off - y), 1e-9, ''); near(E.okAng(E.PF.yaw - E.PF.net - Math.PI), E.okAng(E.PF.off - Math.PI), 1e-9, ''); assert(Math.abs(E.okAng(E.PF.yaw - y)) < 1e-6, '繞到對面：畫面不轉');
       E.vbCourt = () => null; assert(!E.pfCam(), '走出球場：照舊鏡頭'); E.pfStep(1 / 60); near(E.okAng(E.walk.yaw - y), 0, 1e-6, '走出球場：看同一邊'); }

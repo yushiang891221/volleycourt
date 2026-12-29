@@ -355,38 +355,37 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 /* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機是扇形 */
 .emo-menu { --d: clamp(270px, 42vh, 460px); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); z-index: 12; }
 .ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 10px rgba(0,0,0,.3)); }
-.ew-ring .f { fill: rgba(15,23,36,.46); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; }
-.ew-ring .n { fill: none; stroke: #FFF4DF; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFF4DF; opacity: 0; }
-.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.68); }
-.emo-menu[data-pick="0"] .s0 .f, .emo-menu[data-pick="1"] .s1 .f, .emo-menu[data-pick="2"] .s2 .f, .emo-menu[data-pick="3"] .s3 .f { fill: rgba(23,179,163,.78); }
-.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #5FF0D8; stroke-width: 9; }
+.ew-ring .f { fill: rgba(255,244,223,.9); stroke: #101723; stroke-width: 2.4; } .ew-ring .a { fill: none; stroke: #101723; stroke-width: 3; }   /* 12-29 使用者「炫技表 不論能不能用全部都是黑色的」：能用＝米白、指到＝黃、不能用＝淡淡的深色加鎖 */
+.ew-ring .n { fill: none; stroke: #FFB81C; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFB81C; opacity: 0; }
+.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.3); stroke: rgba(255,244,223,.3); }
+.emo-menu[data-pick="0"]:not([data-lock~="0"]) .s0 .f, .emo-menu[data-pick="1"]:not([data-lock~="1"]) .s1 .f, .emo-menu[data-pick="2"]:not([data-lock~="2"]) .s2 .f, .emo-menu[data-pick="3"]:not([data-lock~="3"]) .s3 .f { fill: #FFB81C; }
+.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #FFF4DF; stroke-width: 9; }
 .emo-menu[data-pick="0"] .s0 :is(.n, .p), .emo-menu[data-pick="1"] .s1 :is(.n, .p), .emo-menu[data-pick="2"] .s2 :is(.n, .p), .emo-menu[data-pick="3"] .s3 :is(.n, .p) { opacity: 1; }
-.emo-menu.off .ew-ring { filter: grayscale(1); }
-/* 12-25 回合進行中不能用的那幾格變暗 */
-.emo-menu[data-no~="0"] .s0 .f, .emo-menu[data-no~="1"] .s1 .f, .emo-menu[data-no~="2"] .s2 .f, .emo-menu[data-no~="3"] .s3 .f { fill: rgba(15,23,36,.72); }
-.emo-menu:not(.off) button.no .ew-c, .emo-menu:not(.off) .fan .no { opacity: .3; filter: grayscale(1); }
+/* 12-25 回合進行中不能用的那幾格：變淡加鎖。名字不能叫 data-no，js/press.js 會把整圈壓黑 */
+.emo-menu[data-lock~="0"] .s0 .f, .emo-menu[data-lock~="1"] .s1 .f, .emo-menu[data-lock~="2"] .s2 .f, .emo-menu[data-lock~="3"] .s3 .f { fill: rgba(15,23,36,.42); stroke: rgba(255,244,223,.45); }
+.emo-menu .no :is(svg, canvas):not(.lk *) { opacity: .35; filter: grayscale(1); } .emo-menu button.no .ew-c b { color: rgba(255,244,223,.75); }
+.emo-menu .lk { display: none; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: calc(var(--d) * .17); height: calc(var(--d) * .17); align-items: center; justify-content: center; color: #FFF4DF; } .emo-menu .no .lk { display: flex; } .emo-menu .lk svg { width: 62%; height: 62%; stroke-width: 2.6; filter: drop-shadow(0 0 2px #101723) drop-shadow(0 1px 2px #101723); }
+.emo-menu .spr .lk { width: calc(var(--d) * .25); height: calc(var(--d) * .25); }
 .emo-menu button { min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; box-shadow: none; }
 .emo-menu button[data-emo] { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }   /* 整片扇形都點得到 */
 .emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }
 .emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
 .ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
-.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); }
 .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
-.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
+.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; color: #101723; }
 .emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
 .emo-menu button.emo-pg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15,23,36,.55); color: #FFF4DF; font-weight: 800; font-size: 14px; line-height: 1; }
 .emo-pg svg { width: auto; height: 52%; }
 .ew-x { position: absolute; left: 50%; top: calc(100% + 14px); transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 7px; white-space: nowrap; color: #FFF4DF; font-weight: 800; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .ew-x kbd { padding: 2px 7px; border: 2px solid rgba(255,244,223,.8); border-radius: 4px; background: rgba(15,23,36,.6); color: #FFF4DF; font: inherit; font-size: 13px; }
-.emo-menu.off .ew-c { opacity: .45; filter: grayscale(1); }
-body:not(.touch-ui) .walk-ui:has(.emo-menu[data-pages="2"]:not([hidden])) .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
-body:has(#emo-menu:not([hidden])) .label-layer, body:not(.touch-ui) .walk-ui:has(#emo-menu:not([hidden])) #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
+body:not(.touch-ui):is([data-show~="emo-2"], ._[hidden][hidden]) .walk-ui .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
+body:is([data-show~="emo-menu"], #_[hidden]) .label-layer, body:not(.touch-ui):is([data-show~="emo-menu"], #_[hidden]) .walk-ui #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
 /* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
 body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
-.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
-.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; }
-.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
-.emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
+.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(255,244,223,.9); stroke: #101723; stroke-width: 2; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: #FFB81C; } .fan g.on .a { stroke: #FFF4DF; stroke-width: 6; } .fan g.no .f { fill: rgba(15,23,36,.42); stroke: rgba(255,244,223,.45); } .fan g.no.on .a { stroke: rgba(255,244,223,.8); stroke-width: 4; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; } .fan .lk { inset: 0; left: 0; transform: none; width: auto; height: auto; } .fan .lk svg { width: 24px; height: 24px; }
+.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 4px; background: #FFB81C; color: #101723; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
 /* 舉球轉盤：選項平均分在一圈 360 度上，滑鼠往哪個方向拖就選哪個 */
 .set-wheel { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 12; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 24px rgba(0,0,0,.35); }
@@ -474,7 +473,7 @@ body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 @keyframes fxText { 0% { transform: translateY(8px) scale(1.3); opacity: 0; } 15% { opacity: 1; transform: translateY(0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 .walk-ui.tp .zcard { display: none !important; }   /* 第三人稱也要準心（2026-11-19 使用者）：位置由 xhairPlace() 算 */
 /* 回放時不顯示對戰計分列 */
-.walk-ui:has(.rp:not([hidden])) .rk-hud { display: none !important; }
+:is([data-show~="rp"], ._[hidden]) .walk-ui .rk-hud { display: none !important; }
 /* 選角色 */
 .ch-box { width: min(720px, 94vw); }
 .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 62vh; overflow-y: auto; margin: 8px 0 10px; }
@@ -529,7 +528,7 @@ body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 .wk-keys { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; padding: 3px 10px; border-radius: 8px; background: rgba(15,23,36,.45); color: rgba(255,255,255,.88); font-size: 11px; line-height: 1.6; pointer-events: none !important; }
 .wk-keys span { white-space: nowrap; } .wk-keys kbd { font-family: var(--font-mono); font-size: 10px; padding: 0 4px; margin-right: 3px; border-radius: 3px; background: rgba(255,255,255,.18); color: #fff; border: 0; }
 @media (pointer: coarse) { .wk-keys { display: none; } }
-.walk-ui.rk .wk-keys, .walk-ui:has(.rp:not([hidden])) .wk-keys { display: none; }
+.walk-ui.rk .wk-keys, :is([data-show~="rp"], ._[hidden]) .walk-ui .wk-keys { display: none; }
 @media (pointer: fine) { .walk-ui .zcard { bottom: 52px; } .walk-ui .wk-act { bottom: 118px; } }
 /* 2 對 2 沙排：左上角計分板 */
 .vm-hud { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 104px; /* 排在房間資訊框（練習模式／房間名稱）下面，不要擋到它 */ z-index: 11; pointer-events: none !important; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -591,10 +590,10 @@ html.phone-walk .vm-hud { top: max(8px, env(safe-area-inset-top, 0px)); left: 8p
 .rk-btns .primary { background: #F2B705; color: #1B2638; border-color: #F2B705; font-weight: 800; }
 .rk-final { font: 900 40px var(--font-mono); margin: 4px 0; color: #F2B705; }
 .wk-use .rk-go { background: #F2B705 !important; color: #1B2638 !important; border-color: #F2B705 !important; font-weight: 800; }
-.wk-use[hidden], .walk-ui:has(.rp:not([hidden])) .wk-use { display: none; }
-.walk-ui:has(.rp:not([hidden])) .zcard { display: none; }
-.app[data-mode="walk"]:has(#wk-use:not([hidden])) .toast { top: 112px; }
-html.phone-walk .app[data-mode="walk"]:has(#wk-use:not([hidden])) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); }
+.wk-use[hidden], :is([data-show~="rp"], ._[hidden]) .walk-ui .wk-use { display: none; }
+:is([data-show~="rp"], ._[hidden]) .walk-ui .zcard { display: none; }
+:is([data-show~="wk-use"], #_[hidden]) .app[data-mode="walk"] .toast { top: 112px; }
+html.phone-walk :is([data-show~="wk-use"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); }
 .wk-use > span { font-size: 13px; font-weight: 700; padding: 0 4px; }
 .wk-use button { min-height: 0; padding: 5px 10px; font-size: 13px; border-radius: 999px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.3); display: inline-flex; align-items: center; gap: 5px; }
 .wk-use button i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
@@ -619,7 +618,7 @@ body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242
 .vpad button.main { --s: 78px; font-size: 18px; color: #1B2638; background: radial-gradient(circle at 50% 30%, #FFD84F, #E39B00); border-color: rgba(255,255,255,.85); }
 .vpad button.main small { opacity: .75; }
 .vpad button.on { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .88)); filter: brightness(1.3); }
-.walk-ui:has(.rp:not([hidden])) .vpad, .walk-ui:has(.rp:not([hidden])) .joy, .walk-ui:has(.vmodal:not([hidden])) .vpad { display: none; }
+:is([data-show~="rp"], ._[hidden]) .walk-ui .vpad, :is([data-show~="rp"], ._[hidden]) .walk-ui .joy, :is([data-show~="pmodal"], ._[hidden]) .walk-ui .vpad { display: none; }
 .walk-target { position: absolute; width: 0; height: 0; pointer-events: none; }
 
 /* 生成球館 */
@@ -726,7 +725,7 @@ body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242
   .stage-top button, .plan-tools button { padding: 5px 8px; font-size: 12px; }
   .walk-help { display: none; }
   .walk-top { top: 52px; right: 8px; }
-  .stage:has(.walk-ui:not([hidden])) { height: 78svh; }
+  :is([data-show~="walk-ui"], ._[hidden]) .stage { height: 78svh; }
   .zcard { bottom: 12px; left: 12px; width: calc(100% - 180px); min-width: 180px; padding: 10px 12px; }
   .zcard h3 { font-size: 17px; } .zcard p { display: none; }
   .zcard dl { grid-template-columns: 1fr 1fr; } .zcard dl > div:nth-child(3) { display: none; }
@@ -863,7 +862,7 @@ body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
 .joy-zone { display: none; position: absolute; left: 0; top: 22%; bottom: 0; width: 45%; touch-action: none; }
 body.touch-ui .walk-ui:not([hidden]) .joy-zone { display: block; }
-.walk-ui.rk .joy-zone, .walk-ui:has(.rp:not([hidden])) .joy-zone { display: none !important; }
+.walk-ui.rk .joy-zone, :is([data-show~="rp"], ._[hidden]) .walk-ui .joy-zone { display: none !important; }
 body.touch-ui .joy { opacity: .45; pointer-events: auto; transition: opacity .12s; }
 body.touch-ui .joy.live { opacity: 1; }
 /* 手機版面（2026-11-17 iPhone 回報練習房面板疊在一起）：只在 body.touch-ui（觸控裝置）作用
@@ -954,7 +953,7 @@ body.tb-edit .vpad button.tb.tsel { outline: 3px solid #4FEBA6; }
 body.lobby-mode .tlay { display: none !important; }
 
 /* 手機遊戲 HUD：依可視區縮放，讓練習與 6 對 6 設定保留球場視野。 */
-body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !important; }
+body.touch-ui:is([data-show~="rk-menu"], #_[hidden]) .walk-ui #wk-use { display: none !important; }
 @media (orientation: landscape) {
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
     box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1154,7 +1153,7 @@ body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 #room-flow.rf-maint #room-flow-note { white-space: normal; font-size: 14px; font-weight: 700; line-height: 1.3; }
 body.touch-ui #room-flow.rf-maint #room-ready-list { display: none; }
 body.touch-ui #room-flow.rf-maint #room-flow-note { font-size: 12px; }
-html.phone-walk .app[data-mode="walk"]:has(#room-flow:not(.rf-off)) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
+html.phone-walk :is([data-show~="room-flow"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
@@ -1211,8 +1210,8 @@ html body.touch-ui .vm-sb .vm-msg.vm-msg { max-width: 170px; padding-left: 6px !
 /* 手機打球中計分板收起來；2 秒以上的重要訊息（救球、連線暫停）才讓它掉下來 */
 body.touch-ui.vm-live.vm-say .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
 /* 比賽中其他跳字放在計分板下面 */
-body:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
-body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }
+body:is([data-show~="vm-hud"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
+body.touch-ui:is([data-show~="vm-hud"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }
 /* 按住 Tab（手機點計分條）的記分板。12-27 使用者「重製新版記分板」：跟大廳同一套（深藍底、隊色斜切條、球黃牌子、反白＝自己），兩隊左右分開，接在計分條下面 */
 #tab-board { --c: 24px 64px 50px 50px 58px; --h: 46px; position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px + 40px * var(--sb, 1) / var(--hud, 1)); transform: translateX(-50%); z-index: 400; display: grid; grid-template-columns: repeat(2, 464px); gap: 0 8px; align-items: start; zoom: var(--hud, 1); color: #FFF4DF; pointer-events: auto; font-family: 'Noto Sans TC', sans-serif; font-weight: 900; }
 #tab-board[data-n=few] { --h: 58px; }
@@ -1241,7 +1240,7 @@ body.touch-ui #tab-board .tb-to { margin-bottom: 5px; padding: 0 14px; font-size
 body.touch-ui #tab-board header { height: 28px; padding-right: 6px; font-size: 11px; } body.touch-ui #tab-board header strong { padding: 0 6px 0 16px; font-size: 16px; }
 body.touch-ui #tab-board .tb-r { padding-right: 6px; } body.touch-ui #tab-board .tb-d .dev-ic { width: 14px !important; height: 14px !important; } body.touch-ui #tab-board .tb-n { padding: 0 4px 0 7px; font-size: 14px; }
 body.touch-ui #tab-board .tb-v { font-size: 16px; } body.touch-ui #tab-board .tb-v.k { font-size: 20px; } body.touch-ui #tab-board .tb-ping { font-size: 13px; } body.touch-ui #tab-board .tb-ping.tb-sub { font-size: 10px; }
-body.touch-ui.vm-live:has(#tab-board:not([hidden])) .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
+body.touch-ui.vm-live:is([data-show~="tab-board"], #_[hidden]) .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
 /* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
 body.touch-ui .vpad button.tb-pass { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
@@ -1339,8 +1338,8 @@ body.touch-ui .vm-sb .vm-sl i { width: 8px; height: 8px; border-width: 1.5px; }
 body.touch-ui .vm-call { top: 22vh; font-size: 30px; -webkit-text-stroke-width: 1.5px; }
 /* 12-18 使用者手機截圖（觀眾）「上面的字疊在一起」：#vm-call 在計分板框（.vm-hud，有 transform）裡面，fixed 的 % 是照計分板高度算 → 大字貼在最上面、壓在計分板後面；改用 vh＝照畫面高度。
    觀眾的「比賽中 · 你是觀眾」原本放上方正中間，剛好蓋住計分板 → 比賽中（有計分板）改放下方正中間、體力條上面（上面留給計分板、提示字、裁判大字） */
-body.touch-ui:has(#vm-hud:not([hidden])) .walk-ui #room-flow { top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px); }
-.app:has(#vm-call:not([hidden])) .label-layer { opacity: .3; }   /* 大字在 .walk-ui（z 9）裡，球員名牌（.label-layer .mp-tag，z 11）會蓋在大字上面 → 喊的那 1～2 秒（一球剛結束）名牌先變淡 */
+body.touch-ui:is([data-show~="vm-hud"], #_[hidden]) .walk-ui #room-flow { top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px); }
+:is([data-show~="vm-call"], #_[hidden]) .app .label-layer { opacity: .3; }   /* 大字在 .walk-ui（z 9）裡，球員名牌（.label-layer .mp-tag，z 11）會蓋在大字上面 → 喊的那 1～2 秒（一球剛結束）名牌先變淡 */
 .vm-tn { position: fixed; z-index: 51; pointer-events: none; transform: translate(-50%, -50%) skewX(-12deg); font: 400 22px/1 Anton, "Noto Sans TC", sans-serif; letter-spacing: .04em; color: #FFCF3A; -webkit-text-stroke: 1.2px #FFCF3A; text-shadow: 2px 2px 0 #101723, 0 0 6px rgba(0,0,0,.45); }   /* 12-22 使用者「還是用黃色好了 比較明顯」「數字可以再粗一點點」：紅 → 黃，同色描邊 1.2px 加粗（Anton 只有一種粗細） */   /* 12-22 使用者看樣式比較選「用3然後顏色改紅色 大小要實際玩才能測」：海報斜體（跟跳字同字體）、紅色、22 px；z-index 11 → 51：手機全螢幕時比賽畫面 #stage 是 50，以前數字被蓋住、手機根本看不到 */
 /* 12-17 使用者「面板大小要是固定的」「球權的標誌 放在橘隊左邊 白隊右邊 所以要預留空間」「結束比賽放在右上角的三條線裡面」
    第二版（「也不用這麼大 我的意思是不要在同一場裡面一直改變記分板大小」）：局數燈照這場的局數（一場裡不變），隊名照字寬，
@@ -1385,7 +1384,7 @@ body.btn-zh.touch-ui .vpad button.ticon .tt { font: 900 calc(var(--s, 64px) * .3
 body.one-key .vpad button.ticon .tt { display: none; }
 body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .96; }   /* 12-21 使用者「發球的時候按鈕都會跑掉」：要排除 tgone，不然發球時該藏的鍵露出來 */
 body.touch-ui .vpad button.tb.ticon.tdim:not(.on) { opacity: .5; filter: none; }
-body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on), body.touch-ui .vpad:not(:has(.tmain, .hot)) button.tb-bump.ticon:not(.on) { --o: #FFB81C; box-shadow: inset 0 calc(var(--s, 64px) * -.09) calc(var(--s, 64px) * .12) rgba(0,0,0,.2), 0 0 0 1.5px rgba(16,23,35,.55), 0 0 calc(var(--s, 64px) * .2) 2px rgba(255,184,28,.75); }
+body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on), body.touch-ui .vpad:not(.pm) button.tb-bump.ticon:not(.on) { --o: #FFB81C; box-shadow: inset 0 calc(var(--s, 64px) * -.09) calc(var(--s, 64px) * .12) rgba(0,0,0,.2), 0 0 0 1.5px rgba(16,23,35,.55), 0 0 calc(var(--s, 64px) * .2) 2px rgba(255,184,28,.75); }
 body.touch-ui .vpad:not(.srv) button.tb-spike.ticon:is(.tmain, .hot):not(.on) { --o: #fff; box-shadow: 0 0 0 2.5px #101723, 0 0 calc(var(--s, 64px) * .24) 4px rgba(255,184,28,.95); }   /* 本來就是黃的 → 白邊 */
 /* 12-29 使用者「按鍵回饋目前沒有感受」（iPhone 不能震動）：按下那一刻整顆換成米白底、深色字，縮到七成多；外面一圈深、一圈米白留在原來的大小外面，手指蓋著也看得到 */
 body.touch-ui .vpad button.tb.ticon.on { --g1: #FFF4DF; --g2: #FFF4DF; --t: #101723; --o: #FFF4DF; --i: #101723; opacity: 1; filter: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1) * .74)); box-shadow: 0 0 0 calc(var(--s, 64px) * .13) #101723, 0 0 0 calc(var(--s, 64px) * .25) #FFF4DF; }
@@ -1488,7 +1487,7 @@ html[data-tc="bump"] body.touch-ui .vpad button.tb-bump, html[data-tc="set"] bod
 /* 12-24 積分賽切到別的視窗、電腦先代打（07-z-away.js） */
 #away-note { position: absolute; left: 50%; top: 34%; z-index: 12; transform: translateX(-50%); padding: 10px 22px; border-radius: 8px; background: rgba(12, 20, 42, .82); color: #FFF4DF; font: 900 20px/1.3 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 #away-note[hidden] { display: none; }
-body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */
+body:is([data-show~="away-note"], #_[hidden]) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */
 
 /* ── 12-26 比賽裡的面板跟大廳新面板同一套「透明深色」（使用者「這個面板都還沒重新設計過 跟隨新的面板 記分板 選單也是」）──
    顏色、按鈕、標題色帶照 css/lobby-kit.css。放在 @layer 又加 !important：會贏過上面一層層疊的 !important。

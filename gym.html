@@ -470,38 +470,37 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 /* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機是扇形 */
 .emo-menu { --d: clamp(270px, 42vh, 460px); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); z-index: 12; }
 .ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 10px rgba(0,0,0,.3)); }
-.ew-ring .f { fill: rgba(15,23,36,.46); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; }
-.ew-ring .n { fill: none; stroke: #FFF4DF; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFF4DF; opacity: 0; }
-.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.68); }
-.emo-menu[data-pick="0"] .s0 .f, .emo-menu[data-pick="1"] .s1 .f, .emo-menu[data-pick="2"] .s2 .f, .emo-menu[data-pick="3"] .s3 .f { fill: rgba(23,179,163,.78); }
-.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #5FF0D8; stroke-width: 9; }
+.ew-ring .f { fill: rgba(255,244,223,.9); stroke: #101723; stroke-width: 2.4; } .ew-ring .a { fill: none; stroke: #101723; stroke-width: 3; }   /* 12-29 使用者「炫技表 不論能不能用全部都是黑色的」：能用＝米白、指到＝黃、不能用＝淡淡的深色加鎖 */
+.ew-ring .n { fill: none; stroke: #FFB81C; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFB81C; opacity: 0; }
+.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.3); stroke: rgba(255,244,223,.3); }
+.emo-menu[data-pick="0"]:not([data-lock~="0"]) .s0 .f, .emo-menu[data-pick="1"]:not([data-lock~="1"]) .s1 .f, .emo-menu[data-pick="2"]:not([data-lock~="2"]) .s2 .f, .emo-menu[data-pick="3"]:not([data-lock~="3"]) .s3 .f { fill: #FFB81C; }
+.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #FFF4DF; stroke-width: 9; }
 .emo-menu[data-pick="0"] .s0 :is(.n, .p), .emo-menu[data-pick="1"] .s1 :is(.n, .p), .emo-menu[data-pick="2"] .s2 :is(.n, .p), .emo-menu[data-pick="3"] .s3 :is(.n, .p) { opacity: 1; }
-.emo-menu.off .ew-ring { filter: grayscale(1); }
-/* 12-25 回合進行中不能用的那幾格變暗 */
-.emo-menu[data-no~="0"] .s0 .f, .emo-menu[data-no~="1"] .s1 .f, .emo-menu[data-no~="2"] .s2 .f, .emo-menu[data-no~="3"] .s3 .f { fill: rgba(15,23,36,.72); }
-.emo-menu:not(.off) button.no .ew-c, .emo-menu:not(.off) .fan .no { opacity: .3; filter: grayscale(1); }
+/* 12-25 回合進行中不能用的那幾格：變淡加鎖。名字不能叫 data-no，js/press.js 會把整圈壓黑 */
+.emo-menu[data-lock~="0"] .s0 .f, .emo-menu[data-lock~="1"] .s1 .f, .emo-menu[data-lock~="2"] .s2 .f, .emo-menu[data-lock~="3"] .s3 .f { fill: rgba(15,23,36,.42); stroke: rgba(255,244,223,.45); }
+.emo-menu .no :is(svg, canvas):not(.lk *) { opacity: .35; filter: grayscale(1); } .emo-menu button.no .ew-c b { color: rgba(255,244,223,.75); }
+.emo-menu .lk { display: none; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: calc(var(--d) * .17); height: calc(var(--d) * .17); align-items: center; justify-content: center; color: #FFF4DF; } .emo-menu .no .lk { display: flex; } .emo-menu .lk svg { width: 62%; height: 62%; stroke-width: 2.6; filter: drop-shadow(0 0 2px #101723) drop-shadow(0 1px 2px #101723); }
+.emo-menu .spr .lk { width: calc(var(--d) * .25); height: calc(var(--d) * .25); }
 .emo-menu button { min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; box-shadow: none; }
 .emo-menu button[data-emo] { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }   /* 整片扇形都點得到 */
 .emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }
 .emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
 .ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
-.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); }
 .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
-.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
+.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; color: #101723; }
 .emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
 .emo-menu button.emo-pg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15,23,36,.55); color: #FFF4DF; font-weight: 800; font-size: 14px; line-height: 1; }
 .emo-pg svg { width: auto; height: 52%; }
 .ew-x { position: absolute; left: 50%; top: calc(100% + 14px); transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 7px; white-space: nowrap; color: #FFF4DF; font-weight: 800; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .ew-x kbd { padding: 2px 7px; border: 2px solid rgba(255,244,223,.8); border-radius: 4px; background: rgba(15,23,36,.6); color: #FFF4DF; font: inherit; font-size: 13px; }
-.emo-menu.off .ew-c { opacity: .45; filter: grayscale(1); }
-body:not(.touch-ui) .walk-ui:has(.emo-menu[data-pages="2"]:not([hidden])) .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
-body:has(#emo-menu:not([hidden])) .label-layer, body:not(.touch-ui) .walk-ui:has(#emo-menu:not([hidden])) #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
+body:not(.touch-ui):is([data-show~="emo-2"], ._[hidden][hidden]) .walk-ui .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
+body:is([data-show~="emo-menu"], #_[hidden]) .label-layer, body:not(.touch-ui):is([data-show~="emo-menu"], #_[hidden]) .walk-ui #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
 /* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
 body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
-.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
-.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; }
-.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
-.emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
+.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(255,244,223,.9); stroke: #101723; stroke-width: 2; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: #FFB81C; } .fan g.on .a { stroke: #FFF4DF; stroke-width: 6; } .fan g.no .f { fill: rgba(15,23,36,.42); stroke: rgba(255,244,223,.45); } .fan g.no.on .a { stroke: rgba(255,244,223,.8); stroke-width: 4; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; } .fan .lk { inset: 0; left: 0; transform: none; width: auto; height: auto; } .fan .lk svg { width: 24px; height: 24px; }
+.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 4px; background: #FFB81C; color: #101723; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
 /* 舉球轉盤：選項平均分在一圈 360 度上，滑鼠往哪個方向拖就選哪個 */
 .set-wheel { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 12; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 24px rgba(0,0,0,.35); }
@@ -589,7 +588,7 @@ body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 @keyframes fxText { 0% { transform: translateY(8px) scale(1.3); opacity: 0; } 15% { opacity: 1; transform: translateY(0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 .walk-ui.tp .zcard { display: none !important; }   /* 第三人稱也要準心（2026-11-19 使用者）：位置由 xhairPlace() 算 */
 /* 回放時不顯示對戰計分列 */
-.walk-ui:has(.rp:not([hidden])) .rk-hud { display: none !important; }
+:is([data-show~="rp"], ._[hidden]) .walk-ui .rk-hud { display: none !important; }
 /* 選角色 */
 .ch-box { width: min(720px, 94vw); }
 .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 62vh; overflow-y: auto; margin: 8px 0 10px; }
@@ -644,7 +643,7 @@ body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 .wk-keys { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; padding: 3px 10px; border-radius: 8px; background: rgba(15,23,36,.45); color: rgba(255,255,255,.88); font-size: 11px; line-height: 1.6; pointer-events: none !important; }
 .wk-keys span { white-space: nowrap; } .wk-keys kbd { font-family: var(--font-mono); font-size: 10px; padding: 0 4px; margin-right: 3px; border-radius: 3px; background: rgba(255,255,255,.18); color: #fff; border: 0; }
 @media (pointer: coarse) { .wk-keys { display: none; } }
-.walk-ui.rk .wk-keys, .walk-ui:has(.rp:not([hidden])) .wk-keys { display: none; }
+.walk-ui.rk .wk-keys, :is([data-show~="rp"], ._[hidden]) .walk-ui .wk-keys { display: none; }
 @media (pointer: fine) { .walk-ui .zcard { bottom: 52px; } .walk-ui .wk-act { bottom: 118px; } }
 /* 2 對 2 沙排：左上角計分板 */
 .vm-hud { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 104px; /* 排在房間資訊框（練習模式／房間名稱）下面，不要擋到它 */ z-index: 11; pointer-events: none !important; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -706,10 +705,10 @@ html.phone-walk .vm-hud { top: max(8px, env(safe-area-inset-top, 0px)); left: 8p
 .rk-btns .primary { background: #F2B705; color: #1B2638; border-color: #F2B705; font-weight: 800; }
 .rk-final { font: 900 40px var(--font-mono); margin: 4px 0; color: #F2B705; }
 .wk-use .rk-go { background: #F2B705 !important; color: #1B2638 !important; border-color: #F2B705 !important; font-weight: 800; }
-.wk-use[hidden], .walk-ui:has(.rp:not([hidden])) .wk-use { display: none; }
-.walk-ui:has(.rp:not([hidden])) .zcard { display: none; }
-.app[data-mode="walk"]:has(#wk-use:not([hidden])) .toast { top: 112px; }
-html.phone-walk .app[data-mode="walk"]:has(#wk-use:not([hidden])) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); }
+.wk-use[hidden], :is([data-show~="rp"], ._[hidden]) .walk-ui .wk-use { display: none; }
+:is([data-show~="rp"], ._[hidden]) .walk-ui .zcard { display: none; }
+:is([data-show~="wk-use"], #_[hidden]) .app[data-mode="walk"] .toast { top: 112px; }
+html.phone-walk :is([data-show~="wk-use"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); }
 .wk-use > span { font-size: 13px; font-weight: 700; padding: 0 4px; }
 .wk-use button { min-height: 0; padding: 5px 10px; font-size: 13px; border-radius: 999px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.3); display: inline-flex; align-items: center; gap: 5px; }
 .wk-use button i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
@@ -734,7 +733,7 @@ body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242
 .vpad button.main { --s: 78px; font-size: 18px; color: #1B2638; background: radial-gradient(circle at 50% 30%, #FFD84F, #E39B00); border-color: rgba(255,255,255,.85); }
 .vpad button.main small { opacity: .75; }
 .vpad button.on { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .88)); filter: brightness(1.3); }
-.walk-ui:has(.rp:not([hidden])) .vpad, .walk-ui:has(.rp:not([hidden])) .joy, .walk-ui:has(.vmodal:not([hidden])) .vpad { display: none; }
+:is([data-show~="rp"], ._[hidden]) .walk-ui .vpad, :is([data-show~="rp"], ._[hidden]) .walk-ui .joy, :is([data-show~="pmodal"], ._[hidden]) .walk-ui .vpad { display: none; }
 .walk-target { position: absolute; width: 0; height: 0; pointer-events: none; }
 
 /* 生成球館 */
@@ -841,7 +840,7 @@ body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242
   .stage-top button, .plan-tools button { padding: 5px 8px; font-size: 12px; }
   .walk-help { display: none; }
   .walk-top { top: 52px; right: 8px; }
-  .stage:has(.walk-ui:not([hidden])) { height: 78svh; }
+  :is([data-show~="walk-ui"], ._[hidden]) .stage { height: 78svh; }
   .zcard { bottom: 12px; left: 12px; width: calc(100% - 180px); min-width: 180px; padding: 10px 12px; }
   .zcard h3 { font-size: 17px; } .zcard p { display: none; }
   .zcard dl { grid-template-columns: 1fr 1fr; } .zcard dl > div:nth-child(3) { display: none; }
@@ -978,7 +977,7 @@ body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
 .joy-zone { display: none; position: absolute; left: 0; top: 22%; bottom: 0; width: 45%; touch-action: none; }
 body.touch-ui .walk-ui:not([hidden]) .joy-zone { display: block; }
-.walk-ui.rk .joy-zone, .walk-ui:has(.rp:not([hidden])) .joy-zone { display: none !important; }
+.walk-ui.rk .joy-zone, :is([data-show~="rp"], ._[hidden]) .walk-ui .joy-zone { display: none !important; }
 body.touch-ui .joy { opacity: .45; pointer-events: auto; transition: opacity .12s; }
 body.touch-ui .joy.live { opacity: 1; }
 /* 手機版面（2026-11-17 iPhone 回報練習房面板疊在一起）：只在 body.touch-ui（觸控裝置）作用
@@ -1069,7 +1068,7 @@ body.tb-edit .vpad button.tb.tsel { outline: 3px solid #4FEBA6; }
 body.lobby-mode .tlay { display: none !important; }
 
 /* 手機遊戲 HUD：依可視區縮放，讓練習與 6 對 6 設定保留球場視野。 */
-body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !important; }
+body.touch-ui:is([data-show~="rk-menu"], #_[hidden]) .walk-ui #wk-use { display: none !important; }
 @media (orientation: landscape) {
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
     box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1269,7 +1268,7 @@ body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 #room-flow.rf-maint #room-flow-note { white-space: normal; font-size: 14px; font-weight: 700; line-height: 1.3; }
 body.touch-ui #room-flow.rf-maint #room-ready-list { display: none; }
 body.touch-ui #room-flow.rf-maint #room-flow-note { font-size: 12px; }
-html.phone-walk .app[data-mode="walk"]:has(#room-flow:not(.rf-off)) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
+html.phone-walk :is([data-show~="room-flow"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
@@ -1326,8 +1325,8 @@ html body.touch-ui .vm-sb .vm-msg.vm-msg { max-width: 170px; padding-left: 6px !
 /* 手機打球中計分板收起來；2 秒以上的重要訊息（救球、連線暫停）才讓它掉下來 */
 body.touch-ui.vm-live.vm-say .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
 /* 比賽中其他跳字放在計分板下面 */
-body:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
-body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }
+body:is([data-show~="vm-hud"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
+body.touch-ui:is([data-show~="vm-hud"], #_[hidden]) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }
 /* 按住 Tab（手機點計分條）的記分板。12-27 使用者「重製新版記分板」：跟大廳同一套（深藍底、隊色斜切條、球黃牌子、反白＝自己），兩隊左右分開，接在計分條下面 */
 #tab-board { --c: 24px 64px 50px 50px 58px; --h: 46px; position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px + 40px * var(--sb, 1) / var(--hud, 1)); transform: translateX(-50%); z-index: 400; display: grid; grid-template-columns: repeat(2, 464px); gap: 0 8px; align-items: start; zoom: var(--hud, 1); color: #FFF4DF; pointer-events: auto; font-family: 'Noto Sans TC', sans-serif; font-weight: 900; }
 #tab-board[data-n=few] { --h: 58px; }
@@ -1356,7 +1355,7 @@ body.touch-ui #tab-board .tb-to { margin-bottom: 5px; padding: 0 14px; font-size
 body.touch-ui #tab-board header { height: 28px; padding-right: 6px; font-size: 11px; } body.touch-ui #tab-board header strong { padding: 0 6px 0 16px; font-size: 16px; }
 body.touch-ui #tab-board .tb-r { padding-right: 6px; } body.touch-ui #tab-board .tb-d .dev-ic { width: 14px !important; height: 14px !important; } body.touch-ui #tab-board .tb-n { padding: 0 4px 0 7px; font-size: 14px; }
 body.touch-ui #tab-board .tb-v { font-size: 16px; } body.touch-ui #tab-board .tb-v.k { font-size: 20px; } body.touch-ui #tab-board .tb-ping { font-size: 13px; } body.touch-ui #tab-board .tb-ping.tb-sub { font-size: 10px; }
-body.touch-ui.vm-live:has(#tab-board:not([hidden])) .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
+body.touch-ui.vm-live:is([data-show~="tab-board"], #_[hidden]) .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
 /* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
 body.touch-ui .vpad button.tb-pass { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
@@ -1454,8 +1453,8 @@ body.touch-ui .vm-sb .vm-sl i { width: 8px; height: 8px; border-width: 1.5px; }
 body.touch-ui .vm-call { top: 22vh; font-size: 30px; -webkit-text-stroke-width: 1.5px; }
 /* 12-18 使用者手機截圖（觀眾）「上面的字疊在一起」：#vm-call 在計分板框（.vm-hud，有 transform）裡面，fixed 的 % 是照計分板高度算 → 大字貼在最上面、壓在計分板後面；改用 vh＝照畫面高度。
    觀眾的「比賽中 · 你是觀眾」原本放上方正中間，剛好蓋住計分板 → 比賽中（有計分板）改放下方正中間、體力條上面（上面留給計分板、提示字、裁判大字） */
-body.touch-ui:has(#vm-hud:not([hidden])) .walk-ui #room-flow { top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px); }
-.app:has(#vm-call:not([hidden])) .label-layer { opacity: .3; }   /* 大字在 .walk-ui（z 9）裡，球員名牌（.label-layer .mp-tag，z 11）會蓋在大字上面 → 喊的那 1～2 秒（一球剛結束）名牌先變淡 */
+body.touch-ui:is([data-show~="vm-hud"], #_[hidden]) .walk-ui #room-flow { top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px); }
+:is([data-show~="vm-call"], #_[hidden]) .app .label-layer { opacity: .3; }   /* 大字在 .walk-ui（z 9）裡，球員名牌（.label-layer .mp-tag，z 11）會蓋在大字上面 → 喊的那 1～2 秒（一球剛結束）名牌先變淡 */
 .vm-tn { position: fixed; z-index: 51; pointer-events: none; transform: translate(-50%, -50%) skewX(-12deg); font: 400 22px/1 Anton, "Noto Sans TC", sans-serif; letter-spacing: .04em; color: #FFCF3A; -webkit-text-stroke: 1.2px #FFCF3A; text-shadow: 2px 2px 0 #101723, 0 0 6px rgba(0,0,0,.45); }   /* 12-22 使用者「還是用黃色好了 比較明顯」「數字可以再粗一點點」：紅 → 黃，同色描邊 1.2px 加粗（Anton 只有一種粗細） */   /* 12-22 使用者看樣式比較選「用3然後顏色改紅色 大小要實際玩才能測」：海報斜體（跟跳字同字體）、紅色、22 px；z-index 11 → 51：手機全螢幕時比賽畫面 #stage 是 50，以前數字被蓋住、手機根本看不到 */
 /* 12-17 使用者「面板大小要是固定的」「球權的標誌 放在橘隊左邊 白隊右邊 所以要預留空間」「結束比賽放在右上角的三條線裡面」
    第二版（「也不用這麼大 我的意思是不要在同一場裡面一直改變記分板大小」）：局數燈照這場的局數（一場裡不變），隊名照字寬，
@@ -1500,7 +1499,7 @@ body.btn-zh.touch-ui .vpad button.ticon .tt { font: 900 calc(var(--s, 64px) * .3
 body.one-key .vpad button.ticon .tt { display: none; }
 body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .96; }   /* 12-21 使用者「發球的時候按鈕都會跑掉」：要排除 tgone，不然發球時該藏的鍵露出來 */
 body.touch-ui .vpad button.tb.ticon.tdim:not(.on) { opacity: .5; filter: none; }
-body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on), body.touch-ui .vpad:not(:has(.tmain, .hot)) button.tb-bump.ticon:not(.on) { --o: #FFB81C; box-shadow: inset 0 calc(var(--s, 64px) * -.09) calc(var(--s, 64px) * .12) rgba(0,0,0,.2), 0 0 0 1.5px rgba(16,23,35,.55), 0 0 calc(var(--s, 64px) * .2) 2px rgba(255,184,28,.75); }
+body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on), body.touch-ui .vpad:not(.pm) button.tb-bump.ticon:not(.on) { --o: #FFB81C; box-shadow: inset 0 calc(var(--s, 64px) * -.09) calc(var(--s, 64px) * .12) rgba(0,0,0,.2), 0 0 0 1.5px rgba(16,23,35,.55), 0 0 calc(var(--s, 64px) * .2) 2px rgba(255,184,28,.75); }
 body.touch-ui .vpad:not(.srv) button.tb-spike.ticon:is(.tmain, .hot):not(.on) { --o: #fff; box-shadow: 0 0 0 2.5px #101723, 0 0 calc(var(--s, 64px) * .24) 4px rgba(255,184,28,.95); }   /* 本來就是黃的 → 白邊 */
 /* 12-29 使用者「按鍵回饋目前沒有感受」（iPhone 不能震動）：按下那一刻整顆換成米白底、深色字，縮到七成多；外面一圈深、一圈米白留在原來的大小外面，手指蓋著也看得到 */
 body.touch-ui .vpad button.tb.ticon.on { --g1: #FFF4DF; --g2: #FFF4DF; --t: #101723; --o: #FFF4DF; --i: #101723; opacity: 1; filter: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1) * .74)); box-shadow: 0 0 0 calc(var(--s, 64px) * .13) #101723, 0 0 0 calc(var(--s, 64px) * .25) #FFF4DF; }
@@ -1603,7 +1602,7 @@ html[data-tc="bump"] body.touch-ui .vpad button.tb-bump, html[data-tc="set"] bod
 /* 12-24 積分賽切到別的視窗、電腦先代打（07-z-away.js） */
 #away-note { position: absolute; left: 50%; top: 34%; z-index: 12; transform: translateX(-50%); padding: 10px 22px; border-radius: 8px; background: rgba(12, 20, 42, .82); color: #FFF4DF; font: 900 20px/1.3 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 #away-note[hidden] { display: none; }
-body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */
+body:is([data-show~="away-note"], #_[hidden]) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */
 
 /* ── 12-26 比賽裡的面板跟大廳新面板同一套「透明深色」（使用者「這個面板都還沒重新設計過 跟隨新的面板 記分板 選單也是」）──
    顏色、按鈕、標題色帶照 css/lobby-kit.css。放在 @layer 又加 !important：會贏過上面一層層疊的 !important。
@@ -10609,6 +10608,24 @@ addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^(Equal|Mi
   });
   for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu']) dlg.addEventListener(t, (e) => e.stopPropagation());   // 不要穿過去轉鏡頭、鎖滑鼠
 }
+// 12-29 哪些東西正開著：寫在 body 的 data-show（例：「rp vm-hud」），樣式看這份名單。
+//   以前樣式寫「:has(#某個東西:not([hidden]))」二十幾條，比賽中每塞一個字、每亮一顆鍵，瀏覽器都要把整頁重查一遍（模擬手機慢 4 倍：一次 6～12 毫秒 → 1～2）。
+//   要加新的：在 SHOWN 加名字，樣式寫 body:is([data-show~="名字"], #_[hidden])（後面那個永遠不成立，只是讓優先順序跟以前的 :has 一樣）
+const SHOWN = ['room-panel', 'emo-menu', 'rp', 'wk-use', 'pmodal', 'walk-ui', 'rk-menu', 'vm-hud', 'tab-board', 'vm-call', 'away-note', 'mr-panel'];
+function shownSync() {
+  const on = SHOWN.filter((id) => { const e = document.getElementById(id); return e && !e.hasAttribute('hidden'); }), em = document.getElementById('emo-menu'), rf = document.getElementById('room-flow'), tag = document.querySelector('.hl-tag');
+  if (on.includes('emo-menu') && em.getAttribute('data-pages') === '2') on.push('emo-2');
+  if (rf && !rf.classList.contains('rf-off')) on.push('room-flow');
+  if (tag && !tag.hasAttribute('hidden')) on.push('hl-tag');
+  const s = on.join(' '); if (document.body.getAttribute('data-show') !== s) document.body.setAttribute('data-show', s);
+}
+if (typeof MutationObserver === 'function' && document.body) {   // 改完的當下就更新，畫出來之前一定已經對上
+  const mo = new MutationObserver(shownSync), mo2 = new MutationObserver(shownSync), rf = document.getElementById('room-flow'), st = document.getElementById('stage');
+  mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-pages'] });
+  if (rf) mo2.observe(rf, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  for (const p of [document.body, st]) if (p) mo2.observe(p, { childList: true });   // 後來才放進去的：結算面板、回放牌子、代打提示、戰績板
+  shownSync();
+}
 // ---------------------------------------------------------------- 導覽互動：看著物件（畫面中間的準星）按 E，手機點下方的按鈕，或直接點物件；雙擊物件看資訊報表
 const SIT_EYE = { sofa: 1.12, bench: 1.12, foldchair: 1.18, campchair: 1.05, referee: 2.55 };
 function actionFor(t, it) {
@@ -14394,19 +14411,20 @@ function emoMenuFill() {
   const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
   Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, no: null, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
   m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'), c = document.createElement('span'), t = document.createElement('b'), w = wheelInfo(k); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.setAttribute('aria-label', w.name);
-    c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); b.append(c); menu.append(b); });
+    c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); c.insertAdjacentHTML('beforeend', EMO_LOCK); b.append(c); menu.append(b); });
   menu.dataset.empty = [0, 1, 2, 3].filter((i) => !m.w[i]).join(' '); menu.dataset.pages = m.pages;
   if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = `${m.page + 1}/2`; b.setAttribute('aria-label', '換頁'); b.innerHTML = EMO_MOUSE + `<span>${m.page + 1}/2</span>`; menu.append(b); }
   emoMenuOff(); emoMenuDraw();
 }
 // 滾輪圖示（中間換頁提示）；噴漆縮圖畫一次就留著
 const EMO_MOUSE = '<svg viewBox="0 0 24 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5 12 2l4 3.5"/><rect x="5" y="9" width="14" height="22" rx="7"/><path d="M12 14v5" stroke-width="3"/><path d="M8 34.5 12 38l4-3.5"/></svg>';
+const EMO_LOCK = `<i class="lk">${uiIcon('lock')}</i>`;   // 不能用的那格才看得到
 const emoPics = new Map();
 function emoSprayPic(id) { let c = emoPics.get(id); if (!c) emoPics.set(id, c = drawSpray(id, 160)); return c; }
-function emoMenuOff() {   /* 球拋出去後不能用的那幾格變暗；全部不能用就整圈變灰 */
+function emoMenuOff() {   /* 球拋出去後不能用的那幾格變淡、加鎖 */
   const m = EMO.menu; if (!m) return; const el = $('emo-menu'), no = m.w.map((k) => !!k && emoKeyBlocked(vmMe(), k)), key = no.map(Number).join('');
   el.classList.toggle('off', no.some(Boolean) && m.w.every((k, i) => !k || no[i])); if (m.no === key) return; m.no = key;
-  el.dataset.no = no.map((x, i) => (x ? i : '')).filter((x) => x !== '').join(' '); for (const x of el.querySelectorAll('[data-emo], [data-n]')) x.classList.toggle('no', no[x.dataset.slot ?? x.dataset.n]);
+  el.dataset.lock = no.map((x, i) => (x ? i : '')).filter((x) => x !== '').join(' '); for (const x of el.querySelectorAll('[data-emo], [data-n]')) x.classList.toggle('no', no[x.dataset.slot ?? x.dataset.n]);
 }
 function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
 function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */
@@ -15817,7 +15835,7 @@ function cwStart() {
   if (!document.getElementById('cw-css')) {
     const st = document.createElement('style'); st.id = 'cw-css';
     st.textContent = `body.cup-watch .vpad, body.cup-watch .joy-zone, body.cup-watch .joy, body.cup-watch .tview, body.cup-watch .tflip, body.cup-watch .tlay, body.cup-watch .tgyro, body.cup-watch #xhair, body.cup-watch #room-flow, body.cup-watch #sta, body.cup-watch #wk-cross, body.cw-gone #vm-call { display: none !important; }
-body:has(#tab-board:not([hidden])) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
+body:is([data-show~="tab-board"], #_[hidden]) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
 #cw-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 70; display: flex; gap: 4px; padding: 4px; max-width: 96vw; border-radius: 8px; background: rgba(16,23,35,.82); pointer-events: auto; }
 @keyframes cwb { 50% { opacity: .3; } }
 #cw-bar button { min-height: 40px; min-width: 0; padding: 0 14px; border: 0; border-radius: 5px; background: transparent; color: #FFF4DF; font: 800 15px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
@@ -16120,7 +16138,7 @@ function edgeSpot(s, A, B, W, H, u) {
 }
 function edgeMark(dt, q, W, H, fresh) {
   let el = EDGE.mk; if (!el) { el = EDGE.mk = document.createElement('u'); el.innerHTML = '<s></s>'; if (EDGE_PIC) el.appendChild(EDGE_PIC); EDGE.el.appendChild(el); }
-  const u = clamp(H * 0.092, 34, 50) / 34, m = 41 * u, A = W / 2 - m, B = H / 2 - m, L = edgeLoop(A, B); if (fresh) { EDGE.no = edgeBlocks(W, H, m, u); EDGE.s = null; }
+  const u = clamp(H * 0.06, 22, 33) / 34 /* 12-29 使用者「方向小球太大」：手機 36 → 23、電腦 50 → 33，箭頭跟著縮 */, m = 41 * u, A = W / 2 - m, B = H / 2 - m, L = edgeLoop(A, B); if (fresh) { EDGE.no = edgeBlocks(W, H, m, u); EDGE.s = null; }
   const to = edgeFree(edgeS(q.x, q.y, W, H, A, B), EDGE.s, EDGE.no, L); EDGE.s = EDGE.s == null ? to : EDGE.s + edgeWrap(to - EDGE.s, L) * (1 - Math.exp(-14 * dt));
   const [x, y] = edgeSpot(EDGE.s, A, B, W, H, u);
   el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(u * (1 + 0.1 * EDGE.k)).toFixed(3)})`; el.children[0].style.transform = `rotate(${Math.atan2(-q.y, q.x).toFixed(3)}rad)`;
@@ -20945,7 +20963,7 @@ body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(s
 body.touch-ui .hl-tag b{font-size:12px}body.touch-ui .hl-tag small{display:none}
 body.touch-ui .hl-skip{font-size:15px}
 .hl-tag .hl-x{display:none;font-style:normal}body.touch-ui .hl-tag.rec{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:38%;transform:translateX(-50%);pointer-events:auto}body.touch-ui .hl-tag.rec .hl-x{display:grid;place-items:center;width:26px;height:26px;margin-left:4px;border-radius:50%;background:rgba(255,244,223,.18);font-size:14px}
-body:has(.hl-tag:not([hidden])) .temo{display:none!important}
+body:is([data-show~="hl-tag"], ._[hidden]) .temo{display:none!important}
 .hl-skip{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:61;font:400 22px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}`;
   document.head.appendChild(st);
 }
@@ -23817,7 +23835,7 @@ function vbPop(l1, l2, at = null, kmh = null, col = '') {
   const { cv } = viewBox(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
   const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
+  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.firstChild.data = Math.round(kmh * (1 - (1 - f) ** 3)); /* 只改字的內容：整個換掉會讓整頁重查一遍 */ if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
   k.textContent = '0'; requestAnimationFrame(up);
 }
 function vbSpikeShow(kmh, h, S, at = null) {
@@ -24488,6 +24506,7 @@ function vbManualSetCancel() {
   if (!walk.hold && !walk.swing && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; }
 }
 function vbManualSetPrepare(back = false) {
+  if (VM.on && walk.hold && VM.phase !== 'rally' && walk.on && !walk.paused && !walk.serve && !walk.jserve) { toast('拿著球：到發球區按左鍵發球', 1400); return; }   /* 12-29 發球前按 Q／E 以前完全沒反應：跟 V 一樣說一聲 */
   if (!walk.on || walk.paused || walk.sit || walk.dive || walk.down > 0 || walk.serve || walk.jserve || walk.air?.block || walk.emote?.keyframes || (VM.on && (roomSpectator() || VM.phase !== 'rally'))) return;
   setMenuClose(false); SETM.until = 0;
   walk.recv = null; walk.ohQ = null; walk.swing = null; walk.setQ = null; walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; walk.turn = null;
@@ -24751,7 +24770,7 @@ function vbManualSetRelease() {
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
   if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
   if (typeof setHoldStep === 'function') setHoldStep(0);
-  const secs = (performance.now() - a.chargingAt) / 1000, manual = (typeof setHoldShot === 'function' && setHoldShot(a, secs)) || vbManualSetShot(a.back, secs), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
+  const secs = (performance.now() - a.chargingAt) / 1000, manual = (typeof setHoldShot === 'function' && setHoldShot(a, secs)) || vbManualSetShot(a.back, secs), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1 || (manual.hold && (setHoldRise(near0.b) || (near0.t < 0 ? near0.dist : near0.dmin) > vbSetReach(near0.b))) /* 12-29 手機新舉球：還差一步沒跑到、隊友就在旁邊接起來（球剛從身邊飛走）→ 記著，跑到再舉（以前直接算碰不到、太晚） */) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
   if (!near || near.t > (manual.hold ? SH_C.wait : qb ? 2 : 1)) { vbManualSetCancel(); return true; }
   let miss = '';
   const early = vbSetPhone() && near.t > 0.45;   /* 12-22 使用者「先做a,b 只給手機」B：手機提早放開不算失敗，記著等球到手上自動推出去（品質照早多少扣一點，vbManualSetQuality）；還在跑過去的球 2 秒內、其他 1 秒內，再早照舊只是收手 */
@@ -24802,7 +24821,7 @@ function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
   const b = s.b, shot = s.manual, R = vbSetReach(b);
   if (s.wait && !shot.hold && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
-  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || performance.now() - s.t0 > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
+  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || (s.wait ? s.ms = (s.ms || 0) + (VB.dt || 1 / 60) * 1000 /* 12-29 照遊戲的時間數：手機很卡時球飛得比時鐘慢，照時鐘會球還沒到就算沒碰到 */ : performance.now() - s.t0) > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (shot.tap && !shot.hold && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H, shot.qb); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
   if (s.wait) { const pr = vbPredict(b.m.position, b.v, H.y); if (pr && pr.t > (VB.dt || 1 / 60) * 0.5) return; }   // 手機提早放開記著的：球掉到手的高度前先不碰（可能還在跑過去）
@@ -25218,6 +25237,8 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
 /* 12-24 使用者「剛發現多個練習模式都沒有落點圈」：以前只有舉球挑戰有圈，接發球、跑動舉球、接球挑戰、自己墊起來的球都沒有 → 只要是飛過來要你碰的球都畫，一樣只畫圈（VB.land）。
    不傳球＝這種練習有沒有要碰的球；傳球＝這一顆要不要畫（還沒碰到、還沒落地）。攻擊有黃圈、發球有瞄準圈、攔網不用接 → 不在表裡。以後加新的練習：會飛過來的就加進這張表 */
+/* 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：練習裡要「接」的球（接發球、接扣球、陪練打來的、自己墊起來的）跟比賽一樣，按住接球會跑過去、接球鍵會亮；要「舉」的（舉球練習、自己拋起來的）照舊只畫圈 */
+const DRILL_RECV = ['srecv', 'defense'], vbFeedRecv = (b) => (TUT_COACH.drill ? DRILL_RECV.includes(TUT_COACH.drill.mode) : !!VB.npc || b.lk === 'bump');
 const DRILL_FEED = { set: 'bump', fset: 'bump', srecv: '', defense: 'spike' };   // 練習代號 → 飛過來時這顆球最後一下是什麼（發球沒有記號）
 function vbDrillFeed(b) {
   const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
@@ -25245,7 +25266,8 @@ function vbAssist(inputMag, dt) {
     const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr;
     if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe) continue; only = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
-    if (mate || feed || only) { if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
+    if (mate || only || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
+      if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
   VB.target = best; VB.land = best ? null : land;
   return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
@@ -25259,9 +25281,9 @@ function vbAssist(inputMag, dt) {
 function vbRcvHold() { return !!(walk.recv && walk.recv.hold && !walk.recv.dive) && !walk.air && !walk.dive && !(walk.down > 0); }
 const RCV_RUN = 2.6;
 function vbRcvRun(best, inputMag, dt) {
-  if (!best || (VB.rcv && VB.rcv.b !== best.b)) VB.rcv = null;
+  if (!best || (VB.rcv && (VB.rcv.b !== best.b || VB.rcv.k !== best.b.mineT))) VB.rcv = null;   /* 自己連續墊同一顆球：每碰一次重算 */
   if (!best) return null;
-  const st = VB.rcv || (VB.rcv = { b: best.b, own: false, go: false, v: [0, 0], ex: 0 }), hold = vbRcvHold();
+  const st = VB.rcv || (VB.rcv = { b: best.b, k: best.b.mineT, own: false, go: false, v: [0, 0], ex: 0 }), hold = vbRcvHold();
   if (hold && inputMag > 0.3 && !(typeof pfCam === 'function' && pfCam() && pfHelp(st, best))) st.own = true;   // 推方向超過 3 成：這一球都聽玩家的
   const stop = () => { st.v = [0, 0]; return null; };
   if (!hold || st.own || !(VB.assistM > 0)) return stop();
@@ -25277,6 +25299,12 @@ function vbRcvRun(best, inputMag, dt) {
   return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
 }
 // ---- 視角輔助：球朝你來時鏡頭輕輕轉向球；等舉球時只幫你抬頭看球，左右留給你瞄準；剛動過滑鼠就不幫
+/* 輪到我舉這一球：自己這台算的看 VM.poss，連線場沒有 VM.poss → 用同步來的舉球員和第幾下（12-29 查到連線場鏡頭不會幫忙看球） */
+function vmMySet() {
+  const t = vmTeamOf(vmMe()); if (t < 0) return false;
+  if (VM.host) { const P = VM.poss[t]; return !!P && P.setter === vmMe() && P.stage === 1; }
+  return VM.phase === 'rally' && VM.remoteSetters?.[t] === vmMe() && !!VM.tc && VM.tc[0] === t && VM.tc[1] === 1;
+}
 function vbCamAssist(dt) {
   if (typeof pfCam === 'function' && pfCam()) return pfBody(dt);
   if (typeof okCam === 'function' && okCam()) return;   /* 遠鏡頭：身體方向由 okStep 管 */
@@ -25285,7 +25313,7 @@ function vbCamAssist(dt) {
   if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || performance.now() < (walk.contactUntil || 0)) return;
   if (balls.some(b => b.rest < 0.3 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.5)) return;
   let p = null, yawOk = true;
-  const P0 = VM.on && VM.host ? VM.poss[0] : null, setting = walk.setQ || (P0 && P0.setter === vmMe() && P0.stage === 1);
+  const setting = walk.setQ || (VM.on && vmMySet());
   if (setting) { let best = null; for (const b of balls) { if (b.rest > 0.3 || b.mine) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 8 && (!best || d < best.d)) best = { b, d }; } if (best) p = best.b.m.position; }
   if (!p && VB.target && (!walk.recv || walk.recv.hold)) p = VB.target.b.m.position;
   if (!p && !walk.hold && !skill.mode && !walk.sit) {
@@ -25488,6 +25516,12 @@ function vbCue() {
     if (ct && Math.abs(ct.lx) < 1.6) for (const a of VM.ai.values()) {
       if (a.team === vmTeamOf(vmMe()) || a.y < 0.05) continue;
       const [, alz] = VM.host ? [a.x, a.z] : vmL(a.wx ?? 0, a.wz ?? 0); if (Math.abs(alz - ct.lz) < 2.2) { cue = ['block', touch ? '攔網！' : '攔網！（B）']; break; }
+    }
+    /* 12-29 對面是真人起跳扣球也要提示（以前只看電腦球員）；他們碰過球才算，跳發、舉手攔網不算 */
+    const me = vmTeamOf(vmMe()), tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
+    if (!cue && ct && Math.abs(ct.lx) < 1.6 && VM.phase === 'rally' && tc && tc[0] === 1 - me && tc[1] >= 1) for (const p2 of NET.peers.values()) {
+      if (vmTeamOf(p2.id) !== 1 - me || (p2.y || 0) < 0.05 || p2.pose === 9) continue;
+      if (Math.abs(vmL(p2.x, p2.z)[1] - ct.lz) < 2.2) { cue = ['block', touch ? '攔網！' : '攔網！（B）']; break; }
     }
   }
   const kc = vbKeyCue(cue, touch), el = $('vb-cue');
@@ -26024,7 +26058,7 @@ function earlyLeft() {
   if (walk.dive) return walk.dive.t > 0 ? 9 : 0;
   return Math.max(0, walk.down || 0);
 }
-function earlyTeach() { return !!((typeof SPK !== 'undefined' && SPK) || (typeof SETT !== 'undefined' && SETT) || (typeof BLKT !== 'undefined' && BLKT) || (typeof RECT !== 'undefined' && RECT) || (typeof TEACH !== 'undefined' && TEACH)); }   // 教學自己管什麼時候算
+function earlyTeach() { return !!((typeof SPK !== 'undefined' && SPK) || (typeof SETT !== 'undefined' && SETT) || (typeof BLKT !== 'undefined' && BLKT) || (typeof RECT !== 'undefined' && RECT) || (typeof TEACH !== 'undefined' && TEACH && TEACH.on)); }   // 教學自己管什麼時候算；教完、按跳過以後跟正式比賽一樣
 function earlySide() { const b = VM.on && VM.ball, t = b ? vmTeamOf(vmMe()) : -1; return t < 0 ? 0 : Math.sign(vmL(b.m.position.x, b.m.position.z)[0]) * vmSide(t); }   // 1＝球在我這邊、-1＝在對面
 function earlyTouch() { const T = VM.on && vmTouchNow(); return T ? [T.team, T.n, T.last].join() : ''; }
 function earlyBad(q) {
@@ -26413,8 +26447,8 @@ function pfPrac() {
   if (!PF.psg || PF.psg.c !== ct.c || (Math.abs(ct.lx) > 1 && Math.sign(ct.lx) !== PF.psg.sg)) PF.psg = { c: ct.c, sg: Math.sign(ct.lx) || 1 };   // 繞到對面才換邊，站在網子旁邊不來回跳
   return PF.psg;
 }
-// 手機練習以前一律先給第一人稱（只有比賽先給第三人稱）→ 用新手感的人練習也先給第三人稱；看教練示範時照舊第一人稱，自己才不會擋住
-function pfPracT() { return PF.on && !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
+// 手機練習以前一律先給第一人稱（只有比賽先給第三人稱）→ 練習也先給第三人稱（12-29 起電腦、舊手感也一樣，照設定「預設第三人稱」）；看教練示範時照舊第一人稱，自己才不會擋住
+function pfPracT() { return !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
 const pfPep = () => !VM.on && !!(VB.npc && vbPep());   // 陪練對碰：對象不一定在網子那邊，照畫面的方向
 const pfSolo = () => !VM.on && !TUT_COACH.id;   // 自己練球：沒有教練、沒有隊伍
 function pfCt() { return VM.on ? { c: VM.c, sg: vmSide(vmTeamOf(vmMe())) } : pfPrac() || PF.ct; }
@@ -26431,7 +26465,7 @@ function pfPh() {   // 比賽的階段；練習：拿著球＝發球、有球在
   if (VM.on) return VM.phase; if (walk.hold || walk.jserve || walk.serve) return 'serve';
   return pfBall() || walk.air || walk.jumpPrep || walk.chargeArm ? 'rally' : TUT_COACH.id && TUT_COACH.id !== 'move' ? 'serve' : 'dead';
 }
-function pfMatch() { return !walk.sit && !LOBBY_MODE && (!TRIAL || VBSettings.values.feel === true) /* 新手機玩家第一場就用新的 */ && !roomSpectator() && (VM.on ? !!VM.c && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && vmTeamOf(vmMe()) >= 0 : !!pfPrac()); }
+function pfMatch() { return !walk.sit && !LOBBY_MODE && !roomSpectator() && (VM.on ? !!VM.c && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && vmTeamOf(vmMe()) >= 0 : !!pfPrac()); }
 function pfThird() { const k = roomViewLock(); return k ? k === 'third' : TP.manual != null ? TP.manual : !!VBSettings.values.third; }   // 選的是不是第三人稱（跟 tpActive 一樣，但重播、暫停時不變，按鈕的字才不會跳）
 function pfCam() { return !!PF && PF.on && walk.on && pfMatch() && tpActive(); }
 function pfShow() { return PF.test && PF.ask && walk.on && !window.__rkOn && pfMatch() && roomViewLock() !== 'first'; }   // 按鈕：第一人稱也看得到（手機開賽是第一人稱，不然找不到）；房主規定第一人稱就收起來
@@ -26690,13 +26724,22 @@ function pcRaw(vx, vz) { return PCR.raw && (vx || vz) ? [vx - PCR.v[0] + PCR.raw
 //   力道自己算，球一定到那個點；不吸到隊友身上。放開就記住，球到手上時舉出去；還按著球就到了＝用當下那一段舉出去
 //   點一下、按一下下一定是又低又快的球（12-29 使用者「我只點一下而已還是沒有舉出A B 直接是高球」：以前中間手沒跳就自己改成高球）。有人跳起來＝0.28 秒送到他手上；沒有＝低球給跑得到的前排，最高 3.3 公尺
 //   方向：往左滑＝往 4 號位再過去一點的快攻、往右滑＝背後的快攻、往下＝後排低球；放開以後、球到手以前，手指在畫面上再滑還能改
-//   身體一開始面向左邊（沿著網子），往右就是背舉；畫面不跟著轉。只管手機新版比賽裡的第二下；第一人稱、電腦、舊版、接發球、第三下、練習場、正在教學時都照舊
+//   身體一開始面向左邊（沿著網子），往右就是背舉；畫面不跟著轉。手機新版的第二下都用這一套：比賽、自由練習、專項、陪練、新手教學、體驗場（12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」）；電腦、舊版、接發球、第三下照舊。第一人稱也用（12-29）：畫面不自己轉，方向照畫面看的那邊算
 const SH_LIVE = true;   // 12-29 使用者試過：「第一部分手機都可以了都上正式」
 const SH_C = { t: [0.2, 0.45, 0.75] /* 按到幾秒換下一種 */, pull: 22 /* 轉手機要轉到幾個像素才算有拉 */, flick: 13 /* 手指滑幾個像素就算（12-29 使用者「我如果只能點一下下我怎麼分方向」：點的時候順手滑一下就好；手指按著抖大多在 8 以內；按久一點手指會滾，要多 3 個像素） */, top: 3.3 /* 點一下、還沒有人跳：球最高飛到幾公尺 */, reach: 1.3 /* 低球最多離隊友幾公尺 */, max: 60, gyro: 64 /* 轉手機 1 弧度＝拉幾個像素 */, back: 1.75 /* 離左邊超過幾弧度＝背舉 */, turn: 10, flat: [0.55, 0.05], high: [1.25, 0.04] /* 球飛幾秒：固定＋每公尺 */, wait: 3 /* 放開後最多等球幾秒 */, still: -0.5 /* 一直按著沒放：當成早這麼多秒，品質約 9 折 */ };
 const SH_ON = (() => { const L = typeof location === 'undefined' ? {} : location, q = /[?&]sethold=([01])(&|$)/.exec(L.search || ''), test = L.hostname === 'private-test.volleycourt-static.pages.dev'; return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1] === '1' : SH_LIVE || test; })();
 function setHoldUse(kind, back) {
-  return SH_ON && kind === 'set' && !back && VM.on && VM.phase === 'rally' && typeof pfCam === 'function' && pfCam() && !(typeof TEACH !== 'undefined' && TEACH && TEACH.on) /* 正在教的時候照舊；教完、略過以後跟正式比賽一樣，不然體驗場學的跟之後打的不同 */ && !(typeof SETT !== 'undefined' && SETT) && !(VM.ext && vbExtMine());
+  return SH_ON && kind === 'set' && !back && (!VM.on || VM.phase === 'rally') && typeof pfMatch === 'function' && PF.on && walk.on && pfMatch() && !(VM.on && VM.ext && vbExtMine());
 }
+// 練習場沒有隊友：陪練對碰＝不拉就舉給他；舉進籃框＝往籃框那邊拉（差 30 度內）就對準籃框
+const SH_MATES = () => (VM.on && VM.team[vmTeamOf(vmMe())]) || [];
+function setHoldPep(k) { const n = !VM.on && typeof vbPep === 'function' && vbPep(); return n ? { name: '陪練', x: n.x, z: n.z, y: 2.2, kind: 'set', k, T: 0, pep: true, quick: [0.8, 0.95, 1.1, 1.5][k] } : null; }
+function setHoldHoop(t, H) {
+  const o = !VM.on && t.k >= 2 && typeof TUT_COACH === 'object' && TUT_COACH.chSetSpot?.(); if (!o) return t;
+  return Math.abs(okAng(Math.atan2(o.x - H.x, o.z - H.z) - Math.atan2(t.x - H.x, t.z - H.z))) < 0.52 ? { ...t, name: o.name, x: o.x, z: o.z, y: o.y } : t;
+}
+let SH_DID = null;   // 最後舉出去的是哪一種、往哪邊（舉球課看這個）
+function setHoldDid() { const s = SH_DID, h = s && s.hold; if (!h) return null; const d = h.on ? setHoldDir(h, vbManualSetHand()) : null; return { k: s.k, qw: s.qw, dir: !d ? '' : s.back ? 'R' : d[1] > Math.abs(d[0]) * 0.6 ? 'L' : 'F' }; }
 const setHoldK = (sec) => { let k = 0; while (k < 3 && sec >= SH_C.t[k]) k++; return k; };   // 0 A 快、1 B 快、2 平快、3 高球
 // 場上位置 → [離網幾公尺, 往 4 號位那邊幾公尺]，和倒過來
 function setHoldL(x, z) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, x, z); return [lx * sg, lz * sg]; }
@@ -26705,9 +26748,11 @@ function setHoldPt(l, w, k, T) {
   const [x, z] = setHoldW(l, w), back = l > 2, nm = back ? ['後排 5 號位', '後排 6 號位', '後排 1 號位'] : ['4 號位', '3 號位', '2 號位'];
   return { name: nm[w > 1.65 ? 0 : w < -1.65 ? 2 : 1], x, z, y: back ? 3 : 2.95, kind: 'set', k, T };
 }
-const setHoldPulled = (h) => Math.hypot(h.x, h.y) >= (SH_C.flick + (h.k ? 3 : 0)) * (h.on ? 0.55 : 1) || Math.hypot(h.x + h.g, h.y) >= SH_C.pull * (h.on ? 0.55 : 1);
+const setHoldPulled = (h) => !!h.bk || Math.hypot(h.x, h.y) >= (SH_C.flick + (h.k ? 3 : 0)) * (h.on ? 0.55 : 1) || Math.hypot(h.x + h.g, h.y) >= SH_C.pull * (h.on ? 0.55 : 1);
+const setHoldFp = () => !pfCam();   // 第一人稱：身體就是畫面，自己轉會暈
 function setHoldDir(h, H) {   // 手指拉的方向換成場上的方向：[離網變多少, 往 4 號位那邊多少]
-  const px = h.x + h.g, a = PF.yaw, rx = Math.cos(a), rz = -Math.sin(a), fx = -Math.sin(a), fz = -Math.cos(a), [hl, hw] = setHoldL(H.x, H.z), [el, ew] = setHoldL(H.x + rx * px - fx * h.y, H.z + rz * px - fz * h.y); return [el - hl, ew - hw];
+  if (h.bk) return [0, -1];
+  const px = h.x + h.g, a = setHoldFp() ? walk.yaw : PF.yaw, rx = Math.cos(a), rz = -Math.sin(a), fx = -Math.sin(a), fz = -Math.cos(a), [hl, hw] = setHoldL(H.x, H.z), [el, ew] = setHoldL(H.x + rx * px - fx * h.y, H.z + rz * px - fz * h.y); return [el - hl, ew - hw];
 }
 function setHoldQw(h, H) {   // 點一下、按一下下是哪一種快攻：A 前面、B 往 4 號位再遠一點、C 背後；''＝不是快攻（按得久、往下滑給後排）。中間手（engine/ai.js）看這個決定往哪跑
   if (h.k >= 2) return ''; if (!h.on) return h.k ? 'B' : 'A';
@@ -26715,8 +26760,9 @@ function setHoldQw(h, H) {   // 點一下、按一下下是哪一種快攻：A �
 }
 const SH_AT = { A: 1.1, B: 2.1, C: -1.2 };   // 快攻點離舉球的人往 4 號位那邊幾公尺
 function setHoldLow(H, qw) {   // 沒有人跳起來：低球給跑得到的前排隊友。先挑離快攻點最近的（中間手優先），他跑不到那裡就給他跑得到的地方
+  const P = qw !== 'C' && setHoldPep(qw === 'B' ? 1 : 0); if (P) return P;
   const me = vmMe(), [hl, hw] = setHoldL(H.x, H.z), dl = clamp(hl - 0.3, 0.95, 1.6), dw = clamp(hw + SH_AT[qw], -3.6, 3.6); let best = null;
-  for (const id of VM.team[vmTeamOf(me)] || []) {
+  for (const id of SH_MATES()) {
     if (!id || id === me || (VM.six && !vm6Front(id))) continue; const p = vmPos(id); if (!p) continue;
     const [x, z] = vmW(p.x, p.z), [l, w] = setHoldL(x, z), d = Math.hypot(l - 0.5 - dl, w - dw), c = d - (VM.six && !vmSmallCount() && VM.role[id] === 'MB' ? 1.5 : 0); if (!best || c < best.c) best = { c, d, id, l: l - 0.5, w };
   }
@@ -26726,10 +26772,11 @@ function setHoldLow(H, qw) {   // 沒有人跳起來：低球給跑得到的前�
 }
 const setHoldName = (s) => s.qw ? (s.qw === 'C' ? '背快' : s.qw + ' 快') : s.to.k >= 3 ? '高球' : '平快';   // 寫在舉球鍵上
 function setHoldLate(l, w) {   // 兩個人的隊伍：平快時隊友還離很遠，就飛久一點讓他跑得到（不然往右平快 12 球只打到 3 球）
-  const T = VM.team[vmTeamOf(vmMe())] || [], id = T.length === 2 && T.find((i) => i && i !== vmMe()), p = id && vmPos(id); if (!p) return 0;
+  const T = SH_MATES(), id = T.length === 2 && T.find((i) => i && i !== vmMe()), p = id && vmPos(id); if (!p) return 0;
   const [x, z] = vmW(p.x, p.z), [pl, pw] = setHoldL(x, z); return 0.35 + Math.hypot(pl - l - 0.4, pw - w) / 3.6;
 }
-function setHoldTo(h, H) {   // 這一下要舉到哪裡
+const setHoldTo = (h, H) => setHoldHoop(setHoldTo0(h, H), H);
+function setHoldTo0(h, H) {   // 這一下要舉到哪裡
   const [hl, hw] = setHoldL(H.x, H.z), k = h.k;
   if (h.qw) return setHoldLow(H, h.qw);
   if (h.on) {   // 畫面的方向 → 場上的方向；沿著前排、後排兩條線找最接近那個方向的點，哪裡都停得住
@@ -26737,29 +26784,34 @@ function setHoldTo(h, H) {   // 這一下要舉到哪裡
     for (const [l, m, c] of [[1, 3.3, 0], [3, 3, 0.45]]) for (let w = -m; w <= m + 1e-6; w += 0.05) { const dl = l - hl, dw = w - hw; if (Math.hypot(dl, dw) < (k < 3 ? 0.8 : 0.3)) continue; const s = Math.abs(okAng(Math.atan2(dw, dl) - want)) + c; if (!best || s < best.s) best = { s, l, w }; }
     return setHoldPt(best.l, best.w, k < 3 ? 2 : 3, k === 2 ? setHoldLate(best.l, best.w) : 0);
   }
+  const P = setHoldPep(k); if (P) return P;
   return setHoldPt(1, 3.3, k, k < 3 ? setHoldLate(1, 3.3) : 0);
 }
 function setHoldFix(p, shot) {   // 剛好到那個點的力道和角度
-  const to = shot.tap && shot.to.top ? setHoldLow(p, shot.qw) : shot.to, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), F = to.k >= 3 ? SH_C.high : SH_C.flat, hi = SH_C.high[0] + SH_C.high[1] * d, rise = Math.max(0.25, to.top - p.y), T = to.quick || (to.top && Math.sqrt(rise / 4.9) + Math.sqrt(Math.max(0, p.y + rise - to.y) / 4.9)) || Math.min(hi, Math.max(F[0] + F[1] * d, to.T || 0, d < 1 ? 1 : 0)), vh = d / T, vy = (to.y - p.y) / T + 4.9 * T, speed = Math.hypot(vh, vy);
+  SH_DID = shot; const to = shot.tap && shot.to.top ? setHoldLow(p, shot.qw) : shot.to, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), F = to.k >= 3 ? SH_C.high : SH_C.flat, hi = SH_C.high[0] + SH_C.high[1] * d, rise = Math.max(0.25, to.top - p.y), T = to.quick || (to.top && Math.sqrt(rise / 4.9) + Math.sqrt(Math.max(0, p.y + rise - to.y) / 4.9)) || Math.min(hi, Math.max(F[0] + F[1] * d, to.T || 0, d < 1 ? 1 : 0)), vh = d / T, vy = (to.y - p.y) / T + 4.9 * T, speed = Math.hypot(vh, vy);
   return { tap: !!shot.tap, yaw: d < 0.05 ? shot.yaw : Math.atan2(-dx, -dz), speed, angle: Math.atan2(vy, vh), spot: to, dy: 0, dv: 0, low: false, lv: 0.25, hit: true, bands: [{ name: to.name, speed }] };
 }
 const setHoldYaw = (to, H) => Math.atan2(-(to.x - H.x), -(to.z - H.z));
 function setHoldFace(to, H) {   // [身體面向哪裡, 是不是背舉]
+  if (to.pep) return [setHoldYaw(to, H), false];
+  if (setHoldFp()) { const y = Math.hypot(to.x - H.x, to.z - H.z) < 0.5 ? walk.yaw : setHoldYaw(to, H), back = Math.abs(okAng(y - walk.yaw)) > SH_C.back; return [back ? y + Math.PI : y, back]; }   // 點在畫面後面＝背舉的手勢
   const [x, z] = setHoldW(1, 3.3), [ax, az] = setHoldW(1, -3.3), left = Math.atan2(-(x - ax), -(z - az)), y = Math.hypot(to.x - H.x, to.z - H.z) < 0.5 ? left : setHoldYaw(to, H), back = Math.abs(okAng(y - left)) > SH_C.back;
   return [back ? y + Math.PI : y, back];
 }
-const setHoldTurn = (yaw, dt) => { walk.yaw += okAng(yaw - walk.yaw) * (1 - Math.exp(-SH_C.turn * dt)); };
+const setHoldTurn = (yaw, dt) => { if (setHoldFp()) return; walk.yaw += okAng(yaw - walk.yaw) * (1 - Math.exp(-SH_C.turn * dt)); };
+// 隊友就在旁邊把球接起來：球往上飛、剛好經過你的手 → 不是現在舉，等它掉下來（要跑得到）
+function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < RCV_RUN * L.t; }
 function setHoldStep(dt) {   // 每格（vbSetStep）、按下那一刻、放開那一刻
   const a = walk.setAim, q = walk.setQ && walk.setQ.manual;
   if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
   if (!a || a.shot) return;
   const n = vbManualSetBall(), kind = vbManualSetPhase(n && n.b);
-  if (!setHoldUse(kind, a.back)) { if (a.hold) { a.hold = null; a.qb = false; a.qw = ''; if (kind === 'over') a.snap = okAng(PF.net - walk.yaw); } return; }   // 有人先碰了、變成第三下：轉回網子送過去
+  if (!setHoldUse(kind, a.back)) { if (a.hold) { a.hold = null; a.qb = false; a.qw = ''; if (kind === 'over' && !setHoldFp()) a.snap = okAng(PF.net - walk.yaw); } return; }   // 有人先碰了、變成第三下：轉回網子送過去
   const h = a.hold || (a.hold = { x: 0, y: 0, g: 0, on: false, k: 0 }), H = vbManualSetHand(), k = setHoldK((performance.now() - a.chargingAt) / 1000);
   if (k !== h.k && TOUCH.on && navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* ignore */ }
   h.k = k; setHoldPick(h, H); a.snap = 0; a.qb = h.qb; a.qw = h.qw;
   setHoldTurn(setHoldFace(h.to, H)[0], dt);
-  if (dt > 0 && n && n.t <= dt * 1.5 && n.dmin <= vbSetReach(n.b)) { h.still = true; vbManualSetRelease(); }   // 球到手上了還按著
+  if (dt > 0 && n && n.t <= dt * 1.5 && n.dmin <= vbSetReach(n.b) && !setHoldRise(n.b)) { h.still = true; vbManualSetRelease(); }   // 球到手上了還按著
 }
 function setHoldPick(h, H) { h.on = setHoldPulled(h); h.qw = setHoldQw(h, H); h.qb = h.qw === 'B' && typeof vbQuickBOk === 'function' && vbQuickBOk(); h.to = setHoldTo(h, H); }
 function setHoldMake(h, H) { const [face, back] = setHoldFace(h.to, H); return { hold: h, back, fraction: h.k / 3, speed: 7, yaw: back ? face - Math.PI : face, angle: 1, to: h.to, tap: !!h.qw, qw: h.qw, qb: h.qb, k: h.k, still: !!h.still }; }
@@ -26784,7 +26836,7 @@ function setHoldPull(p, e) {   // 手指拉：從按下去的地方算；拉超�
   h.x = x; h.y = y; return true;   // 照手指真正滑的距離，不乘轉視角的靈敏度（12-29：靈敏度調低的人滑 18 點也不算）
 }
 function setHoldGyro(y) { const a = walk.setAim, h = a && !a.shot && !a.back ? a.hold : null; if (!h) return false; h.g = clamp(h.g - y * SH_C.gyro, -SH_C.max, SH_C.max); return true; }   // 轉手機＝左右拉
-function setHoldBack() { const a = walk.setAim, h = a && !a.shot && !a.back ? a.hold : null; if (!h) return false; h.g = h.g > SH_C.pull ? 0 : SH_C.max; return true; }   // 點「背舉」＝往右拉；再點一次＝取消
+function setHoldBack() { const a = walk.setAim, h = a && !a.shot && !a.back ? a.hold : null; if (!h) return false; if (setHoldFp()) { h.bk = !h.bk; return true; } h.g = h.g > SH_C.pull ? 0 : SH_C.max; return true; }   // 點「背舉」＝往右拉；再點一次＝取消
 function setHoldSeg() { const a = walk.setAim, q = walk.setQ && walk.setQ.manual; return q && q.hold ? q.k + 1 : a && a.hold && !a.back ? a.hold.k + 1 : 0; }   // 舉球鍵外圈亮幾格
 function setHoldBig(L) { if (L.on) L.hold = !!((walk.setAim && walk.setAim.hold) || (walk.setQ && walk.setQ.manual && walk.setQ.manual.hold)); if (L.hold && !L.hot) { L.hot = new THREE.Color('#FF6A00'); const m = L.ring.material; m.fog = m.toneMapped = false; m.needsUpdate = true; } return L.hold ? L.hot : null; }   // 試用版的點大一點、橘色（薄荷綠在天空前面看不清楚）；放開後淡掉時不變色
 // ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi（音樂 12-06 改成真實曲子）
@@ -29816,6 +29868,7 @@ const TUT_COACH = {
     const d = this.drill, p = ball.m.position; if (!(ball.floorHit || ball.rest > 0.3 || ball.v.y < 0 && p.y < 2.9)) return;
     const [x, z] = toLocalOf(this.court, p.x, p.z); let best = 2;
     for (const [n, v, name] of this.FSET_AT) { const s = vbSpot({ lx: this.sg }, n, x, z, v), r = Math.hypot(s.lx - x, s.lz - z); if (r < best) { best = r; d.note = '舉到 ' + name; } }
+    if (this.pv?.setDid?.()?.qw) d.note = '快攻';   // 手機點一下＝快攻，不看號位
     d.up = false; this.drillFinish(now, true);
   },
   drillSet(ball, from, now) {   // 舉球員把球從 from 舉到選好的攻擊點
@@ -31563,7 +31616,9 @@ function toBtn() {
 //   第二顆起不停，只亮信號（stage 1）：自己舉出去、隊友打得到才算會
 //   舉球用的就是比賽那一套（vbManualSetPrepare／Release）；第一顆幫三件事：跑的速度剛好趕上、方向和力道剛好、太早放可以再按一次；之後只幫力道
 //   停時間只能用在自己這台打的教學（NET.on 時 teachClock 不會停）
+// 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：手機改教比賽那一套（11-y-z-set-hold.js）——第一顆只停一次「點一下舉球」，放開就好，人自己跑過去、球到手自己舉；第二顆教按久一點＝高球
 var SETT = null;
+const settNew = () => vbSetPhone() && typeof setHoldUse === 'function' && setHoldUse('set', false);
 const SETT_C = { ang: 62, look: 0.35, near: 0.45, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
 const settPitch = () => { const p = 20 + (SETT_C.ang - 35) * 35 / 40; return (vbSetPhone() ? 10 + (p - 20) / 1.4 : p) * Math.PI / 180; };   // vbManualSetShot 反過來：要抬頭幾度
 // 隊友這一下送到網前哪裡：離玩家 2～3.4 公尺（一定要跑，又跑得到）；球多高照要跑多遠
@@ -31586,6 +31641,7 @@ function settStop() { const S = SETT; if (!S) return; settUi(''); S.ring(false);
 const settLeft = () => { const pr = vbPredict(SETT.b.m.position, SETT.b.v, EYE + 0.3); return pr ? pr.t / (VB.ts || 1) : -1; };   // 還有幾秒（真的秒）到手的高度
 const settDist = () => Math.hypot(SETT.at[0] - walk.x, SETT.at[1] - walk.z);
 const settFree = () => !(walk.air || walk.jumpPrep || walk.dive || walk.down > 0 || walk.serve || walk.jserve || walk.emote);   // 現在按舉球有沒有用（剛跳起來、撲倒時沒用：不能停在那裡等他按）
+const settSent = () => !!(walk.setQ && walk.setQ.manual);   // 放開了，記著等球到手
 const settHeld = () => !!(walk.setAim && !walk.setAim.shot);
 const settPush = () => settPushTo(SETT.at);
 function settPushTo(at) {   // 正在往黃圈推嗎（停住時走路那段沒在跑，自己算；方向照畫面）
@@ -31613,6 +31669,12 @@ function settTick(dt) {
   if (S.hit) return false;
   if (S.stage > 1) return false;   // 「打一球」：什麼都不提示
   if (S.stage) { S.ring(!vbSetPhone() && d > SETT_C.near && !settHeld(), ...S.at); settSignal(t, d); return false; }
+  if (settNew()) {   // 手機第一顆：停一次等他按，之後照比賽
+    if (S.ph === 'out') return false;
+    if (S.ph === 'run') { if (settHeld() || settSent() || S.hit) return false; S.aim = S.rel = null; S.ph = 'see'; }   // 按了卻沒記到（球還太遠）：再停一次請他按
+    if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < 0.15) settDone(false, ''); return false; }
+    if (t < 0.15) { settDone(false, ''); return false; } settHold('go'); return true;
+  }
   // 第一顆：停三次
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } S.ring(true, ...S.at); settHold('go'); return true; }
   if (S.ph === 'out') return false;
@@ -31630,7 +31692,7 @@ function settHold(what) { const S = SETT; S.ph = what === 'go' ? 'go?' : what ==
 function settPerfect() { const S = SETT, a = walk.setAim, H = vbManualSetHand(); a.back = false; a.snap = 0; a.chargingAt = performance.now() - S.need * 1000; walk.pitch = S.vp = settPitch(); walk.yaw = S.vy = Math.atan2(-(S.tgt[0] - H.x), -(S.tgt[1] - H.z)); }
 function settDid() {   // 停住時：做對了沒
   const S = SETT;
-  if (S.ph === 'go?') { if (!(vbSetPhone() ? settHeld() : settPush())) return false; S.aim = walk.setAim; S.ph = 'run'; return true; }
+  if (S.ph === 'go?') { if (!(vbSetPhone() ? settHeld() || settSent() : settPush())) return false; S.aim = walk.setAim; S.ph = 'run'; return true; }
   if (S.ph === 'press?') { if (!settHeld()) return false; S.aim = walk.setAim; S.ph = 'hold'; return true; }
   if (S.hit || walk.setQ?.manual) { S.ph = 'out'; return true; }   // 放開了：比賽的舉球自己接著做
   if (settHeld()) { if (S.ui === 're!') settUi('rel', true); } else if (S.ui === 'rel!') settUi('re', true);   // 手指被系統收走：再按一次就好
@@ -31639,7 +31701,7 @@ function settDid() {   // 停住時：做對了沒
 // ---- 第二顆起：不停，該做的時候亮一下
 function settSignal(t, d) {
   const S = SETT, ph = vbSetPhone(); let k = '';
-  if (walk.setQ || S.rel) k = ''; else if (ph) k = settHeld() ? 'rel' : 'go';
+  if (walk.setQ || S.rel) k = ''; else if (settNew()) k = settHeld() ? '' : 'go'; else if (ph) k = settHeld() ? 'rel' : 'go';
   else if (settHeld()) k = 'rel'; else if (t <= S.need + SETT_C.react) k = 'press'; else if (d > SETT_C.near && !S.there) k = 'go';
   settUi(k);
 }
@@ -31665,13 +31727,13 @@ function settUi(k, hold = false) {
   if (!card) return; card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, e = key('sf');
   const pc = { 'go!': `隊友接到了，你去舉　${['w', 'a', 's', 'd'].map(key).join('')}跑到黃圈`, 'press!': `按住${e}`, 'rel!': `球到手上　放開${e}`, 're!': `再按一次${e}　放開`, go: '你去舉　跑到黃圈', press: `看隊友那邊　按住${e}`, rel: '球到手上放開' };
-  const tp = { 'go!': '隊友接到了，你去舉　按住「舉球」', 'rel!': '球到手上　放開', 're!': '再按一次「舉球」　放開', go: '你去舉　按住「舉球」', rel: '球到手上放開' };
+  const tp = settNew() ? { 'go!': '隊友接到了，你去舉　點一下「舉球」', go: '你去舉　這次按久一點，舉高球' } : { 'go!': '隊友接到了，你去舉　按住「舉球」', 'rel!': '球到手上　放開', 're!': '再按一次「舉球」　放開', go: '你去舉　按住「舉球」', rel: '球到手上放開' };
   card.innerHTML = `<b>${(ph ? tp : pc)[id]}</b>`;
 }
 // ---- 按鍵（00-imports-setup.js 最早掛上）：第一顆只收「舉球」，其他打球的鍵先不算；放開的那一下先把方向、力道弄剛好（手指點很快、機器很慢也一樣）
 function settInput(e) {
   const S = SETT; if (!S || !walk.on || walk.paused || VBSettings.isOpen) return;
-  if (e.type === 'keyup' || e.type === 'pointerup') { if (S.stage && settHeld()) walk.setAim.chargingAt = performance.now() - S.need * 1000; /* 不停的那幾顆：這裡學的是「什麼時候去、什麼時候放」，力道先替他弄剛好（差 0.1 秒就飛過頭） */ else if (S.ph === 'rel?' && settHeld()) settPerfect(); return; }
+  if (e.type === 'keyup' || e.type === 'pointerup') { if (settNew()) return; /* 手機：照比賽，力道本來就自己算 */ if (S.stage && settHeld()) walk.setAim.chargingAt = performance.now() - S.need * 1000; /* 不停的那幾顆：這裡學的是「什麼時候去、什麼時候放」，力道先替他弄剛好（差 0.1 秒就飛過頭） */ else if (S.ph === 'rel?' && settHeld()) settPerfect(); return; }
   if (S.stage) return;
   if (e.type === 'pointercancel' || S.ph === 'out') return;
   const tg = e.target && e.target.closest ? e.target : null; let act = '';
@@ -32016,10 +32078,10 @@ function teachTick(dt) {
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
 }
-// 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候舉球按一下就好，放手以後才是真的操作（11-y-z-set-hold.js：按多久選哪種球、往哪滑就舉到哪）
+// 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候只教點一下、按久一點；往哪滑放手以後才講（11-y-z-set-hold.js）。12-29 按跳過的人、「打一球」的人也看得到
 //   → 放手後前三次隊友傳給你舉時，看隊友在哪一邊講怎麼舉；球舉出去就收
 function teachSet() {
-  const T = TEACH, tc = VM.touch, mine = T.learned && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof pfCam === 'function' && pfCam();
+  const T = TEACH, tc = VM.touch, mine = (T.learned || T.skip) && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof setHoldUse === 'function' && setHoldUse('set', false);
   if (!mine) { if (T.setOn) { T.setOn = false; if (T.prompt === 'setL' || T.prompt === 'setR') { T.endAt = 0; teachUi(''); } } return; }
   if (T.setOn || (T.setN || 0) >= 3) return;
   const a = vmPos(tc.last), me = vmPos(vmMe()); if (!a || !me) return;
@@ -32287,6 +32349,7 @@ function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi(AI_GAME)); }
 ROOM_UI = createRoomFlowUI({getRoom:()=>ROOM,me:vmMe,name:id=>id===vmMe()?(NET.name || VBSettings.values.nickname || '你'):NET.peers.get(id)?.n || '球友',release:()=>{unlockMouse();walk.keys.clear();},ready:roomReady,start:roomStart});
 if (new URLSearchParams(location.search).has('practice') && !VS_AI) {
   ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,mainCourt:roomMainCourt,sideOf:roomSideOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
+  TUT_COACH.pv ||= { third: () => pfPracT() && pfThird(), noArrow: () => false, end() {} };   // 電腦：練習也先給第三人稱（12-29）→ 餵球的人站旁邊；手機的在 17-touch.js 換掉
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
   tutorialScript.onload = () => {
@@ -32850,7 +32913,7 @@ async function prepareCreatorShot() {
 //   扣：地上按住＝起跳＋蓄力；（沒有陀螺儀時）按住拖曳＝左右定方向、往上打長、往下扣釘；放開＝揮臂；在空中輕點一下＝吊球
 //       拿著球（發球區）：按住「扣」蓄力（可拖曳調落點）、放開＝拋球（短＝矮拋飄球、長＝高拋會轉，跟電腦一樣）；拋完自動助跑、準時起跳（照以前），空中按住「扣」放開打
 //   舉：按住＝抬手集氣（按越久越大力），拖曳或轉手機瞄準，球到手上時放開＝推出去；另一隻手指點一下畫面＝換正舉／背舉
-//       輪到電腦隊友舉、球不在身邊時按住＝喊球輪盤（往要的位置拖、放開）
+//       12-29 拿掉喊球輪盤：以前只有跟電腦打、訪客場會跳出來，連線場沒有（使用者「喊球不要做 這會複雜化」）→ 每種比賽都一樣是抬手
 //   攔：按住＝起跳攔網，左右拖＝雙手往左右移
 //   轉動手機瞄準（陀螺儀，使用者 2026-11-17 要求）：按住「扣」的時候，轉動手機＝轉視角——左右轉＝方向、往下傾＝往下扣（落點近、釘）、往上＝打長；
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
@@ -32928,7 +32991,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_VIEW, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
       PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
-      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, set4: () => PF.on && TP.manual !== false /* 按「舉」會先面向 4 號位：舉球課換新的教法 */, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
+      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, set4: () => SH_ON && PF.on /* 跟比賽一樣的舉球：舉球課教這一套 */, setDid: setHoldDid, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
       addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
       // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
@@ -32973,7 +33036,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       svg += `<g data-n="${g.at + i}"><path class="f" d="M${pt(g.r0, a0)}L${pt(g.r1, a0)}${arc}L${pt(g.r0, a1)}A${g.r0} ${g.r0} 0 0 0 ${pt(g.r0, a0)}Z"/><path class="a" d="M${pt(g.r1, a0)}${arc}"/></g>`;
     }
     el.innerHTML = `<svg aria-hidden="true">${svg}</svg>`;
-    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); el.append(c); });
+    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); c.insertAdjacentHTML('beforeend', EMO_LOCK); el.append(c); });
     name.style.left = cx + R + 24 + 'px'; name.style.top = cy + 64 + 'px'; name.hidden = true; el.append(name); menu.append(el);
     EMO.menu = { all: w, w, pages: 1, page: 0, pick: null, fan: { cx, cy, R, rings, el, name } }; menu.hidden = false; emoMenuOff(); return true;
   };
@@ -33074,11 +33137,6 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); }); addEventListener('pagehide', releaseAll); addEventListener('blur', releaseAll);
   tag.textContent = '左半邊按住＝移動';
 
-  // 輪到電腦隊友舉球、球不會到我手邊：「舉」＝喊球輪盤
-  const touchCallTime = () => {
-    if (!VM.on || !VM.host || walk.hold || vbManualSetBall()) return false;
-    const P = VM.poss[0]; return !!P && P.stage < 2 && P.setter !== vmMe() && VM.team[0].some((id) => VM.ai.has(id));
-  };
   // 球會從頭上過：站著的舉球手高度碰不到（落到那個高度時離你超過 1.6 m）、跳起來的高度碰得到（1.2 m 內、0.9 秒內）
   const touchHighBall = () => {
     const H = vbManualSetHand().y;
@@ -33146,40 +33204,34 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     set: {
       down(p) {
         // 12-08 使用者：球會從頭上過（站著舉碰不到、跳起來碰得到）：按「舉」自動跳起來舉，離地後才開始舉
-        if (!touchCallTime() && !walk.air && !walk.hold && touchHighBall()) {
+        if (!walk.air && !walk.hold && touchHighBall()) {
           vbJump('attack'); if (walk.jumpPrep) walk.jumpPrep.set = true;   /* 為了舉球跳的：手感試玩版的扣球鏡頭不拉 */
           p.jw = true; const t0 = performance.now();
           const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; if (walk.setAim.hold) { walk.setAim.chargingAt = p.rel ? performance.now() - p.rel + t0 : t0; setHoldPull(p, { clientX: p.cx, clientY: p.cy }); } if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
           requestAnimationFrame(wait); return;
         }
-        if (!touchCallTime()) {   // 12-01：跟電腦的 Q 一樣（正舉、上手接球、第三球送過網）
-          const had = !!walk.hold; vbManualSetPrepare(false);
-          if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; } else if (had && !walk.hold) p.man = true;
-          return;
-        }
-        setWheelOpen(); if (!SETM.m) return;
-        p.lx = p.x; p.ly = p.y; TOUCH.setId = p.id;
-        const c = $('set-menu').querySelector('.sw-center small'); if (c) c.innerHTML = '拖到位置放開<br>另一指點畫面換' + (SETM.page ? '前排' : '後排');
+        // 12-01：跟電腦的 Q 一樣（正舉、上手接球、第三球送過網）
+        const had = !!walk.hold; vbManualSetPrepare(false);
+        if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; } else if (had && !walk.hold) p.man = true;
       },
       move(p, dx, dy, e) {
         if (p.man) {   // 拖曳＝轉視角瞄準（左右＝方向、往上拖＝高球）
           if (!walk.setAim || walk.setAim.shot || (typeof setHoldPull === 'function' && setHoldPull(p, e))) return;
           const k = 0.005 * VBSettings.values.sensitivity, kf = typeof pfCam === 'function' && pfCam(), kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k;   /* 12-27 使用者「舉球…靈敏度要高一點點」：左右 1.6→2、上下 1→1.25 倍，轉手機 1.25 倍 */
           walk.yaw -= (e.clientX - p.mx) * kx; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
-          p.mx = e.clientX; p.my = e.clientY; return;
-        }
-        if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
-      up(p, dx = 0, dy = 0) { if (p.jw) { p.rel = performance.now(); return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) { if (typeof setHoldPull === 'function') setHoldPull(p, { clientX: p.x + dx, clientY: p.y + dy }); /* 滑得很快：最後一小段跟著放開一起來 */ vbManualSetRelease(); } return; } if (SETM.m) setMenuClose(true); },
+          p.mx = e.clientX; p.my = e.clientY;
+        } },
+      up(p, dx = 0, dy = 0) { if (p.jw) { p.rel = performance.now(); return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) { if (typeof setHoldPull === 'function') setHoldPull(p, { clientX: p.x + dx, clientY: p.y + dy }); /* 滑得很快：最後一小段跟著放開一起來 */ vbManualSetRelease(); } } },
     },
     pass: { down() { passToFacing(); } },
   };
-  /* 12-14 簡單操作：四顆鍵位置和功能都固定，按什麼做什麼（動作在 11-y-one-key.js）；按著滑＝瞄準。隊友舉球時的「舉」照舊是喊球輪盤 */
+  /* 12-14 簡單操作：四顆鍵位置和功能都固定，按什麼做什麼（動作在 11-y-one-key.js）；按著滑＝瞄準 */
   const okPr = (k) => ({ down() { okPress(k); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } });
   const OKA = { bump: okPr('recv'), set: okPr('set'), block: okPr('block'), spike: {
     down(p) { if (walk.hold) { p.srv = true; ACT.spike.down(p); GYRO.on = false; OK1.srv = [0, 0]; return; } okPress(walk.jserve && !walk.jserve.hit ? 'serve2' : 'spike'); },
     move(p, dx, dy) { if (p.srv) OK1.srv = [dx, dy]; else okSwipe(dx, dy); },
     up(p, dx, dy, dur) { if (p.srv) { okAimKeep(); ACT.spike.up(p, dx, dy, dur); OK1.srv = null; } else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } } } };
-  const actOf = (k) => (okOn() && OKA[k] && !(k === 'set' && touchCallTime() && OK1.ph && OK1.ph.act === 'spike' && !OK1.ph.b) ? OKA[k] : ACT[k]);
+  const actOf = (k) => (okOn() && OKA[k] ? OKA[k] : ACT[k]);
   /* 12-06 使用者：手指按著一顆鈕滑到另一顆＝換成那顆（例：按著扣球滑到攔網＝攔網）。原本的鈕當「取消」收尾（扣球不會扣出去）
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const RESUME = [joyResume], PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src: e.src, preventDefault() {}, stopPropagation() {} });
@@ -33230,7 +33282,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       clearTimeout(b._rel); b._dn = performance.now(); b.classList.add('on'); b.classList.remove('rel', 'drag'); buzz();
       const PA = pressNow(), PQ = typeof EARLY !== 'undefined' ? EARLY.q : null, PS = pressStuck();   // 12-29 按了沒反應＝這顆鍵抖一下（08-z-press.js）
       const EK = earlyPad(b, A, () => p), EQ = EK || !EARLY.on ? null : EARLY.q; if (EK) p.early = true;   // 12-29 早按也算：快落地、快站起來時按的先記著（11-y-early.js）
-      if ((walk.dive || walk.down > 0) && (A === ACT.bump || (A === ACT.set && !touchCallTime()))) p.wait = true; else if (!EK) A.down && A.down(p); if (EQ && !EK) EQ.r = walk.recv; if (!(p && (p.wait || p.early)) && !pressDid(PA, PQ, PS)) pressNo(b, b.dataset.act);   // 12-23 倒地時先按住「接」「舉」：站起來手指還在就接上（resume）
+      if ((walk.dive || walk.down > 0) && (A === ACT.bump || A === ACT.set)) p.wait = true; else if (!EK) A.down && A.down(p); if (EQ && !EK) EQ.r = walk.recv; if (!(p && (p.wait || p.early)) && !pressDid(PA, PQ, PS)) pressNo(b, b.dataset.act);   // 12-23 倒地時先按住「接」「舉」：站起來手指還在就接上（resume）
       TOUCH.last = { act: b.dataset.act, t: performance.now() };   // 12-20 碰到球時閃哪顆鍵（touchHitFx）
       { const ic = b.querySelector('.tic'), q = b.getBoundingClientRect(); if (ic && q.width) { const r = document.createElement('i'); r.className = 'trip'; r.style.left = (e.clientX - q.left) / q.width * 100 + '%'; r.style.top = (e.clientY - q.top) / q.height * 100 + '%'; ic.appendChild(r); setTimeout(() => r.remove(), 450); } if (p) p.kn = knobNew(b, e, q.width); }   // 12-20 手指那裡一圈波紋
     };
@@ -33441,6 +33493,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && (gk && ph.k !== 'serve' ? gk : ph.main) === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
+      pad.classList.toggle('pm', !!pad.querySelector('.tmain, .hot'));   /* 有沒有主要的那顆（樣式用；以前寫 :has 很貴） */
       pad.classList.toggle('srv', !!ph && ph.k === 'serve'); padText();
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
