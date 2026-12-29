@@ -9,6 +9,9 @@ export const POWER = {
   hit: { lead: 0.16, arch: -0.26, max: -0.36, open: 0.2, hip: 0.1, hipGo: 0.16, thigh: 0.22, knee: 0.8, kmax: 1.15, fold: 0.12 },   // 扣球：往後拉開（連原本的最多到 max）、肩膀和髖打開幾弧度；揮的時候髖先轉過去；大腿往後、膝蓋彎（最多到 kmax）；打完前彎
   set: { dip: 0.13, low: 0.17, hand: 0.1, handGo: 0.12 },   // 舉球：蹲多少公尺、碰球前幾秒最低；手低多少、最後幾秒才往上
   bump: { lean: 0.14, max: 0.6, back: -0.08 },                      // 接球：碰球前上身往前壓，碰到後跟著腿抬起來
+  //   12-29 攔網（使用者說樣板「整體感覺品質提升了」→ 用到其他動作）：以前從離地到落地身體、腿一整秒完全不動，腿還在離地下一格突然打直
+  //   蹬地（髖先低 dip、腳留在地上，push 秒內蹬直）→ 上升時小腿放鬆往後（trail、knee）→ 碰球前 lead 秒收腹往網子對面壓（press；腿往前 kick）→ 放開、腿伸直等落地
+  block: { dip: 0.15, push: 0.17, trail: 0.14, knee: 0.42, press: 0.17, kick: -0.3, lead: 0.15, hold: 0.1, back: -0.05 },
 };
 const KEY = ['a', 'y', 'pv', 'th', 'kn'];   // 前彎、肩轉、髖轉、大腿往後、膝蓋彎
 const SP = [0.25, 0.4, 0.35], QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QP = new THREE.Quaternion();
@@ -41,19 +44,26 @@ export function powerStep(av, R, dt, ds, jy, K) {
     const P = POWER.set, v = R.step && R.step.v ? Math.hypot(R.step.v.x, R.step.v.z) : 0; act = 'set'; if (S.on !== 'set') { S.on = 'set'; S.t0 = s.t; }
     const w = (1 - c01(av._lowK || 0)) * (1 - 0.7 * c01((v - 0.8) / 0.8)) * c01((S.t0 - 0.08) / 0.2) * (1 - (av._one ? av._one.w : 0)), g = ease((S.t0 - s.t) / Math.max(0.05, S.t0 - P.low));
     dip = P.dip * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.low)); hand = P.hand * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.handGo));
+  } else if (tk === 'block' && av._blk && av._blk.st === 1) {   // 手不去追球（12-11、12-24 使用者說過不要）：只是整個人收腹，兩隻手跟著往前壓過網
+    const P = POWER.block, A = av._blk; act = 'block'; rate = 16; if (S.on !== 'block') { S.on = 'block'; S.bt = 0; S.by = jy; S.dn = false; } S.bt += D; if (jy < S.by - 1e-4) S.dn = true; if (D > 0) S.by = jy;
+    const hi = ease((jy - 0.45) / 0.3), ball = A.on ? ease(1 - (A.t - 0.05) / P.lead) : A.push >= 0 ? 1 - ease((A.push - P.hold) / 0.22) : 0, idle = !A.on && A.push < 0 ? ease((jy - 0.8) / 0.18) * 0.75 : 0;   // 沒有球來：到最高點也往前壓一下
+    const p = Math.max(ball, idle) * hi, rise = Math.sin(Math.PI * c01((S.bt - 0.1) / 0.45)) * (1 - p), dn = S.dn ? ease((0.75 - jy) / 0.5) : 0;
+    if (A.on || A.push >= 0) rate = 40; T.a = P.press * p + (A.push >= P.hold ? P.back * Math.sin(Math.PI * c01((A.push - P.hold) / 0.4)) : 0); T.th = P.trail * rise + P.kick * p - 0.1 * dn; T.kn = P.knee * rise + 0.06 * p + 0.12 * dn;
+    dip = P.dip * ds * Math.sin(Math.PI * c01((S.bt + 0.02) / (P.push + 0.02))) * (A.on ? c01((A.t - 0.04) / 0.1) : A.push >= 0 ? 0 : 1);
   } else { S.on = null; S.q = 9; }
   if (!act && !S.live) return;
   // 換姿勢那一格軀幹會突然彎過去：多出來的先扣住，分幾格補完
   if (act === 'spike' || S.c) { const b = b0; if (S.b != null && act === 'spike') { const j = b - S.b, m = 2.2 * Math.max(D, 0.004); S.c -= j - Math.max(-m, Math.min(m, j)); S.c = Math.max(-0.5, Math.min(0.5, S.c)); } S.b = b; S.c *= Math.exp(-13 * D); if (Math.abs(S.c) < 0.002) S.c = 0; } else S.b = null;
   const e = 1 - Math.exp(-(act ? rate : 14) * D); let on = Math.abs(S.c); for (const n of KEY) { S[n] += (T[n] - S[n]) * e; if (!act && Math.abs(S[n]) < 0.002) S[n] = 0; on += Math.abs(S[n]); }
-  S.dip = act === 'set' ? dip : s && s.push >= 0 ? Math.max(0, S.dip - 2.5 * D) /* 已經碰到球：馬上站回來 */ : S.dip * Math.exp(-14 * D); if (S.dip < 0.001) S.dip = 0; R.pwH = hand; S.live = !!act || on > 0 || S.dip > 0;
+  S.dip = act === 'set' || act === 'block' ? dip : s && s.push >= 0 ? Math.max(0, S.dip - 2.5 * D) /* 已經碰到球：馬上站回來 */ : S.dip * Math.exp(-14 * D); if (S.dip < 0.001) S.dip = 0; R.pwH = hand; S.live = !!act || on > 0 || S.dip > 0;
   const a = S.a + S.c;
-  if (S.dip) {   // 蹲：髖往下，腳踩在原地
+  if (S.dip) {   // 蹲：髖往下，腳踩在原地（攔網起跳：腳離地的那一點先放回地上，腿伸直了才真的離地）
+    const lift = act === 'block' ? Math.min(Math.max(0, Math.min(...['l', 'r'].map((x) => K.wpos(B['ball_' + x] || B['foot_' + x]).y)) - av.g.getWorldPosition(V()).y - 0.03 * ds) /* 腳尖最多放回地面，不陷下去 */, jy * 1.15 * ds, Math.max(S.dip, 0.3 * ds * c01(1.6 - S.bt / 0.07))) : 0;
     const ft = ['l', 'r'].map((x) => [K.wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), K.wpos(B['calf_' + x])]);
     R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(V()).addScaledVector(UP, -S.dip).addScaledVector(F, -0.25 * S.dip))); R.root.updateMatrixWorld(true);
-    ['l', 'r'].forEach((x, i) => { K.ikLeg(B, x, ft[i][0], ft[i][2].addScaledVector(F, 0.35)); K.setWorldQ(B['foot_' + x], ft[i][1]); });
+    ['l', 'r'].forEach((x, i) => { if (lift) ft[i][0].y -= lift; K.ikLeg(B, x, ft[i][0], ft[i][2].addScaledVector(F, 0.35)); K.setWorldQ(B['foot_' + x], ft[i][1]); });
   }
-  const sh = act !== 'set' && jy > 0.05 ? B['upperarm_' + (av.left ? 'l' : 'r')] : null, s0 = sh && K.wpos(sh), pv = jy > 0.05 ? S.pv : 0, lean = a + (S.dip ? 0.5 * S.dip : 0);
+  const sh = act !== 'set' && jy > 0.05 && !(act === 'block' && S.dip) ? B['upperarm_' + (av.left ? 'l' : 'r')] : null, s0 = sh && K.wpos(sh), pv = jy > 0.05 ? S.pv : 0, lean = a + (S.dip ? 0.5 * S.dip : 0);
   if (Math.abs(pv) > 0.002) turn(B.pelvis, UP, pv);   // 站在地上不轉髖，腳才不會滑
   if (Math.abs(lean) > 0.002 || Math.abs(S.y - pv) > 0.002) { ['spine_01', 'spine_02', 'spine_03'].forEach((n, i) => turn(B[n], L, lean * SP[i], S.y - pv, SP[i])); turn(B.neck_01, L, -lean * 0.75, -S.y); }   // 頭留在原來的方向看球
   if (jy > 0.05 && (S.th || S.kn)) for (const x of ['l', 'r']) { const f = (x === 'l') === !!av.left ? 1 : 0.75; turn(B['thigh_' + x], L, S.th * f); turn(B['calf_' + x], L, S.kn * f); }
