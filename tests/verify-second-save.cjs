@@ -10,8 +10,8 @@ function hit({ second = true, py = 0.6, dive = false, face = [1, 0], armDeg = nu
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)), rkGauss: () => 0, vbCourt: () => ({ c: {}, lx: 2, lz: 0 }), vbExtMine: () => false, vbPep: () => null, BALL_R: 0.105,
     vmSecond: () => second, toLocalOf: (c, x, z) => [x, z], toWorldOf: (c, x, z) => [x, z], vbSpot: () => ({ lx: 1.8, lz: -1.2, y: 2.6 }) };
   vm.createContext(ctx);
-  for (const l of ['const DIVE_PULL', 'const RECV_ARM', 'const SECOND_TOP', 'const SECOND_PULL']) vm.runInContext(line(l), ctx);
-  for (const n of ['vbSecondAcc', 'vbReceiveTarget']) vm.runInContext(fn(n), ctx);
+  for (const l of ['const DIVE_PULL', 'const RECV_ARM', 'const SECOND_TOP', 'const SECOND_PULL', 'const RECV_TOP']) vm.runInContext(line(l), ctx);
+  for (const n of ['vbSecondAcc', 'vbRecvTop', 'vbReceiveTarget']) vm.runInContext(fn(n), ctx);
   const r = ctx.vbReceiveTarget({ b: { v: { x: -3, y: 0, z: 0 } }, p: { x: 6, y: py, z: 0 }, fx: face[0], fz: face[1], q, note: '', dive, vin: 6, onLine: true, run: 0, armDeg, late, aim });
   const vy = (r.ty - py) / r.T + 4.9 * r.T; r.top = py + vy * vy / 19.6; return r;
 }
