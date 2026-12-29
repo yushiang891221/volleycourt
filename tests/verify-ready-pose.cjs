@@ -36,7 +36,29 @@ a = av({ _fpv: true }); assert.equal(run(W, a, 1), W.AVP.idle); assert.equal(a._
   a = far(); ball.m.position.x = 13; run(W, a, 1); assert.equal(a._rd.w, 1, '球附近的照做'); ball.m.position.x = 3; run(W, a, 0.3, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 1, '遠的落地照算'); W.lite = 0; }
 // 重播：慢動作跟著慢、暫停就停
 W.RP.on = true; W.RP.playing = true; W.RP.speed = 0.3; W.RP.ballsM = new Map([[1, { visible: true, position: ball.m.position }]]); a = av(); run(W, a, 2); assert.equal(a._rd.s, 0.3); assert(a._rd.w > 0.8, '重播也要壓低'); W.RP.playing = false; run(W, a, 0.1); assert.equal(a._rd.s, 0);
+// 省計算（12-29）：站著等球時姿勢物件重複用，不用每人每張重做一份
+{ const w = make(true), q = { m: { position: { x: 3, y: 4, z: 0 } } }; w.balls.push(q); w.VM.ball = q; const m = av(); run(w, m, 3); assert.equal(run(w, m, 0.05), run(w, m, 0.05), '壓低程度沒變要用同一份姿勢'); }
 // 動作檔：只有上半身、夠小
 const J = JSON.parse(rf('assets/anim/ready.json')); assert.equal(J.bones.length, 11); assert(!J.bones.some(b => /thigh|calf|foot|pelvis|head/.test(b))); assert(rf('assets/anim/ready.json').length < 40000);
 for (const [k, c] of Object.entries(J.clips)) { assert.equal(c.q.length, c.n * 44, k); assert.equal(c.h.length, c.n * 2, k); }
-console.log('等球預備、落地沉一下：開關關著沒有、跑起來放開、碰球照舊、重播慢動作跟著慢');
+// 省計算：上半身每格動捕算一次、中間補順 → 跟直接照動捕算的一樣，換格時不跳
+(async () => {
+  const os = require('os'), { pathToFileURL } = require('url'), three = pathToFileURL(path.join(__dirname, '../js/vendor/three-0.160.0/build/three.module.js')).href, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ready-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'r.mjs'), rf('js/avatar-ready.js').replace("from 'three'", `from '${three}'`)); const f0 = globalThis.fetch; globalThis.fetch = async () => ({ json: async () => JSON.parse(rf('assets/anim/ready.json')) });
+    const T = await import(three), M = await import(pathToFileURL(path.join(dir, 'r.mjs')).href); await M.loadReady(); globalThis.fetch = f0;
+    const Q = () => new T.Quaternion(), N = J.bones, PAR = { spine_01: 'pelvis', spine_02: 'spine_01', spine_03: 'spine_02', neck_01: 'spine_03', head: 'neck_01' };
+    for (const s of ['l', 'r']) Object.assign(PAR, { ['clavicle_' + s]: 'spine_03', ['upperarm_' + s]: 'clavicle_' + s, ['lowerarm_' + s]: 'upperarm_' + s, ['hand_' + s]: 'lowerarm_' + s, ['thigh_' + s]: 'pelvis', ['calf_' + s]: 'thigh_' + s, ['foot_' + s]: 'calf_' + s, ['ball_' + s]: 'foot_' + s });
+    const at = (k, t, j) => { const c = J.clips[k], n = c.n, i = Math.floor(t), a = t - i, p = ((i % n) + n) % n, q = (p + 1) % n, g = (r) => Q().fromArray(c.q.slice((r * 11 + j) * 4, (r * 11 + j) * 4 + 4)), A = g(p), B = g(q), s = A.dot(B) < 0 ? -1 : 1; return Q().set(A.x * (1 - a) + B.x * a * s, A.y * (1 - a) + B.y * a * s, A.z * (1 - a) + B.z * a * s, A.w * (1 - a) + B.w * a * s); };
+    for (const r of [0.1, 0.45, 0.9]) for (const fps of [30, 60, 144]) {
+      const g = new T.Group(), root = new T.Group(), B = {}, C = {}; g.add(root); g.rotation.y = 0.7; g.position.set(2, 0, 1); B.pelvis = new T.Object3D(); root.add(B.pelvis); B.pelvis.position.y = 0.95;
+      for (const n in PAR) { const b = B[n] = new T.Object3D(); b.name = n; B[PAR[n]].add(b); b.position.set(/_l$/.test(n) ? 0.08 : /_r$/.test(n) ? -0.08 : 0, /thigh|calf|foot|ball/.test(n) ? (n.startsWith('ball') ? -0.05 : n.startsWith('thigh') ? -0.03 : -0.43) : 0.12, n.startsWith('ball') ? 0.12 : 0); } for (const n in B) C[n] = Q().setFromEuler(new T.Euler(0.2, 0.1 * n.length, -0.3));
+      const a = { g, _step: true, _rd: { w: 1, s: 1, sp: 0, look: null, n: 0, k: 0, r } }, R = { B, root, ds: 1, T: { C, hip0: 0.95, footR: {} } }, base = Object.values(B).map((b) => [b, b.quaternion.clone()]); let t = r * 9, prev = null, worst = 0, jump = 0; const w0 = root.position.clone();
+      for (let i = 0; i < fps * 8; i++) { root.position.copy(w0); for (const [b, q] of base) b.quaternion.copy(q); g.updateMatrixWorld(true); M.readyStep(a, R, 1 / fps); t += (1 / fps) * (0.85 + 0.3 * r); if (i < fps * 2) continue; g.updateMatrixWorld(true);
+        const G = g.getWorldQuaternion(Q()).invert(), m = 0.35 + 0.5 * r, now = N.map((n, j) => { const A = at('a', t * 15, j), D = at('b', t * 15 + Math.round(45 * r), j), s = A.dot(D) < 0 ? -1 : 1, W = Q().set(A.x * m + D.x * (1 - m) * s, A.y * m + D.y * (1 - m) * s, A.z * m + D.z * (1 - m) * s, A.w * m + D.w * (1 - m) * s).normalize().multiply(C[n]), h = G.clone().multiply(B[n].getWorldQuaternion(Q())); worst = Math.max(worst, h.angleTo(W)); return h; });
+        if (prev) now.forEach((h, j) => { jump = Math.max(jump, h.angleTo(prev[j]) * fps); }); prev = now; }
+      assert(worst * 57.3 < 0.3, `跟動捕差 ${(worst * 57.3).toFixed(2)} 度（習慣 ${r}、${fps} 張）`); assert(jump < 3, `一格轉太多 ${jump.toFixed(2)}`);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  console.log('等球預備、落地沉一下：開關關著沒有、跑起來放開、碰球照舊、重播慢動作跟著慢');
+})().catch((e) => { console.error(e); process.exit(1); });
