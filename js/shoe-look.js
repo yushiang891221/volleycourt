@@ -35,6 +35,9 @@ export const SHOE_STYLES = [
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hex = (h) => { const c = new THREE.Color(h).getRGB({}, THREE.SRGBColorSpace); return [c.r, c.g, c.b]; };   // sRGB 0～1（貼圖本來就是 sRGB）
 const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+// 12-29 畫鞋時現在這一點的顏色放這三個數字：set 換成一個顏色、lay 疊上一個顏色 t 成（0＝不變）。以前每疊一次就新建一個小陣列，一雙鞋幾百萬個，慢手機停 0.5 秒
+let cr = 0, cg = 0, cb = 0;
+const set = (q) => { cr = q[0]; cg = q[1]; cb = q[2]; }, lay = (q, t) => { if (t === 0) return; cr += (q[0] - cr) * t; cg += (q[1] - cg) * t; cb += (q[2] - cb) * t; };
 
 // 12-28 第 3 批：整雙鞋面的花紋。q＝鞋面上實際的位置（公尺左右），所以圖案不會在接縫斷掉
 const rand = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -42,24 +45,24 @@ const SPLAT = Array.from({ length: 120 }, (_, i) => ({ x: rand(i) * 0.31, y: 0.0
 // 每一小格附近有哪些潑漆（第一次用到才算）：一點只看自己那格的，不用 120 個都看
 const NEAR = new Map(), CELL = 0.012, near = (x, y, z) => { const i = Math.floor(x / CELL), j = Math.floor(y / CELL), k = Math.floor(z / CELL), n = (i * 64 + j) * 64 + k; let l = NEAR.get(n); if (!l) NEAR.set(n, l = SPLAT.filter((b) => { const g = (v, a) => Math.max(a * CELL - v, 0, v - (a + 1) * CELL); return Math.hypot(g(b.x, i), g(b.y, j), g(b.z, k)) <= b.r * 1.5; })); return l; };
 const PAT = {
-  splat: (c, u, r, s) => { const x = u * 0.3, y = r * 0.13, z = s * 0.05; for (const b of near(x, y, z)) { const dx = x - b.x, dy = y - b.y, dz = z - b.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > b.r * 1.5) continue; const a = Math.atan2(dy, dx), R = b.r * (0.9 + 0.09 * Math.sin(a * 3 + b.p) + 0.07 * Math.sin(a * 7 + b.p * 2) + 0.5 * Math.max(0, Math.sin(a * 2 + b.p * 3) * Math.sin(a * 11 + b.p)) ** 6); c = mix(c, b.c, 1 - sm(R - 0.0008, R + 0.0008, d)); } return c; },
-  leopard: (c, u, r, s, y, H, heel) => { if (heel > 0.5) return c; c = LEO[2]; const G = 0.0175, q0 = u * 0.3 / G, q1 = r * 0.13 / G, q2 = s * 0.05 / G, f0 = Math.floor(q0), f1 = Math.floor(q1), f2 = Math.floor(q2); let best = 9, bi = 0, bx = 0, by = 0;
-    for (const [i, j, k] of LEON) { const a = f0 + i, b = f1 + j, e = f2 + k, gx = Math.max(a + 0.2 - q0, 0, q0 - a - 0.8), gy = Math.max(b + 0.2 - q1, 0, q1 - b - 0.8), gz = Math.max(e + 0.2 - q2, 0, q2 - e - 0.8); if (gx * gx + gy * gy + gz * gz >= best) continue;   // 這格最近也比現在的遠，不用看
+  splat: (u, r, s) => { const x = u * 0.3, y = r * 0.13, z = s * 0.05; for (const b of near(x, y, z)) { const dx = x - b.x, dy = y - b.y, dz = z - b.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > b.r * 1.5) continue; const a = Math.atan2(dy, dx), R = b.r * (0.9 + 0.09 * Math.sin(a * 3 + b.p) + 0.07 * Math.sin(a * 7 + b.p * 2) + 0.5 * Math.max(0, Math.sin(a * 2 + b.p * 3) * Math.sin(a * 11 + b.p)) ** 6); lay(b.c, 1 - sm(R - 0.0008, R + 0.0008, d)); } },
+  leopard: (u, r, s, y, H, heel) => { if (heel > 0.5) return; set(LEO[2]); const G = 0.0175, q0 = u * 0.3 / G, q1 = r * 0.13 / G, q2 = s * 0.05 / G, f0 = Math.floor(q0), f1 = Math.floor(q1), f2 = Math.floor(q2); let best = 9, bi = 0, bx = 0, by = 0;
+    for (let m = 0; m < 81; m += 3) { const a = f0 + LEON[m], b = f1 + LEON[m + 1], e = f2 + LEON[m + 2], gx = Math.max(a + 0.2 - q0, 0, q0 - a - 0.8), gy = Math.max(b + 0.2 - q1, 0, q1 - b - 0.8), gz = Math.max(e + 0.2 - q2, 0, q2 - e - 0.8); if (gx * gx + gy * gy + gz * gz >= best) continue;   // 這格最近也比現在的遠，不用看
       const n = a * 57 + b * 113 + e * 271 + 900; let t = LEOC.get(n); if (!t) LEOC.set(n, t = [0.2 + 0.6 * rand(n), 0.2 + 0.6 * rand(n + 0.37), 0.2 + 0.6 * rand(n + 0.71)]); const dx = q0 - a - t[0], dy = q1 - b - t[1], dz = q2 - e - t[2], d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; bi = n; bx = dx; by = dy; } } best = Math.sqrt(best);
-    const R = 0.42 + 0.1 * rand(bi + 0.5), w = 0.15, a = Math.atan2(by, bx), gap = Math.sin(a * 3 + rand(bi + 0.9) * 6) > -0.55 ? 1 : 0; c = mix(c, LEO[1], 1 - sm(R - 0.03, R + 0.03, best)); return mix(c, LEO[0], gap * sm(R - w - 0.04, R - w + 0.02, best) * (1 - sm(R + 0.04, R + 0.1, best))); },
+    const R = 0.42 + 0.1 * rand(bi + 0.5), w = 0.15, a = Math.atan2(by, bx), gap = Math.sin(a * 3 + rand(bi + 0.9) * 6) > -0.55 ? 1 : 0; lay(LEO[1], 1 - sm(R - 0.03, R + 0.03, best)); lay(LEO[0], gap * sm(R - w - 0.04, R - w + 0.02, best) * (1 - sm(R + 0.04, R + 0.1, best))); },
   // 鯊魚：藍灰的背、白肚子、鞋頭一張露牙齒的大嘴、側面眼睛和鰓
-  shark: (c, u, r, s, y, H) => { const v = y / H, side = Math.abs(s); c = mix(c, SHK.w, 1 - sm(0.2, 0.225, v + 0.05 * Math.sin(u * 9)));
-    const o = sm(0.56, 0.8, u), lo = 0.1, hi = lo + 0.62 * o; if (o > 0) { const inn = sm(lo - 0.02, lo + 0.01, v) * (1 - sm(hi - 0.01, hi + 0.02, v)); c = mix(c, SHK.k, sm(lo - 0.075, lo - 0.05, v) * (1 - sm(hi + 0.05, hi + 0.075, v)) * sm(0.56, 0.58, u)); c = mix(c, SHK.r, inn); const t = Math.abs((((u * 16 + s * 1.5) % 1) + 1) % 1 - 0.5) * 2, L = 0.25 * o; c = mix(c, SHK.w, inn * Math.max(1 - sm(0, 0.05, v - lo - L * t), 1 - sm(0, 0.05, hi - v - L * (1 - t)))); }
-    if (side > 0.2) { const ex = (u - 0.52) * 0.24, ey = (v - 0.7) * H * 0.105, d = Math.hypot(ex, ey * 1.25), lid = ey - ex * 0.55; c = mix(c, SHK.k, 1 - sm(0.0098, 0.0106, d)); c = mix(c, SHK.w, (1 - sm(0.0078, 0.0086, d)) * (1 - sm(0.002, 0.003, lid))); c = mix(c, SHK.k, 1 - sm(0.0032, 0.0038, Math.hypot(ex - 0.001, ey + 0.001)));
-      for (const g of [0.3, 0.345, 0.39]) c = mix(c, SHK.k, (1 - sm(0.005, 0.008, Math.abs(u - g - 0.03 * (v - 0.5)))) * sm(0.32, 0.36, v) * (1 - sm(0.66, 0.7, v))); }
-    return c; },
+  shark: (u, r, s, y, H) => { const v = y / H, side = Math.abs(s); lay(SHK.w, 1 - sm(0.2, 0.225, v + 0.05 * Math.sin(u * 9)));
+    const o = sm(0.56, 0.8, u), lo = 0.1, hi = lo + 0.62 * o; if (o > 0) { const inn = sm(lo - 0.02, lo + 0.01, v) * (1 - sm(hi - 0.01, hi + 0.02, v)); lay(SHK.k, sm(lo - 0.075, lo - 0.05, v) * (1 - sm(hi + 0.05, hi + 0.075, v)) * sm(0.56, 0.58, u)); lay(SHK.r, inn); const t = Math.abs((((u * 16 + s * 1.5) % 1) + 1) % 1 - 0.5) * 2, L = 0.25 * o; lay(SHK.w, inn * Math.max(1 - sm(0, 0.05, v - lo - L * t), 1 - sm(0, 0.05, hi - v - L * (1 - t)))); }
+    if (side > 0.2) { const ex = (u - 0.52) * 0.24, ey = (v - 0.7) * H * 0.105, d = Math.hypot(ex, ey * 1.25), lid = ey - ex * 0.55; lay(SHK.k, 1 - sm(0.0098, 0.0106, d)); lay(SHK.w, (1 - sm(0.0078, 0.0086, d)) * (1 - sm(0.002, 0.003, lid))); lay(SHK.k, 1 - sm(0.0032, 0.0038, Math.hypot(ex - 0.001, ey + 0.001)));
+      for (const g of [0.3, 0.345, 0.39]) lay(SHK.k, (1 - sm(0.005, 0.008, Math.abs(u - g - 0.03 * (v - 0.5)))) * sm(0.32, 0.36, v) * (1 - sm(0.66, 0.7, v))); }
+  },
 };
-const LEON = []; for (const i of [0, -1, 1]) for (const j of [0, -1, 1]) for (const k of [0, -1, 1]) LEON.push([i, j, k]);
+const LEON = []; for (const i of [0, -1, 1]) for (const j of [0, -1, 1]) for (const k of [0, -1, 1]) LEON.push(i, j, k);
 const LEOC = new Map(), LEO = [hex('#22160F'), hex('#C07A2C'), hex('#E6AE5E')], SHK = { w: hex('#FFFFFF'), k: hex('#14222E'), r: hex('#D5213C') };
 
 // 位置圖：每一點 [u 鞋跟 0→鞋頭 1, h 鞋底 0→鞋口 1, lat 內側 -1→外側 +1, ny 往上的程度]；mask 0＝沒有面、1＝鞋子、2＝襪子（右下角那塊，不畫）
 const POS = new WeakMap();
-function posMap(geo, W, H) {
+function* posMap(geo, W, H) {   // yield＝這裡可以停一下（paintShoeSoon 用）
   let M = POS.get(geo); if (M && M.W === W) return M;
   const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv, ix = geo.index.array, sock = (i) => uv.getX(i) > 0.76 && uv.getY(i) > 0.845;
   let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9;
@@ -71,89 +74,106 @@ function posMap(geo, W, H) {
   for (let b = NB - 2; b >= 0; b--) if (!TOP[b]) TOP[b] = TOP[b + 1];
   const T2 = TOP.slice(); for (let b = 0; b < NB; b++) TOP[b] = (T2[Math.max(0, b - 1)] + T2[b] * 2 + T2[Math.min(NB - 1, b + 1)]) / 4;   // 順一下
   const top = (u) => { const f = Math.min(NB - 1.001, Math.max(0, u * NB - 0.5)), b = Math.floor(f); return TOP[b] + (TOP[Math.min(NB - 1, b + 1)] - TOP[b]) * (f - b); };
-  const vals = (i) => { const u = (p.getZ(i) - z0) / (z1 - z0); const r = (p.getY(i) - y0) / (y1 - y0); return [u, Math.min(1, r / top(u)), (Math.abs(p.getX(i)) - xc) / xh, n.getY(i), r]; };
+  // 12-29 商店球鞋分頁慢手機一次停 0.5～1 秒：數字先拿出來再算（以前每一點都從小陣列裡找），結果一樣
+  const N = p.count, VA = new Float64Array(N * 5), UX = new Float64Array(N), UY = new Float64Array(N), SK = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { const u = (p.getZ(i) - z0) / (z1 - z0), r = (p.getY(i) - y0) / (y1 - y0); VA[i * 5] = u; VA[i * 5 + 1] = Math.min(1, r / top(u)); VA[i * 5 + 2] = (Math.abs(p.getX(i)) - xc) / xh; VA[i * 5 + 3] = n.getY(i); VA[i * 5 + 4] = r; UX[i] = uv.getX(i) * W; UY[i] = uv.getY(i) * H; SK[i] = sock(i) ? 2 : 1; }
   for (let t = 0; t < ix.length; t += 3) {
-    const I = [ix[t], ix[t + 1], ix[t + 2]], P = I.map((i) => [uv.getX(i) * W, uv.getY(i) * H]), V = I.map(vals), kind = sock(I[0]) ? 2 : 1;
-    const minX = Math.max(0, Math.floor(Math.min(P[0][0], P[1][0], P[2][0]))), maxX = Math.min(W - 1, Math.ceil(Math.max(P[0][0], P[1][0], P[2][0])));
-    const minY = Math.max(0, Math.floor(Math.min(P[0][1], P[1][1], P[2][1]))), maxY = Math.min(H - 1, Math.ceil(Math.max(P[0][1], P[1][1], P[2][1])));
-    const d = (P[1][1] - P[2][1]) * (P[0][0] - P[2][0]) + (P[2][0] - P[1][0]) * (P[0][1] - P[2][1]); if (Math.abs(d) < 1e-9) continue;
+    const i0 = ix[t], i1 = ix[t + 1], i2 = ix[t + 2], ax = UX[i0], ay = UY[i0], bx = UX[i1], by = UY[i1], cx = UX[i2], cy = UY[i2], v0 = i0 * 5, v1 = i1 * 5, v2 = i2 * 5, kind = SK[i0];
+    const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx))), maxX = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const minY = Math.max(0, Math.floor(Math.min(ay, by, cy))), maxY = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+    const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) continue;
+    const e0 = by - cy, e1 = cx - bx, e2 = cy - ay, e3 = ax - cx;
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
-      const px = x + 0.5, py = y + 0.5, a = ((P[1][1] - P[2][1]) * (px - P[2][0]) + (P[2][0] - P[1][0]) * (py - P[2][1])) / d, b = ((P[2][1] - P[0][1]) * (px - P[2][0]) + (P[0][0] - P[2][0]) * (py - P[2][1])) / d, c = 1 - a - b;
+      const px = x + 0.5, py = y + 0.5, a = (e0 * (px - cx) + e1 * (py - cy)) / d, b = (e2 * (px - cx) + e3 * (py - cy)) / d, c = 1 - a - b;
       if (a < -0.02 || b < -0.02 || c < -0.02) continue;
-      const k = y * W + x; K[k] = kind; for (let q = 0; q < 5; q++) A[k * 5 + q] = V[0][q] * a + V[1][q] * b + V[2][q] * c;
+      const k = y * W + x, o = k * 5; K[k] = kind;
+      A[o] = VA[v0] * a + VA[v1] * b + VA[v2] * c; A[o + 1] = VA[v0 + 1] * a + VA[v1 + 1] * b + VA[v2 + 1] * c; A[o + 2] = VA[v0 + 2] * a + VA[v1 + 2] * b + VA[v2 + 2] * c; A[o + 3] = VA[v0 + 3] * a + VA[v1 + 3] * b + VA[v2 + 3] * c; A[o + 4] = VA[v0 + 4] * a + VA[v1 + 4] * b + VA[v2 + 4] * c;
     }
+    if (t % 96 === 0) yield;
   }
   // 往外多塗幾圈（貼圖縮小、接縫處才不會露出原本照片的黑邊）
-  for (let pass = 0; pass < 4; pass++) { const K2 = K.slice(); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; if (K[k]) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const j = yy * W + xx; if (K[j] === 1) { K2[k] = 1; for (let q = 0; q < 5; q++) A[k * 5 + q] = A[j * 5 + q]; break; } } } K.set(K2); }
+  for (let pass = 0; pass < 4; pass++) { const K2 = K.slice(); for (let y = 0; y < H; y++) { if (y % 32 === 0) yield; for (let x = 0; x < W; x++) { const k = y * W + x; if (K[k]) continue; const j = x + 1 < W && K[k + 1] === 1 ? k + 1 : x > 0 && K[k - 1] === 1 ? k - 1 : y + 1 < H && K[k + W] === 1 ? k + W : y > 0 && K[k - W] === 1 ? k - W : -1; if (j < 0) continue; K2[k] = 1; A.copyWithin(k * 5, j * 5, j * 5 + 5); } } K.set(K2); }
   M = { W, H, A, K }; POS.set(geo, M); return M;
 }
 
-// 一點的顏色：u 鞋跟 0→鞋頭 1、h 鞋底 0→鞋口 1（照每段鞋口高度）、s 內側 -1→外側 +1、ny 朝上的程度、r 真正的高度（整雙鞋最低 0→最高 1，畫中底和側邊圖案用，線條才是直的）
+const SEAM = [0.42, 0.43, 0.46], dark = (c, k) => [c[0] * k, c[1] * k, c[2] * k], band = (y, lo, hi, e = 0.012) => { const a = sm(lo - e, lo + e, y); return a === 0 ? 0 : a * (1 - sm(hi - e, hi + e, y)); };
+// 側邊一道彎條。中心線：鞋跟這邊低、往鞋帶孔那邊彎上去（從鞋帶孔斜斜往後下方，靠鞋跟那邊圓圓地轉彎往上翹）
+function stripe(C, u, r, off, w, u0) {
+  const m = sm(u0 - 0.01, u0 + 0.02, u) * sm(0.66, 0.62, u); if (m === 0) return;
+  const x = u - 0.31, yc = 0.4 + off + 0.8 * Math.sqrt(x * x + 0.004) + 0.36 * x;
+  lay(C.gl, band(r, yc - w - 0.016, yc + w + 0.016, 0.005) * m); lay(C.g, band(r, yc - w, yc + w, 0.006) * m);
+}
+// 一點的顏色：u 鞋跟 0→鞋頭 1、h 鞋底 0→鞋口 1（照每段鞋口高度）、s 內側 -1→外側 +1、ny 朝上的程度、r 真正的高度（整雙鞋最低 0→最高 1，畫中底和側邊圖案用，線條才是直的）。結果放在 cr、cg、cb
 function paint(S, u, h, s, ny, r) {
-  const C = S.cc, side = Math.abs(s), band = (y, lo, hi, e = 0.012) => sm(lo - e, lo + e, y) * (1 - sm(hi - e, hi + e, y));
-  const dark = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  const C = S.cc, side = Math.abs(s);
   // 大底：最底下一圈＋腳底；鞋頭往上包一點
   const OUT = 0.06 + 0.12 * sm(0.88, 0.98, u) * (ny > -0.2 ? 1 : 0);
-  if (ny < -0.6 || h < OUT) return C.sole;
+  if (ny < -0.6 || h < OUT) { set(C.sole); return; }
   // 中底：厚（鞋跟更厚），中間一道壓紋；外側鞋跟一塊硬片；上緣一條細縫線
   const MID = 0.34 - 0.14 * sm(0.4, 0.95, u);   // 中底上緣（真正高度）：鞋跟厚、往鞋頭變薄
   if (r < MID) {
     const m = (r - OUT) / (MID - OUT);
-    let c = C.mid;
-    c = mix(c, dark(C.mid, 0.82), band(m, 0.42 + 0.12 * Math.sin(u * 7), 0.5 + 0.12 * Math.sin(u * 7), 0.03));   // 壓紋
+    set(C.mid);
+    { const w = 0.12 * Math.sin(u * 7); lay(S.k.mid, band(m, 0.42 + w, 0.5 + w, 0.03)); }   // 壓紋
     const pl = (0.62 - u) * 2.4 - m;   // 鞋跟硬片：後面高、往前斜下去
-    c = mix(c, C.plate, sm(-0.05, 0.05, pl) * sm(0.02, 0.08, u) * sm(0.15, 0.3, m) * (s > 0.2 ? 1 : 0.6));
-    c = mix(c, C.dot, band(m, 0.3, 0.55, 0.02) * band(u, 0.5, 0.56, 0.01) * (s > 0.3 ? 1 : 0));   // 外側小點綴
-    if (S.pat === 'splat') c = PAT.splat(c, u, r, s);
-    return mix(c, [0.42, 0.43, 0.46], band(m, 0.9, 1.02, 0.015) * 0.85);   // 中底跟鞋面之間的縫線
+    lay(C.plate, sm(-0.05, 0.05, pl) * sm(0.02, 0.08, u) * sm(0.15, 0.3, m) * (s > 0.2 ? 1 : 0.6));
+    lay(C.dot, band(m, 0.3, 0.55, 0.02) * band(u, 0.5, 0.56, 0.01) * (s > 0.3 ? 1 : 0));   // 外側小點綴
+    if (S.pat === 'splat') PAT.splat(u, r, s);
+    lay(SEAM, band(m, 0.9, 1.02, 0.015) * 0.85); return;   // 中底跟鞋面之間的縫線
   }
   const hu = Math.max(0, (h - 0.4) / 0.6);   // 鞋面上的高度 0～1（大約）
-  let c = C.up;
+  set(C.up);
   const lace = ny > 0.3 && side < 0.42 && u > 0.36 && u < 0.84;   // 鞋帶區（腳背）
   // 鞋頭網布：細點點
   const mesh = sm(0.6, 0.68, u) * (lace ? 0 : 1);
-  if (mesh) { const dots = 0.5 + 0.5 * Math.sin(u * 260) * Math.sin(hu * 160); c = mix(c, mix(C.mesh, dark(C.mesh, 0.88), dots), mesh); }
+  if (mesh) { const dots = 0.5 + 0.5 * Math.sin(u * 260) * Math.sin(hu * 160); const M = C.mesh, Q = S.k.mesh; cr += (M[0] + (Q[0] - M[0]) * dots - cr) * mesh; cg += (M[1] + (Q[1] - M[1]) * dots - cg) * mesh; cb += (M[2] + (Q[2] - M[2]) * dots - cb) * mesh; }
   // 12-15 第三版（使用者「再像 asics 一點」）：鞋面是一片一片車上去的——鞋底上緣一圈護片（鞋頭包高）、鞋跟硬片，邊緣都有車線；
   //   側邊兩道從鞋帶孔往後下方彎到鞋跟的平行彎條（不交叉，不是任何牌子的標誌）
-  const MIDr = 0.34 - 0.14 * sm(0.4, 0.95, u), OV = mix(C.up, C.heel, 0.6), SEW = dark(C.heel, 0.7);
-  const dash = Math.sin(u * 520 + r * 260) > -0.3 ? 1 : 0, sew = (e) => band(e, 0.008, 0.014, 0.002) * dash;   // 車線：邊緣往裡面一點點的虛線
+  const MIDr = 0.34 - 0.14 * sm(0.4, 0.95, u), OV = S.k.ov, SEW = S.k.sew;
+  const sew = (e) => (e <= 0.006 || e >= 0.016 ? 0 : band(e, 0.008, 0.014, 0.002) * (Math.sin(u * 520 + r * 260) > -0.3 ? 1 : 0));   // 車線：邊緣往裡面一點點的虛線
   const e1 = MIDr + 0.07 + 0.1 * sm(0.78, 0.97, u) - r;   // 鞋底上緣護片（>0＝在護片裡）
-  if (!lace) { c = mix(c, OV, sm(-0.003, 0.003, e1) * sm(0.3, 0.4, u)); c = mix(c, SEW, sew(e1) * sm(0.32, 0.42, u)); }
+  if (!lace) { lay(OV, sm(-0.003, 0.003, e1) * sm(0.3, 0.4, u)); lay(SEW, sew(e1) * sm(0.32, 0.42, u)); }
   const e2 = 0.12 + 0.14 * sm(0.88, 0.42, r) - u;   // 鞋跟硬片（後面整片、下面往前多包一點）
-  c = mix(c, C.heel, sm(-0.003, 0.003, e2)); c = mix(c, SEW, sew(e2) * sm(0.95, 0.85, h));
-  if (S.pat && !lace) c = PAT[S.pat](c, u, r, s, r - MIDr, Math.max(0.02, r / Math.max(0.05, h) - MIDr), sm(-0.003, 0.003, e2));
+  lay(C.heel, sm(-0.003, 0.003, e2)); lay(SEW, sew(e2) * sm(0.95, 0.85, h));
+  if (S.pat && !lace) PAT[S.pat](u, r, s, r - MIDr, Math.max(0.02, r / Math.max(0.05, h) - MIDr), sm(-0.003, 0.003, e2));
   if (!lace && side > 0.25 && S.g !== 'none') {
-    const stripe = (off, w, u0) => {   // 中心線：鞋跟這邊低、往鞋帶孔那邊彎上去
-      const x = u - 0.31, yc = 0.4 + off + 0.8 * Math.sqrt(x * x + 0.004) + 0.36 * x;   // 從鞋帶孔斜斜往後下方，靠鞋跟那邊圓圓地轉彎往上翹
-      const m = sm(u0 - 0.01, u0 + 0.02, u) * sm(0.66, 0.62, u);
-      return { f: band(r, yc - w, yc + w, 0.006) * m, o: band(r, yc - w - 0.016, yc + w + 0.016, 0.005) * m };
-    };
-    const parts = S.g === 'curve1' ? [stripe(0.02, 0.045, 0.15)] : [stripe(-0.01, 0.03, 0.14), stripe(0.085, 0.026, 0.18)];
-    for (const q of parts) { c = mix(c, C.gl, q.o); c = mix(c, C.g, q.f); }
+    if (S.g === 'curve1') stripe(C, u, r, 0.02, 0.045, 0.15); else { stripe(C, u, r, -0.01, 0.03, 0.14); stripe(C, u, r, 0.085, 0.026, 0.18); }
   }
   if (lace) {   // 鞋舌＋一條一條的鞋帶＋鞋帶孔
-    c = mix(c, mix(C.up, C.mesh, 0.5), 0.7);
+    lay(S.k.tongue, 0.7);
     const q = ((u - 0.38) / 0.075) % 1;
-    c = mix(c, dark(C.lace, 0.97), band(q, 0.12, 0.55, 0.06) * band(side, -1, 0.3, 0.05) * sm(0.37, 0.4, u) * sm(0.83, 0.8, u));
-    c = mix(c, C.dot, band(q, 0.25, 0.45, 0.05) * band(side, 0.34, 0.41, 0.012) * sm(0.37, 0.4, u) * sm(0.83, 0.8, u));
+    lay(S.k.lace, band(q, 0.12, 0.55, 0.06) * band(side, -1, 0.3, 0.05) * sm(0.37, 0.4, u) * sm(0.83, 0.8, u));
+    lay(C.dot, band(q, 0.25, 0.45, 0.05) * band(side, 0.34, 0.41, 0.012) * sm(0.37, 0.4, u) * sm(0.83, 0.8, u));
   }
-  c = mix(c, C.col, sm(0.955, 0.985, h) * sm(0.42, 0.34, u));   // 鞋口滾邊（深色內裡露出來的一圈）
-  return c;
+  lay(C.col, sm(0.955, 0.985, h) * sm(0.42, 0.34, u));   // 鞋口滾邊（深色內裡露出來的一圈）
 }
 
 // 畫一款：src＝原本鞋子貼圖（照片），geo＝鞋子模型；回傳畫好的畫布（襪子那塊原封不動，給 shoeTex 換襪子顏色）
 const OUT = new Map();
-export function paintShoe(src, geo, style) {
+const keyOf = (geo, style) => style + '|' + geo.uuid;
+export const shoeDone = (geo, style) => !SHOE_STYLES[style]?.c || OUT.has(keyOf(geo, style));
+export function paintShoe(src, geo, style) { const g = work(src, geo, style); let r; do r = g.next(); while (!r.done); return r.value; }
+// 12-29 分小段畫（慢手機一雙要 0.5 秒）：每做 ms 毫秒就等 rest() 讓畫面動。一雙一雙排著畫
+let line = Promise.resolve();
+export function paintShoeSoon(src, geo, style, rest, ms = 5) {
+  const p = line.then(async () => { const g = work(src, geo, style); let r, t = performance.now(); while (!(r = g.next()).done) if (performance.now() - t > ms) { await rest(); t = performance.now(); } return r.value; });
+  line = p.catch(() => {}); return p;
+}
+function* work(src, geo, style) {
   const S = SHOE_STYLES[style]; if (!S || !S.c) return null;
-  const key = style + '|' + geo.uuid; if (OUT.has(key)) return OUT.get(key);
+  const key = keyOf(geo, style); if (OUT.has(key)) return OUT.get(key);
   if (!S.cc) S.cc = Object.fromEntries(Object.entries(S.c).map(([k, v]) => [k, hex(v)]));
+  const C = S.cc; S.k ||= { mid: dark(C.mid, 0.82), mesh: dark(C.mesh, 0.88), ov: mix(C.up, C.heel, 0.6), sew: dark(C.heel, 0.7), tongue: mix(C.up, C.mesh, 0.5), lace: dark(C.lace, 0.97) };   // 每一點都一樣的顏色先算好
   const W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
-  const img = x.getImageData(0, 0, W, H), D = img.data, M = posMap(geo, W, H);
+  const img = x.getImageData(0, 0, W, H), D = img.data, M = yield* posMap(geo, W, H);
   let lumS = 0, lumN = 0; for (let k = 0; k < W * H; k += 7) if (M.K[k] === 1) { lumS += D[k * 4] + D[k * 4 + 1] + D[k * 4 + 2]; lumN++; } const avg = lumS / (lumN * 3) || 128;
-  for (let k = 0; k < W * H; k++) {
-    if (M.K[k] !== 1) continue;
-    const a = M.A, col = paint(S, a[k * 5], a[k * 5 + 1], a[k * 5 + 2], a[k * 5 + 3], a[k * 5 + 4]), L = (D[k * 4] + D[k * 4 + 1] + D[k * 4 + 2]) / 3 / avg, d = 1 + (Math.min(1.12, Math.max(0.88, L)) - 1) * 0.5;
-    D[k * 4] = Math.min(255, col[0] * 255 * d); D[k * 4 + 1] = Math.min(255, col[1] * 255 * d); D[k * 4 + 2] = Math.min(255, col[2] * 255 * d);
-  }
+  for (let y = 0; y < H; y++) { if (y % 4 === 0) yield; row(S, M, D, y * W, y * W + W, avg); }
   x.putImageData(img, 0, 0); OUT.set(key, c); return c;
+}
+function row(S, M, D, from, to, avg) {
+  for (let k = from; k < to; k++) {
+    if (M.K[k] !== 1) continue;
+    const a = M.A; paint(S, a[k * 5], a[k * 5 + 1], a[k * 5 + 2], a[k * 5 + 3], a[k * 5 + 4]); const L = (D[k * 4] + D[k * 4 + 1] + D[k * 4 + 2]) / 3 / avg, d = 1 + (Math.min(1.12, Math.max(0.88, L)) - 1) * 0.5;
+    D[k * 4] = Math.min(255, cr * 255 * d); D[k * 4 + 1] = Math.min(255, cg * 255 * d); D[k * 4 + 2] = Math.min(255, cb * 255 * d);
+  }
 }

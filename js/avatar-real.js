@@ -12,7 +12,7 @@ import { fastTree, lazyRotation, liteTop } from './fast-tree.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
 let readyStep = null, powerStep = null;   // 12-29 樣板一球：開關開著才下載（js/avatar-ready.js）
 import { buildTail } from './hair-tail.js';
-import { paintShoe } from './shoe-look.js';
+import { paintShoe, paintShoeSoon, shoeDone } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
 import { faceMark } from './face-mark.js';
 import { hairDye } from './hair-dye.js';
@@ -275,8 +275,22 @@ function shortsTex(L) {
 }
 // 鞋子貼圖右下角是鞋子附的短襪 → 換成襪子顏色（sRGB 值寫進貼圖）；不穿襪子＝膚色（隱形襪）。同一種顏色共用一張
 const SHOE_TEX = new Map();
-function shoeTex(src, base, col, flat, style = 0, geo = null) {
+// soon＝比賽中做人物：花紋要算一百萬個點（慢手機 0.5 秒），先穿基本款出來，背景分小段畫好再換上（12-29）
+const shoeRest = () => (PACE.ms === Infinity ? tplRest() : realBreath());
+function shoeTex(src, base, col, flat, style = 0, geo = null, soon = false) {
   const key = col + flat + '|' + style; if (SHOE_TEX.has(key)) return SHOE_TEX.get(key);
+  if (soon && style && geo && !shoeDone(geo, style)) {
+    const t = shoeCanvas(src, base, col, flat, 0, null); SHOE_TEX.set(key, t);
+    paintShoeSoon(src, geo, style, shoeRest).then(() => { t.image = shoeCanvas(src, base, col, flat, style, geo).image; t.needsUpdate = true; globalThis.wakeRender?.(300); }).catch((e) => console.warn('[real] 球鞋花紋', e));
+    return t;
+  }
+  const t = shoeCanvas(src, base, col, flat, style, geo); SHOE_TEX.set(key, t); return t;
+}
+// 拍照、大廳要用：先把這個人的球鞋花紋分段畫好，等一下做人物就不會停
+export async function readyShoe(look, kitArg) {
+  try { const L = realLookOf(look, kitArg), T = TPL[L.sx], style = (L.eq && L.eq.shoe) | 0, src = T?.parts.shoes.material.map?.image; if (style && src?.width && !BARE && !WINTER && !shoeDone(T.parts.shoes.geometry, style)) await paintShoeSoon(src, T.parts.shoes.geometry, style, shoeRest); } catch (e) { /* 照以前做人物時再畫 */ }
+}
+function shoeCanvas(src, base, col, flat, style, geo) {
   const c = document.createElement('canvas'), half = SMALL_GPU ? 2 : 1; c.width = src.width / half; c.height = src.height / half; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, c.width, c.height);
   if (style && geo) { const p = paintShoe(src, geo, style); if (p) x.drawImage(p, 0, 0, c.width, c.height); }   // 球鞋款式（js/shoe-look.js）
   const X0 = Math.floor(c.width * 0.76), Y0 = Math.floor(c.height * 0.845), d = x.getImageData(X0, Y0, c.width - X0, c.height - Y0), A = d.data;
@@ -286,7 +300,7 @@ function shoeTex(src, base, col, flat, style = 0, geo = null) {
   x.putImageData(d, X0, Y0);
   if (SMALL_GPU) sharpen(x, c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.flipY = base.flipY; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = base.wrapS; t.wrapT = base.wrapT;
-  SHOE_TEX.set(key, t); return t;
+  return t;
 }
 
 // 赤腳（沙灘地圖，2026-12-11 使用者：「不會穿鞋跟襪子吧」「先把腳修好」）：身體模型的腳被鞋子蓋住、匯出時刪掉了
@@ -1851,7 +1865,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
   if (BARE && !T.bareGeo) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }   // 腳還沒載好：先用鞋子捏的腳，載好再換
   else if (WINTER) { parts.shoes.geometry = bootGeo(T); parts.shoes.material = toon({ vertexColors: true }); }   // 雪靴：鞋身皮革色＋深色橡膠鞋底，靴筒、毛毛靴口在下面套上去
-  else { parts.shoes.geometry = shoeGeoV(T); parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry) : sh.map }); }   // 鞋子換成排球鞋外形（shoeGeoV）
+  else { parts.shoes.geometry = shoeGeoV(T); parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry, prep) : sh.map }); }   // 鞋子換成排球鞋外形（shoeGeoV）
   R.fonts = paintJersey(R, L);
   for (const n of ['Human', 'shoes']) makeOutline(parts[n], 0.0022); makeOutline(parts.shorts, 0.0022, SM.ol);
   if (BARE) { if (!wearFeet(R)) BARE_LOAD?.then(() => { if (!R.dead && BARE) wearFeet(R); }); }
