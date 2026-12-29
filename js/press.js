@@ -4,7 +4,7 @@
 //   不想要：data-press-off（按下去不變）、data-busy-off（不等、不擋）。檢查 tests/verify-lobby-press.cjs
 (() => {
   const Q = 'button, a[href], summary, label, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="radio"]', TYPE = 'textarea, select, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])';
-  const FREE = '.l2-ic, .l2-stk, .l2-card, .l2-me, .k-x, [data-busy-off], [data-close]';   // 開關面板的：自己會先出外框，再按一次＝收起來，不能擋
+  const FREE = '.l2-ic, .l2-stk, .l2-card, .l2-me, .k-x, [data-busy-off], [data-close]', SW = '[role="radio"], [role="tab"], [role="switch"], [aria-pressed], [aria-expanded]';   // SW＝切換類的：照樣變處理中，但不擋再按。FREE＝開關面板的：自己會先出外框，再按一次＝收起來
   const css = document.createElement('style');   // 放在最前面的 @layer：裡面的 !important 贏過各面板自己的
   css.textContent = `@layer press {
     [data-press] { filter: brightness(1.3) !important; scale: .92 !important; transition: none !important; } [data-press="w"] { scale: .97 !important; }
@@ -67,7 +67,8 @@
   const show = (b, s) => { if (W.get(b) === s && s.n > 0 && b.isConnected) b.dataset.busy = ''; };
   function wait(b, hold) {
     let s = W.get(b); if (!s) { W.set(b, s = { n: 0, hold: false }); s.show = setTimeout(() => show(b, s), Math.max(0, 100 - (now() - cur.t))); s.cap = setTimeout(() => end(b, s), 10000); }
-    s.n++; s.hold ||= hold; let done = false;
+    s.n++; s.hold ||= hold && !s.free; let done = false;
+    if (sync) s.sure = true; else if (hold && !s.sure) setTimeout(() => { if (!s.sure) s.hold = false; }, 3000);   // 不是按下去那一刻送的，可能是背景剛好在讀：最多擋 3 秒
     return () => { if (done) return; done = true; if (cur?.b === b) cur.last = now(); if (--s.n <= 0) setTimeout(() => { if (s.n <= 0) end(b, s); }, 60); };   // 接著再送下一個的：同一件事，繼續等
   }
   function end(b, s) { if (W.get(b) !== s) return; clearTimeout(s.show); clearTimeout(s.cap); W.delete(b); b.removeAttribute('data-busy'); }
@@ -76,17 +77,18 @@
     if (e.isTrusted && dead(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // 不要變成按到後面那張卡
     const b = find(e); if (!b || off(b)) return;
     if (W.get(b)?.hold) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    for (const [o, s] of W) if (o !== b) { s.free = true; s.hold = false; }   // 中間按過別顆：再按那顆不是連點，不能擋（12-29 背景讀取剛好算到它，按了沒反應）
     if (!held && !b.hasAttribute('data-press') && !b.hasAttribute('data-up')) { down(b); up(); }   // 鍵盤、補按的
     cur = b.matches(FREE) ? null : { b, t: now(), last: now() }; sync = true; setTimeout(() => { sync = false; });
   }, true);
-  const mine = () => cur && now() - cur.last < 120 ? cur.b : null;
+  const mine = () => cur && now() - cur.last < 50 ? cur.b : null;   // 太寬會把背景的讀取算進來（12-29）
   const F = globalThis.fetch;
   globalThis.fetch = function (q, o) {
     const p = F.apply(this, arguments), b = mine(); if (!b || o?.keepalive) return p;
     const u = String(q?.url || q), post = /post|put|patch|delete/i.test(o?.method || q?.method || ''); if (!post && !/supabase|\/api\//.test(u)) return p;   // 圖片、模型不算
-    const ok = wait(b, post); p.then(ok, ok); return p;
+    const ok = wait(b, post && !b.matches(SW)); p.then(ok, ok); return p;
   };
   if (/\/gym(\.html)?$/.test(location.pathname)) return;   // 比賽頁一秒送很多次，跟按鍵無關：只看 fetch
   const S = WebSocket.prototype.send;
-  WebSocket.prototype.send = function () { const b = sync ? mine() : null; if (b) { const ok = wait(b, true); this.addEventListener('message', ok, { once: true }); setTimeout(ok, 3000); } return S.apply(this, arguments); };
+  WebSocket.prototype.send = function () { const b = sync ? mine() : null; if (b) { const ok = wait(b, !b.matches(SW)); this.addEventListener('message', ok, { once: true }); setTimeout(ok, 3000); } return S.apply(this, arguments); };
 })();
