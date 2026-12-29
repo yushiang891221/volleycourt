@@ -24,8 +24,8 @@ const root = path.resolve(__dirname, '..'), three = pathToFileURL(path.join(root
     const play = (tk, slot, o = {}) => { const M = make(o.tilt, o.bend), all = [M.R.root, ...Object.values(M.B)], base = all.map((b) => [b.position.clone(), b.quaternion.clone()]), hz = o.hz || 60, out = [];
       const s0 = wpos(M.B.upperarm_r), f0 = [wpos(M.B.foot_l), wpos(M.B.foot_r)];
       for (let i = 0; i <= hz * 1.4; i++) { all.forEach((b, j) => { b.position.copy(base[j][0]); b.quaternion.copy(base[j][1]); }); M.g.updateMatrixWorld(true);
-        const t = 0.5 - i / hz, hit = t <= 1e-6, av = { g: M.g, left: !!o.left, _tk: t > -0.25 ? tk : null, _fpv: o.fp, _spd: o.spd, _spk: { push: -1 }, _rcv: {}, _snd: { push: -1 } };
-        if (slot === '_spk') av._spk = hit ? { push: Math.min(-t, 0.6), on: false } : { push: -1, on: t < 0.2, t }; else if (t < 0.38 && t > -0.09) av[slot] = { on: !hit || slot === '_rcv', t: Math.max(0, t), push: hit && slot === '_snd' ? Math.max(0, -t) : -1 };
+        const t = 0.5 - i / hz, hit = t <= 1e-6, av = { g: M.g, left: !!o.left, _tk: t > (o.back ? -0.65 : -0.25) ? tk : null, _fpv: o.fp, _spd: o.spd, _setBk: !!o.back, _spk: { push: -1 }, _rcv: {}, _snd: { push: -1 } };
+        if (slot === '_spk') av._spk = hit ? { push: Math.min(-t, 0.6), on: false } : { push: -1, on: t < 0.2, t }; else if (t < 0.38 && t > (o.back ? -0.6 : -0.09)) av[slot] = { on: !hit || slot === '_rcv', t: Math.max(0, t), push: hit && slot === '_snd' ? Math.max(0, -t) : -1 };
         O.getWorldPosition = function (t) { this.updateWorldMatrix(false, false); return t.setFromMatrixPosition(this.matrixWorld); }; O.getWorldQuaternion = function (t) { this.updateWorldMatrix(false, false); this.matrixWorld.decompose(V(), t, V()); return t; };   // 遊戲擺姿勢時讀位置不會更新上層骨頭（js/avatar-real.js rfGWP），照樣試
         try { powerStep(av, M.R, 1 / hz, 1, o.jy ?? (slot === '_spk' ? 0.6 : 0), K); } finally { [O.getWorldPosition, O.getWorldQuaternion] = O0; } M.g.updateMatrixWorld(true);
         const p = wpos(M.B.pelvis), n = wpos(M.B.neck_01).sub(p), yaw = (a, b) => { const d = wpos(M.B[a]).sub(wpos(M.B[b])); return Math.atan2(-d.z, d.x); };
@@ -35,6 +35,10 @@ const root = path.resolve(__dirname, '..'), three = pathToFileURL(path.join(root
     for (const hz of [30, 60, 120]) {
       const S = play('set', '_snd', { hz }), lo = least(S, 'hip'), c = near(S, 0); assert(lo.hip < 0.9 && lo.t > 0.1 && lo.t < 0.25, `舉球先蹲 ${lo.hip} ${lo.t}`); assert(Math.abs(c.hip - 1) < 0.005 && c.hand < 0.005, '舉球碰球那一刻站回來、手到位'); assert(S.every((x) => x.foot < 0.006), '舉球蹲的時候腳踩在原地');
       assert(near(S, 0.1).hand > 0.05 && near(S, 0.1).hip > lo.hip, '腿先往上、手還沒到');
+      {   // 背舉（12-29）：送球前胸口往後拉開（手還是對著球，伸手那一步會讓髖往前頂出去），送出去再多仰一點跟著球，之後站直；蹲、腿先出力跟正舉一樣
+        const K1 = play('set', '_snd', { hz, back: true }), kc = near(K1, 0); assert(near(K1, 0.3).lean > -0.01, '球還遠的時候跟以前一樣'); assert(kc.lean < -0.065 && Math.abs(kc.hip - c.hip) < 0.02, `背舉碰球時胸口拉開 ${kc.lean}`); assert(most(K1, 'hip').hip < 1.005 && Math.abs(least(K1, 'hip').hip - lo.hip) < 0.01, '蹲一樣多'); assert(near(K1, -0.15).lean < kc.lean - 0.02, '送出去再多仰一點'); assert(Math.abs(near(K1, -0.55).lean) < 0.02, '半秒後站直');
+        for (let i = 1; i < K1.length; i++) assert(Math.abs(K1[i].lean - K1[i - 1].lean) * hz < 2.5, `不會一格彈過去 ${K1[i].t}`); assert(play('set', '_snd', { hz, back: true, fp: true }).every((x) => Math.abs(x.lean) < 1e-9), '第一人稱背舉不動');
+      }
       const H = play('spike', '_spk', { hz }), w = near(H, 0.22); assert(w.lean < -0.12 && w.knee > 0.4, `扣球先往後拉開 ${w.lean} ${w.knee}`); assert(Math.abs(near(H, 0).lean) < 0.08, '扣球碰球時身體回正'); assert(near(H, -0.1).lean > 0.05, '打完往前彎'); assert(most(H, 'arm').arm < 0.001, '揮臂的肩膀留在原位，手才到得了球');
       const R = play('bump', '_rcv', { hz }); assert(most(R, 'lean').lean > 0.05 && most(R, 'lean').t > 0.05, `接球前上身往前壓 ${most(R, 'lean').lean} ${most(R, 'lean').t}`); assert(Math.abs(near(R, 0).lean) < 0.03, '接球那一刻回到原位'); assert(least(R, 'lean').t < 0, '碰到後才往上帶');
       for (const L of [S, H, R]) { const z = L[L.length - 1]; assert(Math.abs(z.hip - 1) < 0.003 && Math.abs(z.lean) < 0.003 && Math.abs(z.sh) < 0.003, '做完完全回到原本的樣子'); }
