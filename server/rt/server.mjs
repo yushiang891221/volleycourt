@@ -25,12 +25,15 @@ import { createMaint } from '../shared/maint.mjs';
 import { accessJwtOk } from '../shared/ops-auth.mjs';
 import { SUPABASE_URL } from '../../js/auth-config.js';
 import { keepAlive } from '../shared/heartbeat.mjs';
+import { installSyncZlib } from '../shared/ws-sync-zlib.mjs';
+import { PerformanceObserver } from 'node:perf_hooks';
 import { createGuestGate, guestIp } from '../shared/guest-gate.mjs';   // 12-24 訪客模式：不登入的人走自己的網址、自己的房間，跟下面的 rooms、hosts、rankedRooms 完全分開
 import { createGuestRooms, GUEST_CODE, alive } from './guest-rooms.mjs';
 import { createGuestQueue } from '../shared/guest-queue.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 import { voiceAllowed, voiceMates, voiceGroups, createIce, cleanSignal } from '../shared/voice.mjs';   // 12-21 比賽語音：只牽線＋發轉接通行證，聲音不經過台北
 
+installSyncZlib();   // 12-29 訊息壓縮當場做，不丟給另一條執行緒（單核來回切換比壓縮本身還貴）
 const PORT = Number(process.env.PORT || 8787);
 // 12-21 語音轉接通行證（Cloudflare TURN）：沒設金鑰就只給直連；一天最多 VOICE_TURN_DAY 張（預設 3000）
 const voiceIce = createIce({ keyId: process.env.CF_TURN_KEY_ID || '', token: process.env.CF_TURN_TOKEN || '', dayCap: Number(process.env.VOICE_TURN_DAY) || 3000, log: (...a) => console.log('[語音]', ...a) });
@@ -55,6 +58,11 @@ setInterval(() => { const t = Date.now(); for (const [k, r] of rankedRooms) if (
 const hosts = new Map();
 /* 12-22 使用者「6vs6真人 會稍微有點卡」→ 整台伺服器忙不忙：每 50 毫秒看一次「該到的時間晚了多久」（整台卡住時每場比賽都會一起慢）。
    有比賽在跑時每 5 分鐘寫一行到台北紀錄：同時幾場（其中幾場 6v6）、最晚幾毫秒、晚超過 20／50／100 毫秒各幾次、這 5 分鐘 CPU 用了幾 %（含背景電腦天梯）。只記數字，不送任何訊息 */
+// 12-29 使用者「今天晚上延遲超重」：再記停頓是誰造成的——清記憶體幾次、最久幾毫秒（gc＝全部、big＝大掃除）；主機被別的客戶搶走幾 %（steal，Linux 才有）；單件工作超過 20 毫秒的名字、次數、最久
+const GCS = { n: 0, ms: 0, max: 0, big: 0, bigMax: 0 }, SLOW = new Map(), steal = () => { try { const v = fs.readFileSync('/proc/stat', 'utf8').split('\n', 1)[0].trim().split(/\s+/).slice(1, 9).map(Number); return [v[7], v.reduce((a, b) => a + b, 0)]; } catch (_) { return null; } };
+new PerformanceObserver(l => { for (const e of l.getEntries()) { GCS.n++; GCS.ms += e.duration; GCS.max = Math.max(GCS.max, e.duration); if (e.detail?.kind !== 1) { GCS.big++; GCS.bigMax = Math.max(GCS.bigMax, e.duration); } } }).observe({ entryTypes: ['gc'] });
+let steal0 = steal();
+function timed(k, f) { const t = performance.now(); try { return f(); } finally { const ms = performance.now() - t; if (ms > 20) { const q = SLOW.get(k) || [0, 0]; q[0]++; q[1] = Math.max(q[1], Math.round(ms)); SLOW.set(k, q); } } }
 const LAG = { at: performance.now(), max: 0, l20: 0, l50: 0, l100: 0, cpu: process.cpuUsage(), t0: Date.now() };
 setInterval(() => {
   const now = performance.now(), late = now - LAG.at - 50; LAG.at = now;
@@ -63,7 +71,8 @@ setInterval(() => {
 setInterval(() => {
   const run = [...hosts.values()].filter(h => h.running), cpu = process.cpuUsage(LAG.cpu), ms = Date.now() - LAG.t0;
   const guests = guestRooms.playing();
-  if (run.length || guests) console.log('[效能]', JSON.stringify({ matches: run.length, ...(guests ? { guests } : {}), six: run.filter(h => h.g?.VM?.six).length, max: Math.round(LAG.max), l20: LAG.l20, l50: LAG.l50, l100: LAG.l100, cpu: Math.round((cpu.user + cpu.system) / 10 / ms) }));
+  if (run.length || guests) console.log('[效能]', JSON.stringify({ matches: run.length, ...(guests ? { guests } : {}), six: run.filter(h => h.g?.VM?.six).length, max: Math.round(LAG.max), l20: LAG.l20, l50: LAG.l50, l100: LAG.l100, cpu: Math.round((cpu.user + cpu.system) / 10 / ms), gc: [GCS.n, Math.round(GCS.ms), Math.round(GCS.max)], big: [GCS.big, Math.round(GCS.bigMax)], ...(() => { const s = steal(), a = steal0; steal0 = s; return s && a && s[1] > a[1] ? { steal: +((s[0] - a[0]) / (s[1] - a[1]) * 100).toFixed(1) } : {}; })(), ...(SLOW.size ? { slow: Object.fromEntries(SLOW) } : {}), heap: Math.round(process.memoryUsage().heapUsed / 1e6) }));
+  Object.assign(GCS, { n: 0, ms: 0, max: 0, big: 0, bigMax: 0 }); SLOW.clear();
   Object.assign(LAG, { max: 0, l20: 0, l50: 0, l100: 0, cpu: process.cpuUsage(), t0: Date.now() });
 }, 300e3).unref();
 // AI 天梯（2026-12-02）：有比賽在打就不在背景模擬
@@ -222,13 +231,13 @@ function roomJoin(ws, name, id, player, b = false) {
         if (!rk && !hosts.get(name)?.running) { const why = maint.roomLock(m.d && m.d.rules); if (why) { console.log('[維修]', name, '不開新的一場', why); cast(set, null, { k: 'm', t: 'srv-maint', d: { why }, f: HOST_ID }); return; } }   // 12-18 維修前打不完：不開（網頁收到 srv-maint 退回等待，不改由房主電腦裁判）
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const boardMap = typeof m.d?.rules?.map === 'string' ? m.d.rules.map : null;   // 12-22 詳細對戰紀錄：計分板記地圖
-        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId, names: h.g?.VM?.names, map: boardMap, rk: rk && !rk.cup && !rk.plan.casual ? name : null, cup: !!rk?.cup, pointLog: h.pointLog }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
+        const h = timed('準備比賽', () => new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId, names: h.g?.VM?.names, map: boardMap, rk: rk && !rk.cup && !rk.plan.casual ? name : null, cup: !!rk?.cup, pointLog: h.pointLog }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a))); hosts.set(name, h);
         if (!rk) h.seatOf = new Map([...set].map(o => [o.meta.id, o.meta.player]));   // 12-24 斷線、當掉再進來時，靠帳號找回原本的代號（roomEnter）
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         h.onSub = (id, why) => { console.log('[積分]', name, '斷線 5 秒，電腦代打', id, why, [...set].some(o => o.readyState === 1 && o.meta.id === id) ? '連線還在' : '連線斷了'); if (rk?.cup) setTimeout(() => cupBenchFill(name), 0); };   // 12-22 盃賽：同隊有替補在觀眾席就換他上   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
         h.onUnsub = (id, why, sec) => console.log('[積分]', name, '連回來了，換回本人', id, why, `代打 ${sec} 秒`);
         try {
-          h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 });
+          timed('開賽', () => h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 }));
           if (rk) for (const id of m.d.seats.flat()) if (id && ![...set].some(o => o.meta.id === id)) h.subAi(id, '開賽時不在');   // 開賽時不在房間的真人：先由電腦代打（不用等 5 秒暫停），回來照常換回本人
         } catch (e) {
           console.warn('[比賽] 開賽失敗', name, e && e.stack || e); h.stop(); hosts.delete(name);
@@ -636,7 +645,7 @@ const L = {
   },
   // 12-07 容量（500 人）：以前每有人動一下，整份名單＋房間就送給大廳每個人（人數平方）。
   //   現在 0.25 秒內的變動合併成一次；新版網頁（連線帶 pd=1）只收有變的那幾筆（pl／rl），舊版網頁照舊收整份
-  publish() { if (!this.pubT) this.pubT = setTimeout(() => this.flush(), 250); },
+  publish() { if (!this.pubT) this.pubT = setTimeout(() => timed('大廳名單', () => this.flush()), 250); },
   flush() {
     this.pubT = 0;
     const socks = this.sockets(), diff = (list, key, last) => {
@@ -664,7 +673,7 @@ const L = {
     try { fs.writeFileSync(DATA + '.tmp', JSON.stringify(this.data)); fs.renameSync(DATA + '.tmp', DATA); } catch (e) { console.warn('lobby save failed', e.message); }
   },
   save() {
-    if (!this.saveT) this.saveT = setTimeout(() => this.writeNow(), 2000);
+    if (!this.saveT) this.saveT = setTimeout(() => timed('存檔', () => this.writeNow()), 2000);
     clearTimeout(this.alarm);
     if (this.data.rooms.length) this.alarm = setTimeout(() => { this.expire(); this.save(); this.publish(); }, Math.max(1, Math.min(...this.data.rooms.map(r => r.lastBeat + TTL)) - Date.now()));
   },
@@ -1183,6 +1192,12 @@ function pong(ws) {
   if (ws.pingN <= 10 && ws.readyState === 1 && alive(ws)) ws.send('pong');
 }
 const DEFLATE = { threshold: 512, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 6, memLevel: 7 }, serverNoContextTakeover: false };   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。12-20 視窗 2KB→8KB、壓縮 3→6 級（使用者「好」，台北照流量扣錢）：本機 6 對 6 比賽資料少一半，每條連線多約 24KB 記憶體。不可設 clientMaxWindowBits：iPhone Safari／Firefox 沒帶這個參數會被回 400、整個大廳連不上 */
+// 12-29 使用者「今天晚上延遲超重」：台北一顆核心忙的時候，比賽訊息全擠在壓縮那條隊伍裡等（一次只壓 10 則），來回延遲跳到半秒，連 pong 也排在後面 → 比賽（/room、訪客房）送出的不壓縮，大廳照舊壓
+//   流量約 3 倍。想改回壓縮不用重開：/etc/volleycourt/deflate.json 寫 {"room":1}（可加 "min":2048＝這個大小以上才壓），20 秒內生效；刪掉檔案＝不壓
+const ZIP_FILE = process.env.DEFLATE_FILE || '/etc/volleycourt/deflate.json', ZIP = { room: false, min: 512 };
+function readZip() { let j = {}; try { j = JSON.parse(fs.readFileSync(ZIP_FILE, 'utf8')) || {}; } catch (_) { /* 沒有檔、寫壞了＝不壓 */ } const room = j.room === 1 || j.room === true, min = Number.isFinite(j.min) ? j.min : 512; if (room !== ZIP.room || min !== ZIP.min) { Object.assign(ZIP, { room, min }); console.log('[連線] 比賽訊息', room ? `壓縮（${min} 以上）` : '不壓縮'); } }
+readZip(); setInterval(readZip, 20000).unref();
+const roomWs = ws => { const f = ws.send; ws.send = function (data, o, cb) { if (typeof o === 'function') { cb = o; o = undefined; } return f.call(this, data, { compress: ZIP.room && data.length >= ZIP.min, ...o }, cb); }; return ws; };
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: DEFLATE, autoPong: false, handleProtocols: () => 'volleycourt' });
 // ---- 12-24 訪客模式：/guest（排隊，server/shared/guest-queue.mjs）、/guest-room/房號（比賽，要有那個座位的票）。
 //   訪客沒有登入通行證，所以不經過 verifiedPlayer；/lobby、/room 照舊一定要登入，訪客進不去。有帳號的人也進不了訪客房（/room/ 遇到訪客房號直接擋）
@@ -1200,7 +1215,7 @@ function guestUpgrade(req, socket, head, url, reject) {
   const code = url.pathname.slice('/guest-room/'.length), me = url.searchParams.get('id') || '';
   const why = guestGate.admit(ip) || (room ? null : guestGate.closed()); if (why) return reject(why === 'off' || why === 'maint' ? 503 : 429, 'Unavailable');
   if (room && !guestRooms.seatOk(code, me, key)) return reject(403, 'Forbidden');   // 房間不在、不是這個座位、票不對
-  gwss.handleUpgrade(req, socket, head, ws => {
+  gwss.handleUpgrade(req, socket, head, ws => { roomWs(ws);
     guestGate.enter(ip); ws.on('close', () => guestGate.leave(ip)); ws.on('error', () => {});
     if (room) { guestRooms.join(ws, code, me); return; }
     ws.meta = { ip }; let t = 0, n = 0; const count = () => { const now = Date.now(); if (now - t > 10000) { t = now; n = 0; } if (++n > 30) ws.terminate(); };   // 排隊用不到幾則
@@ -1233,7 +1248,7 @@ server.on('upgrade', async (req, socket, head) => {
       const t = url.searchParams.get('token');
       if (!/^[\w-]{8,40}$/.test(id) || !/^[\w-]{24,80}$/.test(t || '')) return reject(400, 'Bad Request');
       wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); L.join(ws, id, t, player, url.searchParams.get('pd') === '1'); });   // 超大訊息、斷線的錯誤要接住
-    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomEnter(ws, m[1], id, player, url.searchParams.get('b') === '1', url.searchParams.get('re') === '1').catch(e => { console.warn('[房間] 進房失敗', e && e.message); ws.close(1011, 'join failed'); }); });
+    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomEnter(roomWs(ws), m[1], id, player, url.searchParams.get('b') === '1', url.searchParams.get('re') === '1').catch(e => { console.warn('[房間] 進房失敗', e && e.message); ws.close(1011, 'join failed'); }); });
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
 keepAlive(wss); keepAlive(gwss);
