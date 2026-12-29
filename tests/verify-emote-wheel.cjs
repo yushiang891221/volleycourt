@@ -14,11 +14,11 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   console.log('PASS 輪盤存 8 格、空格留著');
 
   const src = read('src/gym/game/07-net.js'), i = src.indexOf('function emoMenuOpen()'), j = src.indexOf('function emoDo(', i); assert(i > 0 && j > i);
-  const el = (tag) => ({ tag, dataset: {}, style: {}, kids: [], hidden: true, on: false, setAttribute() {}, addEventListener() {}, append(b) { this.kids.push(b); b.up = this; }, remove() { this.up.kids = this.up.kids.filter((x) => x !== this); }, querySelectorAll(q) { return q === 'button' ? [...this.kids] : this.kids.filter((b) => b.dataset.emo); }, classList: { toggle(k, v) { this[k] = v; } } });
+  const el = (tag) => ({ tag, dataset: {}, style: {}, kids: [], hidden: true, on: false, setAttribute() {}, addEventListener() {}, append(b) { this.kids.push(b); b.up = this; }, remove() { this.up.kids = this.up.kids.filter((x) => x !== this); }, insertAdjacentHTML(w, h) { this.innerHTML = (this.innerHTML || '') + h; }, querySelectorAll(q) { return q === 'button' ? [...this.kids] : this.kids.filter((b) => b.dataset.emo); }, classList: { toggle(k, v) { this[k] = v; } } });
   const menu = el('div'), timers = [], hear = {}, did = [];
   let wheel = ['taunt', null, 'thumb', 'clap', 'bonk', 'hi5'];
   const c = { EMO: { menu: null }, walk: {}, window: {}, Math, Object, performance: { now: () => c.now }, now: 1000, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), $: () => menu, document: { createElement: el, addEventListener() {} }, addEventListener: (t, f) => { hear[t] = f; },
-    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (n && timers[n - 1]) timers[n - 1].off = true; }, myWheel: () => wheel, wheelPages: P.wheelPages, wheelInfo: P.wheelInfo, emoDo: (k) => did.push(k), emoIcon: (k) => `<svg>${k}</svg>`, drawSpray: (id) => (drawn.push(id), el('canvas')), emoKeyBlocked: (id, k) => blocked && !can.includes(k), vmMe: () => 'me' };
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (n && timers[n - 1]) timers[n - 1].off = true; }, myWheel: () => wheel, wheelPages: P.wheelPages, wheelInfo: P.wheelInfo, emoDo: (k) => did.push(k), uiIcon: (k) => `<svg>${k}</svg>`, emoIcon: (k) => `<svg>${k}</svg>`, drawSpray: (id) => (drawn.push(id), el('canvas')), emoKeyBlocked: (id, k) => blocked && !can.includes(k), vmMe: () => 'me' };
   let blocked = false, can = []; const drawn = [];
   vm.createContext(c); vm.runInContext(src.slice(i, j), c); const run = (s) => vm.runInContext(s, c), shown = () => menu.kids.map((b) => b.dataset.emo || b.dataset.page);
   run('emoMenuOpen()'); assert.deepEqual(shown(), ['taunt', 'thumb', 'clap', '1/2'], '第一頁：空格不畫、中間寫頁數');
@@ -31,9 +31,9 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   run('emoMenuOpen()'); roll(); assert.equal(shown().at(-1), '2/2'); c.now += 50; roll(); assert.equal(shown().at(-1), '2/2', '滾太快只算一次'); c.now += 300; roll(); assert.equal(shown().at(-1), '1/2', '滾輪換頁');
   run('emoMenuUp()'); c.now += 300; roll(); assert.equal(run('EMO.menu.stay'), true, 'T 放開後滾輪換頁：照樣 4 秒自己收'); assert(!timers.at(-1).off && timers.at(-1).ms === 4000); timers.at(-1).f(); assert.equal(run('EMO.menu'), null);
   run('emoMenuOpen(); emoMenuMove(-500, 0)'); assert.equal(menu.dataset.pick, 0, '指到左邊那格亮'); run('emoMenuMove(90, 0)'); assert.equal(run('EMO.menu.pick'), null, '右邊是空格不亮'); assert.equal(menu.dataset.pick, '');
-  blocked = true; run('emoMenuOff()'); assert.equal(menu.classList.off, true, '球拋出去後整圈變灰'); blocked = false; run('emoMenuOff()'); assert.equal(menu.classList.off, false);
-  // 12-25 回合進行中：只有不能用的那幾格變暗
-  { const dim = () => menu.kids.filter((b) => b.dataset.emo && b.classList.no).map((b) => b.dataset.emo); const all = menu.kids.map((b) => b.dataset.emo).filter(Boolean); blocked = true; can = [all[0]]; run('emoMenuOff()'); assert.equal(menu.classList.off, false, '還有能用的：不整圈變灰'); assert.deepEqual(dim(), all.slice(1)); assert.equal(menu.dataset.no.split(' ').length, all.length - 1); blocked = false; can = []; run('emoMenuOff()'); assert.deepEqual(dim(), []); assert.equal(menu.dataset.no, ''); }
+  blocked = true; run('emoMenuOff()'); assert.equal(menu.classList.off, true, '球拋出去後整圈都鎖住'); blocked = false; run('emoMenuOff()'); assert.equal(menu.classList.off, false);
+  // 12-25 回合進行中：只有不能用的那幾格變淡加鎖
+  { const dim = () => menu.kids.filter((b) => b.dataset.emo && b.classList.no).map((b) => b.dataset.emo); const all = menu.kids.map((b) => b.dataset.emo).filter(Boolean); blocked = true; can = [all[0]]; run('emoMenuOff()'); assert.equal(menu.classList.off, false, '還有能用的：不整圈鎖住'); assert.deepEqual(dim(), all.slice(1)); assert.equal(menu.dataset.lock.split(' ').length, all.length - 1); blocked = false; can = []; run('emoMenuOff()'); assert.deepEqual(dim(), []); assert.equal(menu.dataset.lock, ''); }
   run('emoMenuClose(false)');
   wheel = ['taunt', 'thumb', 'clap', 'hi5']; run('emoMenuOpen()'); assert.deepEqual(shown(), wheel, '只有一頁：不寫頁數'); run('emoMenuUp()'); assert.equal(run('EMO.menu'), null, '只有一頁：放開就關');
   wheel = [null, null, null, null, 'bonk']; run('emoMenuOpen()'); assert.deepEqual(shown(), ['bonk', '2/2'], '第一頁全空就先開第二頁');
@@ -53,8 +53,8 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
 
   // 手機的扇形（17-touch.js）：八個一次看到、按住滑過去放開就做、滑回按鈕取消、點一下留著
   const tu = read('src/gym/game/17-touch.js'), fa = tu.indexOf('  const FAN = {'), fb = tu.indexOf('  const gbtnStep = (on) => {', fa); assert(fa > 0 && fb > fa);
-  const fd = [], btn = { on: {}, addEventListener(t, f) { this.on[t] = f; }, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 94, top: 12, width: 42, height: 42 }) }, down = {}, kid = () => ({ dataset: {}, style: {}, append() {}, querySelectorAll: () => [], remove() {} });
-  const F = { EMO: { menu: null }, Math, Object, ebtn: btn, clamp: c.clamp, buzz() {}, toast: (x) => fd.push(x), myWheel: () => F.w, wheelInfo: P.wheelInfo, emoIcon: () => '', emoSprayPic: () => null, emoMenuOff() {}, $: () => ({ querySelectorAll: () => [], append() {} }), emoMenuOpen: () => F.EMO.fan(), emoMenuClose: (ok) => { const m = F.EMO.menu; F.EMO.menu = null; if (ok && m.pick) fd.push(m.pick); },
+  const fd = [], btn = { on: {}, addEventListener(t, f) { this.on[t] = f; }, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 94, top: 12, width: 42, height: 42 }) }, down = {}, kid = () => ({ insertAdjacentHTML() {}, dataset: {}, style: {}, append() {}, querySelectorAll: () => [], remove() {} });
+  const F = { EMO: { menu: null }, Math, Object, ebtn: btn, clamp: c.clamp, buzz() {}, toast: (x) => fd.push(x), myWheel: () => F.w, wheelInfo: P.wheelInfo, EMO_LOCK: '', emoIcon: () => '', emoSprayPic: () => null, emoMenuOff() {}, $: () => ({ querySelectorAll: () => [], append() {} }), emoMenuOpen: () => F.EMO.fan(), emoMenuClose: (ok) => { const m = F.EMO.menu; F.EMO.menu = null; if (ok && m.pick) fd.push(m.pick); },
     document: { body: { classList: { contains: () => true } }, createElement: kid, addEventListener: (t, f) => { down[t] = f; } } };
   vm.createContext(F); vm.runInContext(tu.slice(fa, fb) + ';this.at = fanAt;', F);
   const all8 = ['space', 'taunt', 'spveg', 'clap', 'hi5', 'thumb', 'spblock', 'bonk'], ev = (x, y, type) => ({ pointerId: 1, clientX: x, clientY: y, type, stopPropagation() {}, preventDefault() {}, target: {} }), go = (t, x, y) => btn.on[t](ev(x, y, t));
@@ -67,3 +67,8 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   go('pointerdown', 115, 33); go('pointermove', px, py); go('pointercancel', px, py); assert.equal(fd.length, 2, '被系統打斷不會亂做'); F.w = ['taunt', null, 'clap']; F.EMO.fan(); assert.equal(F.EMO.menu.w.length, 2, '空格不佔位置');
   console.log('PASS 手機扇形：1～8 個都點得到、滑選、取消、點選');
 })().catch((e) => { console.error(e); process.exit(1); });
+{ // 12-29 使用者「炫技表 不論能不能用全部都是黑色的」：js/press.js 認 data-no 會把整個元素壓黑，輪盤不能再用這個名字；能用和不能用的底色要不同
+  const R = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), css = R('src/gym/style.css'), js = R('src/gym/game/07-net.js') + R('src/gym/game/17-touch.js');
+  assert(/\[data-no\]\s*\{/.test(R('js/press.js')), 'press.js 換寫法了：這條要重看'); assert.doesNotMatch(css, /\.emo-menu\[data-no/); assert.doesNotMatch(js, /el\.dataset\.no =/);
+  assert.match(css, /\.ew-ring \.f \{ fill: rgba\(255,244,223/); assert.match(css, /\.fan \.f \{ fill: rgba\(255,244,223/); assert.match(css, /\.fan g\.no \.f \{ fill: rgba\(15,23,36/); assert.equal((js.match(/EMO_LOCK\)/g) || []).length, 2, '電腦輪盤、手機扇形都有鎖');
+}
