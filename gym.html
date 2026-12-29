@@ -33125,9 +33125,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     });
   };
   /* 12-29 使用者：滑按鍵選方向時「按鈕也有跟著被滑動 有在操控蘑菇頭的那種感覺」：底座留在原位、鍵帽跟著手指、最遠半顆鍵、放開彈回中間。
-     只動畫面（.tic＝鍵帽、.tt＝字，用 transform 不重排），判定和可以按的範圍都不變。先只有測試站；?knob=0 看舊的 */
-  const KNOB_LIVE = false;   // 正式站：他試過說可以再改 true
-  const KNOB_ON = KNOB_LIVE || (location.hostname === 'private-test.volleycourt-static.pages.dev' && !/[?&]knob=0(&|$)/.test(location.search)) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]knob=1(&|$)/.test(location.search));
+     只動畫面（.tic＝鍵帽、.tt＝字，用 transform 不重排），判定和可以按的範圍都不變。正式站也開 */
+  const KNOB_LIVE = true;   // 12-29 使用者「可以上正式」
+  const KNOB_ON = KNOB_LIVE;
   const knobSet = (k, t, tr) => { for (const el of k.els) { el.style.transition = tr; el.style.transform = t; } };
   const knobNew = (b, e, w) => (KNOB_ON && !okOn() && w && b.offsetWidth ? { x: e.clientX, y: e.clientY, sc: w / b.offsetWidth, r: w * 0.62, els: b.querySelectorAll('.tic, .tt'), on: false } : null);   // w＝按下去縮小後的寬
   const knobMove = (b, k, e) => { if (!k) return; const dx = e.clientX - k.x, dy = e.clientY - k.y, d = Math.hypot(dx, dy); if (!k.on) { if (d < 4) return; k.on = true; b.classList.add('drag'); } const m = Math.min(1, k.r / (d || 1)) / k.sc; knobSet(k, `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px)`, 'none'); };
