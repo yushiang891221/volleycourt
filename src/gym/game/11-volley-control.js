@@ -1190,7 +1190,7 @@ function vbPop(l1, l2, at = null, kmh = null, col = '') {
   const { cv } = viewBox(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
   const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
+  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.firstChild.data = Math.round(kmh * (1 - (1 - f) ** 3)); /* 只改字的內容：整個換掉會讓整頁重查一遍 */ if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
   k.textContent = '0'; requestAnimationFrame(up);
 }
 function vbSpikeShow(kmh, h, S, at = null) {
@@ -1861,6 +1861,7 @@ function vbManualSetCancel() {
   if (!walk.hold && !walk.swing && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; }
 }
 function vbManualSetPrepare(back = false) {
+  if (VM.on && walk.hold && VM.phase !== 'rally' && walk.on && !walk.paused && !walk.serve && !walk.jserve) { toast('拿著球：到發球區按左鍵發球', 1400); return; }   /* 12-29 發球前按 Q／E 以前完全沒反應：跟 V 一樣說一聲 */
   if (!walk.on || walk.paused || walk.sit || walk.dive || walk.down > 0 || walk.serve || walk.jserve || walk.air?.block || walk.emote?.keyframes || (VM.on && (roomSpectator() || VM.phase !== 'rally'))) return;
   setMenuClose(false); SETM.until = 0;
   walk.recv = null; walk.ohQ = null; walk.swing = null; walk.setQ = null; walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; walk.turn = null;
@@ -2591,6 +2592,8 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
 /* 12-24 使用者「剛發現多個練習模式都沒有落點圈」：以前只有舉球挑戰有圈，接發球、跑動舉球、接球挑戰、自己墊起來的球都沒有 → 只要是飛過來要你碰的球都畫，一樣只畫圈（VB.land）。
    不傳球＝這種練習有沒有要碰的球；傳球＝這一顆要不要畫（還沒碰到、還沒落地）。攻擊有黃圈、發球有瞄準圈、攔網不用接 → 不在表裡。以後加新的練習：會飛過來的就加進這張表 */
+/* 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：練習裡要「接」的球（接發球、接扣球、陪練打來的、自己墊起來的）跟比賽一樣，按住接球會跑過去、接球鍵會亮；要「舉」的（舉球練習、自己拋起來的）照舊只畫圈 */
+const DRILL_RECV = ['srecv', 'defense'], vbFeedRecv = (b) => (TUT_COACH.drill ? DRILL_RECV.includes(TUT_COACH.drill.mode) : !!VB.npc || b.lk === 'bump');
 const DRILL_FEED = { set: 'bump', fset: 'bump', srecv: '', defense: 'spike' };   // 練習代號 → 飛過來時這顆球最後一下是什麼（發球沒有記號）
 function vbDrillFeed(b) {
   const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
@@ -2618,7 +2621,8 @@ function vbAssist(inputMag, dt) {
     const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr;
     if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe) continue; only = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
-    if (mate || feed || only) { if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
+    if (mate || only || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
+      if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
   VB.target = best; VB.land = best ? null : land;
   return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
@@ -2632,9 +2636,9 @@ function vbAssist(inputMag, dt) {
 function vbRcvHold() { return !!(walk.recv && walk.recv.hold && !walk.recv.dive) && !walk.air && !walk.dive && !(walk.down > 0); }
 const RCV_RUN = 2.6;
 function vbRcvRun(best, inputMag, dt) {
-  if (!best || (VB.rcv && VB.rcv.b !== best.b)) VB.rcv = null;
+  if (!best || (VB.rcv && (VB.rcv.b !== best.b || VB.rcv.k !== best.b.mineT))) VB.rcv = null;   /* 自己連續墊同一顆球：每碰一次重算 */
   if (!best) return null;
-  const st = VB.rcv || (VB.rcv = { b: best.b, own: false, go: false, v: [0, 0], ex: 0 }), hold = vbRcvHold();
+  const st = VB.rcv || (VB.rcv = { b: best.b, k: best.b.mineT, own: false, go: false, v: [0, 0], ex: 0 }), hold = vbRcvHold();
   if (hold && inputMag > 0.3 && !(typeof pfCam === 'function' && pfCam() && pfHelp(st, best))) st.own = true;   // 推方向超過 3 成：這一球都聽玩家的
   const stop = () => { st.v = [0, 0]; return null; };
   if (!hold || st.own || !(VB.assistM > 0)) return stop();
@@ -2650,6 +2654,12 @@ function vbRcvRun(best, inputMag, dt) {
   return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
 }
 // ---- 視角輔助：球朝你來時鏡頭輕輕轉向球；等舉球時只幫你抬頭看球，左右留給你瞄準；剛動過滑鼠就不幫
+/* 輪到我舉這一球：自己這台算的看 VM.poss，連線場沒有 VM.poss → 用同步來的舉球員和第幾下（12-29 查到連線場鏡頭不會幫忙看球） */
+function vmMySet() {
+  const t = vmTeamOf(vmMe()); if (t < 0) return false;
+  if (VM.host) { const P = VM.poss[t]; return !!P && P.setter === vmMe() && P.stage === 1; }
+  return VM.phase === 'rally' && VM.remoteSetters?.[t] === vmMe() && !!VM.tc && VM.tc[0] === t && VM.tc[1] === 1;
+}
 function vbCamAssist(dt) {
   if (typeof pfCam === 'function' && pfCam()) return pfBody(dt);
   if (typeof okCam === 'function' && okCam()) return;   /* 遠鏡頭：身體方向由 okStep 管 */
@@ -2658,7 +2668,7 @@ function vbCamAssist(dt) {
   if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || performance.now() < (walk.contactUntil || 0)) return;
   if (balls.some(b => b.rest < 0.3 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.5)) return;
   let p = null, yawOk = true;
-  const P0 = VM.on && VM.host ? VM.poss[0] : null, setting = walk.setQ || (P0 && P0.setter === vmMe() && P0.stage === 1);
+  const setting = walk.setQ || (VM.on && vmMySet());
   if (setting) { let best = null; for (const b of balls) { if (b.rest > 0.3 || b.mine) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 8 && (!best || d < best.d)) best = { b, d }; } if (best) p = best.b.m.position; }
   if (!p && VB.target && (!walk.recv || walk.recv.hold)) p = VB.target.b.m.position;
   if (!p && !walk.hold && !skill.mode && !walk.sit) {
@@ -2861,6 +2871,12 @@ function vbCue() {
     if (ct && Math.abs(ct.lx) < 1.6) for (const a of VM.ai.values()) {
       if (a.team === vmTeamOf(vmMe()) || a.y < 0.05) continue;
       const [, alz] = VM.host ? [a.x, a.z] : vmL(a.wx ?? 0, a.wz ?? 0); if (Math.abs(alz - ct.lz) < 2.2) { cue = ['block', touch ? '攔網！' : '攔網！（B）']; break; }
+    }
+    /* 12-29 對面是真人起跳扣球也要提示（以前只看電腦球員）；他們碰過球才算，跳發、舉手攔網不算 */
+    const me = vmTeamOf(vmMe()), tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
+    if (!cue && ct && Math.abs(ct.lx) < 1.6 && VM.phase === 'rally' && tc && tc[0] === 1 - me && tc[1] >= 1) for (const p2 of NET.peers.values()) {
+      if (vmTeamOf(p2.id) !== 1 - me || (p2.y || 0) < 0.05 || p2.pose === 9) continue;
+      if (Math.abs(vmL(p2.x, p2.z)[1] - ct.lz) < 2.2) { cue = ['block', touch ? '攔網！' : '攔網！（B）']; break; }
     }
   }
   const kc = vbKeyCue(cue, touch), el = $('vb-cue');

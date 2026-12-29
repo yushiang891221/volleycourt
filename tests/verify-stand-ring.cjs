@@ -7,7 +7,7 @@ const line = (s) => { const i = src.indexOf(s); assert(i >= 0, s); return src.sl
 function world({ phone = false, set = false, hold = true, x = 3, M = 5, landing = true, vx = 0 } = {}) {
   let now = 10000; const ring = { visible: false, position: { x: 0, z: 0, set(a, b, c) { Object.assign(this, { x: a, y: b, z: c }); } }, scale: { setScalar() { } } };
   const ball = { rest: 0, lk: set ? 'bump' : 'spike', oppT: now, m: { position: { x: 7 - vx * 0.9, y: 4, z: 1 } }, v: { x: vx, y: 0, z: 0, length: () => vx } };
-  const c = { Math, Number, performance: { now: () => now }, TUT_COACH: {}, VM: { on: false }, LOBBY_MODE: false, RP: { on: false }, window: {}, PHONE_VIEW: phone, balls: [ball], BALL_R: 0.105, RECV_PLAT: { fwd: 0.8 }, NETS: { n: { h: 2.43 } }, state: { net: 'n' },
+  const c = { Math, Number, performance: { now: () => now }, TUT_COACH: {}, vbFeedRecv: () => false, VM: { on: false }, LOBBY_MODE: false, RP: { on: false }, window: {}, PHONE_VIEW: phone, balls: [ball], BALL_R: 0.105, RECV_PLAT: { fwd: 0.8 }, NETS: { n: { h: 2.43 } }, state: { net: 'n' },
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)), VBSettings: { values: { landing } }, camera: { position: { y: 1.62 } }, walk: { on: true, x, z: 0, recv: !set && hold ? { hold: true } : null, setAim: set && hold ? {} : null },
     VB: { ts: 0.8, assist: true, assistM: M, dt: 1 / 60, ringLand: ring, ringPass: {}, ringHot: {}, ringSet: { position: { set() { } }, scale: { setScalar() { } } } },
     vbCourt: () => ({ c: {}, lx: 1, lz: 0 }), toLocalOf: (_, a, b) => [a, b], vbFwd: () => [1, 0], vbRecvHy: () => (phone ? 0.7 : 1.08), vbSetPhone: () => phone, vbTightUp: () => 0, vmSecond: () => false, vbIsSetter: () => true, roomSpectator: () => false,

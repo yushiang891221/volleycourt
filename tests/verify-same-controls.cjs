@@ -1,0 +1,38 @@
+'use strict';
+// 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：同一顆鍵在練習、跟電腦打、連線場做一樣的事
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), G = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game', f), 'utf8').replace(/\r\n/g, '\n');
+const src = G('11-volley-control.js'), T = G('17-touch.js'), fn = (n) => { const i = src.indexOf('function ' + n + '('); assert(i >= 0, n); const L = src.slice(i).split('\n'); for (let k = 1; k < L.length; k++) { const b = L.slice(0, k).join('\n'); try { new Function(b); return b; } catch { /* 還沒完 */ } } }, line = (n) => { const i = src.indexOf(n); assert(i >= 0, n); return src.slice(i, src.indexOf('\n', i)); };
+// ---- 1 練習按住接球會自己跑過去；要舉的不帶
+const make = new Function('S', `const performance = { now: () => S.t }, TUT_COACH = S.coach, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.8 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: false };
+  const vbCourt = () => ({ c: 0, lx: 1, lz: 0 }), toLocalOf = (c, x, z) => [x, z], vbFwd = () => [1, 0], vbRecvHy = () => 0.8;
+  ${line('const RCV_RUN')}\n${line('const DRILL_RECV')}\n${line('const DRILL_FEED')}\n${['vbTruePos', 'vbPredict', 'vbNetStop', 'vbRcvHold', 'vbDrillFeed', 'vbRcvRun', 'vbAssist'].map(fn).join('\n')} return vbAssist;`);
+function run({ mode, npc, ball = {}, hold = true, M = 5, x = 5, air = null }) {
+  const b = { rest: 0, m: { position: { x: 8, y: 3, z: 0 } }, v: { x: 0, y: 0, z: 0, length: () => 0 }, ...ball }, S = { t: 1e4, coach: mode ? { id: 'drill', index: 0, drill: { mode }, ball: b } : {}, VB: { ts: 1, assist: M > 0, assistM: M, rcv: null, npc }, walk: { x, z: 0, air, recv: hold ? { hold: true } : null }, balls: [b] };
+  const f = make(S); let v = null; for (let i = 0; i < 6; i++) { v = f(0, 1 / 60); S.t += 16; } return { go: !!v && Math.hypot(...v) > 0.3, lit: !!S.VB.target, ring: !!(S.VB.target || S.VB.land), S, f, b };
+}
+for (const [n, o] of [['接發球', { mode: 'srecv' }], ['接扣球', { mode: 'defense', ball: { lk: 'spike' } }], ['陪練打過來', { npc: {}, ball: { lk: 'spike', lkNpc: 1 } }], ['自己墊起來', { ball: { lk: 'bump', mine: true, mineT: 1 } }]]) {
+  const r = run(o); assert(r.go && r.lit, n + '：按住接球要自己跑過去、接球鍵要亮'); assert(!run({ ...o, hold: false }).go, n + '：沒按住不帶'); assert(!run({ ...o, M: 0 }).go, n + '：電腦沒開接球輔助就不帶'); const far = run({ ...o, x: 1 }); assert(!far.go && !far.lit && far.ring, n + '：超過 5 公尺只畫圈'); assert(!run({ ...o, air: {} }).go, n + '：人在空中不帶');
+}
+for (const [n, o] of [['舉球練習', { mode: 'set', ball: { lk: 'bump' } }], ['跑動舉球', { mode: 'fset', ball: { lk: 'bump' } }], ['自己拋起來要舉', { ball: { selfToss: true } }]]) { const r = run(o); assert(!r.go && !r.lit && r.ring, n + '：照舊只畫圈、不帶人'); }
+{ const r = run({ ball: { lk: 'bump', mine: true, mineT: 1 } }); r.S.VB.rcv.own = true; r.b.mineT = 2; r.f(0, 1 / 60); assert(!r.S.VB.rcv.own, '連續墊同一顆：每碰一次重算'); }
+// ---- 2 輪到我舉：自己這台算的、連線場都要知道
+{
+  const my = (VM) => new Function('VM', `const vmMe = () => 'me', vmTeamOf = () => VM.my; ${fn('vmMySet')} return vmMySet();`)(VM);
+  assert(my({ my: 0, host: true, poss: [{ setter: 'me', stage: 1 }] })); assert(!my({ my: 0, host: true, poss: [{ setter: 'me', stage: 2 }] })); assert(my({ my: 1, phase: 'rally', remoteSetters: ['x', 'me'], tc: [1, 1] }), '連線場輪到我舉');
+  for (const o of [{ tc: [1, 2] }, { tc: [0, 1] }, { tc: null }, { remoteSetters: null }, { phase: 'serve' }, { my: -1 }]) assert(!my({ my: 1, phase: 'rally', remoteSetters: ['x', 'me'], tc: [1, 1], ...o })); assert(/vmMySet\(\)/.test(fn('vbCamAssist')));
+}
+// ---- 3 對面真人起跳扣球也提示「攔網！」
+{
+  const cue = (p, o = {}) => { const el = { dataset: {} }, S = { VM: { on: true, host: false, phase: 'rally', tc: [1, 2], ai: new Map(), ...o }, NET: { peers: new Map([[p.id, p]]) }, el }; const f = fn('vbCue'), a = f.indexOf('  // 攔網：你在網前'), b = f.indexOf('  const kc = vbKeyCue', a); assert(a > 0 && b > a);
+    return new Function('S', `let cue = null; const { VM, NET } = S, touch = true, walk = { air: null }, vbCourt = () => ({ lx: 1, lz: 0 }), vmMe = () => 'me', vmTeamOf = (i) => ({ me: 0, foe: 1, pal: 0 })[i] ?? -1, vmL = (x, z) => [x, z]; ${f.slice(a, b)} return cue && cue[1];`)(S); };
+  const foe = { id: 'foe', x: -1, z: 0.5, y: 0.5, pose: 3 }; assert.equal(cue(foe), '攔網！'); assert.equal(cue(foe, { host: true, touch: { team: 1, n: 2 } }), '攔網！');
+  for (const [n, q, o] of [['站在地上', { y: 0 }], ['在攔網', { pose: 9 }], ['隊友', { id: 'pal' }], ['在另一邊', { z: 3.5 }], ['跳發', {}, { tc: null }], ['球在我們這邊', {}, { tc: [0, 2] }], ['發球前', {}, { phase: 'serve' }]]) assert.equal(cue({ ...foe, ...q }, o), null, n + '不提示');
+}
+// ---- 4 比賽發球前拿著球按 Q／E：說一聲、球不能掉；比賽中、練習照舊
+{
+  const go = (VM, w) => { const L = [], f = new Function('VM', 'walk', 'L', `const toast = (t) => L.push(t), roomSpectator = () => false; ${fn('vbManualSetPrepare').split('\n').slice(0, 3).join('\n')} L.push('做'); }; vbManualSetPrepare(); return L;`); return f(VM, { on: true, ...w }, L); };
+  assert.deepEqual(go({ on: true, phase: 'serve' }, { hold: {} }), ['拿著球：到發球區按左鍵發球']); assert.deepEqual(go({ on: true, phase: 'serve' }, { hold: {}, jserve: {} }), []); assert.deepEqual(go({ on: true, phase: 'serve' }, {}), []); assert.deepEqual(go({ on: true, phase: 'rally' }, {}), ['做']); assert.deepEqual(go({ on: false }, { hold: {} }), ['做']);
+}
+// ---- 5 手機「舉」：每種比賽都不跳喊球輪盤
+assert(!/touchCallTime|setWheelOpen\(\);/.test(T), '喊球輪盤已經拿掉，別再加回來'); assert(/set: \{\n      down\(p\) \{[\s\S]{0,1700}vbManualSetPrepare\(false\);/.test(T));
+console.log('操作一致檢查通過：練習接球會跑、舉球鏡頭、真人扣球提示、拿著球按 Q／E 有回應、沒有喊球輪盤');

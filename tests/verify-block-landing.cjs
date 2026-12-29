@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-volley-control.js'), 'utf8');
 const fn = (n) => { const i = src.indexOf('function ' + n + '('); assert(i >= 0, n); const j = src.indexOf('\n}', i), one = src.indexOf('\n', i); return src.slice(i, src.slice(i, one).trimEnd().endsWith('}') ? one : j + 2); };
-const make = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: false };
+const make = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, vbFeedRecv = () => false, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: false };
   const vbCourt = () => ({ c: 0, lx: walk.x, lz: walk.z }), toLocalOf = (c, x, z) => [x, z], vbFwd = () => [-1, 0], vbRecvHy = () => 0.8;
   ${fn('vbTruePos')} ${fn('vbPredict')} ${fn('vbNetStop')} ${fn('vbAssist')} return vbAssist;`);
 const run = (ball, walk = {}) => {
@@ -26,7 +26,7 @@ assert(!run({ selfToss: true, lk: 'set', mine: true }).land, '自己舉出去以
 const own = run({ lk: 'bump', mine: true }); assert(own.land && !own.ring && !own.pull, '自由練習自己墊起來的球：也有圈（12-24 使用者「多個練習模式都沒有落點圈」）');
 assert(!run({ lk: 'bump', mine: true, floorHit: [1, 1] }).land, '落地彈起來的不畫');
 // 12-29 使用者「落點圈都畫」：比賽中對面打過來、會落在我方半場的球，多遠、跳在空中都畫；以前沒有圈的只畫圈（VB.land），不亮接球、不帶人跑
-const match = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: true, phase: S.phase || 'rally', ball: S.other ? {} : S.balls[0] };
+const match = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, vbFeedRecv = () => false, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: true, phase: S.phase || 'rally', ball: S.other ? {} : S.balls[0] };
   const vbCourt = () => ({ c: 0, lx: walk.x, lz: walk.z }), toLocalOf = (c, x, z) => [x, z], vbFwd = () => [-1, 0], vbRecvHy = () => 0.8, vmMe = () => 'me', vmTeamOf = () => S.team ?? 0, vmTouchNow = () => S.touch, vbMatePass = () => false;
   ${fn('vbFoeBall')} ${fn('vbTruePos')} ${fn('vbPredict')} ${fn('vbNetStop')} ${fn('vbAssist')} return vbAssist;`);
 const go = (walk, o = {}, ball = {}) => { const T = { t: 10000 }, v = { x: 18, y: -3, z: 0 }, b = { rest: 0, lk: 'spike', oppT: 9900, m: { position: { x: -1, y: 3.4, z: 0 } }, v: { ...v, length: () => 18.2 }, ...ball }; const S = { VB: { ts: 1, assist: true, assistM: 0 }, walk: { x: 7, z: 0, ...walk }, touch: { team: 1, n: 3, last: 'foe' }, balls: [b], ...o }; const pull = match(T, S)(0, 0.016); return { ring: !!S.VB.target, land: !!S.VB.land, pull }; };

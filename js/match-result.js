@@ -74,7 +74,7 @@ function css() {
 #mr-panel.peek { pointer-events: none; } #mr-panel.peek .mr-box { display: none; }
 #mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 10px 26px; border: 0; border-radius: 0; clip-path: var(--po-cut); background: var(--u-sun); color: var(--u-ink); font: inherit; font-size: var(--u-f3); font-weight: 900; cursor: pointer; }
 /* 12-18 使用者（手機實拍）「背景太多東西，這樣看不太懂，但我想要保留透明的部分」：結算開著時，後面的按鍵、名牌、狀態字、測試鍵先藏起來，只留球場和人 */
-body:has(#mr-panel:not([hidden])) #walk-ui, body:has(#mr-panel:not([hidden])) .label-layer, body:has(#mr-panel:not([hidden])) #po-testdock { visibility: hidden !important; }
+body:is([data-show~="mr-panel"], #_[hidden]) #walk-ui, body:is([data-show~="mr-panel"], #_[hidden]) .label-layer, body:is([data-show~="mr-panel"], #_[hidden]) #po-testdock { visibility: hidden !important; }
 /* 窄的電腦視窗：名單放到下面 */
 @media (max-width: 999px) and (min-height: 561px) {
   .mr-cols { grid-template-columns: 220px minmax(0, 1fr); } .mr-rank { grid-column: 1 / -1; flex-direction: row; } .mr-rank > div { flex: 1; min-width: 0; }

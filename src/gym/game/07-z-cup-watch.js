@@ -49,7 +49,7 @@ function cwStart() {
   if (!document.getElementById('cw-css')) {
     const st = document.createElement('style'); st.id = 'cw-css';
     st.textContent = `body.cup-watch .vpad, body.cup-watch .joy-zone, body.cup-watch .joy, body.cup-watch .tview, body.cup-watch .tflip, body.cup-watch .tlay, body.cup-watch .tgyro, body.cup-watch #xhair, body.cup-watch #room-flow, body.cup-watch #sta, body.cup-watch #wk-cross, body.cw-gone #vm-call { display: none !important; }
-body:has(#tab-board:not([hidden])) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
+body:is([data-show~="tab-board"], #_[hidden]) #cw-bar { visibility: hidden; }   /* 12-25 按住 Tab 看計分板：換位子這條先收起來，不要疊在比分上 */
 #cw-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 70; display: flex; gap: 4px; padding: 4px; max-width: 96vw; border-radius: 8px; background: rgba(16,23,35,.82); pointer-events: auto; }
 @keyframes cwb { 50% { opacity: .3; } }
 #cw-bar button { min-height: 40px; min-width: 0; padding: 0 14px; border: 0; border-radius: 5px; background: transparent; color: #FFF4DF; font: 800 15px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
