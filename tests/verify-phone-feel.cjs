@@ -64,7 +64,7 @@ const HOOKS = [
   assert(st.includes("el.dataset.pref==='feel'?val!==false:val") && !/data-pref="feel"\]'\); if\(b\) b\.closest/.test(st), '還沒選過＝正在用新版：設定裡要顯示成開（12-27 公告請大家到設定關）');
   pass('新手機玩家直接用新版、不問；以前開過的照舊先試再問');
 }
-const plain = { ...files }; delete plain[PF_FILE]; delete plain['11-y-z-pc-focus.js']; delete plain['11-y-z-set-hold.js'];   // 12-27 電腦的推近鏡頭借用 pfBall、pfPh 這幾個（只讀現在的球和階段），自己的檢查在 verify-pc-focus.cjs
+const plain = { ...files }; delete plain[PF_FILE]; delete plain['11-y-z-pc-focus.js']; delete plain['11-y-z-set-hold.js']; delete plain['11-y-z-set-raw.js'];   // 12-27 電腦的推近鏡頭借用 pfBall、pfPh 這幾個（只讀現在的球和階段），自己的檢查在 verify-pc-focus.cjs
 for (const [f, a, b] of HOOKS) { assert.equal(plain[f].split(a).length, 2, `${f} 的掛點找不到或不只一個：${a.slice(0, 90)}`); plain[f] = plain[f].replace(a, () => b); }
 { const s = plain['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), j = s.indexOf('  // 噴漆（12-07）', i); assert(i > 0 && j > i); plain['17-touch.js'] = s.slice(0, i) + s.slice(j); }
 for (const [f, s] of Object.entries(plain)) assert(!/\bpf[A-Z]\w*\(|\bPF(_C)?\b[.\s]/.test(s), f + ' 還有沒列進來的手感掛點');

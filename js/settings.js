@@ -23,7 +23,7 @@
     return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1]==='1' : SAMPLE_LIVE || test; })();
   /* 12-30 使用者「新舉球跟舊舉球的差異在哪你讓他們上測試站然後我可以選擇切換這樣來試」：手機可以選新舊舉球。只有測試站（本機要 ?setpick=1）；正式站一律新的。使用者選好以後整段拿掉 */
   const setPick = (() => { const L=typeof location==='undefined'?{}:location; return typeof matchMedia==='function' && !!matchMedia('(pointer: coarse)').matches && (L.hostname==='private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(L.hostname) && /[?&]setpick=1(&|$)/.test(L.search||''))); })();
-  const SET_SAY = ['點一下快攻，按久變高球；往哪滑就舉到哪，放開後自己舉出去','按越久舉越遠，拖或轉手機瞄準；球到手上那一刻放開','左右滑是方向，上下滑是高低，按越久越遠；要自己跑到球下'];
+  const SET_SAY = ['點一下快攻，按久變高球；往哪滑就舉到哪，放開後自己舉出去','按越久舉越遠，拖或轉手機瞄準；球到手上那一刻放開','自己跑到球下，人會先面向左邊；按住後左右滑是方向，上下滑是高低，按越久越遠'];
   const setKind = () => !setPick || values.setOld!==true ? 0 : values.setRaw===true ? 2 : 1;   // 0 新、1 舊、2 舊・沒有輔助（以前只存過 setOld 的照舊是 1）
   const defaults = () => ({ setOld:false, setRaw:false, feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, focusPc:true, oneKey:true, trailInk:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
