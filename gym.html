@@ -5606,8 +5606,8 @@ const MAP_SUN_SKY = MAP_SUN;
 const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow' || k === 'paddy', MAP_KINDS = new Set(['beach', 'snow', 'paddy']), mapBare = (k) => k === 'beach' || k === 'paddy';   // 水田（12-24，03-z-map-paddy.js）；mapBare＝大家打赤腳
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
-const MAP_POOL = ['', 'beach', 'snow'];   // 12-22 使用者「加進去」：雪地也進積分賽輪替（三張平均；盃賽照舊固定大型體育館，見 mapPicked）。''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
-function mapRoomPick(room) { let h = 2166136261; for (const ch of String(room)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length]; }
+const MAP_POOL = ['', 'beach'], MAP_POOL4 = ['snow', 'paddy'];   // 12-29 使用者「積分賽就是在沙灘、室內；雪地、稻田就是一般 4 vs 4」（12-22～12-29 積分賽也抽得到雪地）；盃賽照舊固定大型體育館，見 mapPicked。''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
+function mapRoomPick(room, pool = MAP_POOL) { let h = 2166136261; for (const ch of String(room)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return pool[(h >>> 0) % pool.length]; }
 function mapWanted() {
   if (LOBBY_MODE) return null;
   return mapPicked() ?? null;
@@ -5617,7 +5617,7 @@ function mapPicked() {
   const q = new URLSearchParams(location.search), k = q.get('map');
   if (k === 'beach' || k === 'snow' || k === 'arena' || k === 'gym' || k === 'paddy' && PADDY_ON) return k === 'gym' ? '' : k;
   if (q.get('ranked') === '1' && /^\d+$/.test(q.get('cup') || '')) return 'arena';   /* 12-21 使用者「盃賽場地應該是固定的吧」「大體育館那個」：盃賽（選手、觀眾網址都帶 cup＝編號）一律大型體育館，不抽沙灘 */
-  if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
+  if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room'), q.get('mode') === '4v4' ? MAP_POOL4 : MAP_POOL) || mapIndoor();
   return mapIndoor();
 }
 setRealBarefoot(mapBare(mapWanted())); setRealWinter(mapWanted() === 'snow'); setRealDirt(mapWanted());   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
