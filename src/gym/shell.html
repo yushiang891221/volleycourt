@@ -428,14 +428,14 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
       <div class="zcard out" id="zcard" aria-live="polite"><div class="zc-k"><span id="zc-k"></span><span id="zc-n"></span></div><h3 id="zc-t"></h3><p id="zc-d"></p><dl id="zc-dl"></dl></div>
       <div class="joy" id="joy" hidden><b class="joy-run" id="joy-run">左半邊按住＝移動</b><i></i></div>
       <div class="vpad" id="vpad" hidden>
-        <button type="button" class="tb tb-spike" data-act="spike">扣<small>發</small></button>
-        <button type="button" class="tb tb-dive" data-act="dive">撲</button>
-        <button type="button" class="tb tb-set" data-act="set">舉</button>
-        <button type="button" class="tb tb-bump" data-act="bump">接</button>
-        <button type="button" class="tb tb-block" data-act="block">攔</button>
-        <button type="button" class="tb tb-pass" data-act="pass" hidden>傳</button>
+        <button type="button" class="tb tb-spike" data-act="spike" data-press-off data-busy-off>扣<small>發</small></button>
+        <button type="button" class="tb tb-dive" data-act="dive" data-press-off data-busy-off>撲</button>
+        <button type="button" class="tb tb-set" data-act="set" data-press-off data-busy-off>舉</button>
+        <button type="button" class="tb tb-bump" data-act="bump" data-press-off data-busy-off>接</button>
+        <button type="button" class="tb tb-block" data-act="block" data-press-off data-busy-off>攔</button>
+        <button type="button" class="tb tb-pass" data-act="pass" data-press-off data-busy-off hidden>傳</button>
       </div>
-      <button type="button" class="tmenu" id="tmenu" hidden aria-label="選單">☰</button>
+      <button type="button" class="tmenu" id="tmenu" data-busy-off hidden aria-label="選單">☰</button>
       <div class="trotate" id="trotate" hidden>請把手機橫放</div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

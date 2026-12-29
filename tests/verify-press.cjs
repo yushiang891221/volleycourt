@@ -46,4 +46,5 @@ const down = touch.slice(touch.indexOf('    const down = (e) => {'), touch.index
 const at = (s) => { const i = down.indexOf(s); assert(i > 0, '手機按鍵少了 ' + s); return i; }; assert(at('PA = pressNow()') < at('EK = earlyPad(b, A') && at('A.down && A.down(p)') < down.lastIndexOf('pressNo(b,'), '順序不對');
 assert(/if \(!ok\(\)\) \{ if \(walk\.on && !window\.__rkOn\) pressNo\(RP\.on \? pressSkip\(\) : b/.test(down)); assert(/if \(q\.wait && [^;]*pressNo\(b/.test(touch));
 const shell = read('src/gym/shell.html'), acts = [...shell.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]); assert.deepEqual([...new Set(acts)].sort(), ['block', 'bump', 'dive', 'pass', 'set', 'spike'], '新的動作鍵：先確定按下去有反應，再加進這裡');
+for (const m of shell.matchAll(/<button[^>]*data-act=[^>]*>/g)) { assert(/data-press-off/.test(m[0]) && /data-busy-off/.test(m[0]), '動作鍵要跟大廳的 press.js 分開：' + m[0]); assert(!/data-why|title=/.test(m[0]), '比賽中不跳字：' + m[0]); }
 console.log('過：手機每顆動作鍵都走同一個檢查；設定裡每顆鍵都有登記');

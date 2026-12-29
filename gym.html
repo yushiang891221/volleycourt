@@ -1962,14 +1962,14 @@ body:not(.touch-ui) .vm-sb span { font-size: 12.5px !important; }
       <div class="zcard out" id="zcard" aria-live="polite"><div class="zc-k"><span id="zc-k"></span><span id="zc-n"></span></div><h3 id="zc-t"></h3><p id="zc-d"></p><dl id="zc-dl"></dl></div>
       <div class="joy" id="joy" hidden><b class="joy-run" id="joy-run">左半邊按住＝移動</b><i></i></div>
       <div class="vpad" id="vpad" hidden>
-        <button type="button" class="tb tb-spike" data-act="spike">扣<small>發</small></button>
-        <button type="button" class="tb tb-dive" data-act="dive">撲</button>
-        <button type="button" class="tb tb-set" data-act="set">舉</button>
-        <button type="button" class="tb tb-bump" data-act="bump">接</button>
-        <button type="button" class="tb tb-block" data-act="block">攔</button>
-        <button type="button" class="tb tb-pass" data-act="pass" hidden>傳</button>
+        <button type="button" class="tb tb-spike" data-act="spike" data-press-off data-busy-off>扣<small>發</small></button>
+        <button type="button" class="tb tb-dive" data-act="dive" data-press-off data-busy-off>撲</button>
+        <button type="button" class="tb tb-set" data-act="set" data-press-off data-busy-off>舉</button>
+        <button type="button" class="tb tb-bump" data-act="bump" data-press-off data-busy-off>接</button>
+        <button type="button" class="tb tb-block" data-act="block" data-press-off data-busy-off>攔</button>
+        <button type="button" class="tb tb-pass" data-act="pass" data-press-off data-busy-off hidden>傳</button>
       </div>
-      <button type="button" class="tmenu" id="tmenu" hidden aria-label="選單">☰</button>
+      <button type="button" class="tmenu" id="tmenu" data-busy-off hidden aria-label="選單">☰</button>
       <div class="trotate" id="trotate" hidden>請把手機橫放</div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -33104,6 +33104,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 12-28 使用者「手機重播時一直按」（一場按到 140 次）：以前要點球場空白處才會跳過、畫面上沒寫 → 右上角 ☰ 下面放一顆「跳過」；藏起來的動作鍵照舊按了不會跳
   const skb = document.createElement('button'); skb.type = 'button'; skb.className = 'rp-skip'; skb.id = 'rp-skip'; skb.hidden = true; skb.textContent = '跳過'; $('tmenu').after(skb);
   skb.addEventListener('click', () => hlSkip(false));
+  for (const b of [gbtn, vbtn, sbtn, ebtn, $('tfeel'), $('tlay'), $('rp-skip')]) if (b) b.dataset.busyOff = '';   // 12-29 比賽一直在送資料：大廳的 js/press.js 不要把這幾顆當成「處理中」（動作鍵、☰ 寫在 shell.html）
   const rpPad = () => {
     { const no = !(RP.on && RP.hl && !RP.hl.rec && !HL.tr); if (skb.hidden !== no) skb.hidden = no; }
     const on = RP.on, hide = on && !document.body.classList.contains('tb-edit'); /* 正在調整按鍵：照樣看得到 */ if (pad.classList.contains('rp-hide') !== hide) { pad.classList.toggle('rp-hide', hide); joy.classList.toggle('rp-hide', hide); }
