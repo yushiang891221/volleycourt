@@ -1508,7 +1508,6 @@ export function createAi(G) {
   /* 2～5 人的場沒有中間手：真人要舉第二球時，最近的前排電腦（剛接完球的也可以）先靠到舉球點往 4 號位 2.2 m、離網 3～4 m 準備助跑（1.5 m 太近，4 對 4 平快會跑不到）；真人選了快攻（qw）才衝進去跳，沒選就留著打平快、高球 */
   const vmMateQuick = function (a, P, B, sd) {
     const V = G.VM, ids = V.team[a.team]; if (V.steer || (V.six ? G.vmSmallCount() < 2 : ids.length !== 2)) return false;   // steer＝正在教學：那裡不能選快攻，隊友照舊站位（12-29 先靠過去時，教舉球那一課隊友常打不到）
-   
     if (P.stage !== 1 || !P.setter || P.setter === a.id || V.ai.has(P.setter) || !ids.includes(P.setter)) return false;
     const hj = vmHumAir(P.setter), pr = G.vmPredL(B, 2.0 + (hj ? G.clamp(hj.y, 0, 0.9) : 0)); if (!pr || pr.x * sd < 0 || Math.abs(pr.x) > QUICK_H.net) return a.y > 0 && P.qk === a.id;
     if (P.qk === undefined) { let best = null; for (const id of ids) { const o = V.ai.get(id); if (!o || id === P.setter || (V.six && !G.vm6Front(id))) continue; const d = Math.hypot(o.x - pr.x, o.z - pr.z); if (!best || d < best.d) best = { id, d }; } P.qk = best ? best.id : null; }
