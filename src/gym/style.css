@@ -1384,6 +1384,10 @@ body.touch-ui .vpad button.tb.ticon:is(.tmain, .hot):not(.on), body.touch-ui .vp
 body.touch-ui .vpad:not(.srv) button.tb-spike.ticon:is(.tmain, .hot):not(.on) { --o: #fff; box-shadow: 0 0 0 2.5px #101723, 0 0 calc(var(--s, 64px) * .24) 4px rgba(255,184,28,.95); }   /* 本來就是黃的 → 白邊 */
 /* 12-29 使用者「按鍵回饋目前沒有感受」（iPhone 不能震動）：按下那一刻整顆換成米白底、深色字，縮到七成多；外面一圈深、一圈米白留在原來的大小外面，手指蓋著也看得到 */
 body.touch-ui .vpad button.tb.ticon.on { --g1: #FFF4DF; --g2: #FFF4DF; --t: #101723; --o: #FFF4DF; --i: #101723; opacity: 1; filter: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * var(--g, 1) * .74)); box-shadow: 0 0 0 calc(var(--s, 64px) * .13) #101723, 0 0 0 calc(var(--s, 64px) * .25) #FFF4DF; }
+/* 12-29 蘑菇頭：手指滑的時候，原位剩深色底座，米白鍵帽（.tic）和字（.tt）跟著手指；放開彈回來（17-touch.js knobMove） */
+body.touch-ui .vpad button.ticon :is(.tic, .tt) { transition: transform .15s cubic-bezier(.3, 1.7, .5, 1); }
+body.touch-ui .vpad button.tb.ticon.on.drag { --g1: #101723; --g2: #101723; --o: #101723; z-index: 2; } body.touch-ui .vpad button.ticon.on.drag :is(.tic, .tt) { will-change: transform; }
+body.touch-ui .vpad button.ticon.on.drag .tic { background: #FFF4DF; box-shadow: 0 0 0 calc(var(--s, 64px) * .035) #101723, 0 calc(var(--s, 64px) * .06) calc(var(--s, 64px) * .14) rgba(0,0,0,.5); }
 /* 右上「選單」「視角」、開啟陀螺儀、左上「炫技」、搖桿、調整列：同一套（大小、位置不動） */
 body.touch-ui :is(.tmenu, .tview:not(.temo), .tgyro) { border: 0; border-radius: 0; background: rgba(12,20,42,.8); color: #FFF4DF; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); font-family: "Noto Sans TC", sans-serif; font-weight: 900; box-shadow: none; }
 body.touch-ui .tgyro.tgyro { background: #FFB81C; color: #101723; padding: 0 18px; }
