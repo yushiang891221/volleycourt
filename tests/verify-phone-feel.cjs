@@ -302,7 +302,7 @@ function same(a, b, name) {
     assert(turn({}) > 0.2, '落地就恢復'); assert(turn({ air: {} }) > 0.2, '扣球空中照舊能轉'); assert(turn({ setAim: { shot: false } }) > 0.2, '舉球照舊能轉');
     const rp = files['09-replay.js'], d = rp.indexOf("if (e.pointerType === 'touch' && walk.air && walk.air.block) { walk.blkAim"); assert(d > 0 && d < rp.indexOf('pfLook(dx * sens)') && d < rp.indexOf('walk.lookT = performance.now(); walk.yaw -= dx * sens'), '攔網中右半邊拖＝移動雙手，不轉畫面');
     // 「攔網跟打攻擊視角聚焦縮小個5%」：畫面上的大小＝1／tan(視野一半)，比 12-27 早上那版（50、44 度）小 5%
-    const big = (a, b) => Math.tan(b * Math.PI / 360) / Math.tan(a * Math.PI / 360); const kb = big(E.PF_C.bFov, 52.3), ks = big(E.PF_C.sFov, 46.1); assert(ks > 0.86 && ks < 0.9, '同一天再改：扣球 51.5% → 45%'); near(kb, ks, 0.01, '攔網跟著小一樣多');
+    const big = (a, b) => Math.tan(b * Math.PI / 360) / Math.tan(a * Math.PI / 360); const kb = big(E.PF_C.bFov, 52.3), ks = big(E.PF_C.sFov, 46.1); assert(ks > 0.86 && ks < 0.9, '同一天再改：扣球 51.5% → 45%'); assert(kb / ks > 0.92 && kb / ks < 0.95, '12-29 攔網再拉遠一點點：手小 5～8%');
     pass('攔網時鎖住陀螺儀、落地恢復；攔網和扣球的鏡頭小 5%');
   }
 
