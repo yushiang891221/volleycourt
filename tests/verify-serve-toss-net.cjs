@@ -8,7 +8,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   const THREE = await import(pathToFileURL(path.join(root, 'server/node_modules/three/build/three.module.js')));
   const inter = rd('src/gym/game/06-interact.js'), six = rd('src/gym/game/13-match-6v6.js'), net = rd('src/gym/game/07-net.js');
   assert(net.includes('st.tp = [') && net.includes('peerTossSync(p2, d, from)') && net.includes('tossHandoff(d.event.actor)'), '拋球同步沒有接上');
-  const DECAY = +net.match(/b\.srvEase \? ([.\d]+) : \.08/)[1], REL = +inter.match(/JS_REL = ([.\d]+)/)[1];
+  const DECAY = +net.match(/b\.srvEase \? (\.\d+) :/)[1], REL = +inter.match(/JS_REL = ([.\d]+)/)[1];
   let now = 0, lat = 0.05; const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const mesh = () => Object.assign(new THREE.Object3D(), { visible: false });
   const ctx = { THREE, Math, Number, Array, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), netLat: () => lat, performance: { now: () => now }, JS_REL: REL, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105,

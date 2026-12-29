@@ -86,6 +86,10 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
     const b = open([p1[0] - v0[0] * 0.05, 2.1, 1], v0); VM.wire.eventSeen = '9:5:1'; step(3); if (touched) VM.wire.eventSeen = '9:5:2'; b.wirePath = wireBall(p1, v1); step(4);
     if (touched) quiet(`電腦在網邊${name}`); else { assert.equal(sounds.length, 1, `沒人碰、球路像${name}那樣變：是碰網，要響一次`); assert.equal(G.hits(), 1); }
   }
+  // 12-29 使用者「發現好像蠻容易有籃網打到網子的問題」（攔到之後）：真的順序是先收到「有人碰球」、下一格才換成新的球路，以前這樣就把別人的攔網、舉球都當成打到網子（網子晃、還有碰網聲）
+  { const bad = {}; let n = 0; for (const lag of [0, 1, 2]) for (const y of [2.6, 2.8, 3.1]) for (const sp of [6, 12, 20]) for (const [name, x1, v1] of [['攔死', -0.16, [-0.275 * sp, -3, 0.4]], ['撐起來', 0.13, [0.25 * sp, 3.6, 0]], ['碰手', 0.13, [0.13 * sp, 2.6, 2.5]], ['擦指尖', 0.13, [0.2 * sp, 3.4, 0]], ['隊友網邊舉球', -0.4, [0.3, 5.5, 1]]]) { n++;
+      const v0 = [sp, -2, 0], b = open([-sp * 0.7 * 0.05, y + 0.1, 1], v0); b.wirePath.k = 'a'; VM.wire.eventSeen = '9:5:1'; step(3); VM.wire.eventSeen = '9:5:2'; if (lag) step(lag); b.wirePath = { ...wireBall([x1, y, 1], v1), k: 'b' }; step(5); const h = G.hits(); if (h || sounds.length) bad[name] = (bad[name] || 0) + 1; }
+    console.log(`別人攔網、網邊舉球被當成打到網子：${n} 種裡 ${JSON.stringify(bad)}`); assert.deepEqual(bad, {}, '攔網、舉球不是打到網子'); }
   { const o = play([-9, 2.6, 1], [13, 3.16, 0.2], { late: 40, sec: 1.6 }); assert.equal(o.real, 'tape'); assert.deepEqual(o.heard, ['tape'], '線上發球擦網響一次'); }
   { G.hits(); open([-0.14, 2.0, 1], [-1.2, -1, 0]); step(3); quiet('進場時球剛好在網子旁邊'); }
   { const b = open([-1.2, 2.2, 1], [9, 0, 0]); step(2); W.now += 60; VM.wire = fresh(); b.wirePath = wireBall([-0.13, 2.0, 1], [-0.8, -1, 0]); step(4); quiet('斷線重連'); }

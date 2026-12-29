@@ -106,7 +106,7 @@ function engine() {
     VB_REACH: { atk: 1, recv: 0.95, set: 0.9 }, SETM: {}, SET_DEF: { 1: 'high', 2: 'quick', 3: 'high' },
     CHG: { sw0: 0.72, sw1: 0.88, over: 1, max: 1.2 },
     RECV_CROUCH: { crouchDy: -0.5, crouchDT: 0.15 }, BLK_FX: {},
-    TOUCH_OUT: { outKeep: .09, outKeepPow: .08, outPast: [.15,.7], outLatMax: [2.6,1.2], topKeep: .14, topKeepPow: .14, topVy: [2,1.4], powVy: 1.6 },
+    STUFF: { gap: .17, vn: 2.4 }, TOUCH_OUT: { outKeep: .09, outKeepPow: .08, outPast: [.15,.7], outLatMax: [2.6,1.2], topKeep: .14, topKeepPow: .14, topVy: [2,1.4], powVy: 1.6 },
     skill: {}, hands: {}, pose: 'hold', AVP: { idle: {} }, SFX: { floorT: 0 }, SPIN_AX: new Vector(), ballSpinRate: () => 0, BALL_SPIN_STEP: 0.45,
     vmIsPractice: () => true, STA: { v: 1 }, locked: () => true, tpActive: () => !!c.third,
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)), rkGauss: () => 0,
@@ -145,7 +145,7 @@ function engine() {
     'vbTiltToCam', 'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbApproachFix', 'vbAirSet', 'vbHandX', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
     'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbRecvArmDeg', 'vbReceiveEnd', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
     'vbSet', 'vbSetLowStep', 'vbSetStep', 'vbSetTight', 'vbTightCap', 'vbSpot', 'vbSendSet', 'vmQuickMate', 'vmQuickBall', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
-    'staGame', 'staFree', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'emoServeGo', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
+    'staGame', 'staFree', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'emoServeGo', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveFloatPath', 'serveFloatAim', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */
     vm.runInContext(source(name), c);
   }

@@ -17,6 +17,7 @@ const LIST = [
   'verify-eye-life',   // 12-29 樣板一球：眨眼、眼睛看球、手腳深淺；開關關著要跟以前一樣
   'verify-skin-sphere',   // 12-26 人物第一次畫抽點估中心，不再把每個點都用處理器算一遍（重播開始停一下）
   'verify-hall-shade',   // 12-26 人和球的新受光只有體育館用，關著跟以前一樣，娛樂模式關燈自動收掉
+  'verify-float-aim', 'verify-block-net', 'verify-serve-depth',
   'verify-net-sway',   // 12-26 網子被打到照物理晃、線上比賽碰網也會晃和出聲（伺服器算球，網頁自己認出碰網）
   'verify-arena-look',   // 12-26 體育館新樣子：關燈模式換回會發光的地板、倒影圖只拍一次、跳起來不留倒影
   'verify-floor-order',   // 12-29 練球室地板疊三層：被蓋住的最後畫（手機每張省 1.7～3.4 毫秒）

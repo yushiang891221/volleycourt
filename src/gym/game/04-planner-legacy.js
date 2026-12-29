@@ -682,7 +682,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { fly.keys.delete(e.key.toLowerCase()); });
 addEventListener('blur', () => fly.keys.clear());
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (walk.on && walk.hold && (VM.on || vbCourt())) { e.preventDefault(); VB.aimDepth = clamp((VB.aimDepth ?? 6) + (e.deltaY < 0 ? 0.25 : -0.25), 2.5, 9.6); return; }   // 發球深淺：滾輪往上＝打深
+  if (walk.on && walk.hold && (VM.on || vbCourt())) { e.preventDefault(); srvWheel(e); return; }   // 發球深淺：滾輪往上＝打深
   if (!fly.on || walk.on || mode !== '3d') return;
   e.preventDefault();
   const fwd = new THREE.Vector3().subVectors(controls.target, camera.position).normalize().multiplyScalar(-Math.sign(e.deltaY) * 0.8);
