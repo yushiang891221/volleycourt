@@ -1444,6 +1444,10 @@ export function createAi(G) {
     const a = G.VM.ai.get(id), air = a ? (a.y > 0.02 || a.vy > 0) && left(a.y, a.vy) > 0.35 : id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) && left(G.walk.air.y, G.walk.air.vy) > 0.35 : ((G.NET.peers.get(id) || {}).y || 0) > 0.5;
     return air ? { id } : null;
   }
+  /* 12-29 使用者「點一下就是給A快 長按一下下給B快」：真人舉球員選 B 快（自己的在 setAim.qb，連線的跟著狀態送來 qb）→ 中間手改跑到離舉球點約 2 m、偏 4 號位那邊起跳；
+     離 4 號位太近（不到 1.4 m 的空間）、太晚才選（起跳前每秒 4 m 跑不到）就照 A 快：半路起跳會飄過頭，實測 99 球只扣到 26 球。球一律送到他跳起來的地方（vbManualSetTap） */
+  const QUICK_B = { d: 2, max: 2.3, min: 1.4, run: 4 };
+  const vmWantB = function (id) { return id === G.vmMe() ? !!(G.walk.setAim?.qb || G.walk.setQ?.manual?.qb) : !!G.NET.peers.get(id)?.qb; };
   function vm6Quick(a, P, B, sd) {
     if (P.qk === undefined) P.qk = !G.VM.ai.has(P.setter) || G.gameRandom() < 0.5 ? a.id : null;   // 真人舉球時攔中一定先跳，讓你有快攻可以舉（12-25 使用者「舉快攻給 AI 他都來不及」：以前四次有一次不跳，球舉到中間沒有人）
     if (P.qk !== a.id) return false;
@@ -1454,7 +1458,7 @@ export function createAi(G) {
     { const pL = pr.z / sd; if (!hum && (pL > 0.8 || pL < -2.8)) { if (a.y <= 0) { P.qk = null; return false; } } }
     if (a.y > 0) return true;
     if (P.qkJ) return false;   // 跳過了、落地了（舉球員沒舉給他）：照平常當誘敵、準備
-    const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), pL = pr.z / sd, qL = G.clamp(pL + 0.9, -2, 1.7), tz = hum ? sd * (Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) : G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
+    const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), pL = pr.z / sd, qL = G.clamp(pL + 0.9, -2, 1.7), bL = Math.min(pL + QUICK_B.d, QUICK_B.max), goB = hum && bL - pL >= QUICK_B.min && vmWantB(P.setter) && (P.qb === true || Math.hypot(a.x - tx, a.z - sd * bL) < (pr.t - 0.25) * QUICK_B.run + 0.35), tz = (P.qb = goB) ? sd * bL : hum ? sd * (Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) : G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
     const tJ = 0.25;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.48 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
     // 真人舉球（2026-12-01 實測：起跳時離該站的地方 1.1～1.2 m、左右差 0.4～1.6 m，還沒跑到就跳了，真人沒辦法瞄）：早一點起跑，跑到定點就停住等起跳
     if (!a.run && pr.t - tJ > D / (hum ? 3.6 : 4.5) + (hum ? 0.2 : 0.05)) { a.tx = tx + sd * (hum ? 1.4 : 2.0); a.tz = tz; a.appr = false; }
