@@ -1896,7 +1896,7 @@ function vbManualSetPrepare(back = false) {
 // 12-16 使用者「手機舉球沒那麼好舉，蠻困難的」：量到等球時鏡頭對著傳來的球（朝後場），4 號位常偏 40～60 度，手機要按著舉往左拖一大段。
 //   手機按下「舉」：轉向最近的前排攻擊點（上手接球＝舉球區），0.2 秒轉過去（像真人舉球前先把身體轉正）；之後手指拖一樣可以改。送過網不轉。電腦不變
 function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近的前排攻擊點（12-16 使用者：面向 4 號位換背舉，球跑去 1 號位，本來要 2 號位）
-  const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b); if (kind === 'over') return 0;
+  const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b); if (kind === 'over' || (typeof setRawOn === 'function' && setRawOn())) return 0;   // 沒有輔助那一種不轉（11-y-z-set-raw.js）
   const p = vbManualSetHand(); let best = null;
   if (!back && kind !== 'recv' && typeof pfCam === 'function' && pfCam()) { const s = vbManualSetSpots(false).find((k) => k.name === '4 號位'), y = s && Math.hypot(s.x - p.x, s.z - p.z) >= 0.5 ? Math.atan2(-(s.x - p.x), -(s.z - p.z)) - walk.yaw : null; if (y != null) return Math.atan2(Math.sin(y), Math.cos(y)); }   // 12-27 使用者「按下去後都先面4號位」：手機新版不管幾對幾，按「舉」先轉到正對 4 號位（畫面不跟著轉，所以整個轉過去）；要給別人再轉手機。背舉、接發球、舊版照舊
   for (const s of vbManualSetSpots(kind === 'recv')) {
@@ -2004,6 +2004,7 @@ function vbManualSetTap(p, qb = false) {
 function vbManualSetAssist(p, shot, recv = false) {
   if (shot.tap && !recv) { const Q = vbManualSetTap(p, shot.qb); if (Q) return Q; }
   if (shot.hold && !recv) return setHoldFix(p, shot);
+  if (typeof setRawOn === 'function' && setRawOn()) return setRawFix(p, shot, recv);
   const top = 75 * Math.PI / 180, high = shot.angle > top + 1e-6, S = high || (!recv && shot.angle > Math.PI / 3) ? vbManualSetSteep(p, shot, recv) : null;
   const fix = vbManualSetAim(p, high ? { ...shot, angle: top } : shot, recv); fix.angle = shot.angle;
   if (fix.hit && high) fix.angle = top;
@@ -2103,6 +2104,7 @@ function vbManualSetLanding() {
 // 輕輕帶到球下面（每秒最多 1.3 m，按住 Q／E 時 2 m）：照剩下的時間慢慢靠過去，最後一小段自己會減速停好；
 //   往反方向走就完全不拉，往球走或橫著走時幫一半；球在 2.5 m 外要自己先跑過去。碰得到的範圍沒有變大，球也不會被拉過來
 function vbManualSetMove(vx, vz) {
+  if (typeof setRawOn === 'function' && setRawOn()) { VB.srun = null; const L = VB.assist && vbManualSetLanding(), H = L && vbManualSetHand(); if (L) VB.stand = { b: L.b, x: walk.x + L.x - H.x, z: walk.z + L.z - H.z, t: performance.now() }; return null; }   // 沒有輔助那一種：自己跑到球下，只把圈畫在要站的地方（11-y-z-set-raw.js）
   if (!VB.assist) return null;
   const L = vbManualSetLanding();
   if (typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW && typeof vbSetRun === 'function') return vbSetRun(L, vx, vz);   // 手機：A 自動跑到球下（電腦照舊下面）
@@ -2253,7 +2255,7 @@ function vbDoManualSet(b, shot) {
   if (sideSpray) { q = Math.min(q, 0.2); slip = { hit: true, q: 0.2, kind: 'side', back: 0, rise: 0, note: '球沒對準身體中間，上手接噴了' }; }
   if (typeof okSetCap === 'function') q = okSetCap(q);
   const q0 = q, poor = tight > 0 && !one && q > vbTightCap(tight), mess = poor ? 1 + 1.5 * tight : 1; if (poor) q = vbTightCap(tight);   // 連擊、持球照 q0 算（貼網只是舉不準，不會多吹犯規）
-  const fix = over ? { yaw: shot.yaw, speed: shot.speed, angle: shot.angle, spot: null, hit: false } : vbManualSetAssist(cp, shot, recv), ang = fix.angle ?? shot.angle, deg = Math.PI / 180;
+  const fix = over ? { yaw: shot.yaw, speed: shot.speed, angle: shot.angle, spot: null, hit: false } : vbManualSetAssist(cp, shot, recv), hs = fix.hit ? fix.spot : fix.at /* 沒有輔助：剛好舉到哪個點 */, ang = fix.angle ?? shot.angle, deg = Math.PI / 180;
   const velocity = over ? vbManualSetOver(cp, ct, shot.yaw, 1 - q) : vbManualSetVel(fix.yaw + rkGauss() * (1 - q) * 4 * mess * deg, ang, fix.speed * (1 + rkGauss() * (1 - q) * 0.06 * mess));
   // 球沒在兩手中間：偏哪邊就往哪邊跑（超過 12 公分才開始偏）
   const push = (d, k) => Math.sign(d) * Math.max(0, Math.abs(d) - 0.12) * k, sr = push(right, 3), sf = push(fore, 1.8) - (slip && slip.hit ? slip.back : 0);
@@ -2262,20 +2264,20 @@ function vbDoManualSet(b, shot) {
   if (sideSpray) { const sd = Math.sign(right) || 1, sp = 2.5 + gameRandom() * 2; velocity.set(-fz * sd * sp - fx * 1.2, 4.5 + gameRandom() * 1.5, fx * sd * sp - fz * 1.2); }   // 往偏的那一邊（帶一點往後）噴走
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
-  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.hit && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
+  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && hs && hs.id ? hs.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
   b.thirdOver = !shot.back || !!shot.auto; vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
-  const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
-  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbSetPop(b, fix.hit ? vbManualSetName(fix.spot, ang).replace('・給起跳的隊友', '') : '舉球', q, poor ? '貼網要跳起來舉' : vbManualSetQuality(Math.hypot(right, fore), 0, 0, shot.back, false) <= vbManualSetQuality(0, err, 0, false, false) ? '離球太遠' : err > 0 ? '太晚' : '太早');   /* 12-17 舉球跳字；舉差了寫扣最多的那一項（站位或時機） */
+  const [rn, rv] = hs ? vbManualSetRoute(hs, ang) : [0, ''];
+  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbSetPop(b, hs ? vbManualSetName(hs, ang).replace('・給起跳的隊友', '') : '舉球', q, poor ? '貼網要跳起來舉' : vbManualSetQuality(Math.hypot(right, fore), 0, 0, shot.back, false) <= vbManualSetQuality(0, err, 0, false, false) ? '離球太遠' : err > 0 ? '太晚' : '太早');   /* 12-17 舉球跳字；舉差了寫扣最多的那一項（站位或時機） */
   tutEv(recv ? 'recv' : 'set', { manual: true, overhead: recv, back: shot.back, angle: ang, fraction: shot.fraction, n: rn, v: rv, q }, b);
   VB.setN = rn || (shot.back ? 3 : 1); vmOnTouch(b, vmMe(), 'set'); if (over || typeof vbGradePop !== 'function') vbFx(b, q);   /* 12-17 有跳字就不再疊 PERFECT／GOOD／BAD */
   // 告訴玩家這一下哪裡好、哪裡要改
   const time = err >= -0.12 && err <= 0.06 ? '時機剛好' : err < 0 ? `早了 ${(-err).toFixed(2)} 秒` : `晚了 ${err.toFixed(2)} 秒`;
   const side = Math.abs(right) >= Math.abs(fore), far = side ? right : fore, word = side ? (far > 0 ? '右' : '左') : far > 0 ? '前' : '後';
   const place = Math.abs(far) <= 0.15 ? '站位很準' : `球偏${word} ${Math.round(Math.abs(far) * 100)} 公分`;
-  const head = fault ? (fault === 'held' ? '持球！' : '連擊！') : slip && slip.hit && slip.note ? slip.note : fix.hit ? vbManualSetName(fix.spot, ang) : over ? '第三球：往前送過網' : recv ? (fix.hit ? '傳到舉球區' : '上手接起來了') : '沒有對準攻擊點';
+  const head = fault ? (fault === 'held' ? '持球！' : '連擊！') : slip && slip.hit && slip.note ? slip.note : hs ? vbManualSetName(hs, ang) : over ? '第三球：往前送過網' : recv ? (fix.hit ? '傳到舉球區' : '上手接起來了') : '沒有對準攻擊點';
   if (window.VBTutorial?.active) toast(`${head}｜${time}｜${place}`, 2400); else if (fault) toast(head, 1400);   /* 12-07 使用者：判斷結果不顯示（新手教學才顯示；持球／連擊照樣講） */
 }
 // 畫面提示：力道條（亮的區塊＝這個方向需要的力道）＋球路名稱；集氣時畫出預測球路
@@ -2286,7 +2288,7 @@ function vbManualSetHud() {
   const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b), recv = kind === 'recv', over = kind === 'over', p = vbManualSetHand(), fix = vbManualSetAssist(p, shot, recv), ang = over ? shot.angle : fix.angle ?? shot.angle, charging = shot.tap ? !!fix.tap : shot.seconds > 0.1;
   $('set-charge-fill').style.width = `${(shot.fraction * 100).toFixed(0)}%`;
   const title = $('set-charge-title'), names = [...new Set(fix.bands.map((s) => s.name))].join('／');
-  title.textContent = over ? '第三球：往看的方向送過網' : charging && fix.hit ? vbManualSetName(fix.spot, ang)
+  title.textContent = over ? '第三球：往看的方向送過網' : fix.raw ? vbManualSetName(fix.at, ang) : charging && fix.hit ? vbManualSetName(fix.spot, ang)
     : charging && fix.spot ? `${fix.spot.name}：${Math.abs(fix.dv) > fix.lv ? (fix.dv > 0 ? '再大力一點' : '太大力了') : fix.dy > 0 ? '再往左一點' : '再往右一點'}`
     : charging && fix.up ? `${fix.up}：再抬高一點`
     : charging && fix.low && !names.includes('快攻') ? (names ? names + '（快攻：再抬高一點）' : '快攻：再抬高一點')
@@ -2299,7 +2301,7 @@ function vbManualSetHud() {
     box.dataset.k = key;
     box.innerHTML = fix.bands.map((s) => { const l = clamp(((s.lo || s.speed / 1.15) - 4.5) / 6, 0, 1), r = clamp(((s.hi || s.speed / 0.85) - 4.5) / 6, 0, 1); return `<b style="left:${(l * 100).toFixed(1)}%;width:${((r - l) * 100).toFixed(1)}%"></b>`; }).join('');
   }
-  if (charging && !over) vbManualSetPath(p, vbManualSetVel(fix.yaw, ang, fix.speed), fix.hit, fix.spot); else if (VB.setPath) VB.setPath.on = false;
+  if (charging && !over) vbManualSetPath(p, vbManualSetVel(fix.yaw, ang, fix.speed), fix.hit, fix.spot, !!fix.raw); else if (VB.setPath) VB.setPath.on = false;
 }
 // 舉球輔助線（2026-12-01 使用者：美化、上面用連續的白色小箭頭標出會舉去的方向）：
 //   一條柔邊光帶（沒對準＝香檳金、對準＝薄荷綠，平順變色），白色箭頭沿著球路往前流動；對準時停在攻擊點、畫光圈，沒對準時在地上淡淡標出落點
@@ -2347,11 +2349,11 @@ function vbManualSetPathMake() {
   const g = new THREE.Group(); g.add(ribbon, ring, floor); g.visible = false; g.traverse((o) => { o.userData.noPick = true; }); scene.add(g);
   return (VB.setPath = { g, N, ribbon, ring, floor, v: new THREE.Vector3(), mix: 0, fade: 0, on: false, t: 0, gold: new THREE.Color('#E9CE8A'), mint: new THREE.Color('#4FEBA6') });
 }
-function vbManualSetPath(p, v, ok, spot = null) {
+function vbManualSetPath(p, v, ok, spot = null, raw = false) {   // raw＝沒有輔助：球路畫完整、地上落點畫大又亮（球真的會掉在那裡）
   const L = vbManualSetPathMake(), dt = VB.dt || 1 / 60, fresh = !L.on && L.fade < 0.02;
   // 球路、顏色都平順跟過去，滑鼠抖一下線不會跳
-  if (fresh) { L.v.copy(v); L.mix = ok ? 1 : 0; } else { L.v.lerp(v, 1 - Math.exp(-dt * 22)); L.mix += ((ok ? 1 : 0) - L.mix) * (1 - Math.exp(-dt * 14)); }
-  L.on = true; L.g.visible = true;
+  if (fresh) { L.v.copy(v); L.mix = ok || raw ? 1 : 0; } else { L.v.lerp(v, 1 - Math.exp(-dt * 22)); L.mix += ((ok || raw ? 1 : 0) - L.mix) * (1 - Math.exp(-dt * 14)); }
+  L.on = true; L.g.visible = true; L.raw = raw;
   const V = L.v, hs = Math.hypot(V.x, V.z) || 1e-3, floorT = (V.y + Math.sqrt(V.y * V.y + 19.6 * Math.max(0, p.y - BALL_R))) / 9.8;
   const end = ok && spot ? Math.min(floorT, Math.hypot(spot.x - p.x, spot.z - p.z) / hs) : floorT;
   // 光帶攤平在球路上：左右方向＝跟球路垂直的水平方向（固定不翻面）
@@ -2376,7 +2378,7 @@ function vbManualSetPathFade() {
   if (!L.on && L.fade <= 0) { L.g.visible = false; return; }
   const big = typeof setHoldBig === 'function' ? setHoldBig(L) : null, mint = big || L.mint, U = L.ribbon.material.uniforms; U.uTime.value = L.t; U.uFade.value = L.fade; U.uTail.value = 1 - L.mix; U.uColor.value.copy(L.gold).lerp(mint, L.mix);
   const k = 0.5 + 0.5 * Math.sin(L.t * 5); L.ring.material.color.copy(mint); L.ring.material.opacity = L.fade * (0.75 + 0.25 * k); L.ring.scale.setScalar((big ? 1.05 : 0.62) + 0.06 * k);
-  L.floor.material.opacity = L.fade * (1 - L.mix) * 0.55;
+  L.floor.material.opacity = L.fade * (L.raw ? 0.95 : (1 - L.mix) * 0.55); L.floor.scale.setScalar(L.raw ? 2 : 1); L.floor.material.color.copy(L.raw ? mint : L.gold);
 }
 function vbSet(n, v = null, menu = false) {
   if (walk.setAim) vbManualSetCancel();
