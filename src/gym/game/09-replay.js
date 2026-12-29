@@ -1139,7 +1139,7 @@ function hlButton(show) {
   if (!HL.mine.length) return;
   if (!HL.btn) {
     HL.btn = document.createElement('div'); HL.btn.style.cssText = 'position:fixed;right:18px;bottom:96px;z-index:60;display:flex;gap:6px';
-    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:4px;border:2px solid #101723;background:#FFB81C;color:#101723;font:900 16px Noto Sans TC,sans-serif;box-shadow:0 0 0 2px #FFF4DF,4px 4px 0 2px rgba(16,23,35,.55);cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:4px;border:2px solid #101723;background:#0B1B3A;color:#FFF4DF;cursor:pointer">✕</button>';
+    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="height:44px;padding:0 20px;border:0;border-radius:0;clip-path:var(--po-cut);background:var(--u-sun);color:var(--u-ink);font:900 18px Noto Sans TC,sans-serif;cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(12,20,42,.9);color:var(--u-cream);font-size:16px;cursor:pointer">✕</button>';
     HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlPickOpen(); });
     document.body.appendChild(HL.btn);
   }
@@ -1150,7 +1150,7 @@ function hlButton(show) {
 function hlPanelBtn(box, panel) {
   if (!box || !panel || !HL.mine.length || box.querySelector('[data-hldl]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.dataset.hldl = '1';
-  b.style.cssText = 'background:#FFB81C;color:#101723;border:2px solid #101723;font-weight:900;margin-right:auto';
+  b.style.cssText = 'background:var(--u-sun);color:var(--u-ink);border:0;border-radius:0;clip-path:var(--po-cut);font-weight:900;margin-right:auto';
   b.textContent = `我的得分精華（${HL.mine.length} 球）`;
   b.addEventListener('click', () => { if (hlPickOpen(() => { panel.hidden = false; })) panel.hidden = true; });
   box.prepend(b);
