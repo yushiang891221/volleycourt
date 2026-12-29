@@ -84,7 +84,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_VIEW, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
       PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
-      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, setOld: setHoldOld, set4: () => setHoldOn() && PF.on /* 跟比賽一樣的舉球：舉球課教這一套 */, setDid: setHoldDid, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
+      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, setOld: setHoldOld, setRaw: setRawOn, set4: () => setHoldOn() && PF.on /* 跟比賽一樣的舉球：舉球課教這一套 */, setDid: setHoldDid, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
       addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
       // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
@@ -95,9 +95,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       fb.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - fT > 600) go(); });
     } }
   // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
-  if (VBSettings.setPick) {   // 測試站：☰ 裡一顆，按一下新舊舉球互換，不用進設定（12-30）
-    const b = document.createElement('button'), say = () => { const o = +VBSettings.setOld; b.innerHTML = `<span>${['現在是新舉球', '現在是舊舉球'][o]}<small style="display:block;font-weight:500;font-size:12px;line-height:1.35">${VBSettings.setSay[o]}</small></span>`; }; b.type = 'button'; b.id = 'w-setpick'; b.dataset.ic = '⇄'; $('w-settings').before(b); say(); addEventListener('vb-settings-change', say);
-    b.addEventListener('click', () => { vbManualSetCancel(); VBSettings.update({ setOld: !VBSettings.setOld }); });
+  if (VBSettings.setPick) {   // 測試站：☰ 裡一顆，按一下換下一種舉球（新 → 舊 → 舊・沒有輔助），不用進設定（12-30）
+    const b = document.createElement('button'), say = () => { const o = VBSettings.setKind; b.innerHTML = `<span>${['現在是新舉球', '現在是舊舉球', '現在是舊舉球・沒有輔助'][o]}<small style="display:block;font-weight:500;font-size:12px;line-height:1.35">${VBSettings.setSay[o]}</small></span>`; }; b.type = 'button'; b.id = 'w-setpick'; b.dataset.ic = '⇄'; $('w-settings').before(b); say(); addEventListener('vb-settings-change', say);
+    b.addEventListener('click', () => { vbManualSetCancel(); const k = (VBSettings.setKind + 1) % 3; VBSettings.update({ setOld: k > 0, setRaw: k === 2 }); });
   }
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.innerHTML = uiIcon('can'); sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());

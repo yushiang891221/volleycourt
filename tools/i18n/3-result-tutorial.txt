@@ -537,3 +537,9 @@ Esc 返回 | Esc to go back | Escで戻る
 現在是舊舉球 | Using: old set | 今は前のトス
 點一下快攻，按久變高球；往哪滑就舉到哪，放開後自己舉出去 | Tap for a quick, hold longer for a high set. Swipe to choose where; it sets by itself after you let go | タップで速攻、長押しで高いトス。スワイプした方向へ、離すと自動で上げます
 按越久舉越遠，拖或轉手機瞄準；球到手上那一刻放開 | Hold longer to set farther, drag or tilt to aim. Let go the moment the ball reaches your hands | 長く押すほど遠くへ。ドラッグか端末の傾きでねらい、手に来た瞬間に離します
+舊舉球・沒有輔助 | Old set, no assist | 前のトス・補助なし
+現在是舊舉球・沒有輔助 | Using: old set, no assist | 今は前のトス・補助なし
+自己跑到球下，人會先面向左邊；按住後左右滑是方向，上下滑是高低，按越久越遠 | Run under the ball and you turn left first. Hold, then swipe sideways to aim, up or down for height; longer goes farther | 自分でボールの下へ走ると先に左を向きます。押したまま左右で方向、上下で高さ、長押しで遠くへ
+跑到球下會面向左邊|按住「舉球」給 4 號位 | Under the ball you face left|Hold Set for the left hitter | ボールの下で左を向く|「トス」長押しでレフトへ
+按住「舉球」往右拖|落點對準 3 號位 | Hold Set, drag right|Aim the landing at middle | 「トス」長押しで右へ|落下点をセンターに
+按住「舉球」再往右拖|落點對準 2 號位 | Hold Set, drag further right|Aim the landing at right | 「トス」長押しでさらに右へ|落下点をライトに

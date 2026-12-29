@@ -72,7 +72,7 @@ const LIST = [
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完五課：verify-classroom-3d，拆三支
   'verify-classroom', 'verify-classroom-3d-1', 'verify-classroom-3d-2', 'verify-classroom-3d-3', 'verify-daily-panel' /* 12-24 任務面板：三種語言、手機電腦都不截字 */, 'verify-practice-entry' /* 12-24 練習模式每種入口都打得開 */,
   // 比賽、AI、規則
-  'verify-run-help' /* 12-30 手機舉球、接球自動跑：往球推照樣帶、放開再接手、來不及就衝 */, 'verify-chat-once' /* 12-30 聊天連按 Enter 只送一次 */, 'verify-ai-serve-net', 'verify-ai-takeover', 'verify-away-sub' /* 12-24 積分賽切到別的視窗：電腦先代打、回來馬上換回 */, 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
+  'verify-set-raw' /* 12-30 舊舉球・沒有輔助（測試站） */, 'verify-run-help' /* 12-30 手機舉球、接球自動跑：往球推照樣帶、放開再接手、來不及就衝 */, 'verify-chat-once' /* 12-30 聊天連按 Enter 只送一次 */, 'verify-ai-serve-net', 'verify-ai-takeover', 'verify-away-sub' /* 12-24 積分賽切到別的視窗：電腦先代打、回來馬上換回 */, 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
   'verify-fun-fix', 'verify-fun-picks' /* 12-25 關燈光帶都亮、隔著布和煙電腦慢一點、磁鐵一按就吸 */,   // 12-25 娛樂模式：換房主後電腦的道具有效、黑布和煙牆不會被看穿（不開瀏覽器）
   'verify-room-watch',   // 12-24 打到一半的房間可以進去觀戰
   'verify-ai-quick-set',   // 12-25 真人舉快攻，電腦來得及打
@@ -177,12 +177,22 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 // 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限；CI_TOTAL_MS 改整輪上限
 // 12-23 GitHub 分幾台同時跑：CI_SHARD=1/6 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
 //   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 照 cac8ff4 那輪實測；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
+//   12-30 重估（一台跑到 960 秒被砍，別台才 540）：用最近 13 輪每台的總秒數和最慢五支算出來的。以後任何一台超過 800 秒會跳黃色提醒，用 交接/工具/重分線上檢查 再算一次
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-one-rally': 330, 'verify-vs-ai': 140, 'verify-guest-teach-block': 250, 'verify-guest-teach-spike': 250, 'verify-lobby-4v4': 90, 'verify-replay-pad': 70, 'verify-tap-multi': 70, 'verify-enter-gym': 40, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 200, 'verify-room-host-drop': 100, 'verify-tap-quick': 40, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
-  'verify-first-ask': 110, 'verify-lobby-news': 160, 'verify-lobby-press': 290,
-  'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7, 'verify-third-over': 13 }, COST_DEF = 1;
+const COST = {
+  'verify-lobby-press': 223, 'verify-guest-teach': 181, 'verify-entry-fail-page': 162, 'verify-tap-multi': 162, 'verify-dist-play': 157, 'verify-guest-trial': 157, 'verify-one-rally': 154,
+  'verify-room-host-drop': 147, 'verify-guest-teach-block': 127, 'verify-lobby-4v4': 124, 'verify-loading-gl': 118, 'verify-vs-ai': 117, 'verify-phone-feel': 115, 'verify-cup-flex-ui': 111,
+  'verify-guest-phone': 111, 'verify-guest-teach-spike': 109, 'verify-cup-cut-page': 94, 'verify-first-ask': 92, 'verify-classroom-3d-3': 91, 'verify-lobby-devices': 84,
+  'verify-fp-clip-2': 80, 'verify-classroom-3d-2': 78, 'verify-fp-clip-1': 75, 'verify-classroom-3d-1': 64, 'verify-tap-quick': 60, 'verify-ai-three-reports': 59, 'verify-fp-clip-3': 59,
+  'verify-net-gate': 53, 'verify-replay-pad': 53, 'verify-ai-four-short': 49, 'verify-guest-again': 49, 'verify-ai-quick': 48, 'verify-casual': 48, 'verify-guest-abuse': 48,
+  'verify-guest-net': 46, 'verify-ai-touch-together': 45, 'verify-ui-sound': 44, 'verify-ai-human-mates': 40, 'verify-set-owner': 40, 'verify-issues-ui': 38, 'verify-lobby-open-page': 37,
+  'verify-enter-gym': 36, 'verify-guest-wait': 36, 'verify-lobby-news': 36, 'verify-move-poses': 36, 'verify-touch-hold': 36, 'verify-ai-six-zones': 34, 'verify-room-rejoin': 34,
+  'verify-lobby-top': 33, 'verify-title-music': 31, 'verify-ai-serve-net': 19, 'verify-ai-mind': 11, 'verify-daily-panel': 11, 'verify-ext-save': 9, 'verify-third-over': 9,
+  'verify-web020': 9, 'verify-controls-ui': 8, 'verify-manual-set-match': 8, 'verify-chat-week': 7, 'verify-issues-db': 7, 'verify-issues-api': 6, 'verify-ai-attack-routing': 5,
+  'verify-press': 5, 'verify-sim-touch': 5, 'verify-srv-host': 5, 'verify-ai-quick-set': 4, 'verify-ai-takeover': 4, 'verify-ai-yield': 4, 'verify-block-landing': 4,
+  'verify-engine-ball': 4, 'verify-hi5-offcourt': 4, 'verify-left-hand': 4, 'verify-recv-grade': 4, 'verify-replay-float': 4, 'verify-self-rally': 4 }, COST_DEF = 2;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
   for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }
@@ -228,6 +238,7 @@ for (const name of RUN) {
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);
 console.log(`\n${RUN.length} 個檢查：${RUN.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
+if (summary && total > 800) console.log(`::warning title=這台快超時::跑了 ${total} 秒（上限 ${TOTAL_MS / 1000}），秒數表 COST 要重估`);
 if (summary) console.log(`::notice title=這台 ${total} 秒、${RUN.length} 支，最慢的五支::${[...rows].sort((x, y) => y[2] - x[2]).slice(0, 5).map((r) => `${r[0]} ${r[2].toFixed(0)} 秒`).join('、')}`);   // 不登入也查得到，用來調 COST
 if (summary) {
   const fails = rows.filter((r) => r[1] !== '通過');
