@@ -6,9 +6,9 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 (async () => {
   const THREE = await import(pathToFileURL(path.join(root, 'js/vendor/three-0.160.0/build/three.module.js')).href), src = read('src/gym/game/09-y-replay-pose.js');
-  const make = (sample) => {
-    const c = vm.createContext({ THREE, Math, Map, Int16Array, Number, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), VBSettings: { sample }, now: 0, frameNo: 0, frameT: 0, vmWireNow: () => c.frameT, performance: { now: () => c.now }, HL: { touch: [], mine: [] }, RP: { on: false, t: 0, hl: null }, TP: { av: null }, NET: { peers: new Map() }, VM: { ai: new Map() }, VB: {}, walk: {}, balls: [], hlSeg: () => c.seg, PHONE_VIEW: false });
-    vm.runInContext(src + '\nglobalThis.X = { RPZ, rpzTouch, rpzMark, rpzTake, rpzEnd, rpzFind, rpzApply, rpzTrim };', c); return c;
+  const make = (sample, phone = false, code = src) => {
+    const c = vm.createContext({ THREE, Math, Map, Int16Array, Number, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), VBSettings: { sample }, now: 0, frameNo: 0, frameT: 0, vmWireNow: () => c.frameT, performance: { now: () => c.now }, HL: { touch: [], mine: [] }, RP: { on: false, t: 0, hl: null }, TP: { av: null }, NET: { peers: new Map() }, VM: { ai: new Map() }, VB: {}, walk: {}, balls: [], hlSeg: () => c.seg, PHONE_VIEW: phone });
+    vm.runInContext(code + '\nglobalThis.X = { RPZ, rpzTouch, rpzMark, rpzTake, rpzEnd, rpzFind, rpzApply, rpzTrim };', c); return c;
   };
   const N = 24, avatar = () => { const g = new THREE.Group(), o = new THREE.Group(), bones = []; g.add(o); let p = o; for (let i = 0; i < N; i++) { const b = new THREE.Bone(); b.position.set(0, 0.08, 0); p.add(b); bones.push(b); if (i % 6 !== 5) p = b; else p = o; } return { g, real: { root: o, skel: { bones } } }; };
   // 當下的動作：每根骨頭照時間轉，人也在走、在跳
@@ -33,6 +33,23 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
   for (const every of [2, 3, 6]) {   // 遠處、畫面外的人
     const c = make(true), F = record(c, every), A = avatar(), L = avatar(); let m = 0, miss = 0; for (let t = 0.4; t < 1.6; t += 1 / 60) { if (!play(c, F, A, t)) { miss++; continue; } pose(L, t); m = Math.max(m, diff(tips(A), tips(L))); }
     assert.equal(miss, 0, `每 ${every} 格算一次的人不能漏記`); assert(m < 0.1, `每 ${every} 格算一次（差 ${(m * 100).toFixed(1)} 公分）`);
+  }
+  {   // 12-29 手機省計算：安靜、離球遠的人一秒約記 15 次；自己、碰球、撲救、在空中、剛做完的、球在附近或快飛到的照舊每格記
+    const go = (o = {}) => { const c = make(true, !o.pc), av = avatar(), id = 'p1', F = [], ev = o.every || 1; Object.assign(av, o.av); const B = { m: { position: new THREE.Vector3() }, v: new THREE.Vector3(o.come ? -14 : 0, 0, 0) }; c.VM.ball = o.none ? null : B; if (o.me) c.TP.av = av; else c.NET.peers.set(id, { av });
+      for (let n = 0; n < 120; n++) { c.now = c.frameT = n * 1000 / 60; c.frameNo = n; const t = c.now / 1000; if (n % 2 === 0) { const f = { t, b: [], p: [[o.me ? 'me' : id, t * 2, 1, o.y || 0, t - Math.PI, 0, '', '', null, 0, -1, null]] }; F.push(f); c.X.rpzMark(f, () => 0); } c.now += 4;
+        if (o.till) av._tk = t < o.till ? 'spike' : ''; B.m.position.set(t * 2 + (o.near ? 3 : o.come ? 9 : 12), 2, 1); if (n % ev === ev - 1) { pose(av, t); c.X.rpzTake(av); } c.X.rpzEnd(); } return { c, F, G: F.filter((f) => f.p[0][12]) }; };
+    assert.equal(go().G.length, 30, '安靜的人一秒記 15 次'); assert.equal(go({ none: 1 }).G.length, 30, '等發球、死球沒有球：安靜的人也一秒記 15 次');
+    for (const [k, o] of Object.entries({ 電腦: { pc: 1 }, 自己: { me: 1 }, 離球近: { near: 1 }, 球快飛到: { come: 1 }, 正在碰球: { av: { _tk: 'spike' } }, 撲救: { av: { _db: {}, _dbw: 1 } }, 在空中: { y: 0.3 }, 發球的人: { none: 1, av: { _srvBall: {} } } })) assert.equal(go(o).G.length, 60, `${k}要每一格都記`);
+    { const G = go({ till: 1 }).F.filter((f) => f.t > 0.95 && f.t < 1.55); assert(G.every((f) => f.p[0][12]), '剛碰完球 0.6 秒內要每一格都記'); }
+    for (const every of [1, 2, 3, 4, 5, 6]) {   // 隔著記＋本來就隔幾格才算一次：不能漏、記到的都是自己那一份
+      const { c, F, G } = go({ every }), A = avatar(), L = avatar(); let m = 0; assert.equal(new Set(G.map((f) => f.p[0][12].q)).size, G.length, '每一格的骨架各自一份');
+      for (let t = 0.4; t < 1.6; t += 1 / 60) { c.RP.on = true; c.RP.t = t; let i = 0; while (i < F.length - 1 && F[i + 1].t <= t) i++; c.X.rpzFind(A, F, i, 'p1'); assert(A._rpz, `每 ${every} 格算一次又隔著記，不能漏記`); A.real.skel.bones.forEach((b) => b.quaternion.identity()); A.g.updateMatrixWorld(true); c.X.rpzApply(A); pose(L, t); m = Math.max(m, diff(tips(A), tips(L))); }
+      assert(m < (every === 1 ? 0.02 : 0.1), `遠處安靜的人每 ${every} 格算一次：差 ${(m * 100).toFixed(2)} 公分`); console.log(`遠處安靜的人，每 ${every} 格算一次：最多差 ${(m * 100).toFixed(2)} 公分`);
+    }
+  }
+  {   // 12-29 備用開關（RPZ_PHONE）：現在手機照常記；改成 false 時手機完全不記、不擺、不多錄，電腦照記
+    const K = 'const RPZ_PHONE = true;', off = src.replace(K, 'const RPZ_PHONE = false;'); assert(src.includes(K), '手機現在要照常記骨架');
+    for (const [name, phone, code, want] of [['手機照常', true, src, true], ['手機關掉', true, off, false], ['電腦（手機關掉時）', false, off, true]]) { const c = make(true, phone, code), F = record(c), A = avatar(); c.HL.touch.push({}); assert.equal(c.X.rpzTouch(), want, name); assert.equal(F.some((f) => f.p[0][12]), want, name); assert.equal(play(c, F, A, 1), want, name); }
   }
   {   // 換一段、瞬間移動
     const c = make(true), F = record(c), A = avatar(); c.RP.hl = {}; c.seg = { t0: 0.5, t1: 1 }; play(c, F, A, 1); assert(A._rpz.h3.t <= 1.0001 && A._rpz.h2.t <= 1.0001, '不能拿到下一段的骨架'); play(c, F, A, 0.5); assert(A._rpz.h0.t >= 0.4999, '不能拿到上一段的骨架');
