@@ -23,5 +23,8 @@ console.log(`PASS 球鞋 ${Object.keys(out).length} 款花紋跟以前一個位�
   await a; await b; assert.ok(rests > 5, '中間要停下來讓畫面動'); assert.equal(m.shoeDone(g2, 1), true); assert.equal(m.shoeDone(g2, 0), true, '基本款不用畫');
   const real = fs.readFileSync(path.join(__dirname, '../js/avatar-real.js'), 'utf8'); assert.match(real, /T\.parts\.shoes\.geometry, prep\)/, '比賽中做人物：花紋要在背景畫');
   for (const f of ['look-shot', 'look-room', 'character-panel', 'match-loading']) assert.match(fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8'), /await readyShoe\(/, f + ' 拍之前要先把花紋畫好');
+  assert.match(src, /getContext\('2d', \{ willReadFrequently: true \}\)/, '花紋畫布要放記憶體，不然讀回來手機一次停 0.3 秒');
+  const shot = fs.readFileSync(path.join(__dirname, '../js/look-shot.js'), 'utf8'), safe = fs.readFileSync(path.join(__dirname, '../js/gl-safe.js'), 'utf8');
+  assert.match(shot, /lane\(async \(\) => \{ await warmDraw\(r, scene, cam\); r\.render\(scene, cam\); await drawn\(r\);/, '商品照：一張一張、準備好才畫、畫好才讀'); assert.ok(safe.indexOf('getMaxAnisotropy') < safe.indexOf('r.compile('), '顯示卡功能要在編譯之前先問');
   console.log(`PASS 分段畫：兩雙都一樣，中間停 ${rests} 次讓畫面動`);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
