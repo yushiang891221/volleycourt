@@ -2433,6 +2433,7 @@ function driveReal0(av, dt) {
   contactClose(av, R, dt, ds, jy, CC_K);   // 12-29 樣板一球：剩下的距離身體靠過去補滿（js/avatar-contact.js；開關關著時不做事）
   if (CONTACT_ON() && av._tk === 'spike') spikeOnBall(av, R, 0, ds, gs, jy, true);   // 身體靠過去之後，手再對準一次
   if (powerStep) powerStep.feet(av, R, ds, jy, CC_K);   // 12-29 站著發球：腳留在地上
+  if (powerStep) powerStep.clear(av, R, dt, ds, CC_K);   // 12-30 扣球、發球揮完：打球的手從肚子前面收過去，不穿過身體
   bonkedHead(av, R);   // 被打到：頭甩過去、身體歪一下
   if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);

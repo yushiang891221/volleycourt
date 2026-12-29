@@ -64,7 +64,7 @@ const HOOKS = [
   assert(st.includes("el.dataset.pref==='feel'?val!==false:val") && !/data-pref="feel"\]'\); if\(b\) b\.closest/.test(st), '還沒選過＝正在用新版：設定裡要顯示成開（12-27 公告請大家到設定關）');
   pass('新手機玩家直接用新版、不問；以前開過的照舊先試再問');
 }
-const plain = { ...files }; delete plain[PF_FILE]; delete plain['11-y-z-pc-focus.js']; delete plain['11-y-z-set-hold.js'];   // 12-27 電腦的推近鏡頭借用 pfBall、pfPh 這幾個（只讀現在的球和階段），自己的檢查在 verify-pc-focus.cjs
+const plain = { ...files }; delete plain[PF_FILE]; delete plain['11-y-z-pc-focus.js']; delete plain['11-y-z-set-hold.js']; delete plain['11-y-z-set-raw.js'];   // 12-27 電腦的推近鏡頭借用 pfBall、pfPh 這幾個（只讀現在的球和階段），自己的檢查在 verify-pc-focus.cjs
 for (const [f, a, b] of HOOKS) { assert.equal(plain[f].split(a).length, 2, `${f} 的掛點找不到或不只一個：${a.slice(0, 90)}`); plain[f] = plain[f].replace(a, () => b); }
 { const s = plain['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), j = s.indexOf('  // 噴漆（12-07）', i); assert(i > 0 && j > i); plain['17-touch.js'] = s.slice(0, i) + s.slice(j); }
 for (const [f, s] of Object.entries(plain)) assert(!/\bpf[A-Z]\w*\(|\bPF(_C)?\b[.\s]/.test(s), f + ' 還有沒列進來的手感掛點');
@@ -182,7 +182,7 @@ function same(a, b, name) {
   { // 推著跑也按得到：另一根手指按著搖桿時瀏覽器不送 click（12-26 真的開比賽量到），所以手指放開就換
     const s = files['17-touch.js'], i = s.indexOf('  // 手感試玩版（11-y-phone-feel.js）'), body = s.slice(i, s.indexOf('  // 噴漆（12-07）', i)), on = {}, T = { t: 1000 }, VS = { values: { feel: null } }, PF = {}, TC = {}, TP = { manual: null }, W = {}; let n = 0, chg = null;
     const fb = { addEventListener: (k, f) => { on[k] = f; }, getBoundingClientRect: () => ({ left: 650, right: 714, top: 8, bottom: 52 }) };
-    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_VIEW', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', 'TUT_COACH', 'TP', 'walk', 'pfPracT', 'pfCam', 'setHoldDid', 'setHoldOn', 'setHoldOld', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t }, TC, TP, W, () => true, () => true, () => null, () => true, () => false);
+    new Function('VBSettings', 'addEventListener', 'location', 'PHONE_VIEW', 'pfGate', 'PF', 'document', '$', 'pfTap', 'toast', 'performance', 'TUT_COACH', 'TP', 'walk', 'pfPracT', 'pfCam', 'setHoldDid', 'setHoldOn', 'setHoldOld', 'setRawOn', body)(VS, (k, f) => { assert.equal(k, 'vb-settings-change'); chg = f; }, { hostname: 'x', search: '' }, true, (h, q, p, sv) => sv !== '0', PF, { createElement: () => fb }, () => ({ after() {} }), () => { n++; return false; }, () => {}, { now: () => T.t }, TC, TP, W, () => true, () => true, () => null, () => true, () => false, () => false);
     // 練習教練掛上來的三件事：走位課教完換回第三人稱（別的課、別的步驟照玩家選的）；沒按住「舉」不畫瞄準箭頭
     TP.manual = false; TC.pv.end({ id: 'recv', index: 6 }); TC.pv.end({ id: 'move', index: 5 }); assert.equal(TP.manual, false); TC.pv.end({ id: 'move', index: 6 }); assert.equal(TP.manual, null, '走位課最後按了視角：下一課換回第三人稱'); assert(TC.pv.noArrow()); W.setAim = {}; assert(!TC.pv.noArrow()); assert(TC.pv.third());
     const e = (id, x = 680, y = 30) => ({ pointerId: id, clientX: x, clientY: y, stopPropagation() {} });

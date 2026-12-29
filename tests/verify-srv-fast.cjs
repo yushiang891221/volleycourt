@@ -12,4 +12,8 @@ try {
     assert.equal(x.warns + y.warns, 0, '不能出錯'); assert.deepEqual([y.hash, y.sc, y.msg], [x.hash, x.sc, x.msg], a.join('／') + ' 結果要一模一樣');
     console.log(`PASS ${a[0]} 對 ${a[0]}、${a[1]} 個真人、${a[2]}：${a[3]} 秒逐格一樣（每格 ${x.avg} → ${y.avg} 毫秒）`);
   }
+  for (const [n, sec, seed] of [[6, 150, 5], [2, 150, 6], [4, 100, 7]]) {   // 自己坐在位子上、輪到自己發球：手上那顆球的位置也要一樣
+    const run = f => JSON.parse(node('tools/srv-me.mjs', f, String(n), String(sec), String(seed))), x = run(core), y = run('server/match/game-core.mjs');
+    assert.deepEqual(y, x, `自己上場 ${n} 對 ${n} 要一模一樣`); assert(x.serves > 0, '要真的輪到自己發球'); console.log(`PASS 自己上場 ${n} 對 ${n}：輪到自己發球 ${x.serves} 次、拿著球 ${x.held} 格，逐格一樣`);
+  }
 } finally { for (const f of [core, host]) fs.rmSync(f, { force: true }); }

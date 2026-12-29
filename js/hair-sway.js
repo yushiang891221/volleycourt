@@ -114,12 +114,14 @@ export function hairSwayStep(R, dt) {
     // 小球跟「頭正正時髮尾的位置」差多少 → 往旁邊、往後各轉幾度
     A.copy(S.x).sub(P); Mi.copy(Mr).invert(); A.applyMatrix3(Mi).divideScalar(T.len);   // 頭髮座標、以頭髮長度為 1
     const ax = A.dot(S.d), s = A.dot(S.side), b = A.dot(S.bk), lift = Math.max(0, 1 - ax) * T.lift;
-    const tail = !T.yaw, as = soft(s, rad(T.side)), b1 = b + (tail ? lift : 0), ab = b1 >= 0 ? soft(b1, rad(T.back)) : soft(b1, rad(T.fwd));
+    // 12-30 頭往前低（扣球、發球揮完手）：長頭髮本來就已經斜斜往後了，再往後飄加整圈撐開會變成一頂斗笠 → 頭越低，飄和撐開越少
+    const tail = !T.yaw, low = tail ? 1 : 1 - 0.85 * Math.max(0, Math.min(1, -F.y / 0.35)), bm = rad(T.back) * low;
+    const as = soft(s, rad(T.side)), b1 = b + (tail ? lift : 0), ab = b1 >= 0 ? soft(b1, bm) : soft(b1, rad(T.fwd));
     S.r1.copy(S.axS).multiplyScalar(as).addScaledVector(S.axB, ab); if (T.yaw) S.r1.y += soft(S.yaw, rad(T.yaw));
     for (let i = 0; i < n; i++) { A.copy(S.r1).sub(S.r2).multiplyScalar(150).addScaledVector(S.rv, -15); S.rv.addScaledVector(A, h); S.r2.addScaledVector(S.rv, h); }   // 髮尾再慢半拍：甩起來是彎的，不是一根棍子
     // 髮尾那份也不能往前甩過頭
     const bf = S.r2.dot(S.axB), lim = -rad(T.fwd); if (bf < lim) S.r2.addScaledVector(S.axB, lim - bf);
-    S.U.uHr1.value.copy(S.r1); S.U.uHr2.value.copy(S.r2); S.U.uHf.value = tail ? 0 : soft(lift, rad(22));
+    S.U.uHr1.value.copy(S.r1); S.U.uHr2.value.copy(S.r2); S.U.uHf.value = tail ? 0 : soft(lift, rad(12) * low);
   }
 }
 // 開賽前先編譯：會甩的頭髮用得到的每一種畫法

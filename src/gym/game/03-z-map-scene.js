@@ -44,10 +44,24 @@ function mapSoftReset() {
   MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = null;
   HF.tex?.dispose(); HF.tex = null; HF.h = HF.base = HF.base0 = null /* 三份一起清：只清一份，換到沒有沙雪凹凸的稻田時會拿空的來挖線、出錯（12-26） */; HF.rects.length = 0;
 }
+// 12-30 換場地時把舊的還給顯示卡（使用者「手機又開始會燙」、iPhone 打久了當掉）：以前舊場館、舊天空、換下來的球員服裝只是不用了，沒有放掉，同一頁換越多次場地佔越多
+//   場上還在用的、快取裡之後又用到的都不會壞：放掉的只是顯示卡那一份，再用到會自己重送。都在載入畫面後面做
+function mapFree(old) {
+  const live = new Set(), done = new Set(), each = (o, f) => {
+    f(o.skeleton); f(o.geometry);
+    for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) f(m[k]); for (const k in m.uniforms || {}) if (m.uniforms[k]?.value?.isTexture) f(m.uniforms[k].value); f(m); }
+  };
+  const use = (r) => r.traverse((o) => each(o, (x) => live.add(x))); use(scene); for (const av of REAL_AVS) if (av.g) use(av.g);
+  live.add(scene.background); live.add(scene.environment);
+  const drop = (x) => { if (x && !live.has(x) && !done.has(x)) { done.add(x); (x.rt || x).dispose?.(); } };
+  for (const r of old) if (r?.isTexture) drop(r); else r?.traverse?.((o) => { each(o, drop); if (o.isInstancedMesh) o.dispose(); });
+}
 function mapSwitch(kind) {
   kind = MAP_KINDS.has(kind) ? kind : mapIndoor();
   if ((MAPX.kind ?? '') === kind) return false;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();
+  const old = [MAPX.g, ...[...itemObjs.values()].flatMap((g) => [...g.children])], wore = [...REAL_AVS].map((av) => [av, av.real?.root]);
+  if (mapSoft(kind) && MAPX.softKind !== kind) old.push(MAPX.sky, MAPX.env, MAPX.htTex, HF.tex);
   if (MAPX.g) {
     scene.remove(MAPX.g);
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); o.userData.farTex?.dispose(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
@@ -62,6 +76,8 @@ function mapSwitch(kind) {
   setRealDirt(kind); setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
   setRealWinter(kind === 'snow'); for (const av of REAL_AVS) realSetWinter(av, kind === 'snow');   // 雪地冬裝：長袖＋緊身褲
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
+  for (const [av, r] of wore) if (r && av.real?.root !== r) old.push(r);   // 換冬裝＝整個人重做一套，舊的那套
+  try { mapFree(old); } catch (e) { console.warn('[換場地放記憶體]', e); }
   if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
   window.wakeRender?.(500);
   return true;
@@ -130,10 +146,12 @@ function mapWaveTex() {
 }
 // 天空：上深下淺的藍＋太陽光暈＋低空的雲（等距柱狀投影，跟 three.js 背景的對應方式一樣）
 // 天空照在人和球上的光：先把天空圖縮成 1024 寬再算。直接用 2048 的，算出來那張佔 24 MB 顯示記憶體（算的當下還要兩份），縮小後 6 MB，畫面最多差 2 階（滿分 255）
+// 顯示卡畫出來的圖要連同畫布（rt）一起放才會真的放掉：記在圖上，mapFree 用
+function mapEnvMake(t) { const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromEquirectangular(t); pm.dispose(); rt.texture.rt = rt; return rt.texture; }
 function mapSkyEnv(sky) {
   let t = sky; const im = sky.image;
   if (im?.width > 1024) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, 1024, 512); t = new THREE.CanvasTexture(c); t.mapping = sky.mapping; t.colorSpace = sky.colorSpace; }
-  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture; pm.dispose(); if (t !== sky) t.dispose();
+  const env = mapEnvMake(t); if (t !== sky) t.dispose();
   return env;
 }
 function mapSkyTex() {
