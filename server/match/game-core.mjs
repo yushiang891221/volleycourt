@@ -1619,7 +1619,7 @@ export function createGameCore(S = {}) {
     b.wireFrame = d;
     const event = d.event, eventKey = `${d.round}:${event?.seq}:${event?.n || 0}`;
     if (event && w.eventSeen !== eventKey) {
-      w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me;
+      w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me; if (event.kind === 'block' && !b.mine) b.blkEase = now;   /* 別人攔到：畫面上的球已經多飛過網一點，快快彈回去，不要慢慢滑、從網子中間穿過 */
       if (event.kind === 'set') vbMarkSet(b);
       if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
       if (event.actor !== NET.me) {
@@ -1666,7 +1666,7 @@ export function createGameCore(S = {}) {
     if (!prediction && !frame?.ball) return;
     const ball = prediction ? prediction.ball : frame.ball;
     const t0 = prediction ? prediction.at : frame.t0 ?? frame.at - (w.offset || 0), age = VM.netPaused ? 0 : clamp((now - t0) / 1000, 0, .35);
-    b.wirePath = { ball, t0 };
+    b.wirePath = { ball, t0, k: prediction ? 'p' + w.pending.request.id : `${frame.round}:${frame.seq}:${frame.event?.seq}:${frame.event?.n || 0}` };   /* k：這條球路是哪一下碰球打出來的（認碰網用，03-venue-net-sway.js） */
     const flight = VBMatchSync.sample(ball, age * VB.ts, BALL_R, age);
     b.m.position.set(...flight.p); b.v.set(...flight.v); if (b.float && ball.f) b.float.t = ball.f[0] + age * VB.ts;   /* 飄球飄到哪一拍：落點圈要用 */
     if (BALL_OPEN.sand && !BALL_OPEN.wet) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
@@ -1686,7 +1686,7 @@ export function createGameCore(S = {}) {
       const s0 = !ball.f && !ball.floor && ball.s, w = s0 ? Math.hypot(s0[0], s0[1], s0[2]) : 0;
       if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
     }
-    if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / (b.srvEase ? .13 : .08)));
+    if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / (b.srvEase ? .13 : now - (b.blkEase || 0) < 300 ? .035 : .08)));
     /* 12-11 使用者：「看到已經落地了，下一秒球還繼續打」→ 裁判看到球落地後，附近有真人會先等 0.6 秒（他的救球可能還在路上，12-match vmJudge），
        以前加入者一收到落地就放落地波紋、球照彈起來，接著救球被裁判收下、球又飛起來。現在裁判還沒判分（還在 rally）時，球先停在落點、不放落地效果，
        判分了（或等超過 0.8 秒）才照常彈跳；救球被收下＝球從地板邊被撈起來 */
@@ -3057,12 +3057,17 @@ export function createGameCore(S = {}) {
     const pStuff = skill * 0.6 * (centered ? 1 : 0.35) * (1 - 0.55 * pow) * (0.5 + 1.0 * low), pOut = (edge ? 0.1 + 0.6 * pow : 0.05) * (1.3 - 0.7 * low), pThrough = 0.32 * pow * (1.2 - skill), r = gameRandom();
     return r < pStuff ? 'stuff' : r < pStuff + pOut ? 'out' : r < pStuff + pOut + pThrough ? 'through' : 'soft';
   }
+  const STUFF = { gap: 0.17, vn: 2.4 };
   const TOUCH_OUT = { outKeep: 0.09, outKeepPow: 0.08, outPast: [0.15, 0.7], outLatMax: [2.6, 1.2], topKeep: 0.14, topKeepPow: 0.14, topVy: [2.0, 1.4], powVy: 1.6 };
   function vbBlockApply(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow, pan) {
     if (typeof touchEvent === 'function') touchEvent(b.m, 'block');   // A1：攔網碰到球，告訴動畫
     if (pan && kind !== 'stuff') return vbPanBounce(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow);
     const p = b.m.position, vl = b.v.x * nx + b.v.z * nz;
-    if (kind === 'stuff') { b.v.x -= 1.5 * vl * nx; b.v.z -= 1.5 * vl * nz; b.v.multiplyScalar(0.55); b.v.y = -Math.abs(b.v.y) * 0.3 - 2; const back = plane - sd * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back; return '被攔死了！'; }
+    if (kind === 'stuff') {   // 12-29 使用者「攔到之後」容易打到網：以前球只放在對面 1.5 公分（半顆還在網子裡）、斜的扣球彈回去又慢，貼著網掉 → 整顆放到對面、往對面有最低速度
+      const at = plane * sd > 0.2 /* 平底鍋離網遠：放在鍋子前面 */ ? plane - sd * (BALL_R + 0.03) : -sd * STUFF.gap, back = at - lx;
+      const vn = -sd * Math.max(STUFF.vn, Math.abs(vl) * 0.275), ve = (b.v.x * ex + b.v.z * ez) * 0.55;
+      b.v.set(nx * vn + ex * ve, -Math.abs(b.v.y * 0.55) * 0.3 - 2, nz * vn + ez * ve); p.x += nx * back; p.z += nz * back; return '被攔死了！';
+    }
     if (kind === 'out') {   // 打手出界：球擦到外側那隻手，力道被吃掉大半，往旁邊輕輕彈起、偏出邊線外 0.6～1.8 m
       const side = Math.sign(lz - hz) || (gameRandom() < 0.5 ? 1 : -1);
       b.v.multiplyScalar(TOUCH_OUT.outKeep + TOUCH_OUT.outKeepPow * pow);
@@ -3100,7 +3105,7 @@ export function createGameCore(S = {}) {
       const rr = (VM.c.rot * Math.PI) / 180, pan = a.panT > VM.t; let kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);
       const word = vbBlockApply(b, kind, lx, lz, a.z + (a.bs || 0), plane, sd, Math.sin(rr), Math.cos(rr), Math.cos(rr), -Math.sin(rr), pow, pan); if (word === PAN_WORD) kind = 'pan';
       b.blkDone = true;
-      vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], false, vmTeamOf(vmMe()) === 1 - a.team);
+      vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], false, vmTeamOf(vmMe()) === 1 - a.team);
       vmOnTouch(b, a.id, 'block');
       if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
       /* 12-26 使用者「我就已經有判斷的黃字了又再多跳一個這個感覺很雜」：碰球那裡的黃字（vbBlockFx）就夠，畫面上方不再多跳一行 */

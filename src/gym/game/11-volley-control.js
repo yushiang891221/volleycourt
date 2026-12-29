@@ -275,7 +275,7 @@ function vbTrailAt(p, m) { const v = p.clone(); v.y += ballDrawUp(p.x, p.y, p.z,
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
 function vbTrailHead(b) {
   const v = b.m.position.clone();
-  netPocket(b, vmWireShown(b, v));
+  netPocket(b, vmWireShown(b, v)); if (!b.netPk) netKeepOut(b, v);
   const U = b.m.userData; if (U.lock && U.pull) v.set(v.x + U.pull.x, v.y + U.pull.y, v.z + U.pull.z);
   v.y += ballDrawUp(v.x, v.y, v.z, 1, b.m); return v;
 }
