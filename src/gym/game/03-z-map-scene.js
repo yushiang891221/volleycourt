@@ -490,6 +490,15 @@ function mapEnvUp(env) {
 }
 // 天空光查小圖（mapEnvUp）；光滑的面（海）倒影照舊在環境圖上找
 const envUpGlsl = (f) => 'uniform sampler2D uEn;\n' + f.replace('#include <lights_fragment_maps>', 'iblIrradiance += PI * envMapIntensity * texture2D(uEn, inverseTransformDirection(geometryNormal, viewMatrix).xz * 0.5 + 0.5).rgb; radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);');
+// 12-30 手機不燙：沙、雪很粗糙，反光只有淡淡一層、幾乎不隨角度變 → 太陽和天空的反光各用一個固定值加回去，不用每一點照完整公式算（跟原本平均差 1 個色階以內）
+//   sun＝太陽那一份、sky＝天空那一份（粗糙度固定，原本的公式算出來就是這個數）。雪比較亮，朝月亮看遠處會差到 3 階 → 太陽那一份照角度算（roughSun：原本的公式少開兩次根號、少一次 normalize）
+const roughSun = (R) => { const a = R * R, k = 1 - a * a; return `float nv = saturate(dot(geometryNormal, geometryViewDir)), c2 = max(2.0 + 2.0 * dot(geometryViewDir, directLight.direction), 1e-4), su = nl + nv, d = 1.0 - ${k.toFixed(5)} * min(su * su / c2, 1.0), x = 1.0 - 0.5 * sqrt(c2), x2 = x * x; ks = ${(a * a * 0.5 / Math.PI).toFixed(6)} * (0.04 + 0.96 * x2 * x2 * x) / (d * d * max(mix(2.0 * nl * nv, su, ${a.toFixed(4)}), 1e-3));`; };
+const roughGlsl = (f, sun, sky) => {
+  const c = THREE.ShaderChunk.lights_physical_pars_fragment, D = /void RE_Direct_Physical\(([^{]*)\{[\s\S]*?\n\}/, I = /void RE_IndirectSpecular_Physical\(([^{]*)\{[\s\S]*?\n\}/; if (!D.test(c) || !I.test(c)) return f;
+  return f.replace('#include <lights_physical_pars_fragment>', () => c.replace(D, (_, a) => `void RE_Direct_Physical(${a}{ float nl = saturate(dot(geometryNormal, directLight.direction)), ks = 0.0; ${typeof sun === 'string' ? sun : `ks = ${sun.toFixed(5)};`} reflectedLight.directDiffuse += nl * directLight.color * (material.diffuseColor * RECIPROCAL_PI + ks); }`)
+    .replace(I, (_, a) => `void RE_IndirectSpecular_Physical(${a}{ reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * (material.diffuseColor * ${(1 - sky).toFixed(5)} + ${sky.toFixed(5)}); }`))
+    .replace(' radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);', '');
+};
 // 貼圖用世界座標鋪（左右＝x、上下＝-z）：凹凸圖的方向是固定的，不用每一點從旁邊的點推算
 const worldUvGlsl = (f) => f.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; mat3 tbn; { vec3 wx = viewMatrix[0].xyz; tbn[0] = normalize(wx - normal * dot(wx, normal)); tbn[1] = cross(normal, tbn[0]); tbn[2] = normal; }');
 function mapSandEnv() { if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
@@ -504,7 +513,7 @@ function mapSandMat(sand) {
   if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.6, 0.6); }
   // 12-29 手機不燙（樣子不變，跟舊的最多差 1 個色階）：場外坑、三米線用到才算；天空光查小圖；貼圖方向固定、不用每一點重算
   U.uLnOn = { value: 0 }; U.uEn = { value: null };
-  m.customProgramCacheKey = () => 'mapSand' + (MAP_LITE ? '5L' : '4') + (SN ? 'S' : '');
+  m.customProgramCacheKey = () => 'mapSand' + (MAP_LITE ? '6L' : '4') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     const TF = (w) => `(1.0 - smoothstep(22.0, 38.0, length(${w}))) * smoothstep(1.0, 5.0, shoreD(${w})) * 0.6`;   // 12-22 場外的坑淡一點、只到球場附近（遠處的沙不是滿地坑洞）
@@ -545,7 +554,7 @@ vec4 sandAt(vec2 w, vec2 gx, vec2 gy${MAP_LITE ? '' : ', float tf'}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 hg = vec3(-sS.x, 0.0, -sS.y) * 2.2 * (0.4 + 0.6 * hNear);
         normal = normalize(normal + mat3(viewMatrix) * hg); }`);
-    if (MAP_LITE) sh.fragmentShader = worldUvGlsl(envUpGlsl(sh.fragmentShader));
+    if (MAP_LITE) sh.fragmentShader = roughGlsl(worldUvGlsl(envUpGlsl(sh.fragmentShader)), SN ? roughSun(m.roughness) : 0.0105, SN ? 0.0277 : 0.0177);
   };
   // 貼圖用世界座標鋪（大地面、場地細沙兩塊接得起來）：uv 直接算成 x／2.5、z／2.5
   MAPX.sandMat = m; mapSandEnv(); return m;
