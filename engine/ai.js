@@ -1474,15 +1474,15 @@ export function createAi(G) {
   /* 12-29 使用者「我只點一下而已還是沒有舉出A B 直接是高球」：量過，點一下時沒有人跳起來有三種——傳球離網 3 m 外整球取消、時間到了還差 1.6 m 就不跳、2～5 人的場根本沒有人會跑
      → 真人舉球（電腦當舉球手的照舊）：離網 4.5 m 內都先跑，快攻點最遠離網 2.4 m；只要離球不到 3.2 m 就跳，球會送到他跳起來的地方。
        C＝背後的快攻，跑到舉球點往 2 號位 1 m；選晚了跑不到就留在前面 */
-  const QUICK_H = { net: 4.5, near: 0.95, deep: 2.4, d: 3.2, c: 1, cMin: -3.3, tJ: 0.25, wait: 2.2, far: 3.1 };
+  const QUICK_H = { net: 4.5, near: 0.95, deep: 2.4, d: 3.2, c: 1, cMin: -3.3, tJ: 0.25, wait: 2.2, far: 3.1, side: 2.3, max: 3.4 };
   const vmWantQ = function (id) {   // 真人舉球手選了哪一種快攻：A、B、C，沒選＝空字串（舊版只送 qb＝B 快）
     const m = id === G.vmMe() ? { qw: G.walk.setAim?.qw || G.walk.setQ?.manual?.qw, qb: G.walk.setAim?.qb || G.walk.setQ?.manual?.qb } : G.NET.peers.get(id) || {};
     return m.qw === 'A' || m.qw === 'B' || m.qw === 'C' ? m.qw : m.qb ? 'B' : '';
   };
-  const vmQuickPt = function (a, P, pr, sd) {   // 真人舉球：這一下快攻在哪裡跳
+  const vmQuickPt = function (a, P, pr, sd, mate) {   // 真人舉球：這一下快攻在哪裡跳；mate＝2～5 人的場：沒有「中間手別跑到 4 號位」的限制，一律從舉球的人左手邊跳（舉球點太靠左 QUICK_H.side 才換右邊），不然他等在左邊、要跳右邊，會從舉球的人身上穿過去、把他撞開
     const tx = sd * G.clamp(Math.abs(pr.x) - 0.1, QUICK_H.near, QUICK_H.deep), pL = pr.z / sd, w = vmWantQ(P.setter), go = (L) => Math.hypot(a.x - tx, a.z - sd * L) < (pr.t - 0.25) * QUICK_B.run + 0.35;
-    const bL = Math.min(pL + QUICK_B.d, QUICK_B.max), cL = pL - QUICK_H.c, B = w === 'B' && bL - pL >= QUICK_B.min && (P.qb === true || go(bL)), C = w === 'C' && cL >= QUICK_H.cMin && (P.qc === true || go(cL));
-    P.qb = B; P.qc = C; const qL = G.clamp(pL + 0.9, -2, 1.7);
+    const bL = Math.min(pL + QUICK_B.d, mate ? QUICK_H.max : QUICK_B.max), cL = pL - QUICK_H.c, B = w === 'B' && bL - pL >= QUICK_B.min && (P.qb === true || go(bL)), C = w === 'C' && cL >= QUICK_H.cMin && (P.qc === true || go(cL));
+    P.qb = B; P.qc = C; const qL = mate ? pL + (pL > QUICK_H.side ? -0.9 : 0.9) : G.clamp(pL + 0.9, -2, 1.7);
     return { x: tx, z: sd * (B ? bL : C ? cL : Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) };
   };
   function vm6Quick(a, P, B, sd) {
@@ -1512,8 +1512,11 @@ export function createAi(G) {
     const hj = vmHumAir(P.setter), pr = G.vmPredL(B, 2.0 + (hj ? G.clamp(hj.y, 0, 0.9) : 0)); if (!pr || pr.x * sd < 0 || Math.abs(pr.x) > QUICK_H.net) return a.y > 0 && P.qk === a.id;
     if (P.qk === undefined) { let best = null; for (const id of ids) { const o = V.ai.get(id); if (!o || id === P.setter || (V.six && !G.vm6Front(id))) continue; const d = Math.hypot(o.x - pr.x, o.z - pr.z); if (!best || d < best.d) best = { id, d }; } P.qk = best ? best.id : null; }
     if (P.qk !== a.id) return false; if (a.y > 0) return true; if (P.qkJ) return false;
-    AI_BUSY.set(a, V.t); const pt = vmQuickPt(a, P, pr, sd), want = vmWantQ(P.setter);
-    if (!want) { const pL = pr.z / sd, L = pL + (pL > 1.8 ? -1 : 1) * QUICK_H.wait; a.run = a.appr = false; a.tx = sd * G.clamp(Math.abs(pr.x) + 1.6, 3, 4); a.tz = sd * L; return true; }
+    AI_BUSY.set(a, V.t); const pt = vmQuickPt(a, P, pr, sd, true), want = vmWantQ(P.setter);
+    if (!want) { const pL = pr.z / sd, L = pL + (pL > QUICK_H.side ? -1 : 1) * QUICK_H.wait; a.run = a.appr = false; a.tx = sd * G.clamp(Math.abs(pr.x) + 1.6, 3, 4); a.tz = sd * L; return true; }
+    if ((a.z - pr.z) * (pt.z - pr.z) < 0 && Math.abs(a.x) < Math.abs(pr.x) + 1.1 + Math.abs(a.z - pr.z)) {   // 要換到舉球的人另一邊（背後快攻）：從他後面 1.2 m 繞過去，不要穿過他
+      a.run = true; a.appr = true; a.tx = pr.x + sd * 1.2; a.tz = pr.z + Math.sign(pt.z - pr.z) * 0.3; if (pr.t >= QUICK_H.tJ) return true;
+    }
     const D = Math.hypot(a.x - pt.x, a.z - pt.z);
     if (!a.run && pr.t - QUICK_H.tJ > D / 3.6 + 0.2) { a.tx = pt.x + sd * 1.4; a.tz = pt.z; a.appr = false; }
     else { a.run = true; a.tx = pt.x; a.tz = pt.z; a.appr = true; if (D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
