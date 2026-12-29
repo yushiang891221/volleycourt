@@ -3,108 +3,110 @@
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const HEX = ['攻擊', '攔網', '發球', '接球', '舉球', '穩定'];
 const BARS = [['c', '得分貢獻', 40], ['f', '效率', 10], ['p', '參與度', 15], ['r', '位置表現', 25], ['w', '比賽結果', 10]];   // 12-22 跟 vmRateMatch 的權重一起改
+// 小圖示（線條、線粗 2.2，見 交接/質感大升級/介面樣式.md）：人＋加號＝多一個好友；打勾＝送出了
+const IC_ADD = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5c0-4.2 3-6.5 7-6.5s7 2.3 7 6.5M19 5v7M15.5 8.5h7"/></svg>', IC_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>';
 const ROLE = { st: '舉球', rc: '接球', sp: '攻擊', bt: '攔網' };
-const GRADE_COL = { S: '#FFD84F', A: '#7CE0A3', B: '#6FB7FF', C: '#C9B6FF', D: '#FF8A80' };
+const GRADE_COL = { S: '#FFB81C', A: '#6FE0D2', B: '#8FB4FF', C: '#C9D3E6', D: '#FF9C88' };
 
 function css() {
   if (document.getElementById('mr-css')) return;
   const s = document.createElement('style'); s.id = 'mr-css';
   s.textContent = `
-/* 12-18 使用者「整個可以再改好看一點、顯示數據的方式也是」：海報風重排（斜切色塊、Anton 大數字、少字）
-   評分怎麼來改成一條分段長條：每段＝那一項拿到幾分（滿分照比重 40／10／15／25／10），五段加起來就是總分 */
-#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: transparent; padding: 16px; font-family: inherit; }
-#mr-panel[hidden] { display: none; }
-.mr-box { width: min(1100px, 100%); max-height: 100%; overflow: auto; background: rgba(14,22,38,.52); text-shadow: 0 1px 2px rgba(0,0,0,.75); color: #fff; border-top: 5px solid #F2B705; border-radius: 4px; padding: 0 22px 14px; box-shadow: 0 18px 50px rgba(0,0,0,.4); }
-.mr-box.lost { border-top-color: #6FB7FF; }
-.mr-head { display: flex; align-items: center; gap: 18px; padding: 14px 0 12px; border-bottom: 1px solid rgba(255,255,255,.16); }
-.mr-grade { flex: none; width: 84px; height: 74px; display: grid; place-items: center; color: #0E1626; font-family: Anton, sans-serif; font-size: 56px; line-height: 1; text-shadow: none; clip-path: polygon(16% 0, 100% 0, 84% 100%, 0 100%); }
-.mr-ttl { min-width: 0; } .mr-ttl h3 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 30px; font-weight: 900; letter-spacing: .08em; line-height: 1.1; }
-.mr-ttl p { margin: 6px 0 0; color: #C8D0DC; font-size: 13px; } .mr-ttl p b { margin: 0 6px; font-family: Anton, sans-serif; font-weight: 400; font-size: 22px; color: #fff; letter-spacing: .04em; vertical-align: -2px; }
-.mr-mvp, .mr-tag { display: inline-block; padding: 3px 12px 2px; background: #F2B705; color: #0E1626; font-family: Anton, sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .1em; line-height: 1.2; text-shadow: none; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); }
-.mr-best-loser { display: inline-block; margin-left: 6px; padding: 2px 9px; background: #6FB7FF; color: #0E1626; font-size: 12px; font-weight: 900; line-height: 1.35; text-shadow: none; letter-spacing: 0; clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); }
-.mr-spk { margin-left: auto; text-align: right; line-height: 1.2; } .mr-spk b { font-family: Anton, sans-serif; font-weight: 400; font-size: 36px; color: #FFB81C; } .mr-spk span { font-size: 13px; color: #FFF4DF; } .mr-spk small { display: block; color: #B8C2D0; font-size: 12px; }
-.mr-score { margin-left: auto; padding-left: 18px; border-left: 1px solid rgba(255,255,255,.2); text-align: center; } .mr-spk + .mr-score { margin-left: 0; }
-.mr-score b { display: block; font-family: Anton, sans-serif; font-weight: 400; font-size: 58px; line-height: .95; } .mr-score small { color: #B8C2D0; font-size: 12px; letter-spacing: .3em; }
-.mr-cols { display: grid; grid-template-columns: 240px minmax(0, 1fr) 250px; gap: 22px; margin-top: 14px; align-items: start; }
-.mr-cols h4, .mr-rank h5 { margin: 0 0 8px; font-size: 12px; font-weight: 900; color: #F2B705; letter-spacing: .2em; }
+/* 12-29 介面質感大升級第一塊（交接/質感大升級/介面樣式.md）：跟大廳同一套透明深色。
+   顏色只留給評分那條和等級；一次只有一顆黃的主要按鈕；手機字最小 11。位置和按鍵功能跟以前一樣
+   12-18 使用者：背景不壓暗、面板半透明（再說「不夠透明」→ .52）、「看球場」收起來只留一顆叫回來 */
+#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: transparent; padding: 16px; font-family: inherit; color: var(--u-cream); --cell: rgba(8,14,30,.42); --bx: rgba(255,244,223,.14); }
+#mr-panel[hidden], #mr-panel [hidden] { display: none !important; }
+.mr-box { width: min(1100px, 100%); max-height: 100%; overflow: auto; background: rgba(12,20,42,.52); padding: 0 var(--u-s4) var(--u-s3); box-shadow: var(--u-sh-panel); text-shadow: 0 1px 2px rgba(0,0,0,.6); --bd: var(--u-sun); --bt: var(--u-ink); animation: mrIn var(--u-open) var(--u-ease); scrollbar-width: thin; scrollbar-color: rgba(255,244,223,.35) transparent; }
+.mr-box.lost { --bd: var(--po-blue); --bt: var(--u-cream); }
+@keyframes mrIn { from { opacity: 0; transform: translateY(10px); } }
+.mr-box button { min-height: 0; margin: 0; border: 0; border-radius: 0; font: inherit; font-weight: 900; color: var(--u-cream); background: var(--bx); text-shadow: none; cursor: pointer; white-space: nowrap; transition: transform var(--u-press), filter var(--u-press); }
+.mr-box button:hover { filter: brightness(1.12); } .mr-box button:active { transform: scale(.94); filter: brightness(1.3); } .mr-box button:disabled { cursor: default; opacity: .6; transform: none; }
+.mr-box button:focus-visible, .mr-rank .row:focus-visible { outline: 2px solid var(--u-cream); outline-offset: 1px; }
+/* 標題帶：贏＝球黃，輸＝藍 */
+.mr-head { display: flex; align-items: center; gap: var(--u-s4); margin: 0 calc(var(--u-s4) * -1); padding: var(--u-s2) var(--u-s4); background: var(--bd); color: var(--bt); text-shadow: none; }
+.mr-grade { flex: none; width: 76px; height: 66px; display: grid; place-items: center; background: var(--u-ink); color: var(--gc); font: 400 50px/1 Anton, sans-serif; clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); }
+.mr-ttl { min-width: 0; } .mr-ttl h3 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--u-s2); font-size: var(--u-f6); font-weight: 900; letter-spacing: .04em; line-height: 1.15; }
+.mr-ttl p { margin: 2px 0 0; font-size: var(--u-f2); font-weight: 700; } .mr-ttl p b { margin: 0 6px; font: 400 24px/1.2 Anton, sans-serif; letter-spacing: .04em; vertical-align: -3px; }
+.mr-mvp, .mr-tag, .mr-best-loser { display: inline-block; padding: 1px 10px; background: var(--u-ink); color: var(--u-sun); font-size: var(--u-f2); font-weight: 900; line-height: 1.6; letter-spacing: .04em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .mr-best-loser { color: #A9C2FF; }
+.mr-spk { margin-left: auto; text-align: right; line-height: 1.25; font-size: var(--u-f2); font-weight: 700; } .mr-spk b { font: 400 34px/1 Anton, sans-serif; } .mr-spk small { display: block; font-size: var(--u-f2); }
+.mr-score { margin-left: auto; padding-left: 18px; border-left: 1px solid currentColor; text-align: center; } .mr-spk + .mr-score { margin-left: 0; }
+.mr-score b { display: block; font: 400 56px/.95 Anton, sans-serif; } .mr-score small { font-size: var(--u-f2); font-weight: 700; }
+.mr-head button { flex: none; padding: 7px 14px; font-size: var(--u-f2); background: var(--u-ink); color: var(--u-cream); clip-path: var(--po-cut); } .mr-head .mr-peek { align-self: flex-start; }
+/* 三欄：戰力｜評分＋數據｜名單 */
+.mr-cols { display: grid; grid-template-columns: 240px minmax(0, 1fr) 262px; gap: var(--u-s4); margin-top: var(--u-s3); align-items: start; }
+.mr-cols h4, .mr-rank h5 { margin: 0 0 var(--u-s2); font-size: var(--u-f3); font-weight: 900; line-height: 1.3; }
 .mr-hex svg { width: 100%; height: auto; display: block; }
-.mr-mixbar { display: flex; height: 18px; background: rgba(255,255,255,.1); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
-.mr-mixbar span { height: 100%; border-right: 2px solid rgba(14,22,38,.9); transition: width .7s; } .mr-mixbar span:last-child { border-right: 0; }
-.mr-mixleg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.mr-mixleg div { min-width: 0; } .mr-mixleg span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: var(--c); vertical-align: 0; } .mr-mixleg span { display: block; font-size: 12.5px; color: #DDE3EC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-mixleg b { font-family: Anton, sans-serif; font-weight: 400; font-size: 24px; line-height: 1.15; } .mr-mixleg small { color: #9AA6B8; font-size: 12px; margin-left: 2px; }
-.mr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 14px 0 0; }
-.mr-stats div { min-width: 0; padding: 6px 9px 5px; background: rgba(255,255,255,.07); border-left: 3px solid var(--c, #8C97A8); } .mr-stats .wide { grid-column: span 2; }
-.mr-stats b { display: block; font-family: Anton, sans-serif; font-weight: 400; font-size: 26px; line-height: 1.1; } .mr-stats small { display: block; color: #C8D0DC; font-size: 12px; }
-.mr-stats em { margin-left: 5px; font-family: inherit; font-style: normal; font-size: 12.5px; font-weight: 800; vertical-align: 5px; } .mr-stats .up, .mr-say .up { color: #7CE0A3; } .mr-stats .dn, .mr-say .dn { color: #FF8A80; }
-.mr-say { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: #E6EBF2; } .mr-say p { margin: 0; } .mr-say p + p { margin-top: 2px; }
-.mr-say b.up, .mr-say b.dn { display: inline-block; margin-right: 8px; padding: 0 7px; font-size: 12px; line-height: 1.5; color: #0E1626; text-shadow: none; } .mr-say b.up { background: #7CE0A3; } .mr-say b.dn { background: #FF8A80; }
-.mr-reward { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; } .mr-reward b { white-space: nowrap; }
-.mr-reward .lv { flex: 1; } .mr-reward .lv i { display: block; height: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 4px; } .mr-reward .lv i span { display: block; height: 100%; background: #6FB7FF; transition: width .8s; }
-.mr-reward small { color: #B8C2D0; }
-.mr-reward .mr-login { min-height: 0; padding: 7px 18px; border: 1px solid rgba(94,224,200,.55); border-radius: 15px; background: rgba(94,224,200,.1); color: #5EE0C8; font: inherit; font-weight: 800; cursor: pointer; }
-.mr-rank { display: flex; flex-direction: column; gap: 14px; } .mr-rank h5 { color: #B8C2D0; letter-spacing: .12em; } .mr-rank h5.mr-mine { color: #F2B705; }
-.mr-rank div.row { display: flex; align-items: center; gap: 8px; margin-top: 3px; padding: 5px 8px; background: rgba(255,255,255,.05); font-size: 13.5px; cursor: pointer; }
-.mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank div.row:hover { background: rgba(255,255,255,.1); } .mr-rank div.row.me:hover { background: rgba(242,183,5,.26); }
-.mr-rank .g { flex: none; width: 24px; height: 22px; display: grid; place-items: center; background: var(--gc, #fff); color: #0E1626; font-family: Anton, sans-serif; font-size: 15px; text-shadow: none; clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
-.mr-rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .n .mr-tag { margin-left: 6px; padding: 1px 7px 0; font-size: 12px; vertical-align: 1px; }
-.mr-rank .s { font-family: Anton, sans-serif; font-size: 18px; font-variant-numeric: tabular-nums; } .mr-rank div.row::after { content: '›'; color: #8C97A8; font-weight: 800; }
-.mr-rank .mr-like { flex: none; min-width: 32px; height: 26px; padding: 0 7px; display: inline-grid; place-items: center; border: 1px solid rgba(255,216,79,.55); border-radius: 13px; background: rgba(255,216,79,.1); color: #FFD84F; cursor: pointer; } .mr-rank .mr-like:hover { background: rgba(255,216,79,.25); } .mr-rank .mr-like.on { border-color: transparent; background: #FFD84F; color: #1B2638; cursor: default; }   /* 12-16 點讚 */
-.mr-rank .mr-friend { flex: none; height: 26px; margin-left: 4px; padding: 0 8px; border: 1px solid rgba(94,224,200,.55); border-radius: 13px; background: rgba(94,224,200,.1); color: #5EE0C8; font-family: inherit; font-weight: 800; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap; } .mr-rank .mr-friend:hover { background: rgba(94,224,200,.25); } .mr-rank .mr-friend:disabled { opacity: .7; cursor: default; } .mr-rank .mr-friend[hidden] { display: none; } .mr-rank .mr-aff { flex: none; margin-left: 4px; padding: 0 8px; height: 22px; line-height: 22px; border-radius: 11px; background: rgba(255,184,28,.14); color: #FFB81C; font-weight: 800; font-size: 12px; white-space: nowrap; }   /* 12-16 加好友 */
-.mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px; background: #FFD84F; color: #1B2638; font-weight: 900; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; text-shadow: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
-.mr-rank div.row.on { box-shadow: inset 0 0 0 1.5px #FFD84F; } .mr-rank div.row:focus-visible { outline: 2px solid #FFD84F; outline-offset: 1px; }
-@media (pointer: coarse) { .mr-rank div.row { padding: 8px 8px; } }
-.mr-ttl h3 button { min-height: 0; padding: 3px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #DDE3EC; font: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: 0; cursor: pointer; }
-.mr-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
-.mr-ranked { flex: 1; min-width: 0; padding: 7px 12px; background: rgba(11,54,43,.85); border-left: 3px solid #7be495; color: #f1ead9; font-size: 15px; } .mr-ranked .up { color: #7be495; font-weight: 800; } .mr-ranked .down { color: #ff8a80; font-weight: 800; } .mr-ranked strong { color: #E5B869; } .mr-ranked .mr-why { display: block; margin-top: 2px; font-size: .78em; color: #C9D3C8; } .mr-ranked .mr-shield { display: inline; margin-left: 10px; color: #FFD84F; }
-.mr-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; } .mr-btns button { min-height: 0; padding: 9px 24px; background: #F2B705; color: #0E1626; border: 0; font: inherit; font-weight: 900; letter-spacing: .06em; cursor: pointer; text-shadow: none; clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); }
-.mr-btns button.mr-share { background: #1E9489; color: #FFF4DF; } .mr-btns button.mr-leave { background: rgba(255,255,255,.14); color: #DDE3EC; } .mr-btns button:disabled { opacity: .6; cursor: default; }
-.mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
-/* 12-18 使用者（傳別的遊戲結算畫面，選「結算時看得到球場」）：背景不壓暗、面板半透明（再說「不夠透明」→ .8 改 .5，字加陰影）；「看球場」整個收起來，只留上方一顆「看結算」叫回來 */
-.mr-head .mr-peek { flex: none; align-self: flex-start; min-height: 0; padding: 4px 12px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; background: rgba(255,255,255,.08); color: #FFF4DF; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-.mr-head .mr-peek:hover { background: rgba(255,255,255,.18); }
+.mr-mixbar { display: flex; gap: 2px; height: 16px; background: var(--cell); }
+.mr-mixbar span { height: 100%; transition: width .7s; }
+.mr-mixleg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--u-s2); margin-top: var(--u-s2); }
+.mr-mixleg div { min-width: 0; } .mr-mixleg span { display: block; font-size: var(--u-f2); color: var(--u-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mr-mixleg span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: var(--c); }
+.mr-mixleg b { font: 400 24px/1.15 Anton, sans-serif; } .mr-mixleg small { color: var(--u-sub); font-size: var(--u-f2); margin-left: 2px; }
+.mr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--u-s1); margin: var(--u-s3) 0 0; }
+.mr-stats div { min-width: 0; padding: 7px 11px 6px; background: var(--cell); } .mr-stats .wide { grid-column: span 2; }
+.mr-stats b { display: block; font: 400 24px/1.15 Anton, sans-serif; } .mr-stats small { display: block; color: var(--u-sub); font-size: var(--u-f2); line-height: 1.4; }
+.mr-stats em { margin-left: 4px; font: 900 var(--u-f1)/1 'Noto Sans TC', sans-serif; vertical-align: 4px; } .mr-box .up { color: var(--u-plus); } .mr-box .dn, .mr-box .down { color: var(--u-minus); }
+.mr-say { margin: var(--u-s3) 0 0; font-size: var(--u-f2); line-height: 1.6; } .mr-say p { margin: 0; } .mr-say p + p { margin-top: 2px; } .mr-say b { margin-right: 10px; }
+.mr-reward { display: flex; align-items: center; gap: var(--u-s3); margin-top: var(--u-s3); font-size: var(--u-f2); } .mr-reward b { white-space: nowrap; } .mr-reward small { color: var(--u-sub); font-size: var(--u-f2); }
+.mr-reward .lv { flex: 1; } .mr-reward .lv i { display: block; height: 6px; background: var(--cell); overflow: hidden; margin-top: 4px; } .mr-reward .lv i span { display: block; height: 100%; background: var(--u-sun); transition: width .8s; }
+.mr-reward .mr-login { padding: 8px 18px; clip-path: var(--po-cut); }
+/* 名單：名字優先，讚和加好友只放圖 */
+.mr-rank { display: flex; flex-direction: column; gap: var(--u-s3); }
+.mr-rank .row { display: flex; align-items: center; gap: var(--u-s2); height: 32px; padding: 0 9px 0 6px; background: var(--cell); border-bottom: var(--u-line); font-size: var(--u-f2); cursor: pointer; transition: background var(--u-press); }
+.mr-rank .row:hover { background: rgba(255,244,223,.14); } .mr-rank .row.me { font-weight: 900; } .mr-rank .row.on { background: rgba(255,184,28,.24); box-shadow: inset 3px 0 0 var(--u-sun); }
+.mr-rank .g { flex: none; width: 20px; text-align: center; color: var(--gc, #fff); font: 400 18px/1 Anton, sans-serif; }
+.mr-rank .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .mr-tag, .mr-rank .mr-best-loser { flex: none; padding: 0 8px; font-size: var(--u-f1); line-height: 1.5; }
+.mr-rank .s { flex: none; min-width: 24px; text-align: right; font: 400 18px/1 Anton, sans-serif; font-variant-numeric: tabular-nums; }
+.mr-rank .mr-ai { flex: none; color: var(--u-sub); font-size: var(--u-f1); font-weight: 900; }
+.mr-rank button { position: relative; flex: none; width: 30px; height: 24px; padding: 0; display: grid; place-items: center; } .mr-rank button::after { content: ''; position: absolute; inset: -4px -3px; }   /* 好按：按得到的範圍比圖大 */
+.mr-rank button svg, .mr-ok { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mr-rank button + button { margin-left: -2px; } .mr-rank .mr-like.on, .mr-rank .mr-friend.ok { background: var(--u-sun); color: var(--u-ink); opacity: 1; }
+.mr-rank .mr-aff { flex: none; color: var(--u-sun); font-size: var(--u-f1); font-weight: 900; white-space: nowrap; }   /* 12-16 好友默契 */
+.mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 20px; background: var(--u-sun); color: var(--u-ink); font-weight: 900; font-size: var(--u-f2); clip-path: var(--po-cut); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; text-shadow: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+/* 最下面：積分、按鈕（黃的只有一顆：繼續打，沒有就是確定） */
+.mr-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--u-s2) var(--u-s3); margin-top: var(--u-s3); }
+.mr-ranked { flex: 1 1 300px; min-width: 0; padding: 8px 14px; background: var(--cell); font-size: var(--u-f3); font-weight: 700; } .mr-ranked .up, .mr-ranked .down { font-weight: 900; } .mr-ranked strong { color: var(--u-sun); } .mr-ranked .mr-why { display: block; margin-top: 1px; font-size: var(--u-f2); font-weight: 400; color: var(--u-sub); } .mr-ranked .mr-shield { color: var(--u-sun); font-size: var(--u-f2); }
+.mr-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--u-s2); margin-left: auto; }
+.mr-btns button { height: 44px; padding: 0 var(--u-s4); font-size: var(--u-f4); clip-path: var(--po-cut); } .mr-btns [data-hldl] { background: var(--bx) !important; color: var(--u-cream) !important; border: 0 !important; margin: 0 !important; }
+.mr-btns .mr-go, .mr-btns [data-close]:not(.mr-leave) { background: var(--u-sun); color: var(--u-ink); }
+.mr-again-note { color: var(--u-sub); font-size: var(--u-f2); } .mr-again-note:empty { display: none; }
 .mr-unpeek { display: none; }
-#mr-panel.peek { background: transparent; pointer-events: none; } #mr-panel.peek .mr-box { display: none; }
-#mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 9px 24px; border: 2px solid #101723; border-radius: 999px; background: #F2B705; color: #1B2638; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 0 0 2px #FFF4DF, 0 8px 20px rgba(0,0,0,.35); }
+#mr-panel.peek { pointer-events: none; } #mr-panel.peek .mr-box { display: none; }
+#mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 10px 26px; border: 0; border-radius: 0; clip-path: var(--po-cut); background: var(--u-sun); color: var(--u-ink); font: inherit; font-size: var(--u-f3); font-weight: 900; cursor: pointer; }
 /* 12-18 使用者（手機實拍）「背景太多東西，這樣看不太懂，但我想要保留透明的部分」：結算開著時，後面的按鍵、名牌、狀態字、測試鍵先藏起來，只留球場和人 */
 body:has(#mr-panel:not([hidden])) #walk-ui, body:has(#mr-panel:not([hidden])) .label-layer, body:has(#mr-panel:not([hidden])) #po-testdock { visibility: hidden !important; }
-.mr-rank .mr-ai { flex: none; padding: 0 5px; border: 1px solid rgba(255,255,255,.3); color: #9AA6B8; font-size: 10.5px; font-weight: 800; line-height: 1.5; letter-spacing: .05em; }
 /* 窄的電腦視窗：名單放到下面 */
 @media (max-width: 999px) and (min-height: 561px) {
   .mr-cols { grid-template-columns: 220px minmax(0, 1fr); } .mr-rank { grid-column: 1 / -1; flex-direction: row; } .mr-rank > div { flex: 1; min-width: 0; }
 }
-/* 12-14 使用者：手機「評分面板太大整個炸掉，還需要捲動」→ 橫拿手機：六角圖｜評分＋數據｜名單 三欄一頁看完，文字解說不放 */
+/* 12-14 使用者：手機「評分面板太大整個炸掉，還需要捲動」→ 橫拿手機三欄一頁看完，文字解說不放 */
 @media (max-height: 560px) and (orientation: landscape) {
-  #mr-panel { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
-  .mr-box { width: 100%; height: 100%; max-height: 430px; display: flex; flex-direction: column; overflow: hidden; padding: 0 12px 8px; border-top-width: 4px; background: rgba(14,22,38,.62); }   /* 手機整片蓋滿：後面的按鍵透上來會亂，比電腦版深一點 */
-  .mr-head { gap: 12px; padding: 6px 0; } .mr-grade { width: 50px; height: 42px; font-size: 32px; } .mr-ttl h3 { font-size: 19px; gap: 8px; } .mr-ttl p { margin-top: 2px; font-size: 11px; } .mr-ttl p b { font-size: 16px; }
-  .mr-mvp { font-size: 13px; padding: 2px 9px 1px; } .mr-spk b { font-size: 22px; } .mr-spk span, .mr-spk small { font-size: 10.5px; } .mr-score { padding-left: 12px; } .mr-score b { font-size: 34px; } .mr-score small { display: none; }
-  .mr-cols { flex: 1; min-height: 0; margin-top: 6px; gap: 12px; align-items: center; grid-template-columns: minmax(110px, 22%) minmax(0, 1fr) minmax(170px, 27%); grid-template-rows: minmax(0, 1fr); }
-  .mr-rank { align-self: stretch; justify-content: center; min-height: 0; overflow-y: auto; }
-  .mr-cols h4, .mr-say { display: none; } .mr-hex svg { max-height: 46vh; }
-  .mr-mixbar { height: 11px; } .mr-mixleg { gap: 5px; margin-top: 5px; } .mr-mixleg span, .mr-mixleg small { font-size: 10px; } .mr-mixleg b { font-size: 17px; }
-  .mr-stats { gap: 4px; margin-top: 8px; } .mr-stats div { padding: 2px 5px 1px; } .mr-stats b { font-size: 17px; } .mr-stats small { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mr-stats em { font-size: 10px; vertical-align: 3px; }
-  .mr-reward { margin-top: 6px; font-size: 11.5px; gap: 8px; } .mr-reward .lv i { height: 4px; margin-top: 2px; }
-  .mr-rank { gap: 6px; align-self: center; } .mr-rank h5 { margin: 0 0 1px; font-size: 10px; } .mr-rank div.row { margin-top: 2px; padding: 3px 6px; gap: 5px; font-size: 11.5px; } .mr-rank .s { font-size: 14px; } .mr-rank .g { width: 18px; height: 17px; font-size: 12px; }
-  .mr-rank div.row:nth-last-child(n+5), .mr-rank div.row:nth-last-child(n+5) ~ div.row { padding: 1px 6px; font-size: 10.5px; }
-  .mr-foot { margin-top: 6px; gap: 8px; } .mr-ranked { padding: 3px 10px; font-size: 12px; } .mr-ranked .mr-why { display: inline; margin-left: 8px; }
-  .mr-btns { flex-wrap: nowrap; } .mr-btns button { white-space: nowrap; padding: 6px 18px; font-size: 13px; } .mr-again-note { font-size: 11px; }
-  .mr-btns [data-hldl], .mr-btns .mr-share { padding: 6px 12px; font-size: 12px; }
-  /* 積分賽有「跟隊友繼續／再一起打」時按鈕一多，積分那行被擠成一條細長的 → 積分＋隊友選擇放第一排、按鈕放第二排靠右 */
-  .mr-foot:has(.mr-go) { flex-wrap: wrap; justify-content: flex-end; row-gap: 5px; } .mr-foot:has(.mr-go) .mr-btns { display: contents; }
-  .mr-foot:has(.mr-go) .mr-ranked { order: 0; flex: 1 1 55%; } .mr-foot:has(.mr-go) .mr-again-note { order: 1; flex: 1 1 30%; margin: 0; text-align: right; } .mr-foot:has(.mr-go) .mr-btns button { order: 2; } .mr-foot:has(.mr-go) [data-hldl] { margin-right: 0 !important; }
-  .mr-box:has(.mr-rank.big) .mr-head { padding: 4px 0; } .mr-box:has(.mr-rank.big) .mr-grade { width: 44px; height: 36px; font-size: 27px; } .mr-box:has(.mr-rank.big) .mr-ttl h3 { font-size: 16px; } .mr-box:has(.mr-rank.big) .mr-score b { font-size: 30px; }
-  /* 12-18 手機 6 對 6：12 個人的名單擠在右欄，蓋到下面的按鈕 → 人多就縮成一行一行的小字（還是放不下就右欄自己捲） */
-  .mr-rank.big { gap: 3px; justify-content: flex-start; } .mr-rank.big h5 { margin: 0; font-size: 9.5px; line-height: 1.3; }
-  .mr-rank.big div.row, .mr-rank.big div.row:nth-last-child(n+5), .mr-rank.big div.row:nth-last-child(n+5) ~ div.row { margin-top: 1px; padding: 1px 6px; font-size: 10.5px; line-height: 1.3; }
-  .mr-rank.big .g { width: 15px; height: 14px; font-size: 10.5px; } .mr-rank.big .s { font-size: 12.5px; } .mr-rank.big .n .mr-tag, .mr-rank.big .mr-best-loser { font-size: 9px; padding: 0 5px; line-height: 1.4; } .mr-rank.big .mr-ai { font-size: 8.5px; padding: 0 3px; line-height: 1.3; }
-  .mr-rank.big .mr-like, .mr-rank.big .mr-friend { height: 16px; min-width: 22px; padding: 0 5px; font-size: 10px; } .mr-rank.big .mr-like svg { width: 11px; height: 11px; }
+  #mr-panel { padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .mr-box { width: 100%; height: 100%; max-height: 430px; display: flex; flex-direction: column; overflow: hidden; padding: 0 12px 8px; background: rgba(12,20,42,.62); }   /* 手機整片蓋滿：後面透上來會亂，比電腦版深一點 */
+  .mr-head { flex: none; gap: 12px; margin: 0 -12px; padding: 4px 12px; } .mr-grade { width: 46px; height: 40px; font-size: 30px; } .mr-ttl h3 { font-size: 20px; gap: 8px; } .mr-ttl p { margin: 0; font-size: 11px; white-space: nowrap; } .mr-ttl p b { font-size: 17px; vertical-align: -2px; }
+  .mr-mvp, .mr-best-loser { font-size: 12px; padding: 0 9px; } .mr-spk, .mr-spk small { font-size: 11px; white-space: nowrap; } .mr-spk b { font-size: 22px; } .mr-score { padding-left: 12px; } .mr-score b { font-size: 34px; line-height: 1.1; } .mr-score small { display: none; }
+  .mr-head button { padding: 7px 12px; font-size: 12px; }
+  .mr-cols { flex: 1; min-height: 0; margin-top: 8px; gap: 12px; align-items: center; grid-template-columns: minmax(110px, 21%) minmax(0, 1fr) minmax(200px, 31%); grid-template-rows: minmax(0, 1fr); }
+  .mr-cols h4, .mr-say { display: none; } .mr-hex svg { max-height: 52vh; } .mr-hex text { font-size: 19px; } .mr-hex text:nth-of-type(odd) { transform: translateY(-3px); } .mr-hex text:nth-of-type(even) { transform: translateY(2px); }
+  .mr-cols > section { max-height: 100%; overflow: hidden auto; scrollbar-width: none; }
+  .mr-mixbar { height: 10px; } .mr-mixleg { gap: 5px; margin-top: 4px; } .mr-mixleg span, .mr-mixleg small { font-size: 11px; } .mr-mixleg span::before { width: 7px; height: 7px; margin-right: 3px; } .mr-mixleg b { font-size: 17px; }
+  .mr-stats { gap: 4px; margin-top: 7px; } .mr-stats div { padding: 3px 7px 2px; } .mr-stats b { font-size: 17px; } .mr-stats small { font-size: 11px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .mr-stats em { font-size: 11px; vertical-align: 2px; }
+  .mr-reward { margin-top: 7px; font-size: 12px; gap: 10px; } .mr-reward small { font-size: 11px; } .mr-reward .lv i { height: 4px; margin-top: 2px; } .mr-reward .mr-login { font-size: 12px; }
+  .mr-rank { align-self: stretch; justify-content: center; min-height: 0; overflow-y: auto; gap: 8px; } .mr-rank h5 { margin: 0 0 3px; font-size: 12px; }
+  .mr-rank .row { height: 30px; font-size: 12px; gap: 5px; border-bottom-width: 1px; } .mr-rank .g, .mr-rank .s { font-size: 14px; } .mr-rank .mr-tag, .mr-rank .mr-best-loser, .mr-rank .mr-ai, .mr-rank .mr-aff { font-size: 11px; padding: 0 5px; }
+  .mr-foot { flex: none; margin-top: 8px; gap: 6px 10px; } .mr-ranked { flex-basis: 250px; padding: 3px 10px; font-size: 14px; } .mr-ranked .mr-why, .mr-ranked .mr-shield { font-size: 11px; margin: 0; }
+  .mr-btns { flex-wrap: nowrap; gap: 6px; } .mr-btns button { height: 36px; padding: 0 14px; font-size: 14px; } .mr-again-note { font-size: 11px; }
+  /* 6 對 6：12 個人一頁看完；放不下的手機右欄自己捲 */
+  .mr-rank.big { gap: 3px; justify-content: flex-start; } .mr-rank.big h5 { margin: 0; font-size: 11px; line-height: 14px; } .mr-rank.big .row { height: 18px; } .mr-rank.big button { height: 17px; width: 28px; } .mr-rank.big button::after { inset: -1px -3px; } .mr-rank.big svg { width: 13px; height: 13px; }
+}
+@media (max-height: 560px) and (max-width: 780px) and (orientation: landscape) { .mr-btns button { padding: 0 10px; font-size: 12px; } .mr-rank button { width: 26px; } .mr-ranked { flex-basis: 200px; } }
+@media (max-height: 560px) and (max-width: 700px) and (orientation: landscape) {   /* 最小的手機：六角圖小到看不清楚，讓給數據和名單 */
+  .mr-hex { display: none; } .mr-cols { grid-template-columns: minmax(0, 1fr) 226px; } .mr-ranked { flex-basis: 180px; } .mr-btns button { font-size: 12px; padding: 0 9px; }
 }
 @media (max-height: 365px) and (orientation: landscape) {
-  .mr-head { padding: 4px 0; } .mr-grade { width: 40px; height: 34px; font-size: 26px; } .mr-ttl h3 { font-size: 16px; } .mr-ttl p { font-size: 10px; } .mr-score b { font-size: 28px; }
-  .mr-stats b { font-size: 14px; } .mr-stats small { font-size: 9px; } .mr-mixleg b { font-size: 14px; }
-  .mr-rank { gap: 3px; } .mr-rank h5 { font-size: 9.5px; } .mr-rank div.row, .mr-rank div.row:nth-last-child(n+5), .mr-rank div.row:nth-last-child(n+5) ~ div.row { padding: 1px 5px; font-size: 10px; }
-  .mr-btns button { padding: 4px 14px; font-size: 12px; } .mr-ranked { padding: 3px 8px; font-size: 11px; }
+  .mr-head { padding: 2px 12px; } .mr-grade { width: 38px; height: 34px; font-size: 25px; } .mr-ttl h3 { font-size: 17px; }
+  .mr-stats div { padding: 1px 6px; } .mr-stats b, .mr-mixleg b { font-size: 14px; } .mr-stats, .mr-reward { margin-top: 5px; } .mr-stats small { -webkit-line-clamp: 1; }
+  .mr-rank .row { height: 26px; }  .mr-btns button { height: 32px; padding: 0 12px; }
 }
 `;
   document.head.append(s);
@@ -117,9 +119,9 @@ function hexSvg(v) {
   const grid = [0.25, 0.5, 0.75, 1].map((k) => `<polygon points="${poly(k)}" fill="${k === 1 ? 'rgba(255,255,255,.04)' : 'none'}" stroke="rgba(255,255,255,${k === 1 ? 0.3 : 0.13})"/>`).join('');
   const spokes = HEX.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.13)"/>`; }).join('');
   const val = HEX.map((_, i) => pt(i, Math.max(0.04, (v[i] | 0) / 100)).map((x) => x.toFixed(1)).join(',')).join(' ');
-  const dots = HEX.map((_, i) => { const [x, y] = pt(i, Math.max(0.04, (v[i] | 0) / 100)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="#FFD84F" stroke="#0E1626" stroke-width="1"/>`; }).join('');
-  const labels = HEX.map((n, i) => { const [x, y] = pt(i, 1.24); return `<text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#E6EBF2" font-size="13" font-weight="800">${n}</text><text x="${x.toFixed(1)}" y="${(y + 15).toFixed(1)}" text-anchor="middle" fill="#FFD84F" font-size="16" font-family="Anton, sans-serif">${v[i] | 0}</text>`; }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="戰力六角圖：${HEX.map((n, i) => `${n} ${v[i] | 0}`).join('、')}">${grid}${spokes}<polygon points="${val}" fill="rgba(60,199,180,.42)" stroke="#5EE0C8" stroke-width="2.2" stroke-linejoin="round"/>${dots}${labels}</svg>`;
+  const dots = HEX.map((_, i) => { const [x, y] = pt(i, Math.max(0.04, (v[i] | 0) / 100)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="#FFB81C" stroke="#0E1626" stroke-width="1"/>`; }).join('');
+  const labels = HEX.map((n, i) => { const [x, y] = pt(i, 1.24); return `<text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#FFF4DF" font-size="13" font-weight="800">${n}</text><text x="${x.toFixed(1)}" y="${(y + 15).toFixed(1)}" text-anchor="middle" fill="#FFB81C" font-size="16" font-family="Anton, sans-serif">${v[i] | 0}</text>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="戰力六角圖：${HEX.map((n, i) => `${n} ${v[i] | 0}`).join('、')}">${grid}${spokes}<polygon points="${val}" fill="rgba(111,224,210,.34)" stroke="#6FE0D2" stroke-width="2.2" stroke-linejoin="round"/>${dots}${labels}</svg>`;
 }
 
 // 文字解說：兩句就好（12-18 改版：少字）——最強的一項＋最該加強的一項
@@ -179,7 +181,7 @@ const cleanRate = (r) => r && typeof r === 'object' ? { ...r, gr: ['S', 'A', 'B'
 const ST = ['k', 'b', 'a', 'as', 'rc', 'fs', 't', 'e', 'sp', 'bt', 'sv', 'es', 'eb', 'st', 'sn', 'sg', 'sf', 'av', 'op', 'kb', 'bx', 'ek', 'et', 'em', 'ef'];
 const cleanSt = (p) => p && typeof p === 'object' ? Object.fromEntries(ST.map((k) => [k, Math.max(0, +p[k] || 0) | 0])) : null;
 // 12-18 評分怎麼來：每一項拿到幾分（分數 × 比重），四捨五入時補到加起來剛好等於總分（12-16 使用者在意「加總對不上」）
-const MIX_COL = { c: '#FF6B3D', f: '#FFD84F', p: '#3CC7B4', r: '#6FB7FF', w: '#F4E9D8' };
+const MIX_COL = { c: '#E8684A', f: '#FFB81C', p: '#3FB9AC', r: '#6E95F0', w: '#FFF4DF' };
 function mixPts(r) {
   const raw = BARS.map(([k, , w]) => ((r[k] | 0) * w) / 100), pts = raw.map(Math.floor);
   let left = (r.rt | 0) - pts.reduce((a, b) => a + b, 0);
@@ -193,9 +195,9 @@ const pm = (v) => { v = Math.round((+v || 0) * 10) / 10; return v ? ` <em class=
 const ERR = [['ek', '攻擊'], ['es', '發球'], ['eb', '接球'], ['et', '舉球'], ['em', '漏接'], ['ef', '犯規']];
 const errText = (st) => ERR.filter(([k]) => st[k]).map(([k, n]) => `${n}\u00a0${st[k] | 0}`).join('・');
 const statsHtml = (st, g = {}) => `<div class="mr-stats">
-          <div style="--c:#FF6B3D"><b>${st.k + (st.op | 0)}${pm(g.k)}</b><small>攻擊得分${st.kb ? `・被攔\u00a0${st.kb | 0}` : ''}</small></div><div style="--c:#FF6B3D"><b>${st.b}${pm(g.b)}</b><small>攔網得分${st.bx ? `・被打手\u00a0${st.bx | 0}` : ''}</small></div><div style="--c:#FF6B3D"><b>${st.a + (st.av | 0)}${pm(g.a)}</b><small>發球得分</small></div><div style="--c:#FFD84F"><b>${st.as}${pm(g.as)}</b><small>助攻</small></div>
-          <div style="--c:#3CC7B4"><b>${st.rc}${pm(g.rc)}</b><small>接球</small></div><div style="--c:#3CC7B4"><b>${st.fs}${pm(g.fs)}</b><small>救球</small></div><div style="--c:#8C97A8"><b>${st.t}</b><small>碰球</small></div><div style="--c:#FF8A80" title="${errText(st)}"><b>${st.e}${pm(g.e)}</b><small>失誤${errText(st) ? `：${errText(st)}` : ''}</small></div>
-          ${st.sn ? `<div class="wide" style="--c:#6FB7FF"><b>${st.sg}／${st.sn}${pm(g.sg)}</b><small>好舉球</small></div><div class="wide" style="--c:#6FB7FF"><b>${st.sf}${pm(g.sf)}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
+          <div><b>${st.k + (st.op | 0)}${pm(g.k)}</b><small>攻擊得分${st.kb ? `・被攔\u00a0${st.kb | 0}` : ''}</small></div><div><b>${st.b}${pm(g.b)}</b><small>攔網得分${st.bx ? `・被打手\u00a0${st.bx | 0}` : ''}</small></div><div><b>${st.a + (st.av | 0)}${pm(g.a)}</b><small>發球得分</small></div><div><b>${st.as}${pm(g.as)}</b><small>助攻</small></div>
+          <div><b>${st.rc}${pm(g.rc)}</b><small>接球</small></div><div><b>${st.fs}${pm(g.fs)}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div title="${errText(st)}"><b>${st.e}${pm(g.e)}</b><small>失誤${errText(st) ? `：${errText(st)}` : ''}</small></div>
+          ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}${pm(g.sg)}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}${pm(g.sf)}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
         </div>`;
 // 12-16 使用者：結算放這場最快的扣球、最高打點，下面一句等級對照（只寫等級，不寫真實球員名字；「105以上寫大專公開組等級」）
 const SPK_TIER = [[135, '跟世界紀錄等級的重扣一樣快！'], [128, '國際賽頂尖主攻等級'], [118, '職業聯賽主攻等級'], [105, '大專公開組等級'], [90, '高中校隊等級'], [0, '練下去就會變快！']];
@@ -212,7 +214,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   // 2026-12-14 使用者「為什麼我的隊友只有 67 分」→ 點名字看那個人的五項分數、六角圖、這場數據；點自己的名字或「看我的」回來
   const who = [];
   const one = (id) => { const self = id === me, t = (teams[myTeam] || []).includes(id) ? myTeam : 1 - myTeam; return { self, r: self ? my : rate[id], s: self ? st : cleanSt(perf?.[id]), win: t === myTeam ? won : !won, top: self ? isMvp : id === mvp }; };
-  const headHtml = (id) => { const { self, r, top } = one(id); return `<div class="mr-grade" style="background:${GRADE_COL[r.gr] || '#fff'}">${r.gr}</div>
+  const headHtml = (id) => { const { self, r, top } = one(id); return `<div class="mr-grade" style="--gc:${GRADE_COL[r.gr] || '#fff'}">${r.gr}</div>
       <div class="mr-ttl"><h3 id="mr-t">${self ? (won ? '贏了' : '比賽結束') : esc(nameOf(id))}${top ? '<span class="mr-mvp">MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}${self ? '' : '<button type="button" data-mine>看我的</button>'}</h3><p>${esc(scoreLabel)} <b>${esc(final)}</b>・這場主要負責：${ROLE[r.m] || '—'}</p></div>
       ${self ? spkHtml(spk) : ''}<div class="mr-score"><b>${r.rt}</b><small>評分</small></div><button type="button" class="mr-peek" data-peek>看球場</button>`; };
   const hexHtml = (id) => `<h4>戰力</h4>${hexSvg(one(id).r.hx || [])}`;
@@ -222,10 +224,10 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
         <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };
   const canLike = !guest() && (LIKE_ALL || (typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || ''))) && typeof window.VBLike === 'function';   // 對電腦沒有按鈕
   likes = canLike ? { me, nameOf, sent: new Set(), wait: new Map(), d } : null;
-  const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10zm0 0 4-8a2.4 2.4 0 0 1 3 2.9L13 10h6.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.8 21H7"/></svg></button>` : '');
+  const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H3V10zm0 0 4-8a2.4 2.4 0 0 1 3 2.9L13 10h6.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.8 21H7"/></svg></button>` : '');
   // 12-16 使用者「打完跟真人的比賽，加『再一起打一場』『加好友』」：每個真人旁邊一顆「＋好友」（積分賽、自訂房都有；按了才讀好友資料，不多花流量）
-  const friendBtn = (id, k) => (!guest() && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
-  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="--gc:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? '<span class="mr-tag">MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${/^ai/.test(id) ? '<span class="mr-ai" title="電腦球員（不能點讚、加好友）">AI</span>' : ''}${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
+  const friendBtn = (id, k) => (!guest() && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">${IC_ADD}</button>` : '');
+  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="--gc:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}</span>${id === mvp ? '<span class="mr-tag">MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}${/^ai/.test(id) ? '<span class="mr-ai" title="電腦球員（不能點讚、加好友）">AI</span>' : ''}${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
   d.innerHTML = `<div class="mr-box${won ? '' : ' lost'}" role="dialog" aria-modal="true" aria-labelledby="mr-t">
     <div class="mr-head">${headHtml(me)}</div>
     <div class="mr-cols">
@@ -257,8 +259,8 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     if (e.target.closest('[data-unpeek]')) { d.classList.remove('peek'); return; }
     const lb = e.target.closest('[data-like]');
     const fb = e.target.closest('[data-friend]');
-    if (fb) { const id = who[+fb.dataset.friend], nm = id && nameOf(id); if (!nm || fb.disabled) return; fb.disabled = true; fb.textContent = '送出中…';
-      import('./friends.js').then((m) => m.addFriend(nm)).then((msg) => { fb.textContent = '✓'; toast(msg); }).catch((err) => { fb.disabled = false; fb.textContent = '＋好友'; toast(err?.message || '加好友失敗，請稍後再試'); }); return; }
+    if (fb) { const id = who[+fb.dataset.friend], nm = id && nameOf(id); if (!nm || fb.disabled) return; fb.disabled = true;
+      import('./friends.js').then((m) => m.addFriend(nm)).then((msg) => { fb.classList.add('ok'); fb.innerHTML = IC_OK; toast(msg); }).catch((err) => { fb.disabled = false; toast(err?.message || '加好友失敗，請稍後再試'); }); return; }
     if (lb && lb.dataset?.like != null) { const id = who[+lb.dataset.like]; if (likes && id && !likes.sent.has(id)) likeSend(id); return; }   // 12-16 點讚：不切換看那個人
     const x = e.target.closest('[data-who], [data-mine]'); if (x) view(x.dataset.who == null ? me : who[+x.dataset.who]); };
   d.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-who]')) { e.preventDefault(); view(who[+e.target.dataset.who]); } };
