@@ -1,10 +1,11 @@
 'use strict';
 // 12-28 使用者「還是只做4VS4的一般模式」「就是不是積分但也是用匹配的方式」「沒人就補電腦」：大廳的「4 對 4」
-//   1. 台北支援（state 的 c4）才出現；訪客沒有；台北換回舊的就收起來
+//   1. 一進大廳就有，不等台北連上（12-29）；台北說關掉（state 的 c4）才收起來；訪客沒有
+//      還沒連上就按開始配對：寫「連線中」、可以取消，連上自動繼續（PART=net：第一次來、公告開著、重新整理、網路慢 5 秒）
 //   2. 左邊五條放得下，字不出框、不擋到聊天；點積分賽、練習滑出來的那層也還在畫面裡
 //   3. 按了直接到隊伍畫面：四格、寫「一般模式」、看不到分數段位護盾；開始配對送 4v4；隊長可以在 2 對 2／4 對 4／6 對 6 之間換
 //   4. 不記住 4 對 4：下次進來還是 2 對 2；揪團卡、邀請寫對
-//   用法：node tests/verify-lobby-4v4.cjs   （SHOT=資料夾 順便拍照；PART=pc／phone 只跑一半）
+//   用法：node tests/verify-lobby-4v4.cjs   （SHOT=資料夾 順便拍照；PART=pc／phone／net 只跑一段）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
@@ -22,6 +23,7 @@ const swap = (d, a, b) => { const t = d.toString('utf8'); assert.equal(t.split(a
 const server = http.createServer(async (q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
+  if (u === '/api/rt-config') { r.writeHead(200, { 'content-type': 'application/json' }); r.end('{"cf":"ws://127.0.0.1:9/lobby"}'); return; }
   let d; try { if (!f.startsWith(root)) throw 0; d = fs.readFileSync(f); } catch (_) { r.writeHead(404); r.end(); return; }
   const h = { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
   if (path.extname(f) === '.mp3') h['content-type'] = 'audio/mpeg';
@@ -70,6 +72,7 @@ const session = (id) => JSON.stringify({ access_token: jwt(id), token_type: 'bea
 
 const log = (m) => console.log('  過 ' + m), PART = process.env.PART || '';
 const ME = '00000000-0000-4000-8000-000000000001';
+const NET = !PART || PART === 'net';
 const SIZES = [['電腦', 1280, 720], ['矮電腦', 1366, 640], ['手機', 844, 390], ['小手機', 667, 375], ['平板', 1180, 820, true]].filter(([, w, , t]) => !PART || (PART === 'phone') === (w < 1000 || !!t));
 let base = '';
 (async () => {
@@ -89,7 +92,7 @@ let base = '';
       await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
     };
     // 台北送來的 state：旗標先記下、再畫房間列表（跟 js/lobby.js 同樣的順序）
-    const c4 = (on) => b.ev(`(() => { VBPartyBridge.c4 = ${on}; dispatchEvent(new CustomEvent('vb-rooms', { detail: { rooms: [], connected: true } })); })()`);
+    const c4 = (on) => b.ev(`(() => { Object.defineProperty(VBPartyBridge, 'ready', { configurable: true, get: () => true, set() {} }); VBPartyBridge.c4 = ${on}; dispatchEvent(new CustomEvent('vb-rooms', { detail: { rooms: [], connected: true } })); })()`);
     const cards = () => b.ev(`[...document.querySelectorAll('.l2-modes .l2-card')].map((e) => e.dataset.k)`);
     const click = (sel) => b.ev(`document.querySelector(${JSON.stringify(sel)}).click()`), text = (sel) => b.ev(`document.querySelector(${JSON.stringify(sel)}).innerText`);
     const seg = (k) => `.l2-sg button[data-m="${k}"]`, up = (sel) => b.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.checkVisibility(); })()`);
@@ -111,11 +114,33 @@ let base = '';
         for (const t of e.querySelectorAll('b, small')) { const q = t.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.bottom > r.bottom + 1 || q.top < r.top - 1)) bad.push(n + ' 字出框：' + t.textContent); } } return bad; })()`);
       room(bad, what);
     };
+    if (NET) {   // 12-29 使用者「每次開遊戲進去 4 vs4 第一次載入都不會出現…關掉公告才出現」：走真的連線程式，只有 WebSocket 是假的
+      await size(1280, 720);
+      const fake = (ms, c4v) => `(() => { const Real = window.WebSocket; window.__sent = []; window.WebSocket = class extends EventTarget { static OPEN = 1; constructor(u, p) { super(); if (!String(p).startsWith('volleycourt')) return new Real(u, p); this.readyState = 0; setTimeout(() => { this.readyState = 1; window.__open = 1; this.onopen?.(); }, ${ms}); } close() { this.readyState = 3; this.onclose?.({ code: 1000 }); } say(m) { setTimeout(() => this.onmessage?.({ data: JSON.stringify(m) }), 60); } send(t) { if (t === 'ping') return this.onmessage?.({ data: 'pong' }); const m = JSON.parse(t); __sent.push(m); if (m.k === 'hello') this.say({ k: 'state', players: [], rooms: [], chats: [], dm: 1, lfg: 1, c4: ${c4v} }); if (m.k === 'party-sync') this.say({ k: 'party', id: null, members: [] }); if (m.k === 'mm-start') this.say({ k: 'mm-status', state: 'searching', mode: m.mode, seconds: 0, aiAt: 60 }); } }; })()`;
+      let script = null; const net = async (ms, on) => { if (script) await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script }); script = on === undefined ? null : (await b.send('Page.addScriptToEvaluateOnNewDocument', { source: fake(ms, on) })).result.identifier; };
+      const start = async () => { await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(400); await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me .l2-name')`); };
+      const ALL = ['rank', 'four', 'room', 'cup', 'free'], mm = () => b.ev(`__sent.filter((m) => m.k === 'mm-start').map((m) => m.mode)`), closeAll = () => b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
+      const fresh = async () => { await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`); await b.ev(`localStorage.clear(); sessionStorage.clear(); for (const [k, v] of Object.entries({ 'vb.trial.done': '1', 'vb.guide.lobby': '1', 'vb.guide4': '1', 'vb.mp.name': '小太陽', 'po.lang': 'zh', 'test.in': '1', 'vb.account.owner': '${ME}' })) localStorage.setItem(k, v); sessionStorage.setItem('vb.pwa.skip', '1'); localStorage.setItem('sb-${REF}-auth-token', ${JSON.stringify(session(ME))})`); await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await start(); };
+      // 第一次來：公告自己打開、台北 5 秒後才連上 → 公告還開著、關掉，都已經有 4 對 4，位置不動
+      await net(5000, 1); await fresh(); await b.until('公告打開', `document.getElementById('lobby-news').open`, 8000);
+      assert.equal(await b.ev(`!!window.__open`), false, '這時還沒連上台北'); assert.deepEqual(await cards(), ALL, '公告開著、還沒連上'); await closeAll(); await sl(700); assert.deepEqual(await cards(), ALL, '關掉公告');
+      const where = () => b.ev(`JSON.stringify([...document.querySelectorAll('.l2-modes .l2-card')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.k, Math.round(r.x), Math.round(r.y)]; }))`), before = await where(); await b.shot('還沒連上_大廳');
+      assert.equal(await b.ev(`!!window.__open`), false, '還沒連上就按'); await click('[data-k=four]'); await sl(500); await click('.l2-bar .l2-btn'); await sl(200); assert.equal(await text('.l2-mm-n'), '連線中…'); assert.deepEqual(await mm(), []); assert(await up('.l2-bar .l2-btn.gy'), '等連線時可以取消'); await b.shot('還沒連上_按了配對');
+      await b.until('連上自動繼續', `__sent.some((m) => m.k === 'mm-start')`, 12000); await sl(900); assert.deepEqual(await mm(), ['4v4'], '只送一次'); assert.equal(await text('.l2-mm-n'), '4 對 4 配對中');
+      // 重新整理（公告看過了）：一樣一開始就有，連上後位置不動；等連線時按取消就不會自己排
+      await b.send('Page.reload'); await start(); await sl(700); await closeAll(); await sl(500); assert.equal(await b.ev(`!!window.__open`), false); assert.deepEqual(await cards(), ALL, '重新整理'); assert.equal(await where(), before, '位置一樣');
+      await click('[data-k=four]'); await sl(400); await click('.l2-bar .l2-btn'); await sl(100); await b.ev(`[...document.querySelectorAll('.l2-bar .l2-btn')].find((e) => e.textContent === '取消配對').click()`); await sl(100); assert.equal(await up('.l2-mm-n'), false, '取消了'); await click('.l2-bar .l2-btn.red');
+      await b.until('連上', `!!window.__open`, 12000); await sl(1200); assert.deepEqual(await mm(), [], '取消了就不會自己排'); assert.equal(await where(), before, '連上後位置不動');
+      // 台北關掉 4 對 4：連上後拿掉，等著的也不送、說一聲
+      await net(4000, 0); await fresh(); await closeAll(); await sl(300); await b.ev(`window.__t = []; { const n = VBPartyBridge.notify; VBPartyBridge.notify = (t) => { __t.push(t); return n?.(t); }; }`); await click('[data-k=four]'); await sl(300); await click('.l2-bar .l2-btn'); await b.until('連上', `!!window.__open`, 12000); await sl(1000);
+      assert.deepEqual(await cards(), ['rank', 'room', 'cup', 'free'], '台北說關掉才拿掉'); assert.deepEqual(await mm(), []); assert.deepEqual(await b.ev(`__t`), ['4 對 4 暫時沒開']); assert.equal(await b.ev(`document.getElementById('l2').classList.contains('teaming')`), false, '回到左邊');
+      await net(); log('第一次來、公告開著、重新整理、慢 5 秒、關掉'); if (PART) { assert.deepEqual(b.errs, [], '畫面有錯誤'); return; }
+    }
     for (const [name, w, h, tab] of SIZES) {
       await size(w, h, tab);
       for (const lang of name === '電腦' || name === '小手機' ? ['zh', 'en', 'ja'] : ['zh']) {
         const at = `${name}_${lang}`; await enter(lang);
-        assert.deepEqual(await cards(), ['rank', 'room', 'cup', 'free'], at + ' 台北還沒支援：照舊四條'); await b.ev(`(() => { const l = document.createElement('button'); l.id = 'lfg-post'; l.textContent = '揪團'; document.getElementById('chat').append(l); })()`); await c4(true); await sl(500);
+        assert.deepEqual(await cards(), ['rank', 'four', 'room', 'cup', 'free'], at + ' 台北還沒連上也要有'); await b.ev(`(() => { const l = document.createElement('button'); l.id = 'lfg-post'; l.textContent = '揪團'; document.getElementById('chat').append(l); })()`); await c4(true); await sl(500);
         assert.deepEqual(await cards(), ['rank', 'four', 'room', 'cup', 'free'], at); if (lang === 'zh') { assert.equal(await text('[data-k=four] small'), '一般模式'); assert.equal(await b.ev(`document.body.textContent.includes('不算積分')`), false); } await fits(at + ' 首頁', '.l2-modes .l2-card'); await b.shot(at + '_1首頁');
         if (lang === 'zh' && !process.env.BAR) {
           await click('[data-k=rank]'); await sl(600); await fits(at + ' 積分賽', '.l2-modes [data-k=rank], .l2-rank .l2-card'); await b.shot(at + '_2積分賽'); await click('.l2-rank [data-k="6v6"]'); await sl(500); await fits(at + ' 積分賽 6 對 6', '.l2-modes [data-k=rank], .l2-rank .l2-card, .l2-gob .l2-btn'); await click('[data-k=rank]'); await sl(500);

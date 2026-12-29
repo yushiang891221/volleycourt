@@ -3506,6 +3506,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "4 對 4 配對中":"Finding 4v4",
 "站位表":"Positions",
 "4 對 4 站位表":"4v4 positions",
+"4 對 4 暫時沒開":"4v4 is closed for now",
 "站哪裡":"Positions",
 "對面":"Other side",
 "我們進攻":"Attack",

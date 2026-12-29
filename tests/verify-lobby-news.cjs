@@ -117,7 +117,7 @@ let base = '';
     if (!await b.ev(`document.getElementById('lobby-news').open`)) await openNews();
     assert.deepEqual(await b.ev(`[...document.querySelectorAll('.news-row')].slice(0, 4).map((e) => e.classList.contains('unread'))`), [false, false, true, true], '紅點'); assert.deepEqual(await b.ev(`JSON.parse(localStorage.getItem('vb.news.read'))`), ['手機操作換新 12/27 更新', '4 對 4、定級賽 12/28 更新']); log('紅點');
     // 按鈕
-    assert.equal(await up('.news-page:not([hidden]) .nw-go'), false, '台北還沒支援 4 對 4：沒有按鈕'); await c4(true); await sl(200); assert(await up('.news-page:not([hidden]) .nw-go'), '支援後才有按鈕');
+    assert(await up('.news-page:not([hidden]) .nw-go'), '還沒連上台北也有按鈕'); await c4(false); await sl(200); assert.equal(await up('.news-page:not([hidden]) .nw-go'), false, '台北關掉 4 對 4：沒有按鈕'); await c4(true); await sl(200); assert(await up('.news-page:not([hidden]) .nw-go'), '開著就有按鈕');
     await click('.news-page:not([hidden]) .nw-go'); await sl(500); assert.equal(await b.ev(`document.getElementById('lobby-news').open`), false); assert.equal(await b.ev(`PlayOneLobby.getMode()`), '4v4'); assert(await b.ev(`document.documentElement.classList.contains('l2-teaming')`), '到 4 對 4 的隊伍畫面');
     await openNews(); assert.equal(await up('.news-page:not([hidden]) .nw-go'), false, '已經在隊伍畫面：不放會換模式的按鈕'); await b.ev(`document.querySelectorAll('.news-row')[1].click()`); await click('.news-page:not([hidden]) .nw-go'); await b.until('設定打開', `document.querySelector('.vb-settings')?.open && !document.getElementById('lobby-news').open`, 6000); log('按鈕去得到');
   });
