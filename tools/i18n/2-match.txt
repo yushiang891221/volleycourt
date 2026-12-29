@@ -418,7 +418,7 @@ Esc 放開滑鼠；右上角「設定」可查看與調整鍵位 | Esc frees the
 要站在兩條邊線（標誌桿）延長線之間發球 | Serve from between the sidelines | 両サイドラインの間からサーブ
 先拿一顆球才能發球 | Pick up a ball first | まずボールを持とう
 按「扣」把球打出去 | Press Spike to hit | 「スパイク」で打つ
-按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打 | Hold Spike to toss (longer is higher) · You run and jump automatically · Hold Spike in the air | 「スパイク」長押しでトス（長いほど高い）・自動で助走ジャンプ・空中で長押しして打つ
+按住扣球拋球　跳起來再按 | Hold Spike to toss, press again in the air | 長押しでトス　ジャンプしてもう一度
 按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打 | Hold left click to toss: short for a float, long for a jump serve · Run, jump, then hold left click in the air | 左クリック長押しでトス：短い＝フローター、長い＝ジャンプサーブ・助走して跳び、空中で長押し
 拋球——（飄球） | Toss (float) | トス（フローター）
 拋球—— | Toss | トス
