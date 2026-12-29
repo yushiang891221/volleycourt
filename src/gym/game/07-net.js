@@ -2565,14 +2565,16 @@ function netPeerSnapshot(p2, d, now) {
     const after = netPeerSample(buf, p2.netTime); p2.netEx = (p2.netEx || 0) + before.x - after.x; p2.netEz = (p2.netEz || 0) + before.z - after.z;
   }
   if (d.jp && d.jp.s !== p2.jpS && d.jp.y0 != null && p2.jump && p2.jump.vy != null) {   // 對方放開空白鍵提早落下：從他現在的高度接著算
-    p2.jpS = d.jp.s; const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
+    p2.jpS = d.jp.s; const L = p2.jump.sv != null ? clamp((late - p2.jump.sv) / 1000, 0, 0.35) : Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
     Object.assign(p2.jump, { g, vy: d.jp.vy - g * L, y: d.jp.y0 + d.jp.vy * L - 0.5 * g * L * L });
   }
   if (d.jp && d.jp.s !== p2.jpS) {
     const first = p2.jpS == null; p2.jpS = d.jp.s;
     if (!first || hadState || row.y > 0) {
-      const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;   /* 這筆晚到多少也要算：不然畫面上比本人晚落地 */
+      const sv = p2.tossP && !p2.tossP.end && !VM.host ? p2.tossP.lag : null;   /* 12-29 發球的跳躍：照消息到的時間跳，不往前補延遲——跟拋球、揮手、真的球同一個時間（13-match-6v6.js peerTossTime） */
+      const L = sv != null ? clamp((late - sv) / 1000, 0, 0.35) : Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;   /* 這筆晚到多少也要算：不然畫面上比本人晚落地 */
       p2.jump = d.jp.vy ? { g, vy: d.jp.vy - g * L, y: d.jp.vy * L - 0.5 * g * L * L } : { h: d.jp.h, T: d.jp.T, t: L };
+      if (sv != null) p2.jump.sv = sv;
       p2.netLanded = false; netJumpAnchor(p2, row, late, true);
     }
   } else if (p2.jump) netJumpAnchor(p2, row, late, false);
@@ -2601,7 +2603,7 @@ function netPeerSample(buf, time) {   // 某個時間點他在哪；超過最新
    現在空中照「現在時間」跟著他飛：起跳先用助跑速度的 0.35 倍估（vbJump 的空中速度），之後每收到一筆位置就照實際速度重算；
    畫面上原本的位置和新位置的差距（e）很快淡掉，不瞬移。只改收的一方，訊息不變 */
 function netJumpAnchor(p2, row, late, start) {
-  const j = p2.jump, age = Math.min(0.35, netLat(p2.id) + late / 1000);
+  const j = p2.jump, age = j.sv != null ? clamp((late - j.sv) / 1000, 0, 0.35) : Math.min(0.35, netLat(p2.id) + late / 1000);
   let vx = row.vx * 0.35, vz = row.vz * 0.35;
   if (!start) {
     const from = p2.buf.find((q) => q.t >= j.from && q.t >= row.t - 170);

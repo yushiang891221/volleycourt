@@ -6,6 +6,7 @@ import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial, BALLS, myBall } from './js/ball-look.js';
 import { setShade } from './js/look-shade.js';
+import { cheapSkin } from './js/cheap-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
 import { devIcon, devKind } from './js/device-icon.js';   // 記分板名字旁的裝置圖示（跟大廳名牌、載入畫面同一套）

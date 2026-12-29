@@ -132,6 +132,9 @@ let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖�
 const MATCH_PERF = { on: false, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false };
 /* 12-21 使用者「不影響手感的可以做」（手機不燙）：電腦量不到手機溫度，安卓（Chrome）讀得到電量 → 每場開打記一次電量、結束再記一次，
    沒在充電的場次把「這場掉幾 %、打了幾分鐘」放進比賽順暢度紀錄（info.bat），之後比較每次改動有沒有比較省電。iPhone 讀不到電量就不記。只讀、不影響遊戲 */
+// 12-29 iPhone 當掉多半是這一頁打了很久以後 → 手機自己存的「還開著」記號多四樣：gn 這一頁第幾場、gs 這場打了幾秒、gl 這一頁最多降過幾級、gm 顯示卡裡的 [幾何, 貼圖] 幾個。
+//   只有當掉後重開才跟著那一筆一起送，平常不送
+if (globalThis.errReport) globalThis.errReport.more = () => { const M = MATCH_PERF, m = renderer.info.memory; M.low = Math.max(M.low || 0, gameLite); return { gn: M.nth || undefined, gs: M.on ? Math.round(M.ms / 1000) : undefined, gl: M.low, gm: [m.geometries, m.textures] }; };
 function batStart(M) {
   M.bat0 = null; M.batO = null;
   try { navigator.getBattery?.().then((b) => { if (!M.on) return; M.batO = b; M.bat0 = { l: b.level, ch: b.charging }; }).catch(() => {}); } catch (e) { /* 讀不到就不記 */ }
@@ -141,7 +144,7 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true, nth: (M.nth || 0) + 1 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/

@@ -25,5 +25,5 @@ function mapFarRing(k, order, fade = 0) {
 // 整片天空（一顆大球，跟長圖同一個中心、一樣遠）：球只做到地平線下一點（0.56），圖也只取到那裡
 function mapFarSky(n, k) {
   const F = MAP_FAR[k], g = new THREE.SphereGeometry(F.R, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 1 - u.getX(i), 1 - (1 - u.getY(i)) * 0.56);
-  const m = new THREE.Mesh(g, mapFarMat({})); m.material.map = mapFarImg(n, m); m.position.y = F.y; m.renderOrder = -30; m.frustumCulled = false; return m;
+  const m = new THREE.Mesh(g, mapFarMat({})); m.material.map = mapFarImg(n, m); m.position.y = F.y; m.userData.last = 99; m.frustumCulled = false; return m;   /* 12-29 天空最後才畫（以前最先）：被地面、人擋住的地方就不用算，畫面一樣（排序在 02-render-setup 的 setOpaqueSort） */
 }
