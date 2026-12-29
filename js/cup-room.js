@@ -81,7 +81,7 @@ function paint() { raf ||= requestAnimationFrame(() => {
   raf = 0; const cv = ui.cv, r = cv.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * k), H = Math.round(r.height * k); if (!W || !d.open) return;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round'; g.lineWidth = Math.max(2.5 * k, W / 110);
-  const S = net()?.state.strokes || []; ui.undo.disabled = !S.some((s) => s.m === net().state.me);
+  const S = net()?.state.strokes || []; ui.undo.disabled = !S.some((s) => s.m === net().state.me); ui.undo.dataset.why = '沒有可以復原的';
   for (const s of S) { const p = s.p; if (!p?.length) continue; g.strokeStyle = g.fillStyle = INK[s.c] || INK[0]; const X = (i) => p[i] / 1000 * W, Y = (i) => p[i + 1] / 1000 * H;
     if (p.length < 4) { g.beginPath(); g.arc(X(0), Y(0), g.lineWidth * .8, 0, 7); g.fill(); continue; }
     g.beginPath(); g.moveTo(X(0), Y(0)); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 2)) / 2, (Y(i) + Y(i + 2)) / 2); g.lineTo(X(p.length - 2), Y(p.length - 2)); g.stroke(); }

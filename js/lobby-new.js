@@ -12,7 +12,7 @@ import { tierOf, TIERS, PLACEMENT_GAMES } from './ranks.js';
 import './login-week.js';
 import './lobby-news.js?v=1228';
 import { svg, jersey, STICKERS } from './lobby-art.js';
-import { shut, shutAll } from './lobby-kit.js';
+import { shut, shutAll, soon, unwait, loading, drop } from './lobby-kit.js';
 import { THREADS_URL, goFollow } from './follow-gift.js';
 import { SHOP, shopOpen } from './shop-own.js';
 import { TEST_SITE } from './ball-look.js';
@@ -43,8 +43,13 @@ who.append(me, live); root.append(who, modes, rank, prac, side, squad, bar, chat
 // 名條旁邊：幾個人在線、延遲幾毫秒（12-24 使用者「名條旁邊放幾個人幾ping」；數字是 js/servers.js 的 #lobby-net，15 秒量一次）
 { const take = () => { const n = $('lobby-net'); if (n) live.append(n); return !!n; }; if (!take()) { const o = new MutationObserver(() => { if (take()) o.disconnect(); }); o.observe(shell, { childList: true }); o.observe(document.body, { childList: true }); } }
 // 點介面按鈕：沒開就開、已經開著就關（上下兩排一直都在，同一顆再按一次＝收起來）
-const opener = []; const flip = (b, sel, go) => { opener.push([b, sel]); return () => { const d = [...document.querySelectorAll(sel)].find(x => x.open); d ? shutAll() : go(); }; };
-addEventListener('vb-kit', e => { for (const [b, sel] of opener) e.detail?.matches(sel) ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); });
+//   12-29 第一次按要下載：手指碰到就開始載（LOAD），0.06 秒還沒打開就先出外框（js/lobby-kit.js 的 soon）
+const LOAD = { '#equip-panel': () => import('./look-room.js'), '#team-hub': () => import('./team-panel.js'), '#shop-panel': () => import('./shop.js'), '#profile-panel': () => import('./public-profile.js'), '#l2-rooms': () => import('./lobby-panels.js?v=1224e'), '#rank-board': () => import('./leaderboard.js?v=1229') };
+const opener = []; const flip = (b, sels, go) => {
+  const sel = sels.split(',')[0]; opener.push([b, sels]); b.addEventListener('pointerdown', () => { if (!locked(b.dataset.g)) LOAD[sel]?.().catch(() => {}); });
+  return () => { const d = [...document.querySelectorAll(sels)].find(x => x.open); if (d) return shutAll(); if (loading(sel)) return drop(); soon(sel); LOAD[sel]?.().catch(() => unwait(sel)); go(); };
+};
+addEventListener('vb-kit', e => { for (const [b, sel] of opener) (e.detail?._for ? sel.split(',')[0] === e.detail._for : e.detail?.matches(sel)) ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); });
 shade.onclick = () => { const d = document.querySelector('dialog[data-kit][open]:not(.k-under)'); if (d && !document.querySelector('dialog:modal')) shut(d); };
 
 // ── 狀態 ───────────────────────────────────────────────
@@ -256,9 +261,9 @@ function note(t) { noteEl.textContent = t; }
 const openEquip = btn('l2-stk'), openTeam = btn('l2-stk'), openRank = btn('l2-stk');
 for (const [b, t, id, r, g] of [[openEquip, '造型', 'equip-open', -6, 'equip'], [openTeam, '球隊', 'team-open', 5, 'team'], [openRank, '排行', '', 4, 'board']]) {
   b.dataset.g = g;
-  b.style.setProperty('--r', `${r}deg`); b.append(mk('span', 'art'), mk('b', '', t)); b.onclick = flip(b, { 'equip-open': '#equip-panel', 'team-open': '#team-hub' }[id] || '#rank-board', () => $(id || 'rank-open').click()); side.append(b);
+  b.style.setProperty('--r', `${r}deg`); b.append(mk('span', 'art'), mk('b', '', t)); b.onclick = flip(b, { 'equip-open': '#equip-panel', 'team-open': '#team-hub' }[id] || '#rank-board', () => (id === 'team-open' ? import('./team-panel.js').then(m => m.openTeamHub()).catch(() => { unwait('#team-hub'); toast('球隊載入失敗，請稍後重試'); }) : $(id || 'rank-open').click())); side.append(b);   // 球隊直接開，不繞 js/character-panel.js（會多載整套 3D 角色）
 }
-$('rank-open').onclick = () => import('./leaderboard.js?v=1216l').then(m => m.openLeaderboard(casual() ? '2v2' : mode)).catch(() => toast('排行榜載入失敗，請重新整理'));
+$('rank-open').onclick = () => import('./leaderboard.js?v=1229').then(m => m.openLeaderboard(casual() ? '2v2' : mode)).catch(() => toast('排行榜載入失敗，請重新整理'));
 openTeam.firstChild.innerHTML = STICKERS.team; openRank.firstChild.innerHTML = STICKERS.rank;
 async function drawJersey() {   // 貼紙用自己現在穿的顏色和號碼
   let c = { body: '#F07A3A', trim: '#101723', ink: '#101723' }, n = 10;
@@ -434,7 +439,7 @@ const small = () => phone || de.classList.contains('kit-on') || root.classList.c
 const body = mk('div', 'l2-cb'); body.append(box, teamBox, hint); chat.append(tabs, body, form, cx); chat.dataset.g = 'chat';
 input.placeholder = phone ? '輸入訊息' : '按 Enter 打字'; form.querySelector('button.orange').innerHTML = svg('send'); form.querySelector('button.orange').setAttribute('aria-label', '送出');
 const inParty = () => !!partyId && members.length > 1;
-const bottom = () => { box.scrollTop = box.scrollHeight; teamBox.scrollTop = teamBox.scrollHeight; };
+let btm = 0; const bottom = () => { btm ||= requestAnimationFrame(() => { btm = 0; for (const x of [box, teamBox]) if (x.offsetParent) x.scrollTop = x.scrollHeight; }); };   // 一格只捲一次：剛打開時一則一則捲會一直重算版面（12-29 停 0.15 秒）
 function setCh(k) {
   ch = k; chat.dataset.ch = k; tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.ch === k; b.setAttribute('aria-selected', String(on)); if (on) b.lastChild.hidden = true; });
   const s = sel(); if (s) s.value = k === 'party' && inParty() ? 'party' : 'lobby';

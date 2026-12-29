@@ -28,7 +28,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const on = !!window.VBLobbyNew;
 
 function dress(d) {
-  if (!on || d.id === 'intro' || d.closest('#po-guide')) return;
+  if (!on || d._for || d.id === 'intro' || d.closest('#po-guide')) return;
   const sel = Object.keys(K).find((s) => d.matches(s));
   if (!sel) { d.dataset.kitS = ''; return; }   // 小視窗（密碼、邀請、確認…）：只換底色和按鈕
   const [title, cl, st, close, nav, keep, sc] = K[sel];
@@ -84,15 +84,32 @@ export const topPanel = () => { stack = stack.filter((d) => d.open && d.isConnec
 const asked = (then) => { topPanel(); const g = stack.find((o) => o._dirty?.()); if (g) g._ask(then); return !!g; };
 export const shut = (d) => { if (d._dirty?.()) { d._ask(); return; } d.querySelector(':scope > .k-h .k-x')?.click(); if (d.open) d.close(); };
 export const shutAll = (then = null) => { if (asked(then)) return false; for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open) shut(o); } return true; };
+// 12-29 手機按大廳要順（使用者「手機按大廳介面不卡頓」）：第一次按要下載，0.06 秒還沒好就先出同一個外框，好了原地換成真的
+let wait = null; const gone = new Map();   // gone＝還沒好就被關掉的：等一下好了也不要跳出來
+export const unwait = (sel) => { if (wait && (!sel || wait._for === sel)) { const w = wait; wait = null; clearTimeout(w._t); w.close(); w.remove(); refresh(); } };
+export const loading = (sel) => wait?._for === sel;
+export const drop = () => { if (wait) gone.set(wait._for, performance.now()); unwait(); };
+export function soon(sel) {   // 按完馬上叫；sel＝等一下會打開的面板
+  drop(); gone.delete(sel); clearTimeout(soon.t);
+  soon.t = setTimeout(() => {
+    if (!on || !K[sel] || document.querySelector('dialog:modal') || [...document.querySelectorAll(sel)].some((d) => d.open) || asked()) return;
+    const [title, cl, st, , , , sc] = K[sel], w = mk('dialog', 'k-wait'), h = mk('div', 'k-h'), s = mk('span', 'k-st' + (STICKERS[st] ? '' : ' rnd')), x = mk('button', 'k-x');
+    w._for = sel; w.dataset.kit = cl; w.style.setProperty('--cl', C[cl]); w.style.setProperty('--fg', cl === 'sun' ? '#101723' : '#FFF4DF'); w.setAttribute('aria-label', title); w.setAttribute('aria-busy', 'true');
+    s.innerHTML = STICKERS[st] || svg(st); if (sc) s.style.background = C[sc]; x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.innerHTML = svg('x'); x.onclick = drop;
+    h.append(s, mk('h2', '', title), mk('div', 'k-ex'), x); w.append(h, mk('i', 'k-dot')); document.body.append(w); put(w); wait = w; w._t = setTimeout(() => unwait(sel), 12000);
+  }, 60);
+}
 function put(d) {
-  if (d.open) return; if (!hit?.dlg?.open && asked(() => put(d))) return; dress(d);
+  if (d.open) return;
+  if (!d._for) { clearTimeout(soon.t); for (const [q, t] of gone) if (d.matches(q)) { gone.delete(q); if (performance.now() - t < 12000) setTimeout(() => shut(d)); } const same = wait && d.matches(wait._for); d.classList.toggle('k-now', !!same); if (wait) { stack = stack.filter((o) => o !== wait); const w = wait; wait = null; clearTimeout(w._t); w.remove(); } }
+  if (!hit?.dlg?.open && asked(() => put(d))) return; dress(d);
   if (!hit?.dlg?.open) for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open && o !== d) shut(o); }   // 從面板裡面開的（例如球衣 → 設計球衣）疊在上面，關掉會回到原本那個
   d.style.setProperty('--fx', `${hit ? Math.round((hit.x / innerWidth - .5) * 300) : 0}px`); d.style.setProperty('--fy', `${hit ? Math.round((hit.y / innerHeight - .5) * 150) : 30}px`);
   stack.push(d); d.show(); refresh();
 }
 const refresh = () => {
   for (const d of document.querySelectorAll('dialog[open]')) { dress(d); d._onOpen?.(); d.querySelectorAll('select[data-kit]').forEach((s) => s._kit?.()); }
-  const t = topPanel(), small = de.classList.contains('m-touch'), kind = (d) => (!d.matches(CENTER) || (small && d.matches('#room-dialog')) ? 'wide' : 'center'), z = t ? kind(t) : '';   // 比賽也是滿版，左邊滑走（12-24 使用者「大型盃賽是要滿的吧」）
+  const t = topPanel(), small = de.classList.contains('m-touch'), is = (d, q) => (d._for ? q.split(', ').includes(d._for.split(',')[0]) : d.matches(q)), kind = (d) => (!is(d, CENTER) || (small && is(d, '#room-dialog')) ? 'wide' : 'center'), z = t ? kind(t) : '';   // 比賽也是滿版，左邊滑走（12-24 使用者「大型盃賽是要滿的吧」）
   for (const d of stack) { d.classList.toggle('k-under', d !== t); d.dataset.zone = kind(d); }
   de.classList.toggle('kit-on', !!t); if (z) de.dataset.kz = z; else delete de.dataset.kz;
   window.VBLobbyBg?.hold('page', !!t?.matches('#cup-panel'));   // 盃賽蓋滿整個畫面：後面的影片看不到，先停

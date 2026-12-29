@@ -201,7 +201,7 @@ export async function openTeamHub({ api, progress } = {}) {
       h.innerHTML = `<p class="th-h-kick">CREATE</p><div class="th-create">${crest('', draft || '隊')}<h3 class="th-h-name">創立你的球隊</h3>
         <input type="text" id="th-name" maxlength="12" placeholder="隊名（2～12 字）" aria-label="隊名" value="${esc(draft)}">
         <div class="th-needs">${need(okLv, `Lv${TEAM_CREATE_LV}`, `Lv${lv}`)}${need(okCoin, `${TEAM_CREATE_COST.toLocaleString()} 金幣`, `${coins.toLocaleString()}`)}</div>
-        <button type="button" class="th-btn orange th-big" data-op="create" ${okLv && okCoin ? '' : 'disabled'}>創立球隊</button>
+        <button type="button" class="th-btn orange th-big" data-op="create" data-why="${okLv ? '金幣不夠' : '等級不夠'}" ${okLv && okCoin ? '' : 'disabled'}>創立球隊</button>
         <p class="th-note">Lv${TEAM_LEVEL_REQ} 就可以申請加入右邊的隊伍</p></div>`;
       return;
     }
@@ -275,7 +275,7 @@ export async function openTeamHub({ api, progress } = {}) {
       const owner = isOwner(), funds = Number(team.funds), owned = team.badges || [];
       const item = (key, arg, icon, name, desc, price, have, max) => { const full = have >= max, poor = funds < price;
         return `<div class="th-item"><span class="th-item-ic">${icon}</span><b>${name}</b><small>${desc}</small><span class="th-price">${coinIc}${price.toLocaleString()}</span>
-          <button type="button" class="th-btn orange" data-op="buy" data-id="${key}" data-arg="${esc(arg || '')}" data-name="${esc(name)}" data-price="${price}" ${!owner || full || poor ? 'disabled' : ''}>${full ? (max > 1 ? `已買滿（${have}/${max}）` : '已擁有') : max > 1 ? `購買（${have}/${max}）` : '購買'}</button></div>`; };
+          <button type="button" class="th-btn orange" data-op="buy" data-id="${key}" data-arg="${esc(arg || '')}" data-name="${esc(name)}" data-price="${price}" data-why="${full ? '' : owner ? '球隊資金不夠' : '只有隊長可以買'}" ${!owner || full || poor ? 'disabled' : ''}>${full ? (max > 1 ? `已買滿（${have}/${max}）` : '已擁有') : max > 1 ? `購買（${have}/${max}）` : '購買'}</button></div>`; };
       return `<div class="th-box"><h3>球隊商店</h3><p class="th-note">球隊資金 ${funds.toLocaleString()}</p>
         <div class="th-shop">
           ${item('jersey_slot', '', IC.shirt, '額外球衣格', '球隊多 1 件球衣可以設計', 2000, team.extra_jerseys | 0, 3)}

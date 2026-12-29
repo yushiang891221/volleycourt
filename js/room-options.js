@@ -22,7 +22,7 @@
   function paint() {
     for (const b of box.querySelectorAll('[data-k]')) {
       const on = String(v[b.dataset.k]) === b.dataset.v; b.setAttribute('aria-checked', String(on)); if (b.dataset.k === 'fun') b.classList.toggle('on', on);
-      b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth');   // 黑布模式一律第一人稱（12-16 球速統一 70%，沒有球速選項了）
+      b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth'); if (b.dataset.k === 'view') b.dataset.why = '黑布只能第一人稱';   // 黑布模式一律第一人稱（12-16 球速統一 70%，沒有球速選項了）
     }
     box.querySelector('[data-for="tactics"]').hidden = v.count !== 6;
     box.querySelector('[data-for="map"]').hidden = v.fun !== 'none';

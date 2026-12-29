@@ -100,7 +100,7 @@ const LIST = [
   'verify-ranked-referee', 'verify-refused-toast', 'verify-serve-whistle' /* 12-27 漏掉哨音也能發球 */, 'verify-third-over' /* 12-27 第三下用接、舉一定過網 */, 'verify-claim-log' /* 12-26 碰球被拒、換邊的紀錄看得出原因 */, 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-after-match-ask' /* 12-26 打完後網頁一直問 */, 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-issues-db', 'verify-issues-api', 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
-  'verify-four-guide' /* 12-28 4 對 4 站位表：四種畫面都放得下、字不相疊 */, 'verify-first-ask' /* 12-28 第一次配對前問一次、去配對停在 6 對 6 */, 'verify-lobby-news' /* 12-28 大廳公告：卡片版型、按鈕、紅點 */, 'verify-lobby-4v4' /* 12-28 大廳的 4 對 4：入口、隊伍畫面、不寫分數、台北不支援和訪客看不到 */,
+  'verify-four-guide' /* 12-28 4 對 4 站位表：四種畫面都放得下、字不相疊 */, 'verify-first-ask' /* 12-28 第一次配對前問一次、去配對停在 6 對 6 */, 'verify-lobby-press' /* 12-29 每顆鍵按下去都有回饋、等的時候不重複送、不能按的說原因 */, 'verify-lobby-news' /* 12-28 大廳公告：卡片版型、按鈕、紅點 */, 'verify-lobby-4v4' /* 12-28 大廳的 4 對 4：入口、隊伍畫面、不寫分數、台北不支援和訪客看不到 */,
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
   'verify-web029', 'verify-web029b', 'verify-web030', 'verify-casual' /* 12-28 4 對 4 一般模式：配對、補電腦、離開換電腦（真的開伺服器） */, 'verify-casual-result',
@@ -162,7 +162,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-lobby-news': 420000, 'verify-one-rally': 480000, 'verify-guest-teach-block': 540000, 'verify-guest-teach-spike': 540000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
+const SLOW = { 'verify-lobby-press': 540000 /* 碰五百多顆鍵 */, 'verify-lobby-news': 420000, 'verify-one-rally': 480000, 'verify-guest-teach-block': 540000, 'verify-guest-teach-spike': 540000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
@@ -177,7 +177,7 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
 const COST = { 'verify-one-rally': 330, 'verify-vs-ai': 140, 'verify-guest-teach-block': 250, 'verify-guest-teach-spike': 250, 'verify-lobby-4v4': 90, 'verify-replay-pad': 70, 'verify-tap-multi': 70, 'verify-enter-gym': 40, 'verify-entry-fail-page': 120, 'verify-dist-play': 149, 'verify-cup-cut-page': 120, 'verify-lobby-top': 90, 'verify-issues-ui': 120, 'verify-issues-db': 8, 'verify-issues-api': 8, 'verify-lobby-devices': 130, 'verify-classroom-3d-3': 98, 'verify-classroom-3d-2': 83, 'verify-classroom-3d-1': 76, 'verify-fp-clip-1': 63, 'verify-fp-clip-2': 85, 'verify-fp-clip-3': 69, 'verify-daily-panel': 45, 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 200, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-ui-sound': 50, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
-  'verify-first-ask': 110, 'verify-lobby-news': 160,
+  'verify-first-ask': 110, 'verify-lobby-news': 160, 'verify-lobby-press': 290,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7, 'verify-third-over': 13 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

@@ -7,6 +7,7 @@ import { artIcon } from './art-icons.js';
 import { uiIcon } from './ui-icons.js';
 import { getAccountService, authMode } from './auth.js';
 import { myLookCode } from './appearance.js';
+import { drawFaces } from './faces.js';
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SCOPES = [['all', '全服'], ['friends', '好友'], ['team', '球隊']];
@@ -18,7 +19,6 @@ const KINDS = { ladder: [['2v2', '2 對 2'], ['6v6', '6 對 6']], week: [['km', 
 // 本週／生涯的數字怎麼寫（v＝資料庫的值；打點存公分）
 const FMT = { km: (v) => [v, 'km/h'], hh: (v) => [(v / 100).toFixed(2), 'm'], ace: (v) => [v, 'ACE'], wins: (v) => [v, '勝'], streak: (v) => [v, '連勝'], level: (v) => ['Lv' + v, ''], atk: (v) => [v, '支寶特瓶'], block: (v) => [v, '顆 Monster Block'], set: (v) => [v, '顆進籃框'], recv: (v) => [v, '顆接起'] };
 const stat = (kind, v) => { const x = Number(v) || 0, [n, u] = (FMT[kind] || ((y) => [y, '']))(x); return { n: x > 0 ? n : '—', u }; };   // 還沒紀錄寫 —，不寫 0.00
-let avatarQueue = Promise.resolve();
 
 // 每列要顯示的：天梯＝段位＋分數；其他＝單位＋數字
 function cells(r, kind) {
@@ -42,13 +42,7 @@ function podium(r, kind) {
     <strong>${esc(r.name || '球友')}</strong><small>${c.sub}</small><em class="rb-score">${c.score}</em></li>`;
 }
 
-function avatars(box) {
-  const imgs = [...box.querySelectorAll('img.rb-avatar[data-look]')].filter(i => i.dataset.look).slice(0, 30);   // 只畫前 30 個（每個頭像要開一次 3D）
-  avatarQueue = avatarQueue.then(async () => {
-    const { preview } = await import('./character-panel.js');
-    for (const img of imgs) { if (!img.isConnected) continue; try { preview(img, img.dataset.look, { w: 96, h: 96, head: true, jersey: 'orange' }); } catch (_) { /* 畫不出來就留預設頭像 */ } await new Promise(r => setTimeout(r, 0)); }
-  }).catch(() => {});
-}
+const avatars = (box) => drawFaces([...box.querySelectorAll('img.rb-avatar[data-look]')].slice(0, 100));   // js/faces.js
 
 function profileOn(list) {
   const open = el => { const name = el?.closest('[data-name]')?.dataset.name; if (name) import('./public-profile.js').then(m => m.openPublicProfile(name)); };

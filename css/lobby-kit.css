@@ -9,7 +9,9 @@ html.lb2 dialog[data-kit], html.lb2 dialog[data-kit-s] { --pl-row: rgba(255,244,
 
 /* ── 外框 ── */
 html.lb2 dialog[data-kit] { position: fixed !important; z-index: 2 !important; inset: auto !important; left: 54px !important; right: 54px !important; top: 104px !important; bottom: 132px !important; margin: 0 !important; width: auto !important; height: auto !important; min-width: 0 !important; max-width: none !important; max-height: none !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; clip-path: none !important; overflow: visible !important; color: var(--tx) !important; font: 700 17px/1.45 'Noto Sans TC', system-ui, sans-serif !important; text-align: left !important; }
-html.lb2 dialog[data-kit][open] { display: flex !important; flex-direction: column !important; animation: k-in .34s cubic-bezier(.2,.9,.3,1) !important; }
+html.lb2 dialog[data-kit][open] { display: flex !important; flex-direction: column !important; animation: k-in .2s cubic-bezier(.2,.9,.3,1) !important; } html.lb2 dialog[data-kit][open].k-now { animation: none !important; }
+/* 還在下載的外框（js/lobby-kit.js 的 soon） */
+.k-wait .k-dot { margin: auto !important; width: 56px !important; height: 6px !important; background: var(--cl) !important; animation: k-dot .9s ease-in-out infinite alternate !important; } @keyframes k-dot { from { opacity: .35; scale: .5 1; } }
 html.lb2 dialog[data-kit]::before { content: '' !important; position: absolute !important; inset: 54px 0 0 !important; z-index: -1 !important; background: var(--pn) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; box-shadow: 0 18px 50px rgba(0,0,0,.35) !important; clip-path: none !important; border: 0 !important; }
 html.lb2 dialog[data-kit]::after { content: none !important; }
 html.lb2 dialog[data-kit]::backdrop { background: rgba(6,12,26,.28) !important; backdrop-filter: none !important; }
@@ -243,7 +245,7 @@ html.lb2 dialog.m-full[data-kit] > * { zoom: 1 !important; }
 #jersey-designer .jd-top { flex: none !important; height: auto !important; min-height: 36px !important; box-sizing: border-box !important; align-items: center !important; padding: 4px 30px !important; overflow: visible !important; } #jersey-designer .jd-top small { line-height: 1.4 !important; margin: 0 !important; } .m-touch #jersey-designer .jd-top { min-height: 28px !important; padding: 2px 18px !important; }
 
 /* ── 12-24 只換中間：左邊「玩」的放在四條海報右邊，其他的放上下兩排中間；從按的那顆的方向滑出來 ── */
-@keyframes k-in { from { opacity: 0; translate: var(--fx, 0) var(--fy, 0); scale: .9; } }
+@keyframes k-in { from { opacity: 0; translate: calc(var(--fx, 0px) * .35) calc(var(--fy, 0px) * .35); scale: .96; } }
 html.lb2 dialog[data-kit][open].k-under { visibility: hidden !important; animation: none !important; }
 html.lb2:not(.m-touch) dialog[data-kit][data-zone=center] { left: 490px !important; right: 184px !important; }
 html.lb2.m-touch dialog[data-kit][data-zone=center] { left: calc(var(--m-pl) + 30px + var(--mw) + (var(--mh) + 7px) * .66) !important; width: calc(var(--m-w) - var(--m-pl) - var(--m-pr) - 48px - var(--mw) - (var(--mh) + 7px) * .66) !important; }

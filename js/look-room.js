@@ -195,7 +195,7 @@ async function run(d, P, create, at) {
       if (g) { g.scrollTop = keep; if (!keep) g.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); const by = new Map(list.map((it) => [`${it.k || sub}|${it.v}`, it.shot])); stop = lazyShots(g, (el) => by.get(`${el.dataset.k}|${el.dataset.v}`)); }
     }
     const b = $q('.lr-ball'); b.hidden = tab !== 'ball'; if (tab === 'ball') b.src = BALLS[D.ball].img;
-    d.querySelector('[data-a=undo]').disabled = !undo.length; const sv = d.querySelector('.lr-tools [data-a=save]'); sv.disabled = !dirty(); sv.firstElementChild.textContent = '儲存';
+    const ub = d.querySelector('[data-a=undo]'); ub.disabled = !undo.length; ub.dataset.why = '沒有可以復原的'; const sv = d.querySelector('.lr-tools [data-a=save]'); sv.disabled = !dirty(); sv.dataset.why = '還沒有改東西'; sv.firstElementChild.textContent = '儲存';
     const hit = tab === 'arm' && sub === 'hand'; stage.pose(hit ? 'spikeHit' : 'idle'); stage.look(hit ? 'hit' : sub === 'num' || tab === 'jersey' ? 'jersey' : tab || 'full', tab === 'hair' && (sub === 'dye' || sub === 'dyeColor') && dyeOk(l.sex, l.hair, l.dye) ? dyeYaw(l.sex, l.hair, l.dye) : null);
   }
 

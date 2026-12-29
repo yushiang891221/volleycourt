@@ -62,7 +62,6 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 #l2 [data-k=rank] .pw i { background-image: url(../assets/img/lobby2/c-rank.webp); } #l2 [data-k=room] .pw i { background-image: url(../assets/img/lobby2/c-room.webp); }
 #l2 [data-k=cup] .pw i { background-image: url(../assets/img/lobby2/c-cup2.webp); } #l2 [data-k=free] .pw i { background-image: url(../assets/img/lobby2/c-free.webp); }
 @media (hover: hover) { #l2 .l2-card:hover { translate: 7px 0; filter: brightness(1.07); } #l2 .l2-card:hover .o { background: var(--sun); } }
-#l2 .l2-card:active { translate: 3px 0; filter: brightness(.94); }
 @keyframes l2-in { from { opacity: 0; translate: -26px 0; } }
 
 /* 12-24 最上面的積分賽最大最亮，其他三條小一點，整排總高不變（使用者要「一看就知道按哪裡」）。.lead＝登入的人才有；訪客照舊。--b、--bw、--bf＝原本的高、寬、字 */
@@ -96,7 +95,7 @@ html.lb2.m-touch[data-kz=center] #l2 .l2-modes.lead [data-k=rank] { --w: calc(va
 /* 練習：那條往上移到最上面，五個項目在下面滑出來（--c＝幾條，js/lobby-new.js drawPrac；總高跟以前四條一樣） */
 #l2[data-pick=free] .l2-modes [data-k=free] { z-index: 1; translate: 0 calc((var(--h) + var(--g)) * var(--up, -3)); } #l2[data-pick=free] .l2-modes.lead [data-k=free] { translate: 0 calc(var(--b) * -3.14 - var(--g) * 3); }
 #l2 .l2-prac { --w: 404px; --g: 10px; --h: calc((372px - (var(--c, 5) - 1) * var(--g)) / var(--c, 5)); --fs: 25px; --e: 3.4px; position: absolute; left: 107px; top: 234px; width: 0; height: 0; } #l2 .l2-prac[hidden] { display: none; }
-#l2 .l2-prac .l2-card { position: absolute; margin: 0; left: calc((var(--n) * (var(--h) + var(--g)) + var(--h)) * -.22); top: calc(var(--n) * (var(--h) + var(--g))); animation: none; } #l2 .l2-prac.in .l2-card { animation: l2-out .36s cubic-bezier(.2,.9,.3,1) calc(var(--n) * 55ms + .1s) backwards; }
+#l2 .l2-prac .l2-card { position: absolute; margin: 0; left: calc((var(--n) * (var(--h) + var(--g)) + var(--h)) * -.22); top: calc(var(--n) * (var(--h) + var(--g))); animation: none; } #l2 .l2-prac.in .l2-card { animation: l2-out .26s cubic-bezier(.2,.9,.3,1) calc(var(--n) * 28ms + .04s) backwards; }
 #l2 [data-k=p-tut] .pw i { background-image: url(../assets/img/lobby2/c-tut.webp); } #l2 [data-k=p-drill] .pw i { background-image: url(../assets/img/lobby2/c-drill.webp); } #l2 [data-k=p-atk] .pw i { background-image: url(../assets/img/lobby2/c-atk.webp); } #l2 [data-k=p-class] .pw i { background-image: url(../assets/img/lobby2/c-class.webp); } #l2 :is([data-k=p-ai], [data-k=p-lv]) .pw i { background-image: url(../assets/img/lobby2/c-2v2.webp); }
 .l2-pip { display: flex; gap: .22em; margin-top: .22em; } .l2-pip i { width: .62em; height: .3em; transform: skewX(-12deg); background: currentColor; opacity: .28; } .l2-pip i.on { opacity: 1; }   /* 強度：幾格亮＝多強 */
 
@@ -124,7 +123,7 @@ html.lb2:not(.m-touch) #l2 .l2-cx { display: grid !important; place-items: cente
 .l2-stk .art { position: absolute; left: 50%; top: 0; height: var(--a); translate: -50% 0; rotate: var(--r); filter: drop-shadow(1.6px 0 0 #FFF4DF) drop-shadow(-1.6px 0 0 #FFF4DF) drop-shadow(0 1.6px 0 #FFF4DF) drop-shadow(0 -1.6px 0 #FFF4DF) drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 #l2 .l2-stk .art svg { height: 100%; width: auto; stroke: none; display: block; }
 .l2-stk b { position: absolute; left: 50%; bottom: 0; translate: -50% 0; rotate: -3deg; padding: 0 .6em; border-radius: 3px; background: var(--cream); color: var(--ink); font-size: var(--f); font-weight: 900; line-height: 1.38; text-shadow: none; box-shadow: 0 2px 5px rgba(0,0,0,.35); white-space: nowrap; }
-@media (hover: hover) { #l2 .l2-stk:hover { scale: 1.07; } } #l2 .l2-stk:active { scale: .95; }
+@media (hover: hover) { #l2 .l2-stk:hover { scale: 1.07; } } 
 
 
 /* 隊伍畫面：左邊的面板滑走，換成自己和隊友（六個＝上三下三），下面一排是配對的按鈕；按「退出隊伍」面板再滑回來 */

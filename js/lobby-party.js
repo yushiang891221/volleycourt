@@ -69,6 +69,7 @@ export function installParty(api, { myLookCode, setMode }) {
     st.className = 'pi-st'; st.textContent = item.st.text;
     button.type = 'button'; button.textContent = item.st.rank === 2 ? '已加入' : '邀請';
     button.disabled = !item.st.ok || !api.canLead();
+    if (item.st.ok && !api.canLead()) button.dataset.why = '只有隊長可以邀請';
     if (!item.st.ok) button.title = item.st.rank === 3 ? '對方不在線上' : item.st.rank === 2 ? '已經在隊伍裡' : '對方不在大廳，沒辦法邀請';
     button.onclick = () => invite(item.name);
     r.append(dot, name, st, button); return r;

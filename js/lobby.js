@@ -269,7 +269,7 @@ $('team-open').addEventListener('click', () => import('./character-panel.js').th
 $('equip-open').addEventListener('click', () => import('./character-panel.js').then(({ openEquipPanel }) => openEquipPanel()).catch(() => notify('裝備載入失敗，請稍後重試')));
 $('news-open').addEventListener('click', () => $('lobby-news').showModal());
 $('system-settings').addEventListener('click',()=>VBSettings.open());
-$('feedback-open').addEventListener('click',()=>import('./feedback.js?v=1228b').then(m=>m.openFeedback()).catch(()=>notify('建議信箱暫時無法開啟，請稍後再試')));
+$('feedback-open').addEventListener('click',()=>import('./feedback.js?v=1229').then(m=>m.openFeedback()).catch(()=>notify('建議信箱暫時無法開啟，請稍後再試')));
 $('mail-open').addEventListener('click',()=>import('./system-mail.js').then(m=>m.openSystemMail()).catch(()=>notify('系統郵件暫時無法開啟，請稍後再試')));
 $('about-open').addEventListener('click',()=>import('./about-game.js?v=1228').then(m=>m.openAboutGame()).catch(()=>notify('暫時無法開啟，請稍後再試')));
 const initMailBadge=()=>guest()||import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});

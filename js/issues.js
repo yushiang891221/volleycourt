@@ -158,7 +158,7 @@ function field(name, [min, max], value, keep, lines) {
   i.oninput = () => { keep(i.value); draw(); l._on?.(); }; draw(); h.append(mk('b', '', name), c); l.append(h, i); l.input = i; return l;
 }
 function acts(text, fields, submit, cancel) {
-  const w = mk('div', 'iq-wf'), ok = btn('k-bt', text, submit), on = () => { ok.disabled = !fields.every((f) => f.ok); }; fields.forEach((f) => { f._on = on; }); on(); w.append(btn('k-bt gy', '取消', cancel), ok); return w;
+  const w = mk('div', 'iq-wf'), ok = btn('k-bt', text, submit), on = () => { ok.disabled = !fields.every((f) => f.ok); }; fields.forEach((f) => { f._on = on; }); ok.dataset.why = '還沒寫完'; on(); w.append(btn('k-bt gy', '取消', cancel), ok); return w;
 }
 function objection() {
   if (needLogin()) return; const id = cur.id; go('why');

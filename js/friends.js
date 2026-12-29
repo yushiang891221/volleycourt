@@ -2,6 +2,7 @@ import { configureNotifications, reconcileInvites, queueInvites, flushInvites } 
 import './player-menu.js';
 import { maskText } from './profanity.js';
 import { tierOf } from './ranks.js';
+import { drawFaces } from './faces.js';
 const beatOn = () => { try { return sessionStorage.getItem('vb.beat') === '1'; } catch { return false; } };   // 12-16 合併心跳（js/online-time.js、supabase/050）可用：記號在這個分頁；不 import 那個檔，免得開著的舊分頁新舊程式對不上   // 12-11 私訊髒話打星號
 // 12-28 剛進大廳：第一次心跳馬上會帶回同樣的東西，等它（最多 8 秒）；沒有心跳可用才自己查
 const waitBeat = () => new Promise((ok) => { try { if (sessionStorage.getItem('vb.beat')) return ok(); } catch { return ok(); } const t = setTimeout(ok, 8000); addEventListener('vb-beat', () => { clearTimeout(t); ok(); }, { once: true }); });
@@ -167,14 +168,7 @@ async function friendDetail(id, force) {
   try { const d = await call('friend_detail', { p_friend: id }); detailCache.set(id, { at: Date.now(), d }); return d; }
   catch (x) { if (/還沒開通|PGRST202|friend_detail/.test(x.message)) { detailOff = true; return null; } throw x; }
 }
-let faceQueue = Promise.resolve();
-function faces(box) {
-  const imgs = [...box.querySelectorAll('img.fr-face[data-look]')].filter((i) => i.dataset.look && !i.src).slice(0, 30);
-  faceQueue = faceQueue.then(async () => {
-    const { preview } = await import('./character-panel.js');
-    for (const img of imgs) { if (!img.isConnected || img.src) continue; try { preview(img, img.dataset.look, { w: 128, h: 128, head: true, jersey: 'orange' }); } catch { /* 留首字 */ } await new Promise((r) => setTimeout(r, 0)); }
-  }).catch(() => {});
-}
+const faces = (box) => drawFaces([...box.querySelectorAll('img.fr-face[data-look]')]);   // js/faces.js
 const face = (name, look, cls = '') => `<span class="fr-av${cls}" data-i="${esc([...String(name || '球')][0])}"><img class="fr-face" alt="" data-look="${esc(typeof look === 'string' ? look : '')}"></span>`;
 
 export async function openFriendsPanel(onlineNames = () => [], selectedName = null) {
@@ -226,7 +220,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
       $q('.fr-chat').innerHTML = `<div class="fr-card" data-id="${who.id}">
         <div class="fr-card-h">${face(who.nickname, who.appearance, ' big')}<div class="fr-card-who"><b>${esc(who.nickname)}</b><small class="fr-meta${st ? '' : ' off'}"><em>${esc(st || '離線')}</em><span></span></small></div>
           <button type="button" class="fr-icon" data-op="menu" aria-label="更多">${IC.more}</button><div class="fr-menu" hidden><button type="button" data-op="remove">刪除好友</button></div></div>
-        <div class="fr-acts"><button type="button" data-op="invite" class="orange"${st === '在大廳' ? '' : ' disabled'}>${IC.invite}邀請組隊</button><button type="button" data-op="chat">${IC.chat}私訊${who.unread ? `<b class="fr-count">${who.unread}</b>` : ''}</button><button type="button" data-op="profile">${IC.card}個人檔案</button></div>
+        <div class="fr-acts"><button type="button" data-op="invite" data-why="對方不在大廳" class="orange"${st === '在大廳' ? '' : ' disabled'}>${IC.invite}邀請組隊</button><button type="button" data-op="chat">${IC.chat}私訊${who.unread ? `<b class="fr-count">${who.unread}</b>` : ''}</button><button type="button" data-op="profile">${IC.card}個人檔案</button></div>
         <div class="fr-affbox"><div class="fr-affh"><b>默契 Lv${a.lv}</b><small>${a.left ? `再 ${a.left} 升級` : '最高等級'}</small></div><i class="fr-bar"><i style="width:${a.pct}%"></i></i><small class="fr-tip">一起打就會累積，同隊加更多</small></div>
         <div class="fr-stats"></div></div>`;
       faces($q('.fr-chat'));

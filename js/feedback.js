@@ -66,7 +66,7 @@ export async function openFeedback() {
   if (dialog.open) return;
   dialog.showModal(); askedAt = 0;
   if (isNew) {
-    const ok = await import('./issues.js?v=1228b').then((m) => m.openIssues(dialog, pick)).catch(() => false);
+    const ok = await import('./issues.js?v=1229').then((m) => m.openIssues(dialog, pick)).catch(() => false);
     dialog.classList.toggle('iq-off', !ok); if (ok) return;
     if (window.VBGuest?.on) { dialog.close(); window.VBGuest.ask('feedback'); return; }
     dialog.classList.remove('iq-on'); dialog.querySelector('[data-submit]').textContent = SEND;
