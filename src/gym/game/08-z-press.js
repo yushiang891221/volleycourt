@@ -1,0 +1,38 @@
+// ---- 每顆鍵都要有反應（12-29 使用者：「所有手機和電腦的按鍵都要確保按了能及時有反應 沒辦法的至少要有回饋」）
+// 做法：按下去之前記一次「我現在在做什麼」，按完再比一次。有動作、或有先記住等一下做＝不用管；什麼都沒變＝左右抖 3 點、0.18 秒、暗一下（跟大廳同一套樣子）
+//   手機抖那顆鍵；電腦抖準心；重播時抖「跳過」。沒體力時多抖體力條，跟倒地分得出來。不寫字；連按時抖完才會再抖
+//   每顆鍵走同一個檢查：以後加新的動作鍵不用另外寫回饋（tests/verify-press.cjs 會看有沒有漏）
+const PRS = { ms: 180, at: new Map(), sprint: 0,
+  act: ['v', 'oh', 'sf', 'b', ' ', 'atk', 't', 'item'],   // 電腦要檢查的鍵（還有滑鼠左右鍵）
+  own: { w: '走', a: '走', s: '走', d: '走', arrowup: '走', arrowdown: '走', arrowleft: '走', arrowright: '走', shift: '跑（沒體力：體力條會抖）', crouch: '蹲', interact: '場景互動，比賽中不用', p: '換視角有字', f: '拋球有字', ready: '準備框會變', start: '房主開始有字', talk: '麥克風會亮' } };   // 自己就看得到反應的鍵
+const pressNow = () => [SETM.m, EMO.menu, EMO.menu && EMO.menu.page, VM.call, typeof IT !== 'undefined' && IT.hold, walk.air, walk.jumpPrep, walk.dive, walk.recv, walk.setAim, walk.setQ, walk.ohQ, walk.charge, walk.swing, walk.jserve, walk.serve, walk.tossChg, walk.hold, walk.spike, walk.emote, skill.mode, typeof OK1 !== 'undefined' && OK1.pr, walk.chargeArm ? 1 : 0];   // 前五個是選單、喊球、道具：躺著、炫技中也看得到
+const pressKept = (q) => typeof EARLY !== 'undefined' && ((!!EARLY.q && EARLY.q !== q) || EARLY.wait);   // 先記住，等一下自動做
+const pressStuck = () => !!(walk.dive || walk.down > 0 || walk.emote?.keyframes);   // 撲出去、倒地、炫技中：按扣球只是記了一筆，人不會動，不算有做
+function pressDid(A, q, stuck) { const B = pressNow(); return (stuck ? A.slice(0, 5) : A).some((v, i) => v !== B[i]) || pressKept(q); }
+function pressShake(el, px = 3, z = 1) {   // 用 animate：不會蓋掉按鍵原本的放大、彈回
+  if (!el || !el.animate || el.hidden) return false; const now = performance.now(); if (now - (PRS.at.get(el) ?? -1e9) < PRS.ms) return false; PRS.at.set(el, now);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, x = (k) => (calm ? '0px' : k * px + 'px'), K = (k, offset) => ({ translate: x(k), filter: 'brightness(.5)', offset, ...(z > 1 ? { scale: z } : {}) });
+  el.animate([K(0, 0), K(-1, 0.2), K(1, 0.45), K(-1, 0.7), { translate: x(0), filter: 'none', ...(z > 1 ? { scale: 1 } : {}) }], { duration: PRS.ms }); return true;
+}
+function pressArm(el) { if (el && el.animate) el.animate([{ scale: 1 }, { scale: 0.7, offset: 0.35 }, { scale: 1 }], { duration: PRS.ms }); }   // 電腦在地上按住左鍵（等起跳才蓄力）：準心縮一下＝有按到
+function pressSta() { pressShake($('sta')); }   // 沒體力（staWarn 叫）：體力條抖一下
+function pressStaRun() { const now = performance.now(); if (now - PRS.sprint > 300) pressSta(); PRS.sprint = now; }   // 一直按著跑：只在剛開始沒體力時抖一次
+function pressNo(el, k) { return el && el.id === 'wk-cross' ? pressShake(el, 5, 1.9) : pressShake(el); }   // 準心只有 22 點大：抖的時候放大才看得到
+const pressSkip = () => [$('rp-skip'), typeof HL !== 'undefined' && HL.skEl].find((e) => e && !e.hidden) || null;
+// 電腦：這裡比其他按鍵程式早收到，先記下來；等大家都處理完（同一格）再比
+function pressPc(k) {
+  const A = pressNow(), q = typeof EARLY !== 'undefined' ? EARLY.q : null, st = pressStuck();
+  setTimeout(() => { if (!walk.on || walk.paused || RP.on || VBSettings.isOpen) return; if (!pressDid(A, q, st)) pressNo($('wk-cross'), k); else if (walk.chargeArm && !walk.jumpPrep && pressNow().every((v, i, L) => v === A[i] || i === L.length - 1)) pressArm($('wk-cross')); }, 0);
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.metaKey || !walk.on || VBSettings.isOpen || window.__rkOn) return;
+  const g = e.target; if (g && ['INPUT', 'TEXTAREA', 'SELECT'].includes(g.tagName)) return;
+  const k = VBSettings.key(e); if (!PRS.act.includes(k)) return;
+  if (RP.on) { if (RP.hl && k !== 't') pressNo(pressSkip(), k); return; }
+  if (!walk.paused) pressPc(k);
+}, true);
+addEventListener('keyup', (e) => { if (walk.on && !walk.paused && !RP.on && typeof EARLY !== 'undefined' && EARLY.wait && !EARLY.q && VBSettings.key(e) === 'v') pressNo($('wk-cross'), 'v'); }, true);   // 倒地時按 V 等站起來接，還沒站起來就放開＝這一下沒做
+addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || (e.button !== 0 && e.button !== 2) || !walk.on || walk.paused || RP.on || window.__rkOn || !locked() || !vbClickOK()) return;
+  pressPc(e.button === 2 ? 'mouse2' : 'mouse1');
+}, true);
