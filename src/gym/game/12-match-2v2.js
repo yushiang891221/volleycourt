@@ -676,12 +676,17 @@ function vbBlockOutcome(off, low, pow, skill) {
 }
 // 照結果改球：plane＝攔網那一側的網面（球場座標 lx）、sd＝攔網那一隊在哪一側、hz＝雙手中心（lz）、e＝沿著網子的方向、n＝網子的法線；回傳那一下叫什麼
 // 碰手後球還剩多少力道（使用者 2026-11-04：touch out 彈太遠救不到 → 縮小；扣得越大力（pow 越大）保留越多，大力或打點好還是常救不到，但偶爾救得到）
+const STUFF = { gap: 0.17, vn: 2.4 };   // 攔死：球心離網多遠（手機畫的球半徑 0.147）、往對面至少多快
 const TOUCH_OUT = { outKeep: 0.09, outKeepPow: 0.08, outPast: [0.15, 0.7], outLatMax: [2.6, 1.2], topKeep: 0.14, topKeepPow: 0.14, topVy: [2.0, 1.4], powVy: 1.6 };   // powVy：扣得越大力，碰手後彈得越高（比較有時間跑去救）   // 2026-11-04 第二次調小
 function vbBlockApply(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow, pan) {
   if (typeof touchEvent === 'function') touchEvent(b.m, 'block');   // A1：攔網碰到球，告訴動畫
   if (pan && kind !== 'stuff') return vbPanBounce(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow);
   const p = b.m.position, vl = b.v.x * nx + b.v.z * nz;
-  if (kind === 'stuff') { b.v.x -= 1.5 * vl * nx; b.v.z -= 1.5 * vl * nz; b.v.multiplyScalar(0.55); b.v.y = -Math.abs(b.v.y) * 0.3 - 2; const back = plane - sd * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back; return '被攔死了！'; }
+  if (kind === 'stuff') {   // 12-29 使用者「攔到之後」容易打到網：以前球只放在對面 1.5 公分（半顆還在網子裡）、斜的扣球彈回去又慢，貼著網掉 → 整顆放到對面、往對面有最低速度
+    const at = plane * sd > 0.2 /* 平底鍋離網遠：放在鍋子前面 */ ? plane - sd * (BALL_R + 0.03) : -sd * STUFF.gap, back = at - lx;
+    const vn = -sd * Math.max(STUFF.vn, Math.abs(vl) * 0.275), ve = (b.v.x * ex + b.v.z * ez) * 0.55;
+    b.v.set(nx * vn + ex * ve, -Math.abs(b.v.y * 0.55) * 0.3 - 2, nz * vn + ez * ve); p.x += nx * back; p.z += nz * back; return '被攔死了！';
+  }
   if (kind === 'out') {   // 打手出界：球擦到外側那隻手，力道被吃掉大半，往旁邊輕輕彈起、偏出邊線外 0.6～1.8 m
     const side = Math.sign(lz - hz) || (gameRandom() < 0.5 ? 1 : -1);
     b.v.multiplyScalar(TOUCH_OUT.outKeep + TOUCH_OUT.outKeepPow * pow);
@@ -721,7 +726,7 @@ function vmBlockTest(b, h) {
     const rr = (VM.c.rot * Math.PI) / 180, pan = a.panT > VM.t; let kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);
     const word = vbBlockApply(b, kind, lx, lz, a.z + (a.bs || 0), plane, sd, Math.sin(rr), Math.cos(rr), Math.cos(rr), -Math.sin(rr), pow, pan); if (word === PAN_WORD) kind = 'pan';
     b.blkDone = true;
-    vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], false, vmTeamOf(vmMe()) === 1 - a.team);
+    vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], false, vmTeamOf(vmMe()) === 1 - a.team);
     vmOnTouch(b, a.id, 'block');
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
     /* 12-26 使用者「我就已經有判斷的黃字了又再多跳一個這個感覺很雜」：碰球那裡的黃字（vbBlockFx）就夠，畫面上方不再多跳一行 */
