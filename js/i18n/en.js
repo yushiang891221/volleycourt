@@ -1304,7 +1304,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "要站在兩條邊線（標誌桿）延長線之間發球":"Serve from between the sidelines",
 "先拿一顆球才能發球":"Pick up a ball first",
 "按「扣」把球打出去":"Press Spike to hit",
-"按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打":"Hold Spike to toss (longer is higher) · You run and jump automatically · Hold Spike in the air",
+"按住扣球拋球　跳起來再按":"Hold Spike to toss, press again in the air",
 "按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打":"Hold left click to toss: short for a float, long for a jump serve · Run, jump, then hold left click in the air",
 "拋球——（飄球）":"Toss (float)",
 "拋球——":"Toss",

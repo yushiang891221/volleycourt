@@ -51,6 +51,16 @@ for (const side of [1, -1]) for (const id of ['1-high', '1-flat', '2-quick', '2-
   T.startDrill('atk', id, 3); for (let i = 0; i < 60 * 60 && got.length < 3; i++) { if (i % 170 === 0) [c.walk.x, c.walk.z] = c.toWorldOf(c.state.items[0], side * (3 + i % 3), i % 5 - 2); f.tick([1 / 60, 1 / 45, 1 / 90][i % 3], () => T.frame()); }
   assert.equal(got.length, 3); assert.equal(new Set(got).size, 1, `${id}：每顆都一樣`); T.stop();
 }
+// ---- 12-29 練習裡亮哪顆鍵跟比賽同一刻一樣；發球提示短、拋過兩次不再出現、只在專項和自由練習
+{ const cutFn = (src, n) => { const i = src.search(new RegExp('^ *function ' + n + '\\(', 'm')), ind = src.slice(i).match(/^ */)[0], j = src.indexOf('\n' + ind + '}', i); return src.slice(i, j + ind.length + 2); };
+  const T17 = read('src/gym/game/17-touch.js').replace(/\r/g, ''), I6 = read('src/gym/game/06-interact.js').replace(/\r/g, '');
+  const ph = (mode, lk, o = {}) => new Function('TUT_COACH', 'walk', 'document', cutFn(T17, 'pracPhase') + '\nreturn pracPhase();')({ drill: mode && { mode }, settled: !!o.settled, ball: lk && { lk } }, { hold: o.hold }, { body: { classList: { contains: () => false } } });
+  assert.deepEqual([ph('atk', 'set').k, ph('atk', 'set').main], ['third', 'spike'], '球舉給你：亮扣球'); assert.equal(ph('atk', 'bump'), null); assert.equal(ph('atk', 'spike'), null); assert.equal(ph('atk', 'set', { settled: true }), null); assert.equal(ph('atk', 'set', { hold: {} }), null);
+  assert.equal(ph('set', 'bump').main, 'set', '傳給你舉：亮舉球'); assert.equal(ph('fset', 'bump').main, 'set'); assert.equal(ph('serve', null), null); assert.equal(ph(null, 'set'), null);
+  assert.match(T17, /HOT = \{ ready: 'spike'/); assert.match(T17, /if \(!VM\.on\) return pracPhase\(\);/);
+  const E = { store: {}, phase: 'drill', walk: {}, touch: true }, mk = () => new Function('E', `const walk = E.walk, coarse = () => E.touch, localStorage = { getItem: (k) => E.store[k] ?? null, setItem: (k, v) => { E.store[k] = String(v); } }, window = { VBTutorial: { view: () => ({ phase: E.phase }) } }, SRV_TIP = { n: null, was: false };\n${cutFn(I6, 'srvTip')}\nreturn srvTip;`)(E);
+  let f = mk(); const toss = () => { E.walk.jserve = {}; f(); f(); E.walk.jserve = null; return f(); }; assert(f().length > 5 && f().length < 16, '提示要短'); E.phase = 'running'; assert.equal(f(), '', '新手教學有自己的說明'); E.phase = 'drill';
+  assert(toss()); assert.equal(toss(), '', '拋過兩次就不再出現'); f = mk(); assert.equal(f(), '', '下次進來也不出現'); }
 // ---- 跑動舉球（原本叫定點舉球，12-24 使用者改名）：每球拋到不同地方，而且跑得到；想舉哪就舉哪，舉起來就算，只寫舉到幾號位；沒舉到也會繼續給球
 for (const side of [1, -1]) {
   const f = free(37, side), c = f.c, T = c.coach; T.startDrill('fset', '0-fset', 3); const at = [], far = [], tight = [];

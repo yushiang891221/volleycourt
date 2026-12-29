@@ -559,7 +559,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (on) for (const f of DROP) try { f(); } catch (er) { /* 一顆出錯不影響別顆 */ }
   };
   // 每格：當下該按的鈕亮起來、「傳」只在閒逛拿球時出現、☰ 和橫放提示
-  const HOT = { jump: 'spike' /* 沒有「跳」了：該跳的時候亮「扣」（按住就會跳） */, hit: 'spike', set: 'set', block: 'block' };
+  const HOT = { ready: 'spike' /* 12-29 寫著「準備起跳」時也亮「扣」（以前亮「接」） */, jump: 'spike' /* 沒有「跳」了：該跳的時候亮「扣」（按住就會跳） */, hit: 'spike', set: 'set', block: 'block' };
   const btn = Object.fromEntries([...pad.querySelectorAll('button[data-act]')].map((b) => [b.dataset.act, b]));
   const portrait = matchMedia('(orientation: portrait)');
   let last = '';
@@ -574,9 +574,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;
     let hot = HOT[k] || '';
     if (!hot && walk.hold) hot = 'spike';
+    const ph = touchPhase();
+    if (!hot && ph && ph.k === 'third' && (ph.prac || setToMe())) hot = 'spike';   // 舉給我的球：亮「扣」，不亮「接」
     else if (!hot && VB.target && !walk.recv && !walk.hold && !walk.air) hot = 'bump';
     const id = hot + (walk.hold && !VM.on ? '|p' : '');
-    const ph = touchPhase(), gk = growPick(touchNext(ph, hot));
+    const gk = growPick(touchNext(ph, hot));
     const id2 = id + '|' + (ph ? ph.k : '') + '|' + gk;
     if (id2 !== last) {
       last = id2;
@@ -601,7 +603,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     return !(VM.team[vmTeamOf(me)] || []).some((id) => { const p = id && id !== me && id !== by && vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
   }
   function touchNext(ph, hot) {
-    if (!ph) return hot; if (ph.k === 'serve') return 'spike';   // 練習：亮哪顆就哪顆
+    if (!ph) return hot; if (ph.prac) return ph.main; if (ph.k === 'serve') return 'spike';   // 練習：亮哪顆就哪顆
     if (VM.phase !== 'rally' || walk.dive || walk.down > 0) return '';
     if (walk.air) return hot === 'spike' && !walk.air.block ? 'spike' : '';
     if (ph.k === 'second') { const T = VM.team[vmTeamOf(vmMe())] || [], by = (vmTouchNow() || {}).last; return by === vmMe() ? '' : hot === 'set' || vbIsSetter() || T.length === 2 ? 'set' : ''; }   // 自己接起來的不能再碰；兩個人的隊伍，隊友接了就一定是我舉
@@ -641,8 +643,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）
      自己拿球發球：只留一顆大「發」；等對方發球：接、舉；球從對面來：接、舉（站網前才亮攔）；自己隊第一下後：舉、扣；第二下後：扣、舉、接
      只在比賽（VM）裡作用；練習、閒逛、調整按鍵時全部照舊 */
+  // 12-29 練習、挑戰裡也分「這一下該按哪顆」，跟比賽同一刻亮同一顆：球舉給你＝扣球；教練把球傳給你舉＝舉球
+  function pracPhase() {
+    const d = typeof TUT_COACH !== 'undefined' && TUT_COACH.drill, b = d && !TUT_COACH.settled && TUT_COACH.ball; if (!b || walk.hold || document.body.classList.contains('tb-edit')) return null;
+    if (d.mode === 'atk' && b.lk === 'set') return { k: 'third', prac: true, main: 'spike', lit: ['set', 'bump', 'dive'] };
+    if ((d.mode === 'set' || d.mode === 'fset') && b.lk === 'bump') return { k: 'second', prac: true, main: 'set', lit: ['spike', 'dive'] };
+    return null;
+  }
   function touchPhase() {
-    if (!VM.on || roomSpectator() || document.body.classList.contains('tb-edit')) return null;
+    if (!VM.on) return pracPhase();
+    if (roomSpectator() || document.body.classList.contains('tb-edit')) return null;
     if (walk.hold || (walk.jserve && !walk.jserve.hit)) return { k: 'serve', main: 'spike', lit: [] };   // 12-14：拋完到打出去也算發球，「發」留在原地（不然手指下面會變成「接」，球打不出去）
     const me = vmTeamOf(vmMe());
     const net = () => { const ct = vbCourt(); return !!ct && Math.abs(ct.lx) < 1.6; };
