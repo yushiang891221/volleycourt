@@ -8,6 +8,7 @@ export const POWER = {
   on: true,   // 量前後用
   hit: { lead: 0.16, arch: -0.26, max: -0.36, open: 0.2, hip: 0.1, hipGo: 0.16, thigh: 0.22, knee: 0.8, kmax: 1.15, fold: 0.12 },   // 扣球：往後拉開（連原本的最多到 max）、肩膀和髖打開幾弧度；揮的時候髖先轉過去；大腿往後、膝蓋彎（最多到 kmax）；打完前彎
   set: { dip: 0.13, low: 0.17, hand: 0.1, handGo: 0.12 },   // 舉球：蹲多少公尺、碰球前幾秒最低；手低多少、最後幾秒才往上
+  back: { arch: -0.15, more: -0.06, lead: 0.24 },   // 12-29 背舉：送球前 lead 秒胸口往後拉開（手還是對著球，髖就往前頂出去），送出去再多仰 more 跟著球往後，然後慢慢站直
   bump: { lean: 0.14, max: 0.6, back: -0.08 },                      // 接球：碰球前上身往前壓，碰到後跟著腿抬起來
   //   12-29 攔網（使用者說樣板「整體感覺品質提升了」→ 用到其他動作）：以前從離地到落地身體、腿一整秒完全不動，腿還在離地下一格突然打直
   //   蹬地（髖先低 dip、腳留在地上，push 秒內蹬直）→ 上升時小腿放鬆往後（trail、knee）→ 碰球前 lead 秒收腹往網子對面壓（press；腿往前 kick）→ 放開、腿伸直等落地
@@ -43,7 +44,7 @@ function diveLand(av, R) {
   R.root.updateMatrixWorld(true);
 }
 export function powerStep(av, R, dt, ds, jy, K) {
-  const S = R.pw || (R.pw = { a: 0, y: 0, pv: 0, th: 0, kn: 0, dip: 0, fx: 0, sv: null, c: 0, b: null, t0: 9, live: false, q: 9, on: null }), B = R.B, r = av._rcv, s = av._snd, D = dt * (av._spd ?? 1), sv = av._toB || S.sv ? serveTrack(av, S, D, jy, ds) : null; R.pwH = 0;
+  const S = R.pw || (R.pw = { a: 0, y: 0, pv: 0, th: 0, kn: 0, dip: 0, fx: 0, bw: 0, sv: null, c: 0, b: null, t0: 9, live: false, q: 9, on: null }), B = R.B, r = av._rcv, s = av._snd, D = dt * (av._spd ?? 1), sv = av._toB || S.sv ? serveTrack(av, S, D, jy, ds) : null; R.pwH = 0;
   const k = sv && jy > 0.05 ? { on: sv.h < 0 && sv.tt < 0.2, t: sv.tt, push: sv.h } : av._spk, tk = sv && jy > 0.05 && (sv.h >= 0 || sv.tt < 0.6) ? 'spike' : av._tk, T = { a: 0, y: 0, pv: 0, th: 0, kn: 0 }; let rate = 12, dip = 0, fx = 0, hand = 0, act = null;
   if (POWER.on && !av._fpv && (av._fa || 0) > 0.05) diveLand(av, R);
   if (!POWER.on || av._fpv || av._db || av._emo || (av._fa || 0) > 0.05 || (av._srvBall && !sv) || !B.spine_01 || !B.foot_l || (r && r.fp && tk === 'bump') || (s && s.fp && tk === 'set')) { if (S.live) { for (const n of KEY) S[n] = 0; S.c = S.dip = S.fx = 0; S.b = null; S.live = false; } S.sv = null; S.on = null; S.q = 9; return; }
@@ -69,7 +70,9 @@ export function powerStep(av, R, dt, ds, jy, K) {
   else if (tk === 'set' && s && s.on && jy < 0.05) {
     const P = POWER.set, v = R.step && R.step.v ? Math.hypot(R.step.v.x, R.step.v.z) : 0; act = 'set'; if (S.on !== 'set') { S.on = 'set'; S.t0 = s.t; }
     const w = (1 - c01(av._lowK || 0)) * (1 - 0.7 * c01((v - 0.8) / 0.8)) * c01((S.t0 - 0.08) / 0.2) * (1 - (av._one ? av._one.w : 0)), g = ease((S.t0 - s.t) / Math.max(0.05, S.t0 - P.low));
-    dip = P.dip * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.low)); hand = P.hand * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.handGo));
+    dip = P.dip * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.low)); hand = P.hand * ds * w * g * Math.sin(Math.PI / 2 * c01(s.t / P.handGo)); S.bw = av._setBk ? w : 0; if (S.bw) { rate = 20; T.a = POWER.back.arch * w * ease(1 - (s.t - 0.03) / POWER.back.lead); }
+  } else if (tk === 'set' && S.bw > 0 && av._setBk && s && s.push >= 0 && s.push < 0.5 && jy < 0.05) {   // 背舉送出去：上身跟著球往後，再慢慢回來
+    act = 'set'; S.on = null; rate = 20; dip = Math.max(0, S.dip - 2.5 * D); T.a = (POWER.back.arch + POWER.back.more * ease(s.push / 0.12)) * S.bw * (1 - ease((s.push - 0.16) / 0.32));
   } else if (tk === 'block' && av._blk && av._blk.st === 1) {   // 手不去追球（12-11、12-24 使用者說過不要）：只是整個人收腹，兩隻手跟著往前壓過網
     const P = POWER.block, A = av._blk; act = 'block'; rate = 16; if (S.on !== 'block') { S.on = 'block'; S.bt = 0; S.by = jy; S.dn = false; } S.bt += D; if (jy < S.by - 1e-4) S.dn = true; if (D > 0) S.by = jy;
     const hi = ease((jy - 0.45) / 0.3), ball = A.on ? ease(1 - (A.t - 0.05) / P.lead) : A.push >= 0 ? 1 - ease((A.push - P.hold) / 0.22) : 0, idle = !A.on && A.push < 0 ? ease((jy - 0.8) / 0.18) * 0.75 : 0;   // 沒有球來：到最高點也往前壓一下
