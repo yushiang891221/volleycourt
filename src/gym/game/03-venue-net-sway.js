@@ -93,9 +93,17 @@ function netPocket(b, p) {
   const e = w * w * (3 - 2 * w), at = lx * K.dir, d = (Math.min(at + (out - BALL_R - at) * e, out - BALL_R) - at) * K.dir /* 網子甩回來的時候推著球走，不會從球中間穿過去 */, r = (K.c.rot * Math.PI) / 180;
   p.x += d * Math.cos(r); p.z -= d * Math.sin(r); return p;
 }
+// 攔網碰過的球：畫的時候不插進網子裡（手機的球畫得比較大，貼著網子掉的時候會卡一塊在網裡）。只動畫面，留在它真正那一側
+function netKeepOut(b, p) {
+  if (!VM.c || !(b.lk === 'block' || performance.now() - (b.blkT || -1e9) < 1500)) return p;
+  const r = BALL_R * BALL_VIS, top = NETS[state.net].h, dy = Math.max(0, p.y - top); if (dy >= r || p.y < top - 1 - r) return p;
+  const q = b.wireRenderPosition || b.m.position, s = Math.sign(toLocalOf(VM.c, q.x, q.z)[0]) || 1, [lx, lz] = toLocalOf(VM.c, p.x, p.z), at = lx * s, need = Math.sqrt(r * r - dy * dy) + 0.005;
+  if (Math.abs(lz) > 5 || at >= need || at < -r) return p;
+  const d = (need - at) * s, a = (VM.c.rot * Math.PI) / 180; p.x += d * Math.cos(a); p.z -= d * Math.sin(a); return p;
+}
 function netPocketDraw(begin) {   // 畫圖前移過去、畫完放回來
   for (const b of balls) {
-    if (begin) { if (b.netPk) { b.netPk0 = b.m.position.clone(); netPocket(b, b.m.position); } } else if (b.netPk0) { b.m.position.copy(b.netPk0); b.netPk0 = null; }
+    if (begin) { if (b.netPk || b.lk === 'block' || b.blkT) { b.netPk0 = b.m.position.clone(); if (b.netPk) netPocket(b, b.m.position); else netKeepOut(b, b.m.position); } } else if (b.netPk0) { b.m.position.copy(b.netPk0); b.netPk0 = null; }
   }
 }
 // 線上比賽：球歸伺服器管，自己看球路碰到網子沒有（規則跟 engine/ball.js 一樣），碰到就晃、出聲
@@ -112,7 +120,7 @@ function netWatch() {
   const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c && !RP.on ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
   if (!L || L.ball.floor || NETW.w !== VM.wire) { NETW.p = null; NETW.ball = null; NETW.w = VM.wire; if (!L || L.ball.floor) return; }
   const now = vmWireNow(), ts = VB.ts || 1, age = clamp((now - L.t0) / 1000, 0, 0.35), F = VBMatchSync.sample(L.ball, age * ts, BALL_R, 0), c = VM.c, H = NETS[state.net].h;
-  const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = `${VM.wire.order.round}:${NET.hitN}:${VM.wire.eventSeen}` /* eventSeen＝真人、電腦每碰一下都會變（電腦碰球不動 hitN）：有人在網邊碰球不算碰網 */, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
+  const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = L.k || `${VM.wire.order.round}:${NET.hitN}:${VM.wire.eventSeen}` /* 12-29 使用者「蠻容易有籃網打到網子」：要看這條球路自己是哪一下打出來的。以前看「剛收到誰碰球」，比球路早一格換，別人攔死每一球都被當成打到網子（網子晃、碰網聲） */ /* eventSeen＝真人、電腦每碰一下都會變（電腦碰球不動 hitN）：有人在網邊碰球不算碰網 */, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
   const kindAt = (y, z) => (Math.abs(Math.abs(z) - 4.5) < BALL_R + 0.012 && y > H - 0.02 && y < H + 0.82 ? 'antenna' : Math.abs(z) < 5.3 && y < H + BALL_R && y > H - 1.15 ? (y > H - 0.06 ? 'tape' : 'net') : null);
   const P = NETW.p, dirN = (d) => { const r = (c.rot * Math.PI) / 180; return d[0] * Math.cos(r) - d[2] * Math.sin(r); };
   if (same && P && NETW.ball === L.ball && P.lx !== 0 && Math.sign(lx) !== Math.sign(P.lx)) {
