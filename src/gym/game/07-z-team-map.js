@@ -1,7 +1,7 @@
 // ---- 隊友小地圖（2026-12-07 使用者）：第一人稱常常不知道隊友在哪 → 左上角畫一個小球場，標出自己（白點＋視線扇形）、隊友（黃點＋名字第一個字）、球（含軌跡）
 //   只在比賽中、自己在場上時顯示。網子在上、自己的底線在下，左右跟面向網子時一樣；對面半場畫一部分（看得到球過來）
 //   不畫對手；黑布模式下球在對面又比網子低時也不畫（被黑布擋住的東西小地圖不能洩漏）
-const TMAP = { el: null, cv: null, f: -1, top: -1, trail: [] };
+const TMAP = { el: null, cv: null, f: -1, top: -1, trail: [], want: [] };
 const TMAP_R = { x0: -3, x1: 11, z: 6.2 };   // 離網距離：對面 3 m ～ 自己底線後 2 m（發球區）、左右 ±6.2 m（12-17 使用者「發球的區域跟對方的區域可以少一點」：以前對面 5 m、底線後 4 m）
 const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
 // 沙灘地圖（12-11 使用者：小地圖也要換成沙灘版）：外圍深一點的沙、場內淺沙、藍色織帶場線、三米線是挖出來的溝、網柱藍色；沙子有細細的顆粒
@@ -41,10 +41,39 @@ function tmapHead(look) {
   // 12-12 開局卡頓：拍頭像要另開一個畫面、重新編譯（手機約 0.2 秒）→ 選位時先拍好（vbWarmMatch）；來不及的等開賽 8 秒後、死球的時候才拍（12-13：等發球時拍也看得出頓一下），先用圓點
   if (VM.on) { const now = performance.now(); if (TMAP.vmc !== VM.c || !TMAP.vmT) { TMAP.vmc = VM.c; TMAP.vmT = now; } if (VM.phase !== 'dead' || now - TMAP.vmT < 8000 || now - (TMAP.shotT || 0) < 1500) return null; TMAP.shotT = now; } else TMAP.vmT = 0;
   TMAP_HEADS.set(look, null);
+  if (PHONE_DIRECT) { TMAP.want.push({ look, t: performance.now() }); return null; }   /* 手機：用場上那個人拍（tmapSnap） */
+  tmapHeadOld(look); return null;
+}
+function tmapHeadOld(look) {
   const img = new Image();
   img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };
   import('./js/character-panel.js').then(({ preview }) => preview(img, look, { w: 64, h: 64, head: true, jersey: 'orange', offscreen: true, soft: () => VM.on /* 輪到它拍的時候已經開賽：慢慢準備，畫面不要停（12-28） */ })).catch(() => {});
+}
+// 12-29 手機不要為了頭像另開一個 3D 畫面（多佔約 25 MB 顯示記憶體，從載入中佔到開打後，剛好是手機最吃緊的時候）→ 人本來就在場上：
+//   畫這一格之前，先用主畫面的左下角替他拍一張 64 點的大頭照（同一個人、同一種光、同樣的畫法，不用再編譯、不用再送貼圖），抄走後馬上被這一格蓋掉，玩家看不到
+//   一格最多拍一張；人還沒做好就等，等 15 秒還沒有（例如只看第一人稱的自己）才照舊方法
+function tmapAvOf(look) {
+  const ok = (av) => (av && av.real && av.real.root.visible && av.real.B.head ? av : null);
+  if (look === myChar() && TP.avCh === look && ok(TP.av)) return TP.av;
+  for (const p of NET.peers.values()) if (p.avCode === look && ok(p.av)) return p.av;
+  for (const a of VM.ai.values()) if (a.ch === look && ok(a.av)) return a.av;
+  for (const W of WARM.pool.values()) if (W.av && W.key.startsWith(look + '|') && ok(W.av)) return W.av;
   return null;
+}
+function tmapSnap() {
+  const now = performance.now(); if (RP.on || VM.on && VM.phase === 'rally') return;
+  const i = TMAP.want.findIndex((q) => (q.av = tmapAvOf(q.look)) || now - q.t > 15000); if (i < 0) return;
+  const [{ look, av }] = TMAP.want.splice(i, 1); if (!av) { tmapHeadOld(look); return; }
+  const S = TMAP.S || (TMAP.S = Object.assign(new THREE.Scene(), { matrixWorldAutoUpdate: false, background: new THREE.Color('#0B362B') })), cam = TMAP.cam || (TMAP.cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20)), R = 64, D = renderer.domElement, pr = renderer.getPixelRatio();
+  const e = av.g.matrixWorld.elements, k = Math.hypot(e[8], e[9], e[10]), p = new THREE.Vector3().setFromMatrixPosition(av.real.B.head.matrixWorld); p.y += 0.03 * k;
+  cam.position.set(p.x + e[8] * 0.54, p.y + 0.02 * k, p.z + e[10] * 0.54); cam.lookAt(p); cam.updateMatrixWorld();
+  const L = [], h0 = phoneLightOn(), vis = av.g.visible, ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ex * 1.35;   /* 場館比較暗，頭像補亮一點 */ scene.traverseVisible((o) => { if (o.isLight) L.push(o); }); S.children = [av.g, ...L]; S.environment = scene.environment; S.fog = scene.fog; av.g.visible = true;
+  try {
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, R / pr, R / pr); renderer.setScissor(0, 0, R / pr, R / pr); renderer.setScissorTest(true);
+    renderer.render(S, cam);
+    const c = document.createElement('canvas'); c.width = c.height = R; c.getContext('2d').drawImage(D, 0, D.height - R, R, R, 0, 0, R, R); c.src = c.toDataURL();   // src：Tab 看板用
+    TMAP_HEADS.set(look, c);
+  } catch (er) { console.warn('[小地圖頭像]', er); } finally { S.children = []; av.g.visible = vis; renderer.toneMappingExposure = ex; phoneLightOff(h0); renderer.setScissorTest(false); renderer.setViewport(0, 0, D.width / pr, D.height / pr); }
 }
 // 12-07 使用者：AI 在小地圖上不會動 → 用畫面上 3D 人物的位置（伺服器裁判時 AI 的 a.x／a.z 不會在本機更新，只有人物模型在動）
 function tmapPos(id) {

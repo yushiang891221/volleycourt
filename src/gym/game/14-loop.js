@@ -320,7 +320,7 @@ function drawFrame(force) {
     if (PHONE_VIEW) { /* 12-17 手機不算陰影（02-render-setup） */ } else if (gameFast && gameLite >= 2) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;   /* 電腦比賽中自動降畫質第 2 階也隔一張（02-render-setup watchPerf） */
     vmWireRender(true); netPocketDraw(true);
     lensUpdate();
-    if (PROBE.k !== 'E') { PROBE.pre(); renderScene(); PROBE.post(); }
+    if (PROBE.k !== 'E') { if (TMAP.want.length) tmapSnap(); PROBE.pre(); renderScene(); PROBE.post(); }
     gpuMark(now);
     netPocketDraw(false); vmWireRender(false);
     hlShot();   /* 12-26 精華轉場：拿剛畫好的這一張來剪（09-y-hl-wipe.js） */
