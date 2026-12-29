@@ -15,16 +15,11 @@
     [data-press] { outline: none !important; }   /* 手機以前的回饋（mobile-gate.js .tap-on）會再框一圈白色方框，斜切的鍵看起來很怪 */
     /* 一整列的開關（設定）：整列變米白太大片，列只淡淡亮一下，變米白的是開關自己 */
     [data-press="s"] { background: rgba(255,244,223,.14) !important; transition: none !important; } [data-press="s"] :is([type="checkbox"], [type="radio"]) { background: #FFF4DF !important; scale: .88 !important; transition: none !important; }
-    [data-up="s"] { animation: none !important; } [data-up="s"] :is([type="checkbox"], [type="radio"]) { animation: po-up .28s cubic-bezier(.2,.9,.3,1) !important; }
-    [data-up]:where(:not([data-up="s"])) { animation: po-up .28s cubic-bezier(.2,.9,.3,1) !important; } [data-up="w"] { animation-name: po-upw !important; }
-    [data-busy] { opacity: .6 !important; cursor: progress !important; background-image: linear-gradient(#FFB81C, #FFB81C) !important; background-repeat: no-repeat !important; background-size: 34% 4px !important; animation: po-busy .8s ease-in-out infinite alternate !important; }
+    [data-busy] { opacity: .6 !important; cursor: progress !important; background-image: linear-gradient(#FFB81C, #FFB81C) !important; background-repeat: no-repeat !important; background-size: 34% 4px !important; }
     button:disabled { pointer-events: none !important; }   /* 鎖住的鍵電腦瀏覽器不送滑鼠：讓後面那層收到，再看是不是按在它上面（dead） */
-    [data-no] { --no: 7px; animation: po-no .26s linear !important; filter: grayscale(1) brightness(.5) !important; } [data-no="w"] { --no: 4px; }
+    [data-no] { filter: grayscale(1) brightness(.5) !important; }
     .po-why { position: fixed !important; z-index: 99999 !important; translate: -50% -100% !important; padding: 7px 14px !important; background: #101723 !important; color: #FFF4DF !important; font: 700 15px/1.3 'Noto Sans TC', sans-serif !important; white-space: nowrap !important; pointer-events: none !important; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important; }
-  }
-  @keyframes po-busy { from { background-position: 0 100%; } to { background-position: 100% 100%; } }
-  @keyframes po-up { from { scale: .88; } 55% { scale: 1.06; } to { scale: 1; } } @keyframes po-upw { from { scale: .95; } 55% { scale: 1.02; } to { scale: 1; } }
-  @keyframes po-no { 15%, 55% { translate: calc(var(--no) * -1) 0; } 35%, 75% { translate: var(--no) 0; } }`;
+  }`;
   document.head.prepend(css);
 
   const now = () => performance.now(), off = (e) => e.matches(':disabled, [aria-disabled="true"]') || !!e.closest('fieldset:disabled');
@@ -44,21 +39,24 @@
     return l.find((b) => b.contains(t)) || null;
   }
 
+  // 彈回、抖、處理中的動畫都用這個播，不寫在 css 的 animation：寫在那裡會蓋掉鍵自己的進場動畫，播完它又從頭滑進來一次
+  //   （12-29「練習」那條放開後會從最下面重新滑上去，剛好蓋住「跟電腦打」，這時按會按到「練習」）
+  const play = (e, k, o) => { try { return e.animate(k, o); } catch { return null; } }, EA = 'cubic-bezier(.2,.9,.3,1)';
   // ── 按下去 ──
   let held = null;
   function down(b) {
     if (b.closest('[data-press-off]')) return; if (held && held.b !== b) up(0);
-    const c = b.matches('label') && b.control, w = c && b.contains(c) && c.offsetWidth > 8 && getComputedStyle(c).opacity > .1 ? 's' : b.offsetWidth > 200 ? 'w' : ''; clearTimeout(b._pu); b.removeAttribute('data-up'); b.dataset.press = w; held = { b, t: now() };
+    const c = b.matches('label') && b.control, w = c && b.contains(c) && c.offsetWidth > 8 && getComputedStyle(c).opacity > .1 ? 's' : b.offsetWidth > 200 ? 'w' : ''; clearTimeout(b._pu); b._pa?.cancel(); b.removeAttribute('data-up'); b.dataset.press = w; held = { b, t: now() };
   }
   function up(min = 140) {
     const h = held; held = null; if (!h) return; const w = h.b.dataset.press || '';
-    h.b._pu = setTimeout(() => { h.b.removeAttribute('data-press'); h.b.dataset.up = w; h.b._pu = setTimeout(() => h.b.removeAttribute('data-up'), 290); }, Math.max(0, min - (now() - h.t)));
+    h.b._pu = setTimeout(() => { h.b.removeAttribute('data-press'); h.b.dataset.up = w; h.b._pa = play(w === 's' ? h.b.control : h.b, [{ scale: w === 'w' ? .95 : .88, offset: 0, easing: EA }, { scale: w === 'w' ? 1.02 : 1.06, offset: .55, easing: EA }, { scale: 1, offset: 1 }], 280); h.b._pu = setTimeout(() => h.b.removeAttribute('data-up'), 290); }, Math.max(0, min - (now() - h.t)));
   }
   // ── 現在不能按 ──
   let tip = null, saidT = 0, saidB = null;
   function no(b) {
     if (b === saidB && now() - saidT < 250) return; saidT = now(); saidB = b;   // 同一下會收到 pointerdown 和 touchstart 兩次，只抖一次；換一顆就要抖
-    b.removeAttribute('data-no'); void b.offsetWidth; b.dataset.no = b.offsetWidth > 200 ? 'w' : ''; setTimeout(() => b.removeAttribute('data-no'), 270);
+    b.removeAttribute('data-no'); void b.offsetWidth; b.dataset.no = b.offsetWidth > 200 ? 'w' : ''; const d = b.offsetWidth > 200 ? 4 : 7; play(b, [0, -d, d, -d, d, 0].map((x, i) => ({ translate: `${x}px 0`, offset: [0, .15, .35, .55, .75, 1][i] })), { duration: 260, composite: 'add' }); setTimeout(() => b.removeAttribute('data-no'), 270);
     const why = b.dataset.why || b.title; if (!why || why.length > 24) return;
     tip?.remove(); const r = b.getBoundingClientRect(), t = tip = document.createElement('span'); t.className = 'po-why'; t.setAttribute('role', 'status'); t.textContent = why;
     (b.closest('dialog[open]') || document.body).append(t); const f = t.offsetParent?.getBoundingClientRect?.(), half = t.offsetWidth / 2 + 6;
@@ -73,14 +71,14 @@
 
   // ── 要等的：看這一下點擊送出了什麼 ──
   const W = new Map(); let cur = null, sync = false;   // W：鍵 → { n＝還沒回來的, hold＝不能再按 }
-  const show = (b, s) => { if (W.get(b) === s && s.n > 0 && b.isConnected) b.dataset.busy = ''; };
+  const show = (b, s) => { if (W.get(b) === s && s.n > 0 && b.isConnected) { b.dataset.busy = ''; s.anim = play(b, [{ backgroundPosition: '0 100%' }, { backgroundPosition: '100% 100%' }], { duration: 800, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); } };
   function wait(b, hold) {
     let s = W.get(b); if (!s) { W.set(b, s = { n: 0, hold: false }); s.show = setTimeout(() => show(b, s), Math.max(0, 100 - (now() - cur.t))); s.cap = setTimeout(() => end(b, s), 10000); }
     s.n++; s.hold ||= hold && !s.free; let done = false;
     if (sync) s.sure = true; else if (hold && !s.sure) setTimeout(() => { if (!s.sure) s.hold = false; }, 3000);   // 不是按下去那一刻送的，可能是背景剛好在讀：最多擋 3 秒
     return () => { if (done) return; done = true; if (cur?.b === b) cur.last = now(); if (--s.n <= 0) setTimeout(() => { if (s.n <= 0) end(b, s); }, 60); };   // 接著再送下一個的：同一件事，繼續等
   }
-  function end(b, s) { if (W.get(b) !== s) return; clearTimeout(s.show); clearTimeout(s.cap); W.delete(b); b.removeAttribute('data-busy'); }
+  function end(b, s) { if (W.get(b) !== s) return; clearTimeout(s.show); clearTimeout(s.cap); W.delete(b); s.anim?.cancel(); b.removeAttribute('data-busy'); }
   addEventListener('click', (e) => {
     if (sync && !e.isTrusted) return;   // 按這顆、程式代按另一顆：算在玩家按的那顆
     if (e.isTrusted && dead(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }   // 不要變成按到後面那張卡
