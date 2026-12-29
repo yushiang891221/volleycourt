@@ -12,7 +12,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   let now = 0, lat = 0.05; const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const mesh = () => Object.assign(new THREE.Object3D(), { visible: false });
   const ctx = { THREE, Math, Number, Array, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), netLat: () => lat, performance: { now: () => now }, JS_REL: REL, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105,
-    balls: [], NET: { me: 'me', peers: new Map() }, VM: { on: true, host: false, hostId: 'srv', phase: 'serve', ball: null, ai: new Map(), vmW: 0 }, avTossHand: () => {}, newBallMesh: mesh, scene: new THREE.Object3D(), vmSide: () => 1, vmW: (x, z) => [x, z] };
+    balls: [], NET: { me: 'me', peers: new Map() }, VM: { on: true, host: false, hostId: 'srv', phase: 'serve', ball: null, ai: new Map(), vmW: 0 }, avTossHand: () => {}, newBallMesh: mesh, scene: new THREE.Object3D(), vmSide: () => 1, vmW: (x, z) => [x, z], vmL: (x, z) => [x, z] };
   vm.createContext(ctx);
   vm.runInContext('"use strict";' + cut(inter, 'function tossCarry(', 'function updateJumpServe(') + cut(six, 'const AI_TO = {', '\n') + '\n' + cut(six, 'const AI_TOSS_T = [', 'function vmRenderAi(') + '\nObject.assign(globalThis, { sync: peerTossSync, draw: peerTossDraw, hand: tossHandoff, carry: tossCarry, aiE: vmTossE, aiBall: vmTossBall, AI_REL: AI_TOSS_REL });', ctx);
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, dt = 1 / 60;
@@ -40,8 +40,10 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     return R;
   }
   // ---- 電腦發球（srv：伺服器有沒有送拋了幾秒） ----
-  function ai(N, jump, fresh) {
-    lat = N.lat / 2; const T = jump ? 1.05 : 0.95, av = { g: mesh() }, a = { id: 'ai1', team: 0, av }; av.g.position.set(9.5, 0, 0);
+  // run（12-29）：助跑的跳發，從 11.9 m 跑過來，拋球到打 1.7 秒；畫面上的人照平常慢 0.1 秒
+  const runX = (t) => { const q = Math.max(0, Math.min(0.66, t - 0.59)); return 11.9 - 4.8 / 0.66 * q * q / 2 - 2.2 * Math.max(0, Math.min(0.45, t - 1.25)); };
+  function ai(N, jump, fresh, run) {
+    lat = N.lat / 2; const T = run ? 1.7 : jump ? 1.05 : 0.95, av = { g: mesh() }, a = { id: 'ai1', team: 0, av }; av.g.position.set(run ? 11.9 : 9.5, 0, 0);
     const start = rnd() * 0.2, jit = () => (rnd() < N.bad ? 0.05 + rnd() * 0.1 : rnd() * 0.012); ctx.VM.phase = 'serve';
     const pk = []; for (let t = start - 0.4; t < start + T; t += 0.2) pk.push({ at: t + lat + jit(), s: t - 0 }); const base = 0;
     const live = base + T + lat + jit(); let tossT0 = null, lastAt = null, i = 0, prev = null, R = { toss: 0, gap: 0, jump: 0, end: 0 };
@@ -49,12 +51,12 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     for (let t = -0.3; t < live; t += dt) {
       now = 5000 + t * 1000;
       while (i < pk.length && pk[i].at <= t) { const k = pk[i++]; if (k.s >= 0) { if (fresh) { const t0 = now - lat * 1000 - k.s * 1000; a.tossT0 = seen ? Math.min(a.tossT0, t0) : t0; } else if (!seen) a.tossT0 = now - lat * 1000 - 100; if (!seen) { seen = true; a.poseT = 0; } } }
-      if (!seen) continue; a.poseT += dt;
+      if (!seen) continue; a.poseT += dt; if (run) av.g.position.x = runX(t - lat - 0.1);
       ctx.aiBall(a, av, jump, ctx.aiE(a, dt), dt, jump); const b = a._toss;
       if (!b || !b.visible) { if (prev) R.gap++; continue; }
       if (prev) R.toss = Math.max(R.toss, b.position.distanceTo(prev)); prev = b.position.clone();
     }
-    R.end = prev.distanceTo(V(9.5 + (jump ? -0.6 : -0.3), jump ? 3.25 : 2.4, 0)); return R;
+    R.end = prev.distanceTo(V((run ? runX(T) : 9.5) + (jump ? -0.6 : -0.3), jump ? 3.25 : 2.4, 0)); return R;
   }
   const NETS = { '網路好': { lat: 0.06, bad: 0 }, '無線網路忽快忽慢': { lat: 0.14, bad: 0.12 } };
   const most = (n, f) => { const W = {}; for (let k = 0; k < n; k++) for (const [q, v] of Object.entries(f())) W[q] = Math.max(W[q] ?? 0, v); return W; }, cm = (v) => (v * 100).toFixed(0);
@@ -62,9 +64,9 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
     const h = most(80, () => human(N));
     console.log(`${name}／真人：拋球一格最多 ${cm(h.toss)} cm、離真正位置最多 ${cm(h.off)} cm、看不到球 ${h.gap} 格；打出去一格最多 ${cm(h.jump)} cm（以前是一格跳 ${cm(h.raw)} cm）`);
     assert(h.gap === 0, '球消失'); assert(h.toss < 0.2, '拋球有一格跳太多'); assert(h.off < 0.45, '拋球跟真的差太多'); assert(h.jump < 0.28 + h.raw * 0.13 + 0.02, '打出去那一格瞬移');
-    for (const jump of [false, true]) for (const fresh of [true, false]) {
-      const r = most(80, () => ai(N, jump, fresh));
-      console.log(`${name}／電腦${jump ? '跳發' : '站發'}${fresh ? '' : '（舊伺服器）'}：拋球一格最多 ${cm(r.toss)} cm、看不到球 ${r.gap} 格、發出去時離擊球點最多 ${cm(r.end)} cm`);
+    for (const [jump, fresh, run] of [[false, true], [false, false], [true, true], [true, false], [true, true, true]]) {
+      const r = most(80, () => ai(N, jump, fresh, run));
+      console.log(`${name}／電腦${run ? '助跑跳發' : jump ? '跳發' : '站發'}${fresh ? '' : '（舊伺服器）'}：拋球一格最多 ${cm(r.toss)} cm、看不到球 ${r.gap} 格、發出去時離擊球點最多 ${cm(r.end)} cm`);
       assert(r.gap === 0, '電腦拋的球消失'); assert(r.toss < 0.25, '電腦拋球有一格跳太多'); if (fresh) assert(r.end < 0.8, '電腦的球離擊球點太遠');
     }
   }
