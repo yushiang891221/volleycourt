@@ -354,13 +354,17 @@ const RP_TRAIL_CAP = 900;
 //   12-25 使用者截圖「球上面有一片」：以前沒記是哪一種打法，扣球也畫成網點，而且圖案大小只在第一球算一次、之後一直沿用 → 每一次碰球、每次換鏡頭重算
 function rpTrail(A, id, m, cutTo) {
   const T = A.tracks.get(id) || [], st = T.st && T.st.length ? T.st.filter((s) => s.t0 <= RP.t).pop() : null;
-  let from, to = RP.t, q = 1, spike = false, fade = 1, key;
-  if (A.st) { if (st) { from = st.t0; const end = st.fl ? st.t1 : st.t1 + 0.035; to = Math.min(RP.t, end); q = st.q; spike = !!st.k; fade = clamp(1 - Math.max(0, RP.t - end) * 2.2, 0, 1); key = st.t0; } else { from = RP.t; fade = 0; } }
+  let from, to = RP.t, q = 1, spike = false, fade = 1, key, ld = 0, hf = 1;   /* ld＝落地後幾秒（0＝還沒）：軌跡停在原地 1 秒再淡掉，跟比賽當下一樣（vbTrailLand） */
+  if (A.st) { if (st) { from = st.t0; const end = st.fl ? st.t1 : st.t1 + 0.035; to = Math.min(RP.t, end); q = st.q; spike = !!st.k; ld = st.fl ? Math.max(0, RP.t - end) : 0; fade = clamp(1 - Math.max(0, RP.t - end - (st.fl ? TRAIL.hold / 1000 : 0)) * 2.2, 0, 1); key = st.t0; } else { from = RP.t; fade = 0; } }
   else {   // 沒記到光尾的舊錄影：從球路猜最近一次碰球
     const hit = A.hits.filter((h0) => h0.t <= RP.t && h0.t > RP.t - 2 && T.some((p0) => Math.abs(p0.t - h0.t) < 0.05 && Math.hypot(p0.x - h0.x, p0.y - h0.y, p0.z - h0.z) < 0.6)).pop();
     from = hit ? hit.t : -1; spike = !!hit && hit.kind === 'spike'; key = from;
   }
-  from = Math.max(from, RP.t - 2); if (typeof rpsFade === 'function') fade *= rpsFade(m, from);
+  from = Math.max(from, to - 2);
+  if (ld) {   /* 落地後光圈跟著球彈：壓扁那一下先收（圓圈會蓋在扁掉的球上），彈起來再亮回來；球停了就淡掉 */
+    const a = clamp((ld - 0.25) / 0.2, 0, 1), i = rpTrackIdx(T, RP.t - 0.15), j = rpTrackIdx(T, RP.t), mv = i >= 0 && j > i ? Math.hypot(T[j].x - T[i].x, T[j].y - T[i].y, T[j].z - T[i].z) / 0.15 : 0;
+    hf = Math.max(typeof rpsFade === 'function' ? rpsFade(m, from) : 1, a) * clamp((mv - 0.1) / 0.3, 0, 1);
+  }
   let tr = RP.trails.get(id);
   if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
   if (!tr) { const col = new THREE.Color(); tr = { glow: inkOn() ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
@@ -383,9 +387,9 @@ function rpTrail(A, id, m, cutTo) {
     if (out.length) { const i = Math.min(i1, T.length - 2); put(i, clamp((to - T[i].t) / (T[i + 1].t - T[i].t), 0, 1)); }   /* 最後一點：現在的球（或落點） */
     if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position);
   }
-  const R = tr.T; R.pts = out; R.fade = fade; R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); if (R.style) tr.halo.material.map = inkHaloTex(R.style);
+  const R = tr.T; R.pts = out; R.fade = fade; R.land = ld > 0; R.landK = Math.min(1, ld / 0.18); R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); if (R.style) tr.halo.material.map = inkHaloTex(R.style);
   // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
-  tr.halo.visible = out.length > 1; if (tr.halo.visible) { const p = out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * fade; }
+  tr.halo.visible = ld ? hf > 0 : out.length > 1; if (tr.halo.visible) { const p = ld ? vbTrailAt(m.position) : out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * (ld ? hf : fade); }
   vbTrailBuild(R, tr.glow, TRAIL.haloR, 0.85, 0, to * 1000, true);
   vbTrailBuild(R, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, to * 1000, true);
 }
