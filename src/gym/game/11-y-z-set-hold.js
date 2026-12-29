@@ -21,8 +21,10 @@ let SH_DID = null;   // 最後舉出去的是哪一種、往哪邊（舉球課�
 function setHoldDid() { const s = SH_DID, h = s && s.hold; if (!h) return null; const d = h.on ? setHoldDir(h, vbManualSetHand()) : null; return { k: s.k, qw: s.qw, dir: !d ? '' : s.back ? 'R' : d[1] > Math.abs(d[0]) * 0.6 ? 'L' : 'F' }; }
 const setHoldK = (sec) => { let k = 0; while (k < 3 && sec >= SH_C.t[k]) k++; return k; };   // 0 A 快、1 B 快、2 平快、3 高球
 // 場上位置 → [離網幾公尺, 往 4 號位那邊幾公尺]，和倒過來
-function setHoldL(x, z) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, x, z); return [lx * sg, lz * sg]; }
-function setHoldW(l, w) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1; return toWorldOf(ct.c, sg * l, sg * w); }
+//   12-29 站到邊線外很遠時 vbCourt() 是空的，以前每格出錯、畫面停住 → 照這場比賽（練習＝教練用的場地、剛才站的那一邊）算
+function setHoldCt() { const ct = vbCourt(); if (ct) return ct; const p = pfCt(); return p && p.c ? { c: p.c, lx: p.sg } : { c: VM.c || state.items.find((i) => i.type === 'vb'), lx: 1 }; }
+function setHoldL(x, z) { const ct = setHoldCt(), sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, x, z); return [lx * sg, lz * sg]; }
+function setHoldW(l, w) { const ct = setHoldCt(), sg = Math.sign(ct.lx) || 1; return toWorldOf(ct.c, sg * l, sg * w); }
 function setHoldPt(l, w, k, T) {
   const [x, z] = setHoldW(l, w), back = l > 2, nm = back ? ['後排 5 號位', '後排 6 號位', '後排 1 號位'] : ['4 號位', '3 號位', '2 號位'];
   return { name: nm[w > 1.65 ? 0 : w < -1.65 ? 2 : 1], x, z, y: back ? 3 : 2.95, kind: 'set', k, T };
