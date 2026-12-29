@@ -105,7 +105,7 @@ const LIST = [
   // 大廳、帳號、伺服器、網站
   'verify-issues-db', 'verify-issues-api', 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
   'verify-four-guide' /* 12-28 4 對 4 站位表：四種畫面都放得下、字不相疊 */, 'verify-first-ask' /* 12-28 第一次配對前問一次、去配對停在 6 對 6 */, 'verify-lobby-press' /* 12-29 每顆鍵按下去都有回饋、等的時候不重複送、不能按的說原因 */, 'verify-lobby-news' /* 12-28 大廳公告：卡片版型、按鈕、紅點 */, 'verify-lobby-4v4' /* 12-28 大廳的 4 對 4：入口、隊伍畫面、不寫分數、台北不支援和訪客看不到 */,
-  'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
+  'verify-faces-store' /* 12-29 頭像存在手機裡不能塞滿（iPhone 不會輸出 webp） */, 'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
   'verify-web029', 'verify-web029b', 'verify-web030', 'verify-casual' /* 12-28 4 對 4 一般模式：配對、補電腦、離開換電腦（真的開伺服器） */, 'verify-casual-result',
   'verify-net-gate',   // 12-25 使用者「常常會發生人穿過網子」：每一條會挪人的路各跑很多次，過網要是 0

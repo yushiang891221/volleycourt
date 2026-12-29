@@ -7,8 +7,10 @@
 const SH_LIVE = true;   // 12-29 使用者試過：「第一部分手機都可以了都上正式」
 const SH_C = { t: [0.2, 0.45, 0.75] /* 按到幾秒換下一種 */, pull: 22 /* 轉手機要轉到幾個像素才算有拉 */, flick: 13 /* 手指滑幾個像素就算（12-29 使用者「我如果只能點一下下我怎麼分方向」：點的時候順手滑一下就好；手指按著抖大多在 8 以內；按久一點手指會滾，要多 3 個像素） */, top: 3.3 /* 點一下、還沒有人跳：球最高飛到幾公尺 */, reach: 1.3 /* 低球最多離隊友幾公尺 */, max: 60, gyro: 64 /* 轉手機 1 弧度＝拉幾個像素 */, back: 1.75 /* 離左邊超過幾弧度＝背舉 */, turn: 10, flat: [0.55, 0.05], high: [1.25, 0.04] /* 球飛幾秒：固定＋每公尺 */, wait: 3 /* 放開後最多等球幾秒 */, still: -0.5 /* 一直按著沒放：當成早這麼多秒，品質約 9 折 */ };
 const SH_ON = (() => { const L = typeof location === 'undefined' ? {} : location, q = /[?&]sethold=([01])(&|$)/.exec(L.search || ''), test = L.hostname === 'private-test.volleycourt-static.pages.dev'; return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1] === '1' : SH_LIVE || test; })();
+const setHoldOn = () => SH_ON && !VBSettings.setOld;   // 12-30 測試站可以隨時換回舊舉球（v2.27 那套：按多久＝力道、拖或轉手機＝方向、點一下給跳起來的隊友），給使用者比較；正式站一律新的
+const setHoldOld = () => !setHoldOn() && PF.on;
 function setHoldUse(kind, back) {
-  return SH_ON && kind === 'set' && !back && (!VM.on || VM.phase === 'rally') && typeof pfMatch === 'function' && PF.on && walk.on && pfMatch() && !(VM.on && VM.ext && vbExtMine());
+  return setHoldOn() && kind === 'set' && !back && (!VM.on || VM.phase === 'rally') && typeof pfMatch === 'function' && PF.on && walk.on && pfMatch() && !(VM.on && VM.ext && vbExtMine());
 }
 // 練習場沒有隊友：陪練對碰＝不拉就舉給他；舉進籃框＝往籃框那邊拉（差 30 度內）就對準籃框
 const SH_MATES = () => (VM.on && VM.team[vmTeamOf(vmMe())]) || [];
@@ -21,8 +23,10 @@ let SH_DID = null;   // 最後舉出去的是哪一種、往哪邊（舉球課�
 function setHoldDid() { const s = SH_DID, h = s && s.hold; if (!h) return null; const d = h.on ? setHoldDir(h, vbManualSetHand()) : null; return { k: s.k, qw: s.qw, dir: !d ? '' : s.back ? 'R' : d[1] > Math.abs(d[0]) * 0.6 ? 'L' : 'F' }; }
 const setHoldK = (sec) => { let k = 0; while (k < 3 && sec >= SH_C.t[k]) k++; return k; };   // 0 A 快、1 B 快、2 平快、3 高球
 // 場上位置 → [離網幾公尺, 往 4 號位那邊幾公尺]，和倒過來
-function setHoldL(x, z) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, x, z); return [lx * sg, lz * sg]; }
-function setHoldW(l, w) { const ct = vbCourt(), sg = Math.sign(ct.lx) || 1; return toWorldOf(ct.c, sg * l, sg * w); }
+//   12-29 站到邊線外很遠時 vbCourt() 是空的，以前每格出錯、畫面停住 → 照這場比賽（練習＝教練用的場地、剛才站的那一邊）算
+function setHoldCt() { const ct = vbCourt(); if (ct) return ct; const p = pfCt(); return p && p.c ? { c: p.c, lx: p.sg } : { c: VM.c || state.items.find((i) => i.type === 'vb'), lx: 1 }; }
+function setHoldL(x, z) { const ct = setHoldCt(), sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, x, z); return [lx * sg, lz * sg]; }
+function setHoldW(l, w) { const ct = setHoldCt(), sg = Math.sign(ct.lx) || 1; return toWorldOf(ct.c, sg * l, sg * w); }
 function setHoldPt(l, w, k, T) {
   const [x, z] = setHoldW(l, w), back = l > 2, nm = back ? ['後排 5 號位', '後排 6 號位', '後排 1 號位'] : ['4 號位', '3 號位', '2 號位'];
   return { name: nm[w > 1.65 ? 0 : w < -1.65 ? 2 : 1], x, z, y: back ? 3 : 2.95, kind: 'set', k, T };

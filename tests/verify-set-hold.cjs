@@ -5,6 +5,13 @@ const assert = require('node:assert/strict'), vm = require('node:vm'), fs = requ
 const { engine, source, constSource } = require('./tutorial-engine.cjs');
 const SRC = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8'), G = 9.8;
 const at = (host, search) => vm.runInNewContext(`${SRC.match(/^const SH_LIVE.*$/m)[0]}\n${SRC.match(/^const SH_ON.*$/m)[0]}; SH_ON`, { location: { hostname: host, search } });
+{ // 12-30 新舊舉球切換：只有測試站的手機能選；正式站就算以前存過「舊」也一律新的；換了馬上算、存得住
+  const st = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/settings.js'), 'utf8');
+  const open = (hostname, coarse = true, search = '', raw = '{"setOld":true}') => { const store = { 'vb.settings': raw }, w = {}, c = { window: w, location: { hostname, search }, matchMedia: () => ({ matches: coarse }), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, document: { addEventListener() {}, body: { classList: { toggle() {} } } }, navigator: {}, innerWidth: 852, innerHeight: 393, addEventListener() {}, dispatchEvent() {}, Event: class {}, CustomEvent: class {}, console, setTimeout, clearTimeout }; vm.runInNewContext(st, c); return { S: w.VBSettings, store }; };
+  const T = 'private-test.volleycourt-static.pages.dev', a = open(T, true, '', '{}'); assert.equal(a.S.setPick, true); assert.equal(a.S.setOld, false, '測試站預設新的');
+  a.S.update({ setOld: true }); assert.equal(a.S.setOld, true, '換了馬上算'); assert(Object.values(a.store).some((v) => /"setOld":true/.test(v)), '要存起來'); a.S.update({ setOld: false }); assert.equal(a.S.setOld, false, '換得回來');
+  for (const [h, co] of [['playone.fyi', true], ['volleycourt-static.pages.dev', true], [T, false], ['localhost', true]]) { const { S } = open(h, co); S.update({ setOld: true }); assert.equal(S.setPick, false, h); assert.equal(S.setOld, false, h + '：一律新的'); }
+}
 assert.equal(at('playone.fyi', ''), true, '12-29 正式站也開'); assert.equal(at('playone.fyi', '?sethold=0'), true, '正式站加網址不會變'); assert.equal(at('private-test.volleycourt-static.pages.dev', ''), true); assert.equal(at('private-test.volleycourt-static.pages.dev', '?sethold=0'), false, '測試站可以看舊的');
 function game({ sg = 1, x = 1.8, z = 0, six = true, mb = true, mates = { a: [3, 3, 'OH'], b: [2.5, 0, 'MB'], c: [3, -3, 'OPP'] }, second = true, cam = true, feel = true, on = true, teach = null, third = false } = {}) {
   const f = engine(), c = f.c, W = c.walk; let now = 5000; f.setTime(now); const court = c.state.items[0], put = (l, w) => c.toWorldOf(court, sg * l, sg * w), el = {};
@@ -66,6 +73,13 @@ for (const teach of [{ on: true }, { on: false }]) { const g = game({ teach }); 
   for (const s of [0.1, 0.33, 0.6, 0.9]) { const g = prac({ pep: [6, -2] }); g.sec(s); const l = land(g, g.shot()); near(l.L[0], 6, 0.02, '對碰不拉＝舉給他'); near(l.L[1], -2, 0.02, '對碰不拉＝舉給他'); assert(!g.shot().back && l.speed < 11.5); }
   { const g = prac({ pep: [6, -2] }); g.pull(-50, 0); g.sec(0.9); near(land(g, g.shot()).L[1], 3.3, 0.6, '對碰有拉＝照拉的'); }
   { const [x, z] = game({}).put(1.3, -2.6), o = { coach: { drill: { mode: 'set' }, chSetSpot: () => ({ name: '籃框', x, z, y: 3 }) } }, a = prac(o); a.pull(50, 0); a.sec(0.9); const l = land(a, a.shot()); near(l.L[0], 1.3, 0.02, '往籃框滑就對準籃框'); near(l.L[1], -2.6, 0.02, '往籃框滑就對準籃框'); const b = prac(o); b.pull(-50, 0); b.sec(0.9); assert(land(b, b.shot()).L[1] > 2, '滑錯邊不會自己進'); }
+}
+// 12-29 站到邊線外很遠（vbCourt() 是空的）：按著、放開、放開後球還沒到手，每一格都不能出錯，球照樣往自己這邊的 4 號位去；兩邊半場、比賽和練習都要
+for (const sg of [1, -1]) for (const on of [true, false]) for (const last of [true, false]) {
+  const o = { sg, on, x: 5, z: 9.5, ...(on ? {} : { mates: {}, second: false, six: false, mb: false }) }, g = game(o), far = () => { g.c.vbCourt = () => null; g.c.pfCt = () => (last ? { c: g.c.state.items[0], sg } : null); }, say = JSON.stringify({ sg, on, last });
+  if (!on) g.c.VM.c = null; far(); for (const s of [0.1, 0.33, 0.6, 0.9]) { g.sec(s); assert(g.shot()?.hold, '離場太遠也舉得出去 ' + say); } g.pull(-50, 0); g.step(); g.pull(50, 0); g.step(); g.pull(0, 0); g.step();
+  if (last) { const l = land(g, g.shot()); near(l.L[0], 1, 0.02, '站太遠還是舉到 4 號位 ' + say); near(l.L[1], 3.3, 0.02, '站太遠還是舉到 4 號位 ' + say); }
+  g.release(); for (let i = 0; i < 20; i++) g.step(); g.c.setHoldSwipe(30, 0); g.step(); assert(Number.isFinite(g.W.yaw) && Number.isFinite(g.W.setQ.manual.to.x), '放開後球還沒到手也不出錯 ' + say);
 }
 { const ctl = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-volley-control.js'), 'utf8'); for (const k of ['setHoldStep(0)', 'setHoldShot(a, secs)', 'setHoldFix(p, shot)', 'manual.hold ? SH_C.wait']) assert(ctl.includes(k), '沒接上 ' + k); }
 { const t = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8'); for (const k of ['setHoldSwipe(', 'setHoldNow()', 'setHoldPull(p, { clientX: p.x + dx']) assert(t.includes(k), '沒接上 ' + k); }

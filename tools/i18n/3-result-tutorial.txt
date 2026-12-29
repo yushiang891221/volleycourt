@@ -526,3 +526,14 @@ Esc 返回 | Esc to go back | Escで戻る
 按住「舉球」往籃框滑，寫「高球」再放。 | Hold Set, slide toward the basket, let go at High. | 「トス」長押しでかごの方へスライドし、「オープン」で離す。
 隊友接到了，你去舉　點一下「舉球」 | Your teammate got it, you set　Tap Set | 味方が拾った、トスは君　「トス」をタップ
 你去舉　這次按久一點，舉高球 | You set　Hold longer this time for a high set | トスは君　今度は長く押して高いトス
+按住「舉球」面向 4 號位|球到手上放開 | Hold Set to face the left side|Let go when the ball reaches your hands | 「トス」長押しでレフトを向く|ボールが手に来たら離す
+按住「舉球」往右拖一點|舉給 3 號位 | Hold Set and drag a little right|Set to middle | 「トス」長押しで少し右へ|センターにトス
+按住「舉球」，另一指點「背舉」|舉給 2 號位 | Hold Set, tap Back set with another finger|Set to right | 「トス」長押し＋別の指で「バックトス」|ライトにトス
+按住舉球面向左邊　球到手上放開 | Hold Set to face left, let go when the ball arrives | トス長押しで左を向く　ボールが来たら離す
+隊友在右邊　按住舉球，再點「背舉」 | Teammate on your right: hold Set, then tap Back set | 味方は右　トス長押し＋「バックトス」
+新舉球 | New set | 新しいトス
+舊舉球 | Old set | 前のトス
+現在是新舉球 | Using: new set | 今は新しいトス
+現在是舊舉球 | Using: old set | 今は前のトス
+點一下快攻，按久變高球；往哪滑就舉到哪，放開後自己舉出去 | Tap for a quick, hold longer for a high set. Swipe to choose where; it sets by itself after you let go | タップで速攻、長押しで高いトス。スワイプした方向へ、離すと自動で上げます
+按越久舉越遠，拖或轉手機瞄準；球到手上那一刻放開 | Hold longer to set farther, drag or tilt to aim. Let go the moment the ball reaches your hands | 長く押すほど遠くへ。ドラッグか端末の傾きでねらい、手に来た瞬間に離します
