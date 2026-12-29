@@ -294,6 +294,10 @@ function armLimit(av, R, dt, on) {
   ARM_LIM.forEach((n, i) => { const b = B[n]; if (!b || !L[i]) return; if (on) { const a = L[i].angleTo(b.quaternion), m = 22 * Math.min(dt, 0.05); if (a > m) { b.quaternion.copy(L[i].slerp(b.quaternion, m / a)); hit = true; } } L[i].copy(b.quaternion); });
   if (hit) R.root.updateMatrixWorld(true);
 }
+// 12-29 樣板標準用到撲救落地（樣板開關）：胸口貼到地板只有 0.1 秒就往上撐、最後 0.1 秒脖子一口氣升高 66 公分像彈起來
+//   → 貼地多沉 0.07 秒再撐、站起來那段放慢到約 0.2 秒。前面撲出去、碰球（0.58 秒前）和能再動的時間（1.2 秒）都不變
+const LAND_W = [[0, 0], [0.58, 0.58], [0.72, 0.65], [0.92, 0.93], [1.2, 1.12], [9, 1.12]];
+export const landWarp = (t) => { if (!globalThis.VBSettings?.sample || !(t > 0.58)) return t; let i = 1; while (i < LAND_W.length - 1 && t >= LAND_W[i][0]) i++; const [a, x] = LAND_W[i - 1], [b, y] = LAND_W[i]; return x + (y - x) * (t - a) / (b - a); };
 export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) { if (!V && !av._fpv) armLimit(av, R, dt, false); return 0; }
@@ -302,7 +306,7 @@ export function actStep(av, R, dt, low, bump) {
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
-    const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = av._ft || 0, tr = av._fw ? av._fr || 0 : t;   /* t＝動作播到哪、tr＝真的撲出去幾秒（07-net.js diveT 把起手播快） */
+    const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = side || av._fpv ? av._ft || 0 : landWarp(av._ft || 0), tr = av._fw ? av._fr || 0 : t; R.actFwd = !side;   /* t＝動作播到哪、tr＝真的撲出去幾秒（07-net.js diveT 把起手播快） */
     if (!S) return 0;
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
     if (S.yw) { yw = keyAt(S.yw, t); yaw += yw; }   /* yw＝整個人額外轉向（弧度）：魚躍起身的動捕身體會往一邊轉約 50 度 → 轉回來正對撲的方向，頭才不用往旁邊撇 */
@@ -329,7 +333,7 @@ export function actStep(av, R, dt, low, bump) {
     if (fa >= 0.999) W.copy(Q2); else if (MOCAP.oldBlend || !armBlend(B, n, cur[b], Q2, fa, W)) W.copy(cur[b]).slerp(Q2, fa);
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
-  const gY2 = gY.clone(), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gY2);
+  const gY2 = gY.clone(), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gY2); R.actLat = lat;
   if (Math.abs(pt) > 0.005) rotW(B[bones[0]], lat, pt * fa);   // 整個人往前傾（正＝頭朝下）：魚躍落地胸口先貼地，再慢慢放平讓腹部、髖、大腿、膝蓋、腳依序著地
   // 位置：髖放在撲的方向上 dd 的地方、高度照動作（我們的人比較高 → 照站直的髖高換算）
   root.updateMatrixWorld(true);

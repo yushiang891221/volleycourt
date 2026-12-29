@@ -50,20 +50,22 @@ function inkMesh(cap) {
 const INK_D = new Float32Array(1024);
 // T.style＝1／4；點上有 s（沿路公尺）就用它，沒有就從頭加：圖案要黏在空中，不能跟著球滑
 function inkBuild(T, m, now, replay) {
-  const P = T.pts, n = Math.min(P.length, m.userData.cap); m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
+  const P = T.pts, n = Math.min(P.length, m.userData.cap); m.visible = (replay || !RP.on) && n >= 2 && T.fade > 0; if (!m.visible) return;
   const geo = m.geometry, pa = geo.attributes.position.array, ia = geo.attributes.ink.array, cam = camera.position, W = TRAIL.haloR * 0.86, D = INK_D;   /* 12-24 使用者「切平球這樣很怪、延伸超過球的範圍不順暢」：以前比光圈寬，接球那頭是平的一截、上下多兩個角；改成比光圈（0.9）窄一點，切口整個藏在光圈和球後面 */
   D[0] = P[0].s ?? 0; for (let i = 1; i < n; i++) D[i] = P[i].s ?? D[i - 1] + P[i].p.distanceTo(P[i - 1].p);
+  // 12-29 落地後停在原地那 1 秒：尾巴在 0.18 秒內往回長，看得出從哪裡打過來（landK 0～1；最長 14 公尺）
+  const lk = T.landK || 0, le = lk * lk * (3 - 2 * lk), LIFE = INK.LIFE + le * Math.max(0, (now - P[0].t) / 625 - INK.LIFE), LEN = INK.LEN + le * Math.max(0, Math.min(14, (D[n - 1] - D[0]) * 1.6) - INK.LEN);
   // 圖案大小在碰球那一刻照離鏡頭多遠決定，之後不變（飛到一半變大小會閃）；太遠還畫小點會糊成一片
   const zoom = replay ? Math.tan((camera.fov * Math.PI) / 360) / Math.tan((LENS.base * Math.PI) / 360) : 1;   // 回放的鏡頭拉得比較近：換算成比賽中看起來一樣大的距離
   if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) * zoom / 7, 1, 1.7);
   if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) * zoom < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
-  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.R.value = T.noHalo ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
+  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.R.value = T.noHalo || T.land ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
   for (let i = 0; i < n; i++) {
     const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
     const L = TR_S.length(), Lr = L / ((TR_D.length() * TR_V.length()) || 1);   /* 寬度方向要連續：跟 vbTrailBuild 一樣 */
     if (Lr > 0.12) { TR_S.multiplyScalar(1 / L); if (i > 0 && TR_S.dot(TR_P) < 0) TR_S.negate(); } else if (i > 0) TR_S.copy(TR_P); else if (L > 1e-6) TR_S.multiplyScalar(1 / L); else TR_S.set(0, 1, 0);
     TR_P.copy(TR_S);
-    const u = clamp(1 - Math.max((now - P[i].t) / 1000 / INK.LIFE, (D[n - 1] - D[i]) / INK.LEN), 0, 1) * (0.4 + 0.6 * T.fade), w = W * (0.55 + 0.45 * u), al = T.fade * clamp((TR_V.length() - 0.5) / 1.5, 0, 1);
+    const u = clamp(1 - Math.max((now - P[i].t) / 1000 / LIFE, (D[n - 1] - D[i]) / LEN), 0, 1) * (0.4 + 0.6 * T.fade), w = W * (0.55 + 0.45 * u), al = T.fade * clamp((TR_V.length() - 0.5) / 1.5, 0, 1);
     pa[i * 6] = q.x + TR_S.x * w; pa[i * 6 + 1] = q.y + TR_S.y * w; pa[i * 6 + 2] = q.z + TR_S.z * w;
     pa[i * 6 + 3] = q.x - TR_S.x * w; pa[i * 6 + 4] = q.y - TR_S.y * w; pa[i * 6 + 5] = q.z - TR_S.z * w;
     ia.set([D[i], 1, u, al, D[i], -1, u, al], i * 8);

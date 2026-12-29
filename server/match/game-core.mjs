@@ -2281,7 +2281,7 @@ export function createGameCore(S = {}) {
   function vbImpact(...a) { return S.vbImpact ? S.vbImpact(...a) : undefined; }
   const HSTOP = { lv: 0, list: [], saved: null, ft: 0, lastT: 0, el: null };
   function vbHitStop(...a) { return S.vbHitStop ? S.vbHitStop(...a) : undefined; }
-  const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45 };
+  const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45, hold: 1000 /* 落地後軌跡停多久（毫秒） */ };
   function vbXrayDrop(obj) { const g = obj && obj.userData.xray; if (g) { g.material.dispose(); obj.userData.xray = null; } }
   function vbTrailStart(...a) { return S.vbTrailStart ? S.vbTrailStart(...a) : undefined; }
   function vbTrailDrop(T) {
