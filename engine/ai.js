@@ -1479,10 +1479,10 @@ export function createAi(G) {
     const m = id === G.vmMe() ? { qw: G.walk.setAim?.qw || G.walk.setQ?.manual?.qw, qb: G.walk.setAim?.qb || G.walk.setQ?.manual?.qb } : G.NET.peers.get(id) || {};
     return m.qw === 'A' || m.qw === 'B' || m.qw === 'C' ? m.qw : m.qb ? 'B' : '';
   };
-  const vmQuickPt = function (a, P, pr, sd, mate) {   // 真人舉球：這一下快攻在哪裡跳；mate＝2～5 人的場：沒有「中間手別跑到 4 號位」的限制，一律從舉球的人左手邊跳（舉球點太靠左 QUICK_H.side 才換右邊），不然他等在左邊、要跳右邊，會從舉球的人身上穿過去、把他撞開
+  const vmQuickPt = function (a, P, pr, sd, mate) {   // 真人舉球：這一下快攻在哪裡跳；mate＝2～5 人的場：沒有「中間手別跑到 4 號位」的限制，一律從舉球的人左手邊跳（舉球點太靠左 QUICK_H.side 才換右邊），不然他等在左邊、要跳右邊，會從舉球的人身上穿過去：離球 0.75 m 內又還沒跳＝兩個人同時碰球，球會噴掉（vmSimMate）
     const tx = sd * G.clamp(Math.abs(pr.x) - 0.1, QUICK_H.near, QUICK_H.deep), pL = pr.z / sd, w = vmWantQ(P.setter), go = (L) => Math.hypot(a.x - tx, a.z - sd * L) < (pr.t - 0.25) * QUICK_B.run + 0.35;
-    const bL = Math.min(pL + QUICK_B.d, mate ? QUICK_H.max : QUICK_B.max), cL = pL - QUICK_H.c, B = w === 'B' && bL - pL >= QUICK_B.min && (P.qb === true || go(bL)), C = w === 'C' && cL >= QUICK_H.cMin && (P.qc === true || go(cL));
-    P.qb = B; P.qc = C; const qL = mate ? pL + (pL > QUICK_H.side ? -0.9 : 0.9) : G.clamp(pL + 0.9, -2, 1.7);
+    const bL = Math.min(pL + QUICK_B.d, mate ? QUICK_H.max : QUICK_B.max), cL = pL - (mate ? 1.15 : QUICK_H.c), B = w === 'B' && bL - pL >= QUICK_B.min && (P.qb === true || go(bL)), C = w === 'C' && cL >= QUICK_H.cMin && (P.qc === true || go(cL));
+    P.qb = B; P.qc = C; const qL = mate ? pL + (pL > QUICK_H.side ? -1.1 : 1.1) : G.clamp(pL + 0.9, -2, 1.7);
     return { x: tx, z: sd * (B ? bL : C ? cL : Math.abs(qL - pL) < 0.75 ? pL - 0.9 : qL) };
   };
   function vm6Quick(a, P, B, sd) {
@@ -1520,6 +1520,7 @@ export function createAi(G) {
     const D = Math.hypot(a.x - pt.x, a.z - pt.z);
     if (!a.run && pr.t - QUICK_H.tJ > D / 3.6 + 0.2) { a.tx = pt.x + sd * 1.4; a.tz = pt.z; a.appr = false; }
     else { a.run = true; a.tx = pt.x; a.tz = pt.z; a.appr = true; if (D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
+    if (pr.t < 0.45 && Math.hypot(a.x - pr.x, a.z - pr.z) < 1) { const e = Math.hypot(a.x - pr.x, a.z - pr.z) || 1; a.tx = pr.x + (a.x - pr.x) / e * 1.15; a.tz = pr.z + (a.z - pr.z) / e * 1.15; }   // 離球太近：先讓開，不要一起碰到
     if (pr.t < QUICK_H.tJ) { if (!vmQuickIn(a, pr, sd)) return true; a.vy = aiJump(a, 4.2, 'jump', 0.25); a.pose = 5; a.run = a.appr = false; P.qkJ = true; }
     return true;
   };
