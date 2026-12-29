@@ -109,7 +109,7 @@ function snowLight() {
   const sky = MAPX.sky || (MAPX.sky = snowSkyTex(MAP_LITE));
   scene.background = sky;
   if (!MAPX.env) MAPX.env = mapSkyEnv(sky);
-  scene.environment = MAPX.env;
+  scene.environment = MAPX.env; mapSandEnv();
   scene.fog = new THREE.Fog('#22365A', 70, 420);
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
   hemi.color.set('#8FB0E6'); hemi.groundColor.set('#B9C9E2'); hemi.intensity = 1.05;

@@ -291,6 +291,7 @@ function updateWalk(dt) {
   //   12-09 使用者：魚躍落地後「遊戲位置也一起滑」→ 魚躍撲出去後段只減速到 6 成（以前 1.5 成，最後 0.1 秒多往前約 0.2 m），落地後接著滑 0.22 秒慢慢停（約 0.08 m × 每秒速度），速度連續、鏡頭不會頓一下再衝
   //   12-09 使用者：側接「停下來再久一點、不會那麼快就起來、要有後搖」→ 側倒躺（坐）著 1.25 秒（魚躍照舊 0.75）
   const dv = walk.dive;
+  if (dv || walk.down > 0) vbAssist(0, dt, true);   /* 12-29 撲出去、倒在地上（約 1.2 秒）也要看得到落點圈 */
   if (dv) { dv.t += dt; const e = clamp(dv.t / 0.45, 0, 1), f2v = e < 0.6 ? 1 : 1 - (e - 0.6) / 0.4 * (walk.diveFish === true ? 0.4 : walk.diveFish === false ? 0.45 : 0.85); vx = dv.vx * f2v; vz = dv.vz * f2v; if ((walk.diveFish === true || walk.diveFish === false) && e > 0.6) { const x0 = (1 - (e - 0.6) / 0.4 * 0.85) * dt; dv.ex = dv.ex || [0, 0]; dv.ex[0] += vx * dt - dv.vx * x0; dv.ex[1] += vz * dt - dv.vz * x0; }   /* ex＝比以前多跑的距離（碰球判定扣掉，接得到的範圍不變） */ walk.target = null; if (e >= 1) { walk.dive = null; walk.down = walk.slipDown || (walk.diveFish === true ? 0.75 : walk.diveFish === false ? 1.2 : 0.75); walk.down0 = walk.down; walk.slideV = walk.diveFish === true && !walk.slipDown ? [dv.vx, dv.vz] : null; { const l = Math.hypot(dv.vx, dv.vz); walk.rollV = walk.diveFish === false && !walk.slipDown && l > 0.1 ? [dv.vx / l, dv.vz / l, l * 0.55] : null; } walk.slipDown = 0; sfx('slide', 0.8); } }   /* slipDown：香蕉滑倒要躺比較久（07-z-fun-items2） */
   else if (walk.down > 0) {
     walk.down -= dt; vx = vz = 0;
@@ -299,7 +300,7 @@ function updateWalk(dt) {
     if (walk.slideV) { const u = ((walk.down0 || 0.75) - walk.down) / 0.22; if (u >= 0 && u < 1) { const k = 0.6 * (1 - u ** 1.5); vx = walk.slideV[0] * k; vz = walk.slideV[1] * k; } else walk.slideV = null; }   // 魚躍落地滑行：接著撲救最後的速度（6 成）慢慢變慢，滑到腳放下來停
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
-  else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
+  else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; vbAssist(0, dt, true); }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : BLKT && !TRIAL ? blktMv(dt) : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
   if (walk.jserve && walk.jserve.mv && !walk.jserve.hit && !walk.air) walk.vel = walk.jserve.mv;   /* 手機跳發自動助跑：已經在 updateJumpServe 走過了，這裡只給動作看速度 */

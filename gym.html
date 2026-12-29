@@ -2106,6 +2106,7 @@ import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial, BALLS, myBall } from './js/ball-look.js';
 import { setShade } from './js/look-shade.js';
+import { cheapSkin } from './js/cheap-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
 import { devIcon, devKind } from './js/device-icon.js';   // 記分板名字旁的裝置圖示（跟大廳名牌、載入畫面同一套）
@@ -2491,6 +2492,7 @@ const host = $('canvas-host');
    後製每張要多寫一張半精度暫存畫面＋轉色＋SMAA 三次，共約 4 次全畫面；手機顯示卡的多重取樣反鋸齒（antialias）幾乎不花力氣，邊一樣平順、不會糊 */
 const PHONE_DIRECT = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const renderer = new THREE.WebGLRenderer({ antialias: PHONE_DIRECT });
+cheapSkin(THREE.ShaderChunk);   // 12-29 骨架少算一半以上的乘法，結果一樣（要在任何材質編譯之前）
 {   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）；12-24 電腦也用
   const a = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', c = THREE.ShaderChunk.lights_fragment_maps;
   if (c.includes(a)) THREE.ShaderChunk.lights_fragment_maps = c.replace(a, 'radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
@@ -5367,7 +5369,7 @@ function mapFarRing(k, order, fade = 0) {
 // 整片天空（一顆大球，跟長圖同一個中心、一樣遠）：球只做到地平線下一點（0.56），圖也只取到那裡
 function mapFarSky(n, k) {
   const F = MAP_FAR[k], g = new THREE.SphereGeometry(F.R, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 1 - u.getX(i), 1 - (1 - u.getY(i)) * 0.56);
-  const m = new THREE.Mesh(g, mapFarMat({})); m.material.map = mapFarImg(n, m); m.position.y = F.y; m.renderOrder = -30; m.frustumCulled = false; return m;
+  const m = new THREE.Mesh(g, mapFarMat({})); m.material.map = mapFarImg(n, m); m.position.y = F.y; m.userData.last = 99; m.frustumCulled = false; return m;   /* 12-29 天空最後才畫（以前最先）：被地面、人擋住的地方就不用算，畫面一樣（排序在 02-render-setup 的 setOpaqueSort） */
 }
 // ---------------------------------------------------------------- 水田（2026-12-24 使用者：「像可能都有那種水田…大家在泥巴裡面去打排球」「旁邊可以做像二林水田盃的場景」
 //   「不會穿鞋子在這裡打，腳本來就會陷在水裡面，然後跑起來會有泥水潑起來」「不要水田那個旗子」）
@@ -6039,7 +6041,7 @@ function hfMarksRebuild(lines) {
   for (let i = 0; i < nb.length; i++) { const d = nb[i] - B[i]; if (d) A[i] += d; }
   HF.base = nb; HF.rects.push([0, 0, HF.W - 1, HF.H - 1]);
   // 溝底露出比較深、比較濕的沙：把溝的位置交給沙的材質畫深一點（最多 4 條；被踩亂了也看得出那條線）
-  const U = MAPX.sandU; if (U) { for (let k = 0; k < 4; k++) { const l = lines[k]; U.uLn.value[k].set(l ? l[0] : 0, l ? l[1] : 0, l ? l[2] : 0, l ? l[3] : 0); } U.uLnW.value = lines[0] ? lines[0][5] : 0.06; }
+  const U = MAPX.sandU; if (U) { U.uLnOn.value = lines.length; for (let k = 0; k < 4; k++) { const l = lines[k]; U.uLn.value[k].set(l ? l[0] : 0, l ? l[1] : 0, l ? l[2] : 0, l ? l[3] : 0); } U.uLnW.value = lines[0] ? lines[0][5] : 0.06; }
 }
 function hfInit() {
   if (HF.tex) return;
@@ -6099,6 +6101,22 @@ function hfFlush() {
     renderer.copyTextureToTexture(new THREE.Vector2(a0, b0), { isDataTexture: true, image: { width: w, height: h, data: gb.subarray(0, w * h * 4) } }, HF.tex);
   });
 }
+// 12-29 手機不燙：沙、雪的天空光每一點都要在環境圖上找半天 → 先把「朝哪邊會收到多少光」畫成一張 32x32 的小圖（只要朝上的半球），畫的時候查一次
+function mapEnvUp(env) {
+  const S = MAPX.envUp || (MAPX.envUp = { rt: null, of: null }); if (S.of === env && S.rt) return S.rt.texture;
+  const w = env.image.width, h = env.image.height, lod = Math.log2(h) - 2;
+  S.rt ||= new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType, depthBuffer: false });
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { envMap: { value: env } }, defines: { ENVMAP_TYPE_CUBE_UV: 1, CUBEUV_TEXEL_WIDTH: (1 / (3 * Math.max(2 ** lod, 7 * 16))).toFixed(10), CUBEUV_TEXEL_HEIGHT: (1 / h).toFixed(10), CUBEUV_MAX_MIP: lod.toFixed(1) },
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: '#include <common>\n#include <cube_uv_reflection_fragment>\nuniform sampler2D envMap; varying vec2 vP; void main() { float r2 = dot(vP, vP); vec2 p = r2 > 0.98 ? vP * sqrt(0.98 / r2) : vP; gl_FragColor = vec4(textureCubeUV(envMap, vec3(p.x, sqrt(max(0.0, 1.0 - dot(p, p))), p.y), 1.0).rgb, 1.0); }' });
+  const sc = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), o = renderer.getRenderTarget(); q.frustumCulled = false; sc.add(q);
+  renderer.setRenderTarget(S.rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(o); m.dispose(); q.geometry.dispose(); S.of = env; return S.rt.texture;
+}
+// 天空光查小圖（mapEnvUp）；光滑的面（海）倒影照舊在環境圖上找
+const envUpGlsl = (f) => 'uniform sampler2D uEn;\n' + f.replace('#include <lights_fragment_maps>', 'iblIrradiance += PI * envMapIntensity * texture2D(uEn, inverseTransformDirection(geometryNormal, viewMatrix).xz * 0.5 + 0.5).rgb; radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);');
+// 貼圖用世界座標鋪（左右＝x、上下＝-z）：凹凸圖的方向是固定的，不用每一點從旁邊的點推算
+const worldUvGlsl = (f) => f.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; mat3 tbn; { vec3 wx = viewMatrix[0].xyz; tbn[0] = normalize(wx - normal * dot(wx, normal)); tbn[1] = cross(normal, tbn[0]); tbn[2] = normal; }');
+function mapSandEnv() { if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
 function mapSandMat(sand) {
   if (MAPX.sandMat) return MAPX.sandMat;
   const m = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.nor, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, roughness: 0.96, envMapIntensity: 0.3 });
@@ -6108,25 +6126,29 @@ function mapSandMat(sand) {
      沙子占沙灘畫面大半 → 12-24 先算好放進圖裡（hgFill），畫的時候讀 1 次；手機坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
   const SN = MAPX.kind === 'snow';
   if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.6, 0.6); }
-  m.customProgramCacheKey = () => 'mapSand4' + (MAP_LITE ? 'L' : '') + (SN ? 'S' : '');
+  // 12-29 手機不燙（樣子不變，跟舊的最多差 1 個色階）：場外坑、三米線用到才算；天空光查小圖；貼圖方向固定、不用每一點重算
+  U.uLnOn = { value: 0 }; U.uEn = { value: null };
+  m.customProgramCacheKey = () => 'mapSand' + (MAP_LITE ? '5L' : '4') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
+    const TF = (w) => `(1.0 - smoothstep(22.0, 38.0, length(${w}))) * smoothstep(1.0, 5.0, shoreD(${w})) * 0.6`;   // 12-22 場外的坑淡一點、只到球場附近（遠處的沙不是滿地坑洞）
     sh.vertexShader = 'varying vec2 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xz;');
     sh.fragmentShader = `uniform sampler2D uHF;
 uniform sampler2D uHT;
 uniform vec4 uHFb;
 uniform vec4 uLn[4];
-uniform float uLnW;
+uniform float uLnW, uLnOn;
 varying vec2 vSW;
 float lnDist(vec2 p, vec4 l) { vec2 a = l.xy, b = l.zw, ab = b - a; float L2 = dot(ab, ab); if (L2 < 1e-4) return 1e3; float t = clamp(dot(p - a, ab) / L2, 0.0, 1.0); return length(p - a - ab * t); }
 ${SN ? 'float shoreD(vec2 p) { return 99.0; }' : MAP_SHORE_GLSL}
 // 這一點的沙面：左右斜度、前後斜度、坑影、高低（公尺）。場地附近用會變的那張，外面用重複鋪的踩痕圖（tf＝外面要不要有坑：太遠、靠海的不要）
-vec4 sandAt(vec2 w, vec2 gx, vec2 gy, float tf) {
+vec4 sandAt(vec2 w, vec2 gx, vec2 gy${MAP_LITE ? '' : ', float tf'}) {
   vec2 uv = (w - uHFb.xy) * uHFb.zw, ed = min(uv, 1.0 - uv);
   float e = smoothstep(0.0, 0.05, min(ed.x, ed.y)); vec4 a = vec4(0.0);
   const vec4 K = vec4(${(2 * HG_MAX).toFixed(1)}, ${(2 * HG_MAX).toFixed(1)}, 1.0, ${HF.span.toFixed(3)}), B = vec4(${(-HG_MAX).toFixed(1)}, ${(-HG_MAX).toFixed(1)}, 0.0, ${HF.lo.toFixed(3)});
   if (e > 0.0) a = textureGrad(uHF, uv, gx * uHFb.zw, gy * uHFb.zw) * K + B;
   if (e >= 1.0) return a;   // 12-17 球場附近外面那張用不到，不白讀
+  ${MAP_LITE ? `float tf = ${TF('w')};` : ''}
   if (tf <= 0.0) return a * e;
   const float T = ${(1 / HT_SIZE).toFixed(6)};
   return mix((textureGrad(uHT, w * T, gx * T, gy * T) * K + B) * vec4(tf, tf, tf / ${HT_TALL.toFixed(1)}, tf), a, e);
@@ -6134,22 +6156,23 @@ vec4 sandAt(vec2 w, vec2 gx, vec2 gy, float tf) {
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 hGx = dFdx(vSW) * 0.3, hGy = dFdy(vSW) * 0.3;   // 取清楚一點的那層（斜著看遠處不會糊掉）
-      float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(22.0, 38.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)) * 0.6   /* 12-22 場外的坑淡一點、只到球場附近（遠處的沙不是滿地坑洞） */, hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
-      vec4 sS = sandAt(vSW, hGx, hGy, hTf); float hC = sS.w;
+      float hCam = length(vSW - cameraPosition.xz), ${MAP_LITE ? '' : `hTf = ${TF('vSW')}, `}hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
+      vec4 sS = sandAt(vSW, hGx, hGy${MAP_LITE ? '' : ', hTf'}); float hC = sS.w;
       { float sh = ${SN && MAP_LITE ? 'smoothstep(0.004, 0.05, -hC) * 0.75' /* 手機雪地：凹越深越藍（雪坑本來就是藍藍的） */ : 'sS.z'};
         ${SN ? `sh = max(sh, smoothstep(0.01, 0.06, -hC) * 0.55);   // 雪：深的坑底照不到光，偏藍
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.74, 0.95), sh * max(hNear, 0.5) * 0.85) * (1.0 + clamp(hC * 2.0, -0.08, 0.03));` : `diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));`}
-        float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
-        diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
+        ${MAP_LITE ? 'if (uLnOn > 0.5) {' : '{'} float ld = min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])); ${MAP_LITE ? 'if (uLnOn > 2.5)' : ''} ld = min(ld, min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
+        diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); } }`)
       .replace('#include <opaque_fragment>', `{ float gq = 1.0 - diffuseColor.a; if (gq > 0.1) { vec3 gv = normalize(cameraPosition - vec3(vSW.x, 0.0, vSW.y));   // 一粒一粒閃：每一粒朝的方向不同，走動時亮的換別粒；遠處縮小圖混在一起自己就沒了
         outgoingLight += vec3(${SN ? '0.85, 0.95, 1.1' : '1.0, 0.92, 0.75'}) * pow(max(0.0, sin(gq * 300.0 + dot(gv, vec3(37.0, 23.0, 41.0)))), 10.0) * ${SN ? '1.5' : '0.8'}; } }
       #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 hg = vec3(-sS.x, 0.0, -sS.y) * 2.2 * (0.4 + 0.6 * hNear);
         normal = normalize(normal + mat3(viewMatrix) * hg); }`);
+    if (MAP_LITE) sh.fragmentShader = worldUvGlsl(envUpGlsl(sh.fragmentShader));
   };
   // 貼圖用世界座標鋪（大地面、場地細沙兩塊接得起來）：uv 直接算成 x／2.5、z／2.5
-  return (MAPX.sandMat = m);
+  MAPX.sandMat = m; mapSandEnv(); return m;
 }
 // 沙地、雪地只有一整塊：球場附近每 35 cm 一格（起伏、沙堆才畫得出來），往外越來越疏
 // 12-25 省三角形（一塊 12 萬 → 4 萬）：最密的只留球場和自由區（以前到 24×17 公尺，坑洞、腳印是畫在表面上的、不靠格子），往外疏得快一點；
@@ -6161,7 +6184,7 @@ function mapBuildGround(sand) {
   const sunk = (i, j) => mapShoreD(xs[i], zs[j]) < -20;
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { if (!sn && sunk(i, j) && sunk(i + 1, j) && sunk(i, j + 1) && sunk(i + 1, j + 1)) continue; const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.raycast = () => {};
+  const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.userData.last = 50; o.raycast = () => {};   /* 12-29 沙、雪晚點畫：被人、道具擋住的地方不用算 */
   MAPX.gnd = { xs, zs, nx, nz, pos };
   return [o];
 }
@@ -6213,20 +6236,19 @@ float bedY(float d) { return SEA + 0.03 + d * (d < 0.0 ? 0.08 : 0.045); }
 float along(vec2 p) { float s = p.x + p.y; return 0.035 * sin(s * 0.083) + 0.025 * sin(s * 0.21 + 1.3); }
 float swellQ(vec2 p, float d) { return fract(d / 26.0 - uT / 7.0 + along(p)); }   // 0＝浪頂；隨時間往岸邊走
 float crest(float q) { return pow(0.5 + 0.5 * cos(6.2832 * q), 3.0); }
-float runup(vec2 p) {   // 這一刻水沖上沙灘到多遠（m，0＝平常的水邊）：浪一到很快沖上來、再慢慢退
-  float ph = fract(uT / 7.0 - along(p) - 0.12);
+float runup(vec2 p, float ph) {   // 這一刻水沖上沙灘到多遠（m，0＝平常的水邊）：浪一到很快沖上來、再慢慢退
   float up = ph < 0.2 ? smoothstep(0.0, 0.2, ph) : 1.0 - smoothstep(0.2, 0.95, ph);
   return -0.8 + 3.6 * up * (0.7 + 0.3 * sin(uT * 0.23 + (p.x + p.y) * 0.04));
 }
-float seaH(vec2 p) {
-  float d = shoreD(p), q = swellQ(p, d);
+float seaHq(vec2 p, float d, float c, float ph) {   // d＝離岸多遠、c＝浪頂、ph＝沖上沙灘的時間點：先算好的直接給，不重算
   float amp = mix(0.16, 0.34, smoothstep(-45.0, -8.0, d)) * (1.0 - 0.75 * smoothstep(-7.0, -1.5, d));   // 靠岸變高、碎掉就變矮
-  float y = SEA + amp * (crest(q) - 0.3)
+  float y = SEA + amp * (c - 0.3)
     + 0.035 * sin(dot(p, vec2(0.61, 0.33)) + uT * 2.1) + 0.025 * sin(dot(p, vec2(-0.43, 0.71)) + uT * 2.7) + 0.05 * sin(dot(p, vec2(0.05, 0.12)) - uT * 0.9);
-  float lvl = bedY(runup(p)) + 0.004;   // 沖上沙灘的那層水：水面是平的，水邊自然停在沙面跟它一樣高的地方
+  float lvl = bedY(runup(p, ph)) + 0.004;   // 沖上沙灘的那層水：水面是平的，水邊自然停在沙面跟它一樣高的地方
   y = mix(y, max(y, lvl), smoothstep(-7.0, -1.0, d));
   return mix(y, lvl, smoothstep(-1.0, 0.5, d));
-}`;
+}
+float seaH(vec2 p) { float d = shoreD(p), al = along(p); return seaHq(p, d, crest(fract(d / 26.0 - uT / 7.0 + al)), fract(uT / 7.0 - al - 0.12)); }`;
 function mapBuildSea() {
   const st = MAP_LITE ? 1.7 : 1.25, gr = MAP_LITE ? 1.11 : 1.09, xs = mapSeaAxis(-700, 700, -36, 36, st, gr), zs = mapSeaAxis(-900, 300, -45, 35, st, gr), nx = xs.length, nz = zs.length;
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), nor = new Float32Array(nx * nz * 3), idx = [];
@@ -6240,7 +6262,9 @@ function mapBuildSea() {
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -200), 1200);
   const nm = mapWaveTex(), U = { uT: { value: 0 }, uFoam: { value: mapFoamTex() }, uSunV: { value: new THREE.Vector3() } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 0.06, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.3 });   // 天空倒影太強海會變灰白
-  m.customProgramCacheKey = () => 'mapSea2';
+  // 12-29 手機不燙：岸邊距離、浪的位置以前在每一點重算三次 → 算一次大家用（結果一樣）；天空光、貼圖方向跟沙地用同一個省法
+  U.uEn = { value: null };
+  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea3L' : 'mapSea2';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = MAP_SEA_GLSL + '\nvarying vec2 vXZ;\n' + sh.vertexShader
@@ -6250,7 +6274,7 @@ function mapBuildSea() {
     sh.fragmentShader = MAP_SEA_GLSL + '\nuniform sampler2D uFoam;\nuniform vec3 uSunV;\nvarying vec2 vXZ;\nfloat gFoam = 0.0;\n' + sh.fragmentShader
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = normalize( ( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz * 2.0 - 1.0 ) + ( texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz * 2.0 - 1.0 ) );\n\tmapN.xy *= 1.0 - 0.8 * gFoam;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      float d = shoreD(vXZ), q = swellQ(vXZ, d), sY = seaH(vXZ), depth = sY - bedY(d), c = crest(q);
+      ${MAP_LITE ? `float d = shoreD(vXZ), al = along(vXZ), q = fract(d / 26.0 - uT / 7.0 + al), c = crest(q), ph = fract(uT / 7.0 - al - 0.12), sY = seaHq(vXZ, d, c, ph), depth = sY - bedY(d);` : 'float d = shoreD(vXZ), q = swellQ(vXZ, d), sY = seaH(vXZ), depth = sY - bedY(d), c = crest(q);'}
       vec3 wc = mix(vec3(0.1, 0.8, 0.72), vec3(0.0, 0.58, 0.68), smoothstep(0.0, 1.6, depth));   // 照片：白沙底的淺水亮青綠、往外變藍綠、遠處深藍   // 水本身很少散射光：顏色要暗，亮的部分靠天空倒影
       wc = mix(wc, vec3(0.0, 0.25, 0.55), smoothstep(2.5, 9.0, depth));
       float brk = smoothstep(-11.0, -6.0, d) * (1.0 - smoothstep(-1.5, 0.0, d));
@@ -6259,7 +6283,7 @@ function mapBuildSea() {
       float fb = brk * (smoothstep(0.62, 0.99, q) + 1.2 * exp(-pow(q * 12.0, 2.0)));   // 碎浪：浪頂＋後面拖一片白
       fb *= smoothstep(0.05, 0.5, fp + 0.5 * fb);
       float edge = (1.0 - smoothstep(0.004, 0.045, depth)) * smoothstep(-2.5, -0.5, d);   // 沖上來那層水的最前緣
-      float ph = fract(uT / 7.0 - along(vXZ) - 0.12);
+      ${MAP_LITE ? '' : 'float ph = fract(uT / 7.0 - along(vXZ) - 0.12);'}
       float lace = smoothstep(0.5, 0.72, fp2) * smoothstep(-3.0, 0.0, d) * (ph > 0.2 ? 0.75 : 0.35);   // 退下去時留下的網狀泡沫
       float cap = smoothstep(0.93, 1.0, c) * smoothstep(0.62, 0.85, fp) * 0.45 * (1.0 - smoothstep(-16.0, -10.0, d));   // 外海零星白頭浪
       gFoam = clamp(fb + edge * 0.9 * (0.6 + 0.4 * fp2) + lace * smoothstep(0.0, 0.02, depth) + cap, 0.0, 1.0);
@@ -6269,9 +6293,10 @@ function mapBuildSea() {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 rv = reflect(-normalize(vViewPosition), normal); float sd = max(dot(rv, uSunV), 0.0);   // 太陽在浪上的反光，一閃一閃
         totalEmissiveRadiance += (vec3(1.0, 0.84, 0.6) * pow(sd, 300.0) * 7.0 + vec3(1.0, 0.72, 0.45) * pow(sd, 40.0) * 0.6) * (1.0 - gFoam); }`);
+    if (MAP_LITE) sh.fragmentShader = worldUvGlsl(envUpGlsl(sh.fragmentShader));
   };
   const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.renderOrder = -1;
-  MAPX.sea = nm; MAPX.seaU = U;
+  MAPX.sea = nm; MAPX.seaU = U; mapSandEnv();
   return [mesh];
 }
 // 棕櫚樹：一棵彎的樹幹（一節一節）＋一圈下垂的葉子＋椰子；兩種彎法，全部用 InstancedMesh 畫
@@ -6532,7 +6557,7 @@ function mapLight(on) {
     if (MAPX.kind === 'paddy') { paddyLight(); return; }
     scene.background = new THREE.Color('#A9D4F0');   // 看得到的天空是算好的圖（mapFarSky，12-25）；這是圖還沒到的時候
     if (!MAPX.env) { const sky = mapSkyTex(); MAPX.env = mapSkyEnv(sky); sky.dispose(); }   // 照在人、球、海面上的光照舊用原本畫的天空算，算完就丟
-    scene.environment = MAPX.env;
+    scene.environment = MAPX.env; mapSandEnv();
     scene.fog = new THREE.Fog('#E6E1D8', 240, 750);   // 遠處一點暖暖的霧氣
     hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
     BALL_OPEN.on = BALL_OPEN.sand = true;
@@ -6980,7 +7005,7 @@ function snowLight() {
   const sky = MAPX.sky || (MAPX.sky = snowSkyTex(MAP_LITE));
   scene.background = sky;
   if (!MAPX.env) MAPX.env = mapSkyEnv(sky);
-  scene.environment = MAPX.env;
+  scene.environment = MAPX.env; mapSandEnv();
   scene.fog = new THREE.Fog('#22365A', 70, 420);
   /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
   hemi.color.set('#8FB0E6'); hemi.groundColor.set('#B9C9E2'); hemi.intensity = 1.05;
@@ -10488,6 +10513,7 @@ function updateWalk(dt) {
   //   12-09 使用者：魚躍落地後「遊戲位置也一起滑」→ 魚躍撲出去後段只減速到 6 成（以前 1.5 成，最後 0.1 秒多往前約 0.2 m），落地後接著滑 0.22 秒慢慢停（約 0.08 m × 每秒速度），速度連續、鏡頭不會頓一下再衝
   //   12-09 使用者：側接「停下來再久一點、不會那麼快就起來、要有後搖」→ 側倒躺（坐）著 1.25 秒（魚躍照舊 0.75）
   const dv = walk.dive;
+  if (dv || walk.down > 0) vbAssist(0, dt, true);   /* 12-29 撲出去、倒在地上（約 1.2 秒）也要看得到落點圈 */
   if (dv) { dv.t += dt; const e = clamp(dv.t / 0.45, 0, 1), f2v = e < 0.6 ? 1 : 1 - (e - 0.6) / 0.4 * (walk.diveFish === true ? 0.4 : walk.diveFish === false ? 0.45 : 0.85); vx = dv.vx * f2v; vz = dv.vz * f2v; if ((walk.diveFish === true || walk.diveFish === false) && e > 0.6) { const x0 = (1 - (e - 0.6) / 0.4 * 0.85) * dt; dv.ex = dv.ex || [0, 0]; dv.ex[0] += vx * dt - dv.vx * x0; dv.ex[1] += vz * dt - dv.vz * x0; }   /* ex＝比以前多跑的距離（碰球判定扣掉，接得到的範圍不變） */ walk.target = null; if (e >= 1) { walk.dive = null; walk.down = walk.slipDown || (walk.diveFish === true ? 0.75 : walk.diveFish === false ? 1.2 : 0.75); walk.down0 = walk.down; walk.slideV = walk.diveFish === true && !walk.slipDown ? [dv.vx, dv.vz] : null; { const l = Math.hypot(dv.vx, dv.vz); walk.rollV = walk.diveFish === false && !walk.slipDown && l > 0.1 ? [dv.vx / l, dv.vz / l, l * 0.55] : null; } walk.slipDown = 0; sfx('slide', 0.8); } }   /* slipDown：香蕉滑倒要躺比較久（07-z-fun-items2） */
   else if (walk.down > 0) {
     walk.down -= dt; vx = vz = 0;
@@ -10496,7 +10522,7 @@ function updateWalk(dt) {
     if (walk.slideV) { const u = ((walk.down0 || 0.75) - walk.down) / 0.22; if (u >= 0 && u < 1) { const k = 0.6 * (1 - u ** 1.5); vx = walk.slideV[0] * k; vz = walk.slideV[1] * k; } else walk.slideV = null; }   // 魚躍落地滑行：接著撲救最後的速度（6 成）慢慢變慢，滑到腳放下來停
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
-  else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
+  else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; vbAssist(0, dt, true); }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : BLKT && !TRIAL ? blktMv(dt) : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
   if (walk.jserve && walk.jserve.mv && !walk.jserve.hit && !walk.air) walk.vel = walk.jserve.mv;   /* 手機跳發自動助跑：已經在 updateJumpServe 走過了，這裡只給動作看速度 */
@@ -14832,14 +14858,16 @@ function netPeerSnapshot(p2, d, now) {
     const after = netPeerSample(buf, p2.netTime); p2.netEx = (p2.netEx || 0) + before.x - after.x; p2.netEz = (p2.netEz || 0) + before.z - after.z;
   }
   if (d.jp && d.jp.s !== p2.jpS && d.jp.y0 != null && p2.jump && p2.jump.vy != null) {   // 對方放開空白鍵提早落下：從他現在的高度接著算
-    p2.jpS = d.jp.s; const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
+    p2.jpS = d.jp.s; const L = p2.jump.sv != null ? clamp((late - p2.jump.sv) / 1000, 0, 0.35) : Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
     Object.assign(p2.jump, { g, vy: d.jp.vy - g * L, y: d.jp.y0 + d.jp.vy * L - 0.5 * g * L * L });
   }
   if (d.jp && d.jp.s !== p2.jpS) {
     const first = p2.jpS == null; p2.jpS = d.jp.s;
     if (!first || hadState || row.y > 0) {
-      const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;   /* 這筆晚到多少也要算：不然畫面上比本人晚落地 */
+      const sv = p2.tossP && !p2.tossP.end && !VM.host ? p2.tossP.lag : null;   /* 12-29 發球的跳躍：照消息到的時間跳，不往前補延遲——跟拋球、揮手、真的球同一個時間（13-match-6v6.js peerTossTime） */
+      const L = sv != null ? clamp((late - sv) / 1000, 0, 0.35) : Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;   /* 這筆晚到多少也要算：不然畫面上比本人晚落地 */
       p2.jump = d.jp.vy ? { g, vy: d.jp.vy - g * L, y: d.jp.vy * L - 0.5 * g * L * L } : { h: d.jp.h, T: d.jp.T, t: L };
+      if (sv != null) p2.jump.sv = sv;
       p2.netLanded = false; netJumpAnchor(p2, row, late, true);
     }
   } else if (p2.jump) netJumpAnchor(p2, row, late, false);
@@ -14868,7 +14896,7 @@ function netPeerSample(buf, time) {   // 某個時間點他在哪；超過最新
    現在空中照「現在時間」跟著他飛：起跳先用助跑速度的 0.35 倍估（vbJump 的空中速度），之後每收到一筆位置就照實際速度重算；
    畫面上原本的位置和新位置的差距（e）很快淡掉，不瞬移。只改收的一方，訊息不變 */
 function netJumpAnchor(p2, row, late, start) {
-  const j = p2.jump, age = Math.min(0.35, netLat(p2.id) + late / 1000);
+  const j = p2.jump, age = j.sv != null ? clamp((late - j.sv) / 1000, 0, 0.35) : Math.min(0.35, netLat(p2.id) + late / 1000);
   let vx = row.vx * 0.35, vz = row.vz * 0.35;
   if (!start) {
     const from = p2.buf.find((q) => q.t >= j.from && q.t >= row.t - 170);
@@ -25290,10 +25318,22 @@ function vbFoeBall(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者：「一傳接起來 就不見了」「站哪裡的不用吧 但是球要有落點圈 就是隊友接到哪 跟對發打過來的意思一樣」：
    隊友一傳（我們這隊第一下、不是自己碰的）也畫白色落點圈；不把人帶過去（12-17 拿掉的藍圈是舉球員要站的位置，這裡只畫球掉到地上的地方） */
+/* 12-29 使用者「還是會沒有球落點的問題」：以前只看隊友的第一下。現在自己接起來的（以前整段沒有圈）、第二下用接的、第二下沒舉好的，掉在自己半場都畫；
+   舉得好、有人會去扣的照舊不畫（給你的有黃圈），第三下、發球、打過去的也不畫（救不了或不用救） */
 function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有這個函式，上面用 typeof 擋）
-  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || b.mine) return false;
-  const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
-  return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] === 1;
+  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || /^(serve|spike|tip|hit)$/.test(b.lk || '')) return false;
+  const me = vmTeamOf(vmMe()), T = vmTouchNow() || {}, wait = !!b.mine && (T.last !== vmMe() || !!T.blk && b.lk !== 'block');   // wait＝自己剛碰到，連線的紀錄還沒到
+  if (me < 0 || T.serve && !wait || T.team !== me && !wait) return false;
+  const n = T.team !== me || T.serve ? 1 : T.n + (wait ? 1 : 0); return n === 1 || n === 2 && (b.lk !== 'set' || vbSetOff(b));
+}
+// 沒舉好：掉到 2.5 公尺以下還沒有人扣，或一舉出去就看得出舉到標誌桿外、沒有隊友趕得到（電腦互打 400 顆有人扣的舉球，沒有一顆掉到 2.3 公尺以下才扣）
+function vbSetOff(b) {
+  if (b.v.y < 0 && b.m.position.y < 2.5) return true;
+  if (b.offT !== b.setT) {
+    b.offT = b.setT; const s = vbPredict(vbTruePos(b), b.v, 2.6, b), by = b.mine ? vmMe() : (vmTouchNow() || {}).last, [x, z] = s ? vmL(s.x, s.z) : [0, 0];
+    b.off = !s || Math.abs(z) > 5.2 || !VM.team[vmTeamOf(vmMe())].some((id) => { const q = id !== by && vmPosNow(id); return q && Math.hypot(q.x - x, q.z - z) < 1.2 + 3.2 * s.t; });
+  }
+  return b.off;
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
@@ -25306,12 +25346,14 @@ function vbDrillFeed(b) {
   const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
   return !b || (b === TUT_COACH.ball && !TUT_COACH.settled && !b.mine && !b.floorHit && (b.lk || '') === k);
 }
-function vbAssist(inputMag, dt) {
+/* only＝撲出去、倒在地上、舉球轉盤開著：只更新落點圈（以前這段時間完全沒算，圈停在舊的地方或整段沒有），不當成要接的球 */
+function vbAssist(inputMag, dt, only = false) {
   VB.target = null; VB.land = null;
   const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && !TUT_COACH.id;   // prac＝自由練習的自己玩（沒開陪練）
   if ((drill && !vbDrillFeed()) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;
   if (walk.hold || walk.sit) return null;
-  const ct = vbCourt(); if (!ct) return null;
+  /* 比賽中：追球追到場外、踩過中線，也照自己隊的半場算（以前離場太遠就整個沒有圈） */
+  const mt = VM.on && VM.c && typeof vmSide === 'function' ? vmTeamOf(vmMe()) : -1, ct = mt >= 0 ? { c: VM.c, lx: vmSide(mt) } : vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
@@ -25319,20 +25361,22 @@ function vbAssist(inputMag, dt) {
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
       feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed, foe = !far && typeof vbFoeBall === 'function' && vbFoeBall(b);
     if (drill && !feed) continue;
-    let only = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
-    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((only = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
+    let just = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((just = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
-    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; only = true; }
-    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
-    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (only && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
+    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; just = true; }
+    let pr = vbPredict(bp, b.v, 0.8, b); if (!pr && (mate || foe)) { pr = vbPredict(bp, b.v, BALL_R, b); just = true; }   /* 彈得很低、到不了腰高的球 */
+    if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5)) continue;
+    if (vbNetStop(ct.c, bp, b, pr)) { if (!mate) continue; const [l0, z0] = toLocalOf(ct.c, bp.x, bp.z), [l1, z1] = toLocalOf(ct.c, pr.x, pr.z), f = l0 / (l0 - l1), [x, z] = toWorldOf(ct.c, sg * 0.35, z0 + (z1 - z0) * f); pr = { t: pr.t, x, z, at: true }; }   /* 自己隊接去撞網的：會沿著網子掉下來，圈畫在網子底下 */
+    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (just && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
     const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr;
-    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe) continue; only = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
+    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe && !mate) continue; just = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
-    if (mate || only || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
+    if (mate || just || (feed && (!vbFeedRecv(b) || walk.air || d > Math.max(hold ? aM : 0, 3.5)))) {   /* 練習：跟比賽一樣的距離內才算「要你接」，遠的只畫圈 */
       if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
-  VB.target = best; VB.land = best ? null : land;
-  return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
+  VB.target = only ? null : best; VB.land = only ? best || land : best ? null : land;
+  return !only && typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
 }
 /* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
    - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：手機固定 5 m；電腦預設關、打開也是 5 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
@@ -25540,7 +25584,7 @@ function vbRings() {
   const now = performance.now(), w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
   const t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w; VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) {
-    const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
+    const pr = t.at ? t : vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
     R.k = clamp(R.k + ((on ? 1 : -1) * Math.min(100, now - R.t)) / 180, 0, 1); R.t = now; if (on) { R.x = w.x; R.z = w.z; }
     const e = R.k * R.k * (3 - 2 * R.k);
     VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); VB.ringEnd = { b: t.b, y: t.b.m.position.y, k: vbRingKey(t.b), t: now, end: 0 };
@@ -29092,21 +29136,45 @@ function vmMissStep(dt) {
   if (!VM.on || M.rd !== vmRoundNow() || VM.ball && balls.includes(VM.ball)) { vmMissClear(); return; }
   M.h += dt; tossDrop(M.m.position, M.p1, M.v, M.h);
 }
+/* 12-29 使用者「球整個掉下來了才發到，看起來像是用腳在發球」：以前拋球照對方的「現在」畫（扣掉延遲），可是打出去的消息還要一趟才到，這段時間球一直往下掉
+     （來回 300 毫秒＝低 1.3 公尺）→ 畫的時間改成「消息到的時間」：跟揮手、跳起來（07-net.js netPeerSnapshot 的 sv）、真的球同一個延遲。
+     k＝聽說他還在拋的最後一刻（拋了幾秒）、hit＝他打到的那一刻。t0 照舊是對方的現在：判越位、8 秒用的，不動 */
+const TOSS_WAIT = 0.35, tossY = (T, e) => T.p1.y + T.v.y * (e - JS_REL) - 4.9 * (e - JS_REL) * (e - JS_REL);   // 真的球還沒到，最多在手邊等幾秒
+function tossHeard(p2, T, now) {   // 這筆消息是拋出去幾秒時送的；lag＝這次拋球的消息平常晚多少（取比較早到的那四分之一）
+  const st = p2.netStamp != null && p2.netOffset != null ? p2.netStamp : null, at = st == null ? now : st + p2.netOffset;
+  T.off = st == null ? null : p2.netOffset; if (T.lates.length < 12) { T.lates.push(clamp(now - at, 0, 150)); T.lag = T.lates.slice().sort((a, b) => a - b)[T.lates.length >> 2]; }
+  return st == null ? null : (st - T.s0) / 1000;
+}
 function peerTossSync(p2, d, from) {
-  const q = d.tp, now = performance.now();
+  const q = d.tp, now = performance.now(), T0 = p2.tossP;
+  if (T0 && !T0.end) { const k = tossHeard(p2, T0, now) ?? (now - T0.r0) / 1000; if (d.ts) T0.k = Math.max(T0.k, k); else if (k > JS_REL && tossY(T0, k) > 1.15) { T0.hit = k; T0.h0 = null; } }   // 拋了沒打到是掉到 1 公尺才收，比那高＝打到了
   if (d.b && !d.ts && p2.tossP && p2.tossP.end) p2.tossP = null;   // 手上又拿到球了：地上那顆收掉
   if (Array.isArray(q) && q.length === 8 && q.every(Number.isFinite) && d.b && Math.hypot(q[0] - d.x, q[2] - d.z) < 3 && Math.hypot(q[3], q[4], q[5]) < 20) {
     const t0 = now - q[6] * 1000 - netLat(from) * 1000, T = p2.tossP;
-    if (T && !T.end && Math.abs(t0 - T.t0) < 600) { T.t0 = Math.min(T.t0, t0); return; }   // 同一次拋球：用最早到的那筆對時（比較準）
-    p2.tossP = { p0: p2.ball && p2.ball.visible ? p2.ball.position.clone() : new THREE.Vector3(...d.b), p1: new THREE.Vector3(q[0], q[1], q[2]), v: new THREE.Vector3(q[3], q[4], q[5]), t0, e: null, spin: !!q[7], end: 0 };
+    if (T && !T.end && Math.abs(t0 - T.t0) < 600) { T.t0 = Math.min(T.t0, t0); T.r0 = Math.min(T.r0, now - q[6] * 1000); return; }   // 同一次拋球：用最早到的那筆對時（比較準）
+    p2.tossP = { p0: p2.ball && p2.ball.visible ? p2.ball.position.clone() : new THREE.Vector3(...d.b), p1: new THREE.Vector3(q[0], q[1], q[2]), v: new THREE.Vector3(q[3], q[4], q[5]), t0, e: null, spin: !!q[7], end: 0, s0: p2.netStamp != null ? p2.netStamp - q[6] * 1000 : null, r0: now - q[6] * 1000, off: null, lates: [], lag: 0, k: q[6], hit: null, h0: null, w: 0 };
+    tossHeard(p2, p2.tossP, now);
   } else if (!d.ts && p2.tossP && !p2.tossP.end) { p2.tossP.end = now; p2.tossP.rd = vmRoundNow(); }   // 打出去了（或沒打到）
+}
+// 這一格畫到拋球的第幾秒（T.e）：照消息到的時間走；打到了、或球掉到手邊還沒有新消息＝放慢停在手邊，最多 TOSS_WAIT 秒，之後照常往下掉
+function peerTossTime(p2, T, now, dt) {
+  const want = (now - (T.off == null ? T.r0 : T.s0 + T.off + T.lag)) / 1000; if (T.e == null) { T.e = want; return; }
+  if (T.hit != null && (T.h0 != null || T.e + dt >= T.hit)) {
+    if (T.h0 == null) { T.h0 = Math.max(T.e, T.hit); T.gap = clamp(0.04 - (T.h0 - T.hit), 0.012, 0.04); T.ha = 0; }
+    T.ha += dt; const over = T.ha - TOSS_WAIT; T.e = over <= 0 ? Math.max(T.e, T.h0 + T.gap * (1 - Math.exp(-T.ha / T.gap))) : T.e + dt * Math.min(1, over / 0.15); return;
+  }
+  let step = dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
+  if (T.hit == null && !T.end && T.e > JS_REL && T.v.y < 9.8 * (T.e - JS_REL) && tossY(T, T.e) - (p2.y || 0) < 2.5) {   // 往下掉到手邊了
+    const r = T.w < TOSS_WAIT ? clamp(1 - (T.e - T.k - 0.1) / 0.04, 0, 1) : Math.min(1, (T.w - TOSS_WAIT) / 0.15); T.w += r < 1 ? dt : 0; step = T.w > TOSS_WAIT ? dt * r : Math.min(step, Math.max(step * r, 0));
+  }
+  T.e += step;
 }
 function peerTossDraw(p2, av, dt) {
   const T = p2.tossP; if (!T || !p2.ball) { av._toB = av._srvBall = null; return false; }
   const now = performance.now(), live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
   if (T.end && (live || (VM.on ? T.rd !== vmRoundNow() : now - T.end > 250))) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
   if (!T.end && now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
-  const want = (now - T.t0) / 1000; T.e = T.e == null ? want : T.e + dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
+  peerTossTime(p2, T, now, dt);
   const h = T.e - JS_REL, P = p2.ball.position;
   if (h < 0) tossCarry(P, T.p0, T.p1, T.v, T.e / JS_REL, JS_REL);
   else if (!tossDrop(P, T.p1, T.v, h)) { if (T.spin) p2.ball.rotateOnWorldAxis(TOSS_V.set(T.v.z, 0, -T.v.x).normalize(), dt * TOSS_SPIN); }
@@ -32722,6 +32790,9 @@ let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖�
 const MATCH_PERF = { on: false, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: false };
 /* 12-21 使用者「不影響手感的可以做」（手機不燙）：電腦量不到手機溫度，安卓（Chrome）讀得到電量 → 每場開打記一次電量、結束再記一次，
    沒在充電的場次把「這場掉幾 %、打了幾分鐘」放進比賽順暢度紀錄（info.bat），之後比較每次改動有沒有比較省電。iPhone 讀不到電量就不記。只讀、不影響遊戲 */
+// 12-29 iPhone 當掉多半是這一頁打了很久以後 → 手機自己存的「還開著」記號多四樣：gn 這一頁第幾場、gs 這場打了幾秒、gl 這一頁最多降過幾級、gm 顯示卡裡的 [幾何, 貼圖] 幾個。
+//   只有當掉後重開才跟著那一筆一起送，平常不送
+if (globalThis.errReport) globalThis.errReport.more = () => { const M = MATCH_PERF, m = renderer.info.memory; M.low = Math.max(M.low || 0, gameLite); return { gn: M.nth || undefined, gs: M.on ? Math.round(M.ms / 1000) : undefined, gl: M.low, gm: [m.geometries, m.textures] }; };
 function batStart(M) {
   M.bat0 = null; M.batO = null;
   try { navigator.getBattery?.().then((b) => { if (!M.on) return; M.batO = b; M.bat0 = { l: b.level, ch: b.charging }; }).catch(() => {}); } catch (e) { /* 讀不到就不記 */ }
@@ -32731,7 +32802,7 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true, nth: (M.nth || 0) + 1 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/

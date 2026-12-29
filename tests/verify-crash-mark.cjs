@@ -26,9 +26,11 @@ function open(ls, ss, { coarse = true, app = false, video = false, ready = 'comp
   return page;
 }
 { // 閃退：同一個分頁自動重新載入
-  const ls = {}, ss = {}, a = open(ls, ss); a.ctx.errReport.ctx = () => ({ ph: 'rally', sc: '3:5', map: 'snow' }); a.run(60);
+  const ls = {}, ss = {}, a = open(ls, ss); a.ctx.errReport.ctx = () => ({ ph: 'rally', sc: '3:5', map: 'snow' }); a.ctx.errReport.more = () => ({ gn: 3, gs: 240, gl: 1, gm: [200, 90] }); a.ctx.errReport.note('game', '別的錯', {}); a.run(60);
   T.now += 2000; const c = open(ls, ss).crash(), w = c[0]?.ctx.was;
   ok(c.length === 1 && w.page === 'gym-ranked' && w.sec === 60 && w.ago === 2 && w.ph === 'rally' && w.sc === '3:5' && w.map === 'snow', '閃退後重新打開：送一筆，帶哪個畫面、開多久、比賽到哪、地圖 ' + JSON.stringify(w));
+  ok(w.gn === 3 && w.gs === 240 && w.gl === 1 && w.gm.join() === '200,90', '當掉那筆多記：這一頁第幾場、打了幾秒、降過幾級、顯示卡裡的東西');
+  a.crash(); ok(a.sent.length && a.sent.every((i) => !('gn' in i.ctx)), '其他紀錄不帶這四樣');
   ok(+ss['vb.crashAt'] === T.now, '球館剛閃退、馬上重開：記下來，清晰度先低一點');
   ok(JSON.stringify(c[0]?.ctx || {}).length < 1200, '這一筆很小（上限 3000 字）');
   const n = Object.keys(ls).filter((k) => k.startsWith('vb.alive.')).length; ok(n === 1, '舊記號清掉、只剩現在這頁');
