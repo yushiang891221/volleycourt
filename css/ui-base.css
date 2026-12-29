@@ -1,0 +1,15 @@
+/* 大廳和比賽共用的一套數字（12-29 兩個介面部門說好）。只放變數，不放樣子；規則寫在 交接/質感大升級/介面樣式.md，要改先互相說 */
+:root {
+  /* 字：小註、說明、內文、按鈕和分頁、小標、面板標題 */
+  --u-f1: 12px; --u-f2: 14px; --u-f3: 16px; --u-f4: 18px; --u-f5: 22px; --u-f6: 28px;
+  /* 間距 */
+  --u-s1: 6px; --u-s2: 10px; --u-s3: 14px; --u-s4: 20px; --u-s5: 30px;
+  /* 顏色 */
+  --u-ink: #101723; --u-cream: #FFF4DF; --u-sun: #FFB81C; --u-clay: #D8583A; --u-teal: #1E9489; --u-blue: #2D55D0; --u-navy: #22345E;
+  --u-sub: #C9D3E6; --u-plus: #6FE0D2; --u-minus: #FF9C88;
+  /* 邊線、角、陰影 */
+  --u-line: 2px solid rgba(255,244,223,.2); --u-line-on: 2px solid #FFB81C; --u-r: 4px;
+  --u-sh-panel: 0 18px 50px rgba(0,0,0,.35); --u-sh-float: 0 8px 26px rgba(0,0,0,.45);
+  /* 動：按下、打開、關掉、整排滑動 */
+  --u-press: .14s; --u-open: .2s; --u-close: .14s; --u-slide: .3s; --u-ease: cubic-bezier(.2,.9,.3,1);
+}
