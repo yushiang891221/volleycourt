@@ -64,13 +64,13 @@
       block:{0:'對面要扣了|你去攔',1:'這次不停|看提示做'}})[section?.id]?.[step];
     // 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：舉球課改教比賽那一套（11-y-z-set-hold.js）：點一下快攻 → 按久平快、高球 → 往哪滑就往哪去（往右＝背舉）。電腦、舊版照舊教 4、3、2 號位
     const neu=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.set4?.();
-    let wasNeu=false;
+    let wasNeu=0; const how=()=>neu()?1:coach.pv?.setRaw?.()?2:0;
     const routesN=[[[2,'wheelQuick','快攻']],[[1,'flat','平快'],[1,'high','高球']],[[1,'high','4 號位'],[3,'high','2 號位（背舉）']]];
     const SET4=[['點一下「舉球」|低又快的快攻'],['按久一點再放|快又平的球','按到寫「高球」再放|又高又慢'],['按住「舉球」往左滑|球往左邊去','按住「舉球」往右滑|背舉到右邊']];
-    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 測試站選了舊舉球：教舊的 */
+    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['4 號位','3 號位','2 號位'].map(s=>'自己跑到球下，按住「舉球」|落點對準 '+s), oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 測試站選了舊舉球：教舊的 */
     const set4=()=>{const a=SET4[step];return a[Math.min(a.length-1,reps)];};
     const did=d=>step===0?!!d.qw:step===1?(reps?d.k===3:d.k>=2):d.dir===(reps?'R':'L');
-    const cueOf=()=>{ if(neu())return ['set',set4()]; if(old())return ['set',SET4O[step]]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+    const cueOf=()=>{ if(neu())return ['set',set4()]; if(old())return ['set',oldS()]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
       return section?.id==='set'&&!!routes[step]?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){
@@ -221,7 +221,7 @@
         block: { 0: '球會停三次：搖桿走到黃圈、他跳了按「攔」、右半邊往球拖。', 1: '不停了，看提示：走到黃圈、他一跳就按「攔」、右半邊往球拖。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step<3) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
-      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()||old()?T(old()?SET4O[step]:set4()).replace('|',' '):T(routeHow()));
+      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()||old()?T(old()?oldS():set4()).replace('|',' '):T(routeHow()));
       if (touch() && touchTexts[section.id]?.[step]) return T(touchTexts[section.id][step]) + (goal && ' ' + T(goal.trim()));
       return T(texts[section.id]?.[step] || '') + (goal && ' ' + T(goal.trim()));
     }
@@ -330,7 +330,7 @@
       if (markup !== lastMarkup) { panel.innerHTML = markup; lastMarkup = markup; }
     }
     function enter() {
-      phase = 'running'; since = now(); previous = null; turn = 0; crouchTime = 0; wasNeu = neu();
+      phase = 'running'; since = now(); previous = null; turn = 0; crouchTime = 0; wasNeu = how();
       misses = 0; seen = new Set(); failures = 0; dived = false; hint = ''; skipped = false;
       reps=0;fraction=0;holdTime=0;turnMin=0;turnMax=0;looked=false;sprintSeen=false;repeatAt=0;
       if (touchSkip()) { advance(); return; }
@@ -431,7 +431,7 @@
       render();
     }
     function frame(state) {
-      if (phase === 'running' && section?.id === 'set' && neu() !== wasNeu) { enter(); return; }   // 上課中換新舊舉球：這一步照新選的重教
+      if (phase === 'running' && section?.id === 'set' && how() !== wasNeu) { enter(); return; }   // 上課中換新舊舉球：這一步照新選的重教
       if (phase === 'drill') { coach.frame(); if (freeRun) freeTick(); else chTick(); return; }
       snapshot = state;
       if (phase === 'success') { if (now() - successAt >= (skipped ? 800 : 1800)) advance(); return; }   // 做到了：停 1.8 秒讓球飛完、看清楚結果再換下一步（按跳過不用等）

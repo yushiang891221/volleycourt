@@ -28,6 +28,7 @@ assert.equal(seen.size, 12, '兩兩互換 12 種都要走到'); assert.deepEqual
   const both = T('共用'), mine = T('舊的'), uni = T('舊的參數圖'), env = T('環境光'), sky = T('舊天空'), wait = T('等上場的人'), sceneNow = Object.assign(node(both), { background: null, environment: env }); let inst = 0;
   const F = new Function('scene', 'REAL_AVS', fn(scene, 'mapFree') + 'return mapFree;')(sceneNow, new Set([{ g: node(wait) }]));
   const was = node(mine, { u: uni, isInstancedMesh: true, dispose() { inst++; } }); F([null, was, node(both), node(wait), node(env), node(mine), sky]);
+  const rt = T('畫布'), oldEnv = T('舊的環境光'); oldEnv.rt = rt; F([oldEnv, oldEnv]); assert.deepEqual([rt.k, oldEnv.k], [1, 0], '畫出來的環境光要放掉畫布本身');
   assert.deepEqual([both.k, wait.k, env.k], [0, 0, 0], '還在用的不能放掉'); assert.deepEqual([mine.k, uni.k, sky.k, was.geometry.k, inst], [1, 1, 1, 1, 1], '沒人用的要放掉，而且只放一次');
   const sw = fn(scene, 'mapSwitch'); assert(sw.indexOf('mapFree(old)') > sw.indexOf('renderItems()') && sw.indexOf('mapFree(old)') > sw.indexOf('realSetWinter('), '新場地、新服裝都做好了才放舊的'); }
 console.log(`PASS 換場地：沙灘、雪地、稻田、室內兩兩互換 12 種（共換 ${n} 次）都沒出錯，換回沙灘、雪地時凹凸和三米線的溝都在`);
