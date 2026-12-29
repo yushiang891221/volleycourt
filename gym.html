@@ -31472,14 +31472,15 @@ function selfStage(T, k) {
   const S = T.drill.own, now = performance.now(); T.clearStep();
   Object.assign(S, { st: k, i: 0, tries: 0, now: null, roll: null, play: null, fly: null, av: null, toss: 0, out: 0, buf: [], miss: null, near: null, last: now });
   const G = SELF_STAGE[k], r = k > 2 && S.got[k - 1][0]; T.drill.mode = G.mode; T.sg = G.far ? -S.sg : S.sg; T.settled = true;
-  T.place(G.x, r ? selfLane(T, k, r) : k === 2 ? -1.2 * T.sg : 0); T.next = now + 900;
+  T.place(G.x, r ? selfLane(T, k, r) : k === 2 ? -2.4 * T.sg : 0); T.next = now + 900;
   if (k) { selfAvatar(T, S); selfFace(T, k, S.av.g.position); S.at = now + 1800; }
 }
-// 換好位置那一下面向哪裡（之後都自己轉）：舉球＝接球的自己和 4 號位中間，兩邊都看得到；扣球＝面網，往舉球的自己偏一點，不會被手機按鍵擋住
+// 換好位置那一下面向哪裡（之後都自己轉）：舉球＝站網前右邊、面向 4 號位，接球的自己在左前方；扣球＝面網，往舉球的自己偏一點，不會被手機按鍵擋住
 function selfFace(T, k, p) {
   if (k !== 2 && k !== 3) return;
-  const to = (q) => Math.atan2(walk.x - q.x, walk.z - q.z), way = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), a = k === 2 ? to(T.world(1.6, 3.3 * T.sg)) : walk.yaw, d = way(a, to(p));
-  walk.yaw = a + (k === 2 ? d / 2 : clamp(d, -0.45, 0.45)); camera.rotation.set(0, walk.yaw, 0, 'YXZ');
+  const to = (q) => Math.atan2(walk.x - q.x, walk.z - q.z), a = k === 2 ? to(T.world(1.6, 3.3 * T.sg)) : walk.yaw, m = k === 2 ? 0.15 : 0.6, d = to(p) - a;
+  walk.yaw = a + clamp(Math.atan2(Math.sin(d), Math.cos(d)), -m, m); camera.rotation.set(0, walk.yaw, 0, 'YXZ');
+  if (typeof pfCam === 'function' && pfCam()) { pfCut(); PF.off = okAng(walk.yaw - PF.net); PF.yaw = walk.yaw; }   // 手機新手感的畫面自己記方向：先照換邊擺好，再轉過去
 }
 // 扣、攔一開始站在第一顆會到的那一路
 function selfLane(T, k, r) { const q = k === 3 ? vbPredict(r.p, r.v, 2.9, r) || r.p : r.p; return clamp(toLocalOf(T.court, q.x, q.z)[1], -3.8, 3.8); }

@@ -853,6 +853,8 @@ export function createGameCore(S = {}) {
     console.warn('[伺服器裁判]', why);
   }
   function roomSpectator() { return VM.on && vmTeamOf(vmMe()) < 0; }
+  const ROOM_VIEW = { rule: 'free', told: -1 };
+  function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(vmMe()) >= 0 ? ROOM_VIEW.rule : ''; }
   function renderRoomRules(...a) { return S.renderRoomRules ? S.renderRoomRules(...a) : undefined; }
   const SRV_MODE = new URLSearchParams(location.search).get('srv') !== '0';
   const NET = { on: false, room: '', me: '', name: '', tx: null, peers: new Map(), lastSt: 0, lastBall: 0, hitN: 0, hitBy: '', ownBall: false, lastSent: null, lat: new Map(), pingT: 0 };
@@ -2687,11 +2689,36 @@ export function createGameCore(S = {}) {
     if (w && w.res) w.res(d); else { m.set(d.id, { d }); if (m.size > 20) m.delete(m.keys().next().value); }
   }
   function vmResultHlBtn(...a) { return S.vmResultHlBtn ? S.vmResultHlBtn(...a) : undefined; }
+  const TP = { manual: null, av: null, ball: null, saved: null };
+  function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ const lock = roomViewLock(); if (lock) return lock === 'third';   /* 房主規定的視角；TP.manual 不動，比賽結束就換回自己原本的 */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc || (TUT_COACH.id === 'atk' && !TUT_COACH.drill) /* 12-27 攻擊段跟比賽一樣第三人稱 */ || (typeof pfPracT === 'function' && pfPracT())); }
   function rkAiState(...a) { return S.rkAiState ? S.rkAiState(...a) : undefined; }
   function rkPeerAi(...a) { return S.rkPeerAi ? S.rkPeerAi(...a) : undefined; }
+  const okAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function okNetYaw(C) { const [ax, az] = toWorldOf(C.c, 0, 0), [bx, bz] = toWorldOf(C.c, -C.sg, 0); return Math.atan2(-(bx - ax), -(bz - az)); }
+  var PF = { test: false, ask: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, fk: 0, fv: 0, hb: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0, fov: 0, hs: 0 };
   function pfGate(host, search, phone, saved) {
     const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
     return phone && ((typeof VBSettings !== 'undefined' && VBSettings.feelLive) || host === 'private-test.volleycourt-static.pages.dev' || (lo && q)) ? (q ? q[1] === '1' : saved !== '0') : null;
+  }
+  function pfPrac() {
+    if (VM.on || window.__rkOn) return null;
+    if (TUT_COACH.id) return TUT_COACH.court && !TUT_COACH.demoS ? { c: TUT_COACH.court, sg: TUT_COACH.sg } : null;
+    if (typeof practiceRoom === 'undefined' || !practiceRoom || TUT_COACH.drill || NET.on || skill.mode) return null;
+    const ct = vbCourt(); if (!ct) { PF.psg = null; return null; }
+    if (!PF.psg || PF.psg.c !== ct.c || (Math.abs(ct.lx) > 1 && Math.sign(ct.lx) !== PF.psg.sg)) PF.psg = { c: ct.c, sg: Math.sign(ct.lx) || 1 };   // 繞到對面才換邊，站在網子旁邊不來回跳
+    return PF.psg;
+  }
+  function pfPracT() { return !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
+  const pfSolo = () => !VM.on && !TUT_COACH.id;
+  function pfCt() { return VM.on ? { c: VM.c, sg: vmSide(vmTeamOf(vmMe())) } : pfPrac() || PF.ct; }
+  const pfNet = () => { PF.ct = pfCt(); return okNetYaw(PF.ct); };
+  function pfMatch() { return !walk.sit && !LOBBY_MODE && !roomSpectator() && (VM.on ? !!VM.c && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && vmTeamOf(vmMe()) >= 0 : !!pfPrac()); }
+  function pfCam() { return !!PF && PF.on && walk.on && pfMatch() && tpActive(); }
+  function pfCut() {   // 換邊、被排位置（一格超過 1.5 公尺）、剛進來：一次切過去，不掃過去。畫的時候也問一次：位置常在這一格後半才被改
+    const n = pfNet(); if (PF.live && pfSolo() && Math.abs(okAng(n - PF.net)) > 1) { PF.off = okAng(PF.yaw - n); PF.net = n; }   // 自己繞到對面：畫面不轉，只是換邊
+    if (PF.live && Math.abs(okAng(n - PF.net)) <= 1 && Math.hypot(walk.x - PF.px, walk.z - PF.pz) <= 1.5) return false;
+    PF.off = !PF.live && PF.fp ? okAng(walk.yaw - n) : 0;   // 從第一人稱換過來：先看原本看的那邊
+    Object.assign(PF, { live: true, fp: false, net: n, yaw: n + PF.off, offT: 0, ay: 0, cam: null, bl: null, v: [0, 0], ran: false, cmd: null, last: null, wall: null, ice: false, to: null, by: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, fk: 0, fv: 0, hb: 0, fov: 0, hs: 0, st: null, nj: null, sj: false, px: walk.x, pz: walk.z }); return true;
   }
   function vbAudioEvent(...a) { return S.vbAudioEvent ? S.vbAudioEvent(...a) : undefined; }
   const VM = { on: false, host: false, c: null, sg: 1, to: 7, sc: [0, 0], phase: 'idle', srvTeam: 0, srvIdx: [0, 0], team: [[], []], ai: new Map(), ball: null, touch: { team: -1, n: 0, last: null }, poss: [null, null], t: 0, next: null, sendT: 0, srvSeq: 0, names: {} };
@@ -4670,13 +4697,14 @@ export function createGameCore(S = {}) {
     const S = T.drill.own, now = performance.now(); T.clearStep();
     Object.assign(S, { st: k, i: 0, tries: 0, now: null, roll: null, play: null, fly: null, av: null, toss: 0, out: 0, buf: [], miss: null, near: null, last: now });
     const G = SELF_STAGE[k], r = k > 2 && S.got[k - 1][0]; T.drill.mode = G.mode; T.sg = G.far ? -S.sg : S.sg; T.settled = true;
-    T.place(G.x, r ? selfLane(T, k, r) : k === 2 ? -1.2 * T.sg : 0); T.next = now + 900;
+    T.place(G.x, r ? selfLane(T, k, r) : k === 2 ? -2.4 * T.sg : 0); T.next = now + 900;
     if (k) { selfAvatar(T, S); selfFace(T, k, S.av.g.position); S.at = now + 1800; }
   }
   function selfFace(T, k, p) {
     if (k !== 2 && k !== 3) return;
-    const to = (q) => Math.atan2(walk.x - q.x, walk.z - q.z), way = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), a = k === 2 ? to(T.world(1.6, 3.3 * T.sg)) : walk.yaw, d = way(a, to(p));
-    walk.yaw = a + (k === 2 ? d / 2 : clamp(d, -0.45, 0.45)); camera.rotation.set(0, walk.yaw, 0, 'YXZ');
+    const to = (q) => Math.atan2(walk.x - q.x, walk.z - q.z), a = k === 2 ? to(T.world(1.6, 3.3 * T.sg)) : walk.yaw, m = k === 2 ? 0.15 : 0.6, d = to(p) - a;
+    walk.yaw = a + clamp(Math.atan2(Math.sin(d), Math.cos(d)), -m, m); camera.rotation.set(0, walk.yaw, 0, 'YXZ');
+    if (typeof pfCam === 'function' && pfCam()) { pfCut(); PF.off = okAng(walk.yaw - PF.net); PF.yaw = walk.yaw; }   // 手機新手感的畫面自己記方向：先照換邊擺好，再轉過去
   }
   function selfLane(T, k, r) { const q = k === 3 ? vbPredict(r.p, r.v, 2.9, r) || r.p : r.p; return clamp(toLocalOf(T.court, q.x, q.z)[1], -3.8, 3.8); }
   function selfAvatar(T, S) {

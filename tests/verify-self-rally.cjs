@@ -85,7 +85,7 @@ for (const side of [1, -1]) for (const lazy of [false, true]) {
   while (!S.done) {
     assert(c.performance.now() - n0 < 900000, '走得完'); for (let i = 0; i < 2400 && !S.done && !(S.fly && T.ball !== b); i++) g.step(); if (S.done) break;
     b = T.ball; const k = S.st, r = S.got[k - 1][S.i]; if (!names.includes(k)) { names.push(k); assert.equal(T.drillInfo().k, NAME[k]); assert.equal(Math.sign(loc(c, c.walk)[0]), k === 4 ? side : -side, NAME[k] + '：站對邊'); assert.equal(T.sg, k === 4 ? side : -side); }
-    if (k === 2 && S.i === 0) { const see = Math.atan2(c.walk.x - S.av.g.position.x, c.walk.z - S.av.g.position.z) - c.walk.yaw; assert(Math.cos(see) > 0.5, '舉球那段看得到接球的自己'); }
+    if (k === 2 && S.i === 0) { const cx = c.walk.x + Math.sin(c.walk.yaw) * 3.5, cz = c.walk.z + Math.cos(c.walk.yaw) * 3.5, see = Math.atan2(cx - S.av.g.position.x, cz - S.av.g.position.z) - c.walk.yaw; assert(Math.cos(see) > 0.7, '舉球那段看得到接球的自己（鏡頭在背後 3.5 m）'); }
     assert(b.m.position.distanceTo(r.p) < 0.6 && !b.mine, '球從自己剛剛碰球的地方出來'); assert.equal(b.lk || '', ['', 'bump', 'set', 'spike'][k - 1]);
     if (k === 3) assert.equal(c.VB.setSpot?.b, b, '扣自己舉的：有黃圈');
     if (!lazy) {
