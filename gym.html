@@ -28787,8 +28787,8 @@ function tossHandoff(actor) {
 }
 // 12-29 使用者「跳發的時候怎麼不是衝刺啊」：電腦跳發助跑（engine/ai.js SRV_RUN）。T＝拋球到打幾秒、d＝這段時間人往前幾公尺，數字要跟那邊一起改
 //   加入的人看他站多後面就知道會不會助跑（舊伺服器的電腦站在 9.8 m 原地跳），不用多送訊息
-const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 11 };
-const vmTossRun = (a, av, jp) => jp && (a.srvPlan ? !!a.srvPlan.run : a._tossP0 ? a._tossP0.run : typeof vmL === 'function' && Math.abs(vmL(av.g.position.x, av.g.position.z)[0]) > AI_TOSS_RUN.x);
+const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 10.6, go: 0.59, up: 1.25 };   // go＝開始跑、up＝起跳
+const vmTossRun = (a, av, jp) => jp && (a.srvPlan ? !!a.srvPlan.run : a._tossP0 ? a._tossP0.run : Math.abs(vmL(av.g.position.x, av.g.position.z)[0]) > AI_TOSS_RUN.x);
 function vmTossBall(a, av, jump, e, dt = 0, spin = jump) {
   const run = vmTossRun(a, av, jump), T = run ? AI_TOSS_RUN.T : AI_TOSS_T[jump ? 1 : 0];
   if (e > T + 0.02 && !VM.host && !VM.watchFrames && VM.phase === 'serve' && a._toss) e = T + 0.02 + 0.18 * (1 - Math.exp((T + 0.02 - e) / 0.36));   /* 加入者：真的球還沒收到，拋起來的球停在手邊慢慢往下，不要消失（12-25：以前最多等 0.35 秒，網路頓久一點就不見） */
@@ -28857,6 +28857,7 @@ function vmRenderAi(dt) {
     if (P2 === 4 && a.y <= 0.05 && a.swingT > 0.3) pz = AVP.spikeHit;
     av._srvBall = null; av._srvK = null; av._toB = null;
     if ((P2 === 25 || P2 === 26) && VM.phase === 'serve') { const jp = P2 === 26, Tt = vmTossRun(a, av, jp) ? AI_TOSS_RUN.T : AI_TOSS_T[jp ? 1 : 0], e = VM.host ? Tt + 0.2 - a.swingT : vmTossE(a, dt), sp1 = vmTossSpin(a, jp); vmTossBall(a, av, jp, e, dt, sp1); pz = jp ? avTossPose(e, AI_TOSS_REL, !sp1) : avServeArm(e, AI_TOSS_REL, Tt, !sp1); kk = 0.5; avTossHand(av, a._toss?.visible ? a._toss : null, e, AI_TOSS_REL, !sp1);
+      if (Tt === AI_TOSS_RUN.T && e > AI_TOSS_RUN.go) { const s = clamp((e - AI_TOSS_RUN.go) / 0.15, 0, 1), u = clamp((e - AI_TOSS_RUN.up + 0.3) / 0.16, 0, 1); pz = avMix(avMix(pz, { ...AVP.idle, head: [-0.45, 0] }, s), AVP.approach, u); }   // 助跑：頭看著球、手放下來跟著跑步擺，最後一步雙手甩到後面（跟手機版真人一樣）
       if (jp && a.y > 0.05) pz = avAirPose(a._airT);
       if (e > Tt - 0.13) { pz = avMix(pz, AVP.spikeHit, clamp((e - Tt + 0.13) / 0.11, 0, 1)); if (a._toss?.visible) { av._srvBall = a._toss; av._srvK = clamp((e - Tt + 0.11) / 0.08, 0, 1); } }   // 打之前 0.13 秒才揮：手從頭後面甩上去、最後 0.1 秒對到球（js/avatar-real.js spikeOnBall）。以前 0.35 秒前就一格跳到球那邊舉著等
     } else if (a._toss && !(P2 === 4 && a._toss.visible && !VM.host && !VM.watchFrames && VM.srvId === a.id && !(VM.ball && balls.includes(VM.ball)))) {   /* 揮手的姿勢比真的球早到：拋起來的球先留著 */
