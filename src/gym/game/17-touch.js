@@ -246,11 +246,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     return false;
   };
   // 撲的方向＝搖桿推的方向（換成場上的方向，跟走路用同一個算法）；幾乎沒推＝null
-  const touchDiveDir = () => {
-    const { x, y } = walk.joy, m = Math.hypot(x, y); if (m < 0.15) return null;
-    const a = typeof pfCam === 'function' && pfCam() ? PF.yaw : okCam() ? OK1.yaw : walk.yaw, fx = -Math.sin(a), fz = -Math.cos(a);
-    return [(fx * -y - fz * x) / m, (fz * -y + fx * x) / m];
-  };
+  const touchDiveDir = () => (Math.hypot(walk.joy.x, walk.joy.y) < 0.15 ? null : vbDivePush());
   // 五顆鈕：每顆有 down／move／up
   const ACT = {
     spike: {
