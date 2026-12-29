@@ -1,21 +1,26 @@
 'use strict';
 // 12-29 使用者「所有手機和電腦的按鍵都要確保按了能及時有反應 沒辦法的至少要有回饋」：大廳和它開出來的面板共用這一支，新加的鍵不用另外接
-//   data-press＝按下去（碰到就變，至少看得到 0.12 秒）　data-busy＝在等伺服器（0.1 秒還沒好才出現，等的時候再按不會重複送）　data-no＝現在不能按（抖一下；data-why 或 title 有寫原因就跳短句）
+//   data-press＝按下去（碰到就變，至少看得到 0.14 秒）　data-busy＝在等伺服器（0.1 秒還沒好才出現，等的時候再按不會重複送）　data-no＝現在不能按（抖一下；data-why 或 title 有寫原因就跳短句）
 //   不想要：data-press-off（按下去不變）、data-busy-off（不等、不擋）。檢查 tests/verify-lobby-press.cjs
 (() => {
   const Q = 'button, a[href], summary, label, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="radio"]', TYPE = 'textarea, select, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])';
   const FREE = '.l2-ic, .l2-stk, .l2-card, .l2-me, .k-x, [data-busy-off], [data-close]', SW = '[role="radio"], [role="tab"], [role="switch"], [aria-pressed], [aria-expanded]';   // SW＝切換類的：照樣變處理中，但不擋再按。FREE＝開關面板的：自己會先出外框，再按一次＝收起來
   const css = document.createElement('style');   // 放在最前面的 @layer：裡面的 !important 贏過各面板自己的
   css.textContent = `@layer press {
-    [data-press] { filter: brightness(1.3) !important; scale: .92 !important; transition: none !important; } [data-press="w"] { scale: .97 !important; }
-    [data-up] { transition: scale .16s, filter .16s !important; }
+    /* 12-29 使用者「目前沒有感受」：跟比賽的鍵同一套（src/gym/style.css 的 .ticon.on）＝按下去那一刻整顆換成米白、深色字、縮小，沒有過場；放開 0.28 秒彈回 */
+    [data-press] { background: #FFF4DF !important; color: #101723 !important; text-shadow: none !important; filter: none !important; scale: .88 !important; transition: none !important; } [data-press="w"] { scale: .95 !important; }
+    [data-press] :not(img, canvas, svg *) { color: #101723 !important; text-shadow: none !important; }
+    .l2-card[data-press], .l2-stk[data-press], .l2-m[data-press] { background: none !important; } .l2-stk[data-press] b { background: #FFF4DF !important; } .l2-stk[data-press] .art { filter: brightness(1.4) !important; }
+    .l2-card[data-press] :is(.o, .n), .l2-m[data-press] :is(.o, .n) { background: #FFF4DF !important; transition: none !important; } .l2-card[data-press] .pw { opacity: .45 !important; }   /* 有圖的大條：底換成米白，圖變淡，字才看得到 */
+    [data-up] { animation: po-up .28s cubic-bezier(.2,.9,.3,1) !important; } [data-up="w"] { animation-name: po-upw !important; }
     [data-busy] { opacity: .6 !important; cursor: progress !important; background-image: linear-gradient(#FFB81C, #FFB81C) !important; background-repeat: no-repeat !important; background-size: 34% 4px !important; animation: po-busy .8s ease-in-out infinite alternate !important; }
     button:disabled { pointer-events: none !important; }   /* 鎖住的鍵電腦瀏覽器不送滑鼠：讓後面那層收到，再看是不是按在它上面（dead） */
-    [data-no] { animation: po-no .18s linear !important; filter: brightness(.7) !important; }
+    [data-no] { --no: 7px; animation: po-no .26s linear !important; filter: grayscale(1) brightness(.5) !important; } [data-no="w"] { --no: 4px; }
     .po-why { position: fixed !important; z-index: 99999 !important; translate: -50% -100% !important; padding: 7px 14px !important; background: #101723 !important; color: #FFF4DF !important; font: 700 15px/1.3 'Noto Sans TC', sans-serif !important; white-space: nowrap !important; pointer-events: none !important; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important; }
   }
   @keyframes po-busy { from { background-position: 0 100%; } to { background-position: 100% 100%; } }
-  @keyframes po-no { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }`;
+  @keyframes po-up { from { scale: .88; } 55% { scale: 1.06; } to { scale: 1; } } @keyframes po-upw { from { scale: .95; } 55% { scale: 1.02; } to { scale: 1; } }
+  @keyframes po-no { 15%, 55% { translate: calc(var(--no) * -1) 0; } 35%, 75% { translate: var(--no) 0; } }`;
   document.head.prepend(css);
 
   const now = () => performance.now(), off = (e) => e.matches(':disabled, [aria-disabled="true"]') || !!e.closest('fieldset:disabled');
@@ -41,15 +46,15 @@
     if (b.closest('[data-press-off]')) return; if (held && held.b !== b) up(0);
     const w = b.offsetWidth > 200; clearTimeout(b._pu); b.removeAttribute('data-up'); b.dataset.press = w ? 'w' : ''; held = { b, t: now() };
   }
-  function up(min = 120) {
-    const h = held; held = null; if (!h) return;
-    h.b._pu = setTimeout(() => { h.b.removeAttribute('data-press'); h.b.dataset.up = ''; h.b._pu = setTimeout(() => h.b.removeAttribute('data-up'), 180); }, Math.max(0, min - (now() - h.t)));
+  function up(min = 140) {
+    const h = held; held = null; if (!h) return; const w = h.b.dataset.press || '';
+    h.b._pu = setTimeout(() => { h.b.removeAttribute('data-press'); h.b.dataset.up = w; h.b._pu = setTimeout(() => h.b.removeAttribute('data-up'), 290); }, Math.max(0, min - (now() - h.t)));
   }
   // ── 現在不能按 ──
   let tip = null, saidT = 0;
   function no(b) {
     if (now() - saidT < 250) return; saidT = now();
-    b.removeAttribute('data-no'); void b.offsetWidth; b.dataset.no = ''; setTimeout(() => b.removeAttribute('data-no'), 200);
+    b.removeAttribute('data-no'); void b.offsetWidth; b.dataset.no = b.offsetWidth > 200 ? 'w' : ''; setTimeout(() => b.removeAttribute('data-no'), 270);
     const why = b.dataset.why || b.title; if (!why || why.length > 24) return;
     tip?.remove(); const r = b.getBoundingClientRect(), t = tip = document.createElement('span'); t.className = 'po-why'; t.setAttribute('role', 'status'); t.textContent = why;
     (b.closest('dialog[open]') || document.body).append(t); const f = t.offsetParent?.getBoundingClientRect?.(), half = t.offsetWidth / 2 + 6;
