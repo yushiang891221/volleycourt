@@ -1399,31 +1399,37 @@ function vbRecvHands(dt) {
 }
 // 撲救：往最近一顆來球會掉到地上的地方撲（5 m 內），接的範圍變大、可以撈到很低的球，但回球品質打八折
 // 現在往哪推（搖桿、方向鍵）→ [場上 x, 場上 z, 有多往前 1＝正前方、0＝正左右、-1＝往後]；沒推＝null。方向照畫面，跟走路用同一個算法
-function vbDivePush() {
-  const J = walk.joy || {}, K = walk.keys, on = (a, b) => (K.has(a) || K.has(b) ? 1 : 0);
+function vbDivePush(sx = null, sy = 0) {   // 有給 sx、sy＝手指在畫面上滑的方向（17-touch.js「撲」鍵）
+  const J = sx != null ? { x: sx, y: sy } : walk.joy || {}, K = walk.keys, on = (a, b) => (K.has(a) || K.has(b) ? 1 : 0);
   let x = J.x || 0, y = J.y || 0; if (Math.hypot(x, y) < 0.15) { x = on('d', 'arrowright') - on('a', 'arrowleft'); y = on('s', 'arrowdown') - on('w', 'arrowup'); }
   const m = Math.hypot(x, y); if (m < 0.15) return null;
   const a = typeof pfCam === 'function' && pfCam() ? PF.yaw : typeof okCam === 'function' && okCam() ? OK1.yaw : walk.yaw, fx = -Math.sin(a), fz = -Math.cos(a);
   return [(fx * -y - fz * x) / m, (fz * -y + fx * x) / m, -y / m];
 }
 //   dir（12-26 手機「撲」鍵）：搖桿推的方向。跟球的落點差 35 度以內＝就是要撲那顆，直接往落點；差更多＝照搖桿撲（落點在那一側就撲到最近的地方）。沒給＝照舊
-function vbDive(dir = null) {
+//   turn（12-29 使用者：滑「撲救」也要能選方向）：已經撲出去、還在頭 DIVE_TURN 秒內，照 dir 換方向。按下去照舊馬上撲；時間接著算、不再扣體力、最快還是 7.5
+const DIVE_TURN = 0.2;
+function vbDive(dir = null, turn = false) {
+  const was = turn ? walk.dive : null; if (turn && (!was || !dir || was.t > DIVE_TURN || walk.diveFish === 'slip')) return false;
   if (walk.emote?.keyframes) return false;
-  if (walk.air || walk.sit || walk.dive || walk.down > 0 || walk.serve || walk.spike) return false;
+  if (walk.air || walk.sit || (walk.dive && !was) || walk.down > 0 || walk.serve || walk.spike) return false;
   let tx = null, tz = null, bd = 9;
   for (const b of balls) { if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400)) continue; const pr = vbPredict(b.m.position, b.v, 0.3, b); if (!pr) continue; const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d < 5 && d < bd) { bd = d; tx = pr.x; tz = pr.z; } }
   let far = 2;   // 沒有球可以撲：撲出去多遠
   if (dir && tx != null) { const al = (tx - walk.x) * dir[0] + (tz - walk.z) * dir[1]; if (al < bd * 0.82) { tx = tz = null; far = Math.max(far, al); } }
-  if (!staUse(staCost('dive', vmMe()))) return false;
+  if (!was && !staUse(staCost('dive', vmMe()))) return false;
+  const head = was ? (walk.bodyYaw ?? walk.yaw) + (walk.diveFish ? walk.diveDir : 0) : 0, left = 0.4 - (was ? was.t : 0);   // head＝現在畫面上身體朝哪
   const pu = dir || (typeof vbDivePush === 'function' ? vbDivePush() : null);
-  const [fx, fz] = dir || vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : far) / 0.4, 3.5, 7.5);
-  walk.dive = { t: 0, vx: (dx / d) * sp, vz: (dz / d) * sp }; walk.bodyYaw = walk.yaw;   // 身體方向從這一刻鎖住（diveDir 是相對這個方向算的）
+  const [fx, fz] = dir || vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : far) / left, 3.5, 7.5);
+  walk.dive = { t: was ? was.t : 0, vx: (dx / d) * sp, vz: (dz / d) * sp }; walk.bodyYaw = walk.yaw;   // 身體方向從這一刻鎖住（diveDir 是相對這個方向算的）
   walk.diveDir = Math.atan2(dx * -Math.cos(walk.yaw) + dz * Math.sin(walk.yaw), dx * -Math.sin(walk.yaw) + dz * -Math.cos(walk.yaw));   // 撲的方向（身體座標）：決定往前魚躍還是側倒
   // 魚躍只用在球在正前方（40 度內）、或球在 3 m 外而且不在身後（轉身撲過去）；球在左右兩側、或在身後 → 側倒滾翻（往球那一側）
   // 12-29 使用者「我常常要往前撲 結果方向加撲救變成往側滾」：手機新視角的身體會自己轉去看球，照身體算就常常變成側倒 → 往前、斜前推（畫面上 65 度內）一定是魚躍，身體轉向撲的方向；真的往左右、往後推才照舊
   //   側倒時身體在 0.15 秒內轉到「撲的方向剛好在正側面」（by；以前身體斜斜地往旁邊滑）
   { const r = walk.diveDir, ad = Math.abs(r), front = !!pu && pu[2] > 0.42 && (dx * pu[0] + dz * pu[1]) / d > 0.35; walk.diveFish = front || ad <= 0.7 || (tx != null && d >= 3 && ad <= 2.1);
-    if (walk.diveFish) { const h = walk.yaw + Math.sign(r) * Math.max(0, ad - 0.7); walk.dive.ax = [-Math.sin(h), -Math.cos(h)]; } else { walk.diveDir = (Math.sin(r) < 0 ? -1 : 1) * Math.PI / 2; walk.dive.by = walk.yaw + r - walk.diveDir; } }   // ax＝碰球的手往哪伸（vbRecvZone）：40 度內跟以前一模一樣，再斜的才跟著轉過去（模擬 9600 球：沒有一個方向變難接）
+    if (walk.diveFish) { const h = walk.yaw + Math.sign(r) * Math.max(0, ad - 0.7); walk.dive.ax = [-Math.sin(h), -Math.cos(h)]; } else { walk.diveDir = (Math.sin(r) < 0 ? -1 : 1) * Math.PI / 2; walk.dive.by = walk.yaw + r - walk.diveDir; } }
+  if (was) { walk.bodyYaw = head - (walk.diveFish ? walk.diveDir : 0); if (walk.diveFish) walk.dive.by = walk.yaw; return true; }   // 途中換方向：身體從現在的樣子轉過去（05-walk.js 照 by 轉），不會一格跳過去
+  // ax＝碰球的手往哪伸（vbRecvZone）：40 度內跟以前一模一樣，再斜的才跟著轉過去（模擬 9600 球：沒有一個方向變難接）
   walk.recv = { t0: performance.now(), prev: null, dive: true }; pose = 'bump'; hands.visible = true;
   tutEv('dive', {});
   return true;

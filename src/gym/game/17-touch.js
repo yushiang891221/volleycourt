@@ -247,6 +247,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
   // 撲的方向＝搖桿推的方向（換成場上的方向，跟走路用同一個算法）；幾乎沒推＝null
   const touchDiveDir = () => (Math.hypot(walk.joy.x, walk.joy.y) < 0.15 ? null : vbDivePush());
+  // 12-29 使用者「要」：滑「撲救」鍵也能選撲的方向。按下去照舊馬上撲（看搖桿），手指滑 14 點以上＝人在途中轉過去；滑的方向再差 20 度以上才再轉一次
+  const diveSlide = (p, dx, dy) => {
+    if (!KNOB_ON || p.slid /* 從「接」滑過來的：那一滑是換鍵 */ || Math.hypot(dx, dy) < 14) return null; const a = Math.atan2(dy, dx); if (p.da != null && Math.abs(Math.atan2(Math.sin(a - p.da), Math.cos(a - p.da))) < 0.35) return null;
+    p.da = a; return vbDivePush(dx, dy);
+  };
   // 五顆鈕：每顆有 down／move／up
   const ACT = {
     spike: {
@@ -282,12 +287,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         tapped();
       },
     },
-    dive: { down() {
+    dive: { down(p) {
       if (walk.hold || walk.jumpPrep || (walk.jserve && !walk.jserve.hit)) return;   // 拿著球、正要起跳、正在發球：不撲
       if (walk.air || walk.dive || walk.down > 0) return;
       if (walk.setAim) vbManualSetCancel(); if (walk.ohQ) vbOverheadCancel();
-      vbDive(touchDiveDir());
-    } },
+      vbDive((p && p.ox != null && diveSlide(p, p.cx - p.ox, p.cy - p.oy)) /* 早按、等著的時候就滑了 */ || touchDiveDir());
+    }, move(p, dx, dy) { if (!walk.dive || walk.dive.t > DIVE_TURN) return; const d = diveSlide(p, dx, dy); if (d) vbDive(d, true); },
+      up(p, dx, dy, dur) { if (dur !== 999) ACT.dive.move(p, dx, dy); } },   // 滑得很快：最後一小段跟著放開一起來
     bump: { down(p) { if (walk.setAim) vbManualSetCancel(); vbReceive(); p.rt = 0; }, move(p, dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp(p.rt + dx * 0.005, -0.8, 0.8); }, up() { vbReceiveEnd(); } },   // 按住接球鈕；按著左右拖＝轉手臂平台
     block: {
       down(p) { if (walk.setAim) vbManualSetCancel(); vbJump('block'); p.blk = walk.blkAim || 0; },
@@ -339,7 +345,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       const t = pad.querySelector('.tb-dive'), q = t.getBoundingClientRect(); if (t.hidden || t.classList.contains('tgone') || !q.width || walk.dive || walk.down > 0) return null;
       return Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) < q.width * 0.4 ? t : null;
     }
-    if (p.hold || p.man || (p.pf && walk.air) || SETM.m) return null;
+    if (p.hold || p.man || (p.pf && walk.air) || SETM.m || (b.dataset.act === 'dive' && (p.da != null || (KNOB_ON && walk.dive && walk.dive.t <= DIVE_TURN)))) return null;   // 滑「撲」選方向：經過「接」不要變成接
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && t.dataset.act !== 'dive' && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
@@ -375,7 +381,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
       if (!ok()) { if (walk.on && !window.__rkOn) pressNo(RP.on ? pressSkip() : b, b.dataset.act); tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && walk.paused && !RP.on /* 重播中鍵是藏起來的：按到不記，播完不會自己動 */) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
-      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, ox: e.clientX, oy: e.clientY, slid: !!e.slid, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       clearTimeout(b._rel); b._dn = performance.now(); b.classList.add('on'); b.classList.remove('rel', 'drag'); buzz();
       const PA = pressNow(), PQ = typeof EARLY !== 'undefined' ? EARLY.q : null, PS = pressStuck();   // 12-29 按了沒反應＝這顆鍵抖一下（08-z-press.js）
@@ -390,7 +396,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     });
     const move = (e) => {
       e.stopPropagation(); p.cx = e.clientX; p.cy = e.clientY; knobMove(b, p.kn, e);
-      const t = slideTo(b, p, e); if (t) { const f = fake({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src: p.src }); tbAdd('slide'); end({ ...f, type: 'pointercancel' }); PRESS.get(t)(f); return; }
+      const t = slideTo(b, p, e); if (t) { const f = fake({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src: p.src }); f.slid = true; tbAdd('slide'); end({ ...f, type: 'pointercancel' }); PRESS.get(t)(f); return; }
       if (!p.early) A.move && A.move(p, e.clientX - p.x, e.clientY - p.y, e);
     };
     const end = (e) => {
