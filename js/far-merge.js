@@ -125,8 +125,14 @@ export function faceMat(ramp) {
 }
 const faceOk = (o) => { const m = o.material; return o.isMesh && !!o.userData.kind && !o.userData.of && m.isMeshToonMaterial && !!m.map && plainMap(m.map) && !m.vertexColors && !m.userData.fpcOrig && !/\+mk/.test(m.customProgramCacheKey()); };   // 臉上有特徵的（face-mark.js）臉皮照舊自己畫
 const FGEO = new Map(), FST = new WeakMap(); let fAt = -1;
+const SLIM = new WeakMap();   // 臉上每一片簡化好的三角形清單；同一種臉、眉、眼大家共用
+// 還有沒簡化的就做一片、回傳 true（12-30 八片一次做，慢手機打球中會多 10 毫秒）
+function slimOne(list, slim) {
+  const o = list.find((x) => x.geometry.index && !SLIM.has(x.geometry)); if (!o) return false;
+  let ix; try { ix = slim(o); } catch (e) { ix = o.geometry.index.array; } SLIM.set(o.geometry, ix); return true;
+}
 function faceGeo(list, slim) {
-  const IX = list.map((o) => { const a = o.geometry.index && o.geometry.index.array; if (!slim || !a) return a; try { return slim(o); } catch (e) { return a; } });   // 12-30 每一片先簡化（far-hide.js）
+  const IX = list.map((o) => slim && SLIM.get(o.geometry) || o.geometry.index && o.geometry.index.array);   // 12-30 每一片先簡化（far-hide.js）
   let n = 0, ni = 0; for (const o of list) { const g = o.geometry; n += g.attributes.position.count; ni += IX[list.indexOf(o)] ? IX[list.indexOf(o)].length : g.attributes.position.count; }
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), A = new Uint8Array(n), I = new Uint16Array(ni); let o = 0, q = 0;
   list.forEach((m, k) => { const g = m.geometry, a = g.attributes, rp = reader(a.position, 3), rn = reader(a.normal, 3), ru = reader(a.uv, 2), c = a.position.count, ix = IX[k], cnt = ix ? ix.length : c;
@@ -141,7 +147,7 @@ export function faceMerge(gf, mk, frame, slim = null) {
   let sig = slim ? 's' : '', c = 0; for (const o of S.all) if (o.visible) { sig += o.geometry.id + '|'; c++; }
   if (c < 2 || c > MAX) return null; if (sig === S.sig) { S.E.at = frame; return S.res; }
   let E = FGEO.get(sig);
-  if (!E) { if (fAt === frame) return null; fAt = frame; E = { geo: faceGeo(S.all.filter((o) => o.visible), slim), at: frame }; FGEO.set(sig, E);   // 一張畫面最多做一張臉
+  if (!E) { if (fAt === frame) return null; fAt = frame; const now = S.all.filter((o) => o.visible); if (slim && slimOne(now, slim)) return null; E = { geo: faceGeo(now, slim), at: frame }; FGEO.set(sig, E);   // 一張畫面最多做一張臉
     if (FGEO.size > 48) for (const [k, x] of FGEO) if (frame - x.at > 1800) { x.geo.dispose(); FGEO.delete(k); } }
   E.at = frame; S.mat ||= mk(); const L = S.all.filter((o) => o.visible), U = S.mat.userData.mf;
   L.forEach((o, i) => { const s = o.material; U.col.value.set([s.color.r, s.color.g, s.color.b], i * 3); U.k.value.set([s.transparent ? 0.004 : s.alphaTest || 0, s.side === THREE.DoubleSide ? 1 : 0, s.polygonOffset ? 1 : 0, s.transparent ? 1 : o.userData.kind === 'skin' ? 2 : 0], i * 4); if (i) U.t[i - 1].value = s.map; else S.mat.map = s.map; });
