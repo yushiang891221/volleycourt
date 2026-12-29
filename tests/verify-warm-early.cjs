@@ -24,6 +24,7 @@ ok(/const B = av\.real && av\.real\.root\.visible && av\.real\.B/.test(src('07-z
 { const f = fs.readFileSync(path.join(__dirname, '..', 'js/avatar-real.js'), 'utf8').match(/export (function olCull\([\s\S]*?\n\})/)[1];
   const at = (y, z) => { const m = { parent: { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, y, z, 1] } }, userData: { of: { visible: true } } }; new Function('OL_ALL', 'OL_P', 'OL_CULL', 'olN', f + ';olCull({ fov: 60, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 0, 1] } }, 1080);')(new Set([m]), { set(...a) { this.a = a; }, length() { return Math.hypot(...this.a); } }, 100, 0); return m.visible; };
   ok(at(-50, 0) === true && at(0, 2) === true && at(0, 40) === false, '描邊：開賽前在地板下也真的畫到；場上太遠照樣省掉'); }
+ok(g.includes('renderer.initTexture(vbHaloRingTex())'), '第一次碰球要用的光圈小圖，開賽前就先畫好、送好');
 // 12-28 比賽中補拍隊友頭像會停 1 秒 → 比賽中先在背景編譯、貼圖分開送，好了才畫；大廳（排行榜一次很多張）照舊直接畫
 const cpj = fs.readFileSync(path.join(__dirname, '..', 'js/character-panel.js'), 'utf8'), wd = fs.readFileSync(path.join(__dirname, '..', 'js/gl-safe.js'), 'utf8').match(/async function warmDraw\([\s\S]*?\n\}/);
 ok(/soft: \(\) => VM\.on/.test(src('07-z-team-map.js')) && g.includes('soft: () => VM.on') && /if \(opt\.soft\?\.\(\)\) await warmDraw\(previewR, scene, camera\);\r?\n\s*previewR\.render/.test(cpj), '比賽中拍頭像：先在背景準備好才畫');

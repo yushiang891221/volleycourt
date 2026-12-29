@@ -148,10 +148,10 @@ function vbFxTrack(b, kind, x, z, y) {
 }
 function vbImpact(b, kind, q = 1) {
   vbFxTrack(b, kind, b.m.position.x, b.m.position.z, b.m.position.y);   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
-  vbTrailStart(b, q, kind);
+  const jt = performance.now(); vbTrailStart(b, q, kind); const j1 = performance.now(); globalThis.vbPerfJob?.('碰球光帶', j1 - jt);   /* 12-29 iPhone 開打後第一次碰球停 0.3～0.4 秒，電腦重現不了：記是哪一段（30 毫秒以上才記） */
   const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v, b), fk = own ? MFX.shk : 1;   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
   if (!own) vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
-  b.squash = 0.12; sfx(kind, q, b.m.position);
+  const j2 = performance.now(); globalThis.vbPerfJob?.('碰球特效', j2 - j1); b.squash = 0.12; sfx(kind, q, b.m.position); globalThis.vbPerfJob?.('碰球聲', performance.now() - j2);
   if (mapSoft()) mapBallTouch(b, kind);   /* 沙灘：沙從球上抖下來（03-z-map-scene.js） */
   const d = b.m.position.distanceTo(camera.position), S = VB_HIT_SHAKE[kind];   /* 震動：越近越大（自己打的最有感） */
   if (S && d < S[2]) vbShake(S[0], S[1] * fk * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
@@ -467,7 +467,7 @@ function vbWarmFx() {
   const wt0 = performance.now();   /* 12-15 開局卡頓紀錄：這次同步做了多久 */
   const far = new THREE.Vector3(0, -50, 0), show = [];
   const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF')), ink = inkMesh(8);   /* 新舊兩種軌跡都準備：設定隨時可以切換 */
-  for (const st of [1, 4]) renderer.initTexture(inkHaloTex(st));
+  for (const st of [1, 4]) renderer.initTexture(inkHaloTex(st)); renderer.initTexture(vbHaloRingTex());   /* 12-29 被擋住時的光圈以前第一次有人碰球才畫（iPhone 停的那格剛好多這一張圖） */
   for (const m of [glow, core, ink]) { m.geometry.setDrawRange(0, 6); }
   for (const m of [glow, core, ink, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
   vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
