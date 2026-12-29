@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { decodeLook, preloadAvatars } from './avatar-toy.js';
 import { normReal } from './real-look.js';
-import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
+import { makePlayer, readyShoe, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
 import { readLook, myLookCode, lobbyKit } from './appearance.js';
 import { uiIcon } from './ui-icons.js';
 import { artIcon } from './art-icons.js';
@@ -54,12 +54,13 @@ async function drawn(r) {
 async function previewDraw(img, code, opt, getR) {
   if (!img.isConnected && !opt.offscreen) return;
   const look = decodeLook(code), sex = look.sex === 1 ? 1 : 0; await Promise.all([preloadAvatars(sex), preloadReal(sex)]).catch(() => {});   // 12-29 只準備這個人的性別：以前男女兩份都建，慢手機多停一倍、多下載約 1.2 MB
+  const kit = opt.jersey === undefined ? lobbyKit() : opt.jersey || 'orange'; if (!opt.head) await readyShoe(look, kit);   // 大頭照看不到鞋子
   const W = opt.w || 240, H = opt.h || 300;
   const previewR = getR();
   previewR.setSize(W, H);
   const scene = new THREE.Scene(); if (opt.bg === 'clear') previewR.setClearColor(0x000000, 0); else scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底；clear＝透明 */
   previewLights(scene);
-  const av = makePlayer(look, opt.jersey === undefined ? lobbyKit() : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
+  const av = makePlayer(look, kit); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
   syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   const camera = new THREE.PerspectiveCamera(32, W / H, .05, 20);
   if (opt.head) {

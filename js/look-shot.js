@@ -2,7 +2,7 @@
 //   只把「跟這張小圖有關的」放進鑰匙（例如髮型只看性別、膚色、髮色），換別的部位不會害整頁重拍。
 import * as THREE from 'three';
 import { preloadAvatars, encodeEquip, lookFromReal, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js';
-import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
+import { makePlayer, readyShoe, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
 import { REAL_DEFAULTS, normReal, encodeReal, dyeYaw } from './real-look.js';
 import { safeRenderer, idleRenderer, trackUses } from './gl-safe.js';
 
@@ -58,8 +58,9 @@ export const shoot = (s) => { const u = shotUrl(s); return u ? Promise.resolve(u
 async function draw(s, getR) {
   const key = keyOf(s); if (CACHE.has(key)) return CACHE.get(key);
   await Promise.all([preloadAvatars(s.look.sex), preloadReal(s.look.sex)]).catch(() => {});
+  const look = lookFromReal(s.look, s.eq); await readyShoe(look, s.kit);
   const r = getR(), scene = new THREE.Scene(); scene.background = new THREE.Color(s.bg || BG); lights(scene);
-  const av = makePlayer(lookFromReal(s.look, s.eq), s.kit); applyStaticPose(av, PREVIEW_POSES.idle, s.look.hand); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
+  const av = makePlayer(look, s.kit); applyStaticPose(av, PREVIEW_POSES.idle, s.look.hand); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   if (s.bald) av.g.traverse((o) => { if (o.userData.hair) o.visible = false; });
   const c = CAM[s.at] || CAM.torso, o = c.at ? aim(av, c.at) : new THREE.Vector3(), k = c.at || !s.look.sex ? 1 : 0.94;
   const cam = new THREE.PerspectiveCamera(30, 1, 0.02, 20); cam.position.set(o.x + c.p[0], o.y + c.p[1] * k, o.z + c.p[2]); cam.lookAt(o.x + c.t[0], o.y + c.t[1] * k, o.z + c.t[2]);
