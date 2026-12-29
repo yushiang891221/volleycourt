@@ -11019,6 +11019,10 @@ const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? (typeof pfGat
 const BALL_FAR = 1;   // 12-13 使用者：手機遠處的球先不要放大 → 關掉（要開回來改成 typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.7 : 1）
 function ballFarK(d) { return 1 + (BALL_FAR - 1) * clamp((d - 2.5) / 6.5, 0, 1); }
 function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * (BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1) - Math.max(0, BALL_R - y) /* 沙灘：畫得比較大的球也照比例埋進沙裡 */); }
+// 球在 (x, y, z) 時畫的比實際高多少：貼地抬高＋沙面高低＋水田浮在水面上。球、光圈、軌跡（比賽、重播）都用這一條，才會在同一個地方（使用者 12-29「稻田球落地之後的球光圈沒有跟著球」）
+function ballDrawUp(x, y, z, k = 1, m = null) {
+  return ballLift(y, k) + (y < BALL_R - 0.008 && m ? m.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(x, y, z) : 0);
+}
 // 落地壓扁（userData.wsq＝[橫向倍數, 高度倍數]）：在世界座標上下壓（球自己在轉也一樣是貼著地板扁下去），底部仍貼地
 const BALL_SAVE = new Float32Array(16);
 // 手碰球（avTouch）：畫的時候把球往手那邊挪一點，球面剛好貼在手上（userData.pull＝{x,y,z,t}；只在當格有效，物理位置不動）
@@ -11028,7 +11032,7 @@ function ballPullOff(m) { const p = m.userData.pd; if (p) { const e = m.matrixWo
 function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */ + (BALL_OPEN.wet ? paddyBallUp(e[12], e[13], e[14]) : 0), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
+  const d = ballDrawUp(e[12], e[13], e[14], k, this), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
   (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
   if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
@@ -11737,6 +11741,32 @@ function jumpServeVel(p, tx, tz, J, court, sg) {
   if (drop > 0.02) { const [l0] = toLocalOf(court, p.x, p.z), [l1] = toLocalOf(court, tx, tz); if (Math.sign(l0) !== Math.sign(l1)) { const t = Math.abs(l0 / (l0 - l1)) * Math.hypot(tx - p.x, tz - p.z) / (Math.hypot(v.x, v.z) || 1); v.y -= drop / Math.max(0.1, t); net = p.y + v.y * t - 0.5 * g * t * t < NETS[state.net].h + BALL_R; } }
   return { v, g, drop, net };
 }
+// 飄球出手前先算它會飄到哪，把方向和高度修回來（使用者 12-29「飄球都在完美時機打了卻還飄去界外或掛網」：以前瞄的時候沒算晃動，打得越完美晃越兇、越容易失誤）
+//   空中怎麼晃完全不變，只有起始方向和高度不一樣：落在瞄準點、過網至少高 15 公分、從兩根標誌桿中間過。晃到標誌桿外面的那種換一種晃法
+function serveFloatPath(p, v, F, court) {
+  const S = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, T: F.t }, b = { float: F }, h = 1 / 120, l0 = court ? toLocalOf(court, p.x, p.z)[0] : 0; let net = null;
+  for (let i = 1; i <= 600; i++) {
+    const x0 = S.x, y0 = S.y, z0 = S.z; vbFloatStep(S, b, h);
+    if (court && !net) { const [l, z] = toLocalOf(court, S.x, S.z); if (Math.sign(l) !== Math.sign(l0)) net = { t: i * h, y: Math.min(y0, S.y), z }; }
+    if (S.y <= BALL_R && S.y < y0) { const k = (y0 - BALL_R) / (y0 - S.y); return { t: (i - 1 + k) * h, x: x0 + (S.x - x0) * k, z: z0 + (S.z - z0) * k, net }; }
+  }
+  return null;
+}
+function serveFloatAim(p, v0, F, tx, tz, court) {
+  const cross = court && Math.sign(toLocalOf(court, p.x, p.z)[0]) !== Math.sign(toLocalOf(court, tx, tz)[0]), need = NETS[state.net].h + BALL_R + 0.15; let v = v0;
+  for (let n = 0; n < 8; n++) {
+    if (n) F.ph = Math.random() * 6.3;
+    v = v0.clone(); let e = 9, P = null;
+    for (let i = 0; i < 12; i++) {
+      P = serveFloatPath(p, v, F, court); if (!P) break;
+      e = Math.hypot(tx - P.x, tz - P.z); const low = cross ? (P.net ? need - P.net.y : 0.3) : 0; if (e < 0.05 && low <= 0) break;
+      if (low > 0) v.y += (low + 0.02) / Math.max(0.15, P.net ? P.net.t : 0.5);
+      v.x += (tx - P.x) / P.t; v.z += (tz - P.z) / P.t;
+    }
+    if (P && e < 0.3 && (!cross || (P.net && P.net.y >= need - 0.02 && Math.abs(P.net.z) < 4.5 - BALL_R - 0.1))) return v;
+  }
+  return v;
+}
 // 發球打出去：瞄準點＋誤差（打得越不準誤差越大；跳發最難控、站發最穩）；how＝跳發的拋球高度、手早到多久
 function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   const a = aim !== undefined ? aim : vbServeAim(), fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));   // 沒對著對面時就往前 13 m
@@ -11748,14 +11778,17 @@ function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   const C = type === 'jump' || type === 'jfloat' ? vbChargeOf(chg == null ? 0.55 : chg) : null, sweet = !!C && C.zone === 'sweet';
   if (C && C.sta > 1) staPay('jserve', C.sta - 1);   // 用力的跳發多耗體力
   const err = (1 - q) * 2.2 + { std: 0.25, float: 0.35, jump: 0.5, jfloat: 0.45 }[type] + (C ? C.err * 1.6 + (sweet ? 0 : 0.3) : 0); tx += rkGauss() * err * 0.6; tz += rkGauss() * err * 0.6;
+  const flt = type === 'float' || type === 'jfloat', good = flt && q >= 0.6 && (type === 'float' || sweet);   /* 飄球打正了（站著的都算、跳飄要停在金色） */
+  if (good && a && a.inside) { const [lx, lz] = toLocalOf(a.court, tx, tz); [tx, tz] = toWorldOf(a.court, clamp(lx, -8.8, 8.8), clamp(lz, -4.3, 4.3)); }   // 瞄在場內又打正：小誤差也不會把球帶出界
   const J = type === 'jump' ? jumpServePower({ ...(how || {}), y: p0.y, q, C }) : null, jv = J && jumpServeVel(p0, tx, tz, J, a && a.court, a && a.sg);
   const spd = J ? J.spd : { std: 13, float: 12.5, jfloat: 14 + 3 * q }[type], g = J ? jv.g : 9.8;
-  const v = J ? jv.v : serveVel(p0, tx, tz, spd, g, a && a.court, a && a.sg);
+  const F = flt ? { t: 0, w: 4.5 + Math.random() * 3, ph: Math.random() * 6.3, a: type === 'float' ? 4.5 : !C ? 5 : sweet ? 12 : C.zone === 'over' ? 7 : C.zone === 'light' ? 3.5 : 5 } : null;   // 飄球：沒有旋轉，空中左右上下亂晃（跳飄甜蜜點晃最兇）
+  let v = J ? jv.v : serveVel(p0, tx, tz, spd, g, a && a.court, a && a.sg); if (good) v = serveFloatAim(p0, v, F, tx, tz, a && a.court);
   if (window.__gym) window.__gym.lastServe = { type, q: +q.toFixed(2), chg, zone: C && C.zone, spd: +v.length().toFixed(1), want: +spd.toFixed(1), g: +g.toFixed(1), P: J && +J.P.toFixed(2), f: J && J.f, drop: J && +jv.drop.toFixed(2), y: +p0.y.toFixed(2) };
   const b = { m: ball, v, rest: 0, spike: a ? { c: a.court, sg: a.sg } : null, serve: true };
   if (type === 'jump' || type === 'std') { const hv = Math.hypot(v.x, v.z) || 1, sq = typeof q === 'number' ? q : 0.8; b.spinW = new THREE.Vector3(v.z / hv, 0, -v.x / hv).multiplyScalar(type === 'jump' ? 45 + 45 * J.P : 15); }   /* 跳發強上旋、一般發球輕上旋；飄球不轉 */
   if (type === 'jump') b.acc = new THREE.Vector3(0, 9.8 - g, 0);   // 上旋：下墜比一般快（打得越好轉越快、掉越快）
-  if (type === 'float' || type === 'jfloat') b.float = { t: 0, w: 4.5 + Math.random() * 3, ph: Math.random() * 6.3, a: type === 'float' ? 4.5 : !C ? 5 : sweet ? 12 : C.zone === 'over' ? 7 : C.zone === 'light' ? 3.5 : 5 };   // 飄球：沒有旋轉，空中左右上下亂晃（跳飄甜蜜點晃最兇）
+  if (F) b.float = F;
   ball.userData.ball = b; balls.push(b);
   tutEv('serve', { type, zone: C && C.zone }, b);
   if (NET.on) netBallHit(b, 'serve');
@@ -20466,7 +20499,7 @@ function rpTrail(A, id, m, cutTo) {
   from = Math.max(from, to - 2);
   if (ld) {   /* 落地後光圈跟著球彈；球停了就淡掉 */
     const i = rpTrackIdx(T, RP.t - 0.15), j = rpTrackIdx(T, RP.t), mv = i >= 0 && j > i ? Math.hypot(T[j].x - T[i].x, T[j].y - T[i].y, T[j].z - T[i].z) / 0.15 : 0;
-    hf = clamp((mv - 0.1) / 0.3, 0, 1);
+    hf = Math.max(clamp((mv - 0.1) / 0.3, 0, 1), clamp(1 - (ld - (BALL_OPEN.wet ? 5 : TRAIL.hold / 1000)) * 2.2, 0, 1));   /* 跟比賽當下一樣：至少留 1 秒；水田球浮著晃，一直跟 */
   }
   let tr = RP.trails.get(id);
   if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
@@ -20479,7 +20512,7 @@ function rpTrail(A, id, m, cutTo) {
   if (i1 >= 0) {
     let segs = 0; for (let i = i0; i <= i1 && i + 1 < T.length; i++) segs += len(i);
     const sc = Math.min(1, (RP_TRAIL_CAP - 20) / Math.max(1, segs));
-    const put = (i, u) => out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: ink ? T[i].cd + (T[i + 1].cd - T[i].cd) * u : undefined });
+    const put = (i, u) => out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3()), m), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: ink ? T[i].cd + (T[i + 1].cd - T[i].cd) * u : undefined });
     for (let i = i0; i <= i1 && i + 1 < T.length; i++) {
       if (T[i + 1].cut) { out.length = 0; continue; }   /* 斷掉（瞬間換位置）：光帶從斷點之後重新開始 */
       if (T[i].held || T[i + 1].held) continue;
@@ -20488,11 +20521,11 @@ function rpTrail(A, id, m, cutTo) {
       for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; if (s2 && u <= a) continue; const w = Math.max(u, a); if (w < b) put(i, w); }
     }
     if (out.length) { const i = Math.min(i1, T.length - 2); put(i, clamp((to - T[i].t) / (T[i + 1].t - T[i].t), 0, 1)); }   /* 最後一點：現在的球（或落點） */
-    if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position);
+    if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position, m);
   }
   const R = tr.T; R.pts = out; R.fade = fade; R.land = ld > 0; R.landK = Math.min(1, ld / 0.18); R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); if (R.style) tr.halo.material.map = inkHaloTex(R.style);
   // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
-  tr.halo.visible = ld ? hf > 0 : out.length > 1; if (tr.halo.visible) { const p = ld ? vbTrailAt(m.position) : out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * (ld ? hf : fade); }
+  tr.halo.visible = ld ? hf > 0 : out.length > 1; if (tr.halo.visible) { const p = ld ? vbTrailAt(m.position, m) : out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * (ld ? hf : fade); }
   vbTrailBuild(R, tr.glow, TRAIL.haloR, 0.85, 0, to * 1000, true);
   vbTrailBuild(R, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, to * 1000, true);
 }
@@ -22916,13 +22949,13 @@ function fpHitStep(dt) {
 //   現在落地後，從打出去到落地那一段停在原地 1 秒再淡掉（彈起來之後不接著畫，同時只留一條）；光圈跟著球彈，球停住才淡掉。下一球發球前球一收走就全部收掉
 const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45, hold: 1000 /* 落地後軌跡停多久（毫秒） */ };
 const TR_V = new THREE.Vector3(), TR_S = new THREE.Vector3(), TR_D = new THREE.Vector3(), TR_P = new THREE.Vector3();
-function vbTrailAt(p) { const v = p.clone(); v.y += ballLift(p.y); return v; }   /* 跟畫面上的球對齊（貼近地面的球畫的時候有往上抬） */
+function vbTrailAt(p, m) { const v = p.clone(); v.y += ballDrawUp(p.x, p.y, p.z, 1, m); return v; }   /* 跟畫面上的球對齊（貼近地面的球畫的時候有往上抬） */
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
 function vbTrailHead(b) {
   const v = b.m.position.clone();
   netPocket(b, vmWireShown(b, v));
   const U = b.m.userData; if (U.lock && U.pull) v.set(v.x + U.pull.x, v.y + U.pull.y, v.z + U.pull.z);
-  v.y += ballLift(v.y); return v;
+  v.y += ballDrawUp(v.x, v.y, v.z, 1, b.m); return v;
 }
 function vbTrailColor(q) { return new THREE.Color(q >= 0.88 ? '#FFCF33' : q >= 0.6 ? '#45F0A0' : '#FF4560'); }
 function vbTrailTex() {   // 橫切面的柔邊：中間不透明、兩邊漸漸透明
@@ -22997,7 +23030,7 @@ function vbTrailStart(b, q, kind) {
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const T = { b, q, kind, pts: [{ p: vbTrailAt(vmWireShown(b, b.m.position.clone())), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
+  const T = { b, q, kind, pts: [{ p: vbTrailAt(vmWireShown(b, b.m.position.clone()), b.m), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
   TRAIL.list.push(T); vbTrailDress(T);
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
@@ -23011,7 +23044,7 @@ function vbTrailDress(T) {
 function vbTrailEnd(T, rate) { if (T.live || T.hold) { T.live = false; T.hold = false; T.rate = rate; } }
 function vbTrailLand(b, p) {   // 這顆球第一次碰地：p＝落點。軌跡停在這裡，之後只有光圈跟著球
   for (const T of TRAIL.list) if (T.b === b && T.live) {
-    const P = T.pts, last = P[P.length - 1], at = vbTrailAt(p), now = performance.now(), d = at.distanceTo(last.p); if (d > 0.01) P.push({ p: at, t: now, s: last.s + d }); if (P.length > TRAIL.max) P.shift();
+    const P = T.pts, last = P[P.length - 1], at = vbTrailAt(p, b.m), now = performance.now(), d = at.distanceTo(last.p); if (d > 0.01) P.push({ p: at, t: now, s: last.s + d }); if (P.length > TRAIL.max) P.shift();
     for (const O of TRAIL.list) if (O !== T && O.hold) { O.hold = false; O.rate = 2.2; }
     T.live = false; T.hold = true; T.land = now; T.rate = 2.2; T.hf = 1;
   }
@@ -23044,9 +23077,10 @@ function vbTrailStep(dt) {
       const gone = !b.m.parent || !balls.includes(b), d = dt || 0.016; if (gone) { T.hold = false; T.rate = Math.max(T.rate, 6); }
       if (T.hold && now - T.land > TRAIL.hold) T.hold = false;
       if (!T.hold) T.fade = Math.max(0, T.fade - d * T.rate);
-      if (T.land) { if (T.noHalo) T.hf = 0; else if (gone || b.rest > 0.05 || now - T.land > 5000 || (p.y < BALL_R + 0.06 && !b.floorHeld /* 連線等裁判判落地：速度先歸零，球還在低低彈 */ && b.v.lengthSq() < 0.04)) T.hf = Math.max(0, T.hf - d * (gone ? 6 : 2.2)); }
+      if (T.land) { if (T.noHalo) T.hf = 0; else if (gone || now - T.land > 5000 || (!T.hold && !BALL_OPEN.wet /* 水田：球停了還浮在水面上晃，光圈繼續跟；沙灘、雪地：球一碰地就不動，光圈至少跟軌跡一起留 1 秒 */) && (b.rest > 0.05 || p.y < BALL_R + 0.06 && !b.floorHeld /* 連線等裁判判落地：速度先歸零，球還在低低彈 */ && b.v.lengthSq() < 0.04)) T.hf = Math.max(0, T.hf - d * (gone ? 6 : 2.2)); }
       if (T.fade <= 0 && !(T.hf > 0)) { vbTrailDrop(T); continue; }
     }
+    if (T.hold && BALL_OPEN.sand && !BALL_OPEN.wet) { const e = vbTrailHead(b), l = P[P.length - 1].p; if (Math.hypot(e.x - l.x, e.z - l.z) < 0.3) l.copy(e); }   /* 沙灘、雪地：球陷下去，軌跡尾端跟著 */
     if (T.land) T.landK = Math.min(1, (now - T.land) / 180);
     vbTrailBuild(T, T.glow, TRAIL.haloR, 0.85, 0, T.land || now);
     vbTrailBuild(T, T.core, TRAIL.haloR * 0.45, 0.2, 0.15, T.land || now);   /* 中間一條疊加的亮芯，讓光帶有發光感 */
