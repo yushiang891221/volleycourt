@@ -2355,13 +2355,21 @@ export function createGameCore(S = {}) {
     return { kind: 'high', dx: m * 0.7, dz: rkGauss() * 0.6, dy: 1.2 + gameRandom() * 0.8, dT: 0.35 };
   }
   function vmThird() { if (!VM.on || VM.phase !== 'rally') return false; const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc; return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] >= 2; }
+  const OVER_TOP = 4.8;
+  function vbNetArc(lx, y0, dep, clear, Tmin) {
+    const x = Math.max(0.03, lx), low = Math.min(clear, NETS[state.net].h + BALL_R + 0.25), near = Math.min(dep, 0.8); let d, T;
+    for (let k = 0; k <= 20; k++) {
+      d = dep + (near - dep) * k / 20; const f = x / (x + d), y = clear + (low - clear) * k / 20;
+      T = Math.max(Tmin, Math.sqrt(Math.max(0, y - y0 - (BALL_R - y0) * f) / (4.9 * f * (1 - f))));
+      if (y0 + Math.max(0, (BALL_R - y0) / T + 4.9 * T) ** 2 / 19.6 <= OVER_TOP) break;
+    }
+    return { dep: d, T };
+  }
   function vbThirdOverVel(cp, ct, q) {
     const sg = vmSide(vmTeamOf(vmMe())), [lx] = toLocalOf(ct.c, cp.x, cp.z), poor = q < 0.32;
-    const dep = clamp(6.5 + rkGauss() * (1 - q), 4, 8.4);
+    const { dep, T } = vbNetArc(Math.abs(lx), cp.y, clamp(6.5 + rkGauss() * (1 - q), 4, 8.4), NETS[state.net].h + BALL_R + 0.6, 1.55);
     const z = clamp((gameRandom() - 0.5) * 5 + rkGauss() * (1 - q) * (poor ? 3 : 1), -4.1, 4.1);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：沒接好也落在對面場內（以前沒接好可能出邊線） */
     const [tx, tz] = toWorldOf(ct.c, -sg * dep, z);
-    const f = Math.abs(lx) / Math.max(0.001, Math.abs(lx) + dep), clear = NETS[state.net].h + BALL_R + 0.6;
-    const T = Math.max(1.55, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / Math.max(0.0001, 4.9 * f * (1 - f)))));
     return new THREE.Vector3((tx - cp.x) / T, (BALL_R - cp.y) / T + 4.9 * T, (tz - cp.z) / T);
   }
   function vbThirdCross(p, v, sg) {
@@ -2374,12 +2382,12 @@ export function createGameCore(S = {}) {
   function vbThirdSafe(p, v) {
     if (!vmThird() || !VM.c || VM.ext) return v;
     const sg = vmSide(vmTeamOf(vmMe())), C = vbThirdCross(p, v, sg); if (C.ok) return v;
-    const aimed = C.vx < -0.3 && C.dep > 0, lx = Math.max(0.03, C.lx), top = NETS[state.net].h + BALL_R;
+    const aimed = C.vx < -0.3 && C.dep > 0, lx = Math.max(0.03, C.lx);
     const dep = aimed ? clamp(C.dep, 4, 8.2) : 5 + gameRandom() * 3, z = aimed ? clamp(C.z, -4, 4) : (gameRandom() - 0.5) * 5;
     let best = null;
-    for (const up of [0.6, 0.2]) for (const d of [dep, 6.5, 5, 3.5, 2.5, 1.5, 1]) {   // 離網太近、在標誌桿外側時要換近一點的落點才過得去
-      const f = lx / (lx + d), tz = clamp(C.lz + (clamp(C.lz + (z - C.lz) * f, -4.2, 4.2) - C.lz) / f, -4, 4), side = Math.abs(C.lz + (tz - C.lz) * f), [wx, wz] = vmW(-sg * d, tz);
-      const T = Math.max(1.55, Math.sqrt(Math.max(0, top + up - p.y - (BALL_R - p.y) * f) / (4.9 * f * (1 - f)))), vy = (BALL_R - p.y) / T + 4.9 * T;
+    for (const up of [0.6, 0.2]) for (const d0 of [dep, 6.5, 5, 3.5, 2.5, 1.5, 1]) {   // 離網太近、在標誌桿外側時要換近一點的落點才過得去
+      const { dep: d, T } = vbNetArc(lx, p.y, d0, NETS[state.net].h + BALL_R + up, 1.55), f = lx / (lx + d), tz = clamp(C.lz + (clamp(C.lz + (z - C.lz) * f, -4.2, 4.2) - C.lz) / f, -4, 4), side = Math.abs(C.lz + (tz - C.lz) * f), [wx, wz] = vmW(-sg * d, tz);
+      const vy = (BALL_R - p.y) / T + 4.9 * T;
       const bad = Math.max(0, side - 4.3) * 10 + Math.max(0, p.y + Math.max(0, vy) ** 2 / 19.6 - (C.H - BALL_R - 0.1));
       if (!best || bad < best.bad - 1e-6) best = { bad, v: new THREE.Vector3((wx - p.x) / T, vy, (wz - p.z) / T) };
       if (bad <= 0) return best.v;
@@ -4781,6 +4789,7 @@ export function createGameCore(S = {}) {
     get vbImpact() { return vbImpact; },
     get vbLaunch() { return vbLaunch; },
     get vbMarkSet() { return vbMarkSet; },
+    get vbNetArc() { return vbNetArc; },
     get vbShotVel() { return vbShotVel; },
     get vm6Front() { return vm6Front; },
     get vm6Idx() { return vm6Idx; },
