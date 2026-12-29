@@ -36,8 +36,8 @@ export function createAi(G) {
   }
   /* 12-29 使用者「跳發的時候怎麼不是衝刺啊」：電腦跳發、跳飄也助跑——先站到底線後面，拋球、看球，越跑越快，在底線後起跳，往前飛著打。
      換誰發球那一刻就決定這球怎麼發（才知道要不要站後面），失誤率、球速、落點的算法照舊；後面沒地方跑（小場地）就照以前原地跳
-     x＝離網幾公尺開始、T＝拋球到打幾秒、t0＝看球看到幾秒才起步、v＝起跳前跑多快、air＝空中往前多快；畫面拋的球在 13-match-6v6.js AI_TOSS_RUN，數字要一起改 */
-  const SRV_RUN = { x: 11.9, min: 11.4, T: 1.7, t0: 0.45, up: 0.45, v: 4, air: 2.2 }, SRV_T = new WeakMap();
+     x＝離網幾公尺開始、T＝拋球到打幾秒、t0＝看球看到幾秒才起步、v＝起跳前跑多快、air＝空中往前多快（跟手機版真人的助跑 06-interact.js TOSS_RUN 同一組）；畫面拋的球在 13-match-6v6.js AI_TOSS_RUN，數字要一起改 */
+  const SRV_RUN = { x: 11.9, min: 11.4, T: 1.7, t0: 0.59, up: 0.45, v: 4.8, air: 2.2 }, SRV_T = new WeakMap();
   const srvJump = function (type) { return type === 'jump' || type === 'jfloat'; };
   const vmSrvType = function (a) {
     const c = SRV_T.get(a), k = G.VM.srvSeq; if (c && c.k === k) return c;

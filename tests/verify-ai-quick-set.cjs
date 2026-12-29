@@ -42,7 +42,8 @@ const root = process.env.TREE || path.resolve(__dirname, '..'), D = path.join(ro
     }
     return R;
   }
-  for (const [n, lv, seeds] of [[2, 3, 2], [3, 3, 3], [4, 3, 2], [5, 3, 2], [6, 1, 1], [6, 3, 2]]) {
+  // 12-29：4 對 4 只跑 2 場（41 球）會剛好抽到 85%，跑 24 場是 93%（改前改後一樣）→ 多跑幾場，九成的標準不變
+  for (const [n, lv, seeds] of [[2, 3, 2], [3, 3, 3], [4, 3, 8], [5, 3, 4], [6, 1, 1], [6, 3, 2]]) {
     const S = { sets: 0, hit: 0, spike: 0, ready: 0 }; for (let s = 0; s < seeds; s++) { const r = play(n, lv, 311 + s * 7919); for (const k in r) S[k] += r[k]; }
     console.log(`${n} 對 ${n} 強度 ${lv}：真人舉快攻 ${S.sets} 次，電腦打到 ${S.hit}（扣 ${S.spike}），舉的時候已經跳起來 ${S.ready}`); if (process.env.SHOW) continue;
     assert(S.sets >= 10, '球太少'); assert(S.hit / S.sets >= 0.9, `${n} 對 ${n}：電腦來不及打 ${S.hit}/${S.sets}`); if (n === 6) assert(S.ready / S.sets >= 0.8, `攔中沒有先跳 ${S.ready}/${S.sets}`);

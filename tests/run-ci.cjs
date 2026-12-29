@@ -75,6 +75,7 @@ const LIST = [
   'verify-room-watch',   // 12-24 打到一半的房間可以進去觀戰
   'verify-ai-quick-set',   // 12-25 真人舉快攻，電腦來得及打
   'verify-quick-b',   // 12-29 舉球按住一下下＝B 快：中間手跑到 2 m 外打，太晚選照 A 快
+  'verify-ai-jump-serve',   // 12-29 電腦跳發、跳飄要助跑：站後面、先看球、越跑越快、底線後起跳
   'verify-ai-set-run',   // 12-26 2 對 2 電腦看真人往哪跑，舉到他前面
   'verify-ai-set-guest',   // 12-25 連線比賽時電腦舉球也先舉手、轉向（加入者只有 VM.tc）
   'verify-ai-set-hold',   // 12-25 電腦舉球：手先舉好、球在手上停一下、推完手留著
