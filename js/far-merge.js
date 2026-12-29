@@ -2,6 +2,7 @@
 //   → 5.5 m 外（本來就換簡化模型的人）畫的那一下換成併好的一件，畫完馬上換回；點的位置、骨架、顏色、貼圖、打光都照原本的算，畫面不變
 //   球衣（會飄、背號）、頭、頭髮不併。近處的人、第一人稱自己的身體不動
 import * as THREE from 'three';
+import { HIDE } from './far-hide.js';
 const MAX = 8, WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })();
 const NAMES = new Set(['Human', 'shorts', 'shoes', 'feet']);   // 其他只收 clipToon 做的護具、襪子（material.userData.clip）
 export function mergedMat(ramp) {
@@ -36,11 +37,15 @@ const reader = (a, k) => {   // 一次拿一個點的 k 個數字（壓縮過的
 export function mergeGeo(parts) { const j = steps(parts); for (;;) { const x = j.next(); if (x.done) return x.value; } }
 function* steps(parts) {
   const maps = [], idx = []; let n = 0, ni = 0;
-  for (const { geo, clip, ds } of parts) {   // 第一次用到要當場併，慢手機會停一下 → 只用固定大小的陣列，不產生一堆小東西
+  // 12-30 遠處的身體和護具各自簡化，膝蓋彎起來時皮膚會從護膝冒出來 → 護膝、襪子蓋著的那段腿不畫（邊緣留 1 公分半），護具再往外推半公分
+  const nh = HIDE.on ? parts[0].geo.attributes.position.count : 0, under = new Uint8Array(nh); let cover = 0;
+  if (nh) for (const { geo, clip } of parts) if (clip && geo.attributes.position.count === nh) { const ix = geo.index.array, gy = geo.attributes.gy.array; for (let i = 0; i < ix.length; i++) if (gy[ix[i]] > clip.lo + 0.015 && gy[ix[i]] < clip.hi - 0.015) { under[ix[i]] = 1; cover = 1; } }
+  for (const { geo, clip, ds } of parts) { const hide = cover && geo === parts[0].geo;   // 第一次用到要當場併，慢手機會停一下 → 只用固定大小的陣列，不產生一堆小東西
     const ia = geo.index && geo.index.array, nv = geo.attributes.position.count, cnt = ia ? geo.index.count : nv, at = new Int32Array(nv).fill(-1), used = new Uint32Array(Math.min(nv, cnt)), tri = new Uint32Array(cnt), gy = clip ? geo.attributes.gy.array : null, lo = clip ? clip.lo : 0, hi = clip ? clip.hi : 0; let u = 0, m = 0;
     for (let i = 0; i + 2 < cnt; i += 3) {
       const a = ia ? ia[i] : i, b = ia ? ia[i + 1] : i + 1, c = ia ? ia[i + 2] : i + 2;
       if (gy) { const x = gy[a], y = gy[b], z = gy[c]; if ((x < lo && y < lo && z < lo) || (x > hi && y > hi && z > hi)) continue; }
+      if (hide && under[a] && under[b] && under[c]) continue;
       if (at[a] < 0) { at[a] = n + u; used[u++] = a; } if (at[b] < 0) { at[b] = n + u; used[u++] = b; } if (at[c] < 0) { at[c] = n + u; used[u++] = c; }
       tri[m++] = at[a]; tri[m++] = at[b]; tri[m++] = at[c];
     }
@@ -50,7 +55,7 @@ function* steps(parts) {
   let o = 0, q = 0;
   for (let k = 0; k < parts.length; k++) { const { geo, clip, ds } = parts[k], o0 = o;
     const g = geo.attributes, rp = reader(g.position, 3), rn = reader(g.normal, 3), ru = g.uv && reader(g.uv, 2), ri = reader(g.skinIndex, 4), rw = reader(g.skinWeight, 4);
-    for (const v of maps[k]) { rp(v, P, o * 3); rn(v, N, o * 3); if (ru) ru(v, UV, o * 2); ri(v, SI, o * 4); rw(v, SW, o * 4); A[o] = k; if (clip) { const y = g.gy.array[v]; C[o * 2] = y - clip.lo; C[o * 2 + 1] = clip.hi - y; } o++; }
+    for (const v of maps[k]) { rp(v, P, o * 3); rn(v, N, o * 3); if (ru) ru(v, UV, o * 2); ri(v, SI, o * 4); rw(v, SW, o * 4); A[o] = k; if (clip) { if (HIDE.on) for (let q = 0; q < 3; q++) P[o * 3 + q] += N[o * 3 + q] * 0.005; const y = g.gy.array[v]; C[o * 2] = y - clip.lo; C[o * 2 + 1] = clip.hi - y; } o++; }
     I.set(idx[k], q); q += idx[k].length;
     if (ds) {   // 反面那一份：同樣的點、法線反過來、三角形反著排（跟「兩面都畫」算出來一樣）
       const c = o - o0, t = idx[k]; for (const [a, z] of [[P, 3], [UV, 2], [SI, 4], [SW, 4], [A, 1], [C, 2]]) a.copyWithin(o * z, o0 * z, o * z);
@@ -75,6 +80,7 @@ export function fillMat(m, list) {
 }
 const GEO = new Map(); let JOB = null;   // 同樣的身體、褲子、護具大家共用一份
 const ST = new WeakMap();
+const twoSide = (o) => o.material.side === THREE.DoubleSide && !(HIDE.on && o.geometry.userData.twin);   // 12-30 球褲本來就有裡外兩層，不用再多放一份反面
 // 每張畫面、每個遠處的人叫一次。lodOf(零件)＝這個距離該用的模型（還沒算好回傳 null）；mk＝做材質。回傳 { list, geo, mat }，還沒準備好回傳 null
 export function farMerge(H, lodOf, mk, frame) {
   let S = ST.get(H); const kids = H.parent.children.length;
@@ -85,13 +91,13 @@ export function farMerge(H, lodOf, mk, frame) {
     let same = true; for (let i = 0; i < S.all.length; i++) { const o = S.all[i], g = o.visible ? lodOf(o) : null; if (g !== S.was[i]) { same = false; break; } }
     if (same) { S.E.at = frame; return S.res; }
   }
-  let key = '', nv = 0; for (const o of S.all) { if (!o.visible) continue; const g = lodOf(o); if (!g) return null; key += g.id + (o.material.side === THREE.DoubleSide ? 'd' : '') + (o.material.userData.clip ? 'c' + o.material.userData.clip.lo + ',' + o.material.userData.clip.hi : '') + '|'; nv++; }
+  let key = '', nv = 0; for (const o of S.all) { if (!o.visible) continue; const g = lodOf(o); if (!g) return null; key += g.id + (twoSide(o) ? 'd' : '') + (o.material.userData.clip ? 'c' + o.material.userData.clip.lo + ',' + o.material.userData.clip.hi : '') + '|'; nv++; }
   if (nv < 2 || nv > MAX || !H.visible) return null;
   let E = GEO.get(key);
   if (!E) {
     // 還沒併過：一張畫面只做一小步（約 8～12 張做完），做好之前照舊分開畫，不會停一下
     if (JOB && JOB.at === frame) return null;
-    JOB ||= { key, it: steps(S.all.filter((o) => o.visible).map((o) => ({ geo: lodOf(o), clip: o.material.userData.clip, ds: o.material.side === THREE.DoubleSide }))) };
+    JOB ||= { key, it: steps(S.all.filter((o) => o.visible).map((o) => ({ geo: lodOf(o), clip: o.material.userData.clip, ds: twoSide(o) }))) };
     JOB.at = frame; const x = JOB.it.next(); if (!x.done) return null;
     E = { geo: x.value, at: frame }; const k0 = JOB.key; GEO.set(k0, E); JOB = null;
     if (GEO.size > 48) for (const [k, x] of GEO) if (frame - x.at > 1800) { x.geo.dispose(); GEO.delete(k); }
@@ -119,22 +125,23 @@ export function faceMat(ramp) {
 }
 const faceOk = (o) => { const m = o.material; return o.isMesh && !!o.userData.kind && !o.userData.of && m.isMeshToonMaterial && !!m.map && plainMap(m.map) && !m.vertexColors && !m.userData.fpcOrig && !/\+mk/.test(m.customProgramCacheKey()); };   // 臉上有特徵的（face-mark.js）臉皮照舊自己畫
 const FGEO = new Map(), FST = new WeakMap(); let fAt = -1;
-function faceGeo(list) {
-  let n = 0, ni = 0; for (const o of list) { const g = o.geometry; n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+function faceGeo(list, slim) {
+  const IX = list.map((o) => { const a = o.geometry.index && o.geometry.index.array; if (!slim || !a) return a; try { return slim(o); } catch (e) { return a; } });   // 12-30 每一片先簡化（far-hide.js）
+  let n = 0, ni = 0; for (const o of list) { const g = o.geometry; n += g.attributes.position.count; ni += IX[list.indexOf(o)] ? IX[list.indexOf(o)].length : g.attributes.position.count; }
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), A = new Uint8Array(n), I = new Uint16Array(ni); let o = 0, q = 0;
-  list.forEach((m, k) => { const g = m.geometry, a = g.attributes, rp = reader(a.position, 3), rn = reader(a.normal, 3), ru = reader(a.uv, 2), c = a.position.count, ix = g.index, cnt = ix ? ix.count : c;
-    for (let i = 0; i < cnt; i++) I[q++] = o + (ix ? ix.array[i] : i);
+  list.forEach((m, k) => { const g = m.geometry, a = g.attributes, rp = reader(a.position, 3), rn = reader(a.normal, 3), ru = reader(a.uv, 2), c = a.position.count, ix = IX[k], cnt = ix ? ix.length : c;
+    for (let i = 0; i < cnt; i++) I[q++] = o + (ix ? ix[i] : i);
     for (let v = 0; v < c; v++) { rp(v, P, o * 3); rn(v, N, o * 3); ru(v, UV, o * 2); A[o++] = k; } });
   const g = new THREE.BufferGeometry(), B = THREE.BufferAttribute; g.setAttribute('position', new B(P, 3)); g.setAttribute('normal', new B(N, 3)); g.setAttribute('uv', new B(UV, 2)); g.setAttribute('aP', new B(A, 1)); g.setIndex(new B(I, 1)); return g;
 }
 // 每張畫面、每個遠處的人叫一次。gf＝臉那一組；mk＝做材質。回傳 { list, geo, mat }（list[0] 換上去、其他藏起來），還沒準備好或不能併回傳 null
-export function faceMerge(gf, mk, frame) {
+export function faceMerge(gf, mk, frame, slim = null) {
   let S = FST.get(gf); if (!S) FST.set(gf, S = { all: [], n: -1, at: 0, mat: null, sig: '' });
   if (S.n !== gf.children.length || frame - S.at > 60) { S.all = gf.children.filter(faceOk).sort((a, b) => a.renderOrder - b.renderOrder); S.n = gf.children.length; S.at = frame; S.sig = ''; }
-  let sig = '', c = 0; for (const o of S.all) if (o.visible) { sig += o.geometry.id + '|'; c++; }
+  let sig = slim ? 's' : '', c = 0; for (const o of S.all) if (o.visible) { sig += o.geometry.id + '|'; c++; }
   if (c < 2 || c > MAX) return null; if (sig === S.sig) { S.E.at = frame; return S.res; }
   let E = FGEO.get(sig);
-  if (!E) { if (fAt === frame) return null; fAt = frame; E = { geo: faceGeo(S.all.filter((o) => o.visible)), at: frame }; FGEO.set(sig, E);   // 一張畫面最多做一張臉
+  if (!E) { if (fAt === frame) return null; fAt = frame; E = { geo: faceGeo(S.all.filter((o) => o.visible), slim), at: frame }; FGEO.set(sig, E);   // 一張畫面最多做一張臉
     if (FGEO.size > 48) for (const [k, x] of FGEO) if (frame - x.at > 1800) { x.geo.dispose(); FGEO.delete(k); } }
   E.at = frame; S.mat ||= mk(); const L = S.all.filter((o) => o.visible), U = S.mat.userData.mf;
   L.forEach((o, i) => { const s = o.material; U.col.value.set([s.color.r, s.color.g, s.color.b], i * 3); U.k.value.set([s.transparent ? 0.004 : s.alphaTest || 0, s.side === THREE.DoubleSide ? 1 : 0, s.polygonOffset ? 1 : 0, s.transparent ? 1 : o.userData.kind === 'skin' ? 2 : 0], i * 4); if (i) U.t[i - 1].value = s.map; else S.mat.map = s.map; });

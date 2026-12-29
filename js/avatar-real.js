@@ -23,6 +23,7 @@ import { moveUniforms, MOVE_U, MOVE_HEAD, MOVE_GLSL, limbSway, legRoom, hemAmt, 
 import { neckIn, foldSoft, drawKitShorts, shortsCloth, shortsNo, gearUniforms, GEAR_HEAD, GEAR_COLOR, GEAR_NORMAL, looseTop, looseHem, settleRest, coverHips, looseShorts, clothAttrs, clothUniforms, setKitUniforms, drawKit, CLOTH_HEAD, CLOTH_COLOR, CLOTH_NORMAL } from './jersey-cloth.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { farMerge, mergedMat, faceMerge, faceMat } from './far-merge.js';
+import { HIDE, hideCloth, headHide, farAttrs, farSlim } from './far-hide.js';
 import { EYE_ON, lidMorph, eyeMat, eyeTick } from './eye-life.js';
 import { FORM_ON, skinForm, formGlsl } from './skin-form.js';
 import { CONTACT_ON, contactClose } from './avatar-contact.js';
@@ -93,7 +94,7 @@ export function realCull(cam, h = 0, lodOk = false, ball = null, zoom = 0) {   /
   if (EYE_C) eyeTick(EYE_C, ball);
   if (LOD.mode && lodOk) lodStep();
 }
-export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; for (let i = 0; i < MG.swap.length; i += 3) { MG.swap[i].geometry = MG.swap[i + 1]; MG.swap[i].material = MG.swap[i + 2]; } MG.swap.length = 0; }
+export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < MG.swap.length; i += 3) { MG.swap[i].geometry = MG.swap[i + 1]; MG.swap[i].material = MG.swap[i + 2]; } MG.swap.length = 0; for (let i = LOD.swap.length - 2; i >= 0; i -= 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; }
 // 12-17 使用者「做三段」（簡化 關／遠處／全部）：手機上人物的身體、球衣、褲子、鞋、頭髮點數太多（一個人約 3 萬點、12 個人），顯示卡吃不消 →
 //   用 meshoptimizer 把三角形合併成比較少的一份（只換三角形清單，點的順序、骨架、貼圖、布料都共用原本的，動作完全一樣）。
 //   遠處（11 m 以外）用「少」那份（約剩 3 成），選「全部」時近處的人和自己也用「微」那份（約剩 6 成5）；
@@ -115,50 +116,63 @@ function lodParts(r) {
 }
 // 同一份模型（同一個三角形清單）只算一次：{ ix 原本的清單, ver, g: [, 微, 少] }
 const LOD_GEO = new WeakMap();
-function lodGeo(geo, lv) {
+function lodGeo(geo, lv, o = null) {
   const c = LOD_GEO.get(geo);
-  if (c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3)) return c.g[lv] || null;
-  if (!LOD.queue.includes(geo)) LOD.queue.push(geo); return null;
+  if (c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3)) return (HIDE.on || !c.o ? c.g : c.o)[lv] || null;
+  if (!LOD.queue.some((q) => q.geo === geo)) LOD.queue.push({ geo, o, lv: 1 }); return null;
 }
 function lodPos(attr) {
   if (attr.array instanceof Float32Array && !attr.isInterleavedBufferAttribute && attr.itemSize === 3 && !attr.normalized) return attr.array;
   const a = new Float32Array(attr.count * 3); for (let i = 0; i < attr.count; i++) { a[i * 3] = attr.getX(i); a[i * 3 + 1] = attr.getY(i); a[i * 3 + 2] = attr.getZ(i); } return a;
 }
-function lodBuild(geo) {
-  const S = LOD.lib, ix = geo.index, src = new Uint32Array(ix.count);
+const lodSame = (geo, out) => {
+  const ng = new THREE.BufferGeometry();
+  for (const k in geo.attributes) ng.setAttribute(k, geo.attributes[k]);   // 共用原本的點：布料、頭髮甩動改到的位置也會跟著
+  for (const k in geo.morphAttributes) ng.morphAttributes[k] = geo.morphAttributes[k]; ng.morphTargetsRelative = geo.morphTargetsRelative;
+  ng.setIndex(new THREE.BufferAttribute(out, 1)); ng.boundingSphere = geo.boundingSphere; ng.boundingBox = geo.boundingBox; ng.userData = geo.userData; return ng;
+};
+// 一次只做一級（一級就要好幾毫秒，慢手機一張畫面做完三級會停一下）；還沒做的那級是 undefined，做不了的是 null
+function lodBuild({ geo, o, lv }) {
+  const S = LOD.lib, ix = geo.index, src = new Uint32Array(ix.count), m3 = LOD.mode === 3;
   for (let i = 0; i < ix.count; i++) src[i] = ix.getX(i);
-  const pos = lodPos(geo.attributes.position), g = LOD.mode === 3 ? [null, null, null, null] : [null, null, null];
-  [[1, 0.65, 0.004], [2, 0.3, 0.02], ...(LOD.mode === 3 ? [[3, 0.12, 0.05]] : [])].forEach(([lv, keep, err]) => {
-    const [out] = S.simplify(src, pos, 3, Math.floor(src.length * keep / 3) * 3, err, ['LockBorder', 'Sparse']);
-    if (out.length < src.length * 0.9) {   // 省不到 1 成就不用（照用原本的）
-      const ng = new THREE.BufferGeometry();
-      for (const k in geo.attributes) ng.setAttribute(k, geo.attributes[k]);   // 共用原本的點：布料、頭髮甩動改到的位置也會跟著
-      for (const k in geo.morphAttributes) ng.morphAttributes[k] = geo.morphAttributes[k]; ng.morphTargetsRelative = geo.morphTargetsRelative;
-      ng.setIndex(new THREE.BufferAttribute(out, 1)); ng.boundingSphere = geo.boundingSphere; ng.boundingBox = geo.boundingBox; ng.userData = geo.userData;
-      g[lv] = ng;
-    }
-  });
-  if (g.length > 3 && !g[3]) g[3] = g[2];   // 沒辦法再少：退回「少」那份
-  const old = LOD_GEO.get(geo); if (old) for (const x of new Set(old.g)) x?.dispose();
-  LOD_GEO.set(geo, { ix, ver: ix.version, g });
+  const plain = (keep, err) => { const [out] = S.simplify(src, lodPos(geo.attributes.position), 3, Math.floor(src.length * keep / 3) * 3, err, ['LockBorder', 'Sparse']); return out.length < src.length * 0.9 ? lodSame(geo, out) : null; };   // 省不到 1 成就不用（照用原本的）
+  let c = LOD_GEO.get(geo);
+  if (lv === 1) {
+    if (c) for (const x of new Set([...c.g, ...(c.o || [])])) x?.dispose();
+    c = { ix, ver: ix.version, g: [null, plain(0.65, 0.004), undefined, ...(m3 ? [undefined] : [])], o: null }; LOD_GEO.set(geo, c);
+    if (!HIDE.on || HIDE.test) { const q = [null, c.g[1], plain(0.3, 0.02)]; if (m3) q.push(plain(0.12, 0.05) || q[2]); if (HIDE.test) c.o = q; else { c.g = q; return; } }   // 舊的做法（量測時比較用）
+    LOD.queue.push({ geo, o, lv: 2 }); return;
+  }
+  if (c.ix !== ix || c.ver !== ix.version) return;
+  c.f ||= farAttrs(S, geo, o, src); const [out] = farSlim(S, c.f, lv === 2 ? hideCloth(geo, src) : c.f.ix, lv === 2 ? HIDE.e2 : HIDE.e3); c.f.ix = out;
+  c.g[lv] = out.length < src.length * 0.9 ? lodSame(geo, out) : null;
+  if (lv === 2 && c.g.length > 3) LOD.queue.push({ geo, o, lv: 3 }); else delete c.f;
 }
 function lodStep() {
   if (!LOD.lib || !LOD.queue.length) return;
   const t0 = performance.now();
-  while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } }
+  while (LOD.queue.length && performance.now() - t0 < 6) { const q = LOD.queue.shift(), geo = q.geo, t1 = performance.now(); try { if (geo.index) lodBuild(q); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null, null] }); console.warn('[簡化]', e); } if (HIDE.test) (HIDE.log ||= []).push([q.o?.name || (q.o?.userData.hair ? '髮' : '?'), q.lv, +(performance.now() - t1).toFixed(1)]); }
 }
 // realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
-const LOD_R = new WeakMap(), MG = { on: true, face: true, swap: [], n: 0, nb: 7 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
-function lodReady(geo, lv) { const g = lodGeo(geo, lv); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
+const LOD_R = new WeakMap(), MG = { on: true, face: true, swap: [], n: 0, nb: 7 }; MG.again = (on, lod = RC_ARG[2]) => { MG.on = on; realUncull(); realCull(RC_ARG[0], RC_ARG[1], lod, RC_ARG[3], RC_ARG[4]); }; setRealLod.merge = MG; MG.hide = HIDE;   // again＝檢查用：同一瞬間照開／關重來一次   // n＝總共併著畫了幾人次（量測用）
+function lodReady(geo, lv, o) { const g = lodGeo(geo, lv, o); if (g) return g; const c = LOD_GEO.get(geo); return c && c.ix === geo.index && c.ver === geo.index.version && (lv < 3 || c.g.length > 3) && c.g[lv] !== undefined ? geo : null; }   // 簡化不了的照原本的；還沒算好＝null
+const FAR_H = new WeakMap(), faceSlim = (o) => { const src = new Uint32Array(o.geometry.index.array), S = LOD.lib; return farSlim(S, farAttrs(S, o.geometry, o, src), src, 0.0025)[0]; };
+function farHair(R) {   // 這個人的頭髮、臉皮網格（每 300 張重新認一次）
+  let c = FAR_H.get(R); if (c && rcN - c.n < 300 && c.hair.every((o) => o.visible)) return c; const hair = [];
+  for (const g of new Set([R.headF, R.headH])) if (g && g.visible) for (const o of g.children) if (o.isMesh && o.visible && o.userData.hair && !o.userData.of && o.geometry.index) hair.push(o);
+  FAR_H.set(R, c = { n: rcN, hair, skin: R.headF.children.find((o) => o.isMesh && o.visible && o.userData.kind === 'skin' && !o.userData.of && o.geometry.index) || null }); return c;
+}
 function lodApply(r, d, nearBall, big = false) {   // big＝精華：最靠近鏡頭的、球旁邊的人用完整版，其他跟比賽中一樣
-  const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, far = d > (prev === (m3 ? 3 : 2) ? 10.5 : 11.5);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
+  const prev = LOD.lv.get(r) || 0, m3 = LOD.mode === 3, F0 = m3 && HIDE.on ? HIDE.far : 11.5, far = d > (prev === (m3 ? 3 : 2) ? F0 - 1 : F0);   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
   const mid = m3 && d > (prev >= 2 ? 5 : 5.5);
   if (m3 && !big && nearBall && d > (prev >= 2 ? MG.nb - 0.5 : MG.nb + 0.5)) nearBall = false;   // 12-30 降溫：離鏡頭 7 公尺以上（6.5～7.5 維持原本那份，助跑時不來回換），球旁邊的人也跟同距離的其他人一樣畫；球飛過來不會換模型（以前球在哪、哪邊兩三個人就換成精細的）
   let lv = m3 && !nearBall ? (far ? 3 : mid ? 2 : 1) : far ? 2 : LOD.mode >= 2 ? 1 : 0; if (big && (nearBall || d < 2.5)) lv = 0; LOD.lv.set(r, lv); if (!lv) return;
-  const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
-  for (const m of P) if (!M || !M.list.includes(m)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; const o = OL_OF.get(m); if (o && o.visible) { LOD.swap.push(o, o.geometry); o.geometry = g; } } }   // 黑邊跟著換：形狀不一樣會從身體裡冒出一點一點
+  const P = lodParts(r), R = LOD_R.get(r), H = R && R.parts.Human, M = lv >= 2 && MG.on && H && farMerge(H, (o) => P.includes(o) ? lodReady(o.geometry, lv, o) : o.geometry, () => { const h = { material: mergedMat(TOON_RAMP), isMesh: true, isSkinnedMesh: true }; patchLit({ traverse: (f) => f(h) }, R.sandy); return h.material; }, rcN);   // 12-25 遠處的人身體、褲、鞋、護具併成一筆（far-merge.js）
+  const FH = lv >= 2 && HIDE.on && R && R.headH ? farHair(R) : null, hm = FH && headHide(r, FH.hair, FH.skin, (o) => P.includes(o) ? lodReady(o.geometry, lv, o) : o.geometry, rcN);   // 12-30 藏在別的髮片底下的頭髮、被頭髮蓋住的頭皮不畫（far-hide.js）
+  if (hm) for (const [m, g] of hm) if (g !== m.geometry) { LOD.swap.push(m, m.geometry); m.geometry = g; const o = OL_OF.get(m); if (o && o.visible) { LOD.swap.push(o, o.geometry); o.geometry = g; } }
+  for (const m of P) if ((!M || !M.list.includes(m)) && !(hm && hm.has(m))) { const g = lodGeo(m.geometry, lv, m) || lodGeo(m.geometry, 1, m); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; const o = OL_OF.get(m); if (o && o.visible) { LOD.swap.push(o, o.geometry); o.geometry = g; } } }   // 黑邊跟著換：形狀不一樣會從身體裡冒出一點一點
   if (M) { for (const m of M.list) if (m !== H) { m.visible = false; RC_HID.push(m); } MG.swap.push(H, H.geometry, H.material); H.geometry = M.geo; H.material = M.mat; MG.n++; }
-  const F = lv >= 2 && MG.on && MG.face && R && R.headF && R.headF.visible && faceMerge(R.headF, () => { const h = { material: faceMat(TOON_RAMP), isMesh: true }; patchLit({ traverse: (f) => f(h) }); return h.material; }, rcN);   // 12-28 遠處的臉 8 小片也併成一筆
+  const F = lv >= 2 && MG.on && MG.face && R && R.headF && R.headF.visible && faceMerge(R.headF, () => { const h = { material: faceMat(TOON_RAMP), isMesh: true }; patchLit({ traverse: (f) => f(h) }); return h.material; }, rcN, HIDE.on ? faceSlim : null);   // 12-28 遠處的臉 8 小片也併成一筆
   if (F) { const h = F.list[0]; for (const m of F.list) if (m !== h) { m.visible = false; RC_HID.push(m); } MG.swap.push(h, h.geometry, h.material); h.geometry = F.geo; h.material = F.mat; }
 }
 
