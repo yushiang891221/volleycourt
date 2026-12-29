@@ -266,8 +266,10 @@ function fpHitStep(dt) {
 // 每次碰球都從碰球點長出一條新光帶：面向鏡頭的彩帶＝外層柔光＋內層亮芯，越靠近球越寬越亮、尾巴細而淡，走過的路過一下子自己淡掉。
 // 顏色＝這一下打得好不好：金＝PERFECT（扣得重、舉好、接好、攔死）、綠＝普通（GOOD、TOUCH OUT、碰手撐起）、紅＝沒做好（BAD、被打穿）。攔網的品質：攔死 1、打穿 0.3、其他碰到 0.7。
 // 球身外面套一圈同色光圈（永遠面向鏡頭），光帶在球那一端跟光圈一樣寬，往後收成尾巴。
-// 球落地、停住、被拿起來或收走、再被碰到，舊光帶和光圈就淡出並釋放，不會殘留在場上。
-const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45 };
+// 球停住、被拿起來或收走、再被碰到，舊光帶和光圈就淡出並釋放，不會殘留在場上。
+// 12-29 使用者「球落地之後就沒有光圈跟軌跡了為什麼」：以前一碰地就收，不到半秒淡完，快球整條才飛半秒＝幾乎沒看到。
+//   現在落地後，從打出去到落地那一段停在原地 1 秒再淡掉（彈起來之後不接著畫，同時只留一條）；光圈跟著球彈，球停住才淡掉。下一球發球前球一收走就全部收掉
+const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45, hold: 1000 /* 落地後軌跡停多久（毫秒） */ };
 const TR_V = new THREE.Vector3(), TR_S = new THREE.Vector3(), TR_D = new THREE.Vector3(), TR_P = new THREE.Vector3();
 function vbTrailAt(p) { const v = p.clone(); v.y += ballLift(p.y); return v; }   /* 跟畫面上的球對齊（貼近地面的球畫的時候有往上抬） */
 // 光帶的點＝畫面上的球（2026-11-20 使用者回報光環破圖、鋸齒）：連線加入者的球位置每收到一次資料會小跳一下、畫的時候再平滑掉（wireVisualError）；碰球時球會被拉到手上（pull）——都算進去
@@ -361,7 +363,14 @@ function vbTrailDress(T) {
   T.glow = style ? inkMesh() : vbTrailMesh(); T.core = vbTrailMesh(true); T.halo = vbHaloSprite(col); T.halo.userData.ballMesh = T.b.m; if (style) T.halo.material.map = inkHaloTex(style);
   vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex();   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
 }
-function vbTrailEnd(T, rate) { if (T.live) { T.live = false; T.rate = rate; } }
+function vbTrailEnd(T, rate) { if (T.live || T.hold) { T.live = false; T.hold = false; T.rate = rate; } }
+function vbTrailLand(b, p) {   // 這顆球第一次碰地：p＝落點。軌跡停在這裡，之後只有光圈跟著球
+  for (const T of TRAIL.list) if (T.b === b && T.live) {
+    const P = T.pts, last = P[P.length - 1], at = vbTrailAt(p), now = performance.now(), d = at.distanceTo(last.p); if (d > 0.01) P.push({ p: at, t: now, s: last.s + d }); if (P.length > TRAIL.max) P.shift();
+    for (const O of TRAIL.list) if (O !== T && O.hold) { O.hold = false; O.rate = 2.2; }
+    T.live = false; T.hold = true; T.land = now; T.rate = 2.2; T.hf = 1;
+  }
+}
 function vbTrailDrop(T) {
   for (const m of [T.glow, T.core]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); vbXrayDrop(m); }
   scene.remove(T.halo); T.halo.material.dispose(); vbXrayDrop(T.halo);
@@ -383,20 +392,27 @@ function vbTrailStep(dt) {
         const hp0 = vbTrailHead(b), sf = HSTOP.list.find((h) => h.b === b && h.soft); if (sf) hp0.lerpVectors(sf.p, hp0.clone(), hsBack(sf, now));   /* 光圈跟著畫面上的球 */
         if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
-        if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
+        if (p.y <= BALL_R + 0.03 && now - T.t0 > 150) vbTrailLand(b, p); else if (b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地（輕輕的、滾的；重的在 vbFloorImpact）／停住／飛太久
       }
     }
-    if (!T.live) { T.fade -= (dt || 0.016) * T.rate; if (T.fade <= 0) { vbTrailDrop(T); continue; } }
-    vbTrailBuild(T, T.glow, TRAIL.haloR, 0.85, 0, now);
-    vbTrailBuild(T, T.core, TRAIL.haloR * 0.45, 0.2, 0.15, now);   /* 中間一條疊加的亮芯，讓光帶有發光感 */
-    const h = T.halo, hp = P[P.length - 1].p;   /* 光圈跟著球；碰到的瞬間先放大一點再縮回來 */
-    h.visible = !RP.on && !T.noHalo; if (h.visible) { h.position.copy(hp); h.scale.setScalar(2 * TRAIL.haloR * (1 + 0.4 * Math.max(0, 1 - (now - T.t0) / 180))); h.material.opacity = T.fade * clamp((hp.distanceTo(camera.position) - 0.5) / 1.5, 0, 1); }
+    if (!T.live) {
+      const gone = !b.m.parent || !balls.includes(b), d = dt || 0.016; if (gone) { T.hold = false; T.rate = Math.max(T.rate, 6); }
+      if (T.hold && now - T.land > TRAIL.hold) T.hold = false;
+      if (!T.hold) T.fade = Math.max(0, T.fade - d * T.rate);
+      if (T.land) { if (T.noHalo) T.hf = 0; else if (gone || b.rest > 0.05 || now - T.land > 5000 || (p.y < BALL_R + 0.06 && !b.floorHeld /* 連線等裁判判落地：速度先歸零，球還在低低彈 */ && b.v.lengthSq() < 0.04)) T.hf = Math.max(0, T.hf - d * (gone ? 6 : 2.2)); }
+      if (T.fade <= 0 && !(T.hf > 0)) { vbTrailDrop(T); continue; }
+    }
+    if (T.land) T.landK = Math.min(1, (now - T.land) / 180);
+    vbTrailBuild(T, T.glow, TRAIL.haloR, 0.85, 0, T.land || now);
+    vbTrailBuild(T, T.core, TRAIL.haloR * 0.45, 0.2, 0.15, T.land || now);   /* 中間一條疊加的亮芯，讓光帶有發光感 */
+    const h = T.halo, hp = T.land && !T.noHalo ? vbTrailHead(b) : P[P.length - 1].p;   /* 光圈跟著球；碰到的瞬間先放大一點再縮回來 */
+    h.visible = !RP.on && !T.noHalo; if (h.visible) { h.position.copy(hp); h.scale.setScalar(2 * TRAIL.haloR * (1 + 0.4 * Math.max(0, 1 - (now - T.t0) / 180))); h.material.opacity = (T.land ? T.hf : T.fade) * clamp((hp.distanceTo(camera.position) - 0.5) / 1.5, 0, 1); }
   }
 }
 function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自己畫的光帶（現場的光帶在重播時藏起來）
   if (T.style) { if (m.userData.ink) inkBuild(T, m, now, replay); else m.visible = false; return; }
   const P = T.pts, n = Math.min(P.length, m.userData.cap || TRAIL.max), geo = m.geometry, cam = camera.position;
-  m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
+  m.visible = (replay || !RP.on) && n >= 2 && T.fade > 0; if (!m.visible) return;
   const pa = geo.attributes.position.array, ca = geo.attributes.color.array, c = T.col;
   const r = c.r + (1 - c.r) * white, g = c.g + (1 - c.g) * white, bl = c.b + (1 - c.b) * white;
   for (let i = 0; i < n; i++) {
@@ -431,6 +447,7 @@ function vbScreenFlash(o) {
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
 function vbFloorImpact(b, p, vy) {
+  if (typeof vbTrailLand === 'function') vbTrailLand(b, p);
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
   b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.sand ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
   const rip = typeof mfxRipple === 'function' && mfxRipple(b, p, k);   /* 新版特效的落地波紋（07-z-move-fx2.js） */
@@ -2548,6 +2565,12 @@ function ballWaitFloor(b) {
 }
 // WEB-023：球正在被網路校正時（b.err 還沒拉完），預測要用「拉完之後」的位置，不然落點會跳、提示一下有一下沒有
 function vbTruePos(b) { return b.err ? b.m.position.clone().add(b.err) : b.m.position; }
+/* 12-29 使用者「落點圈都畫」（跟企聯打，扣過來的球常常沒有圈）：對面碰過、會落在我方半場的球，離多遠、人跳在空中都畫圈。
+   3.5 公尺外、人在空中的只畫圈（VB.land）：不亮接球鍵、不提示、不帶人跑；3.5 公尺內照舊（VB.target） */
+function vbFoeBall(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有這個函式）
+  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball) return false;
+  const me = vmTeamOf(vmMe()), T = vmTouchNow() || {}; return me >= 0 && T.team === 1 - me && !T.blk;
+}
 /* 12-18 使用者：「一傳接起來 就不見了」「站哪裡的不用吧 但是球要有落點圈 就是隊友接到哪 跟對發打過來的意思一樣」：
    隊友一傳（我們這隊第一下、不是自己碰的）也畫白色落點圈；不把人帶過去（12-17 拿掉的藍圈是舉球員要站的位置，這裡只畫球掉到地上的地方） */
 function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有這個函式，上面用 typeof 擋）
@@ -2575,16 +2598,18 @@ function vbAssist(inputMag, dt) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
-      feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed;
+      feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed, foe = !far && typeof vbFoeBall === 'function' && vbFoeBall(b);
     if (drill && !feed) continue;
-    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
+    let only = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((only = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
-    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
-    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
-    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg) continue;
-    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5)) continue;   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
+    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; only = true; }
+    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far || foe ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
+    const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg || (only && b.lk === 'set' && Math.abs(lx) < 0.5) /* 對面貼網舉的，還沒真的要過來 */) continue;
+    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr;
+    if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(hold ? aM + (keep ? 0.8 : 0) : 0, far ? 14 : keep ? 4.3 : 3.5) || pr.t > (far ? 5 : keep ? 4.2 : 3.5)) { if (!foe) continue; only = true; }   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
-    if (mate || feed) { if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
+    if (mate || feed || only) { if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
   VB.target = best; VB.land = best ? null : land;
   return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
@@ -2771,6 +2796,16 @@ function vbRingsMake() {
   const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
   /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
 }
+/* 12-29 使用者「跟企聯打的時候 他球速太快了 沒有出現落點圈」：重扣只飛 0.45 秒，圈在球剩 0.8 公尺高就先收掉，看不清楚落在哪。
+   球掉完最後這段圈都留著，落地後再留 0.3 秒；有人碰到球就馬上收。只是多畫一下：VB.target 照舊，不會帶人跑、不影響判定 */
+function vbRingKey(b) { const T = VM.on ? vmTouchNow() : null; return [b.lk, b.mine ? 1 : 0, T ? T.team : '', T ? T.n : '', T ? T.last : ''].join(); }
+function vbRingStay(now) {
+  const K = VB.ringEnd; if (!K) return false; const b = K.b;
+  if (!balls.includes(b) || vbRingKey(b) !== K.k || K.y > 1.7 /* 不是掉到底才收的（跳起來、跑遠了） */ || RP.on) { VB.ringEnd = null; return false; }
+  if (!K.end && (b.floorHit || b.v.y > 0 || now - K.t > 250)) K.end = now + 300;
+  if (K.end && now >= K.end) { VB.ringEnd = null; return false; }
+  return true;
+}
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
@@ -2782,8 +2817,8 @@ function vbRings() {
     const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
     R.k = clamp(R.k + ((on ? 1 : -1) * Math.min(100, now - R.t)) / 180, 0, 1); R.t = now; if (on) { R.x = w.x; R.z = w.z; }
     const e = R.k * R.k * (3 - 2 * R.k);
-    VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1);
-  } else VB.ringGo = null;
+    VB.ringLand.position.set(pr.x + (R.x - pr.x) * e, 0.02, pr.z + (R.z - pr.z) * e); VB.ringHot.visible = !!t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); VB.ringEnd = { b: t.b, y: t.b.m.position.y, k: vbRingKey(t.b), t: now, end: 0 };
+  } else { VB.ringGo = null; if (vbRingStay(now)) VB.ringLand.visible = VBSettings.values.landing; }
   const s = VB.setSpot, on = !!(s && now < s.until && balls.includes(s.b)) && (!(VM.on && VM.six) || vbForMe(s)) && !(typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 /* 正在教攔網：地上只留你要站的那個黃圈 */);
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */

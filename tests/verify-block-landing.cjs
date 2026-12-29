@@ -25,4 +25,15 @@ const feed = run({ lk: 'bump', mine: false }); assert(feed.land && !feed.ring &&
 assert(!run({ selfToss: true, lk: 'set', mine: true }).land, '自己舉出去以後就不畫');
 const own = run({ lk: 'bump', mine: true }); assert(own.land && !own.ring && !own.pull, '自由練習自己墊起來的球：也有圈（12-24 使用者「多個練習模式都沒有落點圈」）');
 assert(!run({ lk: 'bump', mine: true, floorHit: [1, 1] }).land, '落地彈起來的不畫');
+// 12-29 使用者「落點圈都畫」：比賽中對面打過來、會落在我方半場的球，多遠、跳在空中都畫；以前沒有圈的只畫圈（VB.land），不亮接球、不帶人跑
+const match = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: true, phase: S.phase || 'rally', ball: S.other ? {} : S.balls[0] };
+  const vbCourt = () => ({ c: 0, lx: walk.x, lz: walk.z }), toLocalOf = (c, x, z) => [x, z], vbFwd = () => [-1, 0], vbRecvHy = () => 0.8, vmMe = () => 'me', vmTeamOf = () => S.team ?? 0, vmTouchNow = () => S.touch, vbMatePass = () => false;
+  ${fn('vbFoeBall')} ${fn('vbTruePos')} ${fn('vbPredict')} ${fn('vbNetStop')} ${fn('vbAssist')} return vbAssist;`);
+const go = (walk, o = {}, ball = {}) => { const T = { t: 10000 }, v = { x: 18, y: -3, z: 0 }, b = { rest: 0, lk: 'spike', oppT: 9900, m: { position: { x: -1, y: 3.4, z: 0 } }, v: { ...v, length: () => 18.2 }, ...ball }; const S = { VB: { ts: 1, assist: true, assistM: 0 }, walk: { x: 7, z: 0, ...walk }, touch: { team: 1, n: 3, last: 'foe' }, balls: [b], ...o }; const pull = match(T, S)(0, 0.016); return { ring: !!S.VB.target, land: !!S.VB.land, pull }; };
+const only = (r, m) => assert(r.land && !r.ring && !r.pull, m), none = (r, m) => assert(!r.land && !r.ring, m);
+{ const r = go({}); assert(r.ring && !r.land, '3.5 公尺內照舊：當成要接的球'); }
+only(go({ x: 3, z: 8 }), '離落點很遠：只畫圈'); only(go({ x: 1, z: -4, air: {} }), '遠、又跳在空中：只畫圈'); only(go({ air: {} }), '就在落點但人在空中：只畫圈，不當成要接的球');
+only(go({ x: 3, z: 8 }, {}, { oppT: 0 }), '連線剛收到球：也畫'); only(go({}, {}, { mine: true }), '我碰過、對面又打回來：也畫');
+none(go({ x: 3, z: 8 }, { touch: { team: 0, n: 1, last: 'm' } }), '自己隊碰的不走這條'); none(go({ x: 3, z: 8 }, { other: true }), '場上別的球不畫'); none(go({ x: 3, z: 8 }, { team: -1 }), '看比賽的人不畫'); none(go({ x: 3, z: 8 }, { phase: 'dead' }), '死球不畫'); none(go({ x: 3, z: 8 }, {}, { floorHit: [1, 1] }), '落地後不再算新的落點');
+none(go({ x: 3, z: 8 }, {}, { v: { x: 2, y: -3, z: 0, length: () => 3.6 }, m: { position: { x: -4, y: 3, z: 0 } } }), '落在對面半場的不畫'); none(go({ x: 3, z: 8 }, {}, { m: { position: { x: -3, y: 1.6, z: 0 } }, v: { x: 12, y: 0, z: 0, length: () => 12 } }), '會掛網的不畫');
 console.log('PASS 攔網碰過的球有落點圈（自己攔、隊友攔、還在空中），舉球照舊沒有');
