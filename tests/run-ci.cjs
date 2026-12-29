@@ -182,7 +182,7 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
 const COST = {
-  'verify-lobby-press': 260, 'verify-guest-teach': 230, 'verify-entry-fail-page': 163, 'verify-tap-multi': 162, 'verify-dist-play': 160, 'verify-guest-trial': 152, 'verify-one-rally': 146,
+  'verify-lobby-press': 260, 'verify-guest-teach': 460 /* 148～474 秒：要打到五課都教完，看球運 */, 'verify-entry-fail-page': 163, 'verify-tap-multi': 162, 'verify-dist-play': 160, 'verify-guest-trial': 152, 'verify-one-rally': 146,
   'verify-room-host-drop': 144, 'verify-guest-teach-block': 134, 'verify-phone-feel': 129, 'verify-lobby-4v4': 122, 'verify-loading-gl': 119, 'verify-vs-ai': 116, 'verify-guest-phone': 113,
   'verify-cup-flex-ui': 111, 'verify-guest-teach-spike': 108, 'verify-first-ask': 95, 'verify-cup-cut-page': 94, 'verify-classroom-3d-3': 86, 'verify-classroom-3d-2': 79,
   'verify-fp-clip-2': 76, 'verify-lobby-devices': 76, 'verify-fp-clip-1': 72, 'verify-classroom-3d-1': 63, 'verify-enter-gym': 62, 'verify-fp-clip-3': 62, 'verify-net-gate': 59,
