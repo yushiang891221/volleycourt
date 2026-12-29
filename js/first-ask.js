@@ -11,7 +11,7 @@ const CSS = `
 #first-ask button { all: unset; box-sizing: border-box; display: block; cursor: pointer; background: rgba(255,244,223,.2); color: #FFF4DF; text-align: center; }
 #first-ask button[value=learn] { background: #FFB81C; color: #101723; }
 #first-ask button:is(:hover, :focus-visible) { box-shadow: 0 0 0 4px #FFF4DF; }
-#first-ask img { display: block; width: 100%; aspect-ratio: 2.3; object-fit: cover; }
+#first-ask img { display: block; width: 100%; aspect-ratio: 2.3; object-fit: cover; object-position: 50% 25%; }
 #first-ask b { display: block; padding: 13px 4px; font: 900 21px/1.2 'Noto Sans TC', sans-serif; }`;
 export function ask(kind) {
   const [title, learn, a, b] = ASK[kind], d = document.createElement('dialog'); d.id = 'first-ask'; d.setAttribute('aria-labelledby', 'first-ask-t');

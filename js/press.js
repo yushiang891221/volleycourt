@@ -55,9 +55,9 @@
     h.b._pu = setTimeout(() => { h.b.removeAttribute('data-press'); h.b.dataset.up = w; h.b._pu = setTimeout(() => h.b.removeAttribute('data-up'), 290); }, Math.max(0, min - (now() - h.t)));
   }
   // ── 現在不能按 ──
-  let tip = null, saidT = 0;
+  let tip = null, saidT = 0, saidB = null;
   function no(b) {
-    if (now() - saidT < 250) return; saidT = now();
+    if (b === saidB && now() - saidT < 250) return; saidT = now(); saidB = b;   // 同一下會收到 pointerdown 和 touchstart 兩次，只抖一次；換一顆就要抖
     b.removeAttribute('data-no'); void b.offsetWidth; b.dataset.no = b.offsetWidth > 200 ? 'w' : ''; setTimeout(() => b.removeAttribute('data-no'), 270);
     const why = b.dataset.why || b.title; if (!why || why.length > 24) return;
     tip?.remove(); const r = b.getBoundingClientRect(), t = tip = document.createElement('span'); t.className = 'po-why'; t.setAttribute('role', 'status'); t.textContent = why;
