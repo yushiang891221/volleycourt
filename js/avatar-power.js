@@ -14,6 +14,7 @@ export const POWER = {
   block: { dip: 0.15, push: 0.17, trail: 0.14, knee: 0.42, press: 0.17, kick: -0.3, lead: 0.15, hold: 0.1, back: -0.05 },
   //   12-29 發球：站著發＝等球掉下來時重心往後腳（back、dip、胸口往後 arch、肩膀打開 open），打的時候髖先往前送（go）、手最後到，打完上身跟著往前（fold）；跳發在空中跟扣球同一套（hit）
   serve: { back: -0.09, go: 0.11, dip: 0.06, arch: -0.15, open: 0.2, fold: 0.16, lead: 0.16, stand: 2.35, air: 2.2 },   // stand、air：手打到球的高度（公尺），用來算球再幾秒掉到手邊
+  dive: { arch: -0.1, toe: 0.69, knee: 0.3 },   // 12-29 往前撲落地：上背拱多少、腳尖第幾秒碰地、小腿彈起來多少
 };
 const KEY = ['a', 'y', 'pv', 'th', 'kn'];   // 前彎、肩轉、髖轉、大腿往後、膝蓋彎
 const SP = [0.25, 0.4, 0.35], QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QP = new THREE.Quaternion();
@@ -34,9 +35,17 @@ function serveTrack(av, S, D, jy, ds) {
   if (s.t > 4 || !s.held && s.vy < 0 && s.p.y < g + 1.3 * ds) S.sv = null;   // 沒打到，球掉下去了
   return S.sv;
 }
+// 往前撲落地：胸口壓到地板上背往後拱一下、腳尖碰地小小彈一下（兩腳差一點點），不是一碰地就定住
+function diveLand(av, R) {
+  const B = R.B, fa = Math.min(1, av._fa || 0), t = av._ft || 0, L = R.actLat, hump = (x) => (x > 0 && x < 1 ? Math.sin(Math.PI * x) : 0); if (!R.actFwd || !L || av._ff === 'slip' || t < 0.48 || t > 1.05) return;
+  const a = POWER.dive.arch * hump((t - 0.5) / 0.24) * fa; if (Math.abs(a) > 0.002) { ['spine_01', 'spine_02', 'spine_03'].forEach((n, i) => turn(B[n], L, a * SP[i])); turn(B.neck_01, L, -a * 0.8); }
+  ['l', 'r'].forEach((x, i) => { const u = t - POWER.dive.toe - 0.03 * i, k = (POWER.dive.knee * hump(u / 0.17) + 0.3 * POWER.dive.knee * hump((u - 0.17) / 0.12)) * fa; if (k > 0.002) turn(B['calf_' + x], L, k); });
+  R.root.updateMatrixWorld(true);
+}
 export function powerStep(av, R, dt, ds, jy, K) {
   const S = R.pw || (R.pw = { a: 0, y: 0, pv: 0, th: 0, kn: 0, dip: 0, fx: 0, sv: null, c: 0, b: null, t0: 9, live: false, q: 9, on: null }), B = R.B, r = av._rcv, s = av._snd, D = dt * (av._spd ?? 1), sv = av._toB || S.sv ? serveTrack(av, S, D, jy, ds) : null; R.pwH = 0;
   const k = sv && jy > 0.05 ? { on: sv.h < 0 && sv.tt < 0.2, t: sv.tt, push: sv.h } : av._spk, tk = sv && jy > 0.05 && (sv.h >= 0 || sv.tt < 0.6) ? 'spike' : av._tk, T = { a: 0, y: 0, pv: 0, th: 0, kn: 0 }; let rate = 12, dip = 0, fx = 0, hand = 0, act = null;
+  if (POWER.on && !av._fpv && (av._fa || 0) > 0.05) diveLand(av, R);
   if (!POWER.on || av._fpv || av._db || av._emo || (av._fa || 0) > 0.05 || (av._srvBall && !sv) || !B.spine_01 || !B.foot_l || (r && r.fp && tk === 'bump') || (s && s.fp && tk === 'set')) { if (S.live) { for (const n of KEY) S[n] = 0; S.c = S.dip = S.fx = 0; S.b = null; S.live = false; } S.sv = null; S.on = null; S.q = 9; return; }
   if (!tk && !(r && r.on) && !(k && k.push >= 0 && k.push < 0.45) && !sv && !S.live) { S.on = null; S.q = 9; S.b = null; return; }   // 沒在碰球：不用算
   const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), at = (n) => V().setFromMatrixPosition(B[n].matrixWorld);
