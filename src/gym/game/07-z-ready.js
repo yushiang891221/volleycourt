@@ -5,7 +5,7 @@
 //   12-29 省計算：站姿和預備之間只看壓低幾成 → 分 512 段，每段算一次存著大家共用（一段不到 0.1 度，下一步還會再順過；拿到的人只能讀、不能改）
 if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P, sp, air) => {
   if (!av.real || av._fpv || (av === TP.av && FPBODY.act)) { av._rd = null; return P; }   // 第一人稱看自己：不動，鏡頭不能跟著晃
-  const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, up: 0 });
+  const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, cAt: now, up: 0 });
   X.s = RP.on ? (RP.playing ? RP.speed : 0) : 1; const dt = Math.min(0.1, (now - X.at) / 1000) * X.s; X.at = now; X.sp = sp;
   // 落地：在空中多久＝多重
   if (air && !av.fall) X.up += dt; else { if (X.up > 0.12 && !av.fall) { X.n++; X.k = clamp(0.35 + (X.up - 0.2) * 1.5, 0.35, 1); } X.up = 0; }
@@ -30,6 +30,14 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
   lo *= (0.93 + 0.14 * X.r) * (1 - lifeEase((sp - 1) / 1.2));   // 跑起來就放開，照原本的跑步
   X.lo += (lo - X.lo) * Math.min(1, dt * (lo > X.lo ? 5 : 8));
   const idle = !air && !av.fall && (P === AVP.idle || P.rest);
+  if (!idle || sp > 0.3 || av._rx || av._spl || Math.abs(av._turn || 0) > 0.6 || av._ges || av._hi5 || av._bonk || av._bonkd) X.cAt = now;   // 有在動：等一下 LIFE.calm 照舊每張算
   X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
   return idle && X.lo > 0.02 ? (LIFE.rm ||= [])[X.i = Math.round(X.lo * 512)] || (LIFE.rm[X.i] = { ...avMix(AVP.idle, AVP.ready, X.i / 512), rest: true }) : P;
+};
+// 手機省計算（12-29 使用者「等改輕一點再上正式站」）：站著沒事、離球遠的人，手腳三張算一次（一秒不到 30 張時兩張一次），中間平均接過去（07-net.js realSync、rsMid、rsNext），每張照樣都在動
+//   照舊每張算：自己、電腦、重播、練習；跑、轉身、跳、撲救、墊步、炫技、擊掌、被打、得失分反應和這些事過後 0.6 秒內；球現在或 0.6 秒後在 4.5 公尺內
+if (LIFE.ready) LIFE.calm = (av) => {
+  const X = av._rd; if (!PHONE_VIEW || !VM.on || !X || av === TP.av || !(performance.now() - X.cAt > 600)) return false;
+  const b = VM.ball, g = av.g.position; if (!b || !b.m) return true;
+  const x = b.m.position.x - g.x, z = b.m.position.z - g.z, v = b.v; return Math.hypot(x, z) > 4.5 && !(v && Math.hypot(x + v.x * 0.6, z + v.z * 0.6) < 4.5);
 };

@@ -3,9 +3,9 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const rf = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const src = rf('src/gym/game/07-z-ready.js'), life = rf('src/gym/game/07-z-life.js'), real = rf('js/avatar-real.js');
 function make(sample) {
-  const W = { now: 0, LIFE: { bs: 1 }, RP: { on: false }, VM: { on: true, phase: 'rally', ball: null, team: [['p'], []] }, who: null, TP: { av: null }, FPBODY: { act: false }, AVP: { idle: { n: 'idle' }, ready: { n: 'ready' } }, balls: [] };
+  const W = { phone: true, now: 0, LIFE: { bs: 1 }, RP: { on: false }, VM: { on: true, phase: 'rally', ball: null, team: [['p'], []] }, who: null, TP: { av: null }, FPBODY: { act: false }, AVP: { idle: { n: 'idle' }, ready: { n: 'ready' } }, balls: [] };
   Object.assign(W, { lite: 0, camera: { position: { x: 0, z: 0 } } });
-  new Function('W', 'VBSettings', 'performance', `const { LIFE, RP, VM, TP, FPBODY, AVP, balls, camera } = W, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, vmL = (x, z) => [x, z], emoTossed = () => W.toss, emoAvOf = () => W.who, avMix = (a, b, t) => ({ mix: t });\n${src.replace(/typeof gameLite === 'number' && gameLite/, 'W.lite')}`)(W, sample == null ? undefined : { sample }, { now: () => W.now });
+  new Function('W', 'VBSettings', 'performance', `const { LIFE, RP, VM, TP, FPBODY, AVP, balls, camera } = W, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, vmL = (x, z) => [x, z], emoTossed = () => W.toss, emoAvOf = () => W.who, avMix = (a, b, t) => ({ mix: t });\n${src.replace(/typeof gameLite === 'number' && gameLite/, 'W.lite').replace(/PHONE_VIEW/g, 'W.phone')}`)(W, sample == null ? undefined : { sample }, { now: () => W.now });
   return W;
 }
 const av = (o) => ({ real: {}, g: { position: { x: 2, z: 0 } }, ...o });
@@ -36,6 +36,13 @@ a = av({ _fpv: true }); assert.equal(run(W, a, 1), W.AVP.idle); assert.equal(a._
   a = far(); ball.m.position.x = 13; run(W, a, 1); assert.equal(a._rd.w, 1, '球附近的照做'); ball.m.position.x = 3; run(W, a, 0.3, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 1, '遠的落地照算'); W.lite = 0; }
 // 重播：慢動作跟著慢、暫停就停
 W.RP.on = true; W.RP.playing = true; W.RP.speed = 0.3; W.RP.ballsM = new Map([[1, { visible: true, position: ball.m.position }]]); a = av(); run(W, a, 2); assert.equal(a._rd.s, 0.3); assert(a._rd.w > 0.8, '重播也要壓低'); W.RP.playing = false; run(W, a, 0.1); assert.equal(a._rd.s, 0);
+// 省計算（12-29）：手機上站著沒事、離球遠的人才能隔張算（07-net.js realSync）；有在動、球快到、自己、電腦、練習都照舊每張算
+{ const w = make(true), q = { m: { position: { x: 9, y: 4, z: 0 } }, v: { x: 0, z: 0 } }; w.balls.push(q); w.VM.ball = q; const m = av(), C = w.LIFE.calm; run(w, m, 0.4); assert(!C(m), '剛開始先每張算'); run(w, m, 0.4); assert(C(m), '站著沒事、離球 7 公尺：可以隔張');
+  q.v.x = -6; assert(!C(m), '球 0.6 秒後會到'); q.v.x = 0; q.m.position.x = 6; assert(!C(m), '離球 4 公尺'); q.m.position.x = 9;
+  w.TP.av = m; assert(!C(m), '自己'); w.TP.av = null; w.phone = false; assert(!C(m), '電腦不變'); w.phone = true; w.VM.on = false; assert(!C(m), '練習不變'); w.VM.on = true; assert(C(m));
+  for (const [k, v] of [['_turn', 1.2], ['_rx', {}], ['_spl', 1], ['_hi5', {}], ['_bonkd', {}], ['_ges', {}]]) { m[k] = v; run(w, m, 0.02); assert(!C(m), k + ' 要每張算'); m[k] = null; run(w, m, 0.4); assert(!C(m), k + ' 剛做完還要每張算'); run(w, m, 0.4); assert(C(m), k); }
+  for (const go of [() => run(w, m, 0.1, w.AVP.idle, 2), () => run(w, m, 0.3, other, 0, true), () => run(w, m, 0.1, other)]) { go(); assert(!C(m), '跑、跳、做動作要每張算'); run(w, m, 0.5); assert(!C(m), '剛停、剛落地還要每張算'); run(w, m, 0.3); assert(C(m)); }
+  assert(!C(av()), '沒有等球姿勢的人'); assert.equal(make(false).LIFE.calm, undefined, '開關關著沒有'); assert.match(rf('src/gym/game/07-net.js'), /const lod = [^;]*!RP\.on/, '重播一律每張算'); }
 // 省計算（12-29）：站著等球時姿勢物件重複用，不用每人每張重做一份
 { const w = make(true), q = { m: { position: { x: 3, y: 4, z: 0 } } }; w.balls.push(q); w.VM.ball = q; const m = av(); run(w, m, 3); assert.equal(run(w, m, 0.05), run(w, m, 0.05), '壓低程度沒變要用同一份姿勢'); }
 // 動作檔：只有上半身、夠小
