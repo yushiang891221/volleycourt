@@ -3,7 +3,9 @@
 // 現在：錄那一格時把每個人當下畫出來的整副骨架一起記進那一列（第 13 欄），重播照著擺；沒記到的（畫面外沒算、還沒載好）照舊用猜的
 //   第一人稱看自己：藏頭、手臂轉開是只給自己眼睛看的，記的是還沒改之前那一份 → 重播裡看到的是正常的人
 // 只動畫面：判定、連線都不看這裡。樣板開關（VBSettings.sample）關著時不記也不擺，跟以前一樣
-const RPZ = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample, m: new Map(), f: null, id: null, at: 0, n: -1, tc: null, h: [null, null, null, null], hold: 0.35 };
+// 12-29 備用開關（手機、平板）：true＝照常記骨架；false＝手機不記，重播退回舊的（照動作猜手腳，手可能對不到球）。電腦不受影響。平常是 true，手機跑不動要關時才改 false
+const RPZ_PHONE = true;
+const RPZ = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample && (RPZ_PHONE || !PHONE_VIEW), m: new Map(), f: null, id: null, at: 0, n: -1, tc: null, h: [null, null, null, null], hold: 0.35 };
 // 碰球那一格一定要錄（平常一秒錄 30 格，碰球常常剛好夾在兩格中間，重播看起來球沒碰到手就轉彎）
 function rpzTouch() { const L = HL.touch, e = RPZ.on && L && L.length ? L[L.length - 1] : null; if (!e || e === RPZ.tc) return false; RPZ.tc = e; return true; }
 // 是不是同一張畫面看張數（frameNo），不能看過了幾毫秒：錄完到畫圖中間還有特效、鏡頭，真的在跑一定超過 0.1 毫秒，以前舉球停在手上那段球的位置就一直沒補到（12-29 效能部門抓到）
