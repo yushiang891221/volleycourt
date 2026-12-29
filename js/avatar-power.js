@@ -107,3 +107,34 @@ powerStep.feet = (av, R, ds, jy, K) => {
   for (const x of ['l', 'r']) { const f = K.wpos(B['foot_' + x]), c = K.wpos(B['calf_' + x]), fq = B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()).premultiply(q); f.y += tip - e; K.ikLeg(B, x, f, c.addScaledVector(F, 0.3)); K.setWorldQ(B['foot_' + x], fq); }
   R.root.updateMatrixWorld(true);
 };
+// 12-30 造型回報：扣球、站著發球揮完之後，打球那隻手直接從肚子裡面收過去（手肘陷進身體 18 公分，只剩手掌露在外面）
+//   → 手肘留在身體外側前方，前臂從肚子、大腿前面掃過去。身體＝骨盆到脖子一根扁的柱子（含衣服），大腿＝兩根圓柱；陷進去多少就往前（大腿往前上方）推多少，沒碰到完全不動
+//   打到球那一刻手在頭上，不會碰到這裡；第一人稱、炫技、撲救、接著做別的動作都不動（js/avatar-real.js 在全部擺好之後呼叫）
+const CLR = { rx: 0.145, rz: 0.16, leg: 0.115, keep: 0.6 };   // 身體半寬、胸前厚度、大腿粗細（公尺，含衣服）；揮完再管幾秒
+powerStep.clear = (av, R, dt, ds, K) => {
+  const C = R.cl || (R.cl = { t: 9, w: 0 }), s = av._spk, sv = R.pw && R.pw.sv, D = dt * (av._spd ?? 1), tk = av._tk;
+  if (tk === 'spike' || s && s.push >= 0 && s.push < 0.5 || sv && sv.h >= 0 && sv.h < 0.5) C.t = 0; else if (C.t < 9) C.t += D;
+  const on = POWER.on && C.t < CLR.keep && (!tk || tk === 'spike') && !av._fpv && !av._db && !av._emo && !av._toB && !((av._fa || 0) > 0.05); if (!on && C.w < 0.01) { C.w = 0; return; }
+  C.w += ((on ? 1 : 0) - C.w) * (1 - Math.exp(-(on ? 40 : 12) * D));
+  const B = R.B, sd = av.left ? 'l' : 'r', up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd]; if (!ha || !B.neck_01 || !B.calf_l) return;
+  for (const b of [ha, B.neck_01, B.calf_l, B.calf_r, B['upperarm_' + (av.left ? 'r' : 'l')]]) fresh(b, R.root);
+  const at = (n) => V().setFromMatrixPosition(B[n].matrixWorld), P0 = at('pelvis'), ax = at('neck_01').sub(P0), H = ax.length(), side = at('upperarm_l').sub(at('upperarm_r')).add(at('thigh_l').sub(at('thigh_r'))); ax.divideScalar(H);
+  const L = side.addScaledVector(ax, -side.dot(ax)).normalize(), F = V().crossVectors(L, ax), out = L.clone().multiplyScalar(av.left ? 1 : -1);
+  const legs = ['l', 'r'].map((x) => { const a = at('thigh_' + x), d = at('calf_' + x).sub(a), l = d.length(); d.divideScalar(l); const n = F.clone().addScaledVector(ax, 0.8); n.addScaledVector(d, -n.dot(d)).normalize(); return { a, d, l, n, m: V().crossVectors(d, n) }; });
+  const cap = (t, l, r) => { const e = t < 0 ? -t : t > l ? t - l : 0; return e < r ? Math.sqrt(1 - e * e / (r * r)) : 0; };   // 柱子兩頭是圓的，不會走到頭突然放開
+  const o = V(), push = (p, r, v) => {   // 一個點陷進去多少 → 加到 v
+    o.copy(p).sub(P0); const y = o.dot(ax), x = Math.abs(o.dot(L)), z = o.dot(F), k = y > 0.75 * H ? ease((1.1 * H - y) / (0.35 * H)) /* 越靠近脖子越不管：手剛從頭上下來時不會突然被推開 */ : cap(y, H, 0.12 * ds), a = (CLR.rx * ds + r) * k, b = (CLR.rz * ds + r) * k; let m = 0;
+    if (x < a) { const d = (b * Math.cbrt(1 - (x / a) ** 3) - z) * c01((z + 0.16 * ds) / (0.08 * ds)); if (d > 0) { v.addScaledVector(F, d); m = d; } }
+    for (const G of legs) { o.copy(p).sub(G.a); const R1 = (CLR.leg * ds + r) * cap(o.dot(G.d), G.l, 0.1 * ds), q = o.dot(G.m); if (Math.abs(q) >= R1) continue; const h = o.dot(G.n), d = (Math.sqrt(R1 * R1 - q * q) - h) * c01((h + R1) / (0.5 * R1)); if (d > m) { v.addScaledVector(G.n, d - m); m = d; } }
+    return m; };
+  const S = K.wpos(up), E = K.wpos(lo), W = K.wpos(ha), a = S.distanceTo(E), b = E.distanceTo(W), E1 = E.clone(), W1 = W.clone(), v = V(), q = V(); let hit = false;
+  for (let i = 0; i < 4; i++) {
+    v.set(0, 0, 0); let d = push(E1, 0.045 * ds, v); q.copy(S).lerp(E1, 0.65); d = Math.max(d, push(q, 0.035 * ds, v) /* 上臂 */); if (d > 1e-4) { hit = true; if (v.length() > d) v.setLength(d); E1.add(v).addScaledVector(out, 0.6 * d).sub(S).setLength(a).add(S); W1.sub(E1).setLength(b).add(E1); }
+    let g = 0; const gv = V(); for (const [u, r] of [[0.3, 0.04], [0.6, 0.035], [1, 0.03], [1.5, 0.025]]) { v.set(0, 0, 0); q.copy(E1).lerp(W1, u); const e = push(q, r * ds, v) / Math.max(0.5, u); if (e > g) { g = e; gv.copy(v).setLength(e); } }
+    if (g > 1e-4) { hit = true; W1.add(gv).sub(E1).setLength(b).add(E1); }
+    if (d <= 1e-4 && g <= 1e-4) break;
+  }
+  if (!hit) return;
+  const q0 = up.quaternion.clone(), q1 = lo.quaternion.clone(); K.ikArm(B, sd, W1, E1);
+  if (C.w < 0.999) { up.quaternion.slerpQuaternions(q0, up.quaternion.clone(), C.w); lo.quaternion.slerpQuaternions(q1, lo.quaternion.clone(), C.w); } up.updateMatrixWorld(true);
+};
