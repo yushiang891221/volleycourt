@@ -103,6 +103,7 @@ for (const side of [1, -1]) for (const lazy of [false, true]) {
 // ---- 只在這台跑；選單、牌子、三種語言都接上
 const own = read('src/gym/game/13-z-self-rally.js'), tut = read('js/tutorial.js');
 assert(!/NET\.tx|fetch\(|\.rpc\(|gameAccount|localStorage/.test(own.replace(/\/\/.*$/gm, '')), '不連線、不讀資料庫');
+assert(!/SELF_STAGE|selfLaunch/.test(read('server/match/game-core.mjs')), '只是練習，不進台北伺服器的程式');
 assert(/own: \['自己發自己接', 'own'\]/.test(tut) && fs.existsSync(path.join(__dirname, '../assets/img/practice/own.webp')));
 for (const l of ['en', 'ja']) for (const k of ['自己發自己接', '接自己發的球', '舉自己接的球', '扣自己舉的球', '攔自己扣的球', '發球', '最快發球', '最快扣球', '接起來', '攔死', '再挑戰', '換練習']) assert(read(`js/i18n/${l}.js`).includes(`"${k}":`), l + ' 少翻 ' + k);
 console.log('PASS 自己發自己接：重打的是同一顆、沒進不算、不會卡住、打完有結果');

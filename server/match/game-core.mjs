@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["blkcFeed","blkcFrame","blktStop","guestJudgeFailed","vsAiStart","vsAiAgain","vmAwayNote","vmAwayLeft","toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vbTrailStart","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","emoBubble","brkUi","toBtn","cupSeatMsg","cupGoBtn","cupGoMsg","cupCanRun","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","spkStart","spkStop","spkEvent","spkTick","spkMv","spkBall","spkEl","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","netDiveD","netDiveAt","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
+export const STUBS = ["selfStart","selfFrame","selfEvent","selfInfo","selfStop","selfNoPick","blkcFeed","blkcFrame","blktStop","guestJudgeFailed","vsAiStart","vsAiAgain","vmAwayNote","vmAwayLeft","toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vbTrailStart","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","emoBubble","brkUi","toBtn","cupSeatMsg","cupGoBtn","cupGoMsg","cupCanRun","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","spkStart","spkStop","spkEvent","spkTick","spkMv","spkBall","spkEl","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","netDiveD","netDiveAt","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -30,14 +30,14 @@ export function createGameCore(S = {}) {
   const TRIAL_URL = S.TRIAL_URL || (() => null);
   const trialStep = S.trialStep || (() => null);
   const markTrialDone = S.markTrialDone || (() => null);
-  const readWornJersey = S.readWornJersey || (() => null);
+  const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const normalizeLook = S.normalizeLook || (() => null);
   const myLookCode = S.myLookCode || (() => null);
   const readLook = S.readLook || (() => null);
-  const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const practiceLook = S.practiceLook || (() => null);
   const decodeJersey = S.decodeJersey || (() => null);
   const aiLook = S.aiLook || (() => null);
+  const readWornJersey = S.readWornJersey || (() => null);
   const myTitle = S.myTitle || (() => null);
   const drawSpray = S.drawSpray || (() => null);
   const SPRAYS = S.SPRAYS || (() => null);
@@ -853,8 +853,6 @@ export function createGameCore(S = {}) {
     console.warn('[伺服器裁判]', why);
   }
   function roomSpectator() { return VM.on && vmTeamOf(vmMe()) < 0; }
-  const ROOM_VIEW = { rule: 'free', told: -1 };
-  function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(vmMe()) >= 0 ? ROOM_VIEW.rule : ''; }
   function renderRoomRules(...a) { return S.renderRoomRules ? S.renderRoomRules(...a) : undefined; }
   const SRV_MODE = new URLSearchParams(location.search).get('srv') !== '0';
   const NET = { on: false, room: '', me: '', name: '', tx: null, peers: new Map(), lastSt: 0, lastBall: 0, hitN: 0, hitBy: '', ownBall: false, lastSent: null, lat: new Map(), pingT: 0 };
@@ -2161,7 +2159,6 @@ export function createGameCore(S = {}) {
     const n = new THREE.Vector3(...d.n); if (n.lengthSq() < 0.5) return; n.normalize();
     sprayPlace(from, d.k, new THREE.Vector3(...d.p), n, d.y);
   }
-  function rpFrameIdx(F, t) { let lo = 0, hi = F.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m].t <= t) lo = m; else hi = m; } return F[hi] && F[hi].t <= t ? hi : lo; }
   const RP = { on: false, t: 0, playing: true, speed: 1, view: 'cam', A: null, g: null, actors: new Map(), ballsM: new Map(), trails: new Map(), marks: [], hud: null, hudT: 0, recorder: null, chunks: [] };
   function walkUpY() { return RP.on ? 0 : Math.max(0, camera.position.y - EYE); }
   function rpDispose(root) {
@@ -2171,22 +2168,6 @@ export function createGameCore(S = {}) {
     root.traverse((o) => { drop(o.skeleton); drop(o.geometry); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) drop(m[k]); drop(m); } });
   }
   function fxDrop(g) { if (g.parent) g.parent.remove(g); rpDispose(g); }
-  const _rpP = [0, 0, 0, 0, 0];
-  function rpManAt(F, i, k, p0, q) {
-    const id = p0[0], row = (f) => f && f.p.find((r) => r[0] === id), t1 = F[i].t, h = Math.max(1e-3, (F[i + 1] || F[i]).t - t1), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-    const jump = (a, b) => Math.hypot(b[1] - a[1], b[2] - a[2]) > 1.2, d = [q[1] - p0[1], q[2] - p0[2], q[3] - p0[3], turn(p0[4], q[4])], far = jump(p0, q);
-    let a = !far && i > 0 && t1 - F[i - 1].t < 0.12 ? row(F[i - 1]) : null, b = !far && F[i + 2] && F[i + 2].t - F[i + 1].t < 0.12 ? row(F[i + 2]) : null;
-    if (a && jump(a, p0)) a = null; if (b && jump(q, b)) b = null;
-    const ha = a ? t1 - F[i - 1].t : 0, hb = b ? F[i + 2].t - F[i + 1].t : 0, k2 = k * k, k3 = k2 * k, h01 = 3 * k2 - 2 * k3, h10 = k3 - 2 * k2 + k, h11 = k3 - k2;
-    for (let j = 0; j < 4; j++) {
-      const e0 = a ? (j < 3 ? p0[j + 1] - a[j + 1] : turn(a[4], p0[4])) : 0, e1 = b ? (j < 3 ? b[j + 1] - q[j + 1] : turn(q[4], b[4])) : 0;
-      const m0 = a ? (e0 + d[j]) / (ha + h) * h : d[j], m1 = b ? (e1 + d[j]) / (hb + h) * h : d[j];
-      _rpP[j] = p0[j + 1] + (far ? d[j] * k : d[j] * h01 + m0 * h10 + m1 * h11);
-    }
-    _rpP[2] = Math.max(Math.min(p0[3], q[3]), _rpP[2]);   // 落地那一格不能陷進地板
-    _rpP[4] = Math.hypot(d[0], d[1]) / Math.max(h, 1 / 60);
-    return _rpP;
-  }
   const HL = { snd: [], buf: [], old: [], oldP: [], oldAt: 0, el: 0, ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
   function hlTouch(id, k, spd) {
     if (!VM.on || RP.on || !id) return;
@@ -2699,36 +2680,11 @@ export function createGameCore(S = {}) {
     if (w && w.res) w.res(d); else { m.set(d.id, { d }); if (m.size > 20) m.delete(m.keys().next().value); }
   }
   function vmResultHlBtn(...a) { return S.vmResultHlBtn ? S.vmResultHlBtn(...a) : undefined; }
-  const TP = { manual: null, av: null, ball: null, saved: null };
-  function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ const lock = roomViewLock(); if (lock) return lock === 'third';   /* 房主規定的視角；TP.manual 不動，比賽結束就換回自己原本的 */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc || (TUT_COACH.id === 'atk' && !TUT_COACH.drill) /* 12-27 攻擊段跟比賽一樣第三人稱 */ || (typeof pfPracT === 'function' && pfPracT())); }
   function rkAiState(...a) { return S.rkAiState ? S.rkAiState(...a) : undefined; }
   function rkPeerAi(...a) { return S.rkPeerAi ? S.rkPeerAi(...a) : undefined; }
-  const okAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  function okNetYaw(C) { const [ax, az] = toWorldOf(C.c, 0, 0), [bx, bz] = toWorldOf(C.c, -C.sg, 0); return Math.atan2(-(bx - ax), -(bz - az)); }
-  var PF = { test: false, ask: false, tt: 0, want: false, on: false, live: false, fp: false, yaw: 0, net: 0, off: 0, offT: 0, cam: null, D: 0, p: 0, ay: 0, v: [0, 0], raw: null, ran: false, air: null, jp: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, fk: 0, fv: 0, hb: 0, st: null, nj: null, sj: false, px: 0, pz: 0, dt: 0, bl: null, cmd: null, last: null, wall: null, ice: false, to: null, tw: 0, by: null, bp: 0, p0: 0, fov: 0, hs: 0 };
   function pfGate(host, search, phone, saved) {
     const q = /[?&]feel=([01])(?:&|$)/.exec(search || ''), lo = host === 'localhost' || host === '127.0.0.1';
     return phone && ((typeof VBSettings !== 'undefined' && VBSettings.feelLive) || host === 'private-test.volleycourt-static.pages.dev' || (lo && q)) ? (q ? q[1] === '1' : saved !== '0') : null;
-  }
-  function pfPrac() {
-    if (VM.on || window.__rkOn) return null;
-    if (TUT_COACH.id) return TUT_COACH.court && !TUT_COACH.demoS ? { c: TUT_COACH.court, sg: TUT_COACH.sg } : null;
-    if (typeof practiceRoom === 'undefined' || !practiceRoom || TUT_COACH.drill || NET.on || skill.mode) return null;
-    const ct = vbCourt(); if (!ct) { PF.psg = null; return null; }
-    if (!PF.psg || PF.psg.c !== ct.c || (Math.abs(ct.lx) > 1 && Math.sign(ct.lx) !== PF.psg.sg)) PF.psg = { c: ct.c, sg: Math.sign(ct.lx) || 1 };   // 繞到對面才換邊，站在網子旁邊不來回跳
-    return PF.psg;
-  }
-  function pfPracT() { return !VM.on && !NET.on && !TUT_COACH.demoS && (!!TUT_COACH.id || (typeof practiceRoom !== 'undefined' && practiceRoom)); }
-  const pfSolo = () => !VM.on && !TUT_COACH.id;
-  function pfCt() { return VM.on ? { c: VM.c, sg: vmSide(vmTeamOf(vmMe())) } : pfPrac() || PF.ct; }
-  const pfNet = () => { PF.ct = pfCt(); return okNetYaw(PF.ct); };
-  function pfMatch() { return !walk.sit && !LOBBY_MODE && !roomSpectator() && (VM.on ? !!VM.c && !window.VBTutorial?.active && !TUT_COACH.id && !TUT_COACH.drill && vmTeamOf(vmMe()) >= 0 : !!pfPrac()); }
-  function pfCam() { return !!PF && PF.on && walk.on && pfMatch() && tpActive(); }
-  function pfCut() {   // 換邊、被排位置（一格超過 1.5 公尺）、剛進來：一次切過去，不掃過去。畫的時候也問一次：位置常在這一格後半才被改
-    const n = pfNet(); if (PF.live && pfSolo() && Math.abs(okAng(n - PF.net)) > 1) { PF.off = okAng(PF.yaw - n); PF.net = n; }   // 自己繞到對面：畫面不轉，只是換邊
-    if (PF.live && Math.abs(okAng(n - PF.net)) <= 1 && Math.hypot(walk.x - PF.px, walk.z - PF.pz) <= 1.5) return false;
-    PF.off = !PF.live && PF.fp ? okAng(walk.yaw - n) : 0;   // 從第一人稱換過來：先看原本看的那邊
-    Object.assign(PF, { live: true, fp: false, net: n, yaw: n + PF.off, offT: 0, ay: 0, cam: null, bl: null, v: [0, 0], ran: false, cmd: null, last: null, wall: null, ice: false, to: null, by: null, tilt: 0, gy: 0, ap: 0, hv: null, sk: 0, sv: 0, sp: 0, kk: 0, fk: 0, fv: 0, hb: 0, fov: 0, hs: 0, st: null, nj: null, sj: false, px: walk.x, pz: walk.z }); return true;
   }
   function vbAudioEvent(...a) { return S.vbAudioEvent ? S.vbAudioEvent(...a) : undefined; }
   const VM = { on: false, host: false, c: null, sg: 1, to: 7, sc: [0, 0], phase: 'idle', srvTeam: 0, srvIdx: [0, 0], team: [[], []], ai: new Map(), ball: null, touch: { team: -1, n: 0, last: null }, poss: [null, null], t: 0, next: null, sendT: 0, srvSeq: 0, names: {} };
@@ -4690,142 +4646,11 @@ export function createGameCore(S = {}) {
   function blkcFrame(...a) { return S.blkcFrame ? S.blkcFrame(...a) : undefined; }
   const GUEST_SEAT = S.GUEST_SEAT || null;
   function guestJudgeFailed(...a) { return S.guestJudgeFailed ? S.guestJudgeFailed(...a) : undefined; }
-  const SELF_N = 5, SELF_TRY = 3;
-  const SELF_STAGE = [
-    { k: '發球', mode: 'serve', x: 11.5, ev: ['serve'] }, { k: '接自己發的球', mode: 'srecv', far: true, x: 6.5, ev: ['recv', 'set'] },
-    { k: '舉自己接的球', mode: 'fset', far: true, x: 1.6, ev: ['set', 'recv'] }, { k: '扣自己舉的球', mode: 'atk', far: true, x: 4.2, ev: ['atk'] }, { k: '攔自己扣的球', mode: 'block', x: 1, ev: ['block'] },
-  ], SELF_LK = [null, 'bump', 'set', 'spike'];
-  const SELF = { S: null, hooked: false };
-  const selfId = (o) => o.uuid, selfMe = (f) => f.p.find((r) => r[0] === 'me');
-  function selfRoll(k, real) {
-    const R = SELF.S && SELF.S.roll; if (!R) return real(k);
-    if (R.play) return R.list[R.i++] ?? real(k);
-    const v = real(k); R.list.push(v); return v;
-  }
-  function selfStart(T) {
-    if (!T.start('drill')) return false;
-    if (!SELF.hooked) { const real = BALL_WORLD.netRoll; BALL_WORLD.netRoll = (k) => selfRoll(k, real); SELF.hooked = true; }
-    const S = SELF.S = { st: 0, i: 0, tries: 0, sg: T.sg, got: [[], [], [], [], []], hits: [], km: 0, spk: 0, buf: [], done: null };
-    T.drill = { mode: 'serve', own: S, delay: 3000, hitters: [], handBalls: [], hitter: null, target: null, strike: false, poseUntil: 0, zone: 0, srv: null, n: 0, ok: 0, note: '' };
-    T.paused = false; selfStage(T, 0); return true;
-  }
-  function selfStage(T, k) {
-    const S = T.drill.own, now = performance.now(); T.clearStep();
-    Object.assign(S, { st: k, i: 0, tries: 0, now: null, roll: null, play: null, fly: null, av: null, toss: 0, out: 0, buf: [], miss: null, near: null, last: now });
-    const G = SELF_STAGE[k], r = k > 2 && S.got[k - 1][0]; T.drill.mode = G.mode; T.sg = G.far ? -S.sg : S.sg; T.settled = true;
-    T.place(G.x, r ? selfLane(T, k, r) : k === 2 ? -2.4 * T.sg : 0); T.next = now + 900;
-    if (k) { selfAvatar(T, S); selfFace(T, k, S.av.g.position); S.at = now + 1800; }
-  }
-  function selfFace(T, k, p) {
-    if (k !== 2 && k !== 3) return;
-    const to = (q) => Math.atan2(walk.x - q.x, walk.z - q.z), a = k === 2 ? to(T.world(1.6, 3.3 * T.sg)) : walk.yaw, m = k === 2 ? 0.15 : 0.6, d = to(p) - a;
-    walk.yaw = a + clamp(Math.atan2(Math.sin(d), Math.cos(d)), -m, m); camera.rotation.set(0, walk.yaw, 0, 'YXZ');
-    if (typeof pfCam === 'function' && pfCam()) { pfCut(); PF.off = okAng(walk.yaw - PF.net); PF.yaw = walk.yaw; }   // 手機新手感的畫面自己記方向：先照換邊擺好，再轉過去
-  }
-  function selfLane(T, k, r) { const q = k === 3 ? vbPredict(r.p, r.v, 2.9, r) || r.p : r.p; return clamp(toLocalOf(T.court, q.x, q.z)[1], -3.8, 3.8); }
-  function selfAvatar(T, S) {
-    const av = S.av = makeAvatar(NET.color || '#F2B705', myChar(), -1, typeof readWornJersey === 'function' ? readWornJersey() : null), ball = S.hand = new THREE.Group();
-    av.g.userData.cast = true; const at = selfFrom(S.got[S.st - 1][0]); if (at) { av.g.position.set(at.x, 0, at.z); av.g.rotation.y = at.ry; }
-    ball.add(newBallMesh()); ball.visible = false; scene.add(av.g, ball); T.objects.push(av.g, ball);
-    T.casts = (T.casts || []).filter((q) => q.g.parent); T.casts.push(av);
-  }
-  function selfFrom(r) { const m = r && r.F[0] && selfMe(r.F[0]); return m ? { x: m[1], z: m[2], ry: m[4] + Math.PI } : r ? { x: r.p.x, z: r.p.z, ry: Math.atan2(r.v.x, r.v.z) } : null; }
-  function selfShot(b, type) {
-    return { id: selfId(b.m), p: b.m.position.clone(), v: b.v.clone(), acc: b.acc ? b.acc.clone() : null, float: b.float ? { ...b.float } : null, spin: b.spinW ? b.spinW.clone() : null, type, roll: [], F: [], tc: 0, fresh: true };
-  }
-  function selfLaunch(T, r) {
-    T.dropBall(); const S = T.drill.own, k = S.st - 1, mesh = newBallMesh(); mesh.position.copy(r.p);
-    const b = { m: mesh, v: r.v.clone(), rest: 0 }; if (r.acc) b.acc = r.acc.clone(); if (r.float) b.float = { ...r.float }; if (r.spin) b.spinW = r.spin.clone();
-    if (k) b.lk = SELF_LK[k]; else b.serve = true;
-    mesh.userData.ball = b; ballsGroup.add(mesh); balls.push(b); T.owned.add(b); T.ball = b; T.settled = false;
-    S.roll = { play: true, list: r.roll, i: 0 }; S.out = performance.now() / 1000; S.buf = []; S.now = null;
-    if (k === 2) vbMarkSet(b);   // 黃圈：跟比賽裡別人舉過來的一樣
-    vbImpact(b, k ? b.lk : r.type === 'jump' ? 'spike' : 'serve', 0.9); return b;
-  }
-  function selfEvent(T, name, data, ball) {
-    const S = T.drill.own; if (!ball || S.done || !SELF_STAGE[S.st].ev.includes(name)) return;
-    if (S.st === 0) { T.owned.add(ball); T.ball = ball; T.settled = false; T.next = Infinity; T.held = null; }
-    else if (ball !== T.ball || !S.fly || S.fly.hit) return;
-    else { S.fly.hit = performance.now(); S.fly.ok = S.st === 1 ? selfCanSet(T, ball) : S.st === 2 ? selfCanHit(T, ball) : S.st === 4 && data.kind === 'stuff'; if (S.st === 4) return; }
-    S.now = selfShot(ball, data.type || name); S.now.km = data.tip ? 0 : data.km || Math.round(ball.v.length() * 3.6); S.roll = { list: S.now.roll };
-  }
-  function selfCanSet(T, b) {
-    const q = vbPredict(b.m.position, b.v, 2.1, b); if (!q || q.t < 0.6) return false;
-    const [x, z] = toLocalOf(T.court, q.x, q.z), d = x * T.sg; return d > 0.1 && d < 11 && Math.abs(z) < 6.5;
-  }
-  function selfCanHit(T, b) {
-    const q = vbPredict(b.m.position, b.v, 2.65, b); if (!q) return false;
-    const [x, z] = toLocalOf(T.court, q.x, q.z), d = x * T.sg; return d > 0.1 && d < 5 && Math.abs(z) < 5;
-  }
-  function selfMark(S, r, ok) { if (ok) { S.got[S.st].push(r); S.i++; S.tries = 0; } else if (++S.tries >= SELF_TRY) { S.i++; S.tries = 0; } }
-  const selfOver = (b) => !!b.floorHit || b.rest > 0.3 || !balls.includes(b);
-  function selfFrame(T, now) {
-    const S = T.drill.own, dt = clamp((now - S.last) / 1000, 0, 0.1); S.last = now; if (S.done) return;
-    if (S.st === 0) selfServe(T, S, now); else selfBack(T, S, now, dt, locked() || coarse());
-  }
-  function selfServe(T, S, now) {
-    const b = T.ball, idle = !walk.hold && !walk.serve && !walk.jserve;
-    if (b && !T.settled && selfOver(b)) {
-      const r = S.now, ok = T.landZone(b.floorHit) > 0; S.now = S.roll = null; T.settled = true; T.next = now + 1300;
-      if (ok) S.km = Math.max(S.km, r.km); else { S.miss = r; if (b.floorHit && toLocalOf(T.court, ...b.floorHit)[0] * T.sg < 0) S.near = r; }
-      selfMark(S, r, ok);
-    }
-    if (T.settled && idle && T.next === Infinity) T.next = now + 1200;   // 拋了沒打到：再給一顆
-    if (!T.settled || !idle || now < T.next) return;
-    if (S.i < SELF_N) { T.give(); return; }
-    selfNext(T, S);
-  }
-  function selfNext(T, S) {
-    const L = S.got[S.st], n = S.hits[S.st] = L.length; if (S.st === 4) { S.done = { recv: S.hits[1], block: n, km: S.km, spk: S.spk }; return; }
-    if (!n) L.push(S.near || selfFix(T, S.st, S.miss));
-    for (let i = 0; L.length < SELF_N; i++) L.push(L[i]);
-    selfStage(T, S.st + 1);
-  }
-  function selfFix(T, k, r) {
-    const lane = r ? clamp(toLocalOf(T.court, r.p.x, r.p.z)[1], -3, 3) : 0, p = k === 0 ? r.p.clone() : k === 1 ? T.world(6, lane, 0.9) : k === 2 ? T.world(1.4, 0, 2.2) : T.world(1, lane, 3.05);
-    const to = (x, z, y, s) => { const t = T.world(x, z, y); return new THREE.Vector3((t.x - p.x) / s, (t.y - p.y) / s + 4.9 * s, (t.z - p.z) / s); }, t = T.world(-6.5, 0);
-    const v = k === 0 ? serveVel(p, t.x, t.z, 13, 9.8, T.court, T.sg, 0.22) : k === 1 ? to(1.6, 0, 2.1, 1.7) : k === 2 ? to(1, 3 * T.sg, 2.95, 1.3) : (() => { const e = T.world(-5.5, lane); return vbShotVel(p, e.x, e.z, 17); })();
-    return { id: '', F: [], tc: 0, spin: null, ...r, p, v, acc: null, float: null, type: 'std', roll: [], km: 0 };
-  }
-  function selfBack(T, S, now, dt, ready) {
-    const r = S.got[S.st - 1][S.i], over = S.fly && !T.settled && selfOver(T.ball);
-    if (over || S.fly && !T.settled && S.st !== 3 && S.fly.hit && now - S.fly.hit > 1800) {   // 扣球要等落地才知道進不進
-      const N = S.now, ok = S.st === 3 ? !!N && T.landZone(T.ball.floorHit) > 0 : !!S.fly.ok; if (S.st === 3 && ok) S.spk = Math.max(S.spk, N.km); if (N && !ok) S.miss = N;
-      T.settled = true; S.fly = S.roll = S.now = null; S.at = now + 900; selfMark(S, N || r, ok);
-    }
-    if (S.play) {
-      const P = S.play; if (!ready && !P.out) return;   // 滑鼠放開（暫停）：還沒出手就停著等
-      P.t += dt; selfPose(S, P, dt);
-      if (!P.out && P.t >= P.r.tc) { P.out = true; S.hand.visible = false; selfLaunch(T, P.r); S.fly = { hit: 0, ok: false }; }
-      if (P.t >= P.end) { S.play = null; S.av._rpz = null; S.av._self = false; S.av._srvBall = S.av._toB = null; S.av.fall = null; S.av.g.position.y = S.av.body ? S.av.body.position.y = 0 : 0; }
-      return;
-    }
-    const there = selfWalk(S, r, dt); if (!T.settled || now < S.at) return;
-    if (S.i >= SELF_N) { selfNext(T, S); return; }
-    if (ready && there) { const F = r.F, t0 = F.length ? F[0].t : r.tc - 0.5; S.play = { r, t: t0, end: Math.max(r.tc + 0.05, F.length ? F[F.length - 1].t : 0), out: false, K: selfKeys(F), c: -1, ct: 0 }; }
-  }
-  function selfWalk(S, r, dt) {
-    const av = S.av, at = selfFrom(r); let sp = 0, there = true;
-    if (at) { const g = av.g, dx = at.x - g.position.x, dz = at.z - g.position.z, d = Math.hypot(dx, dz); if (d > 0.03) { there = false; sp = 3; const k = Math.min(1, sp * dt / d); g.position.x += dx * k; g.position.z += dz * k; g.rotation.y = d > 0.4 ? Math.atan2(dx, dz) : at.ry; } else g.rotation.y = at.ry; }
-    if (av.rig) avDrive(av, AVP.ready, 0.3, sp, false); return there;
-  }
-  const selfKeys = (F) => F.map((f) => { const p = selfMe(f), s = p && p[12]; return s ? { t: f.t + (s.d || 0), p, s } : null; }).filter(Boolean);
-  function selfPose(S, P, dt) {
-    const av = S.av, F = P.r.F, t = P.t; if (F.length < 2) { S.hand.visible = false; return; }
-    const i = rpFrameIdx(F, t), a = F[i], b = F[i + 1] || a, k = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0, p0 = selfMe(a), q = selfMe(b), M = rpManAt(F, i, k, p0, q);
-    av.g.position.set(M[0], 0, M[1]); av.g.rotation.y = M[3] + Math.PI; if (av.body) av.body.position.y = M[2];
-    const my = (o) => o[0] === P.r.id || S.st === 1 && o[4] === 1, ba = a.b.find(my), bb = b.b.find(my) || (b.t >= P.r.tc - 1e-6 ? [0, P.r.p.x, P.r.p.y, P.r.p.z] : ba), H = S.hand; H.visible = !P.out && !!ba;
-    if (H.visible) H.position.set(ba[1] + (bb[1] - ba[1]) * k, ba[2] + (bb[2] - ba[2]) * k, ba[3] + (bb[3] - ba[3]) * k);
-    if (!av.rig) return;   // 沒有骨架（測試）
-    const c = p0[5]; if (P.c !== c) { P.c = c; P.ct = 0; } P.ct += dt;
-    av.fall = c >= 10 && c <= 12 ? { a: 1, d: DIVE_D[c - 10], t: P.ct } : null; av._srvBall = H.visible && S.st === 1 ? H : null;
-    avDrive(av, avSetPose(c, P.ct / 0.45, p0[9]), 0.4, M[4], M[2] > 0.08);
-    const K = P.K; let j = -1; while (j + 1 < K.length && K[j + 1].t <= t) j++;
-    const h1 = K[j] || K[0], h2 = K[j + 1] || h1; av._self = !!h1;
-    av._rpz = h1 ? { h0: K[j - 1] || h1, h1, h2, h3: K[j + 2] || h2, t } : null;
-  }
-  function selfInfo(T) { const S = T.drill.own; return { own: true, k: SELF_STAGE[S.st].k, n: Math.min(S.i + 1, SELF_N), of: SELF_N, paused: !locked() && !coarse(), done: S.done }; }
-  function selfStop() { SELF.S = null; }
+  function selfStart(...a) { return S.selfStart ? S.selfStart(...a) : undefined; }
+  function selfEvent(...a) { return S.selfEvent ? S.selfEvent(...a) : undefined; }
+  function selfFrame(...a) { return S.selfFrame ? S.selfFrame(...a) : undefined; }
+  function selfInfo(...a) { return S.selfInfo ? S.selfInfo(...a) : undefined; }
+  function selfStop(...a) { return S.selfStop ? S.selfStop(...a) : undefined; }
   const BRK_SEC = 30;
   const TO_SEC = 15, TO_MAX = 2;
   let VM_CUPTO = false;
