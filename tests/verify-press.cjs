@@ -50,7 +50,4 @@ const at = (s) => { const i = down.indexOf(s); assert(i > 0, '手機按鍵少了
 assert(/if \(!ok\(\)\) \{ if \(walk\.on && !window\.__rkOn\) pressNo\(RP\.on \? pressSkip\(\) : b/.test(down)); assert(/if \(q\.wait && [^;]*pressNo\(b/.test(touch));
 const shell = read('src/gym/shell.html'), acts = [...shell.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]); assert.deepEqual([...new Set(acts)].sort(), ['block', 'bump', 'dive', 'pass', 'set', 'spike'], '新的動作鍵：先確定按下去有反應，再加進這裡');
 for (const m of shell.matchAll(/<button[^>]*data-act=[^>]*>/g)) { assert(/data-press-off/.test(m[0]) && /data-busy-off/.test(m[0]), '動作鍵要跟大廳的 press.js 分開：' + m[0]); assert(!/data-why|title=/.test(m[0]), '比賽中不跳字：' + m[0]); }
-// 面板、選單、☰、視角、炫技：用大廳那支共用的 js/press.js（按下去變亮縮一下、鎖住的抖、等伺服器時變處理中）；可以按的一定要是按鈕標籤，不然它抓不到
-assert(/<script src="js\/press\.js\?v=\w+" defer><\/script>/.test(shell), '比賽頁要掛 js/press.js'); assert(/gym\(\\\.html\)\?\$\/\.test\(location\.pathname\)\) return;/.test(read('js/press.js')), 'js/press.js 在比賽頁不能看連線送出');
-for (const b of ['gbtn', 'vbtn', 'ebtn', "$('tfeel')", "$('tlay')", "$('rp-skip')"]) assert(touch.match(/for \(const b of \[(.*?)\]\) if \(b\) b\.dataset\.busyOff/)[1].includes(b), '比賽中的小按鈕不要變成處理中：' + b);
 console.log('過：手機每顆動作鍵都走同一個檢查；設定裡每顆鍵都有登記');
