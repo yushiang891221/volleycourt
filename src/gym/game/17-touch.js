@@ -564,20 +564,49 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (!hot && walk.hold) hot = 'spike';
     else if (!hot && VB.target && !walk.recv && !walk.hold && !walk.air) hot = 'bump';
     const id = hot + (walk.hold && !VM.on ? '|p' : '');
-    const ph = touchPhase();
-    const id2 = id + '|' + (ph ? ph.k : '');
+    const ph = touchPhase(), gk = growPick(touchNext(ph, hot));
+    const id2 = id + '|' + (ph ? ph.k : '') + '|' + gk;
     if (id2 !== last) {
       last = id2;
       for (const [a, b] of Object.entries(btn)) {
         b.classList.toggle('hot', a === hot);
         if (a === 'pass') continue;
-        const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
+        const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && (gk && ph.k !== 'serve' ? gk : ph.main) === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
       pad.classList.toggle('srv', !!ph && ph.k === 'serve'); padText();
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
+    growStep(gk, id2);
   };
+  // 12-29 使用者「該階段可能會要按的動作按鈕再放大一點」：對方打過來＝接、輪到我舉＝舉、舉給我＝扣、對面要扣而我在網前＝攔。最多一顆，拿不準就不放大
+  //   只在原地變大（按得到的範圍一起變大），位置、功能不變；放大多少先看離旁邊的鍵和螢幕邊多遠，不會疊到；手指按著任何一顆鍵時都不變
+  const GROW = { max: 1.25, rest: 0.92, gap: 5 }; let gCur = '', gNew = '', gT = 0, gId = null, gW = 0, gAt = 0;
+  function setToMe() {   // 這一球舉給我：離攻擊點 6 公尺內，沒有別的隊友更近（剛舉球的人不算）
+    const S = VB.setSpot, ct = vbCourt(), me = vmMe(); if (!S || !ct || performance.now() > S.until || S.b.mine || S.b.lk !== 'set' || !balls.includes(S.b) || toLocalOf(ct.c, S.x, S.z)[0] * ct.lx <= 0) return false;
+    const d = Math.hypot(S.x - walk.x, S.z - walk.z), by = (vmTouchNow() || {}).last; if (d > 6) return false;
+    return !(VM.team[vmTeamOf(me)] || []).some((id) => { const p = id && id !== me && id !== by && vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
+  }
+  function touchNext(ph, hot) {
+    if (!ph) return hot; if (ph.k === 'serve') return 'spike';   // 練習：亮哪顆就哪顆
+    if (VM.phase !== 'rally' || walk.dive || walk.down > 0) return '';
+    if (walk.air) return hot === 'spike' && !walk.air.block ? 'spike' : '';
+    if (ph.k === 'second') { const T = VM.team[vmTeamOf(vmMe())] || [], by = (vmTouchNow() || {}).last; return by === vmMe() ? '' : hot === 'set' || vbIsSetter() || T.length === 2 ? 'set' : ''; }   // 自己接起來的不能再碰；兩個人的隊伍，隊友接了就一定是我舉
+    if (ph.k === 'third') return hot === 'spike' || setToMe() ? 'spike' : '';
+    if (hot === 'block' || (ph.opp === 2 && ph.k === 'recvN' && (!VM.six || vm6Front(vmMe())))) return 'block';
+    return hot === 'bump' || ph.opp === 2 ? 'bump' : '';
+  }
+  function growPick(k) {   // 連續 0.1 秒都是同一顆才換，不會閃；手指按著時留著原本那顆
+    const now = performance.now(); if (k !== gNew) { gNew = k; gT = now; }
+    if (TOUCH.press == null && gNew !== gCur && now - gT > 100) gCur = gNew; return gCur;
+  }
+  function growStep(k, id) {
+    if (TOUCH.press != null) return; const off = document.body.classList.contains('tb-edit') || document.body.classList.contains('one-key'), W = innerWidth * 1e4 + innerHeight, now = performance.now(); id = off ? 'off' : id + document.body.className; if (id === gId && gW === W && !(gAt && now > gAt)) return;
+    const L = Object.values(btn).filter((b) => !b.hidden && b.offsetWidth), me = off ? null : btn[k], C = (b) => { const q = b.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2, r: b.offsetWidth / 2 * (+b.style.getPropertyValue('--k') || 1) }; };
+    gAt = id === gId && gW === W ? 0 : now + 300; gId = id; gW = W; let g = 1;   // 發球那顆大鍵縮回來時旁邊的還在動：0.3 秒後再量一次
+    if (me && L.includes(me)) { const m = C(me); g = Math.min(GROW.max, (Math.min(m.x, innerWidth - m.x, m.y, innerHeight - m.y) - 3) / m.r); for (const b of L) if (b !== me && !b.classList.contains('tgone')) { const o = C(b); g = Math.min(g, (Math.hypot(o.x - m.x, o.y - m.y) - o.r * (b.classList.contains('tdim') ? 0.82 : GROW.rest) - GROW.gap) / m.r); } g = Math.max(1, g); }
+    for (const b of Object.values(btn)) { const v = g > 1 ? (b === me ? g.toFixed(3) : String(GROW.rest)) : ''; if (b.style.getPropertyValue('--g') !== v) v ? b.style.setProperty('--g', v) : b.style.removeProperty('--g'); }
+  }
   // 12-14 簡單操作：鍵不換、不移動；輪到哪顆，那顆外面的圈縮到貼住＝按；按完那顆閃金色（準）或灰色（早了、晚了）
   const OK_BTN = { serve: 'spike', serve2: 'spike', srv: 'spike', spike: 'spike', set: 'set', recv: 'bump', block: 'block' }, okEl = Object.fromEntries(Object.keys(OKA).map((k) => [k, { b: btn[k], em: btn[k].querySelector('em'), dot: btn[k].querySelector('.okdot'), txt: btn[k].querySelector('b') }]));
   let okLast = '';
@@ -598,11 +627,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (walk.hold || (walk.jserve && !walk.jserve.hit)) return { k: 'serve', main: 'spike', lit: [] };   // 12-14：拋完到打出去也算發球，「發」留在原地（不然手指下面會變成「接」，球打不出去）
     const me = vmTeamOf(vmMe());
     const net = () => { const ct = vbCourt(); return !!ct && Math.abs(ct.lx) < 1.6; };
-    const recv = (blk) => ({ k: blk ? 'recvN' : 'recv', main: 'bump', lit: blk ? ['set', 'block', 'dive'] : ['set', 'dive'] });
+    const recv = (blk, opp) => ({ opp, k: blk ? 'recvN' : 'recv', main: 'bump', lit: blk ? ['set', 'block', 'dive'] : ['set', 'dive'] });
     if (VM.phase !== 'rally') return recv(false);
     const tc = VM.host ? (VM.touch && !VM.touch.serve && VM.touch.team >= 0 ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
     if (!tc) { const srv = VM.host ? vmServer() : VM.srvId; return vmTeamOf(srv) === me ? recv(net()) : recv(false); }   // 發球飛行中：對方發的不能攔
-    if (tc[0] !== me || tc[1] >= 3) return recv(net());
+    if (tc[0] !== me || tc[1] >= 3) return recv(net(), tc[0] !== me ? tc[1] : 0);   // opp＝對面碰了幾下
     return tc[1] === 1 ? { k: 'second', main: 'set', lit: ['spike', 'dive'] } : { k: 'third', main: 'spike', lit: ['set', 'bump', 'dive'] };
   }
   requestAnimationFrame(tick);
