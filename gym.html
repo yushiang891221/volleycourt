@@ -4727,24 +4727,36 @@ function postSet(nh, kind) {   // kind：hall（室內）／beach／snow；座�
 // 關燈模式要靠燈光和自發光（球照亮地板、發光的球場線）→ 那時候換回會吃燈光的地板（arenaDark）。
 const ARENA_SUN = [-23.4, 39, -20.8];   // 主光：從場邊斜後方照下來，人才有亮面、暗面
 const ARENA_LK = { cube: null, u: { value: null }, dirty: true, dark: false, floor: null, lit: null, n: 0, geo: null, a: null, k: null, v: new THREE.Vector3(), w: new THREE.Vector3() }, ARENA_REFL_N = 24;
+// 運動膠地墊的表面（12-29 使用者「地板材質要注意」）：2 公尺一張——紅綠＝顆粒的斜度、藍＝深淺、透明度＝捲材接縫（2 公尺一條）
+function arenaGrainTex() {
+  if (ARENA_LK.gr) return ARENA_LK.gr;
+  const N = 512, h = mapTileNoise(N, [[170, 0.5], [256, 0.5]], 31), q = mapTileNoise(N, [[4, 0.5], [10, 0.3], [24, 0.2]], 32), g = mapGrain(N, 33), d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, dx = h[y * N + (x + 1) % N] - h[i], dy = h[((y + 1) % N) * N + x] - h[i], e = Math.min(y, N - y);
+    d[i * 4] = clamp(128 + dx * 420, 0, 255); d[i * 4 + 1] = clamp(128 + dy * 420, 0, 255); d[i * 4 + 2] = clamp(128 + (q[i] - 0.5) * 150 + (g[i] - 0.5) * 70 + (h[i] - 0.5) * 50, 0, 255); d[i * 4 + 3] = e < 1.6 ? 255 : 0;
+  }
+  const t = ARENA_LK.gr = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = MAP_LITE ? 4 : 8; t.needsUpdate = true; return t;
+}
 function arenaFloorMat(map) {
   const m = new THREE.MeshBasicMaterial({ map });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uCube = ARENA_LK.u;
+    s.uniforms.uCube = ARENA_LK.u; s.uniforms.uGr = { value: arenaGrainTex() };
     s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     // q＝亮的中心（稍微偏主光那邊）；ed＝離擋板多遠（腳邊比較暗）；om＝場外；t＝倒影打到四周哪裡（把看台當成一個盒子算）
-    s.fragmentShader = 'varying vec3 vWp; uniform samplerCube uCube;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+    s.fragmentShader = 'varying vec3 vWp; uniform samplerCube uCube; uniform sampler2D uGr;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+      vec4 gr = texture2D(uGr, vWp.xz * 0.5); vec2 gs = gr.rg - 0.502;   /* 顆粒：深淺、朝主光那面亮一點、倒影被顆粒打散 */
+      diffuseColor.rgb *= (0.88 + 0.24 * gr.b + dot(gs, vec2(-0.42, -0.38))) * (1.0 - 0.2 * gr.a);
       vec2 q = (vWp.xz + vec2(1.8, 1.4)) / vec2(11.5, 8.0); float lp = exp(-dot(q, q)), ed = min(22.0 - abs(vWp.x), 17.0 - abs(vWp.z));
       vec3 li = mix(vec3(0.34, 0.40, 0.56), vec3(1.38, 1.24, 1.06), lp) * mix(0.55, 1.0, smoothstep(0.0, 1.6, ed));
-      vec3 V = normalize(vWp - cameraPosition), Rf = vec3(V.x, max(-V.y, 0.001), V.z), t3 = (sign(Rf) * vec3(24.0, 15.2, 19.0) - vec3(vWp.x, 0.0, vWp.z)) / Rf; float t = min(t3.x, min(t3.y, t3.z));
-      float fr = 0.035 + 0.55 * pow(1.0 - Rf.y, 4.0); vec3 env = textureLod(uCube, vWp + Rf * t - vec3(0.0, 1.2, 0.0), mix(2.6, 4.6, smoothstep(0.12, 0.45, Rf.y))).rgb;
+      vec3 V = normalize(vWp - cameraPosition), Rf = normalize(vec3(V.x + gs.x * 0.22, max(-V.y, 0.001), V.z + gs.y * 0.22)), t3 = (sign(Rf) * vec3(24.0, 15.2, 19.0) - vec3(vWp.x, 0.0, vWp.z)) / Rf; float t = min(t3.x, min(t3.y, t3.z));
+      float fr = (0.05 + 0.62 * pow(1.0 - Rf.y, 3.4)) * (0.75 + 0.5 * gr.b); vec3 env = textureLod(uCube, vWp + Rf * t - vec3(0.0, 1.2, 0.0), mix(1.8, 3.6, smoothstep(0.12, 0.5, Rf.y))).rgb;
       float om = max(smoothstep(8.99, 9.01, abs(vWp.x)), smoothstep(4.49, 4.51, abs(vWp.z)));
       vec3 cin = diffuseColor.rgb * vec3(0.543, 0.60, 0.205); cin = mix(vec3(dot(cin, vec3(0.3, 0.59, 0.11))), cin, 0.86) * 0.62;   /* 場內：陶紅壓成偏橘的深色，跟橘色、紅色球衣分得開 */
       cin = mix(cin, diffuseColor.rgb * 0.86, smoothstep(0.35, 0.6, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))));   /* 白線照樣白 */
-      outgoingLight = mix(cin, diffuseColor.rgb * 0.62 + vec3(0.0, 0.004, 0.012), om) * li * (1.0 - fr) + min(env, vec3(0.30)) * fr * 1.6;
+      outgoingLight = mix(cin, diffuseColor.rgb * 0.62 + vec3(0.0, 0.004, 0.012), om) * li * (1.0 - fr) + min(env, vec3(0.42)) * fr * 1.8;
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'arenaFloor'; return m;
+  m.customProgramCacheKey = () => 'arenaFloor2'; return m;
 }
 function arenaFloor() {
   const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d), U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * w / ARENA_MAT, U.getY(i) * d / ARENA_MAT);
@@ -4996,11 +5008,11 @@ function arenaLedTex() {   // 12-26 使用者選的新樣子：全部同一個�
 }
 // 場館地板（2026-12-14 使用者：「不要木地板」「藍綠色區塊延伸到看板，不要分三塊顏色」）：跟球場周圍同一個藍綠色、同一種材質一路鋪到擋板，中間接縫看不出來；
 //   表面有很淡的顆粒和鞋痕；離球場越遠越暗
-//   12-26 起地板的亮度、倒影在 03-z-map-arena-look.js（arenaFloor）；這裡只畫表面的顆粒和鞋痕
+//   12-26 起地板的亮度、倒影在 03-z-map-arena-look.js（arenaFloor）；這裡只畫鞋痕（12-29 顆粒、接縫改由 arenaGrainTex 畫，這張縮成一半大，兩張加起來還比以前一張小）
 const ARENA_MAT = 8;
 function arenaMatDraw(cv, free) {
     const c = cv.getContext('2d'), W = cv.width, H = cv.height, r = rnd32(21), M = W / ARENA_MAT; c.fillStyle = free; c.fillRect(0, 0, W, H); c.lineCap = 'round';
-    for (let i = 0; i < 60; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.2) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(10,30,32,${(0.04 + r() * 0.07).toFixed(3)})` : `rgba(225,245,240,${(0.03 + r() * 0.05).toFixed(3)})`; c.lineWidth = 0.8 + r() * 1.8; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕
+    for (let i = 0; i < 60; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.2) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(10,30,32,${(0.04 + r() * 0.07).toFixed(3)})` : `rgba(225,245,240,${(0.03 + r() * 0.05).toFixed(3)})`; c.lineWidth = (0.8 + r() * 1.8) * W / 1024 + 0.3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕
     const im = c.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(im, 0, 0);   // 顆粒
 }
 // 顏色直接從球場那塊地墊的角落取（場館資料晚一點才載到、或換了配色，都會跟著重畫）
@@ -5010,7 +5022,7 @@ function arenaMatSync(court) {
   ARENA.mat.free = free; arenaMatDraw(ARENA.mat.tex.image, free); ARENA.mat.tex.needsUpdate = true;
 }
 function arenaMatTex() {
-  const t = canvasTex(1024, 1024, () => {}); ARENA.mat = { tex: t, free: '' };
+  const t = canvasTex(512, 512, () => {}); ARENA.mat = { tex: t, free: '' };
   t.anisotropy = Math.min(MAP_LITE ? 4 : 8, t.anisotropy); return t;
 }
 // 前幾排立體觀眾：沿著繞場路線、不是走道的地方每 0.556 m 一個座位（跟貼圖一樣寬），人和椅子都用一次畫很多個的做法
@@ -5330,24 +5342,25 @@ function paddyWater(nz) {
   U.sky.value.wrapS = THREE.RepeatWrapping;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(PADDY_OX * 2 + 2, PADDY_OZ * 2 + 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
     uniform sampler2D sky, nz; uniform vec2 uO; uniform float uT; ${NF ? `uniform vec4 uF[${NF}];` : ''} varying vec3 w;
-    vec3 sk(vec3 d){ return texture2D(sky, vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5), 1.0).rgb; }
+    vec3 sk(vec3 d){ return textureLod(sky, vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5), 1.2).rgb; }
     void main(){
       vec3 V = normalize(w - cameraPosition); vec2 p = w.xz;
-      vec4 a = texture2D(nz, p * 0.09), b = texture2D(nz, p * 0.31 + 0.37), c = texture2D(nz, p * 0.17 + uT * vec2(0.005, 0.0035)), e = texture2D(nz, p * 0.83 - uT * vec2(0.011, 0.008));
+      vec4 a = texture2D(nz, p * 0.09), b = texture2D(nz, p * 0.47 + 0.37), c = texture2D(nz, p * 0.17 + uT * vec2(0.005, 0.0035)), e = texture2D(nz, p * 0.83 - uT * vec2(0.011, 0.008));
       float mudN = a.r, mudF = b.g, silt = smoothstep(0.55, 0.85, b.r), rim = 1.0 - smoothstep(0.0, 1.6, min(uO.x - abs(p.x), uO.y - abs(p.y))), murk = 0.0;
-      vec2 s = (c.ba - 0.5) * 0.06 + (e.ba - 0.5) * 0.034;
+      vec2 s = (c.ba - 0.5) * 0.06 + (e.ba - 0.5) * 0.055;
       ${NF ? `for (int i = 0; i < ${NF}; i++) { if (uF[i].w <= 0.0) continue; vec2 d = p - uF[i].xy; float l = length(d), env = exp(-l * l / (uF[i].z * uF[i].z)) * uF[i].w; s += d / max(l, 0.02) * sin(l * 24.0 - uT * 9.0) * env * 0.13; murk = max(murk, env); }` : ''}
       vec3 N = normalize(vec3(s.x, 1.0, s.y)), R = reflect(V, N); R.y = abs(R.y) + 0.004;
       vec3 rc = sk(normalize(R)) * 1.05;
       vec2 sg = sign(R.xz), t2 = (uO - p * sg) / (abs(R.xz) + 1e-5); float t = min(t2.x, t2.y), hh = R.y * t; vec2 hit = p + R.xz * t;
-      float bank = t2.x < t2.y ? step(0.0, R.x) : step(0.0, R.z), al = t2.x < t2.y ? hit.y : hit.x, bn = texture2D(nz, hit * 0.21).g;
-      float who = texture2D(nz, vec2(al * 0.11, 0.3)).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
-      vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), texture2D(nz, vec2(al * 0.4, hh * 0.3)).r), smoothstep(0.18, 0.3, hh));
+      float bank = t2.x < t2.y ? step(0.0, R.x) : step(0.0, R.z), al = t2.x < t2.y ? hit.y : hit.x, bn = textureLod(nz, hit * 0.21, 1.5).g;   /* 指定用哪一層縮小圖：轉角兩邊查的地方差很遠，讓顯示卡自己挑會挑錯，水面上多一條彎彎的黑線 */
+      float who = textureLod(nz, vec2(al * 0.11, 0.3), 1.0).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
+      vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), textureLod(nz, vec2(al * 0.4, hh * 0.3), 1.0).r), smoothstep(0.18, 0.3, hh));
       rc = mix(rc, mix(rice, men, bank), 1.0 - smoothstep(top - 0.1, top + 0.05, hh));
       float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.04, 0.56, pow(1.0 - c0, 3.0)) * (1.0 - murk * 0.4) * (1.0 - silt * 0.22);
       rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.66) * vec3(0.78, 0.69, 0.56);
-      vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.112, 0.074, 0.038), mudN) * (0.74 + 0.52 * mudF); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
-      gl_FragColor = vec4(mix(mud, rc, F), 1.0);${PADDY_END}` }));
+      vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.126, 0.083, 0.042), smoothstep(0.2, 0.8, mudN)) * (0.70 + 0.6 * smoothstep(0.15, 0.85, mudF)); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
+      float sg2 = max(dot(R, vec3(0.455, 0.682, 0.573)), 0.0); vec3 sun = vec3(1.0, 0.93, 0.78) * (pow(sg2, 900.0) * 2.2 + pow(sg2, 40.0) * 0.07);   // 太陽在水面上的反光：小波紋打散成一點一點
+      gl_FragColor = vec4(mix(mud, rc, F) + sun, 1.0);${PADDY_END}` }));
   m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
 }
 // 遠景（assets/img/paddy/far.webp，Blender 算的一條長圖：仰角 -4.5～18 度，站在球場中間 2.1 公尺高看出去）：同一張圖，地平線以下投影在外面的田上、以上貼在一圈牆上
@@ -5669,21 +5682,29 @@ function mapNormalFrom(h, N, k) {   // 高度 → 法線貼圖
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());   /* 12-17 手機 4（見 mapSandTex） */ return t;
 }
+// 一粒一粒的顆粒：每點亂數，再跟旁邊混一點（0～1，可以無縫重複）
+function mapGrain(N, seed) {
+  const r = rnd32(seed), a = new Float32Array(N * N), o = new Float32Array(N * N); for (let i = 0; i < a.length; i++) a[i] = r();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = ((y + 1) % N) * N, v = y * N, e = (x + 1) % N; o[v + x] = Math.min(1, Math.max(0, (a[v + x] * 0.52 + a[v + e] * 0.17 + a[u + x] * 0.17 + a[u + e] * 0.14 - 0.5) * 1.35 + 0.5)); }
+  return o;
+}
 // 沙子：細顆粒＋風吹的小波紋＋一點貝殼碎屑；一張 2.5 m
 function mapSandTex() {
-  const N = 512, h = mapTileNoise(N, [[4, 0.3], [16, 0.25], [64, 0.2], [256, 0.12], [512, 0.13]], 11), r = rnd32(12);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; h[i] += 0.07 * Math.sin(2 * Math.PI * (5 * x / N + 2 * y / N) + h[i] * 5); }
+  const N = 512, h = mapTileNoise(N, [[4, 0.34], [16, 0.2], [48, 0.07]], 11), r = rnd32(12);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; h[i] += 0.028 * Math.sin(2 * Math.PI * (9 * x / N + 4 * y / N) + h[i] * 9); }
+  const gr = mapGrain(N, 13);   // 12-29 使用者「地板材質要注意」：一粒一粒的細沙（以前中間大小的雜訊太重，近看像一條條蟲紋）
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), img = c.createImageData(N, N), d = img.data;
   for (let i = 0; i < N * N; i++) {
-    let k = 0.9 + 0.36 * (h[i] - 0.5) + (r() - 0.5) * 0.12, cr = 247, cg = 228, cb = 188;   // 12-11 使用者給熱帶海灘照片：淺米白的細沙（之前金黃太黃）
-    const s = r(); if (s < 0.012) { cr = 150; cg = 128; cb = 104; } else if (s < 0.022) { cr = 255; cg = 250; cb = 240; k = 1; }
-    d[i * 4] = Math.min(255, cr * k); d[i * 4 + 1] = Math.min(255, cg * k); d[i * 4 + 2] = Math.min(255, cb * k); d[i * 4 + 3] = 255;
+    let k = 0.9 + 0.3 * (h[i] - 0.4) + (gr[i] - 0.5) * 0.3 + (r() - 0.5) * 0.1, cr = 250, cg = 229, cb = 187;   // 12-11 使用者給熱帶海灘照片：淺米白的細沙（之前金黃太黃）
+    const s = r(); let al = 255; if (s < 0.02) { cr = 158; cg = 132; cb = 104; } else if (s < 0.032) { cr = 255; cg = 250; cb = 240; k = 1; } else if (s < 0.036) al = 130 + Math.floor(r() * 90);   // al＝會閃的石英粒（mapSandMat 用透明度那一格認，不另外加圖）
+    d[i * 4] = Math.min(255, cr * k); d[i * 4 + 1] = Math.min(255, cg * k); d[i * 4 + 2] = Math.min(255, cb * k); d[i * 4 + 3] = al;
   }
   c.putImageData(img, 0, 0);
   /* 12-17 使用者「降熱度又提升 FPS」：手機沙灘 6 對 6 清晰度降到 1.0 還是每秒約 30 格、體育館 1.4 就滿 60 → 沙灘多的是沙地：每個點讀約 18 次高度圖（坑影＋起伏），而且都是斜看加強銳利（各向異性）的讀法、沙地占畫面約 1/3。
      手機把斜看銳利度降一半：沙面、沙面法線 8 → 4，高度圖 4 → 2（本機逐點比對：最多差 14／255，差超過 6 的像素 0.03%）。坑影次數不再減（減到 3 次坑邊看得出來） */
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  return { map, nor: mapNormalFrom(h, N, 14) };
+  for (let i = 0; i < h.length; i++) h[i] += (gr[i] - 0.5) * 0.16;
+  return { map, nor: mapNormalFrom(h, N, 11) };
 }
 // 海浪：整數頻率的正弦波疊起來（才能無縫重複）
 function mapWaveTex() {
@@ -6031,8 +6052,8 @@ function mapSandMat(sand) {
   /* 12-17 使用者「怎麼讓手機更不燙」選「球場裡看不出差別的東西再簡化」：沙地每個像素都要往太陽方向看 8 次有沒有被坑邊擋住（約 26 次讀貼圖），
      沙子占沙灘畫面大半 → 12-24 先算好放進圖裡（hgFill），畫的時候讀 1 次；手機坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
   const SN = MAPX.kind === 'snow';
-  if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.5, 0.5); }
-  m.customProgramCacheKey = () => 'mapSand3' + (MAP_LITE ? 'L' : '') + (SN ? 'S' : '');
+  if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.6, 0.6); }
+  m.customProgramCacheKey = () => 'mapSand4' + (MAP_LITE ? 'L' : '') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec2 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -6065,6 +6086,9 @@ vec4 sandAt(vec2 w, vec2 gx, vec2 gy, float tf) {
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.74, 0.95), sh * max(hNear, 0.5) * 0.85) * (1.0 + clamp(hC * 2.0, -0.08, 0.03));` : `diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));`}
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
         diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
+      .replace('#include <opaque_fragment>', `{ float gq = 1.0 - diffuseColor.a; if (gq > 0.1) { vec3 gv = normalize(cameraPosition - vec3(vSW.x, 0.0, vSW.y));   // 一粒一粒閃：每一粒朝的方向不同，走動時亮的換別粒；遠處縮小圖混在一起自己就沒了
+        outgoingLight += vec3(${SN ? '0.85, 0.95, 1.1' : '1.0, 0.92, 0.75'}) * pow(max(0.0, sin(gq * 300.0 + dot(gv, vec3(37.0, 23.0, 41.0)))), 10.0) * ${SN ? '1.5' : '0.8'}; } }
+      #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 hg = vec3(-sS.x, 0.0, -sS.y) * 2.2 * (0.4 + 0.6 * hNear);
         normal = normalize(normal + mat3(viewMatrix) * hg); }`);
@@ -6828,16 +6852,17 @@ function snowOldTracks(A, r) {
   for (let n = 0; n < 500; n++) { const [x, z] = inCourt(); hfBlob(x, z, 0.12 + r() * 0.14, 0.15 + r() * 0.2, r() * 6.28, 0.01 + r() * 0.025); }
 }
 function snowTex() {
-  const N = 512, h = mapTileNoise(N, [[4, 0.35], [16, 0.3], [64, 0.2], [256, 0.15]], 17), r = rnd32(18);
+  const N = 512, h = mapTileNoise(N, [[4, 0.36], [12, 0.26], [32, 0.09]], 17), gr = mapGrain(N, 19), r = rnd32(18);
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), img = c.createImageData(N, N), d = img.data;
   for (let i = 0; i < N * N; i++) {
-    let k = 0.94 + 0.1 * (h[i] - 0.5) + (r() - 0.5) * 0.05; const s = r();
-    if (s < 0.004) k = 1.06;   // 一點一點亮晶晶的冰晶
-    d[i * 4] = Math.min(255, 236 * k); d[i * 4 + 1] = Math.min(255, 242 * k); d[i * 4 + 2] = Math.min(255, 250 * k); d[i * 4 + 3] = 255;
+    let k = 0.95 + 0.1 * (h[i] - 0.35) + (gr[i] - 0.5) * 0.15, al = 255; const s = r();
+    if (s < 0.007) { k = 1.06; al = 130 + Math.floor(r() * 90); }   // 一點一點亮晶晶的冰晶
+    d[i * 4] = Math.min(255, 236 * k); d[i * 4 + 1] = Math.min(255, 242 * k); d[i * 4 + 2] = Math.min(255, 250 * k); d[i * 4 + 3] = al;
   }
   c.putImageData(img, 0, 0);
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  return { map, nor: mapNormalFrom(h, N, 6) };
+  for (let i = 0; i < h.length; i++) h[i] += (gr[i] - 0.5) * 0.2;
+  return { map, nor: mapNormalFrom(h, N, 7) };
 }
 // 天空（12-21 使用者「天空太亮 想要極光 但又不能暗到看不到球」）：剛入夜的深藍，地平線留一圈亮一點的藍（樹、看台的輪廓看得出來），
 //   星星、月亮；極光＝綠色的光幕、上緣帶一點紫：電腦是會慢慢飄的一層（snowAurora），手機直接畫在天空貼圖裡（不會動、不多畫一層）
@@ -7311,7 +7336,7 @@ function snowBuild() {
 //   畫進一張 512×256 的小圖（顯示記憶體 0.5 MB），牆、地板、屋頂各查一次。太陽跟人的影子同一個方向，光斑都在邊線外；球場中間的亮度跟以前一樣，白線、球、人都不動。
 //   圖沒有變多：練球室的白線那層本來還貼一張水泥地的凹凸圖（1024×1024，顯示記憶體 5.3 MB，白線上看不出來）→ 樣板開著就不貼、也不下載。
 // 紅＝整體多亮（×1.6）、綠＝太陽、藍＝牆面不均勻。樣板開關（VBSettings.sample）關著時完全不碰材質，跟以前一模一樣。
-const GYM_LIT = CART_ON && typeof VBSettings !== 'undefined' && !!VBSettings.sample, GYM_LM = { tex: null, k: { value: 0 } };
+const GYM_LIT = CART_ON && typeof VBSettings !== 'undefined' && !!VBSettings.sample, GYM_LM = { tex: null, k: { value: 0 }, cube: null, cu: { value: null }, ek: { value: 0 } };
 function gymLightTex() {
   if (GYM_LM.tex) return GYM_LM.tex;
   const t = GYM_LM.tex = texLoader.load('assets/img/practice/gym-light.webp', () => { GYM_LM.k.value = 1; window.wakeRender && window.wakeRender(600); });   // 圖還沒到之前照以前的亮度
@@ -7325,13 +7350,27 @@ const GYM_LM_UV = {
   float gs = abs(gn.z) > abs(gn.x) ? (gw.z < 0.0 ? gx : 61.0 + gx) : (gw.x > 0.0 ? 34.0 + gz : 95.0 + gz);
   vGymL = vec2(gs / 122.0, (204.5 + (1.0 - clamp(gw.y / 10.0, 0.0, 1.0)) * 47.0) / 256.0);`,
 };
+// 木地板上的亮光漆：把館的窗戶、柱子、牆先拍成一張很小的環境圖，照「看過去反射到哪面牆」查一次；每片木板的角度差一點點（用木板自己的深淺當角度，不多查圖），接縫不反光
+const GYM_VARNISH = `
+  vec3 rv = normalize(vGw - cameraPosition); float pk = diffuseColor.g - 0.30; vec3 rf = normalize(vec3(rv.x + pk * 0.05, max(-rv.y, 0.002), rv.z + pk * 0.16)), rt = (vec3(sign(rf.x) * 17.0, 11.0, sign(rf.z) * 13.5) - vec3(vGw.x, 0.0, vGw.z)) / rf; float rl = min(rt.x, min(rt.y, rt.z));
+  float rk = (0.06 + 0.78 * pow(1.0 - rf.y, 3.2)) * smoothstep(0.10, 0.24, diffuseColor.g) * gymEK;
+  outgoingLight = outgoingLight * (1.0 - rk * 0.75) + textureLod(gymCube, vGw + rf * rl - vec3(0.0, 3.0, 0.0), 0.7).rgb * rk;`;
+if (GYM_LIT) renderer.domElement.addEventListener('webglcontextrestored', () => { GYM_LM.ek.value = 0; GYM_LM.cube = null; });   // 畫面被收回再回來：小環境圖空了，先不反光，下次館重新合併時再拍
+function gymEnvShot() {
+  if (GYM_LM.cube || renderer.getContext().isContextLost()) return;
+  const K = GYM_LM.cube = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); GYM_LM.cu.value = K.texture; GYM_LM.ek.value = 1;
+  const hide = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== buildingGroup) { hide.push(o); o.visible = false; }
+  const cc = new THREE.CubeCamera(0.1, 60, K), bv = buildingGroup.visible; buildingGroup.visible = true; cc.position.set(0, 3, 0);
+  try { cc.update(renderer, scene); } catch (e) { console.warn('[練球室倒影]', e); } finally { buildingGroup.visible = bv; for (const o of hide) o.visible = true; }
+}
 function gymLightMat(m, kind) {
-  if (m.userData.gymL) return; m.userData.gymL = kind;
+  if (m.userData.gymL) return; m.userData.gymL = kind; if (kind === 'floor') m.roughness = 0.62;   /* 大於 0.6＝不再查房間的環境反光（02-render-setup 第 1 項），換成下面亮光漆查自己的小環境圖：查圖次數不變 */
   m.onBeforeCompile = (s) => {
+    const FL = kind === 'floor'; if (FL) { s.uniforms.gymCube = GYM_LM.cu; s.uniforms.gymEK = GYM_LM.ek; }
     s.uniforms.gymLM = { value: gymLightTex() }; s.uniforms.gymLK = GYM_LM.k;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec3 gw = (modelMatrix * vec4(transformed, 1.0)).xyz; ${GYM_LM_UV[kind]} }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL; uniform sampler2D gymLM; uniform float gymLK;')
-      .replace('#include <opaque_fragment>', `{ vec3 gl = texture2D(gymLM, vGymL).rgb; outgoingLight = mix(outgoingLight, outgoingLight * gl.r * 1.6 * (0.5 + gl.b) + diffuseColor.rgb * vec3(1.0, 0.84, 0.58) * gl.g * 1.5, gymLK); }\n#include <opaque_fragment>`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL;' + (FL ? ' varying vec3 vGw;' : '')).replace('#include <project_vertex>', `#include <project_vertex>\n{ vec3 gw = (modelMatrix * vec4(transformed, 1.0)).xyz; ${FL ? 'vGw = gw;' : ''} ${GYM_LM_UV[kind]} }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL; uniform sampler2D gymLM; uniform float gymLK;' + (FL ? ' varying vec3 vGw; uniform samplerCube gymCube; uniform float gymEK;' : ''))
+      .replace('#include <opaque_fragment>', `{ vec3 gl = texture2D(gymLM, vGymL).rgb; outgoingLight = mix(outgoingLight, outgoingLight * gl.r * 1.6 * (0.5 + gl.b) + diffuseColor.rgb * vec3(1.0, 0.84, 0.58) * gl.g * 1.5, gymLK);${FL ? GYM_VARNISH : ''} }\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'gymL' + kind; m.needsUpdate = true;
 }
@@ -7340,6 +7379,7 @@ function gymLightOn() {   // 場館零件蓋好、合併之前叫一次（batchO
   for (const g of zonesGroup.children) g.traverse((o) => { if (o.isMesh && o.material.map && o.material.map === gymWoodMat?.map) gymLightMat(o.material, 'floor'); });
   winMat.emissive.set('#FFF6E4'); winMat.emissiveIntensity = 1.0; plasterMat.normalScale.set(0.8, 0.8);   // 光從窗戶來，窗戶要比牆亮；牆面粉刷的起伏看得到一點
   buildingGroup.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; if (m.normalMap && m.normalMap === roofSheetMat.normalMap) gymLightMat(m, 'roof'); else if (m.normalMap && m.normalMap === plasterMat.normalMap) gymLightMat(m, 'wall'); });
+  gymEnvShot();
 }
 // ---------------------------------------------------------------- 場館零件合併（2026-11-30 使用者：玩的時候 FPS 低）
 // 場館不會動的零件很碎（牆、鋼架、描邊線、擺設加起來每格要分開畫上千次，影子還要再畫一次），顯示卡很閒、CPU 卻忙著一件一件下指令。
@@ -12346,7 +12386,7 @@ const SRV_ID = 'srv';
 const SRV_MODE = new URLSearchParams(location.search).get('srv') !== '0';   /* 預設由台北伺服器裁判；網址加 &srv=0 才改回房主電腦裁判（除錯用） */
 const NET = { on: false, room: '', me: '', name: '', tx: null, peers: new Map(), lastSt: 0, lastBall: 0, hitN: 0, hitBy: '', ownBall: false, lastSent: null, lat: new Map(), pingT: 0 };
 // 12-10 錯誤紀錄（js/err-report.js）每筆附上當下比賽狀態
-if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 : 0, tx: NET.tx?.kind || (NET.tx ? 'ably' : ''), n: NET.peers.size, vm: VM.on ? (VM.host ? 'host' : VM.hostId === SRV_ID ? 'srv' : 'peer') : 0, ph: VM.on ? VM.phase : undefined, sc: VM.on ? VM.sc.join(':') : undefined, map: MAPX.kind || 'gym', pr: +renderer.getPixelRatio().toFixed(2) /* 12-28 清晰度拉高了：看閃退是不是跟它有關 */ });
+if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 : 0, tx: NET.tx?.kind || (NET.tx ? 'ably' : ''), n: NET.peers.size, vm: VM.on ? (VM.host ? 'host' : VM.hostId === SRV_ID ? 'srv' : 'peer') : 0, ph: VM.on ? VM.phase : undefined, sc: VM.on ? VM.sc.join(':') : undefined, map: MAPX.kind || 'gym', pr: +renderer.getPixelRatio().toFixed(2) /* 12-28 清晰度拉高了：看閃退是不是跟它有關 */, six: VM.on ? (VM.six ? 1 : 0) : undefined, vo: VC.mic ? 2 : VC.pcs.size ? 1 : undefined /* 12-29 iPhone 連線對戰比較常當掉：看是不是 6 對 6、語音（2＝自己開麥、1＝接著別人） */ });
 // 某個人傳過來的訊息大概晚了幾秒到（量出來的一半來回時間＋一格畫面；還沒量到先當 0.1 秒）
 const netLat = (id) => clamp(((NET.lat.get(id) ?? 100) + 16) / 1000, 0.02, 0.35);
 const NET_MAX = 20;

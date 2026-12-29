@@ -104,11 +104,11 @@ function arenaLedTex() {   // 12-26 使用者選的新樣子：全部同一個�
 }
 // 場館地板（2026-12-14 使用者：「不要木地板」「藍綠色區塊延伸到看板，不要分三塊顏色」）：跟球場周圍同一個藍綠色、同一種材質一路鋪到擋板，中間接縫看不出來；
 //   表面有很淡的顆粒和鞋痕；離球場越遠越暗
-//   12-26 起地板的亮度、倒影在 03-z-map-arena-look.js（arenaFloor）；這裡只畫表面的顆粒和鞋痕
+//   12-26 起地板的亮度、倒影在 03-z-map-arena-look.js（arenaFloor）；這裡只畫鞋痕（12-29 顆粒、接縫改由 arenaGrainTex 畫，這張縮成一半大，兩張加起來還比以前一張小）
 const ARENA_MAT = 8;
 function arenaMatDraw(cv, free) {
     const c = cv.getContext('2d'), W = cv.width, H = cv.height, r = rnd32(21), M = W / ARENA_MAT; c.fillStyle = free; c.fillRect(0, 0, W, H); c.lineCap = 'round';
-    for (let i = 0; i < 60; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.2) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(10,30,32,${(0.04 + r() * 0.07).toFixed(3)})` : `rgba(225,245,240,${(0.03 + r() * 0.05).toFixed(3)})`; c.lineWidth = 0.8 + r() * 1.8; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕
+    for (let i = 0; i < 60; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.2) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(10,30,32,${(0.04 + r() * 0.07).toFixed(3)})` : `rgba(225,245,240,${(0.03 + r() * 0.05).toFixed(3)})`; c.lineWidth = (0.8 + r() * 1.8) * W / 1024 + 0.3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕
     const im = c.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(im, 0, 0);   // 顆粒
 }
 // 顏色直接從球場那塊地墊的角落取（場館資料晚一點才載到、或換了配色，都會跟著重畫）
@@ -118,7 +118,7 @@ function arenaMatSync(court) {
   ARENA.mat.free = free; arenaMatDraw(ARENA.mat.tex.image, free); ARENA.mat.tex.needsUpdate = true;
 }
 function arenaMatTex() {
-  const t = canvasTex(1024, 1024, () => {}); ARENA.mat = { tex: t, free: '' };
+  const t = canvasTex(512, 512, () => {}); ARENA.mat = { tex: t, free: '' };
   t.anisotropy = Math.min(MAP_LITE ? 4 : 8, t.anisotropy); return t;
 }
 // 前幾排立體觀眾：沿著繞場路線、不是走道的地方每 0.556 m 一個座位（跟貼圖一樣寬），人和椅子都用一次畫很多個的做法
