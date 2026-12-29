@@ -974,6 +974,7 @@ body.touch-ui:not(.touch-more) #room-ready-list { display: none; }
 body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }   /* 12-15 準備框不再藏進 ☰（使用者「不要把那個準備藏去右上角三條線的裡面」），改放上方中間，見下方 .walk-ui #room-flow */
 body.touch-ui.touch-more #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); right: max(10px, env(safe-area-inset-right, 0px)); }
 body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 46vw; }
+@media (max-width: 760px) { body.touch-ui .walk-ui .wk-act:not(.srv-tip) { left: 38%; max-width: 40vw; } }   /* 12-30 小手機：提示右半邊被「舉球」蓋住 → 往左挪 */
 body.touch-ui .walk-ui .wk-act.srv-tip { left: calc(max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) + 54px); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 72px); bottom: auto; transform: none; max-width: calc(50vw - max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) - 114px); pointer-events: none; }
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
 .joy-zone { display: none; position: absolute; left: 0; top: 22%; bottom: 0; width: 45%; touch-action: none; }
@@ -10523,7 +10524,7 @@ function updateWalk(dt) {
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; vbAssist(0, dt, true); }   // 舉球轉盤開著：腳站住，專心選球路
-  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { vx += as[0]; vz += as[1]; } }
+  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : (typeof SPK !== 'undefined' && SPK ? null /* 12-27 教助跑扣球這一顆：舉球的自動靠過去會把人一直往前推（手機還會自己跑），起跳就太靠網 → 只聽玩家的 */ : vbManualSetMove(vx, vz)) || as0, pr = (typeof pfRun === 'function' ? pfRun(vx, vz, dt, as) : null) || (typeof pcRun === 'function' ? pcRun(vx, vz, dt) : null); if (pr) { vx = pr[0]; vz = pr[1]; } if (as) { if (as.only) { vx = vz = 0; walk.vel = [0, 0]; } /* 手機正在幫你跑：搖桿不再加上去（11-y-z-run-help.js） */ vx += as[0]; vz += as[1]; } }
   { const m = TRIAL && TEACH?.mv && !walk.air ? TEACH.mv : BLKT && !TRIAL ? blktMv(dt) : spkMv(); if (m) { [vx, vz] = m; walk.vel = [vx, vz]; } }   /* 體驗場教學：接、舉、攔輪到教的那一下自動站好；助跑扣球不代跑，只管看球時站好和第一顆的配速（13-z-spike-teach.js） */
   if (walk.jserve && walk.jserve.mv && !walk.jserve.hit && !walk.air) walk.vel = walk.jserve.mv;   /* 手機跳發自動助跑：已經在 updateJumpServe 走過了，這裡只給動作看速度 */
   if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
@@ -24849,20 +24850,20 @@ function vbManualSetMove(vx, vz) {
   return [ux * sp, uz * sp];
 }
 /* 12-22 使用者「先做a,b 只給手機」A：輪到你舉球（或按住舉）就自動跑到球下：落點 7 m 內才起跑（說好 5 m；實測 2 對 2 隊友一傳離舉球的人 4.6～5.8 m，5 m 一半不跑 → 7 m）、一般跑速 2.6 m/s、0.15 秒加到跑速、最後 0.5 m 慢慢減速；
-   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。12-24 起手機接球輔助不能關，這個也一律開 */
+   12-24 起手機接球輔助不能關，這個也一律開。12-30 推搖桿怎麼算、來不及時幫忙衝：11-y-z-run-help.js（跟手機接球輔助同一套） */
 const SET_RUN_M = 7;
 function vbSetRun(L, vx, vz) {
   if (!L || (VB.srun && VB.srun.b !== L.b)) VB.srun = null;
   if (!L) return null;
   const st = VB.srun || (VB.srun = { b: L.b, own: false, go: false, v: [0, 0] });
-  if (Math.hypot(vx, vz) > RCV_RUN * 0.3) st.own = true;
-  if (st.own || (!st.go && L.d > SET_RUN_M)) { st.v = [0, 0]; return null; }
-  st.go = true;
-  const H = vbManualSetHand(), dx = L.x - H.x, dz = L.z - H.z, d = Math.hypot(dx, dz), dt = Math.min(0.05, Math.max(0.001, VB.dt || 1 / 60)); VB.stand = { b: L.b, x: walk.x + dx, z: walk.z + dz, t: performance.now() };
-  let want = d < 0.04 ? 0 : RCV_RUN * Math.min(1, d / 0.5); if (want > d / dt) want = d / dt;
-  const tx = d > 1e-6 ? (dx / d) * want : 0, tz = d > 1e-6 ? (dz / d) * want : 0, ax = tx - st.v[0], az = tz - st.v[1], am = Math.hypot(ax, az), lim = (RCV_RUN / 0.15) * dt;
+  if (!st.go && L.d > SET_RUN_M) { st.v = [0, 0]; return null; }
+  const H = vbManualSetHand(), dx = L.x - H.x, dz = L.z - H.z, d = Math.hypot(dx, dz), dt = Math.min(0.05, Math.max(0.001, VB.dt || 1 / 60));
+  const top = phHelp(st, { b: L.b, dx, dz, t: L.t, slack: 0.3, dt, held: !!(walk.setAim || walk.setQ) }); if (!top) return null;
+  st.go = true; VB.stand = { b: L.b, x: walk.x + dx, z: walk.z + dz, t: performance.now() };
+  let want = d < 0.04 ? 0 : top * Math.min(1, d / Math.max(0.5, top * 0.18)); if (want > d / dt) want = d / dt;
+  const tx = d > 1e-6 ? (dx / d) * want : 0, tz = d > 1e-6 ? (dz / d) * want : 0, ax = tx - st.v[0], az = tz - st.v[1], am = Math.hypot(ax, az), lim = (top / 0.15) * dt;
   if (am > lim) { st.v[0] += (ax / am) * lim; st.v[1] += (az / am) * lim; } else st.v = [tx, tz];
-  return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
+  return Object.assign([st.v[0], st.v[1]], { only: true });   // only＝這一格的速度全部由這裡給，搖桿不再加上去（05-walk.js）
 }
 // 12-28 手機新版：按「舉」先面向 4 號位，可是人還在自動跑過去——跑了三公尺，4 號位的方向差到 60 度以上，球就往別的地方飛五、六公尺（一接起來就按的人每次都這樣）
 //   → 自動跑的路上 4 號位的方向變多少，就跟著多轉多少；玩家自己拖的角度照舊留著。站定後、自己推搖桿、背舉、電腦、舊版都不變
@@ -25407,18 +25408,20 @@ function vbRcvRun(best, inputMag, dt) {
   if (!best || (VB.rcv && (VB.rcv.b !== best.b || VB.rcv.k !== best.b.mineT))) VB.rcv = null;   /* 自己連續墊同一顆球：每碰一次重算 */
   if (!best) return null;
   const st = VB.rcv || (VB.rcv = { b: best.b, k: best.b.mineT, own: false, go: false, v: [0, 0], ex: 0 }), hold = vbRcvHold();
-  if (hold && inputMag > 0.3 && !(typeof pfCam === 'function' && pfCam() && pfHelp(st, best))) st.own = true;   // 推方向超過 3 成：這一球都聽玩家的
-  const stop = () => { st.v = [0, 0]; return null; };
-  if (!hold || st.own || !(VB.assistM > 0)) return stop();
+  const ph = typeof phHelpOn === 'function' && phHelpOn(); if (!ph && hold && inputMag > 0.3) st.own = true;   // 電腦推方向超過 3 成：這一球都聽玩家的；手機看往哪推（11-y-z-run-help.js）
+  const stop = () => { st.v = [0, 0]; st.on = false; return null; };
+  if (!hold || (st.own && !ph) || !(VB.assistM > 0)) return stop();
   if (!st.go && best.d > VB.assistM) return stop();   // 起跑前才看距離；跑起來之後落點微動不會突然停
   const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 球到前臂平台那個高度時，落在平台上 */
-  st.go = true; VB.stand = { b: best.b, x: sx, z: sz, t: performance.now() }; dt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));   /* 正在帶你跑：落點圈滑到要站的地方（vbRings） */
+  dt = Math.min(0.05, Math.max(0.001, dt || 1 / 60)); if (ph) { st.run = phHelp(st, { b: best.b, dx, dz, t: pr2.t, slack: 0.5, dt }); if (!st.run) return stop(); }
+  st.go = true; VB.stand = { b: best.b, x: sx, z: sz, t: performance.now() };   /* 正在帶你跑：落點圈滑到要站的地方（vbRings） */
   if (d <= 0.25 || pr2.t <= 0.32) st.at = true; else if (!st.at && walk.recv) walk.recv.up = performance.now();   /* 使用者 12-22 選「跑到位才開始算」：自動跑的路上手臂先不抬，跑到球下面才開始算接球時機（vbRecvArmDeg 從 recv.up 算）；到位後一直等照樣會抬太平；還沒到位但球 0.32 秒內就到（按下到最好角度要 0.32 秒）也開始算，免得碰球時手臂還很斜 */
-  const run = st.run || RCV_RUN; let want = d < 0.04 ? 0 : run * Math.min(1, d / 0.5), slide = false;   // 最後 0.5 m 慢慢減速
+  const run = st.run || RCV_RUN; let want = d < 0.04 ? 0 : run * Math.min(1, d / Math.max(0.5, run * 0.18)), slide = false;   // 最後 0.5 m 慢慢減速
   if (d >= 0.04 && pr2.t < 0.5 && st.ex < 0.5) { const fast = Math.min(d / Math.max(0.08, pr2.t), want + (0.5 - st.ex) / dt); if (fast > want) { st.ex += (fast - want) * dt; want = fast; slide = true; } }   // 球快到了：最多多滑 0.5 m（滑步起得快一點）
   if (want > d / dt) want = d / dt;   // 不衝過頭
   const tx = d > 1e-6 ? (dx / d) * want : 0, tz = d > 1e-6 ? (dz / d) * want : 0, ax = tx - st.v[0], az = tz - st.v[1], am = Math.hypot(ax, az), lim = (run / 0.15) * (slide ? 3 : 1) * dt;   // 0.15 秒加到跑速
   if (am > lim) { st.v[0] += (ax / am) * lim; st.v[1] += (az / am) * lim; } else st.v = [tx, tz];
+  if (ph) return Object.assign([st.v[0], st.v[1]], { only: true });
   return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
 }
 // ---- 視角輔助：球朝你來時鏡頭輕輕轉向球；等舉球時只幫你抬頭看球，左右留給你瞄準；剛動過滑鼠就不幫
@@ -26656,15 +26659,7 @@ function pfGyro(y, p, big) {
   const o = PF.off, t = PF.offT; pfLook(-y); if (!big) PF.offT = t; PF.gy += okAng(PF.off - o); PF.tilt = clamp(PF.tilt + p, -0.4, 0.4);
 }
 function pfMine() { const s = VB.setSpot; return !!(s && performance.now() < s.until && !s.b.mine && balls.includes(s.b) && Math.hypot(s.x - walk.x, s.z - walk.z) < 6 && Math.sign(toLocalOf(pfCt().c, s.x, s.z)[0]) === pfCt().sg); }   // 這一球舉給我打
-// 12-26 使用者「接球好像沒什麼幫助」：按住「接」會自動跑到落點，但搖桿只要推著就整球不幫，手機上大家都是推著搖桿按 → 等於沒有。
-//   改成搖桿大致往落點推＝一起幫你跑到剛好的位置、到了就停住；往別的方向推＝照舊整球聽你的。回傳 true＝不算「自己來」
-function pfHelp(st, b) {
-  const [vx, vz] = walk.vel || [0, 0], s = Math.hypot(vx, vz); if (st.own || s < 0.01 || !(VB.assistM > 0)) return false;
-  const [fx, fz] = vbFwd(), dx = b.x - fx * RECV_PLAT.fwd - walk.x, dz = b.z - fz * RECV_PLAT.fwd - walk.z, d = Math.hypot(dx, dz), ux = vx / s, uz = vz / s;
-  if (d > 0.5 || !st.dir) { const bx = b.x - walk.x, bz = b.z - walk.z; if (ux * dx + uz * dz < 0.3 * d && ux * bx + uz * bz < 0.3 * Math.hypot(bx, bz)) return false; st.dir = [ux, uz]; /* 往球推、往要站的地方推都算 */ } else if (ux * st.dir[0] + uz * st.dir[1] < 0.5) return false;   // 快到了：手指還推著原本的方向不算，換方向才算
-  if (!st.pf && (st.go || b.d <= VB.assistM)) { st.pf = true; st.v = [...PF.v]; }   // 從現在的速度接著跑，不會頓一下
-  st.run = Math.max(RCV_RUN, s); return true;
-}
+const pfVel = () => (pfCam() ? [...(PF.hv || PF.v)] : null);   // 現在真的跑多快：自動跑從這裡接（11-y-z-run-help.js）
 function pfLook(d) { const m = pfSolo() || (!VM.on && TUT_COACH.id === 'move') ? 9 : Math.max(1.2, Math.abs(PF.off)); PF.off = m === 9 ? okAng(PF.off - d) : clamp(PF.off - d, -m, m);   /* 自己練球、走位課：可以轉一整圈 */ PF.offT = performance.now(); }   // 右半邊拖＝看旁邊；剛換過來時可能背對網子，不能一拖就跳回 1.2
 function pfSetStart() { if (!pfCam() || !PF.live) return; const n = PF.net + (pfPep() ? PF.off : 0), m = vmThird() ? 0.7 : 1.4; walk.yaw = n + clamp(okAng(walk.yaw - n), -m, m); walk.pitch = PF_C.set; }   // 按下「舉」：從一般高球開始
 function pfBody(dt) { pfTurn(dt); PF.by = walk.yaw; PF.bp = walk.pitch; }
@@ -26688,9 +26683,9 @@ function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身�
   let d = okAng(okYawTo(p.x, p.z) - n); if (Math.abs(d) > 2.6) d = Math.sign(okAng(walk.yaw - n) || 1) * m;   // 球在正後方：留在原本那一側，不左右翻
   const e = okAng(n + clamp(d, -m, m) - walk.yaw); if (Math.abs(e) > 0.35) ease(walk.yaw + e - Math.sign(e) * 0.35, 4);
 }
-function pfRun(vx, vz, dt) {   // 起步、煞車、轉向；第一格就動
+function pfRun(vx, vz, dt, as) {   // 起步、煞車、轉向；第一格就動
   if (!pfCam()) return null;
-  const R = VB.rcv; if (R && R.pf && R.go && !R.own && vbRcvHold()) { PF.ran = true; PF.raw = [0, 0]; PF.v = [0, 0]; PF.hv = [...R.v]; walk.vel = [0, 0]; return [0, 0]; }   // 正在幫你跑：速度全部由 vbRcvRun 給（跟放開搖桿時一樣）
+  if (as && as.only) { PF.ran = true; PF.raw = [0, 0]; PF.v = [0, 0]; PF.hv = [as[0], as[1]]; walk.vel = [0, 0]; return [0, 0]; }   // 正在幫你跑：速度全部由 vbRcvRun、vbSetRun 給；看這一格有沒有真的在帶，不看記號（舉球那段提早跳出時記號會留著）
   if (PF.hv) { PF.v = PF.hv; PF.hv = null; }   // 幫完：接著剛才的速度
   PF.ran = true; PF.raw = [vx, vz]; const C = PF_C, N = PF.wall, w = N ? Math.max(0, vx * N[0] + vz * N[1]) : 0, p = Math.min(w, C.kick);
   if (w > 0) { vx -= N[0] * w; vz -= N[1] * w; }   // 頂著網子：沿著網子的速度照常加，往網子那邊只輕輕頂著（才知道還擋不擋）
@@ -26842,6 +26837,32 @@ function pcRun(vx, vz, dt) {   // 05-walk.js：站在地上走路時每格叫；
   P.v = d <= l ? [vx, vz] : [a + dx / d * l, b + dz / d * l]; P.cmd = [...P.v]; return [...P.v];
 }
 function pcRaw(vx, vz) { return PCR.raw && (vx || vz) ? [vx - PCR.v[0] + PCR.raw[0], vz - PCR.v[1] + PCR.raw[1]] : [vx, vz]; }   // 鞋子「唧」照按鍵的速度算，跟以前一樣
+// ---------------------------------------------------------------- 手機：舉球、接球自動跑過去時，搖桿怎麼算（12-30）
+// 玩家回報（使用者 12-30 轉來）：「從接到球那一刻開始到舉球舉出去之前 不能移動方向鍵 不然自動移動就會暫停…看到球噴到別的地方第一反應就是先移動到那 可是這樣就變成還是自己跑過去」
+//   以前推搖桿超過三成，這一整球都不再幫。現在：
+//   往球（或要站的地方）那邊推＝照樣帶，方向差一點幫他修；往別的方向推＝聽玩家的，放開 0.12 秒後還來得及就再接手；
+//   一直往別處推超過 0.8 秒＝真的不想去，放開也不拉（按「舉」或再往球推就又帶）；
+//   用跑的來不及、衝得到＝幫他衝，體力照平常扣，體力不到 5% 就用跑的（不會把體力扣到鎖住）；衝也到不了就不帶
+// 電腦不走這裡。st＝這一球的紀錄（VB.srun、VB.rcv）；回傳最快能跑多快，0＝這一格聽玩家的
+const PH_RUN = { fast: 4.9, wait: 120, leave: 800, low: 0.05 };
+const phTop = () => (!STA.lock && STA.v > PH_RUN.low ? PH_RUN.fast : RCV_RUN);   // 現在幫他跑最快能多快
+const phHelpOn = () => typeof PHONE_VIEW !== 'undefined' && !!PHONE_VIEW;
+function phHelp(st, o) {
+  const now = performance.now(), [vx, vz] = walk.vel || [0, 0], s = Math.hypot(vx, vz), d = Math.hypot(o.dx, o.dz), push = s > RCV_RUN * 0.3, off = () => { st.on = st.dash = false; st.own = true; st.v = [0, 0]; return 0; };
+  if (push) {
+    const ux = vx / s, uz = vz / s, p = vbTruePos(o.b), bx = p.x - walk.x, bz = p.z - walk.z, a = d > 0.01 ? (ux * o.dx + uz * o.dz) / d : 0, q = (ux * bx + uz * bz) / (Math.hypot(bx, bz) || 1);
+    const ok = d <= 0.5 && st.dir ? ux * st.dir[0] + uz * st.dir[1] >= 0.5 /* 快到了：手指還推著原本的方向不算，換方向才算 */ : a > (st.on ? 0.15 : 0.3) || (a > -0.2 && q > 0.5);
+    if (!ok) { st.dir = null; st.away = (st.away || 0) + o.dt * 1000; st.awayAt = now; return off(); }
+    if (d > 0.5 || !st.dir) st.dir = [ux, uz]; st.away = 0;
+  } else { st.dir = null; if (st.away && (now - st.awayAt < PH_RUN.wait || (st.away > PH_RUN.leave && !o.held))) return off(); }
+  const left = Math.max(0.05, o.t - 0.1), need = Math.max(0, d - o.slack) / left;
+  if (need > PH_RUN.fast * (st.on ? 1.25 : 1) && !(st.on && o.t < 0.35)) return off();
+  st.dash = need > (st.dash ? 1.8 : 2.4);
+  let top = Math.max(RCV_RUN, push ? s : 0);
+  if (st.dash && top < phTop() && staSprint(true, o.dt)) top = PH_RUN.fast;
+  if (!st.on) st.v = [...((typeof pfVel === 'function' && pfVel()) || (push ? [vx, vz] : [0, 0]))];   // 從現在的速度接著跑，不會頓一下
+  st.on = true; st.own = false; return top;
+}
 // ---- 手機舉球試用版（12-29 使用者：「舉球按鈕應該是 按下去的順序越久 點一下a 按一下下b 繼續壓著左邊平快 繼續壓著左邊高球 然後舉球往哪個方向拉就是面向哪邊舉這顆球」）
 //   按多久＝哪一種球：A 快 → B 快 → 平快 → 高球（壓到最後停在高球）。手指往畫面哪個方向拉＝球往場上那個方向去：左、右、往上＝中間、往下＝後排；不拉＝左邊那一排
 //   力道自己算，球一定到那個點；不吸到隊友身上。放開就記住，球到手上時舉出去；還按著球就到了＝用當下那一段舉出去
@@ -26927,7 +26948,7 @@ function setHoldFace(to, H) {   // [身體面向哪裡, 是不是背舉]
 }
 const setHoldTurn = (yaw, dt) => { if (setHoldFp()) return; walk.yaw += okAng(yaw - walk.yaw) * (1 - Math.exp(-SH_C.turn * dt)); };
 // 隊友就在旁邊把球接起來：球往上飛、剛好經過你的手 → 不是現在舉，等它掉下來（要跑得到）
-function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < RCV_RUN * L.t; }
+function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < (typeof phTop === 'function' ? phTop() : RCV_RUN) * L.t; }
 function setHoldStep(dt) {   // 每格（vbSetStep）、按下那一刻、放開那一刻
   const a = walk.setAim, q = walk.setQ && walk.setQ.manual;
   if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
