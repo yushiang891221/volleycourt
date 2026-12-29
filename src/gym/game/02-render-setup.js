@@ -43,21 +43,23 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
 //   還回來後上面那張環境光貼圖是空的 → 全場變暗（本機用 WEBGL_lose_context 重現過）；一直沒還回來 → 只剩 HTML 名條。
 //   還回來：重算環境光、這次改 1 倍解析度（少吃記憶體、不容易再被收）；畫面開著 4 秒還沒還回來：重新載入（房間網址都在，會回同一間）
 {
-  let lost = false, lostAt = 0;
+  let lost = false, lostAt = 0, shownAt = 0;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = Date.now(); });
+  const glNote = (how) => globalThis.errReport?.note('gl', '畫面被收回以後：' + how, { ms: Date.now() - lostAt });   /* 12-29 以前不知道收回後有沒有自己回來 */
   window.__glTrouble = () => lost || Date.now() - lostAt < 10000;   /* 12-16：收回中、剛收回／剛還回來 10 秒內畫圖丟的錯（three.js 讀不到程式）不算進場失敗（shell.html） */
   renderer.domElement.addEventListener('webglcontextlost', () => {
     if (window.__pageFreed) return;   /* 離開球館時自己還的（18-z-leave-free.js） */
     lost = true; lostAt = Date.now(); let seen = 0;
     if (!document.hidden) { try { sessionStorage.setItem('vb.glLow', String(Date.now())); } catch (e) { /* ignore */ } }
     /* 12-10 錯誤紀錄：一半以上是切到背景時被收回（手機正常行為、回來會自己還）→ 分開記，才看得出真的記憶體不足有幾次 */
-    globalThis.errReport?.note('gl', document.hidden ? '畫面 WebGL 被瀏覽器收回（切到背景）' : '畫面 WebGL 被瀏覽器收回（顯示記憶體不足）');
+    globalThis.errReport?.note('gl', document.hidden ? '畫面 WebGL 被瀏覽器收回（切到背景）' : '畫面 WebGL 被瀏覽器收回（顯示記憶體不足）', { bg: shownAt ? Math.round((Date.now() - shownAt) / 1000) : undefined });   /* bg＝切回來幾秒後才發現（很小＝其實是在背景被收的，手機正常行為）；沒有＝這一頁沒切走過 */
     // 流量：一直被收回的手機不能變成每幾秒重新載入一次（每次都重抓模型）→ 3 分鐘內最多自動重新載入一次
-    const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) location.reload(); else { toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); if (!$('game-loading')?.hidden) window.entryFail?.('手機記憶體不足，畫面載入失敗：請關掉其他 App 後重新整理'); } };
+    const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) { glNote('重新載入'); location.reload(); } else { toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); if (!$('game-loading')?.hidden) window.entryFail?.('手機記憶體不足，畫面載入失敗：請關掉其他 App 後重新整理');  glNote('請玩家自己重開'); } };
     const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { reload(); return; } setTimeout(check, 1000); };
     setTimeout(check, 1000);
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
-    lost = false; lostAt = Date.now();
+    glNote('自己回來'); lost = false; lostAt = Date.now();
     const old = scene.environment, pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; pm.dispose(); old?.dispose?.();
     if (MAPX.save) { MAPX.env = null; mapLight(true); }   /* 比賽地圖：天空的環境光也要重算 */

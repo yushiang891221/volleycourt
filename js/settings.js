@@ -18,7 +18,7 @@
   const FEEL_LIVE = true;
   const feelGate = () => matchMedia('(pointer: coarse)').matches && (FEEL_LIVE || location.hostname==='private-test.volleycourt-static.pages.dev' || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]feel=[01](&|$)/.test(location.search)));
   /* 12-28 使用者「先做樣板一球」：會改變樣子、動作的都看 VBSettings.sample。正式站關、測試站開（測試站加 ?sample=0 看舊的）；本機檢查加 ?sample=1 才開。要上正式站＝SAMPLE_LIVE 改 true */
-  const SAMPLE_LIVE = false;
+  const SAMPLE_LIVE = true;
   const sampleOn = (() => { const L=typeof location==='undefined'?{}:location, q=/[?&]sample=([01])(&|$)/.exec(L.search||''), test=L.hostname==='private-test.volleycourt-static.pages.dev';
     return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1]==='1' : SAMPLE_LIVE || test; })();
   const defaults = () => ({ feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, focusPc:true, oneKey:true, trailInk:true,

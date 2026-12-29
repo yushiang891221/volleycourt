@@ -1159,22 +1159,23 @@ const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.S
 // 12-25 使用者「繼續把安卓 6 對 6 拉到 50 張」「先上測試站看」：遠處的人隔格算以前只在每秒 40 張以上才開（怕一頓一頓），最卡的手機反而省不到 → 放寬到每秒 20 張；
 //   不到 50 張時沒算的那格不再停在舊動作：算好的那格先畫「上一次跟這次的中間」，下一格才畫到位 → 手腳照樣每格都在動（只晚半步，約一格），踩地的腳也不會一格滑一格停
 const RSH = { ms: 50, mid: 20 };   // 平均一格不到 ms 毫秒才隔格；超過 mid 毫秒才補中間
-function rsPut(R, P, Q) {   // 骨頭擺成 P（有給 Q＝擺成 P、Q 正中間）
-  const b = R.skel.bones, n = b.length, o = R.root;
+function rsPut(R, P, Q, u = 0.5) {   // 骨頭擺成 P（有給 Q＝擺成 P、Q 中間，u＝靠 Q 幾成）
+  const b = R.skel.bones, n = b.length, o = R.root, v = 1 - u;
   for (let i = 0; i <= n; i++) {
     const j = i * 4, q = i < n ? b[i].quaternion : o.quaternion; if (!Q) { q.set(P[j], P[j + 1], P[j + 2], P[j + 3]); continue; }
-    const g = P[j] * Q[j] + P[j + 1] * Q[j + 1] + P[j + 2] * Q[j + 2] + P[j + 3] * Q[j + 3] < 0 ? -1 : 1, x = P[j] * g + Q[j], y = P[j + 1] * g + Q[j + 1], z = P[j + 2] * g + Q[j + 2], w = P[j + 3] * g + Q[j + 3], l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1);
+    const g = P[j] * Q[j] + P[j + 1] * Q[j + 1] + P[j + 2] * Q[j + 2] + P[j + 3] * Q[j + 3] < 0 ? -v : v, x = P[j] * g + Q[j] * u, y = P[j + 1] * g + Q[j + 1] * u, z = P[j + 2] * g + Q[j + 2] * u, w = P[j + 3] * g + Q[j + 3] * u, l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1);
     q.set(x * l, y * l, z * l, w * l);
   }
-  const k = n * 4 + 4; if (Q) o.position.set((P[k] + Q[k]) / 2, (P[k + 1] + Q[k + 1]) / 2, (P[k + 2] + Q[k + 2]) / 2); else o.position.set(P[k], P[k + 1], P[k + 2]);
+  const k = n * 4 + 4; if (Q) o.position.set(P[k] * v + Q[k] * u, P[k + 1] * v + Q[k + 1] * u, P[k + 2] * v + Q[k + 2] * u); else o.position.set(P[k], P[k + 1], P[k + 2]);
 }
-function rsMid(R, now) {   // 剛算好的姿勢記下來，畫面上先擺中間
+function rsMid(R, now, m = 0) {   // 剛算好的姿勢記下來，畫面上先擺中間；m＝幾張算一次（12-29 站著沒事的人：分 m 步走到，骨架畫圖前本來就會整個更新，這裡不多算一次）
   const b = R.skel.bones, n = b.length, o = R.root, H = R.hp || (R.hp = { a: new Float64Array(n * 4 + 7), b: new Float64Array(n * 4 + 7), t: 0, mid: false }), P = H.b; H.b = H.a; H.a = P;   // a＝上一次、b＝這次
   for (let i = 0; i <= n; i++) { const q = i < n ? b[i].quaternion : o.quaternion, j = i * 4; H.b[j] = q.x; H.b[j + 1] = q.y; H.b[j + 2] = q.z; H.b[j + 3] = q.w; }
   const k = n * 4 + 4; H.b[k] = o.position.x; H.b[k + 1] = o.position.y; H.b[k + 2] = o.position.z;
-  if (H.t && now - H.t < 200) { rsPut(R, H.a, H.b); H.mid = true; if (o.treeLite) o.treeLite(); } H.t = now;
+  H.m = 0; if (H.t && now - H.t < 200) { rsPut(R, H.a, H.b, m ? 1 / m : 0.5); H.mid = true; H.m = m; H.i = 1; if (!m && o.treeLite) o.treeLite(); } H.t = now;
 }
 function rsTrue(R) { const H = R && R.hp; if (H && H.mid) { H.mid = false; rsPut(R, H.b); } }   // 擺到位（沒算的那格、下一次重算之前）
+function rsNext(R) { const H = R.hp; if (H && H.mid && H.m && ++H.i < H.m) rsPut(R, H.a, H.b, H.i / H.m); else rsTrue(R); }   // 沒算的那格：往前走一步，最後一步剛好到位
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
   let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
@@ -1194,12 +1195,12 @@ function realSync() {
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const fdt = Math.min(0.1, (now - (av._rsFt || now)) / 1000); av._rsFt = now; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
-    let mid = false;
+    let mid = false, calm = 0;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
       let nearB = false; for (let i = 0; i < nb; i++) if (RS_BP[i].distanceToSquared(RS_S.center) < 25) { nearB = true; break; }   /* 離球 5 m 內不降級 */
-      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
-      if (step > 1 && (rsN + k) % step !== 0) { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
+      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
+      if (step > 1 && (rsN + k) % step !== 0) { if (calm) rsNext(av.real); else { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); } footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000) * rpDiveK(av); av._rt = now; rsTrue(av.real);
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
@@ -1210,7 +1211,7 @@ function realSync() {
     if (BALL_OPEN.wet) paddyLie(av, false);
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (typeof RPZ !== 'undefined') { if (RP.on) rpzApply(av); else if (RPZ.m.size) rpzTake(av); }   /* 重播照當下的骨架播（09-y-replay-pose.js） */
-    if (mid) rsMid(av.real, now); else if (av.real && av.real.hp) av.real.hp.t = 0;
+    if (mid) rsMid(av.real, now, calm); else if (av.real && av.real.hp) av.real.hp.t = 0;
     if (av === TP.av) fpbAfter(av);   // 第一人稱畫自己：藏頭、眼睛對準鏡頭（11-z-fp-body.js）
     else if (RP.on) hlPovAfter(av);   // 精華的第一人稱（09-replay.js）
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
