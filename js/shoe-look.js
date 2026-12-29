@@ -164,11 +164,11 @@ function* work(src, geo, style) {
   const key = keyOf(geo, style); if (OUT.has(key)) return OUT.get(key);
   if (!S.cc) S.cc = Object.fromEntries(Object.entries(S.c).map(([k, v]) => [k, hex(v)]));
   const C = S.cc; S.k ||= { mid: dark(C.mid, 0.82), mesh: dark(C.mesh, 0.88), ov: mix(C.up, C.heel, 0.6), sew: dark(C.heel, 0.7), tongue: mix(C.up, C.mesh, 0.5), lace: dark(C.lace, 0.97) };   // 每一點都一樣的顏色先算好
-  const W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
-  const img = x.getImageData(0, 0, W, H), D = img.data, M = yield* posMap(geo, W, H);
-  let lumS = 0, lumN = 0; for (let k = 0; k < W * H; k += 7) if (M.K[k] === 1) { lumS += D[k * 4] + D[k * 4 + 1] + D[k * 4 + 2]; lumN++; } const avg = lumS / (lumN * 3) || 128;
+  const W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);   // willReadFrequently＝畫布放記憶體：放顯示卡的話，做鞋子貼圖時讀回來手機一次停 0.3～0.4 秒
+  const img = x.getImageData(0, 0, W, H), D = img.data; yield; const M = yield* posMap(geo, W, H);
+  yield; let lumS = 0, lumN = 0; for (let k = 0; k < W * H; k += 7) if (M.K[k] === 1) { lumS += D[k * 4] + D[k * 4 + 1] + D[k * 4 + 2]; lumN++; } const avg = lumS / (lumN * 3) || 128;
   for (let y = 0; y < H; y++) { if (y % 4 === 0) yield; row(S, M, D, y * W, y * W + W, avg); }
-  x.putImageData(img, 0, 0); OUT.set(key, c); return c;
+  x.putImageData(img, 0, 0); OUT.set(key, c); yield; return c;
 }
 function row(S, M, D, from, to, avg) {
   for (let k = from; k < to; k++) {
