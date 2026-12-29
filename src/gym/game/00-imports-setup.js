@@ -4,7 +4,7 @@ import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, rea
 import { GES, preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRealPace, realBreath, driveReal, setRealObstacles, preloadHeadsFor, setRealBarefoot, setRealWinter, setRealDirt, realSetWinter, realSetBare, olCull, realCull, realUncull, setRealLod, realLodMode } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
 import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
-import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
+import { loadBallTextures, makeBallMaterial, BALLS, myBall } from './js/ball-look.js';
 import { setShade } from './js/look-shade.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
