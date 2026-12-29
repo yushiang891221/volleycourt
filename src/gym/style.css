@@ -265,6 +265,11 @@ details.more[open] > summary { margin-bottom: 10px; }
 #edge-ball i:nth-child(2), #edge-ball i:nth-child(2) b { left: -100px; top: 0; width: 200px; height: 54px; transform-origin: 50% 0; --at: at 50% 0; --w: 42% 7px; --a: 50% 12px; --b: 52% 16px; --c: 50% 54px; }
 #edge-ball i { background: radial-gradient(ellipse var(--w) var(--at), #FFF4DF 82%, rgba(255,244,223,0)), radial-gradient(ellipse var(--a) var(--at), #FFB81C 88%, rgba(255,184,28,0)), radial-gradient(ellipse var(--b) var(--at), rgba(16,23,35,.7) 78%, rgba(16,23,35,0)), radial-gradient(ellipse var(--c) var(--at), rgba(255,184,28,.6), rgba(255,184,28,.22) 55%, rgba(255,184,28,0)); }   /* 白、黃、深色邊、光暈：亮的暗的背景都看得到 */
 #edge-ball i b, #edge-ball i:nth-child(n) b { left: 0; top: 0; background: radial-gradient(ellipse var(--a) var(--at), #FFF4DF 60%, rgba(255,244,223,0)); }
+/* 12-29 黃邊旁邊的小排球（自己裝備的花色）和小箭頭：u＝整個、img＝球、s＝繞著球轉的箭頭（橘紅底深色邊，疊在黃邊上才看得清楚） */
+#edge-ball u { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+#edge-ball u img { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px #101723, 0 0 0 3.5px #FFF4DF; }
+#edge-ball u s { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; } #edge-ball u s::before, #edge-ball u s::after { content: ''; position: absolute; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#edge-ball u s::before { left: 16px; top: -15px; width: 22px; height: 30px; background: #101723; } #edge-ball u s::after { left: 20px; top: -9.5px; width: 13.5px; height: 19px; background: #F0593A; }
 .label-layer { position: absolute; inset: 0; pointer-events: none; }
 .stage-top { position: absolute; top: 12px; right: max(12px, env(safe-area-inset-right, 0px)); left: 420px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; pointer-events: none; z-index: 7; }
 .stage-top > * { pointer-events: auto; }

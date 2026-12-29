@@ -340,7 +340,7 @@ Esc 返回 | Esc to go back | Escで戻る
 按住 {} ＋ {} 撲救 1 顆。 | Hold {0} + {1} to dive for 1 ball. | {0} ＋ {1} で1本フライング。
 起跳後空中按右鍵吊球。 | Jump, then right click to tip. | 跳んで、空中で右クリックするとフェイント。
 點一下「扣」起跳，空中再點一下「扣」吊球。 | Tap Spike to jump, then tap it again in the air to tip. | 「スパイク」でジャンプし、空中でもう一度押すとフェイント。
-接一顆快落地的球：搖桿往球那邊推一點，按「撲」撲過去。 | Save a low ball: push the stick toward it and tap Dive. | 落ちそうなボールを救う：スティックをボールの方へ倒し、「フライング」。
+接一顆快落地的球：按「撲」往球那邊滑，或推著搖桿按。 | Save a low ball: press Dive and slide toward it, or push the stick and tap. | 落ちそうなボールを救う：「フライング」を押してボールの方へスライド、またはスティックを倒して押す。
 球快掉到地上時才按「撲」，太早撲會撲空。 | Tap Dive just before the ball lands. Too early and you miss. | ボールが落ちる直前に「フライング」。早すぎると空振りします。
 拿著球，把落點圈移進藍圈：轉頭＝方向，滾輪＝遠近（先近、再遠）。 | Holding the ball, move the target into the blue circle: look to aim, scroll for distance (near, then far). | ボールを持って落下点を青い円へ：向き＝視点、距離＝ホイール（近い所、次に遠い所）。
 拿著球，右半邊左右拖＝方向、上下拖＝遠近，把落點圈移進藍圈（先近、再遠）。 | Holding the ball, drag the right side: sideways to aim, up/down for distance. Move the target into the blue circle (near, then far). | ボールを持って右側をドラッグ：左右＝向き、上下＝距離。落下点を青い円へ（近い所、次に遠い所）。
