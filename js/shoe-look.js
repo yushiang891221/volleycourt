@@ -61,7 +61,7 @@ const LEON = []; for (const i of [0, -1, 1]) for (const j of [0, -1, 1]) for (co
 const LEOC = new Map(), LEO = [hex('#22160F'), hex('#C07A2C'), hex('#E6AE5E')], SHK = { w: hex('#FFFFFF'), k: hex('#14222E'), r: hex('#D5213C') };
 
 // 位置圖：每一點 [u 鞋跟 0→鞋頭 1, h 鞋底 0→鞋口 1, lat 內側 -1→外側 +1, ny 往上的程度]；mask 0＝沒有面、1＝鞋子、2＝襪子（右下角那塊，不畫）
-const POS = new WeakMap();
+let POS = new WeakMap();
 function* posMap(geo, W, H) {   // yield＝這裡可以停一下（paintShoeSoon 用）
   let M = POS.get(geo); if (M && M.W === W) return M;
   const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv, ix = geo.index.array, sock = (i) => uv.getX(i) > 0.76 && uv.getY(i) > 0.845;
@@ -150,6 +150,10 @@ function paint(S, u, h, s, ny, r) {
 
 // 畫一款：src＝原本鞋子貼圖（照片），geo＝鞋子模型；回傳畫好的畫布（襪子那塊原封不動，給 shoeTex 換襪子顏色）
 const OUT = new Map();
+// 12-29 iPhone 有其他真人時比賽中當掉的比例是跟電腦打的 4～5 倍，特殊球鞋只有真人會穿：位置圖男女各一份、一份 21 MB，原稿一款 4 MB，畫完就沒用了 → 15 秒沒再畫就放掉（做好的鞋子貼圖在 avatar-real.js，不受影響）
+let idle = 0;
+const later = () => { clearTimeout(idle); idle = setTimeout(shoeFree, 15000); idle?.unref?.(); };
+export function shoeFree() { clearTimeout(idle); POS = new WeakMap(); for (const c of OUT.values()) c.width = c.height = 0; OUT.clear(); }
 const keyOf = (geo, style) => style + '|' + geo.uuid;
 export const shoeDone = (geo, style) => !SHOE_STYLES[style]?.c || OUT.has(keyOf(geo, style));
 export function paintShoe(src, geo, style) { const g = work(src, geo, style); let r; do r = g.next(); while (!r.done); return r.value; }
@@ -162,13 +166,13 @@ export function paintShoeSoon(src, geo, style, rest, ms = 5) {
 function* work(src, geo, style) {
   const S = SHOE_STYLES[style]; if (!S || !S.c) return null;
   const key = keyOf(geo, style); if (OUT.has(key)) return OUT.get(key);
-  if (!S.cc) S.cc = Object.fromEntries(Object.entries(S.c).map(([k, v]) => [k, hex(v)]));
+  later(); if (!S.cc) S.cc = Object.fromEntries(Object.entries(S.c).map(([k, v]) => [k, hex(v)]));
   const C = S.cc; S.k ||= { mid: dark(C.mid, 0.82), mesh: dark(C.mesh, 0.88), ov: mix(C.up, C.heel, 0.6), sew: dark(C.heel, 0.7), tongue: mix(C.up, C.mesh, 0.5), lace: dark(C.lace, 0.97) };   // 每一點都一樣的顏色先算好
   const W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);   // willReadFrequently＝畫布放記憶體：放顯示卡的話，做鞋子貼圖時讀回來手機一次停 0.3～0.4 秒
   const img = x.getImageData(0, 0, W, H), D = img.data; yield; const M = yield* posMap(geo, W, H);
   yield; let lumS = 0, lumN = 0; for (let k = 0; k < W * H; k += 7) if (M.K[k] === 1) { lumS += D[k * 4] + D[k * 4 + 1] + D[k * 4 + 2]; lumN++; } const avg = lumS / (lumN * 3) || 128;
   for (let y = 0; y < H; y++) { if (y % 4 === 0) yield; row(S, M, D, y * W, y * W + W, avg); }
-  x.putImageData(img, 0, 0); OUT.set(key, c); yield; return c;
+  x.putImageData(img, 0, 0); OUT.set(key, c); later(); yield; return c;
 }
 function row(S, M, D, from, to, avg) {
   for (let k = from; k < to; k++) {

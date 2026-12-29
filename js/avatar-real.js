@@ -288,7 +288,7 @@ function shoeTex(src, base, col, flat, style = 0, geo = null, soon = false) {
 }
 // 拍照、大廳要用：先把這個人的球鞋花紋分段畫好，等一下做人物就不會停
 export async function readyShoe(look, kitArg) {
-  try { const L = realLookOf(look, kitArg), T = TPL[L.sx], style = (L.eq && L.eq.shoe) | 0, src = T?.parts.shoes.material.map?.image; if (style && src?.width && !BARE && !WINTER && !shoeDone(T.parts.shoes.geometry, style)) { await paintShoeSoon(src, T.parts.shoes.geometry, style, shoeRest); await shoeRest(); } } catch (e) { /* 照以前做人物時再畫 */ }
+  try { const L = realLookOf(look, kitArg), T = TPL[L.sx], style = (L.eq && L.eq.shoe) | 0, src = T?.parts.shoes.material.map?.image; if (style && src?.width && !BARE && !WINTER && !SHOE_TEX.has((L.sock ? L.sockC : L.skin) + !L.sock + '|' + style) && !shoeDone(T.parts.shoes.geometry, style)) { await paintShoeSoon(src, T.parts.shoes.geometry, style, shoeRest); await shoeRest(); } } catch (e) { /* 照以前做人物時再畫 */ }
 }
 function shoeCanvas(src, base, col, flat, style, geo) {
   const c = document.createElement('canvas'), half = SMALL_GPU ? 2 : 1; c.width = src.width / half; c.height = src.height / half; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, c.width, c.height);

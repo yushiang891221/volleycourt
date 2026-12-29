@@ -18,9 +18,10 @@ assert.deepEqual(out, JSON.parse(fs.readFileSync(db, 'utf8')), '球鞋花紋變�
 console.log(`PASS 球鞋 ${Object.keys(out).length} 款花紋跟以前一個位元都不差（這台共 ${Math.round(ms)} 毫秒）`);
 // 分段畫的那條路要跟一次畫完一樣，而且真的有停下來讓畫面動；同時要兩雙也不會畫錯
 (async () => {
-  const m = new Function('THREE', 'document', src + '\nreturn { SHOE_STYLES, paintShoeSoon, shoeDone };')(THREE, document), g2 = { ...geo, uuid: 'y' }, hash = () => crypto.createHash('sha1').update(last).digest('hex').slice(0, 12); let rests = 0; const rest = () => { rests++; return new Promise((r) => setImmediate(r)); };
+  const m = new Function('THREE', 'document', src + '\nreturn { SHOE_STYLES, paintShoeSoon, shoeDone, shoeFree };')(THREE, document), g2 = { ...geo, uuid: 'y' }, hash = () => crypto.createHash('sha1').update(last).digest('hex').slice(0, 12); let rests = 0; const rest = () => { rests++; return new Promise((r) => setImmediate(r)); };
   assert.equal(m.shoeDone(g2, 1), false); const a = m.paintShoeSoon({ width: W, height: H }, g2, 1, rest, 1).then(() => assert.equal(hash(), out[m.SHOE_STYLES[1].n], '分段畫要一樣')), b = m.paintShoeSoon({ width: W, height: H }, g2, 18, rest, 1).then(() => assert.equal(hash(), out[m.SHOE_STYLES[18].n], '第二雙也要一樣'));
   await a; await b; assert.ok(rests > 5, '中間要停下來讓畫面動'); assert.equal(m.shoeDone(g2, 1), true); assert.equal(m.shoeDone(g2, 0), true, '基本款不用畫');
+  m.shoeFree(); assert.equal(m.shoeDone(g2, 1), false, '放掉以後暫存要空'); await m.paintShoeSoon({ width: W, height: H }, g2, 1, rest, 1); assert.equal(hash(), out[m.SHOE_STYLES[1].n], '放掉以後再畫要一樣'); assert.match(src, /setTimeout\(shoeFree, 15000\)/, '沒再畫就要放掉');
   const real = fs.readFileSync(path.join(__dirname, '../js/avatar-real.js'), 'utf8'); assert.match(real, /T\.parts\.shoes\.geometry, prep\)/, '比賽中做人物：花紋要在背景畫');
   for (const f of ['look-shot', 'look-room', 'character-panel', 'match-loading']) assert.match(fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8'), /await readyShoe\(/, f + ' 拍之前要先把花紋畫好');
   assert.match(src, /getContext\('2d', \{ willReadFrequently: true \}\)/, '花紋畫布要放記憶體，不然讀回來手機一次停 0.3 秒');

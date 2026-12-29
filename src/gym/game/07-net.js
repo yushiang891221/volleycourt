@@ -259,7 +259,7 @@ const SRV_ID = 'srv';
 const SRV_MODE = new URLSearchParams(location.search).get('srv') !== '0';   /* 預設由台北伺服器裁判；網址加 &srv=0 才改回房主電腦裁判（除錯用） */
 const NET = { on: false, room: '', me: '', name: '', tx: null, peers: new Map(), lastSt: 0, lastBall: 0, hitN: 0, hitBy: '', ownBall: false, lastSent: null, lat: new Map(), pingT: 0 };
 // 12-10 錯誤紀錄（js/err-report.js）每筆附上當下比賽狀態
-if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 : 0, tx: NET.tx?.kind || (NET.tx ? 'ably' : ''), n: NET.peers.size, vm: VM.on ? (VM.host ? 'host' : VM.hostId === SRV_ID ? 'srv' : 'peer') : 0, ph: VM.on ? VM.phase : undefined, sc: VM.on ? VM.sc.join(':') : undefined, map: MAPX.kind || 'gym', pr: +renderer.getPixelRatio().toFixed(2) /* 12-28 清晰度拉高了：看閃退是不是跟它有關 */ });
+if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 : 0, tx: NET.tx?.kind || (NET.tx ? 'ably' : ''), n: NET.peers.size, vm: VM.on ? (VM.host ? 'host' : VM.hostId === SRV_ID ? 'srv' : 'peer') : 0, ph: VM.on ? VM.phase : undefined, sc: VM.on ? VM.sc.join(':') : undefined, map: MAPX.kind || 'gym', pr: +renderer.getPixelRatio().toFixed(2) /* 12-28 清晰度拉高了：看閃退是不是跟它有關 */, six: VM.on ? (VM.six ? 1 : 0) : undefined, vo: VC.mic ? 2 : VC.pcs.size ? 1 : undefined /* 12-29 iPhone 連線對戰比較常當掉：看是不是 6 對 6、語音（2＝自己開麥、1＝接著別人） */ });
 // 某個人傳過來的訊息大概晚了幾秒到（量出來的一半來回時間＋一格畫面；還沒量到先當 0.1 秒）
 const netLat = (id) => clamp(((NET.lat.get(id) ?? 100) + 16) / 1000, 0.02, 0.35);
 const NET_MAX = 20;
