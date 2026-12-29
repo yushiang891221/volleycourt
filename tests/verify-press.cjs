@@ -50,4 +50,16 @@ const at = (s) => { const i = down.indexOf(s); assert(i > 0, '手機按鍵少了
 assert(/if \(!ok\(\)\) \{ if \(walk\.on && !window\.__rkOn\) pressNo\(RP\.on \? pressSkip\(\) : b/.test(down)); assert(/if \(q\.wait && [^;]*pressNo\(b/.test(touch));
 const shell = read('src/gym/shell.html'), acts = [...shell.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]); assert.deepEqual([...new Set(acts)].sort(), ['block', 'bump', 'dive', 'pass', 'set', 'spike'], '新的動作鍵：先確定按下去有反應，再加進這裡');
 for (const m of shell.matchAll(/<button[^>]*data-act=[^>]*>/g)) { assert(/data-press-off/.test(m[0]) && /data-busy-off/.test(m[0]), '動作鍵要跟大廳的 press.js 分開：' + m[0]); assert(!/data-why|title=/.test(m[0]), '比賽中不跳字：' + m[0]); }
+// 12-29 蘑菇頭（使用者「按鈕也有跟著被滑動」）：鍵帽跟手指、最遠半顆鍵、放開回中間、按鍵本身不動（可以按的範圍不變）；正式站也開
+{
+  const S = touch.slice(touch.indexOf('  const KNOB_LIVE'), touch.indexOf('  const DROP = []')), run = (host, search = '', one = false) => vm.runInNewContext(`${S}; ({ knobNew, knobMove, knobEnd, KNOB_ON })`, { location: { hostname: host, search }, okOn: () => one });
+  const T = 'private-test.volleycourt-static.pages.dev'; assert.equal(run('playone.fyi').KNOB_ON, true, '正式站也開（使用者 12-29「可以上正式」）'); assert.equal(run(T).KNOB_ON, true);
+  const key = () => { const L = new Set(), els = [{ style: {} }, { style: {} }]; return { offsetWidth: 100, style: {}, els, L, classList: { add: (x) => L.add(x) }, querySelectorAll: () => els }; }, at = (x, y) => ({ clientX: x, clientY: y });
+  const K = run(T), b = key(), k = K.knobNew(b, at(500, 300), 74), px = () => b.els.map((e) => e.style.transform.match(/-?[\d.]+(?=px)/g).map((v) => v * 0.74));
+  K.knobMove(b, k, at(502, 301)); assert(!k.on && !b.L.size, '手指抖一下不算滑'); assert.equal(K.knobEnd(k), 0, '沒滑：放開跟以前一樣快');
+  for (const [dx, dy] of [[20, 0], [-20, 0], [0, 25], [-18, -18]]) { K.knobMove(b, k, at(500 + dx, 300 + dy)); for (const v of px()) assert(Math.abs(v[0] - dx) < 0.2 && Math.abs(v[1] - dy) < 0.2, '跟手指差了：' + [dx, dy, v]); }
+  K.knobMove(b, k, at(900, 300)); for (const v of px()) assert(v[0] > 37 && v[0] < 52 && Math.abs(v[1]) < 0.1, '有最遠距離 ' + v); assert.deepEqual(b.style, {}, '底座不動'); assert(b.L.has('drag'));
+  assert(K.knobEnd(k) >= 140); assert(b.els.every((e) => e.style.transform === '' && e.style.transition === ''), '放開彈回中間'); assert.equal(run(T, '', true).knobNew(key(), at(0, 0), 74), null, '簡單操作照舊');
+  for (const x of ['p.kn = knobNew(b, e, q.width)', 'knobMove(b, p.kn, e)', 'Math.max(knobEnd(q.kn), 140']) assert(touch.includes(x), '沒接上 ' + x);
+}
 console.log('過：手機每顆動作鍵都走同一個檢查；設定裡每顆鍵都有登記');
