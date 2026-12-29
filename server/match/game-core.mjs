@@ -2376,9 +2376,9 @@ export function createGameCore(S = {}) {
   function vmThird() { if (!VM.on || VM.phase !== 'rally') return false; const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc; return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] >= 2; }
   const OVER_TOP = 4.8;
   function vbNetArc(lx, y0, dep, clear, Tmin) {
-    const x = Math.max(0.03, lx), low = Math.min(clear, NETS[state.net].h + BALL_R + 0.25), near = Math.min(dep, 0.8); let d, T;
+    const x = Math.max(0.03, lx), low = Math.min(clear, NETS[state.net].h + BALL_R + 0.25), end = x < dep ? Math.min(dep, Math.max(0.8, x)) : Math.max(dep, Math.min(8, x)); let d, T;   // 網子兩邊差不多遠時最低：貼網往近處落，從很後面救就往深處落
     for (let k = 0; k <= 20; k++) {
-      d = dep + (near - dep) * k / 20; const f = x / (x + d), y = clear + (low - clear) * k / 20;
+      d = dep + (end - dep) * k / 20; const f = x / (x + d), y = clear + (low - clear) * k / 20;
       T = Math.max(Tmin, Math.sqrt(Math.max(0, y - y0 - (BALL_R - y0) * f) / (4.9 * f * (1 - f))));
       if (y0 + Math.max(0, (BALL_R - y0) / T + 4.9 * T) ** 2 / 19.6 <= OVER_TOP) break;
     }
