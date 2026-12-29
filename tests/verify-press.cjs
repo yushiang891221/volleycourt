@@ -52,6 +52,14 @@ const shell = read('src/gym/shell.html'), acts = [...shell.matchAll(/data-act="(
 for (const m of shell.matchAll(/<button[^>]*data-act=[^>]*>/g)) { assert(/data-press-off/.test(m[0]) && /data-busy-off/.test(m[0]), '動作鍵要跟大廳的 press.js 分開：' + m[0]); assert(!/data-why|title=/.test(m[0]), '比賽中不跳字：' + m[0]); }
 // 面板、選單、☰、視角、炫技：用大廳那支共用的 js/press.js（按下去變亮縮一下、鎖住的抖、等伺服器時變處理中）；可以按的一定要是按鈕標籤，不然它抓不到
 assert(/<script src="js\/press\.js\?v=\w+" defer><\/script>/.test(shell), '比賽頁要掛 js/press.js'); assert(/gym\(\\\.html\)\?\$\/\.test\(location\.pathname\)\) return;/.test(read('js/press.js')), 'js/press.js 在比賽頁不能看連線送出');
+{ // 12-29 使用者「炫技表 不論能不能用全部都是黑色的」：輪盤也用 data-no，被 press.js 整圈壓黑。press.js 自己掛的記號，別的地方不能拿去做別的意思（名字直接從 press.js 讀，以後新加的也管得到）
+  const P = read('js/press.js'), own = [...new Set([...P.matchAll(/(?:remove|has|set)Attribute\('data-([a-z-]+)'/g), ...P.matchAll(/dataset\.([a-zA-Z]+) = /g)].map((m) => m[1]))].sort(); assert.deepEqual(own, ['busy', 'no', 'press', 'up'], 'press.js 的記號換了：先查別的地方有沒有用同一個名字');
+  const n = own.join('|'), bad = new RegExp(`data-(?:${n})(?![\\w-])|dataset\\??\\.(?:${n})\\b|dataset\\[\\s*['"\`](?:${n})['"\`]|dataset,\\s*\\{[^}]*\\b(?:${n})\\s*:`);
+  for (const x of ['<g data-no="1">', 'el.dataset.no = 1', '.emo-menu[data-no] {', "e.dataset['busy']", 'Object.assign(e.dataset, { up: 1 })']) assert(bad.test(x), '這條檢查抓不到 ' + x); for (const x of ['data-no-swipe', 'data-press-off', 'dataset.busyOff', 'dataset.note']) assert(!bad.test(x), '誤抓 ' + x);
+  const files = [], walk = (d) => { for (const e of fs.readdirSync(path.join(__dirname, '..', d), { withFileTypes: true })) { const f = d ? d + '/' + e.name : e.name; if (e.isDirectory()) { if (d && !/vendor|node_modules/.test(f)) walk(f); } else if (/\.(js|css|html)$/.test(f) && !/\.min\.js$/.test(f) && !['js/press.js', 'gym.html'].includes(f)) files.push(f); } }; walk(''); walk('js'); walk('css'); walk('src/gym'); assert(files.length > 100, '沒讀到檔案 ' + files.length);
+  const hit = []; for (const f of files) read(f).split('\n').forEach((l, i) => { if (bad.test(l.replace(/\/\*.*?\*\/|(^|\s)\/\/.*$/g, ''))) hit.push(`${f}:${i + 1}`); });
+  assert.deepEqual(hit, [], 'data-' + own.join('、data-') + ' 是 js/press.js 的記號，會把整個元素壓黑或變色，請換名字');
+}
 for (const b of ['gbtn', 'vbtn', 'ebtn', "$('tfeel')", "$('tlay')", "$('rp-skip')"]) assert(touch.match(/for \(const b of \[(.*?)\]\) if \(b\) b\.dataset\.busyOff/)[1].includes(b), '比賽中的小按鈕不要變成處理中：' + b);
 // 12-29 蘑菇頭（使用者「按鈕也有跟著被滑動」）：鍵帽跟手指、最遠半顆鍵、放開回中間、按鍵本身不動（可以按的範圍不變）；正式站也開
 {
