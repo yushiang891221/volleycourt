@@ -24,6 +24,7 @@
 4 對 4 配對中 | Finding 4v4 | 4対4 マッチング中
 站位表 | Positions | 並び方
 4 對 4 站位表 | 4v4 positions | 4対4 並び方
+4 對 4 暫時沒開 | 4v4 is closed for now | 4対4は一時休止中
 站哪裡 | Positions | 立ち位置
 對面 | Other side | 相手コート
 我們進攻 | Attack | 攻撃
