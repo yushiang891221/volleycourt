@@ -3,23 +3,26 @@
 // 現在：錄那一格時把每個人當下畫出來的整副骨架一起記進那一列（第 13 欄），重播照著擺；沒記到的（畫面外沒算、還沒載好）照舊用猜的
 //   第一人稱看自己：藏頭、手臂轉開是只給自己眼睛看的，記的是還沒改之前那一份 → 重播裡看到的是正常的人
 // 只動畫面：判定、連線都不看這裡。樣板開關（VBSettings.sample）關著時不記也不擺，跟以前一樣
-const RPZ = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample, m: new Map(), f: null, id: null, at: 0, tc: null, h: [null, null, null, null], hold: 0.35, k: 0 };
+const RPZ = { on: typeof VBSettings !== 'undefined' && !!VBSettings.sample, m: new Map(), f: null, id: null, at: 0, tc: null, h: [null, null, null, null], hold: 0.35 };
 // 碰球那一格一定要錄（平常一秒錄 30 格，碰球常常剛好夾在兩格中間，重播看起來球沒碰到手就轉彎）
 function rpzTouch() { const L = HL.touch, e = RPZ.on && L && L.length ? L[L.length - 1] : null; if (!e || e === RPZ.tc) return false; RPZ.tc = e; return true; }
 function rpzMark(f, idOf) {   // 剛錄了一格：等一下（realSync）每個人擺好就記進這一格
-  RPZ.m.clear(); if (!RPZ.on) return; RPZ.f = f; RPZ.id = idOf; RPZ.at = performance.now(); let k = ++RPZ.k;
-  for (const r of f.p) { const id = r[0], a = id === 'me' ? TP.av : NET.peers.get(id)?.av || VM.ai.get(id)?.av || (id === 'npc' && VB.npc ? VB.npc.av : null); if (a) { RPZ.m.set(a, r); a._rpzS = k++ & 1; } }
+  RPZ.m.clear(); if (!RPZ.on) return; RPZ.f = f; RPZ.id = idOf; RPZ.at = performance.now();
+  for (const r of f.p) { const id = r[0], a = id === 'me' ? TP.av : NET.peers.get(id)?.av || VM.ai.get(id)?.av || (id === 'npc' && VB.npc ? VB.npc.av : null); if (a) RPZ.m.set(a, r); }
 }
-// 手機省計算：在地上、沒在碰球、離球 4 公尺外的人，骨架隔一格記一次（一秒 15 格，中間照樣順順接過去）；自己、跳起來的、剛落地的、碰球撲救的照舊每格記
-function rpzCalm(av, r, R) {
-  const q = VM.ball && VM.ball.m; if (!PHONE_VIEW || av === TP.av || !q || av._tk || av._srvBall || av.fall || (av._db && av._dbw > 0.05) || r[3] > 0.02 || (R.rdy && R.rdy.lt < 0.7)) return false;
-  return Math.hypot(q.position.x - av.g.position.x, q.position.z - av.g.position.z) > 4;
+// 手機省計算：安靜的人離上次真的記到不到 0.05 秒就先不記（一秒約 15 次，中間照樣順順接過去）；看的是「多久沒記」，不是單雙格，遠處隔幾格才算一次的人才不會一直錯過
+//   照舊每格記：自己、碰球、撲救、發球、在空中的，和這些事過後 0.6 秒內的；球現在或 0.6 秒後在 4.5 公尺內的（球到之前就要密，慢動作手才不會飄）
+function rpzCalm(av, r) {
+  if (!PHONE_VIEW || av === TP.av) return false;
+  if (av._tk || av._srvBall || av.fall || (av._db && av._dbw > 0.05) || r[3] > 0.02) av._rpzB = RPZ.at;
+  const b = VM.ball; if (!b || !b.m || RPZ.at - (av._rpzB ?? -1e9) < 600) return false;
+  const x = b.m.position.x - av.g.position.x, z = b.m.position.z - av.g.position.z, v = b.v; return Math.hypot(x, z) > 4.5 && !(v && Math.hypot(x + v.x * 0.6, z + v.z * 0.6) < 4.5);
 }
 function rpzTake(av) {
   const r = RPZ.m.get(av), R = av.real; if (!r || !R || R.dead || !R.skel || R.root.parent !== av.g) return;
   const d = (performance.now() - RPZ.at) / 1000; RPZ.m.delete(av);
   if (d < 1e-4) { r[1] = av.g.position.x; r[2] = av.g.position.z; r[4] = av.g.rotation.y - Math.PI; }   // 人的位置也用畫面上這一格的，手才不會離球
-  if (av._rpzS && rpzCalm(av, r, R)) return;
+  if (rpzCalm(av, r) && RPZ.at - (av._rpzT ?? -1e9) < 50) return; av._rpzT = RPZ.at;
   const b = R.skel.bones, n = b.length, q = new Int16Array(n * 4 + 4), o = R.root;
   for (let i = 0, j = 0; i <= n; i++, j += 4) { const u = i < n ? b[i].quaternion : o.quaternion, x = u.x * 32767, y = u.y * 32767, z = u.z * 32767, w = u.w * 32767; q[j] = x < 0 ? x - 0.5 : x + 0.5; q[j + 1] = y < 0 ? y - 0.5 : y + 0.5; q[j + 2] = z < 0 ? z - 0.5 : z + 0.5; q[j + 3] = w < 0 ? w - 0.5 : w + 0.5; }
   // d＝比那一格晚幾秒：遠處、畫面外的人隔幾格才算一次，算到的時候再補記（不補的話剛好每次都錯開，一直記不到）
