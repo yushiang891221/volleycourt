@@ -9,4 +9,6 @@ assert.equal((src.match(/rpCamKeep\(\); RP\.on = true/g) || []).length, 2, '兩�
 const close = src.slice(src.indexOf('function closeReplay()'), src.indexOf('\n}', src.indexOf('function closeReplay()')));
 assert.match(close, /RP\.cam0\.p/, '收掉重播要把鏡頭放回去'); assert.match(keep, /position\.clone\(\)/);
 for (const f of ['src/gym/game/07-net.js', 'src/gym/game/09-replay.js']) assert.equal((read(f).replace(line, '').match(/camera\.position\.y - EYE/g) || []).length, 0, f + '：自己的高度一律用 walkUpY()');
+// 12-30 手機降溫：得分精華時拉桿和時間是藏著的，每張都改會讓整頁樣式重算一次（精華那段處理器約 2.5%）→ 只有手動重播才更新
+assert.match(src, /if \(!RP\.hl\) \$\('rp-time'\)\.value = RP\.t/, '精華時不要更新藏著的拉桿');
 console.log('PASS 看精華的人不會被別人看到飄在空中');
