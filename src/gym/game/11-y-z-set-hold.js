@@ -83,7 +83,7 @@ function setHoldFace(to, H) {   // [身體面向哪裡, 是不是背舉]
 }
 const setHoldTurn = (yaw, dt) => { if (setHoldFp()) return; walk.yaw += okAng(yaw - walk.yaw) * (1 - Math.exp(-SH_C.turn * dt)); };
 // 隊友就在旁邊把球接起來：球往上飛、剛好經過你的手 → 不是現在舉，等它掉下來（要跑得到）
-function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < RCV_RUN * L.t; }
+function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < (typeof phTop === 'function' ? phTop() : RCV_RUN) * L.t; }
 function setHoldStep(dt) {   // 每格（vbSetStep）、按下那一刻、放開那一刻
   const a = walk.setAim, q = walk.setQ && walk.setQ.manual;
   if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
