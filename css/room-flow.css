@@ -96,7 +96,7 @@ body.touch-ui #room-panel #room-close{width:calc(100% - 20px);padding:7px;font-s
 html body.touch-ui #room-pick{--cw:116px;--ch:48px;--av:30px;--hh:min(174px,calc(100dvh - 164px));width:min(560px,86vw);font-size:var(--u-f2);max-height:calc(100dvh - 12px)}
 html body.touch-ui #room-pick::backdrop{background:rgba(6,12,26,.3)}
 .touch-ui #room-pick header{height:38px;padding-left:54px;gap:var(--u-s2)}.touch-ui #room-pick .pk-ic{left:4px;top:-8px;width:44px;height:44px;border-width:2px}.touch-ui #room-pick .pk-ic svg{width:24px;height:24px}
-.touch-ui #room-pick h2{font-size:19px}:lang(en) .touch-ui #room-pick h2{font-size:16px}.touch-ui #room-pick .pk-tags{gap:4px}.touch-ui #room-pick .pk-tags span{padding:2px 6px;font-size:var(--u-f1)}
+.touch-ui #room-pick h2{font-size:19px}:lang(en) .touch-ui #room-pick h2{font-size:16px}:lang(en) .touch-ui #room-pick .pk-tags{gap:3px}:lang(en) .touch-ui #room-pick .pk-tags span{padding:2px 4px;letter-spacing:-.03em}.touch-ui #room-pick .pk-tags{gap:4px}.touch-ui #room-pick .pk-tags span{padding:2px 6px;font-size:var(--u-f1)}
 .touch-ui #pick-clock{min-width:74px;padding:0 24px 0 28px;font-size:var(--u-f2)}.touch-ui #pick-clock b{font-size:25px}.touch-ui #pick-clock.wait b{font-size:20px}.touch-ui #pick-clock i{width:17px;height:17px}
 .touch-ui .pick-court{margin:0 12px;padding-top:32px}.touch-ui .pk-team{height:24px;font-size:var(--u-f3);padding:0 18px 0 10px}.touch-ui .pick-half[data-team="1"] .pk-team{padding:0 10px 0 18px}.touch-ui .pk-team em{font-size:var(--u-f3)}
 .touch-ui #room-pick .pick-slot{gap:6px;padding:0 6px 0 7px}.touch-ui #room-pick .pick-slot:after{inset:-3px -4px}

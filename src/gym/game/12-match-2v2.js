@@ -587,7 +587,8 @@ function vbBodyPush(dt = 0, vx = 0, vz = 0) {
     const pv = BODY_PREV.get(o), h = pv ? (t - pv.t) / 1000 : 0; let ovx = 0, ovz = 0;
     if (pv && h > 1e-3 && h < 0.3) { ovx = (o.x - pv.x) / h; ovz = (o.z - pv.z) / h; if (Math.hypot(ovx, ovz) > 7) ovx = ovz = 0; }   // 對方的速度：上一格到這一格的位置差（瞬移不算）
     BODY_PREV.set(o, { x: o.x, z: o.z, t });
-    const dx = walk.x - o.x, dz = walk.z - o.z, d = Math.hypot(dx, dz); if (!(d > 0.001 && d < 0.9)) continue;
+    let dx = walk.x - o.x, dz = walk.z - o.z, d = Math.hypot(dx, dz); if (!(d < 0.9)) continue;
+    if (d <= 0.001) { const s = Math.random() < 0.5 ? -1 : 1; dx = Math.cos(walk.yaw) * s; dz = -Math.sin(walk.yaw) * s; d = 0.001; dx *= d; dz *= d; }   // 12-30 剛好站在同一點：往自己的左邊或右邊讓開（以前跳過不推，會一直疊著）
     const nx = dx / d, nz = dz / d; if (d < 0.6) { walk.x = o.x + nx * 0.6; walk.z = o.z + nz * 0.6; }
     const vc = -((vx - ovx) * nx + (vz - ovz) * nz);   // 互相靠近的速度
     if (d > 0.68 && d - vc * dt * 2 > 0.6) continue;   // 撞到＝貼在一起（0.68 內），或兩格內就會撞上（AI 那邊可能先算到、先彈開了）
