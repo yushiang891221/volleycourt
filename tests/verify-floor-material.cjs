@@ -7,7 +7,7 @@ const mapGrain = new Function('rnd32', cut(scene, 'mapGrain') + '; return mapGra
 { const N = 128, g = mapGrain(N, 13); let edge = 0, mid = 0, lo = 1, hi = 0; for (let y = 0; y < N; y++) { edge += Math.abs(g[y * N] - g[y * N + N - 1]); mid += Math.abs(g[y * N + 64] - g[y * N + 63]); } for (const v of g) { lo = Math.min(lo, v); hi = Math.max(hi, v); } assert(lo >= 0 && hi <= 1 && hi - lo > 0.6); assert(edge < mid * 1.4, '左右接起來要跟中間一樣平順'); }
 for (const [s, f] of [[scene, 'mapSandTex'], [snow, 'snowTex']]) { const t = cut(s, f); assert(/const N = 512/.test(t) && t.includes('mapGrain(N,') && /\+ 3\] = al;/.test(t), f + '：圖一樣大、有顆粒、閃光記在透明度那一格'); }
 assert(scene.slice(scene.indexOf('function mapSandMat(')).includes('1.0 - diffuseColor.a'), '沙、雪認得閃光粒');
-assert.strictEqual(scene.split(' radiance += material.roughness > 0.6 ? iblIrradiance').length, 3, '手機沙、雪的短反光要拿掉的那句，跟天空光小圖加進去的那句一字不差（改一邊要改兩邊）');
+{ const i = scene.indexOf('const sandShort = '), t = scene.slice(i, scene.indexOf('\n};', i)); assert(i > 0 && t.includes('i < NUM_DIR_LIGHTS') && t.includes('i < NUM_POINT_LIGHTS') && t.includes('uEn'), '手機沙、雪的短算式：每一盞方向燈、點光（娛樂模式的發光球、撞網閃光）和天空光都要照到，漏掉沙地會變暗'); assert(t.includes("f.indexOf('{ float gq = ')"), '短算式要留著閃光粒那一段'); }
 assert(/const N = 512/.test(cut(look, 'arenaGrainTex')) && cut(arena, 'arenaMatTex').includes('canvasTex(512, 512'), '膠地：多一張顆粒圖，鞋痕那張就要縮成一半大（手機的圖不能變多）');
 { const w = cut(paddy, 'paddyWater'), sk = w.slice(w.indexOf('vec3 sk('), w.indexOf('void main')); assert(sk.includes('textureLod(sky'), '天空倒影繞一圈的接縫：讓顯示卡自己挑縮小圖會挑錯，多一條彎彎的黑線'); for (const k of ['hit * 0.21', 'vec2(al * 0.11', 'vec2(al * 0.4']) assert(w.includes('textureLod(nz, ' + k), '岸邊倒影也一樣：' + k); }
 console.log('PASS 五個場地的地板材質：圖沒有變大、顆粒沒有接縫、稻田沒有黑線');
