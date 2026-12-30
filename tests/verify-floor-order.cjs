@@ -10,4 +10,8 @@ const src = rs.slice(rs.indexOf('const last = (r) =>'), rs.indexOf('\n}', rs.ind
 const R = (n, id, last, who) => ({ n, id, groupOrder: 0, renderOrder: 0, z: 0, who, material: { id }, object: { userData: { last } } });
 assert.deepEqual([R('大地', 1, out), R('水泥地', 2, hall), R('木地板', 3, wood), R('牆', 4), R('人', 5, 0, 1)].sort(sort).map((r) => r.n), ['人', '牆', '木地板', '水泥地', '大地']);
 assert(gym.includes('ground.userData.last = ') && gym.includes('fl.userData.last = '), 'gym.html 要重新打包');
+{   // 12-30：人物裡先畫頭髮、衣服，再畫臉和手，身體最後（被蓋住的皮膚不用算顏色）
+  const mk = (n, name, userData) => ({ n, who: 1, groupOrder: 0, renderOrder: 0, z: 0, id: 0, material: { id: 9 - n }, object: { name, userData } }), L = [mk(0, 'Human', {}), mk(1, '', { kind: 'skin' }), mk(2, '', { kind: 'jersey' }), mk(3, '', { hair: true })];
+  const got = L.sort(sort).map((r) => r.n).join(); if (got !== '3,2,1,0') throw new Error('人物的畫圖順序不對：' + got);
+}
 console.log('PASS 練球室地板：上面的先畫，被蓋住的最後畫');

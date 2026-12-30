@@ -2771,7 +2771,9 @@ const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHON
   // 12-28 手機降溫：體育館的地板、觀眾、看台（userData.last＝1、2、3、4）最後才畫，被人、球場地板擋住的地方就不用算顏色（內建顯示晶片每張省約一成，畫面不變）。不用 renderOrder：分享圖把 renderOrder > 0 當特效
   // 12-29 練球室也一樣：木地板 5 → 館的水泥地 8 → 館外的大地 9。以前從最底下畫上來，三層整片都算、只看得到最上面那層 → 手機每張省 1.7～3.4 毫秒（內建顯示晶片）。牆、屋頂不排：只多省 0.1 毫秒，牆角還會有幾十個點變色
   const last = (r) => r.object.userData.last || 0;
-  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || last(a) - last(b) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
+  // 12-30 手機降溫：同一批人裡先畫頭髮、衣服，再畫臉和手，身體最後 → 被頭髮、衣服蓋住的皮膚不用算顏色（體育館、沙灘每張各省約 2%，畫面不變）
+  const RK = { jersey: 1, shorts: 1, shoes: 1 }, layer = (r) => { const o = r.object; return o.userData.sortK ??= o.userData.hair ? 0 : RK[o.userData.kind] ?? (o.name === 'Human' ? 3 : 2); };
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || last(a) - last(b) || (who(a) ? layer(a) - layer(b) || prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 }
 let gameLowRes = GL_LOW;   // 12-16：這一頁被收回過、或 15 分鐘內被收回過：用 GL_LOW_PR 倍
 function applyQuality(save) {
