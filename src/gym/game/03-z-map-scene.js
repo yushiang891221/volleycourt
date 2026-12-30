@@ -306,7 +306,9 @@ function mapRingBase(m, r) {
   m.userData.op0 = m.material.opacity; return m;
 }
 function mapRingLook(m) {
-  const s = mapSoft(), u = m.userData, k = MAPX.kind || ''; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s; u.base.material.opacity = k === 'paddy' ? 0.42 : 0.28; m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0;
+  const s = mapSoft(), u = m.userData, d = vbDirect(), k = (MAPX.kind || '') + d; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s;
+  const a = MAPX.kind === 'paddy' ? 0.42 : 0.28; u.base.material.opacity = d ? a : 1 - Math.pow(1 - a, 2.2);   /* 電腦先混色、最後才調色，同樣的透明度會淡很多 → 換算成跟手機一樣深 */
+  m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0;
 }
 function mapSandColor(x, z, col, i) {
   if (MAPX.kind === 'snow') return snowColor(x, z, col, i);
