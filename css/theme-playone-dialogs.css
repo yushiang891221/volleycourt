@@ -16,7 +16,7 @@
   --pl-sport: 'Anton', 'Noto Sans TC', sans-serif; }
 
 /* ---------- 共用外框：深藍網點、墨黑框、米白貼紙邊、錯位陰影 ---------- */
-html .vb-settings, html #equip-panel, html #friends-panel, html #ach-panel, html #team-hub, html #jersey-designer, html #room-pick, html .vb-tut-menu {
+html .vb-settings, html #equip-panel, html #friends-panel, html #ach-panel, html #team-hub, html #jersey-designer, html .vb-tut-menu {
   background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 8px;
   box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
 html #system-mail { width: min(780px, calc(100vw - 32px)); max-width: none; max-height: min(680px, calc(100dvh - 36px)); padding: 0; overflow: hidden; background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 8px; box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
@@ -52,13 +52,13 @@ html #system-mail .sm-actions { display: flex; justify-content: flex-end; border
 html #system-mail .sm-claim { padding: 9px 18px; color: var(--po-ink); background: var(--po-sun); border: 1.5px solid var(--po-ink); border-radius: 4px; font: inherit; font-weight: 900; cursor: pointer; }
 html #system-mail .sm-claim:disabled { opacity: .55; cursor: default; }
 @media (max-width: 600px) { html #system-mail .sm-layout { grid-template-columns: 1fr; max-height: min(72dvh, 540px); } html #system-mail .sm-list { padding: 8px; border-right: 0; border-bottom: 2px solid var(--pl-line); } html #system-mail .sm-row { padding: 7px 9px; } html #system-mail .sm-row small { display: none; } html #system-mail .sm-detail { padding: 14px; } }
-html .vb-settings::backdrop, html #equip-panel::backdrop, html #friends-panel::backdrop, html #ach-panel::backdrop, html #team-hub::backdrop, html #jersey-designer::backdrop, html #room-pick::backdrop {
+html .vb-settings::backdrop, html #equip-panel::backdrop, html #friends-panel::backdrop, html #ach-panel::backdrop, html #team-hub::backdrop, html #jersey-designer::backdrop {
   background: radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); backdrop-filter: blur(4px); }
 /* 標題列：橘紅網點色帶＋斜切青綠尾巴 */
 html .vb-settings header, html #equip-panel .eqx-top, html #friends-panel .fr-top, html #ach-panel .ach-top, html #team-hub .th-top, html #jersey-designer .jd-top { background: var(--po-band); border-bottom: 2px solid var(--po-ink); }
 html .vb-settings footer { background: transparent; border-bottom: 0; border-top: 2px solid var(--pl-line); }
 html .vb-settings h2, html #equip-panel .eqx-top h2, html #friends-panel .fr-top h2, html #ach-panel .ach-top h2, html #team-hub .th-top h2, html #jersey-designer .jd-top h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-ink); letter-spacing: .04em; }
-html #room-pick h2, html .vb-tut-menu h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay); letter-spacing: .04em; }
+html .vb-tut-menu h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay); letter-spacing: .04em; }
 html .vb-settings small { color: var(--po-cream); background: var(--po-ink); padding: 1px 9px; border-radius: 0; font-family: var(--pl-sport); font-weight: 400; letter-spacing: .12em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 html #jersey-designer .jd-top small { color: var(--po-cream); }
 html #equip-panel .eqx-back, html #friends-panel .fr-back, html #ach-panel .ach-back, html #team-hub .th-back { color: var(--po-cream); }
@@ -196,27 +196,12 @@ html #jersey-designer .jd-note { color: var(--pl-mute); } html #jersey-designer 
 html #jersey-designer .jd-foot { border-top: 2px solid var(--pl-line); }
 html #jersey-designer label { color: var(--pl-text-2); }
 
-/* ---------- 遊戲裡：準備框、選隊伍與位置 ---------- */
+/* ---------- 遊戲裡：準備框（選位面板在 css/room-flow.css） ---------- */
 html #room-flow { background: var(--po-dots), rgba(11,27,58,.92); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
 html #room-flow button { background: var(--pl-well); color: var(--pl-text); border: 1.5px solid var(--pl-line); border-radius: 5px; font-weight: 900; }
 html #room-flow button:hover { background: var(--pl-card); border-color: var(--po-sun); }
 html #room-flow #room-start { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); clip-path: var(--po-cut); border-radius: 0; }
 html #room-flow #room-start:disabled { background: var(--pl-well); color: var(--pl-dim); border-color: var(--pl-line); }
-html #pick-clock { color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; }
-html #room-pick .pick-rule { color: var(--pl-gold-l); }
-html .pick-court { background: var(--po-teal); border: 2px solid var(--po-ink); border-radius: 6px; }
-html .pick-half { background: radial-gradient(rgba(16,23,35,.14) 1.4px, transparent 1.8px) 0 0 / 10px 10px, var(--po-clay); border: 2px solid var(--po-cream); }
-html .pick-half > b { color: var(--po-cream); font-weight: 900; text-shadow: 2px 2px 0 var(--po-ink); }
-html .pick-half[data-team="0"] { border-right: 5px solid var(--po-cream); } html .pick-half[data-team="1"] { border-left: 5px solid var(--po-cream); }
-html .pick-slot { background: rgba(11,27,58,.92); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 5px; }
-html .pick-slot:disabled { background: rgba(11,27,58,.6); }
-html .pick-avatar { background: var(--pl-well); color: var(--pl-text); border: 2px solid var(--po-sun); }
-html .setter .pick-avatar { background: var(--po-teal); border-color: var(--po-cream); }
-html .pick-role { color: var(--po-sun); font-weight: 900; }
-html .pick-person { color: var(--pl-text-2); }
-html .mine { outline: 3px solid var(--po-sun); outline-offset: 2px; }
-html #room-pick button:not(.pick-slot) { background: var(--pl-well); color: var(--pl-text); border: 1.5px solid var(--pl-line); border-radius: 5px; font-weight: 900; }
-html #room-pick button.primary, html #room-pick button.orange { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); }
 /* 左上房間資訊、點一下畫面提示 */
 html .room-info { background: var(--po-dots), rgba(11,27,58,.9) !important; color: var(--pl-text) !important; border: 2px solid var(--po-ink) !important; border-radius: 6px !important; box-shadow: 4px 4px 0 rgba(16,23,35,.5) !important; }
 html .room-info strong { color: var(--po-sun) !important; } html .room-info p, html .room-info summary { color: var(--pl-text-2) !important; }

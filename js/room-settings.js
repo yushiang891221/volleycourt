@@ -40,6 +40,17 @@
     const state=()=>send({e:'state',term,cr:members.get(id)?.creator?1:0,order:[...order],speed,count,tactics,lv,to,bestOf,view,fun,map,flow:copy(flow),revision});
     const commit=()=>{revision++;state();notify();};
     const waiting=()=>{flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:flow.round};};
+    /* 12-30 使用者「自訂房間按開始遊戲的地方新增一個按鈕叫隨機分隊 按下去就隨機分」：flow.split＝{ 代號: 0 左隊、1 右隊 }，只在自訂房間等開始的時候有；大家都看得到，按開始就照這個先坐好。
+       分完才準備的補到人少的那隊；有人取消、離開讓兩隊差到 2 個，最晚準備的那個換邊。舊版網頁不認得這欄，照舊自己選位 */
+    const splitOk=(v,ready)=>{const o={};if(!v||typeof v!=='object'||Array.isArray(v))return null;for(const x of ready)if(Object.hasOwn(v,x)&&(v[x]===0||v[x]===1))o[x]=v[x];return Object.keys(o).length?o:null;};
+    function fixSplit(){
+      if(!flow.split)return;const s=splitOk(flow.split,flow.ready);if(!s||flow.phase!=='waiting'){delete flow.split;return;}
+      const size=t=>flow.ready.filter(x=>s[x]===t).length;
+      for(const x of flow.ready)if(s[x]==null){const d=size(0)-size(1);s[x]=d?(d>0?1:0):Math.random()<.5?0:1;}
+      for(let d;Math.abs(d=size(0)-size(1))>1;){const t=d>0?0:1;s[flow.ready.findLast?flow.ready.findLast(x=>s[x]===t):[...flow.ready].reverse().find(x=>s[x]===t)]=1-t;}
+      flow.split=s;
+    }
+    const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
     function finishPick(){
       if(flow.phase!=='pick')return;
       if(!flow.ready.length||(!flow.lock&&window.VBMaintLock({to,bestOf}))){waiting();commit();return;}   /* 12-25 選位選太久、維修前已經打不完：回到準備，不要進球場又被退出來（積分賽、盃賽有 lock，不擋） */
@@ -51,7 +62,7 @@
         const slot=flow.picks.findIndex((x,k)=>!x && Math.floor(k/count)===team);
         if(slot>=0)flow.picks[slot]=who;
       }
-      flow.phase='playing';flow.deadline=0;delete flow.pre;commit();
+      flow.phase='playing';flow.deadline=0;delete flow.pre;delete flow.spl;commit();
     }
     function request(d,from){
       if(!settled||host()!==id||!order.includes(from))return false;
@@ -59,12 +70,13 @@
         if(flow.ready.includes(from))flow.ready=flow.ready.filter(x=>x!==from);
         /* 12-17 使用者「準備了然後走下場，結果被踢掉比賽……要改成不用走上場就可以準備」：不在球場上也能準備（用正在準備的那面、或館裡的球場） */
         else {const c=courtOf(from)||flow.court||mainCourt();if(!c || flow.ready.length>=count*2 || (flow.ready.length && c!==flow.court))return false;flow.court=c;flow.ready.push(from);}
-        if(!flow.ready.length)flow.court=null;
+        if(!flow.ready.length)flow.court=null;fixSplit();
       } else if(d.e==='pick' && flow.phase==='pick' && flow.ready.includes(from)){
         if(flow.deadline && Date.now()>=flow.deadline){finishPick();return false;}
         const k=d.slot;if(!Number.isInteger(k)||k<0||k>=count*2||(flow.picks[k] && flow.picks[k]!==from))return false;
         if(flow.lock&&flow.lock[from]!=null&&Math.floor(k/count)!==flow.lock[from])return false;   /* 積分賽：只能選自己隊上的位置 */
         flow.picks=flow.picks.map(x=>x===from?null:x);flow.picks[k]=from;
+        if(flow.spl&&flow.deadline)flow.deadline=Math.max(flow.deadline,Date.now()+4000);   /* 隨機分隊後在換位置：最後一刻換的至少再給 4 秒 */
         if(flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock&&!flow.pre){finishPick();return true;}if(flow.lock)flow.deadline=Math.min(flow.deadline,Date.now()+6000);/* 12-25 先選好的：有人換位置不馬上開打，再給 6 秒 */else if(!flow.deadline)flow.deadline=Date.now()+5000;}   /* 12-11 使用者：自訂房間真人都自己選好才倒數 5 秒開始（倒數中還能換）；積分賽照舊選完直接開 */
       } else return false;
       commit();return true;
@@ -98,7 +110,7 @@
           const f=d.flow,n=d.count||count;
           if(!['waiting','pick','playing'].includes(f.phase)||!Array.isArray(f.ready)||f.ready.length>n*2||new Set(f.ready).size!==f.ready.length||!f.ready.every(x=>d.order.includes(x)||f.phase==='playing'&&typeof x==='string')||!Array.isArray(f.picks)||!Number.isFinite(f.deadline)||!Number.isInteger(f.round))return;
           if(f.phase!=='waiting' && (f.picks.length!==n*2||typeof f.court!=='string'||!f.picks.every(x=>x===null||f.ready.includes(x))||new Set(f.picks.filter(Boolean)).size!==f.picks.filter(Boolean).length))return;
-          flow=copy(f);if(f.phase!=='pick'||!Array.isArray(f.pre)||f.pre.length!==n*2||!f.pre.every(x=>x===null||typeof x==='string'))delete flow.pre;   /* 預選位置跟著流程一起同步：選位中房主離開，新房主也知道 */
+          flow=copy(f);if(f.phase!=='pick'||!Array.isArray(f.pre)||f.pre.length!==n*2||!f.pre.every(x=>x===null||typeof x==='string'))delete flow.pre;{const s=f.phase==='waiting'?splitOk(f.split,f.ready):null;if(s)flow.split=s;else delete flow.split;}if(f.phase!=='pick'||f.spl!==1)delete flow.spl;   /* 預選位置跟著流程一起同步：選位中房主離開，新房主也知道 */
         }
         order=[...d.order];for(const x of order)if(!members.has(x))members.set(x,{at:Infinity,creator:false});
         speed=d.speed;count=d.count||count;tactics=d.tactics||'roles';if(d.lv!==undefined)lv=d.lv;if(d.to!==undefined)to=d.to;if(d.bestOf!==undefined)bestOf=d.bestOf;view=d.view||'free';fun=funOf(d.fun);map=fun==='none'?mapOf(d.map):'';   /* 舊版網頁的房主不會送 view＝自由 */ revision=d.revision;if(Number.isInteger(d.term)&&d.term>=0&&d.term<1e6)term=d.term;settled=true;clearTimeout(timer);notify();
@@ -110,7 +122,7 @@
       /* 2026-12-09 使用者：6v6 選好位置後房主斷線 2 秒又回來，大家的房間退回「準備 (3/3)」、AI 全部不見，伺服器那場卻還在等 →
          伺服器裁判的比賽：房主斷線只換下一位當房主，比賽照打、座位保留（斷線的人 60 秒沒回來由伺服器的電腦接手） */
       const keep=flow.phase==='playing' && keepPlaying();
-      if(!keep){flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);}
+      if(!keep){flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);fixSplit();}
       if(flow.phase==='pick' && !flow.ready.length || flow.phase==='playing' && wasHost && !keep)waiting();
       if(wasHost){term++;elect();}else{if(host()===id){revision++;state();}notify();}
       if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock&&!flow.pre)finishPick();else if(!flow.deadline){flow.deadline=Date.now()+5000;commit();}}   /* 還沒選的人走了、剩下的都選好 → 自訂房間開始倒數 */
@@ -127,7 +139,14 @@
     }
     return {start,receive,join,leave,resume,get host(){return host();},get isHost(){return settled && host()===id;},get speed(){return speed;},
       get snapshot(){return snapshot();},get count(){return count;},
-      setCount(n){if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6)return false;count=n;flow.ready=flow.ready.slice(0,2*n);commit();return true;},
+      setCount(n){if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6)return false;count=n;flow.ready=flow.ready.slice(0,2*n);fixSplit();commit();return true;},
+      /* 隨機分隊：人數差最多 1，再按一次一定跟剛才不一樣；沒人準備回 false */
+      shuffle(){
+        if(!settled||host()!==id||preferredHost||flow.phase!=='waiting'||!flow.ready.length)return false;
+        const was=flow.split;let s;
+        for(let i=0;i<30;i++){const a=mix(flow.ready),big=Math.random()<.5?0:1,half=Math.ceil(a.length/2);s=Object.fromEntries(a.map((x,k)=>[x,k<half?big:1-big]));if(!was||flow.ready.some(x=>was[x]!==s[x]))break;}
+        flow.split=s;commit();return true;
+      },
       setLevel(n){if(!settled||host()!==id||flow.phase!=='waiting'||!validLv(n))return false;lv=n;commit();return true;},
       setPoints(n){if(!settled||host()!==id||flow.phase!=='waiting'||!validTo(n))return false;to=n;commit();return true;},
       setBestOf(n){if(!settled||host()!==id||flow.phase!=='waiting'||!validBest(n))return false;bestOf=n;commit();return true;},
@@ -164,10 +183,17 @@
         if(!settled||host()!==id||flow.phase!=='waiting'||window.VBMaintLock({to,bestOf}))return false;
         flow.ready=flow.ready.filter(x=>order.includes(x));   /* 12-17：準備後走下場也不踢掉（以前只留站在球場上的人）；開賽會把大家移到自己選的位置 */
         if(!flow.ready.length){flow.court=null;commit();return false;}
+        fixSplit();const split=flow.split;delete flow.split;delete flow.spl;
         flow.phase='pick';flow.picks=Array(count*2).fill(null);delete flow.lock;delete flow.pre;
         /* 12-11 使用者：每場都要重新選、不要先幫忙排（以前照站的半場先排好＝大家都算選好，有人一點或 15 秒到就直接開打）；
            deadline＝0：還有真人沒選就一直等，全部選好才設成 5 秒後開始 */
-        flow.deadline=0;flow.round++;commit();return true;
+        flow.deadline=0;flow.round++;
+        if(split){   /* 隨機分過隊：先坐在分好的那隊（六人先坐主攻、副攻，舉球留到後面），10 秒內可以換 */
+          const seat=count===6?(tactics==='rotation'?[3,1,4,2,0,5]:[1,4,3,2,0,5]):Array.from({length:count},(_,k)=>k);
+          for(const t of [0,1])mix(flow.ready.filter(x=>split[x]===t)).forEach((x,k)=>{flow.picks[t*count+seat[k]]=x;});
+          flow.spl=1;flow.deadline=Date.now()+10000;
+        }
+        commit();return true;
       },
       end(){if(host()!==id)return false;waiting();commit();return true;},
       setSpeed(n){if(!settled||host()!==id||!validSpeed(n))return false;speed=n;commit();return true;},

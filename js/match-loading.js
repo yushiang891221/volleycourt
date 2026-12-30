@@ -155,7 +155,7 @@ export async function mountMatchLoading(root, { map = 'arena', mode = '', title 
     av.g.traverse((o) => { if (o.userData.of) o.visible = o.userData.of.visible; });   // 12-25 描邊：球場那邊每一格都照「離球場鏡頭多遠」開關描邊，會把這裡的也關掉 → 拍之前照本來的樣子打開
     const at = av.real?.B?.head?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(0, 1.55, 0);
     cam.position.set(at.x, at.y + 0.06, at.z + 0.66); cam.lookAt(at.x, at.y + 0.045, at.z); cam.updateMatrixWorld(true);
-    openGl(); gl.render(sc, cam); const c = p.cv.getContext('2d'); c.clearRect(0, 0, HEAD, HEAD); c.drawImage(gl.domElement, 0, 0, HEAD, HEAD); sc.remove(av.g); p.cv.classList.add('on');
+    openGl(); gl.render(sc, cam); const c = p.cv.getContext('2d'); c.clearRect(0, 0, HEAD, HEAD); c.drawImage(gl.domElement, 0, 0, HEAD, HEAD); sc.remove(av.g); p.cv.classList.add('on'); if (p.info.me || p.info.id) (window.vbHeads ||= new Map()).set(p.info.me ? 'me' : p.info.id, p.cv);   /* 12-30 選位面板拿這張當頭像（js/room-flow-ui.js），開打就放掉 */
   }
   function drawHeads() {   // 一次畫一個、中間讓瀏覽器喘口氣；畫不出來就留著隊伍色的圓，不影響進場
     return busy ||= (async () => {
