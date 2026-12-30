@@ -6065,6 +6065,16 @@ function hfLine(ax, az, bx, bz, D, w, B) {
     B[n] = B[n] * (1 - k) + d * br;
   }
 }
+// 12-30 手機不燙：一個球場的兩條三米線一定是一對（平行、一樣長、隔著球場中線對稱）→ 手機只算「離中線多遠」就兩條一起好，畫出來一樣
+//   uLP＝球場中間的位置、往線的方向；uLq＝線離中間多遠、線的一半長、溝有多窄。沒有線就放到很遠；有兩個球場時材質多算一對（SAND_LN2，重新編譯一次，比賽時只有一個球場）
+function mapLnPair(U, lines) {
+  for (let k = 0; k < 2; k++) {
+    const a = lines[k * 2], b = lines[k * 2 + 1]; if (!a || !b) { U.uLP.value[k].set(1e4, 1e4, 1, 0); continue; }
+    const ax = (a[0] + a[2]) / 2, az = (a[1] + a[3]) / 2, dx = (b[0] + b[2]) / 2 - ax, dz = (b[1] + b[3]) / 2 - az, d = Math.hypot(dx, dz) || 1;
+    U.uLP.value[k].set(ax + dx / 2, az + dz / 2, dx / d, dz / d); if (!k) U.uLq.value.set(d / 2, Math.hypot(a[2] - a[0], a[3] - a[1]) / 2, 1 / (U.uLnW.value * 1.1) ** 2);
+  }
+  const m = MAPX.sandMat, two = lines.length > 2; if (m && MAP_LITE && !!m.defines.SAND_LN2 !== two) { if (two) m.defines.SAND_LN2 = 1; else delete m.defines.SAND_LN2; m.needsUpdate = true; }
+}
 // 球場的溝全部重挖：從一開始的坑（base0）重新算，跟現在差多少就改多少（腳印照留）。
 //   以前每次建場線就直接挖、不會清：遊戲剛載入時球場在別的位置，留下兩條穿過球場的直溝（2026-12-11 使用者：不要有直的那條）
 function hfMarksRebuild(lines) {
@@ -6074,7 +6084,7 @@ function hfMarksRebuild(lines) {
   for (let i = 0; i < nb.length; i++) { const d = nb[i] - B[i]; if (d) A[i] += d; }
   HF.base = nb; HF.rects.push([0, 0, HF.W - 1, HF.H - 1]);
   // 溝底露出比較深、比較濕的沙：把溝的位置交給沙的材質畫深一點（最多 4 條；被踩亂了也看得出那條線）
-  const U = MAPX.sandU; if (U) { U.uLnOn.value = lines.length; for (let k = 0; k < 4; k++) { const l = lines[k]; U.uLn.value[k].set(l ? l[0] : 0, l ? l[1] : 0, l ? l[2] : 0, l ? l[3] : 0); } U.uLnW.value = lines[0] ? lines[0][5] : 0.06; }
+  const U = MAPX.sandU; if (U) { for (let k = 0; k < 4; k++) { const l = lines[k]; U.uLn.value[k].set(l ? l[0] : 0, l ? l[1] : 0, l ? l[2] : 0, l ? l[3] : 0); } U.uLnW.value = lines[0] ? lines[0][5] : 0.06; mapLnPair(U, lines); }
 }
 function hfInit() {
   if (HF.tex) return;
@@ -6181,8 +6191,8 @@ function mapSandMat(sand) {
   const SN = MAPX.kind === 'snow';
   if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.6, 0.6); }
   // 12-29 手機不燙（樣子不變，跟舊的最多差 1 個色階）：場外坑、三米線用到才算；天空光查小圖；貼圖方向固定、不用每一點重算
-  U.uLnOn = { value: 0 }; U.uEn = { value: null };
-  m.customProgramCacheKey = () => 'mapSand' + (MAP_LITE ? '7L' : '4') + (SN ? 'S' : '');
+  U.uEn = { value: null }; U.uLP = { value: [0, 1].map(() => new THREE.Vector4(1e4, 1e4, 1, 0)) }; U.uLq = { value: new THREE.Vector3(3, 4.8, 200) };
+  m.customProgramCacheKey = () => 'mapSand' + (MAP_LITE ? '8L' : '4') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     const TF = (w) => `(1.0 - smoothstep(22.0, 38.0, length(${w}))) * smoothstep(1.0, 5.0, shoreD(${w})) * 0.6`;   // 12-22 場外的坑淡一點、只到球場附近（遠處的沙不是滿地坑洞）
@@ -6193,9 +6203,11 @@ function mapSandMat(sand) {
 uniform sampler2D uHT;
 uniform vec4 uHFb;
 uniform vec4 uLn[4];
-uniform float uLnW, uLnOn;
+uniform float uLnW;
 varying vec2 vSW;
-float lnDist(vec2 p, vec4 l) { vec2 a = l.xy, b = l.zw, ab = b - a; float L2 = dot(ab, ab); if (L2 < 1e-4) return 1e3; float t = clamp(dot(p - a, ab) / L2, 0.0, 1.0); return length(p - a - ab * t); }
+${MAP_LITE ? `uniform vec4 uLP[2];
+uniform vec3 uLq;
+float lnPair(vec2 p, vec4 l) { p -= l.xy; vec2 q = vec2(abs(dot(p, l.zw)) - uLq.x, max(abs(p.x * l.w - p.y * l.z) - uLq.y, 0.0)); return dot(q, q); }   // 離一對三米線多遠（平方）` : `float lnDist(vec2 p, vec4 l) { vec2 a = l.xy, b = l.zw, ab = b - a; float L2 = dot(ab, ab); if (L2 < 1e-4) return 1e3; float t = clamp(dot(p - a, ab) / L2, 0.0, 1.0); return length(p - a - ab * t); }`}
 ${MAP_LITE ? '' : SH}
 // 這一點的沙面：左右斜度、前後斜度、坑影、高低（公尺）。場地附近用會變的那張，外面用重複鋪的踩痕圖（tf＝外面要不要有坑：太遠、靠海的不要）
 vec4 sandAt(vec2 w${MAP_LITE ? '' : ', vec2 gx, vec2 gy, float tf'}) {
@@ -6217,8 +6229,11 @@ vec4 sandAt(vec2 w${MAP_LITE ? '' : ', vec2 gx, vec2 gy, float tf'}) {
       { float sh = ${SN && MAP_LITE ? 'smoothstep(0.004, 0.05, -hC) * 0.75' /* 手機雪地：凹越深越藍（雪坑本來就是藍藍的） */ : 'sS.z'};
         ${SN ? `sh = max(sh, smoothstep(0.01, 0.06, -hC) * 0.55);   // 雪：深的坑底照不到光，偏藍
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.74, 0.95), sh * max(hNear, 0.5) * 0.85) * (1.0 + clamp(hC * 2.0, -0.08, 0.03));` : `diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));`}
-        ${MAP_LITE ? 'if (uLnOn > 0.5) {' : '{'} float ld = min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])); ${MAP_LITE ? 'if (uLnOn > 2.5)' : ''} ld = min(ld, min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
-        diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); } }`)
+        ${MAP_LITE ? `float l2 = lnPair(vSW, uLP[0]);
+        #ifdef SAND_LN2
+        l2 = min(l2, lnPair(vSW, uLP[1]));
+        #endif` : 'float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));'}
+        diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, ${MAP_LITE ? 'exp(-l2 * uLq.z)' : 'exp(-pow(ld / (uLnW * 1.1), 2.0))'}); }`)
       .replace('#include <opaque_fragment>', `{ float gq = 1.0 - diffuseColor.a; if (gq > 0.1) { vec3 gv = normalize(cameraPosition - vec3(vSW.x, 0.0, vSW.y));   // 一粒一粒閃：每一粒朝的方向不同，走動時亮的換別粒；遠處縮小圖混在一起自己就沒了
         outgoingLight += vec3(${SN ? '0.85, 0.95, 1.1' : '1.0, 0.92, 0.75'}) * pow(max(0.0, sin(gq * 300.0 + dot(gv, vec3(37.0, 23.0, 41.0)))), 10.0) * ${SN ? '1.5' : '0.8'}; } }
       #include <opaque_fragment>`)
