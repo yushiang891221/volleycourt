@@ -103,8 +103,9 @@ let base = '';
     // ④ 離開球館：貼圖、模型、畫布、聲音都要還掉（iPhone 會把上一頁留著，不還的話第二次進球館就閃退），不能記成「畫面被收回」；按上一頁回來要能玩
     const ready = () => b.until('球館載好', `!!window.__gym?.walk && document.getElementById('game-loading')?.hidden === true`, 150000);
     await ready(); await sl(1500);
-    await b.ev(`(() => { const g = __gym, R = g.renderer, C = new Set(); g.scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && m[k].image instanceof HTMLCanvasElement) C.add(m[k].image); });
-      const px = () => [...C].reduce((a, c) => a + c.width * c.height, 0), a = { ...R.info.memory, px: px() }, er = window.errReport, N = []; er.note = (k, m) => N.push(m); window.onerror = (m) => N.push(String(m));
+    await b.ev(`(() => { const g = __gym, R = g.renderer, C = new Set(), take = () => g.scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && m[k].image instanceof HTMLCanvasElement) C.add(m[k].image); });
+      const px = () => [...C].reduce((a, c) => a + c.width * c.height, 0), er = window.errReport, N = []; er.note = (k, m) => N.push(m); window.onerror = (m) => N.push(String(m));
+      let a, freed = false; Object.defineProperty(window, '__pageFreed', { configurable: true, get: () => freed, set: (v) => { if (v && !a) { take(); a = { ...R.info.memory, px: px() }; } freed = v; } });   // 遊戲開始還的那一刻才記清單：進場暖身的人畫完會自己收掉，太早記，慢的機器會把已經收掉的算成沒還
       addEventListener('pagehide', () => { sessionStorage.setItem('left', JSON.stringify({ a, b: { ...R.info.memory, px: px() }, lost: R.getContext().isContextLost(), N })); }); window.__leavingOk = true; window.__old = 1; location.href = 'index.html?ui=new#lobby'; return 1; })()`);
     await b.until('回大廳', `/index/.test(location.pathname) && document.readyState === 'complete'`, 40000); const F = JSON.parse(await b.ev(`sessionStorage.getItem('left')`));
     assert(F.lost && F.b.px === 0 && F.a.px > 1e6 && F.b.textures < F.a.textures * 0.3 && F.b.geometries < F.a.geometries * 0.5, '離開球館要把記憶體還掉：' + JSON.stringify(F)); assert(!F.N.some((m) => /WebGL|Error/.test(m)), '自己還的不能記成錯誤：' + JSON.stringify(F.N));

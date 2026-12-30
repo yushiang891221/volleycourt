@@ -86,6 +86,10 @@ for (const [why, plan] of [['太慢去', {}], ['要按舉球', { run: 1 }], ['�
   const steer = new Function('TEACH', 'BLKT', 'settTouch', 'rectTouch', 'vmMe', 'vmTeamOf', 'vmSide', 'VM', 'settFar', 'teachFly', 'teachSetBall', 'teachSpikeBall', 'BALL_R', body + '; return trialSteer;')(T, null, () => {}, () => {}, () => 'me', () => 0, () => 1, { c: null, touch: { team: 1, n: 1 } }, () => away, (b, x, z) => log.push('送過去 ' + x), () => log.push('教'), () => log.push('扣'), 0.105);
   steer({}, 'aiT', 'bump'); assert.deepEqual(log, ['送過去 -6']); assert.equal(T.setTry, undefined, '不算試過'); assert.equal(T.far, 1);
   away = false; steer({}, 'aiT', 'bump'); assert.equal(log.at(-1), '教', '走回來就教'); away = true; for (let i = 0; i < 3; i++) steer({}, 'aiT', 'bump'); assert.deepEqual(log.slice(2), ['送過去 -6', '送過去 -6', '教'], '一直不過來：第四次照教，不會卡在這一課');
-  assert.match(src, /\(D\.recv \|\| T\.rcv \|\| T\.far\) && !D\.spike/, '跳過以後球在對面時先帶他走回來');
+  // 球在對面時先帶他走回來：真的跑 teachRally。12-30 有人先學會扣、還沒學舉時不會走，一直站在底線後面，每一球都白打一輪（GitHub 上教學檢查因此拖到 474 秒）
+  const i0 = src.indexOf('function teachRally(dt) {'), fn = src.slice(i0, src.indexOf('\n}', i0) + 2), run = (done, o = {}) => { const go = [], w = { keys: new Set(o.keys || []), joy: { x: 0, y: 0 }, air: null };
+    new Function('TEACH', 'VM', 'walk', 'go', "const teachUi = () => {}, teachAce = () => {}, vmMe = () => 'me', vmPos = () => ({ x: " + (o.x ?? 11.5) + ", z: 0 }), vmSide = () => 1, vmL = (x, z) => [x, z], vmW = (x, z) => [x, z], SPK_C = { x0: 4.2 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), balls = [], teachGo = (x) => go.push(x);" + fn + 'teachRally(0.016);')({ done, plan: null, ace: -1, v: [0, 0], ...o.T }, { t: 0, ball: { m: { position: { x: o.ball ?? -4, z: 0 } } } }, w, go); return go[0]; };
+  assert.equal(run({ recv: true }), 5, '還沒學舉：走回來'); assert.equal(run({ recv: true, spike: true }), 5, '先學會扣、還沒學舉：也要走回來'); assert.equal(run({ recv: true, set: true }), 4.2, '等著學扣：走到助跑的地方');
+  assert.equal(run({ recv: true, set: true, spike: true }), undefined, '都學過：不幫他走'); assert.equal(run({ recv: true, spike: true }, { ball: 4 }), undefined, '球在自己這邊：不走'); assert.equal(run({ recv: true, spike: true }, { keys: ['w'] }), undefined, '自己有推：聽他的'); assert.equal(run({ recv: true, spike: true }, { x: 5.2 }), undefined, '已經在場內：不走');
 }
 console.log('verify-set-teach：全部通過');

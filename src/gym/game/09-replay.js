@@ -421,7 +421,7 @@ function updateReplay(dt) {
   if (!RP.on) return;
   rpHideLive();
   if (RP.playing) { RP.t += dt * RP.speed; if (RP.t >= A.dur) { RP.t = A.dur; rpSetPlay(false); if (RP.hl) { hlLeave(); return; } if (RP.recorder && RP.recorder.state === 'recording') RP.recorder.stop(); } }
-  $('rp-time').value = RP.t; $('rp-clock').textContent = `${RP.t.toFixed(1)} / ${A.dur.toFixed(1)} 秒`;
+  if (!RP.hl) $('rp-time').value = RP.t, $('rp-clock').textContent = `${RP.t.toFixed(1)} / ${A.dur.toFixed(1)} 秒`;
   RP.own = true; try { rpSounds(A); } finally { RP.own = false; }   /* 做影片時只錄片段自己的聲音（11-volley-control.js sfx） */
   const [f0, f1, fi] = rpFrameAt(RP.t), RF = RP.F || REC.frames, k = f1.t > f0.t ? clamp((RP.t - f0.t) / (f1.t - f0.t), 0, 1) : 0;
   // 人
@@ -1410,10 +1410,10 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(t,
 }, true);
 for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, (e) => { if (walk.on && [1, 3, 4].includes(e.button) && sideBound('Mouse' + e.button)) e.preventDefault(); }, true);   // 側鍵不要回上一頁、中鍵不要變捲動
 function vbPointerRelease() { if (vbTossRelease('mouse')) return; const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); }   // 地上按、地上放＝站著打
-addEventListener('pointerup', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && TOUCH.aim) return;   /* 新手感：按著「扣」時別根手指放開不算放開扣球 */ if (ATK_KEY.code && e.pointerType === 'mouse') return;   /* 攻擊鍵還按著：放開滑鼠不算 */ if (e.button === 0 || e.button === 2) vbPointerRelease(); });
+addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && TOUCH.aim) return;   /* 按著「扣」時別根手指（搖桿、轉視角）放開不算放開扣球；12-30 每種視角都一樣 */ if (ATK_KEY.code && e.pointerType === 'mouse') return;   /* 攻擊鍵還按著：放開滑鼠不算 */ if (e.button === 0 || e.button === 2) vbPointerRelease(); });
 // 左右鍵一起按時瀏覽器只送一次放開（另一鍵的放開收不到）：滑鼠一動就照「現在真的按著哪些鍵」對一次；Ctrl 也一樣
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !ATK_KEY.code && (walk.chargeArm || walk.charge || walk.tossChg?.src === 'mouse') && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
-addEventListener('pointercancel', (e) => { if (typeof pfCam === 'function' && pfCam() && e.pointerType === 'touch' && (TOUCH.aim || TOUCH.setId != null)) return; vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
+addEventListener('pointercancel', (e) => { if (e.pointerType === 'touch' && (TOUCH.aim || TOUCH.setId != null)) return; vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
 addEventListener('blur', () => { walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; vbChgHud(); });
 renderer.domElement.addEventListener('pointercancel', (e) => { if (walk.look && walk.look.id === e.pointerId) walk.look = null; });
 

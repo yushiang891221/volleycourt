@@ -29,10 +29,8 @@ const HOOKS = [
   ['11-volley-control.js', " if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt);", ''],
   ['09-replay.js', `if (${GUARD}) return pfFov(); `, ''],
   ['09-replay.js', `  if (${GUARD} && !walk.hold && !walk.setAim && !walk.air) { pfLook(dx * sens); return; }   /* 手感試玩版：拖＝畫面左右看；瞄準、空中照舊 */\n`, ''],
-  ['09-replay.js', `if (${GUARD} && e.pointerType === 'touch' && TOUCH.aim) return;   /* 新手感：按著「扣」時別根手指放開不算放開扣球 */ `, ''],
-  ['09-replay.js', `if (${GUARD} && e.pointerType === 'touch' && (TOUCH.aim || TOUCH.setId != null)) return; `, ''],
   ['17-touch.js', `    if (${GUARD}) { pfGyro(y * k, pt * k, Math.abs(y) + Math.abs(pt) > 6); return; }   /* 手感試玩版：平常＝轉畫面，要扣、舉、發＝瞄準 */\n`, ''],
-  ['17-touch.js', `        p.pf = ${GUARD};   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */\n`, ''], ['17-touch.js', 'p.gyro || p.pf ? { view: true }', 'p.gyro ? { view: true }'], ['17-touch.js', 'p.man || (p.pf && walk.air) || SETM.m', 'p.man || SETM.m'],
+  ['17-touch.js', `        p.pf = ${GUARD};   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */\n`, ''], ['17-touch.js', 'p.gyro || p.pf ? { view: true }', 'p.gyro ? { view: true }'],
   ['17-touch.js', files['17-touch.js'].match(/        if \(p\.pf && [^\n]*\n/)[0], ''], ['17-touch.js', "      move(p, dx, dy, e) {\n        // 發球（12-16", "      move(p, dx, dy) {\n        // 發球（12-16"],
   ['11-y-z-run-help.js', "((typeof pfVel === 'function' && pfVel()) || (push ? [vx, vz] : [0, 0]))", '(push ? [vx, vz] : [0, 0])'],   // 12-30 自動跑從現在的速度接著跑
   ['11-z-spike-aim.js', files['11-z-spike-aim.js'].match(/  const gd = [^\n]*\n/)[0], ''], ['11-z-spike-aim.js', 'if ((!walk.air && !gd) || (walk.air && walk.air.block) ||', 'if (!walk.air || walk.air.block ||'], ['11-z-spike-aim.js', 'if (!gd && !balls.some(', 'if (!balls.some('],
@@ -322,10 +320,10 @@ function same(a, b, name) {
       E.pfGyro(pre / D2, 0, true); for (let i = 0; i < 60; i++) { T.t += 1000 / 60; E.updateWalk(1 / 60); } near(E.okAng(W.yaw - E.PF.net) * D2, pre, 1, '助跑時身體已經轉過去'); assert(E.vbSpikeAimCalc(), '還在地上就看得到落點圈');
       W.chargeArm = 'jump'; W.chargeArmGround = true; E.vbJump('attack'); while (!W.air) { T.t += 1000 / 60; E.updateWalk(1 / 60); } for (let i = 0; i < 6; i++) { E.pfGyro(air / 6 / D2, -0.02, true); T.t += 1000 / 60; E.updateWalk(1 / 60); }
       E.rkGauss = () => 0; const H = E.vbHand(); b.m.position.copy(H); const A = E.vbSpikeAimCalc(); log.length = 0; E.vbHitAttack(b, 0.1, false, 0.8); const L = log.find((q) => q[0] === 'launch'), dir = E.okAng(Math.atan2(-L[5], -L[7]) - E.PF.net) * D2; near(dir, pre + air, 1.5, `先轉 ${pre} 度、空中再 ${air} 度，扣出去的方向`); if (A) assert(Math.abs(E.okAng(Math.atan2(-(A.tx - H.x), -(A.tz - H.z)) - E.PF.net) * D2 - dir) < 0.5, '落點圈跟真的一樣'); if (sg > 0) out.push(dir.toFixed(0)); }
-    // 按住「扣」用手指拖也能瞄；14 點以內當手抖；空中拖到別顆鍵上不換鍵；沒開新手感照舊
+    // 按住「扣」用手指拖也能瞄；14 點以內當手抖；滑到別顆鍵上不換鍵（verify-touch-hold 用真的觸控查）；沒開新手感照舊
     { const a = src.indexOf('      move(p, dx, dy, e) {'), k = src.indexOf('\n      },', a), mv = E; const move = run('const gyroWant = () => VBSettings.values.gyroLook !== false; return function ' + src.slice(a, k).trim() + '\n}'); Object.assign(mv.walk, { air: {}, hold: null, setAim: null, yaw: 1, pitch: -0.1 }); const p = { pf: true, gyro: false, x: 0, y: 0 }, at = (x, y) => move(p, x, y, { clientX: x, clientY: y });
       at(10, 5); assert.equal(mv.walk.yaw, 1); at(15, 0); at(65, 50); near(mv.walk.yaw, 1 - 50 * 0.008, 1e-9, '往右拖＝往右'); near(mv.walk.pitch, -0.1 - 50 * 0.0048, 1e-9, '往下拖＝往下扣'); { const G = { pf: true, gyro: true }, far = { clientX: 90, clientY: 90 }; mv.walk.yaw = 1; mv.walk.pitch = -0.1; move(G, 90, 90, far); move(G, 150, 90, { clientX: 150, clientY: 90 }); assert.equal(mv.walk.yaw, 1, '有陀螺儀：拉按鈕不影響方向'); assert.equal(mv.walk.pitch, -0.1); mv.VBSettings.values.gyroLook = false; move(G, 90, 90, far); move(G, 150, 90, { clientX: 150, clientY: 90 }); assert(mv.walk.yaw < 1, '設定關掉陀螺儀：用拉的'); mv.VBSettings.values.gyroLook = true; } mv.walk.yaw = 1; move({ pf: false, gyro: true }, 90, 90, { clientX: 90, clientY: 90 }); assert.equal(mv.walk.yaw, 1);
-      assert.match(src, /if \(p\.hold \|\| p\.man \|\| \(p\.pf && walk\.air\) \|\|/); }
+      assert(!/slideTo|elementFromPoint/.test(src), '一根手指只算按下去的那顆鍵'); }
     pass('陀螺儀：跑、接、攔、撲時轉畫面，扣、舉、拿球時瞄準；起跳前轉好的角度帶進扣球（扣出去 ' + out.join('、') + ' 度）；扣球只用陀螺儀，沒有的才用手指拉；發球前擺正');
   }
 
@@ -344,10 +342,9 @@ function same(a, b, name) {
   { // 按著扣，搖桿的手指放開：不能提早揮
     const src = files['09-replay.js'], pick = (a) => { const i = src.indexOf(a); assert(i > 0, a); return src.slice(i, src.indexOf('\n', i)); };
     const on = {}, { E, run } = newOn(); E.addEventListener = (t, f) => { on[t] = f; }; let rel = 0, can = 0; E.vbPointerRelease = () => rel++; E.vbManualSetCancel = () => can++;
-    run(pick("addEventListener('pointerup', (e) => { if (typeof pfCam")); run(pick("addEventListener('pointercancel', (e) => { if (typeof pfCam"));
+    run(pick("addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && TOUCH.aim")); run(pick("addEventListener('pointercancel', (e) => { if (e.pointerType === 'touch' && (TOUCH.aim"));
     const up = { button: 0, pointerType: 'touch' }; E.TOUCH.aim = { view: true }; E.walk.charge = {}; on.pointerup(up); on.pointercancel(up); assert.deepEqual([rel, can], [0, 0]); assert(E.walk.charge); E.TOUCH.aim = null; E.TOUCH.setId = 3; on.pointercancel(up); assert.equal(can, 0); E.TOUCH.setId = null; on.pointerup(up); on.pointercancel(up); assert.deepEqual([rel, can], [1, 1]);
-    E.PF.on = false; E.TOUCH.aim = {}; on.pointerup(up); assert.equal(rel, 2, '舊手感照舊'); pass('按著扣時別根手指放開不會提早揮；沒按扣、舊手感照舊');
-    console.log('NOTE 舊手感（正式站也是）：按著「扣」時搖桿的手指放開，window 的 pointerup 會呼叫 vbPointerRelease（提早揮）——要用真的手指再確認');
+    E.PF.on = false; E.TOUCH.aim = {}; on.pointerup(up); on.pointercancel(up); assert.deepEqual([rel, can], [1, 1], '第一人稱、舊手感也不會提早揮'); pass('按著扣時別根手指放開不會提早揮（每種視角）；沒按扣照舊');
   }
 
   { // 起跳前搖：身體剛好在離地前轉到前方（60／30／20 格都一樣），這段時間自己瞄的（轉手機）全部留著
