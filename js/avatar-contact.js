@@ -12,11 +12,11 @@ const near = (P, L, a = 0, b = 1) => { let N = null, bd = 1e9; for (let i = 1; i
 function what(av) {
   if (av._db || (av._fa || 0) > 0.05 || av._srvBall) return null;
   const r = av._rcv, s = av._snd, k = av._spk;
-  if (k && k.on) return { k: 'spike', p: k.p, t: k.t };
+  if (k && k.on) return { k: 'spike', p: k.q || k.p, t: k.t, bk: Math.min(1, k.t / (k.T0 || 0.16)) };
   if (k && k.push >= 0 && k.push < 0.1 && av._tk === 'spike') return { k: 'spike', p: k.p, t: 0, hit: true };
   if (r && r.on && (av._tk === 'bump' || !av._tk)) return { k: 'bump', p: r.p, t: r.t, fp: r.fp };
   if (s && s.on) return { k: 'set', p: s.p, t: s.t, fp: s.fp };
-  if (k && k.pre) return { k: 'pre', p: k.pp, t: k.pt };
+  if (k && k.pre) return { k: 'pre', p: k.pp, t: k.pt, bk: 1 };
   return null;
 }
 export function contactClose(av, R, dt, ds, jy, K) {
@@ -28,7 +28,7 @@ export function contactClose(av, R, dt, ds, jy, K) {
     const E = W(B.lowerarm_l).add(W(B.lowerarm_r)).multiplyScalar(0.5), H = W(B.hand_l).add(W(B.hand_r)).multiplyScalar(0.5), d = A.p.clone().sub(near(A.p, [E, H], 0.4, 0.86)), l = d.length();
     if (l > 0.01) goal.copy(d).multiplyScalar(Math.max(-0.04, l - Rb - 0.035) / l);
   } else if (A && (A.k === 'spike' || A.k === 'pre')) {
-    const sd = av.left ? 'l' : 'r', S0 = W(B['upperarm_' + sd]), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), arm = (S0.distanceTo(W(B['lowerarm_' + sd])) + W(B['lowerarm_' + sd]).distanceTo(W(B['hand_' + sd]))) * 0.98 + 0.085 * ds, S1 = A.k === 'pre' && air ? S0.clone().addScaledVector(F, 0.3 * ds).addScaledVector(UP, 0.24 * ds) : S0 /* 還在拉弓：肩膀在後面、比較低，揮出去時會往前上方送 */, d = A.p.clone().sub(S1), l = d.length(), e = l - arm - Rb;
+    const sd = av.left ? 'l' : 'r', S0 = W(B['upperarm_' + sd]), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), arm = (S0.distanceTo(W(B['lowerarm_' + sd])) + W(B['lowerarm_' + sd]).distanceTo(W(B['hand_' + sd]))) * 0.98 + 0.085 * ds, S1 = A.bk && air ? S0.clone().addScaledVector(F, 0.3 * ds * A.bk).addScaledVector(UP, 0.24 * ds * A.bk) : S0 /* 還在拉弓：肩膀在後面、比較低，揮出去時會往前上方送（bk 1→0，12-30 揮的時候慢慢放掉，身體不會第一格就往上跳 17 公分） */, d = A.p.clone().sub(S1), l = d.length(), e = l - arm - Rb;
     if (e > 0) goal.copy(d).multiplyScalar(e / l);
   }
   // 站著：人只能踏過去、墊腳、小跳；第一人稱鏡頭跟著頭，少動
