@@ -144,7 +144,7 @@ function innerPlain(g, k) {
 export function looseShorts(T, o) {
   const g = o.geometry, k = T.k; innerPlain(g, k); const p = g.attributes.position; let y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.count; i++) { y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); }
   let lx = 0, lz = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < y0 + 0.04 / k) { lx += Math.abs(p.getX(i)); lz += p.getZ(i); n++; } lx /= n; lz /= n;
-  const P0 = p.array.slice(), H = p.count >> 1, tw = twinShell(g);
+  const P0 = p.array.slice(), H = p.count >> 1, tw = twinShell(g); g.userData.twin = tw;   // 遠處併件時用（far-merge.js）
   for (let i = 0; i < p.count; i++) { const f = Math.max(0, 1 - (p.getY(i) - y0) * k / 0.25) ** 0.8; if (f <= 0) continue; const s = Math.sign(p.getX(i)) || 1, x = Math.abs(p.getX(i)) - lx, z = p.getZ(i) - lz, r = Math.hypot(x, z) || 1, a = Math.atan2(x, z), inn = x < 0 ? Math.max(0.2, 1 + x / r * 0.85) : 1, d = f * inn * (0.036 + 0.008 * Math.sin(a * 3 + 1)) / k; const ax = Math.abs(p.getX(i)); p.setXYZ(i, s * Math.max(ax * 0.6, ax + x / r * d), p.getY(i) - f * f * (0.032 + 0.005 * Math.sin(a * 3)) / k, p.getZ(i) + z / r * d); }   // 靠正中間的點不能越過中線（左右會交叉，後面多一條縫）
   if (tw) for (let i = 0; i < H; i++) p.setXYZ(i + H, P0[(i + H) * 3] + p.getX(i) - P0[i * 3], P0[(i + H) * 3 + 1] + p.getY(i) - P0[i * 3 + 1], P0[(i + H) * 3 + 2] + p.getZ(i) - P0[i * 3 + 2]);   // 裡層跟外層移一樣多，才不會穿到外面
   const { w, seat } = hangShorts(g, k); p.needsUpdate = true; reNormal(g, (i) => Math.max(w[i], Math.min(1, Math.max(0, 1 - (p.getY(i) - y0) * k / 0.25) * 3)));
