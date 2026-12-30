@@ -74,6 +74,9 @@ const startFriends = (n) => import(n ? './js/friends.js?r=' + n : './js/friends.
 startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
+// 12-31 載入畫面（#game-loading，不透明、蓋滿）還蓋著、還沒開打：後面的球館玩家看不到，每秒只畫 8 張（以前手機 30、電腦全速，等隊友進場時白白發燙）。只跳過「畫」，更新照舊：連更新一起放慢試過，準備工作跟著慢、進場多 0.3 秒。
+//   預先準備在等「真的畫過一格」時馬上補一格（vbWarmShown 把 paint 歸零），小地圖頭像在排隊時也照畫；開始淡出（done）就恢復
+const entryCovered = () => { const L = PHONE_PACE.cover ||= document.getElementById('game-loading'); return !!L && !L.hidden && !L.classList.contains('done') && !VM.on; };
 /* 12-21 為了手機不燙，死球到別人發球出去前每秒只畫 30 張 → 12-23 使用者「這樣連拋球都降偵了 而且死球也是遊戲的一環 這樣流暢度好差」：
    拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），重播中打開設定時 30；12-25 使用者「精華 FPS 太低、好卡」：做成影片時也 60（以前 30，影片本身也只有 30 格） */
 function phoneCalm() { try { if (RP.on) return typeof VBSettings !== 'undefined' && !!VBSettings.isOpen; return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
@@ -324,7 +327,7 @@ function drawFrame(force) {
   const fpsOn = !!FPS.el && !FPS.el.hidden, fA = fpsOn ? performance.now() : 0;   /* 12-17 使用者「還是一樣卡、一樣燙」：顯示 FPS 時多量這一格更新／畫圖／名牌各花幾 ms、下幾次畫圖指令，手機上直接看是哪一塊慢 */
   if (fpsOn) { FPS.dn++; FPS.u += fA - now; renderer.info.autoReset = false; renderer.info.reset(); } else if (!renderer.info.autoReset) renderer.info.autoReset = true;
   const late = !force && !RP.on && gpuLate(now);   /* 顯示晶片還在畫 0.1 秒前的：這格先不畫（11-z-gpu-queue.js） */
-  const paint = !late && !GLC.isContextLost() && !hlCovered() && (!PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers());   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
+  const cover = entryCovered(); const paint = !late && !GLC.isContextLost() && !hlCovered() && (force || RP.on || now - PHONE_PACE.paint >= 120 || (cover ? TMAP.want.length > 0 : !PHONE_VIEW || !panelCovers()));   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
   if (paint) {
     PHONE_PACE.paint = now;
     /* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」：手機一開始就陰影隔一張才重算 → 人在動時影子每一張都跳一下（實測移動 5 cm，沒重算那張差 391 個像素、亮暗整個反過來）
@@ -342,7 +345,7 @@ function drawFrame(force) {
   chatBubbleStep();
   /* 12-17「盡量減少運算」：名牌的 labelRenderer 會把整個場景（約 3000 個零件）的位置再算一遍，剛畫完 3D 時已經算過了 → 這格有畫就不重算，只補剛移過的聊天泡泡 */
   if (paint) { const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; try { for (const b of chatBubbles.values()) b.label.updateMatrixWorld(); labelRenderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = au; } }
-  else if (!late && !hlCovered()) labelRenderer.render(scene, camera);
+  else if (!late && !cover && !hlCovered()) labelRenderer.render(scene, camera);
   lensLabels();
   if (fpsOn) FPS.l += performance.now() - fB;
   if (walk.on) vbDomFx();

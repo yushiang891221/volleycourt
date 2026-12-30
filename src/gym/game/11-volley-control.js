@@ -483,7 +483,7 @@ const WARM = { done: false, keep: [], g: null, pool: new Map(), me: null };   //
 //   準備中的人身上做記號（userData.warm）不省略，而且等遊戲真的畫過一格才藏起來／收掉（很卡的手機 0.12 秒可能一格都沒畫；最多等 1.5 秒）
 async function vbWarmShown(ms = 120) {
   const f0 = VIEW_SNAP.f, t0 = performance.now();   /* VIEW_SNAP.f＝上一次真的畫出來是第幾格 */
-  do { window.wakeRender?.(300); await new Promise((r) => setTimeout(r, ms)); } while (VIEW_SNAP.f === f0 && performance.now() - t0 < 1500);
+  do { window.wakeRender?.(300); PHONE_PACE.paint = 0;   /* 載入畫面蓋著時畫得慢（14-loop entryCovered）：有人在等就馬上畫一格 */ await new Promise((r) => setTimeout(r, ms)); } while (VIEW_SNAP.f === f0 && performance.now() - t0 < 1500);
 }
 function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;

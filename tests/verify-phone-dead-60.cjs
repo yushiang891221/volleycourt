@@ -12,7 +12,7 @@ const code = cut(loop, 'const PHONE_PACE', "if (typeof window !== 'undefined' &&
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok' : 'FAIL', m); };
 function world(o = {}) {
   const S = { now: 100000, n: 0 };
-  const x = { performance: { now: () => S.now }, PHONE_VIEW: true, BIG_TOUCH: false, LOBBY_MODE: false, window: {}, document: { hidden: false }, RP: { on: false }, walk: { on: true, paused: false },
+  const x = { performance: { now: () => S.now }, PHONE_VIEW: true, BIG_TOUCH: false, LOBBY_MODE: false, window: {}, COVER: { hidden: true, done: false }, document: { hidden: false, getElementById: () => ({ get hidden() { return x.COVER.hidden; }, classList: { contains: () => x.COVER.done } }) }, RP: { on: false }, walk: { on: true, paused: false },
     VM: { on: true, phase: 'rally', whT: 0 }, me: 'me', vmMe: () => 'me', vmServer: () => 'other', staGame: () => true, syncGameFast() {}, gameFast: true, gameLite: 0, LITE_MAX: () => 3, perf: { n: 0, sum: 0 },
     applyGameLite() {}, hallSlow() {}, renderer: { getPixelRatio: () => 1.4 }, toast() {}, quality: 'low', draw: () => { S.n++; } };
   x.globalThis = x; vm.createContext(x); vm.runInContext(code, x); for (const k in o) Object.assign(x[k] && typeof x[k] === 'object' ? x[k] : (x[k] = o[k], {}), o[k]); return { x, S };
@@ -27,6 +27,14 @@ const cases = [
   ['做精華影片（錄影中）', { VM: { phase: 'over' }, walk: { paused: true }, RP: { on: true, recorder: { state: 'recording' } } }, 60], ['重播中打開設定', { walk: { paused: true }, RP: { on: true }, VBSettings: { isOpen: true } }, 30], ['大廳', { LOBBY_MODE: true }, 30],
 ];
 for (const [name, o, want] of cases) for (const hz of [60, 120]) { const f = fps(o, hz); ok(Math.abs(f - want) <= 2, `${name}（${hz} Hz 螢幕）每秒 ${f} 張，要 ${want}`); }
+// 12-31 載入畫面蓋著、還沒開打：玩家看不到球館，只跳過「畫」、每秒約 8 張，更新照舊；開始淡出、已經開打（連回比賽）、頭像在排隊、預先準備在等就照畫
+{ const line = (loop.match(/const cover = entryCovered\(\); const paint = [^\n]*/) || [])[0]; ok(!!line, '找得到決定畫不畫的那行');
+  const run = (o, hz, on) => { const { x, S } = world(o); Object.assign(x, { force: false, late: false, GLC: { isContextLost: () => false }, hlCovered: () => false, panelCovers: () => false, TMAP: { want: o.want || [] } }); let up = 0, n = 0;
+    vm.runInContext(`globalThis.see = (now) => { ${line}\n if (paint) PHONE_PACE.paint = now; return paint; };`, x); x.draw = () => { up++; if (x.see(S.now)) n++; }; for (let i = 0; i < 10 * hz; i++) { S.now += 1000 / hz; on && on(x, i); x.one(S.now); } return [n / 10, up / 10]; };
+  const C = { hidden: false };
+  for (const [name, o, want, hz = 60, on] of [['手機蓋著', { walk: { on: false }, VM: { on: false }, COVER: C }, 8], ['電腦蓋著', { PHONE_VIEW: false, VM: { on: false }, COVER: C }, 8], ['開始淡出', { COVER: { hidden: false, done: true } }, 60], ['蓋著但已經開打', { COVER: C }, 60], ['電腦平常', { PHONE_VIEW: false }, 60], ['頭像在排隊', { VM: { on: false }, COVER: C, want: ['a'] }, 60], ['預先準備一直在等', { VM: { on: false }, COVER: C }, 60, 60, (x) => { x.PHONE_PACE.paint = 0; }]]) {
+    const [f, up] = run(o, hz, on); ok(Math.abs(f - want) <= 1.5 || (name === '頭像在排隊' || name === '預先準備一直在等') && f === up, `${name}：每秒畫 ${f} 張（要 ${want}）、更新 ${up} 次`); ok(up >= 29, `${name}：更新沒有跟著放慢`); }
+  ok(/PHONE_PACE\.paint = 0;/.test(cut(fs.readFileSync(path.join(DIR, '11-volley-control.js'), 'utf8'), 'async function vbWarmShown', 'function vbWarmFx')), '預先準備會叫它補畫'); }
 // 一之二、12-28 螢幕比 60／120 快一點點：不能每幾秒固定漏畫一張，也不能多畫（多畫＝更燙）
 for (const hz of [60, 60.05, 60.2, 60.5, 61, 120, 120.5]) {
   const { x, S } = world({}); const at = []; let n = 0; for (let i = 0; i < 30 * hz; i++) { S.now = 100000 + i * 1000 / hz; x.one(S.now); if (S.n > n) { n = S.n; at.push(S.now); } }
