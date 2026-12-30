@@ -32513,10 +32513,10 @@ function teachTick(dt) {
   T.mv = null;
   if (!VM.on || VM.phase === 'over') { teachEnd(false); return false; }
   if (RP.on) return false;
-  if ((T.endWait || T.blkAll >= 6) && VM.phase !== 'rally') { teachEnd(true); return false; }
   STA.v = Math.max(STA.v, 0.9);
   if (T.tip && VM.phase !== 'rally') { T.tip = false; T.tipT = performance.now() + 3500; }   /* 舉球剛教完、輔助是關的：這球落地後說一次在哪裡打開，說完才發球 */
   if (T.tipT > performance.now() && VM.phase !== 'rally') { T.plan = null; teachRing(false); teachUi('tip'); if (VM.phase === 'serve') { VM.serveAt = Math.max(VM.serveAt, VM.t + 0.6); VM.srvDl = performance.now() + 8000; } return T.clock.held; }
+  if ((T.endWait || T.blkAll >= 6) && VM.phase !== 'rally') { teachEnd(true); return false; }   // 放在提醒後面：舉球是最後一課時，先說完那句再收尾
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
 }
