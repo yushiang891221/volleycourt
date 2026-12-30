@@ -114,7 +114,7 @@ const LIST = [
   'verify-court-wall',   // 12-27 沒上場的人走不進比賽中的場地：停住、貼邊滑、不閃；上場、代打、打完、坐著都不擋（不開瀏覽器）
   'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
-  'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop', 'verify-cup-size', 'verify-cup-size-db',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
+  'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop', 'verify-cup-size', 'verify-cup-size-db', 'verify-wheel-free-db',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
   'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%
   'verify-room-host-drop',   // 12-25 自訂房間房主斷線：真的開伺服器、四個人，其他人照打、同一場、比分不歸零（約 1 分鐘，不開瀏覽器）
   'verify-guest-net',   // 12-24 訪客連線：真的開伺服器，訪客房跟一般房間、大廳互相進不去、名額、開關、離開電腦接手（比賽頁那段在本機跑 node tests/verify-guest-room-page.cjs，約 5 分鐘）
