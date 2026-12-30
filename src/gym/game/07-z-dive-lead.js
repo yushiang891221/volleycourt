@@ -60,7 +60,7 @@ function dvlKeep(a) {
   const c = a._cp; if (!c) return null; const now = performance.now(), b = VM.ball, k = b && b.wirePath && b.wirePath.k; if (VM.host || k !== c.k || now > c.at + 170) { a._cp = null; return null; }
   const P = c.P.slice(); P[0] = Math.max(0, (c.at - now) / 1000); return P;
 }
-// 會不會真的撲（猜錯人會抽一下）：來球夠快、人不在球路正中間、球還沒掉太低。比賽核心模擬 80 分鐘對打：真的撲 122 次，先撲 94 次、猜錯 5 次（沒猜到的照舊等消息）
+// 會不會真的撲（猜錯人會抽一下）：來球夠快、人不在球路正中間、球還沒掉太低。比賽核心模擬 80 分鐘對打：真的撲 122 次，先撲 87 次、猜錯 5 次（沒猜到的照舊等消息）
 //   球剛從隊友身邊經過＝多半他已經碰到、只是消息還沒到 → 後面的人不要跟著撲
 function dvlSure(a, b) {
   const v = b.v.length(), h = Math.hypot(b.v.x, b.v.z) || 1, p = vmL(b.m.position.x, b.m.position.z), q = vmL(b.m.position.x + b.v.x / h, b.m.position.z + b.v.z / h), ux = q[0] - p[0], uz = q[1] - p[1];
