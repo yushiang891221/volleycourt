@@ -296,7 +296,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     bump: { down(p) { if (walk.setAim) vbManualSetCancel(); vbReceive(); p.rt = 0; }, move(p, dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp(p.rt + dx * 0.005, -0.8, 0.8); }, up() { vbReceiveEnd(); } },   // 按住接球鈕；按著左右拖＝轉手臂平台
     block: {
       down(p) { if (walk.setAim) vbManualSetCancel(); vbJump('block'); p.blk = walk.blkAim || 0; },
-      move(p, dx) { if (walk.air && walk.air.block) walk.blkAim = clamp(p.blk + dx * 0.004, -0.5, 0.5); },
+      move(p, dx) { if (walk.air && walk.air.block) walk.blkAim = clamp(p.blk + dx * (blkFast ? 0.012 : 0.004), -0.5, 0.5); },
     },
     set: {
       down(p) {

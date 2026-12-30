@@ -33515,6 +33515,27 @@ async function prepareCreatorShot() {
   window.__creatorShot = { ready: true, court: court.id, position: camera.position.toArray(), target: [tx, tz] };
 }
 
+// ---------------------------------------------------------------- 手機：按住「攔網」滑，手移多快（12-30）
+// 使用者「測試站上有得試差異嗎」：快＝滑約 42 像素手就到底（跟攔網教學停住時一樣）、原本＝要 125 像素。只管在「攔網」鍵上滑；滑空白處照舊
+//   測試站左邊「測試」裡切換（存在這台裝置；練習的網址加 &blks=0／1 也可以，訪客第一場不能加），沒切過先用快的；正式站照原本，等他試過再決定
+let blkFast = false;
+(function blkFastInit() {
+  let test = false;
+  try {
+    test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    if (test) blkFast = (new URLSearchParams(location.search).get('blks') ?? localStorage.getItem('vbBlkSlide')) !== '0';
+  } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  if (!test || !(PHONE_VIEW || BIG_TOUCH) || typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
+  const make = () => {
+    const el = document.createElement('button'); el.type = 'button';
+    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 10px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
+    const show = () => { el.textContent = '攔網移手 ' + (blkFast ? '快' : '原本'); };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); blkFast = !blkFast; try { localStorage.setItem('vbBlkSlide', blkFast ? '1' : '0'); } catch (er) { /* ignore */ } show(); });
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    show(); testDock(el);
+  };
+  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
+})();
 // ---- WEB-026 手機操作（2026-11-17）：只在觸控裝置啟動，電腦（滑鼠）完全不跑這裡的任何東西
 //   畫面只留：左下搖桿、右下五顆鈕（扣（發）、撲、舉、接、攔）、右上 ☰ 選單
 //   搖桿：輕推＝走、推到邊緣＝跑；跑動中按「接」照樣是接球（12-29 以前會變成撲），要撲按「撲救」
@@ -33813,7 +33834,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     bump: { down(p) { if (walk.setAim) vbManualSetCancel(); vbReceive(); p.rt = 0; }, move(p, dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp(p.rt + dx * 0.005, -0.8, 0.8); }, up() { vbReceiveEnd(); } },   // 按住接球鈕；按著左右拖＝轉手臂平台
     block: {
       down(p) { if (walk.setAim) vbManualSetCancel(); vbJump('block'); p.blk = walk.blkAim || 0; },
-      move(p, dx) { if (walk.air && walk.air.block) walk.blkAim = clamp(p.blk + dx * 0.004, -0.5, 0.5); },
+      move(p, dx) { if (walk.air && walk.air.block) walk.blkAim = clamp(p.blk + dx * (blkFast ? 0.012 : 0.004), -0.5, 0.5); },
     },
     set: {
       down(p) {
