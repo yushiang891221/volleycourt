@@ -8,10 +8,10 @@ import { preloadAvatars, PREVIEW_POSES, applyStaticPose } from './avatar-toy.js'
 import { makePlayer, readyShoe, syncReal, realReadyOf, realFontsOf, preloadReal, dropPlayer } from './avatar-real.js';
 import { REAL_OPTIONS, faceList, hairList, eyeList, browList, dyeOk, dyeTop, dyeYaw } from './real-look.js';
 import { CUTS, decodeJersey } from './jersey.js';
-import { SHOP, canWear, ownsShop, shopOpen, signedIn } from './shop-own.js';
+import { SHOP, canWear, ownsShop, ownsCupTee, shopOpen, signedIn } from './shop-own.js';
 import { svg } from './lobby-art.js';
 import { LOOK_SETS, setImg } from './look-sets.js';
-import { BASIC_JERSEYS, HEAD_ONE, readTeamWear, wearTeamJersey, readOwnTee } from './appearance.js';
+import { BASIC_JERSEYS, HEAD_ONE, readTeamWear, wearTeamJersey, readOwnTee, TEE_CUP } from './appearance.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, ownedSprays } from './spray.js';
@@ -146,6 +146,7 @@ async function run(d, P, create, at) {
     if (k === 'top') return [{ v: 0, name: '不戴', none: 1, on: !HEAD_ONE.some((s) => D.eq[s]) }, ...['hat', 'band', 'deco', ...(weekGot(1) ? ['phones'] : [])].flatMap((s) => EQ[s].map((name, v) => v && name && canWear(s, v) && { k: s, v, name, on: D.eq[s] === v, shot: spec('top', l, { hair: l.hair, hairColor: l.hairColor }, { [s]: v }) }).filter(Boolean))];
     if (k === 'kit') {
       const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ v: 200 + n, name: t.text, on: D.kit.t === 'tee' && D.kit.n === n, shot: bare('torso', {}, {}, { tee: n }) })).filter((x, n) => own < 0 || n === own) : [];
+      if (ownsCupTee()) tees.unshift({ v: 200 + TEE_CUP, name: '2027', on: D.kit.t === 'tee' && D.kit.n === TEE_CUP, shot: bare('torso', {}, {}, { tee: TEE_CUP }) });   // 12-31 盃賽獎品
       return [...BASIC_JERSEYS.map((b, v) => ({ v, name: KIT_CUT(v), on: D.kit.t === b.kit && l.top === b.top, warn: off('kit', b.top), shot: bare('torso', { top: b.top }, {}, b.kit) })), ...tees,
         ...(team?.jerseys || []).map((c, n) => { const j = decodeJersey(c); return j && { v: 10 + n, name: `球隊 ${n + 1}`, on: D.kit.t === 'team' && D.kit.c === c, warn: off('kit', [1, 2, 3, 0][j.cut]), shot: bare('torso', {}, {}, { design: c }) }; }).filter(Boolean)];
     }
@@ -159,7 +160,7 @@ async function run(d, P, create, at) {
   function pick(k, v) {
     if (k === 'kit') {
       if (v < BASIC_JERSEYS.length) return change((x) => T.setKit(x, { t: BASIC_JERSEYS[v].kit }, BASIC_JERSEYS[v].top));
-      if (v >= 200) { if (readOwnTee() < 0) return import('./login-week.js').then((W) => W.pickTee(v - 200)).catch(() => {}); return change((x) => T.setKit(x, { t: 'tee', n: v - 200 })); }
+      if (v >= 200) { if (v !== 200 + TEE_CUP && readOwnTee() < 0) return import('./login-week.js').then((W) => W.pickTee(v - 200)).catch(() => {}); return change((x) => T.setKit(x, { t: 'tee', n: v - 200 })); }
       return change((x) => T.setKit(x, { t: 'team', i: v - 10, c: team.jerseys[v - 10] }));
     }
     if (k === 'ball') return change((x) => { x.ball = v; });

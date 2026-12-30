@@ -1,6 +1,7 @@
 import { encodeLook, decodeLook, randomLook, decodeEquip, encodeEquip } from './avatar-toy.js';
 import { decodeJersey, CUTS, CUT_TOP } from './jersey.js';
 import { encodeReal, decodeReal, randomReal } from './real-look.js';
+import { ownsCupTee } from './shop-own.js';
 
 export const LOOK_KEY = 'vb.settings.look';
 export const normalizeLook = code => encodeLook(decodeLook(code));
@@ -126,11 +127,12 @@ export function wornForNet() { const w = readWornJersey(); return w ? (w.design 
 export function wornFromNet(j) {
   if (j === 'blue') return j;
   if (typeof j === 'string') return decodeJersey(j) ? { design: j } : null;
-  return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } : null;
+  return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee <= TEE_CUP ? { tee: j.tee } : null;
 }
 // 12-07 七天任務第 7 天的限量黑 T（0～3＝一接懸命、神隼狂舉、禁止通行、一鎚定音）：存在這台電腦，跟球隊球衣二選一，比賽中照兩隊隊服
 export const TEE_KEY = 'vb.limitedTee';
-export function readTee() { try { const n = +(localStorage.getItem(TEE_KEY) ?? -1), o = readOwnTee(); return Number.isInteger(n) && n >= 0 && n < 4 && (o < 0 || o === n) ? n : -1; } catch { return -1; } }
+export const TEE_CUP = 4;   // 盃賽獎品「2027」白球衣（js/jersey-2027.js），前 4 名才有
+export function readTee() { try { const n = +(localStorage.getItem(TEE_KEY) ?? -1), o = readOwnTee(); return n === TEE_CUP ? (ownsCupTee() ? n : -1) : Number.isInteger(n) && n >= 0 && n < 4 && (o < 0 || o === n) ? n : -1; } catch { return -1; } }
 // 12-11 四款只能選一款（supabase/044 記在帳號）：這裡記這台電腦知道的那一款，-1＝還沒選／還不知道
 export const OWN_TEE_KEY = 'vb.limitedTee.own';
 export function readOwnTee() { try { const n = +(localStorage.getItem(OWN_TEE_KEY) ?? -1); return Number.isInteger(n) && n >= 0 && n < 4 ? n : -1; } catch { return -1; } }
