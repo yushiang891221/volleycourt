@@ -1307,6 +1307,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "拋球——（飄球）":"Toss (float)",
 "拋球——":"Toss",
 "拋球——跳起來在空中按住左鍵（跳發）或右鍵（跳飄）蓄力，放開就打；金色甜蜜點最強":"Toss. Jump, hold left click (jump serve) or right click (jump float), and let go on gold",
+"按太晚：球掉到頭以下打不到":"Too late. The ball fell below your head",
+"揮空了：球離你太遠":"Missed. The ball was too far from you",
 "揮空了：等球發亮（掉到手邊）再按":"Missed. Wait until the ball glows, then press",
 "拋了沒打到：發球失誤":"Missed the toss: service error",
 "發球失誤（拋了沒打到）":"Service error (missed the toss)",
