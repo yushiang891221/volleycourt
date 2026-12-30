@@ -523,7 +523,8 @@ const sandShort = (f, m, SN) => {
       #endif
       ` + f.slice(j);
 };
-function mapSandEnv() { if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
+function mapSandEnv() { if (MAP_LITE) matteEnv(renderer, scene.environment);   // 霧面的東西也要（js/matte-light.js）
+  if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
 function mapSandMat(sand) {
   if (MAPX.sandMat) return MAPX.sandMat;
   const m = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.nor, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, roughness: 0.96, envMapIntensity: 0.3 });
@@ -1051,7 +1052,7 @@ function mapAfterBuild() {
   if (!kind) return;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();   // 下一格會照新的顯示狀態重新合併
   if (kind === 'arena') { arenaAfterBuild(); return; }
-  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : kind === 'paddy' ? paddyBuild() : mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
+  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : kind === 'paddy' ? paddyBuild() : mapBuildBeach(); if (MAP_LITE) matteAll(MAPX.g);   /* 12-30 手機降溫：霧面的東西每個角算一次光（js/matte-light.js） */ scene.add(MAPX.g); mapLight(true); }
   buildingGroup.visible = false; zonesGroup.visible = false;
   const keep = new Set(); let changed = false;
   for (const it of state.items) {
