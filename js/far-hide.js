@@ -73,11 +73,13 @@ export function sameVerts(geo, ix) {
 const DONE = new Map(), WHO = new WeakMap(); let JOB = null, jAt = -1, jUse = -1;
 const QS = new URLSearchParams(typeof location !== 'undefined' ? location.search : ''), TEST = QS.get('farhide') === 'test', Q0 = (k, d) => +(TEST && QS.get(k) || d);   // 只有量測時才看網址
 // e2、e3：中距離、遠距離可以差幾公尺；far：幾公尺外用遠的那份
-export const HIDE = { on: true, ms: 1.2, e2: Q0('e2', 0.006), e3: Q0('e3', 0.010), far: Q0('fd', 8.5), test: TEST, n: 0, t: 0, was: 0, now: 0 };   // test＝量測用：新舊兩份都做，同一瞬間可以切；n 算過幾種頭、t 共花幾毫秒、was／now 三角形前後
-export function headHide(root, hair, skin, lodOf, frame) {
+export const HIDE = { on: true, ms: 1.2, idle: false, e2: Q0('e2', 0.006), e3: Q0('e3', 0.010), far: Q0('fd', 8.5), test: TEST, n: 0, t: 0, was: 0, now: 0 };   // ms＝一張畫面最多算幾毫秒（0＝先不算）、idle＝現在有空（載入中、死球、等發球），兩個都由 02-render-setup 每張設定；test＝量測用：新舊兩份都做，同一瞬間可以切；n 算過幾種頭、t 共花幾毫秒、was／now 三角形前後
+// pre＝先算起來放（有空時把別的距離要用的也算好）：算好回傳 true，不動這個人現在畫的
+export function headHide(root, hair, skin, lodOf, frame, pre = false) {
   if (!HIDE.on || !hair.length) return null;
   let key = '', geos = []; for (const o of skin ? [...hair, skin] : hair) { const g = o === skin ? o.geometry : lodOf(o); if (!g || !g.index) return null; geos.push(g); key += g.id + '|'; }
-  const E = DONE.get(key); if (E) { E.at = frame; let w = WHO.get(root); if (!w || w.E !== E || w.hair !== hair) { w = { E, hair, map: new Map([...hair, ...(skin ? [skin] : [])].map((o, i) => [o, E.geos[i]])) }; WHO.set(root, w); } return w.map; }
+  const E = DONE.get(key); if (E) { E.at = frame; if (pre) return true; let w = WHO.get(root); if (!w || w.E !== E || w.hair !== hair) { w = { E, hair, map: new Map([...hair, ...(skin ? [skin] : [])].map((o, i) => [o, E.geos[i]])) }; WHO.set(root, w); } return w.map; }
+  if (!(HIDE.ms > 0)) { if (JOB) jAt = frame; return null; }   // 來回球中不算，做到一半的留著，死球再接著做
   if (jUse === frame) return null; if (JOB && frame - jAt > 60) JOB = null;   // 在算的那個人走掉了
   if (!JOB) { const L = skin ? [...hair, skin] : hair, base = skin || L[0], I = new THREE.Matrix4().copy(base.matrixWorld).invert(), k = 1 / Math.cbrt(Math.abs(base.matrixWorld.determinant()) || 1);
     JOB = { key, geos, it: headSteps(L.map((o, i) => ({ geo: geos[i], m: new THREE.Matrix4().multiplyMatrices(I, o.matrixWorld), ds: o.material.side === THREE.DoubleSide, occ: !o.material.transparent && !o.userData.tail, keep: o.material.transparent || !!o.userData.tail })), k) }; }
