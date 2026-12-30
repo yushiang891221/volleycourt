@@ -99,5 +99,9 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   { open([-1, 2, 1], [0, 0, 0]); RP.on = true; G.netFxReplay(new THREE.Vector3(-0.135, 1.9, 1), 0.8, false); assert.equal(G.hits(), 1, '重播錄到的碰網：晃一次'); assert.equal(sounds.length, 0, '重播的聲音由精華自己放，這裡不再放一次'); RP.on = false; }
   VM.on = false; while (G.NETFX.length) G.netFxStep(1 / 30);
   console.log('進場、重連、暫停、重播、搶打被退回、貼網舉球、電腦在網邊舉吊攔：都不會亂響');
+  {   // 12-30 手機降溫：網洞全透明的點跳過不混色；門檻不能調高（遠處網線會變細、會閃）
+    const t = read('src/gym/game/03-venue-net-look.js'), k = /#include <map_fragment>\\nif \(diffuseColor\.a < ([\d.]+)\) discard;/.exec(t);
+    assert(k && +k[1] <= 0.002, '網洞跳過的門檻最多 0.002'); assert(THREE.ShaderLib.basic.fragmentShader.includes('#include <map_fragment>'), 'three 的材質原文對得上');
+  }
   console.log('網子晃動檢查全過');
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

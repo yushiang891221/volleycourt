@@ -4503,7 +4503,13 @@ function netTwineTex(pale) {   // 網線：半公尺一格重複（5 格網目�
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return (NET_TWINE[+pale] = t);
 }
-function netMeshMat(pale) { return NET_MESH_MAT[+pale] || (NET_MESH_MAT[+pale] = new THREE.MeshBasicMaterial({ map: netTwineTex(pale), transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：正反一次畫完 */, depthWrite: false })); }
+// 12-30 手機降溫：網洞是全透明的，直接跳過不跟後面的顏色混（體育館整張約省 1%，樣子不變）。0.002 不要調高：遠處的網線會變細、會閃
+function netMeshMat(pale) {
+  if (NET_MESH_MAT[+pale]) return NET_MESH_MAT[+pale];
+  const m = NET_MESH_MAT[+pale] = new THREE.MeshBasicMaterial({ map: netTwineTex(pale), transparent: true, side: THREE.DoubleSide, forceSinglePass: true /* 12-25 省計算：正反一次畫完 */, depthWrite: false });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (diffuseColor.a < 0.002) discard;'); }; m.customProgramCacheKey = () => 'netHole';
+  return m;
+}
 function netCanvasTex() {   // 帆布白帶：上半張＝有車縫線的帶子、最下面一條＝純白（繩子、鋼索用頂點顏色）
   if (NET_CANVAS) return NET_CANVAS;
   const W = 256, H = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
