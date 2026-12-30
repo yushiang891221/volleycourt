@@ -43,24 +43,27 @@ const KIND = {
 export const kindOf = (o) => (o.userData?.hair ? 'hair' : o.userData?.kind === 'skin' ? 'face' : o.name === 'Human' || o.name === 'feet' ? 'skin' : o.name === 'shoes' ? 'shoe' : 'cloth');
 export function shadeUniforms(sh, kind) { const k = KIND[kind] || KIND.cloth; Object.assign(sh.uniforms, G); sh.uniforms.uLkT = { value: new THREE.Vector3(...k.t) }; sh.uniforms.uLkB = { value: new THREE.Vector3(...k.b) }; sh.uniforms.uLkS = { value: new THREE.Vector4(...k.s, k.r) }; sh.uniforms.uLkF = { value: k.f || 0 }; }
 export const SHADE_HEAD = 'uniform float uLk, uLkF; uniform vec2 uLkK; uniform vec3 uLkT, uLkB, uLkA; uniform vec4 uLkS;\n';
+// 12-30 手機降溫（使用者「繼續想辦法降」）：同樣的公式換成比較短的寫法，樣子不變：光澤、頭髮那圈光只用幾個內積算，不用每一點求好幾次單位向量、開根號
+//   lkQ／lkM＝法線跟「光和視線中間那個方向」的內積（平方後才用，所以次方減半）；分母、次方的底數都墊一個很小的數，正對著光、頭頂朝上時才不會冒黑點白點
+//   shadeGlsl 會用文字換掉 uLkT、uLkB、uLkF、uLkS.w：名字和寫法要留著
 const SHADE_GLSL = `if (uLk > 0.5) {
-  vec3 lkN = normal, lkV = normalize(vViewPosition), lkU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  vec3 lkV = normalize(vViewPosition), lkU = viewMatrix[1].xyz;   // lkU＝朝上（鏡頭沒有縮放，直接拿就是單位長）
   #if NUM_DIR_LIGHTS > 0
     vec3 lkL = directionalLights[0].direction, lkC = directionalLights[0].color;
   #else
     vec3 lkL = lkU, lkC = vec3(1.0);
   #endif
-  float lkD = dot(lkN, lkL), lkA = smoothstep(-0.15, 0.45, lkD), lkF = 1.0 - saturate(dot(lkN, lkV));
+  float lkD = dot(normal, lkL), lkE = dot(normal, lkV), lkW = dot(normal, lkU), lkA = smoothstep(-0.15, 0.45, lkD), lkF = 1.0 - saturate(lkE);
   outgoingLight = mix(outgoingLight, diffuseColor.rgb * RECIPROCAL_PI * lkC * 0.78 + reflectedLight.indirectDiffuse, uLkF);
   outgoingLight *= mix(uLkT * uLkA, vec3(1.0), lkA);
   outgoingLight += diffuseColor.rgb * uLkB * lkC * (lkA * (1.0 - lkA));
-  vec3 lkH = normalize(lkL + lkV);
   if (uLkS.x > 0.0) {
-    vec3 lkT = lkU - lkN * dot(lkU, lkN); float lkTH = dot(normalize(lkT + vec3(1e-4)), lkH);
-    float lkP = uLkS.z > 0.5 ? sqrt(max(0.0, 1.0 - lkTH * lkTH)) : saturate(dot(lkN, lkH));
-    outgoingLight += (diffuseColor.rgb * 1.3 + 0.04) * lkC * uLkS.x * uLkK.y * pow(lkP, uLkS.y) * lkA;
+    float lkM = max(2.0 + 2.0 * dot(lkL, lkV), 1e-4), lkQ = lkD + lkE, lkP;
+    if (uLkS.z > 0.5) { lkQ = dot(lkU, lkL + lkV) - lkQ * lkW; lkP = 1.0 - lkQ * lkQ / (lkM * max(1.0 - lkW * lkW, 1e-6)); }
+    else { lkQ = max(lkQ, 0.0); lkP = min(lkQ * lkQ / lkM, 1.0); }
+    outgoingLight += (diffuseColor.rgb * 1.3 + 0.04) * lkC * (uLkS.x * uLkK.y * pow(max(lkP, 1e-6), uLkS.y * 0.5) * lkA);
   }
-  outgoingLight += (diffuseColor.rgb * 0.75 + 0.05) * lkC * uLkS.w * uLkK.x * pow(lkF, 3.0) * smoothstep(-0.1, 0.75, dot(lkN, lkU)) * 0.32;
+  outgoingLight += (diffuseColor.rgb * 0.75 + 0.05) * lkC * (uLkS.w * uLkK.x * 0.32 * lkF * lkF * lkF * smoothstep(-0.1, 0.75, lkW));
 }
 `;
 // 遠處的人併成一件（far-merge.js）：皮膚和衣服在同一份材質裡，暗面的顏色照零件換（vK.z 小數 .25＝皮膚），走遠時膚色才不會跳一下
