@@ -6145,8 +6145,6 @@ function mapEnvUp(env) {
   const sc = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), o = renderer.getRenderTarget(); q.frustumCulled = false; sc.add(q);
   renderer.setRenderTarget(S.rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(o); m.dispose(); q.geometry.dispose(); S.of = env; return S.rt.texture;
 }
-// 天空光查小圖（mapEnvUp）；光滑的面（海）倒影照舊在環境圖上找
-const envUpGlsl = (f) => 'uniform sampler2D uEn;\n' + f.replace('#include <lights_fragment_maps>', 'iblIrradiance += PI * envMapIntensity * texture2D(uEn, inverseTransformDirection(geometryNormal, viewMatrix).xz * 0.5 + 0.5).rgb; radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);');
 // 12-30 手機不燙：沙、雪的地面不走整套材質算式（先轉到鏡頭座標、算一堆用不到的參數、再轉回來），直接用世界座標算「這一點朝哪邊、照到多少光」；只換算法、樣子不變
 //   反光只有淡淡一層：天空那一份用固定值 sky；太陽那一份沙用固定值，雪比較亮、朝月亮看遠處會差到 3 階 → 照角度算。都是原本的公式在這個粗糙度算出來的數，改粗糙度要重算
 //   有幾盞方向燈、點光（娛樂模式的發光球、撞網閃光）都會照到；天空光只認一盞，沒有陰影（手機本來就不畫）。要加聚光燈或開陰影，這裡也要加
@@ -6172,8 +6170,6 @@ const sandShort = (f, m, SN) => {
       #endif
       ` + f.slice(j);
 };
-// 貼圖用世界座標鋪（左右＝x、上下＝-z）：凹凸圖的方向是固定的，不用每一點從旁邊的點推算
-const worldUvGlsl = (f) => f.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; mat3 tbn; { vec3 wx = viewMatrix[0].xyz; tbn[0] = normalize(wx - normal * dot(wx, normal)); tbn[1] = cross(normal, tbn[0]); tbn[2] = normal; }');
 function mapSandEnv() { if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
 function mapSandMat(sand) {
   if (MAPX.sandMat) return MAPX.sandMat;
@@ -6312,6 +6308,33 @@ float seaH(vec2 p) { float d = shoreD(p), al = along(p); return seaHq(p, d, cres
 // 12-30 手機不燙：離岸 13 公尺外水深超過 0.75 公尺，本來就完全不透明，也沒有碎浪、沒有沖上沙灘的泡沫（算出來都是 0）→ 另外一塊用不透明畫，省掉那些算式和它後面的天空；樣子不變
 //   改浪高、海底斜度、碎浪的範圍時要重算這個數（tests/verify-floor-material.cjs 會擋）
 const SEA_OUT = -13;
+// 海的光照也跟沙地一樣直接在世界座標算（sandShort 的說明）：公式照 three 的，只是海是灰階反光、沒有金屬，很多向量運算變成一個數字
+const seaShort = (f) => {
+  const i = f.indexOf('#include <roughnessmap_fragment>'), j = f.indexOf('#include <opaque_fragment>'); if (i < 0 || j < i) throw new Error('海的短算式對不上 three 的材質');
+  const lit = (dir, col) => `{ vec3 sd = ${dir} * mat3(viewMatrix); float nl = dot(wn, sd), c2 = max(2.0 + 2.0 * dot(wv, sd), 1e-6), vh = 0.5 * sqrt(c2), nh = max(nl + nv, 0.0); nl = saturate(nl); nh = min(nh * nh / c2, 1.0); float dn = nh * (a2 - 1.0) + 1.0;
+        outgoingLight += nl * ${col} * (lam + (0.04 + 0.96 * exp2((-5.55473 * vh - 6.98316) * vh)) * 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nc * nc) + nc * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6) * RECIPROCAL_PI * a2 / (dn * dn)); }`;
+  return 'varying vec3 vNw;\nuniform sampler2D uEn;\n' + f.slice(0, i) + `vec3 mn = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mn.xy *= normalScale;
+      vec3 wg = normalize(vNw), tx = normalize(vec3(1.0, 0.0, 0.0) - wg * wg.x), wn = normalize(tx * mn.x + cross(wg, tx) * mn.y + wg * mn.z), wv = normalize(cameraPosition - vec3(vXZ.x, vSY, vXZ.y)), gn = normalize(vNormal), gd = max(abs(dFdx(gn)), abs(dFdy(gn)));
+      float ro = min(mix(0.06, 0.85, gFoam) + max(max(gd.x, gd.y), gd.z), 1.0), a2 = ro * ro * ro * ro, nv = dot(wn, wv), nc = saturate(nv);
+      vec3 lam = diffuseColor.rgb * RECIPROCAL_PI, outgoingLight = ambientLightColor * lam, rv = reflect(-wv, wn);
+      #if NUM_DIR_LIGHTS > 0
+      for (int i = 0; i < NUM_DIR_LIGHTS; i++) ${lit('directionalLights[i].direction', 'directionalLights[i].color')}
+      #endif
+      #if NUM_POINT_LIGHTS > 0
+      for (int i = 0; i < NUM_POINT_LIGHTS; i++) { IncidentLight L; getPointLightInfo(pointLights[i], -vViewPosition, L); ${lit('L.direction', 'L.color')} }
+      #endif
+      #if NUM_HEMI_LIGHTS > 0
+      outgoingLight += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * dot(wn, hemisphereLights[0].direction * mat3(viewMatrix)) + 0.5) * lam;
+      #endif
+      #ifdef USE_ENVMAP
+      { vec3 ir = envMapIntensity * texture2D(uEn, wn.xz * 0.5 + 0.5).rgb, ra = ro > 0.6 ? ir : envMapIntensity * textureCubeUV(envMap, normalize(mix(rv, wn, ro * ro)), ro).rgb;
+        float x = 1.0 - ro, dq = min(x * x, exp2(-9.28 * nc)) * x + 0.0425 - 0.0275 * ro, fa = 1.04 - 0.572 * ro - 1.04 * dq, fb = 1.04 * dq + 0.022 * ro - 0.04, si = 0.04 * fa + fb, em = 1.0 - fa - fb, mu = si * 0.085714 / (1.0 - em * 0.085714) * em;
+        outgoingLight += ra * si + ir * (mu + diffuseColor.rgb * (1.0 - si - mu)); }
+      #endif
+      { float sd = max(dot(rv, uSunV * mat3(viewMatrix)), 0.0);   // 太陽在浪上的反光，一閃一閃
+        outgoingLight += (vec3(1.0, 0.84, 0.6) * pow(sd, 300.0) * 7.0 + vec3(1.0, 0.72, 0.45) * pow(sd, 40.0) * 0.6) * (1.0 - gFoam); }
+      ` + f.slice(j);
+};
 function mapBuildSea() {
   const st = MAP_LITE ? 1.7 : 1.25, gr = MAP_LITE ? 1.11 : 1.09, xs = mapSeaAxis(-700, 700, -36, 36, st, gr), zs = mapSeaAxis(-900, 300, -45, 35, st, gr), nx = xs.length, nz = zs.length;
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), nor = new Float32Array(nx * nz * 3), idx = [], out = [], D = new Float32Array(nx * nz);
@@ -6326,7 +6349,7 @@ function mapBuildSea() {
   const nm = mapWaveTex(), U = { uT: { value: 0 }, uFoam: { value: mapFoamTex() }, uSunV: { value: new THREE.Vector3() }, uEn: { value: null } };
   const mk = (far) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: !far, roughness: 0.06, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.3 });   // 天空倒影太強海會變灰白
   // 12-29 手機不燙：岸邊距離、浪的位置以前在每一點重算三次 → 算一次大家用（結果一樣）；天空光、貼圖方向跟沙地用同一個省法
-  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea4L' + (far ? 'F' : '') : 'mapSea2';
+  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea5L' + (far ? 'F' : '') : 'mapSea2';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = MAP_SEA_GLSL + '\nvarying vec2 vXZ;\nvarying float vSY;\n' + sh.vertexShader
@@ -6356,7 +6379,7 @@ function mapBuildSea() {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 rv = reflect(-normalize(vViewPosition), normal); float sd = max(dot(rv, uSunV), 0.0);   // 太陽在浪上的反光，一閃一閃
         totalEmissiveRadiance += (vec3(1.0, 0.84, 0.6) * pow(sd, 300.0) * 7.0 + vec3(1.0, 0.72, 0.45) * pow(sd, 40.0) * 0.6) * (1.0 - gFoam); }`);
-    if (MAP_LITE) sh.fragmentShader = worldUvGlsl(envUpGlsl(sh.fragmentShader));
+    if (MAP_LITE) { sh.fragmentShader = seaShort(sh.fragmentShader); sh.vertexShader = 'varying vec3 vNw;\n' + sh.vertexShader.replace('vXZ = p0;', 'vXZ = p0; vNw = objectNormal;'); }
   };
   return m; };
   const mesh = (ix, far) => { const o = new THREE.Mesh(geoOf(ix), mk(far)); o.receiveShadow = true; o.raycast = () => {}; if (far) o.userData.last = 49; else o.renderOrder = -1; return o; };   // 外海比海底的沙、天空早畫：被它蓋住的不用算
