@@ -52,7 +52,7 @@ async function previewDraw(img, code, opt, getR) {
   }
   else if (opt.tight) { camera.position.set(.25, 1.0, 2.65); camera.lookAt(0, .8, 0); } else { camera.position.set(.35, 1.0, 2.95); camera.lookAt(0, .78, 0); }   // tight＝裝備面板的大預覽；head＝天梯用大頭照
   if (opt.soft?.()) await warmDraw(previewR, scene, camera);
-  previewR.render(scene, camera); if (opt.soft?.()) await drawn(previewR); img.src = previewR.domElement.toDataURL(); previewR._note(av.g); dropPlayer(av);
+  const jt = performance.now(); previewR.render(scene, camera); globalThis.vbPerfJob?.('頭像', performance.now() - jt); if (opt.soft?.()) await drawn(previewR); img.src = previewR.domElement.toDataURL(); previewR._note(av.g); dropPlayer(av);
 }
 
 // 12-07 七天任務第 7 天領完跳出的「選一款限量 T 恤」：自己的角色穿上那一款，正面、背面各拍一張

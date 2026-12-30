@@ -153,7 +153,7 @@ export function createGameCore(S = {}) {
     for (const t of list) {
       if (TEX_SENT.get(t) === t.version) continue;
       await realBreath(true); if (renderer.getContext().isContextLost()) return;
-      try { renderer.initTexture(t); TEX_SENT.set(t, t.version); } catch (e) { /* 不支援就等畫的時候再送 */ }
+      const jt = performance.now(); try { renderer.initTexture(t); TEX_SENT.set(t, t.version); globalThis.vbPerfJob?.('送貼圖', performance.now() - jt); } catch (e) { /* 不支援就等畫的時候再送 */ }
     }
   }
   const TEX_SENT = new WeakMap();

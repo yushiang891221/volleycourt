@@ -93,11 +93,18 @@ globalThis.vbPerfJob = vbPerfJob;
 const perfGpu = () => { try { return [renderer.info.programs?.length || 0, renderer.info.memory?.textures || 0]; } catch (e) { return [0, 0]; } };
 const perfProg = (n) => { try { return renderer.info.programs.slice(-n).map((p) => { const k = String(p.cacheKey).replace(/onBeforeCompile\([^)]*\)\s*\{\s*\}/g, ''); return k.split(',', 1)[0].slice(0, 9) + '~' + k.slice(-34).replace(/\s+/g, ' '); }).join(' ; '); } catch (e) { return ''; } };   /* 12-29 只多 1～3 種時記下是哪一種（正式站一半的開場停頓都是只多 1 種，不知道是誰） */
 // 12-29 iPhone 沒有「長工作」紀錄，停住時分不出是程式卡住還是在等顯示晶片 → 開局 15 秒每 25 毫秒跳一下：停的那段最久多久沒跳（慢格第 9 格）；跟那格一樣長＝程式卡住，很短＝在等晶片
+// 12-31 iPhone 開局停頓六成是「更新、畫圖都小、程式卡住、沒有任何工作紀錄」→ 多記兩格：第 10 格＝那張畫面我們的程式總共花多久（含名牌、介面），
+//   第 11 格＝程式做完到下一件工作輪得到要多久（瀏覽器排版、把畫面送給顯示晶片）；兩格都小＝卡在畫面以外的背景工作（看 jobs）
+function perfPost() {
+  const S = START_PERF; if (!S.on) return;
+  if (!S.mc) { S.mc = new MessageChannel(); S.mc.port1.onmessage = () => { if (S.pt) S.po = Math.max(S.po, performance.now() - S.pt); S.pt = 0; }; }
+  S.pt = performance.now(); S.mc.port2.postMessage(0);
+}
 function perfBeat() { const S = START_PERF, t = performance.now(); S.bk = Math.max(S.bk, t - S.beat); S.beat = t; }
 function startPerfTick(now) {
   const S = START_PERF, live = !!(VM.on && walk.on && !RP.on);
   if (live && !S.was && !S.done) {
-    Object.assign(S, { on: true, done: true, t0: now, last: now, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], lt: [], rx: VM.wire?.rxAt || 0, gap: 0, off: VM.wire?.offset ?? null, offN: 0, jobs: [], beat: now, bk: 0, bp: 0 }); [S.pg, S.tx] = perfGpu(); clearInterval(S.iv); S.iv = setInterval(perfBeat, 25);
+    Object.assign(S, { on: true, done: true, t0: now, last: now, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], lt: [], po: 0, pt: 0, rx: VM.wire?.rxAt || 0, gap: 0, off: VM.wire?.offset ?? null, offN: 0, jobs: [], beat: now, bk: 0, bp: 0 }); [S.pg, S.tx] = perfGpu(); clearInterval(S.iv); S.iv = setInterval(perfBeat, 25);
     try { if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) { S.obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) S.lt.push([Math.round(e.startTime - S.t0), Math.round(e.duration)]); }); S.obs.observe({ type: 'longtask' }); } } catch (e) { S.obs = null; }
   }
   S.was = live;
@@ -107,19 +114,20 @@ function startPerfTick(now) {
   if (dt > 5000) { startPerfEnd(false); return; }   /* 12-15：停了好幾分鐘（直拿、鎖畫面但沒切背景）＝不是卡，不算 */
   const [pg, tx] = perfGpu(), dpg = pg - S.pg, dtx = tx - S.tx; S.pg = pg; S.tx = tx;
   perfBeat(); const bk = Math.round(S.bp <= dt * 1.2 ? Math.max(S.bk, S.bp) : S.bk); S.bp = S.bk; S.bk = 0;   /* 連前一格一起看：卡住時瀏覽器會先補跑一格時間舊的，那格就把紀錄用掉了 */
+  const po = Math.round(Math.max(S.po, S.pt ? performance.now() - S.pt : 0)); S.po = S.pt = 0;
   if (dt > 50) S.n50++;
-  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr), dpg, dtx, dpg > 0 && dpg < 4 ? perfProg(dpg) : '', bk]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
+  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr), dpg, dtx, dpg > 0 && dpg < 4 ? perfProg(dpg) : '', bk, Math.round(PERF_WK), po]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
   S.worst = Math.max(S.worst, dt);
   const w = VM.wire; if (w) { if (w.rxAt && w.rxAt !== S.rx) { if (S.rx) S.gap = Math.max(S.gap, w.rxAt - S.rx); S.rx = w.rxAt; } if (w.offset != null && S.off != null && Math.abs(w.offset - S.off) > 100) S.offN++; if (w.offset != null) S.off = w.offset; }
   if (now - S.t0 >= 15000 || !live) startPerfEnd(live);
 }
 function startPerfEnd(send) {
-  const S = START_PERF; S.on = false; clearInterval(S.iv); try { S.obs?.disconnect(); } catch (e) { /* ignore */ } S.obs = null;
+  const S = START_PERF; S.on = false; clearInterval(S.iv); try { S.mc?.port1.close(); } catch (e) { /* ignore */ } S.mc = null; try { S.obs?.disconnect(); } catch (e) { /* ignore */ } S.obs = null;
   if (!send || !(S.worst >= 250 || S.n100 >= 5)) return;
   const lt = S.lt.slice().sort((x, y) => y[1] - x[1]), real = [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length;
   globalThis.errReport?.note('game', '開局卡頓', {
     worst: Math.round(S.worst), n50: S.n50, n100: S.n100, fps: Math.round(S.frames / Math.max(1, (S.last - S.t0) / 1000)),
-    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms, 這段新編譯幾個畫法, 多幾張貼圖, 是哪幾種, 程式最久多久沒動]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
+    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms, 這段新編譯幾個畫法, 多幾張貼圖, 是哪幾種, 程式最久多久沒動, 那張我們的程式總共幾 ms, 做完到輪得到下一件幾 ms]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
     jobs: S.jobs.length ? S.jobs : null,   /* [開局第幾 ms 開始, 哪種工作, 花幾 ms] */
     lt: lt.length ? { n: lt.length, sum: lt.reduce((a, x) => a + x[1], 0), top: lt.slice(0, 5) } : null,
     real, ai: VM.ai?.size || 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, gap: Math.round(S.gap), offN: S.offN,
@@ -216,7 +224,7 @@ function tick(now) {
   /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
      比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(Math.min(PHONE_PACE.next, now) + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }   /* 12-28 Math.min＝早到一點點（2 ms 內）就算準時：以前螢幕只要比 60 快一點（60.2 Hz）會越積越早，每幾秒固定漏畫一張 */
-  const w0 = performance.now(); fpsTick(now); frameT = now; drawFrame(false); PERF_WK = performance.now() - w0;
+  const w0 = performance.now(); fpsTick(now); frameT = now; drawFrame(false); PERF_WK = performance.now() - w0; if (START_PERF.on) perfPost();
   if (MATCH_PERF.on) { const M = MATCH_PERF, g = now - M.dl; M.dl = now; M.wk += PERF_WK; M.wn++; if (g < 1000 && walk.on && !RP.on && !phoneCalm()) { M.dn++; M.dms += g; if (g > 20) M.d20++; } }   /* 12-28 真的畫了幾張（fps 數的是螢幕更新次數，120 Hz 的手機會記成 75～120） */
   if (PROBE.k) PROBE.step(now);
 }

@@ -21,8 +21,8 @@ function vbHitWarm() {
   const next = () => {
     if (!jobs.length) return;
     if (!walk.on || RP.on || (VM.on && VM.phase === 'rally')) { setTimeout(next, 300); return; }
-    let again = false; try { again = jobs[0]() === true; } catch (e) { console.warn('[預先準備] 第一次碰球', e); }
-    if (!again) jobs.shift(); setTimeout(next, again ? 500 : 60);
+    const jt = performance.now(); let again = false; try { again = jobs[0]() === true; } catch (e) { console.warn('[預先準備] 第一次碰球', e); }
+    globalThis.vbPerfJob?.('碰球先備' + jobs.length, performance.now() - jt); if (!again) jobs.shift(); setTimeout(next, again ? 500 : 60);
   };
   setTimeout(next, 60);
 }

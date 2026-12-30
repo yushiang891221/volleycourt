@@ -19,9 +19,9 @@ async function fpWarm(av, R) {
   for (const [o, m] of L) {
     if (seen.has(m)) continue; seen.add(m);
     await realBreath(true); if (R.dead || av.real !== R || R.fpcOn || renderer.getContext().isContextLost()) return;   // 人換掉了、已經切過去了：不用再準備
-    const was = o.material, rt = renderer.getRenderTarget(); let p = null; o.material = m; renderer.setRenderTarget(vbWarmRT());
+    const jt = performance.now(), was = o.material, rt = renderer.getRenderTarget(); let p = null; o.material = m; renderer.setRenderTarget(vbWarmRT());
     try { p = renderer.compileAsync(o, camera, scene); } finally { renderer.setRenderTarget(rt); o.material = was; }
-    await p; if (R.dead || av.real !== R || R.fpcOn) return;
+    globalThis.vbPerfJob?.('第一人稱先備', performance.now() - jt); await p; if (R.dead || av.real !== R || R.fpcOn) return;
     const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, m) : new THREE.Mesh(o.geometry, m);
     if (o.isSkinnedMesh) { g.bindMode = 'detached'; g.bind(o.skeleton, o.bindMatrix); }   // 共用同一副骨架，但是跟著分身自己的位置（才會在地板下面）
     g.position.set(0, -50, 0); g.scale.setScalar(0.001); g.frustumCulled = false; g.receiveShadow = o.receiveShadow; g.renderOrder = o.renderOrder; g.raycast = () => {}; scene.add(g);

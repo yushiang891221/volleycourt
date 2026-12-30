@@ -82,9 +82,11 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
     const t0 = performance.now(), par = this.extensions.get('KHR_parallel_shader_compile') !== null;
     return new Promise((resolve) => {
       const check = () => {
+        const jt = performance.now();
         try {
           if (glc.isContextLost()) { resolve(sc); return; }
           mats.forEach((m) => { const p = props.get(m).currentProgram; if (!p || p.isReady()) mats.delete(m); });
+          globalThis.vbPerfJob?.('問編好沒', performance.now() - jt);
         } catch (e) { resolve(sc); return; }
         if (!mats.size || performance.now() - t0 > 8000) { resolve(sc); return; }
         setTimeout(check, 10);
@@ -108,7 +110,7 @@ async function sendTextures(list) {
   for (const t of list) {
     if (TEX_SENT.get(t) === t.version) continue;
     await realBreath(true); if (renderer.getContext().isContextLost()) return;
-    try { renderer.initTexture(t); TEX_SENT.set(t, t.version); } catch (e) { /* 不支援就等畫的時候再送 */ }
+    const jt = performance.now(); try { renderer.initTexture(t); TEX_SENT.set(t, t.version); globalThis.vbPerfJob?.('送貼圖', performance.now() - jt); } catch (e) { /* 不支援就等畫的時候再送 */ }
   }
 }
 const TEX_SENT = new WeakMap();

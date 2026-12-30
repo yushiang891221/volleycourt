@@ -31,8 +31,8 @@ ok(/const B = av\.real && av\.real\.root\.visible && av\.real\.B/.test(src('07-z
 ok(g.includes('renderer.initTexture(vbHaloRingTex())'), '第一次碰球要用的光圈小圖，開賽前就先畫好、送好');
 // 12-28 比賽中補拍隊友頭像會停 1 秒 → 比賽中先在背景編譯、貼圖分開送，好了才畫；大廳（排行榜一次很多張）照舊直接畫
 const cpj = fs.readFileSync(path.join(__dirname, '..', 'js/character-panel.js'), 'utf8'), wd = fs.readFileSync(path.join(__dirname, '..', 'js/gl-safe.js'), 'utf8').match(/async function warmDraw\([\s\S]*?\n\}/);
-ok(/soft: \(\) => VM\.on/.test(src('07-z-team-map.js')) && g.includes('soft: () => VM.on') && /if \(opt\.soft\?\.\(\)\) await warmDraw\(previewR, scene, camera\);\r?\n\s*previewR\.render/.test(cpj), '比賽中拍頭像：先在背景準備好才畫');
-ok(/previewR\.render\(scene, camera\); if \(opt\.soft\?\.\(\)\) await drawn\(previewR\); img\.src = previewR\.domElement\.toDataURL\(\)/.test(cpj), '比賽中拍頭像：等顯示卡畫好才取圖');
+ok(/soft: \(\) => VM\.on/.test(src('07-z-team-map.js')) && g.includes('soft: () => VM.on') && /if \(opt\.soft\?\.\(\)\) await warmDraw\(previewR, scene, camera\);\r?\n\s*const jt = performance\.now\(\); previewR\.render/.test(cpj), '比賽中拍頭像：先在背景準備好才畫');
+ok(/previewR\.render\(scene, camera\);[^\n]* if \(opt\.soft\?\.\(\)\) await drawn\(previewR\); img\.src = previewR\.domElement\.toDataURL\(\)/.test(cpj), '比賽中拍頭像：等顯示卡畫好才取圖');
 (async () => {
   const run = async (r) => { const t = Date.now(); await new Function('return ' + wd[0])()(r, { traverseVisible: (f) => f({ material: { map: { isTexture: true, image: {} } } }) }, {}); return Date.now() - t; };
   let n = 0, up = 0, got = 0; await run({ compile() {}, initTexture() { up++; }, info: { programs: [{ isReady: () => ++n > 3, getUniforms() { got = n; }, getAttributes() {} }] } });
