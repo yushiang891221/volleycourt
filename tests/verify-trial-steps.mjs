@@ -52,20 +52,20 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
   { const E = make(); E.pf = false; assert.equal(E.pass(), '', '不是新的舉球操作（電腦版）不出現'); E.old = true; assert.equal(E.pass(), 'setL', '半輔助：也教（字是那一套）'); E.old = false; E.raw = true; E.T.setN = 0; assert.equal(E.pass(), 'setL', '輔助關（預設）：也教'); E.raw = false; E.pf = true; E.T.setN = 0; assert.equal(E.pass({ last: 'me' }), ''); assert.equal(E.pass({ team: 1 }), ''); assert.equal(E.pass({ serve: true }), ''); E.T.learned = false; assert.equal(E.pass(), ''); E.T.skip = true; assert.equal(E.pass(), 'setL', '按跳過的人也看得到'); }
   { const E = make(); E.T.prompt = 'end'; E.VM.touch = { team: 1, n: 1, last: 'x' }; E.go(); assert.equal(E.T.prompt, 'end', '別的提示不動'); }
 }
-{ // 12-28 省後台次數：open 馬上送，其他合成一包；當掉來不及送的下次補送；測試站（正式站接口可能還是舊的）照舊一步一包
+{ // 12-28 省後台次數：open、start 馬上送（12-30 加 start），其他合成一包；當掉來不及送的下次補送；測試站（正式站接口可能還是舊的）照舊一步一包
   const ls = {}, a = await open(ls), T = globalThis.setTimeout; let t = []; globalThis.setTimeout = (fn, ms) => (t.push([fn, ms]), 1);
-  a.m.trialStep('open'); assert.equal(a.sent.length, 1, 'open 馬上送'); for (const x of ['start', 'move', 'recv']) a.m.trialStep(x);
-  assert.equal(a.sent.length, 1); assert.deepEqual(t.map((x) => x[1]), [20000], '只排一個計時器'); t[0][0](); assert.deepEqual(a.sent[1][1], { s: ['start', 'move', 'recv'], d: 'phone' }); a.m.flushSteps(); assert.equal(a.sent.length, 2, '送過的不再送');
-  a.m.trialStep('set'); a.m.trialStep('spike'); const b = await open(ls); b.m.flushSteps(); assert.deepEqual(b.sent.map((x) => x[1].s), [['set', 'spike']], '當掉的下次補送'); a.m.flushSteps(); assert.equal(a.sent.length, 2, '別頁送過的不重複');
-  const c = await open({}); for (const x of ['start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done']) c.m.trialStep(x); c.m.flushSteps(); assert.deepEqual(c.sent.map((x) => x[1].s.length), [8, 2], '一包最多 8 步'); assert.ok(c.sent.every((x) => x[2].body.length <= 200));
+  a.m.trialStep('open'); a.m.trialStep('start'); assert.deepEqual(a.sent.map((x) => x[1].s), ['open', 'start'], 'open、start 馬上送'); assert.equal(t.length, 0); for (const x of ['move', 'recv', 'set']) a.m.trialStep(x);
+  assert.equal(a.sent.length, 2); assert.deepEqual(t.map((x) => x[1]), [20000], '只排一個計時器'); t[0][0](); assert.deepEqual(a.sent[2][1], { s: ['move', 'recv', 'set'], d: 'phone' }); a.m.flushSteps(); assert.equal(a.sent.length, 3, '送過的不再送');
+  a.m.trialStep('spike'); a.m.trialStep('block'); const b = await open(ls); b.m.flushSteps(); assert.deepEqual(b.sent.map((x) => x[1].s), [['spike', 'block']], '當掉的下次補送'); a.m.flushSteps(); assert.equal(a.sent.length, 3, '別頁送過的不重複');
+  const c = await open({}); for (const x of ['move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done']) c.m.trialStep(x); c.m.flushSteps(); assert.deepEqual(c.sent.map((x) => [].concat(x[1].s).length), [8, 1], '一包最多 8 步'); assert.ok(c.sent.every((x) => x[2].body.length <= 200));
   { const ls2 = {}, q = await open(ls2); q.m.flushSteps(); assert.deepEqual(ls2, {}, '沒有東西要送就不能寫存檔（測試站「重新測」剛清空）'); }
   const e = await open({}, { host: 'private-test.volleycourt-static.pages.dev' }); e.m.trialStep('start'); e.m.trialStep('move'); e.m.flushSteps(); assert.equal(e.steps(), 'start,move');
   // 20 秒還沒到就走：切到背景、關掉分頁都要馬上送，而且只送一次
   for (const how of ['切到背景', '關掉分頁']) {
     const L = {}, on = (k, f) => { (L[k] ||= []).push(f); }; Object.assign(globalThis, { document: { visibilityState: 'visible', addEventListener: on }, addEventListener: on });
-    const p = await open({}); p.m.trialStep('open'); p.m.trialStep('start'); p.m.trialStep('move'); assert.equal(p.sent.length, 1, '還在等');
+    const p = await open({}); p.m.trialStep('open'); p.m.trialStep('start'); p.m.trialStep('move'); p.m.trialStep('recv'); assert.equal(p.sent.length, 2, '後兩步還在等');
     if (how === '切到背景') { document.visibilityState = 'hidden'; L.visibilitychange.forEach((f) => f()); } L.pagehide.forEach((f) => f());
-    assert.deepEqual(p.sent.map((x) => x[1].s), ['open', ['start', 'move']], how + '：不能漏記'); assert.equal(p.sent[1][2].keepalive, true, '頁面關了也要送完'); delete globalThis.document; delete globalThis.addEventListener;
+    assert.deepEqual(p.sent.map((x) => x[1].s), ['open', 'start', ['move', 'recv']], how + '：不能漏記'); assert.equal(p.sent[2][2].keepalive, true, '頁面關了也要送完'); delete globalThis.document; delete globalThis.addEventListener;
   }
   globalThis.setTimeout = T;
 }

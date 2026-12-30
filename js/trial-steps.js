@@ -7,7 +7,7 @@
 //   不送：本機、爬蟲、測試站的「用訪客身分測試」（可以一直重來）
 const SENT = 'vb.trial.steps', STEPS = ['open', 'start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done', 'doneT', 'doneS', 'login', 'real'];
 let here = [];   // 不能存檔的瀏覽器：至少這一頁不重複送
-//   12-28 省網站後台次數（一天 10 萬次，試玩佔四成）：open 馬上送，其他的先排著，20 秒或離開頁面時合成一包；當掉來不及送的存在 WAIT，下次開頁補送
+//   12-28 省網站後台次數（一天 10 萬次，試玩佔四成）：open、start 馬上送（12-30：start 排著會漏，離開體驗場回首頁那一刻常常沒送到），其他的先排著，20 秒或離開頁面時合成一包；當掉來不及送的存在 WAIT，下次開頁補送
 const WAIT = 'vb.trial.wait', PACK = 8;   // 測試站送到正式站的接口，那邊可能還是舊版（只收一步）→ 一步一包
 const site = () => { const host = location.hostname; return /(^|\.)volleycourt-static\.pages\.dev$/.test(host) ? 'test' : /(^|\.)playone\.fyi$/.test(host) ? 'real' : ''; };
 let mem = [], timer = 0;
@@ -25,7 +25,7 @@ export function flushSteps() {
 }
 function queue(step) {
   try { localStorage.setItem(WAIT, [...waiting(), step].join(',')); } catch { mem.push(step); }
-  if (step === 'open') flushSteps(); else if (!timer) timer = setTimeout(flushSteps, 20000);
+  if (step === 'open' || step === 'start') flushSteps(); else if (!timer) timer = setTimeout(flushSteps, 20000);
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSteps(); }); addEventListener('pagehide', flushSteps);
