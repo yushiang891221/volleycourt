@@ -15,6 +15,7 @@ export { letter, seedOrder, drawBracket, advance, matchLabel, podiumOf, roundNam
 export const CLOSE_MIN = 5, REMIND_MIN = 10, NEXT_GAP = 60e3, LOST_MAX = 90 * 60e3, NO_SHOW = 10 * 60e3;
 // 開房後等人等多久（主辦可以設 3～20 分鐘，預設 10）
 export const waitMs = c => (Number.isInteger(c?.wait_min) ? c.wait_min * 60e3 : NO_SHOW);
+export const sizeOf = c => ([2, 4].includes(c?.size) ? c.size : 6);   // 12-30 幾人制（supabase/097；沒有這一欄＝6 對 6）
 export const HOST_MAX = 60 * 60e3;   // 等主辦決定最多等 1 小時（使用者 12-25「改短一點」，本來 5 小時）：都沒人按就取消、報名費全退
 export const SOON = [30, 5];   // 隔了一段時間才打的場次（改天、休息、暫停後）：開打前幾分鐘提醒
 
@@ -50,7 +51,7 @@ export function createCups(deps) {
   const say = new Map();           // 盃賽編號 → 報到人數不夠時主辦選的：1＝有人報到的隊都上場（缺人電腦補）、0＝不夠的隊棄權
   let list = [], busy = false, lastAt = 0;
   const at = c => Date.parse(c.starts_at), mins = m => m * 60e3;
-  const info = c => ({ id: c.id, name: c.name, starts_at: c.starts_at });
+  const info = c => ({ id: c.id, name: c.name, starts_at: c.starts_at, ...(sizeOf(c) !== 6 ? { size: sizeOf(c) } : {}) });   // size：觀眾要用一樣的模式進場，場地才會一樣
   // 等主辦決定：還在等就每次檢查（15～60 秒）都送。比賽頁也連著大廳但不看這則，只送一次會被它吃掉；大廳那邊同一次（n）只跳出來一次，其他只亮紅點
   const askHost = (c, x) => deps.push(c.host, { k: 'cup', e: 'ask', cup: info(c), ...x });
   const pushAll = (users, msg) => { for (const u of users) deps.push(u, msg); };
@@ -61,9 +62,9 @@ export function createCups(deps) {
   };
   const teamList = (id, t) => (ents.get(id) || []).filter(e => e.team === t && e.u);
   const users = list => list.map(e => e.u).filter(Boolean);
-  // 12-22 每隊最多 6～8 人（supabase/071）：名單本來就照報名順序（球隊賽＝隊長勾的順序），有報到的前 6 位上場、後面有報到的是替補（使用者「前面報的人沒報到就會再開賽前遞補上去後面的人」）；
+  // 12-22 每隊最多 6～8 人（supabase/071）：名單本來就照報名順序（球隊賽＝隊長勾的順序），有報到的前幾位（幾人制就幾位）上場、後面有報到的是替補（使用者「前面報的人沒報到就會再開賽前遞補上去後面的人」）；
   //   假人排在真人後面、也佔位子（房間裡由電腦補）
-  const lineup = (c, t) => { const ok = (ents.get(c.id) || []).filter(e => e.team === t && e.checked), on = ok.slice(0, 6); return { on: on.filter(e => e.u), bench: ok.slice(6).filter(e => e.u) }; };
+  const lineup = (c, t) => { const ok = (ents.get(c.id) || []).filter(e => e.team === t && e.checked), on = ok.slice(0, sizeOf(c)); return { on: on.filter(e => e.u), bench: ok.slice(sizeOf(c)).filter(e => e.u) }; };
   // 隊名：球隊賽寫球隊名字（名單的 sq），個人賽「A 隊」
   const tname = (c, t) => (ents.get(c.id) || []).find(e => e.team === t && e.sq)?.sq || `${letter(t)} 隊`;
 
@@ -106,7 +107,7 @@ export function createCups(deps) {
       pushAll(users(ents.get(c.id) || []), { k: 'cup', e: 'update', cup: info(c) });
       return;
     }
-    const rt = await deps.ratingsOf(teams.flat().map(e => e.u), '6v6');
+    const rt = await deps.ratingsOf(teams.flat().map(e => e.u), sizeOf(c) === 2 ? '2v2' : '6v6');
     if (br.wd?.length && br.wd.some(t => t === m.a || t === m.b)) return;
     const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: rt.get(e.u)?.rating ?? 500 }))),
       { r, i, bo: bestOf(c, br, r), wait: waitMs(c), round: matchLabel(br, r, i), teams: [m.a, m.b], tn: [tname(c, m.a), tname(c, m.b)], bench: ln.map(x => x.bench.map(e => ({ player: e.u, name: e.name }))) });
@@ -286,7 +287,7 @@ export function createCups(deps) {
     const final = isDone(br), champ = cu.m.r === br.rounds.length - 1, pods = podiumOf(br), place = t => pods.find(x => x.t === t)?.p;
     // 決賽打完：頒獎畫面要的名次＋每隊隊員（報到的人，含假人）；要在存檔前算（存成 done 會清掉名單）
     //   12-25 季軍戰跟決賽同時打：決賽先打完就先頒冠亞軍；季軍戰比較晚打完，季軍戰那間房看完整的三名
-    const pod = final || champ ? pods.map(x => { const es = (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).slice(0, 6);   // 12-20 looks＝角色外觀（064；假人空字串＝電腦臉）
+    const pod = final || champ ? pods.map(x => { const es = (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).slice(0, sizeOf(cu));   // 12-20 looks＝角色外觀（064；假人空字串＝電腦臉）
       return { ...x, tn: tname(c, x.t), names: es.map(e => e.name), looks: es.map(e => (typeof e.look === 'string' ? e.look : '')) }; }) : null;
     const saved = await save(c, final ? 'done' : 'playing');
     log(cu.id, '打完', matchLabel(br, cu.m.r, cu.m.i), tname(c, m.a) + ' 對 ' + tname(c, m.b), '贏', tname(c, m.w), JSON.stringify(A));
