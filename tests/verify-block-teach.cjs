@@ -87,4 +87,14 @@ for (const phone of [false, true]) for (const at of AT) {
   const g = game(phone, at, 0); let ok = false, n = 0; for (let i = 0; i < 6000 && !g.out.length && !ok; i++) g.tick(1 / 60, (s) => { if (!s) return; if (/\?$/.test(s.ph) && ++n % 30 === 0) { s.auto = s.help = true; } });
   assert(ok || g.out[0]?.ok, `${phone ? '手機' : '電腦'}、站在 ${at}：不按也要走得完 ` + JSON.stringify([g.out, g.seen]));
 }
+// 12-30 使用者真手機「這個卡住了 一直閃」：來回拖、只拖一小段、先拖錯邊、按著鍵拖，都要往下走，而且不能停、放、停、放
+for (const phone of [false, true]) for (const [why, aim] of [['來回拖', (n) => 0.17 + 0.17 * Math.sin(n / 3)], ['拖一點點', (n) => Math.min(0.13, n * 0.01)], ['先拖錯邊', (n) => (n < 20 ? -n * 0.02 : Math.min(-0.2, -0.4 + (n - 20) * 0.01))], ['拖過頭', () => 0.5], ['拖到就彈回去', (n) => (n === 5 ? 0.31 : 0)]]) {
+  const g = game(phone, [4, 0], 0), { W, c } = g; let n = 0, flip = 0, was = null, wall = 0; const K = vm.runInContext('teachClock()', c);
+  for (let i = 0; i < 6000 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; const u = s.ui || ''; keys(g, s, u === 'go!' || s.ph === 'run'); if (s.ph === 'jump?') c.vbJump('block'); if (s.ph === 'move?' || s.ph === 'slide') { W.blkAim = aim(++n) * s.dir; wall++; if (was != null && was !== K.held) flip++; was = K.held; } });
+  assert(g.out[0]?.ok && g.out[0].hit.kind === 'stuff', `${phone ? '手機' : '電腦'} ${why}：要攔得到 ` + JSON.stringify(g.out)); assert(flip <= 1, `${why}：停住只能放開一次，不能一直閃 ${flip}`); assert(wall < 90, `${why}：1.5 秒內要往下走 ${wall}`);
+}
+{ // 手指按著、但是沒往球的方向拖：照樣停著；搖桿推在邊緣（一格有、一格沒有）走路時不能停停放放
+  const g = game(true, [4, 0], 0); let n = 0; for (let i = 0; i < 1500 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; keys(g, s, s.ph === 'go?' || s.ph === 'run'); if (s.ph === 'jump?') g.c.vbJump('block'); if (s.ph === 'move?') { n++; g.W.blkAim = -0.05 * s.dir * (n % 2); } }); assert(n > 300 && !g.out.length, '沒往球拖不能自己過');
+  const e = game(true, [5, -2.1], 0), K = vm.runInContext('teachClock()', e.c); let flip = 0, was = null; for (let i = 0; i < 3000 && !['wait', 'jump?'].includes(e.S()?.ph); i++) e.tick(1 / 60, (s) => { if (!s) return; keys(e, s, i % 3 !== 0); if (s.ph === 'go?' || s.ph === 'run') { if (was != null && was !== K.held) flip++; was = K.held; } }); assert(flip <= 2, '走路時一直停停放放 ' + flip);
+}
 console.log('verify-block-teach：全部通過');

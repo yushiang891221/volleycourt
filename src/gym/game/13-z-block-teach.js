@@ -4,7 +4,7 @@
 //   第二顆起不停，只亮信號（stage 1）：自己走到、自己跳、手自己移，碰到球才算會
 //   判定就是比賽的攔網（11-volley-control.js vbBlockTest）；這裡只決定對面舉到哪、往哪邊打：一律往場中間打，球過網時離身體 0.75～0.85 公尺（手不移就碰不到，要差 0.65 公尺內）
 var BLKT = null;
-const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.3, slow: 0.12 };   // x 站離網多遠；side 對面從左右哪裡扣；off 球離身體多遠（第一顆、之後）；aim 手要移多少；slow 手開始移以後時間多慢
+const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.34, go: 0.12, slow: 0.12 };   // x 站離網多遠；side 對面從左右哪裡扣；off 球離身體多遠（第一顆、之後）；go 往對的方向拖多少就算做到（約 30 像素），剩下的遊戲幫他移完；aim 移到哪；slow 手開始移以後時間多慢
 // 對面這一下舉到哪一邊：離玩家遠的那邊（一定要走），太遠就近的
 function blktSide(c, sg) { const [x, z] = toLocalOf(c, walk.x, walk.z), far = z > 0 ? -1 : 1; return Math.hypot(x - sg * BLKT_C.x, far * BLKT_C.side - z) < 4.2 ? far : -far; }
 // o：{ stage, c 球場, sg 我這邊, side 對面從哪邊扣, att()＝攻擊手（y 高度、vy）, el 字卡, ring(秀不秀, x, z), done(結果) }；b 還沒舉出來之前（對面剛接起來）也可以先叫，之後 blktSet
@@ -45,12 +45,14 @@ function blktTick(dt) {
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
   if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && d > BLKT_C.near && !S.jumped, ...S.at);   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < SETT_C.inn) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
-  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at) && !S.help) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
+  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (teachOff(S, settPushTo(S.at) || S.help)) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
   if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
   if (S.ph === 'air' && S.shot && toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z)[0] * S.sg > -0.4) blktHold('move');   // 飛到網子邊、看得出偏哪邊才停（剛打到就停的話，球還在他手上，跟字說的方向相反）
   if (S.ph === 'slide') {   // 時間很慢：手照真的時間移過去，看得到手碰到球
-    const need = clamp(walk.blkAim || 0, -0.5, 0.5) - (walk.blkShift || 0), m = 1.6 * wd; walk.blkShift = (walk.blkShift || 0) + clamp(need, -m, m);
-    const [lx] = toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z); if ((walk.blkShift || 0) * S.dir < BLKT_C.aim - 0.02 && lx * S.sg > -0.25) blktHold('move');   // 手還沒到，球先停在網子那邊等
+    // 12-30 使用者真手機「這個卡住了 一直閃」：以前手還沒到就再停住，來回拖會每一格停、放、停、放，手差一點點也不放行 → 開始移了就一定移到底，之後怎麼拖都不退回去
+    S.far = Math.max(S.far || 0, BLKT_C.aim, blktAim()); walk.blkAim = S.dir * S.far;
+    const need = walk.blkAim - (walk.blkShift || 0), m = 1.6 * wd; walk.blkShift = (walk.blkShift || 0) + clamp(need, -m, m);
+    const [lx] = toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z); K.rate(!walk.air ? 1 : (walk.blkShift || 0) * S.dir < BLKT_C.aim - 0.02 && lx * S.sg > -0.25 ? 0.01 : BLKT_C.slow);   // 手還沒到，球先在網子那邊幾乎不動地等
   }
   return K.held;
 }
@@ -63,7 +65,7 @@ function blktDid() {   // 停住時：做對了沒
   if (S.ph === 'jump?') { if (!(walk.air?.block || walk.jumpPrep)) return false; if (walk.air) walk.air.y = Math.max(walk.air.y, 0.001);   // 停住剛放開的那一格時間沒有走，高度還是 0 會被當成已經落地
     S.ph = 'air'; return true;
   }
-  if (blktAim() < BLKT_C.aim) return false; S.ph = 'slide'; return true;
+  const a = blktAim(); S.low = Math.min(S.low ?? a, a); if (walk.air && a < BLKT_C.go && a - S.low < BLKT_C.go) return false; S.ph = 'slide'; return true;   // 先拖錯邊的，從錯的那邊往回算
 }
 // ---- 他打下去那一刻（trialSteer）：球改往場中間打，過網時離玩家的身體 0.75～0.85 公尺
 function blktShot(b) {
@@ -95,9 +97,14 @@ function blktUi(k, hold = false) {
   card.innerHTML = `<b>${(ph ? tp : pc)[id]}</b>`;
 }
 // ---- 按鍵（00-imports-setup.js）：第一顆只有「攔網」有用，而且要等停住；空中拖、滑鼠照舊給遊戲
+// 手機第一顆：手指從哪裡開始拖都算（右半邊大多是按鍵，按完「攔網」手指也常常還沒放開，以前整個沒反應）；搖桿、已經在拖畫面的那根不算
+if (typeof addEventListener === 'function') addEventListener('pointermove', (e) => {
+  const S = BLKT; if (!S || S.stage || e.pointerType !== 'touch' || !walk.air?.block || walk.paused || walk.look?.id === e.pointerId || e.target?.closest?.('#joy, .joy-zone')) return;
+  const F = S.fing || (S.fing = {}), x = F[e.pointerId]; F[e.pointerId] = e.clientX; if (x != null) walk.blkAim = clamp((walk.blkAim || 0) + (e.clientX - x) * 0.004, -0.5, 0.5);
+}, { capture: true, passive: true });
 function blktInput(e) {
   const S = BLKT; if (!S || S.stage || !walk.on || walk.paused || VBSettings.isOpen || S.ph === 'out' || !(e.type === 'keydown' || e.type === 'pointerdown')) return;
-  const tg = e.target && e.target.closest ? e.target : null; let act = '';
+  const tg = e.target && e.target.closest ? e.target : null; let act = ''; if (e.pointerType === 'touch') (S.fing || (S.fing = {}))[e.pointerId] = e.clientX;
   if (e.type === 'keydown') { if (/INPUT|TEXTAREA|SELECT/.test(tg?.tagName || '')) return; act = TEACH_KEY[VBSettings.key(e)] || ''; }
   else if (tg?.closest('button[data-act]')) act = TEACH_ACT[tg.closest('button[data-act]').dataset.act] || 'x';
   else if (e.pointerType === 'mouse' && locked() /* 滑鼠還沒鎖住：讓他點一下鎖回來，不然移不了手 */ && !tg?.closest('button, a, input, select, dialog, [role="dialog"]')) act = 'x';

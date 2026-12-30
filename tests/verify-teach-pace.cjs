@@ -28,12 +28,19 @@ for (const [k, fn, why] of [['set', 'teachSetDone', '太早放開'], ['recv', 't
 { // 停住的出口：停 7 秒示範；有在按、再 7 秒還沒做到就幫他，這一課過去、之後再提醒；完全沒動的人一直等
   const run = (busy, sec, o = {}) => {
     const g = lesson(), { c, T } = g, S = { ph: 'move?', dir: 1, b: {} }; let W = 0, more = null, help = null; c.S0 = S; T.clock = { held: true, real: () => W }; T.stk = {}; c.VBSettings = { isOpen: false }; c.walk.keys = new Set(); c.walk.joy = { x: 0, y: 0 };
-    vm.runInContext(rd('13-z-teach-stuck.js') + '\nstuckShow = (id) => { TEACH.stkUi = id; }; stuckDrop = () => { TEACH.dropped = 1; }; SPK = SETT = RECT = null; BLKT = S0;', c);
-    for (; W < sec * 1000; W += 1000 / 60) { if (o.tap && W % 3000 < 17) { T.clock.held = false; c.teachStuck(); T.clock.held = true; } if (busy) T.act = Math.round(W / (1000 / 60)) % 30 === 0; c.teachStuck(); if (T.stkUi && more == null) more = W / 1000; if (S.help && help == null) help = W / 1000; } return { g, T, more, help };
+    vm.runInContext(rd('13-z-teach-stuck.js') + '\nstuckShow = (T, id) => { TEACH.stkUi = id; }; stuckDrop = () => { TEACH.dropped = 1; }; SPK = SETT = RECT = null; BLKT = S0;', c);
+    for (; W < sec * 1000; W += 1000 / 60) { if (o.tap && W % 3000 < 17) { T.clock.held = false; c.teachStuck(); T.clock.held = true; } if (busy && Math.round(W / (1000 / 60)) % 30 === 0) vm.runInContext('STUCK.act = true', c); c.teachStuck(); if (T.stkUi && more == null) more = W / 1000; if (S.help && help == null) help = W / 1000; } return { g, T, more, help };
   };
   const a = run(true, 16); assert(Math.abs(a.more - 7) < 0.2 && Math.abs(a.help - 14) < 0.3, JSON.stringify([a.more, a.help])); assert.equal(a.T.helped, 'block'); a.g.c.teachBlockDone({ stage: 0, ok: true, shot: true }); assert(a.T.done.block && a.T.miss.block === 2 && a.g.words[0][0] === '就是這樣' && !a.g.steps.length, '這一課過去，但不記學會');
   const b = run(false, 120); assert(Math.abs(b.more - 7) < 0.2); assert.equal(b.help, null, '沒動的人不能自己跑完'); const t = run(true, 18, { tap: true }); assert(t.help < 15, '停停走走也一直加，不會從頭算：' + t.help);
   const d = run(true, 25); assert.equal(d.T.dropped, 1, '幫了還是過不去：這顆放掉');
+}
+{ // 一直沒輪到要教的球：連續四球就先往下，不能沒完沒了；中間有教到就從頭算
+  const g = lesson(), { c, T, V } = g; T.done.recv = true; V.phase = 'serve'; V.whT = V.srvDl = V.serveAt = 1e9; const next = (had) => { V.srvSeq++; T.had = had; c.teachPace(); };
+  next(true); for (let i = 0; i < 4; i++) next(false); assert(!T.done.set); next(true); for (let i = 0; i < 4; i++) next(false); assert(!T.done.set, '有教到就重算'); next(false); assert(T.done.set && T.miss.set === 2 && !g.steps.length, '先往下、不記學會'); for (let i = 0; i < 8; i++) next(false); assert(T.done.spike && T.done.block);
+}
+{ // 按錯鍵也算有在動：收按鍵的那一行要排在各課前面（各課會把按錯的鍵擋下來）
+  const src = rd('00-imports-setup.js'), a = src.indexOf('(e) => stuckSeen(e), true)'); assert(a > 0 && a < src.indexOf('teachInput(e), true)') && a < src.indexOf('spkInput(e);'), 'stuckSeen 要第一個收到');
 }
 { // 舉球輔助關著：後面那句是「設定可以打開輔助」，不要兩句疊在一起
   const g = lesson({ raw: true, phone: true }); g.c.teachSetDone({ stage: 1, ok: false, why: '太晚放開' }); assert.deepEqual(plain(g.words), [['太晚放開', '']]); assert.equal(g.T.tip, true); assert(g.T.whyT >= 11600, '先讓他看完哪裡不對');

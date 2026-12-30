@@ -37,6 +37,7 @@ const gameAccount = GUEST ? { signedIn: async () => null, accessToken: async () 
 const VS_AI = vsAi();   // 12-26 練習的「跟電腦打」：{ size: '2v2', lv: 1～5 }，不是就 null（13-z-vs-ai.js）
 const ONE_RALLY = !!VS_AI && new URLSearchParams(location.search).get('one') === '1';   // 新手教學最後「打一球」（13-z-one-rally.js）
 if (TRIAL) trialStep('open');
+for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => stuckSeen(e), true);   // 他有沒有在動（13-z-teach-stuck.js）：要最早掛，下面幾個會把按錯的鍵擋下來
 if (TRIAL || ONE_RALLY) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
 for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { spkInput(e); settInput(e); blktInput(e); rectInput(e); }, true);   // 助跑扣球、舉球、攔網教學（13-z-spike-teach.js、13-z-set-teach.js、13-z-block-teach.js）；沒在教就什麼都不做
 try { if (!DEV_LOCAL && !GUEST) await gameAccount.accessToken(); if (!GUEST && new URLSearchParams(location.search).has('trial')) throw new Error('有登入的人不進訪客的場'); } catch {

@@ -3600,7 +3600,7 @@ export function createGameCore(S = {}) {
     atkDone(r) {
       const blk = this.id === 'block'; if (this.id !== 'atk' && !blk || this.drill) return; const now = performance.now(), help = r.stage !== this.index;
       this.settled = true; this.next = now + 1700; if (blk) { this.blkN++; this.toss = null; } else this.back = now + 1100;
-      if (r.void) return; if (help) { if (r.ok) this.atkHelp = 0; return; }
+      stuckLobbyDone(r); if (r.void) return; if (help) { if (r.ok) this.atkHelp = 0; return; }
       this.atkHelp = r.ok ? 0 : (this.atkHelp || 0) + 1; window.VBTutorial.emit((blk ? 'block' : 'spike') + (r.ok ? '' : 'Miss'), { reason: r.why, kind: r.hit?.kind });
     },
     // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
@@ -4627,7 +4627,7 @@ export function createGameCore(S = {}) {
     release() { unlockMouse(); walk.keys.clear(); }
   };
   var BLKT = null;
-  const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.3, slow: 0.12 };
+  const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.34, go: 0.12, slow: 0.12 };
   function blktStop(...a) { return S.blktStop ? S.blktStop(...a) : undefined; }
   const blktKind = (b, kind) => (BLKT && BLKT.b === b ? 'stuff' : kind);
   const BLKC = { T: 1.7, up: 0.45, vy: 3.6, x: 0.95, back: 3.2, v: 3.3, lanes: [1.7, 0, -1.7, 0] };
@@ -4750,6 +4750,14 @@ export function createGameCore(S = {}) {
   function spkStart(...a) { return S.spkStart ? S.spkStart(...a) : undefined; }
   function spkStop(...a) { return S.spkStop ? S.spkStop(...a) : undefined; }
   function spkEl(...a) { return S.spkEl ? S.spkEl(...a) : undefined; }
+  let spkWordT = 0;
+  function spkWord(t, more = '') {   // 沒打好只說一個詞；more＝下面一行小字（不再重教時，說等一下會再提醒）
+    const p = $('teach') || spkEl(); let el = p.querySelector('.tc-why'); if (!el) { el = document.createElement('div'); el.className = 'tc-why'; p.append(el); }
+    el.textContent = t; if (more) { const s = document.createElement('small'); s.textContent = more; el.append(s); }
+    el.hidden = false; clearTimeout(spkWordT); spkWordT = setTimeout(() => { el.hidden = true; }, more ? 2400 : 1600);
+  }
+  const LOB = { el: null, clock: null };
+  function stuckLobbyDone(r) { if (!LOB.helped) return; LOB.helped = ''; if (r.void) return; spkWord(r.ok ? '就是這樣' : '沒關係', '換你自己試一次'); r.ok = true; }
   var TEACH = null;
   function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
   function trialHome() { window.__leavingOk = true; VBExit(window.VBLobby?.home() || 'index.html#lobby'); }

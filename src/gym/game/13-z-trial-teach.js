@@ -54,7 +54,7 @@ function teachFree(id, kind) { if (id === vmMe() && kind !== 'serve') { VM.freeH
 function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
 // ---- 每格一次（drawFrame 一開始）；回傳 true＝暫停中，這一格只畫圖
 function teachTick(dt) {
-  const T = TEACH; if (!T) return false; teachPace(); teachStuck();
+  const T = TEACH; if (!T) return false; teachPace(); teachStuck(); if (SPK || SETT || BLKT || RECT || T.sv) T.had = true;
   if (T.sv) {   /* 發球停在球亮的那一刻：等他再點一下 */
     if (walk.on && VM.on && walk.jserve === T.sv && !T.sv.hit) { walk.yaw = T.yaw; walk.pitch = T.pitch; return true; }
     T.sv = null; teachUi(''); T.clock.go(); return false;
@@ -96,8 +96,13 @@ function teachTick(dt) {
 // 12-30 教的時候少等一點（使用者選的）：吹哨和電腦發球早一點。球飛多快完全沒動
 function teachPace() {
   const T = TEACH; if (!VM.noScore || !T.seen || T.one || VM.phase !== 'serve' || T.paceSeq === VM.srvSeq) return;
-  T.paceSeq = VM.srvSeq; if ((T.mine || 0) > T.tries) T.served = true; /* 自己發：停的一次、不停的一次，沒打到也往下，不一直叫他重發 */ if (vmServer() === vmMe()) T.mine = (T.mine || 0) + 1;
+  T.paceSeq = VM.srvSeq; teachDry(); if ((T.mine || 0) > T.tries) T.served = true; /* 自己發：停的一次、不停的一次，沒打到也往下，不一直叫他重發 */ if (vmServer() === vmMe()) T.mine = (T.mine || 0) + 1;
   VM.whT = Math.min(VM.whT, performance.now() + 1500); VM.srvDl = VM.whT + 8000; VM.serveAt = Math.min(VM.serveAt, VM.t + 2.1);
+}
+// 連續 4 球都沒輪到要教的（一直站著不動的人，球都發給他，「隊友接、你去舉」永遠等不到）：這一課先過，打球時再提醒
+function teachDry() {
+  const T = TEACH; T.dry = T.on && !T.had ? (T.dry || 0) + 1 : 0; T.had = false; if (T.dry < 5) return;   // 第一次發球前也算一次，所以是 5
+  const k = ['recv', 'set', 'spike', 'block'].find((q) => !T.done[q]); T.dry = 1; if (k) { (T.miss || (T.miss = {}))[k] = 2; teachDone(k, false); }
 }
 // 12-30 下一球誰發：教的球不算分，就挑最快輪到下一課的人發。以前照誰得分，好手五、六球都自己發，每次多看電腦打 8 秒；
 //   剛發完球站在底線後面，也來不及跑去網前攔，那一球白打。自己的發球一樣教兩次（配舉球那兩顆）

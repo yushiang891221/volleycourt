@@ -15,6 +15,12 @@ const one = (L, plan) => { const n = L.out.length; for (let i = 0; i < 3000 && L
 }
 // 12-30 停住一直沒做到：遊戲幫他做（S.auto、S.help，什麼時候幫在 13-z-teach-stuck.js），完全不按也走得完
 { const L = lesson(0); let n = 0; for (let i = 0; i < 6000 && !L.out.length; i++) L.f.tick(1 / 60, () => { const s = L.bot.spk(); if (s && /\?$/.test(s.ph) && ++n % 30 === 0) s.auto = s.help = true; if (!L.bot.ui().endsWith('!')) L.bot.step({ run: 99, jump: 99, hold: 99 }); }); assert(L.out[0]?.ok, '不按也要走得完 ' + JSON.stringify(L.out)); }
+// 12-30 使用者在大廳教學卡住：示範和「幫他做」這裡也要有；有在按就會往下教、完全沒動就一直停著等
+for (const [id, busy] of [['atk', true], ['block', true], ['atk', false], ['block', false]]) {
+  const { f, c } = (() => { const f = engine(); f.api.start(id); return { f, c: f.c }; })(), bot = spikeBot(f), words = []; let ui = 0, n = 0; c.VBSettings.isOpen = false; vm.runInContext('spkWord = this.W1; stuckShow = this.W2', Object.assign(c, { W1: (...a) => words.push(a.join('　')), W2: (T, k) => { T.stkUi = k; if (k) ui++; } }));
+  for (let i = 0; i < 60 * 90 && f.api.view().step === 0; i++) { f.tick(1 / 60, () => { if (id === 'atk' && !bot.ui().endsWith('!')) bot.step({ run: 99, jump: 99, hold: 99 }); }); if (busy && i % 30 === 0) vm.runInContext('STUCK.act = true', c); c.stuckLobby(); if (id === 'block') { const s = vm.runInContext('BLKT', c), W = c.walk; if (s && !vm.runInContext('teachClock().held', c)) { const m = ['run', 'wait'].includes(s.ph) ? c.blktGo(1 / 60) : [0, 0]; if (!W.air) { W.x += m[0] / 60; W.z += m[1] / 60; } } } if (f.api.view().phase === 'success') f.advance(); }
+  assert(ui > 0, id + '：停太久要示範'); if (busy) { assert.equal(f.api.view().step, 1, id + '：有在按就要往下教 ' + JSON.stringify([f.api.view(), words])); assert(words.some((w) => w.includes('換你自己試一次')), words.join()); } else assert.equal(f.api.view().step, 0, id + '：沒動的人不能自己跑完');
+}
 const G = { run: 0.66, jump: 1.46, hold: 0.32 };
 for (const [why, plan] of [['沒助跑', { run: 9, jump: 1.46, hold: 0.32 }], ['沒助跑', { run: 1.25, jump: 1.46, hold: 0.32 }], ['沒助跑', { run: 9, jump: null, hold: 1 }], ['跳太晚', { ...G, jump: null }], ['跳太早', { run: 0.3, jump: 1.05, hold: 0.32 }], ['跳太晚', { ...G, jump: 1.75 }], ['太早跑', { run: 0.05, jump: 1.46, hold: 0.32 }], ['要按住', null]]) {
   const L = lesson(2); let r;

@@ -1001,7 +1001,7 @@ const TUT_COACH = {
   atkDone(r) {
     const blk = this.id === 'block'; if (this.id !== 'atk' && !blk || this.drill) return; const now = performance.now(), help = r.stage !== this.index;
     this.settled = true; this.next = now + 1700; if (blk) { this.blkN++; this.toss = null; } else this.back = now + 1100;
-    if (r.void) return; if (help) { if (r.ok) this.atkHelp = 0; return; }
+    stuckLobbyDone(r); if (r.void) return; if (help) { if (r.ok) this.atkHelp = 0; return; }
     this.atkHelp = r.ok ? 0 : (this.atkHelp || 0) + 1; window.VBTutorial.emit((blk ? 'block' : 'spike') + (r.ok ? '' : 'Miss'), { reason: r.why, kind: r.hit?.kind });
   },
   // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
