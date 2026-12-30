@@ -96,7 +96,7 @@ const LIST = [
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-gyro-off' /* 12-27 設定關掉陀螺儀就完全不動 */, 'verify-phone-feel' /* 12-26 手機手感試玩版：關掉時走路、方向、速度跟以前一模一樣；只有測試站的手機才有 */, 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-serve-depth', 'verify-serve-turn', 'verify-landing-ring', 'verify-ring-gaps', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump', 'verify-phone-serve',
-  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-serve-hand-net' /* 12-29 看別人發球：球在手邊被打到 */, 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-self-rally' /* 12-29 自己發自己接：接到的是自己剛剛發的那一顆 */, 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-serve-hand-net' /* 12-29 看別人發球：球在手邊被打到 */, 'verify-ai-serve-hand-net' /* 12-31 看電腦發球：球在手邊被打到 */, 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-self-rally' /* 12-29 自己發自己接：接到的是自己剛剛發的那一顆 */, 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
   'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-spike-teach', 'verify-set-teach', 'verify-set-hold', 'verify-press', 'verify-block-teach', 'verify-recv-teach', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
@@ -196,7 +196,7 @@ const COST = {
   'verify-ai-six-zones': 29, 'verify-ai-human-mates': 28, 'verify-ai-serve-net': 15, 'verify-set-owner': 13, 'verify-daily-panel': 11, 'verify-third-over': 9, 'verify-ai-mind': 8,
   'verify-controls-ui': 8, 'verify-issues-db': 8, 'verify-ext-save': 7, 'verify-web020': 7, 'verify-issues-api': 6, 'verify-sim-touch': 6, 'verify-ai-quick-set': 5, 'verify-chat-week': 5,
   'verify-press': 5, 'verify-self-rally': 5, 'verify-ai-attack-routing': 4, 'verify-ai-takeover': 4, 'verify-ai-yield': 4, 'verify-block-landing': 4, 'verify-left-hand': 4,
-  'verify-recv-grade': 4, 'verify-replay-float': 4 }, COST_DEF = 2;
+  'verify-recv-grade': 4, 'verify-ai-serve-hand-net': 20, 'verify-replay-float': 4 }, COST_DEF = 2;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
   for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }
