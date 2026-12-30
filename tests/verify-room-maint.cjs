@@ -35,7 +35,7 @@ const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(r
 
   // 3. 按鈕和那句話：改設定、時間往前走、維修結束都會自己變
   const els = new Map(), mk = id => { const cls = new Set(), o = { id, textContent: '', value: '', disabled: false, hidden: false, dataset: {}, style: {}, children: [], options: [], classList: { toggle(c, on) { on ? cls.add(c) : cls.delete(c); }, add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) },
-    addEventListener() {}, setAttribute() {}, append() {}, prepend() {}, after() {}, closest: () => mk('x'), querySelector: () => mk('q'), querySelectorAll: () => [], dispatchEvent() {}, close() {}, showModal() {} }; Object.defineProperty(o, 'lastChild', { get: () => o._l || (o._l = mk('l')) }); return o; };
+    addEventListener() {}, setAttribute() {}, append() {}, prepend() {}, before() {}, after() {}, closest: () => mk('x'), querySelector: () => mk('q'), querySelectorAll: () => [], dispatchEvent() {}, close() {}, showModal() {} }; Object.defineProperty(o, 'lastChild', { get: () => o._l || (o._l = mk('l')) }); return o; };
   const $ = id => { if (!els.has(id)) els.set(id, mk(id)); return els.get(id); };
   const doc = { getElementById: $, createElement: () => mk('new'), body: mk('body'), head: mk('head') };
   let snap = { isHost: true, count: 2, to: 25, bestOf: 1, lv: 3, tactics: 'roles', view: 'free', fun: 'none', map: '', order: ['h'], flow: { phase: 'waiting', ready: ['h'], picks: [], round: 0, deadline: 0 } };

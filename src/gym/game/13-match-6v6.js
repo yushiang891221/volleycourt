@@ -1879,7 +1879,7 @@ const TUT_COACH = {
     return true;
   },
   step(id, index) {
-    this.clearStep(); this.id = id; this.index = index; this.rep=0; this.paused = false;
+    this.clearStep(); this.id = id; this.index = index; this.rep=0; this.paused = false; globalThis.document?.documentElement?.classList?.toggle('tc-recv', id === 'recv');   /* 手機：接球課收起「0 / 2」，不蓋到黃圈（style.css） */
     this.settled = false; this.failed = false; this.next = performance.now() + 1200;
     if (id === 'move') {
       if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}
@@ -2027,7 +2027,7 @@ const TUT_COACH = {
     this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
   },
   pause() { this.paused = true; this.next = Infinity; if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
-  stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
+  stop() { if (!this.id) return; globalThis.document?.documentElement?.classList?.remove('tc-recv'); this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
   release() { unlockMouse(); walk.keys.clear(); }
 };
 
