@@ -1592,7 +1592,7 @@ html:is(.tc-set, .tc-blk) .tc-card { top: 22%; } html:is(.tc-set, .tc-blk) body.
 html:is(.tc-set, .tc-blk) :is(.vb-cue, #vb-keycue, .vb-ring, #wk-act), html.tc-spk .vb-cue, html.tc-spk #vb-keycue, html.tc-spk .vb-ring, html.tc-spk #wk-act, html[data-tc] .vb-tut-cue { visibility: hidden; }   /* 助跑扣球教學：只留自己的那一句 */
 .tc-joy { display: none; }
 body.touch-ui .tc-skip { right: auto; left: 50%; transform: translateX(-50%); top: 58px; min-height: 36px; font-size: 14px; } body.touch-ui .tc-skip kbd { display: none; }
-body.touch-ui .tc-card { top: 36%; } body.touch-ui .tc-card b { font-size: 20px; } html.tc-hold body.touch-ui .tc-card b { font-size: 26px; }
+body.touch-ui .tc-card { top: 36%; } body.touch-ui .tc-card b { font-size: 20px; } html.tc-hold body.touch-ui .tc-card b { font-size: 26px; } html.tc-blk body.touch-ui .vb-tut-progress { visibility: hidden; }   /* 12-30 攔網課：球在打時先收起「0 / 2」，不蓋到地上的黃圈 */
 html[data-tc="move"] body.touch-ui .tc-joy { display: block; position: absolute; left: 13%; bottom: 14%; width: 108px; height: 108px; border-radius: 50%; border: 3px solid #F2B705; background: rgba(11,27,58,.45); }
 .tc-joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #F2B705; animation: tcJoy 1.4s ease-in-out infinite; }
 .tc-demo { position: absolute; width: 0; height: 0; } .tc-demo[hidden] { display: none; }   /* 停太久：示範按哪裡、往哪推、往哪拖（13-z-teach-stuck.js） */
@@ -2838,7 +2838,7 @@ function testDock(el) {
   let d = document.getElementById('po-testdock');
   if (!d) {
     d = document.createElement('div'); d.id = 'po-testdock';
-    d.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:42%;z-index:60;display:flex;flex-direction:column;align-items:flex-start;gap:6px';
+    d.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:42%;z-index:60;display:flex;flex-flow:column wrap;align-items:flex-start;align-content:flex-start;max-height:calc(58vh - 12px);gap:6px';   // 太多排不下就排第二欄（12-30 使用者手機上最下面幾顆在畫面外）
     const t = document.createElement('button'); t.type = 'button';
     t.style.cssText = 'padding:5px 9px;border-radius:8px;border:1px dashed #ffffff88;background:#1B2638cc;color:#DDE3EC;font:700 13px system-ui,sans-serif;cursor:pointer';
     let open = false;   // 12-18 使用者「在打的時候也收起來，不然會一直按到」：每次都從收起來開始，比賽、練習一開打整顆藏起來，打完（或還沒開打）才出現
@@ -29877,16 +29877,16 @@ const TUT_COACH = {
     walk.turn = null; camera.position.set(p.x, EYE, p.z);
     camera.rotation.set(0, walk.yaw, 0, 'YXZ');
   },
-  circle(p, color = 0xffd34e) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.67, 0.8, 48), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.035, p.z); ring.userData.noPick = true;
+  circle(p, color = 0xffb300) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.64, 0.8, 48), new THREE.MeshBasicMaterial({ color, toneMapped: false /* 照原色：不然洗成米白，木地板上看不清楚 */, transparent: true, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));   // transparent：地板最後才畫（12-29 降溫），不透明的圈會先畫、被地板整片蓋掉（12-30 使用者「沒有那個圈圈」）
+    ring.renderOrder = 4; ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.035, p.z); ring.userData.noPick = true;
     scene.add(ring); this.objects.push(ring); return ring;
   },
   progress(value) {
     const ring=this.ring;if(!ring)return;
     if(!ring.userData.progress){
-      const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,side:THREE.DoubleSide,depthWrite:false,...FLOOR_PO,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
-      arc.rotation.x=-Math.PI/2;arc.userData.noPick=true;scene.add(arc);this.objects.push(arc);ring.userData.progress=arc;
+      const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,transparent:true,side:THREE.DoubleSide,depthWrite:false,...FLOOR_PO,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
+      arc.renderOrder=5;arc.rotation.x=-Math.PI/2;arc.userData.noPick=true;scene.add(arc);this.objects.push(arc);ring.userData.progress=arc;
     }
     const arc=ring.userData.progress;arc.position.copy(ring.position);arc.position.y+=.003;arc.visible=value>0;arc.geometry.setDrawRange(0,Math.floor(clamp(value,0,1)*120)*6);
   },
@@ -30929,7 +30929,7 @@ const TUT_COACH = {
     if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
     this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
   },
-  pause() { this.paused = true; this.next = Infinity; },
+  pause() { this.paused = true; this.next = Infinity; if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
   stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
   release() { unlockMouse(); walk.keys.clear(); }
 };
@@ -30979,10 +30979,10 @@ function blktTick(dt) {
   const a = S.att(), d = (S.d = blktDist()); if (S.set && a && a.y > 0 && !S.up) S.up = S.now;
   if (walk.air && walk.air.block && !S.jumped) S.jumped = S.now; if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
-  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && d > BLKT_C.near && !S.jumped, ...S.at);   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
+  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && (S.tut || d > BLKT_C.near) && !S.jumped, ...S.at);   /* 大廳的課：站到了圈也留著，起跳才收（12-30 使用者「沒有那個圈圈」） */   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < SETT_C.inn) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
   if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (teachOff(S, settPushTo(S.at) || S.help)) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
-  if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
+  if (S.ph === 'wait') { S.ring(!!S.tut && !S.up, ...S.at); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
   if (S.ph === 'air' && S.shot && toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z)[0] * S.sg > -0.4) blktHold('move');   // 飛到網子邊、看得出偏哪邊才停（剛打到就停的話，球還在他手上，跟字說的方向相反）
   if (S.ph === 'slide') {   // 時間很慢：手照真的時間移過去，看得到手碰到球
     // 12-30 使用者真手機「這個卡住了 一直閃」：以前手還沒到就再停住，來回拖會每一格停、放、停、放，手差一點點也不放行 → 開始移了就一定移到底，之後怎麼拖都不退回去
@@ -33527,12 +33527,15 @@ let blkFast = false;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
   if (!test || !(PHONE_VIEW || BIG_TOUCH) || typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
-    const el = document.createElement('button'); el.type = 'button';
-    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 10px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
-    const show = () => { el.textContent = '攔網移手 ' + (blkFast ? '快' : '原本'); };
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); blkFast = !blkFast; try { localStorage.setItem('vbBlkSlide', blkFast ? '1' : '0'); } catch (er) { /* ignore */ } show(); });
-    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); testDock(el);
+    // 12-30 使用者「選不到」：一顆輪流切看不出另一個選項在哪 → 兩顆直接選，選到的亮起來，排在「測試」正下面
+    const el = document.createElement('div'), B = [['快', true], ['原本', false]].map(([t, v]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.v = v; return b; });
+    el.style.cssText = 'padding:4px 4px 4px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638ee;color:#DDE3EC;font:700 13px system-ui,sans-serif;white-space:nowrap'; el.append('攔網移手 ', ...B);
+    const show = () => { for (const b of B) b.style.cssText = `min-width:44px;min-height:34px;margin-left:4px;padding:4px 10px;border:0;border-radius:6px;font:700 14px system-ui,sans-serif;cursor:pointer;touch-action:none;background:${b.v === blkFast ? '#F2B705' : '#ffffff22'};color:${b.v === blkFast ? '#101723' : '#DDE3EC'}`; };
+    for (const b of B) {
+      const pick = (e) => { e.preventDefault(); e.stopPropagation(); blkFast = b.v; try { localStorage.setItem('vbBlkSlide', blkFast ? '1' : '0'); } catch (er) { /* ignore */ } show(); };
+      b.addEventListener('pointerdown', pick); b.addEventListener('click', pick);
+    }
+    show(); testDock(el); const d = el.parentElement; d.insertBefore(el, d.children[1]);
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();

@@ -342,7 +342,7 @@ function testDock(el) {
   let d = document.getElementById('po-testdock');
   if (!d) {
     d = document.createElement('div'); d.id = 'po-testdock';
-    d.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:42%;z-index:60;display:flex;flex-direction:column;align-items:flex-start;gap:6px';
+    d.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:42%;z-index:60;display:flex;flex-flow:column wrap;align-items:flex-start;align-content:flex-start;max-height:calc(58vh - 12px);gap:6px';   // 太多排不下就排第二欄（12-30 使用者手機上最下面幾顆在畫面外）
     const t = document.createElement('button'); t.type = 'button';
     t.style.cssText = 'padding:5px 9px;border-radius:8px;border:1px dashed #ffffff88;background:#1B2638cc;color:#DDE3EC;font:700 13px system-ui,sans-serif;cursor:pointer';
     let open = false;   // 12-18 使用者「在打的時候也收起來，不然會一直按到」：每次都從收起來開始，比賽、練習一開打整顆藏起來，打完（或還沒開打）才出現

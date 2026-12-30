@@ -10,12 +10,15 @@ let blkFast = false;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
   if (!test || !(PHONE_VIEW || BIG_TOUCH) || typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
-    const el = document.createElement('button'); el.type = 'button';
-    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 10px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
-    const show = () => { el.textContent = '攔網移手 ' + (blkFast ? '快' : '原本'); };
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); blkFast = !blkFast; try { localStorage.setItem('vbBlkSlide', blkFast ? '1' : '0'); } catch (er) { /* ignore */ } show(); });
-    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); testDock(el);
+    // 12-30 使用者「選不到」：一顆輪流切看不出另一個選項在哪 → 兩顆直接選，選到的亮起來，排在「測試」正下面
+    const el = document.createElement('div'), B = [['快', true], ['原本', false]].map(([t, v]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.v = v; return b; });
+    el.style.cssText = 'padding:4px 4px 4px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638ee;color:#DDE3EC;font:700 13px system-ui,sans-serif;white-space:nowrap'; el.append('攔網移手 ', ...B);
+    const show = () => { for (const b of B) b.style.cssText = `min-width:44px;min-height:34px;margin-left:4px;padding:4px 10px;border:0;border-radius:6px;font:700 14px system-ui,sans-serif;cursor:pointer;touch-action:none;background:${b.v === blkFast ? '#F2B705' : '#ffffff22'};color:${b.v === blkFast ? '#101723' : '#DDE3EC'}`; };
+    for (const b of B) {
+      const pick = (e) => { e.preventDefault(); e.stopPropagation(); blkFast = b.v; try { localStorage.setItem('vbBlkSlide', blkFast ? '1' : '0'); } catch (er) { /* ignore */ } show(); };
+      b.addEventListener('pointerdown', pick); b.addEventListener('click', pick);
+    }
+    show(); testDock(el); const d = el.parentElement; d.insertBefore(el, d.children[1]);
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();
