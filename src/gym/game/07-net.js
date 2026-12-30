@@ -1452,10 +1452,11 @@ function avLimbUp(av, bone, idx, gy) {
 }
 function avGroundSolve(av, DK, fa) {
   const R = av.root, sc = av.g.scale.y || 1, gy = av.g.getWorldPosition(GP_V).y + 0.022, C = av._gch || (av._gch = avGroundChains(av));   // 場地表面比 0 高一點（最多約 2.2 cm）
-  const lift = (mode) => (mode === 2 ? gy - avLowest(av, C.torso) : mode === 1 ? gy - avLowest(av, C.all) : Math.max(0, gy - avLowest(av, C.all)));
+  const lift = (mode) => (mode === 3 ? 0 : mode === 2 ? gy - avLowest(av, C.torso) : mode === 1 ? gy - avLowest(av, C.all) : Math.max(0, gy - avLowest(av, C.all)));
   let L = DK.ga === DK.gb ? lift(DK.ga) : lift(DK.ga) * (1 - DK.u) + lift(DK.gb) * DK.u;
   if (L < 0) L *= fa;   // 剛撲出去／正在起來（fa＜1）只防穿地，不硬往下壓
   R.position.y += L / sc; R.updateMatrixWorld(true);
+  if (DK.ga === 3 || DK.gb === 3) return;   // 12-31 躺平坐起來到站直：公仔的頭很大、屁股沒有量的點，照軀幹貼地會把人壓進地板、腿被推到空中；真人模型自己會貼地
   for (const [bone, idx] of C.limbs) avLimbUp(av, bone, idx, gy);
   const m = avLowest(av, C.all); if (m < gy) { R.position.y += (gy - m) / sc; R.updateMatrixWorld(true); }
 }
@@ -1584,7 +1585,8 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (F && !av._fOn) av._ft = av._fr = 0; av._fOn = !!F;
   av._fa = (av._fa || 0) + (fT - (av._fa || 0)) * (1 - Math.exp(-dt * (fT > (av._fa || 0) ? 9 : 3.2)));
   if (F) { av._fd = F.d; av._ff = F.fish; av._fr = F.t != null ? F.t : (av._fr || 0) + dt; av._fw = F.fish === 'slip' ? null : F.fish === true || (F.fish == null && Math.abs(Math.sin(F.d)) <= 0.6) ? diveTF : diveT; av._ft = av._fw ? av._fw(av._fr) : av._fr; }
-  if (P.lie) { av._fa = 1; av._lieK = { ...P.lie, pose: P }; } else if (!F && av._ff === 'lie' && av._fa > 0.01 && (!av._lieK || av._lieK.y > 0.93)) av._fa = 0;   // 已經站直了就直接結束；躺到一半被打斷才慢慢起來
+  if (P.lie) { av._fa = 1; av._lieK = { ...P.lie, pose: P }; av._lieT = P.lie.t; av._lieB = 0; }
+  else if (!F && av._ff === 'lie' && av._fa > 0) { const q = !air && typeof emoLieUp === 'function' ? emoLieUp(av, dt, sp > 0.6 || !!P.hd || !!P.touch) : null; if (q) { av._fa = 1; av._lieK = q; } else av._fa = 0; }   // 被打斷：照起身的順序快快做完（emoLieUp）；站直了就結束
   const fa = av._fa, fd = av._fd || 0, ft = av._ft || 0;
   const DK = fa > 0.01 ? (av._ff === 'lie' ? av._lieK : avDiveKey(fd, ft, av._ff)) : null;
   if (DK && av._ff !== 'lie') avDiveBall(av, dt); else if (av._db || av._dvp) { av._db = null; av._dbw = 0; av._dbT = null; av._dvp = null; }
@@ -1666,7 +1668,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   }
   // 不陷進地板（翻滾時身體、跑步時鞋尖鞋跟）：全身最低的點比地板低，就把整個人往上抬
   avTree(av);   /* 12-25 省計算：這裡只需要公仔自己的關節，真人骨架等 realSync 擺姿勢時才算（以前這裡多算一整副，馬上又被蓋掉） */
-  if (DK) { avGroundSolve(av, DK, av._ff === 'lie' ? fa * fa : fa); if (av._ff === 'lie') av._rootY = R.position.y; /* 12-30 躺平：記貼好地的高度，不然站直那一格整個人往上跳 26 公分 */ }   // 撲救：照關鍵格指定的部位貼地（往上、往下都會），手腳不再把人撐高
+  if (DK) { avGroundSolve(av, DK, av._ff === 'lie' ? fa * fa : fa); if (av._ff === 'lie') { av._rootY = R.position.y; } /* 12-30 躺平：記貼好地的高度，不然站直那一格整個人往上跳 26 公分 */ }   // 撲救：照關鍵格指定的部位貼地（往上、往下都會），手腳不再把人撐高
   else {
     const gy = av.g.getWorldPosition(GP_V).y; let minY = Infinity;
     for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z).applyMatrix4(o.matrixWorld); if (GP_V.y < minY) minY = GP_V.y; }   /* 12-24 省計算：上面剛整個算過位置，直接用，不要每個點都從頭往上再算一次（結果一樣） */
@@ -2036,7 +2038,7 @@ const EMO_KEYS = {
     { dt: 0.2, pose: { hip: [0.05, 0.05], kn: [0.12, 0.12], sp: 0.1, tw: -0.1 }, move: [0, 0] },
     { dt: 0.32, pose: 'idle', move: [0, 0] },
   ],
-  /* 12-30 躺平：直直往後倒成大字 → 躺一下 → 坐起來 → 單膝 → 站起來。lie＝[髖往前移多少, 髖多高, 身體往前倒幾弧度, 哪裡貼地（1 最低點、2 軀幹）]，跟撲救的關鍵格一樣用（avDrive）；腳一直在原地 */
+  /* 12-30 躺平：直直往後倒成大字 → 躺一下 → 捲起上身、手撐地坐起來 → 兩腳輪流踩回屁股前面 → 身體往前、屁股離地（重心到腳上）→ 蹲著站直（12-31 使用者「應該先坐起來再站起來」）。lie＝[髖往前移多少, 髖多高, 身體往前倒幾弧度, 哪裡貼地（1 最低點、2 軀幹、3 不調：髖和腳的位置已經算好，腳踩在原地）]，跟撲救的關鍵格一樣用（avDrive）；腳一直在原地 */
   lie: [
     { dt: 0, pose: 'idle', lie: [0, 0.98, 0, 1], move: [0, 0] },
     { dt: 0.2, pose: { sh: [[-0.25, 1.1], [-0.25, 1.1]], el: [0.2, 0.2], hip: [0, 0], kn: [0.06, 0.06], sp: -0.06, head: [-0.1, 0] }, lie: [-0.09, 0.97, -0.09, 1], move: [0, 0] },
@@ -2044,11 +2046,17 @@ const EMO_KEYS = {
     { dt: 0.17, pose: { sh: [[-0.2, 1.45], [-0.2, 1.45]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.08, 0.08], hab: [0.25, 0.25], sp: 0, head: [0.3, 0] }, ease: 'linear', lie: [-0.38, 0.13, -1.5, 2], move: [0, 0] },
     { dt: 0.1, pose: { sh: [[-0.45, 1.4], [-0.45, 1.4]], el: [0.3, 0.3], hip: [0.3, 0.22], kn: [0.25, 0.2], hab: [0.3, 0.3], sp: 0.05, head: [0.2, 0] }, ease: 'out', lie: [-0.38, 0.17, -1.46, 2], move: [0, 0] },
     { dt: 0.14, pose: 'star', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
-    { dt: 1.0, pose: 'star2', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
-    { dt: 0.34, pose: { sh: [[0.55, 0.35], [0.55, 0.35]], el: [0.15, 0.15], hip: [1.0, 1.1], kn: [1.0, 1.3], hab: [0.15, 0.15], sp: 0.3, head: [0.1, 0] }, lie: [-0.3, 0.3, -0.5, 1], move: [0, 0] },
-    { dt: 0.28, pose: 'getKnee', lie: [-0.24, 0.44, 0.6, 1], move: [0, 0] },
-    { dt: 0.25, pose: 'getLunge', lie: [-0.12, 0.64, 0.3, 1], move: [0, 0] },
-    { dt: 0.3, pose: 'idle', lie: [0, 0.98, 0, 1], move: [0, 0] },
+    { dt: 0.8, pose: 'star2', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
+    { dt: 0.17, pose: { sh: [[0.6, 0.75], [0.6, 0.75]], el: [0.8, 0.8], hip: [0.49, 0.49], kn: [0.36, 0.36], hab: [0.3, 0.3], ankle: [0.18, 0.18], sp: 0.35, head: [0.3, 0] }, ease: 'linear', lie: [-0.38, 0.09, -1.2, 3], move: [0, 0] },
+    { dt: 0.17, pose: { sh: [[1, 0.5], [1, 0.5]], el: [0.55, 0.55], hip: [1.07, 1.07], kn: [0.71, 0.71], hab: [0.24, 0.24], ankle: [0.52, 0.52], sp: 0.4, head: [0.15, 0] }, ease: 'linear', lie: [-0.375, 0.08, -0.8, 3], move: [0, 0] },
+    { dt: 0.16, pose: { sh: [[0.82, 0.35], [0.82, 0.35]], el: [0.12, 0.12], hip: [1.87, 1.58], kn: [1.44, 1.01], hab: [0.2, 0.2], ankle: [0.74, 0.51], sp: 0.27, head: [0.05, 0] }, ease: 'linear', lie: [-0.36, 0.075, -0.45, 3], move: [0, 0] },
+    { dt: 0.15, pose: { sh: [[0.62, 0.32], [0.62, 0.32]], el: [0.1, 0.1], hip: [2.12, 2.09], kn: [1.84, 1.55], hab: [0.2, 0.2], ankle: [0.31, 0.58], sp: 0.32, head: [0, 0] }, ease: 'linear', lie: [-0.34, 0.075, -0.28, 3], move: [0, 0] },
+    { dt: 0.15, pose: { sh: [[0.15, 0.3], [0.15, 0.3]], el: [0.1, 0.1], hip: [2.5, 2.5], kn: [1.96, 1.96], hab: [0.2, 0.2], ankle: [-0.05, -0.05], sp: 0.38, head: [-0.1, 0] }, ease: 'linear', lie: [-0.31, 0.09, 0.1, 3], move: [0, 0] },
+    { dt: 0.14, pose: { sh: [[-0.35, 0.25], [-0.35, 0.25]], el: [0.2, 0.2], hip: [2.65, 2.65], kn: [2.23, 2.23], hab: [0.18, 0.18], ankle: [-0.46, -0.46], sp: 0.36, head: [-0.35, 0] }, ease: 'linear', lie: [-0.22, 0.17, 0.5, 3], move: [0, 0] },
+    { dt: 0.14, pose: { sh: [[-1, 0.18], [-1, 0.18]], el: [0.5, 0.5], hip: [2.29, 2.29], kn: [2.15, 2.15], hab: [0.16, 0.16], ankle: [-0.67, -0.67], sp: 0.26, head: [-0.45, 0] }, ease: 'linear', lie: [-0.15, 0.28, 0.68, 3], move: [0, 0] },
+    { dt: 0.16, pose: { sh: [[-0.7, 0.15], [-0.7, 0.15]], el: [0.5, 0.5], hip: [1.46, 1.46], kn: [1.66, 1.66], hab: [0.12, 0.12], ankle: [-0.48, -0.48], sp: 0.18, head: [-0.3, 0] }, ease: 'linear', lie: [-0.08, 0.43, 0.46, 3], move: [0, 0] },
+    { dt: 0.16, pose: { sh: [[-0.25, 0.12], [-0.25, 0.12]], el: [0.35, 0.35], hip: [0.69, 0.69], kn: [0.93, 0.93], hab: [0.06, 0.06], ankle: [-0.2, -0.2], sp: 0.08, head: [-0.1, 0] }, ease: 'linear', lie: [-0.03, 0.56, 0.18, 3], move: [0, 0] },
+    { dt: 0.18, pose: 'idle', lie: [0, 0.62, 0, 1], move: [0, 0] },
   ],
 };
 function emoKeyDuration(key) { return EMO_KEYS[key].reduce((sum, frame) => sum + frame.dt, 0); }
@@ -2072,8 +2080,18 @@ function emoKeySample(key, time, dir = 1) {
   if (dir < 0) pose = { ...pose, sh: [pose.sh[1], pose.sh[0]], el: [pose.el[1], pose.el[0]], hip: [pose.hip[1], pose.hip[0]], kn: [pose.kn[1], pose.kn[0]], hab: [pose.hab[1], pose.hab[0]], shy: [pose.shy[1], pose.shy[0]], tw: -pose.tw, ankle: [pose.ankle[1], pose.ankle[0]], head: [pose.head[0], -pose.head[1]], lean: -pose.lean };
   pose = { ...pose, emo: key };   /* 標記炫技：新角色看到就把手推出身體外（js/avatar-real.js armClear） */
   if (key === 'towel') { pose.ges = key; pose.gt = time; }   // 手和毛巾照時間擺（js/avatar-emotes.js）
-  if (a.lie) { const e = clamp(ease, 0, 1), L = (j) => a.lie[j] + (b.lie[j] - a.lie[j]) * e; pose.lie = { side: false, sn: 0, d: L(0), y: L(1), pitch: L(2), roll: 0, ga: a.lie[3], gb: b.lie[3], u: e }; }   // 躺平：整個人倒下去（avDrive、大廳 emoteDrive）
+  if (a.lie) { const e = clamp(ease, 0, 1), L = (j) => a.lie[j] + (b.lie[j] - a.lie[j]) * e; pose.lie = { side: false, sn: 0, d: L(0), y: L(1), pitch: L(2), roll: 0, ga: a.lie[3], gb: b.lie[3], u: e, t: time }; }   // 躺平：整個人倒下去（avDrive、大廳 emoteDrive）
   return { pose, move: [dir * (a.move[0] + (b.move[0] - a.move[0]) * ease), a.move[1] + (b.move[1] - a.move[1]) * ease], done: time >= emoKeyDuration(key) };
+}
+/* 12-31 躺平做到一半被打斷（輪到自己發球、被打、按了別的）：也要先坐起來再站，不能像木板一樣整片立起來。
+     av._lieT＝做到第幾秒：還沒倒多少就倒著放回去；已經躺下就馬上接著起身，約 0.8 秒；要打球、要跑就更快。回傳 null＝站好了 */
+const LIE_UP = 1.61, LIE_FLAT = 0.72, LIE_FALL = 0.4;   // 開始起身、已經躺平、收不住要倒下去的那一秒（EMO_KEYS.lie）
+function emoLieUp(av, dt, hurry) {
+  const end = emoKeyDuration('lie'); let t = av._lieT; if (t == null) return null;
+  if (!av._lieB) av._lieB = t < LIE_FALL ? -1 : 1;
+  t += dt * (av._lieB < 0 ? -2 : hurry ? 3.4 : 1.9); if (av._lieB > 0 && t > LIE_FLAT && t < LIE_UP) t = LIE_UP;   // 倒到一半：先躺到地上，不躺著等，馬上坐起來
+  av._lieT = t; if (t <= 0 || t >= end) { av._lieT = null; return null; }
+  const pose = emoKeySample('lie', t).pose; return { ...pose.lie, pose };
 }
 function emoKeyPosition(event, time) {
   /* 從起點以固定 1 cm 子步重播曲線，碰到阻擋就停，與兩端 FPS 無關。 */
@@ -2166,10 +2184,18 @@ function emoKeyWalk() {
   const time = (performance.now() - event.t0) / 1000;
   [walk.x, walk.z] = emoKeyPosition(event, time); walk.vel = [0, 0]; walk.target = null; walk.yaw = event.yaw;
   if (event.k === 'langzi') langziStep(event, time);
-  if (event.k === 'lie') { const L = emoKeySample('lie', time, 1).pose.lie, h = TP.av && TP.av.real && TP.av.real.B && TP.av.real.B.head, m = h && h.matrixWorld.elements, u = clamp(Math.min(time / 0.15, (emoKeyDuration('lie') - time) / 0.2), 0, 1); /* 頭剛才真的在哪裡 */ walk.ekF = u * (m ? -(m[12] - walk.x) * Math.sin(walk.yaw) - (m[14] - walk.z) * Math.cos(walk.yaw) : L.d + 1.2 * Math.sin(L.pitch)); walk.ekA = u * 0.5 * clamp(-L.pitch / 0.4, 0, 1); /* 躺著時鏡頭放到下巴前面（11-z-fp-body.js）：看得到胸口和腳，看不到自己的脖子 */ walk.ekL = u * (EYE - Math.max(0.42, m ? m[13] + 0.05 : L.y + 0.64 * Math.cos(L.pitch))); }   // 12-30 第一人稱：鏡頭跟著頭躺下去、蹲下去（05-walk.js），看的方向不動
+  if (event.k === 'lie') emoLieCam(time);
   if (event.k === 'towel') { const u = clamp(Math.min((time - 0.7) / 0.38, (2.76 - time) / 0.34), 0, 1); walk.ekL = 0.85 * u * u * (3 - 2 * u); walk.ekF = 0.3 * u; }
   if (time >= emoKeyDuration(event.k)) walk.emote = null;
   return true;
+}
+// 12-30 第一人稱躺平：鏡頭跟著頭躺下去、坐起來、站起來（05-walk.js 用），看的方向不動；做到一半被打斷也一直跟到站好（沒給 time＝看身體做到第幾秒）
+function emoLieCam(time) {
+  const av = TP.av; if (time == null) { if (!av || av._ff !== 'lie' || av._lieT == null) return false; time = av._lieT; }
+  const L = emoKeySample('lie', time, 1).pose.lie, h = av && av.real && av.real.B && av.real.B.head, m = h && h.matrixWorld.elements, u = clamp(Math.min(time / 0.15, (emoKeyDuration('lie') - time) / 0.2), 0, 1);   // m＝頭剛才真的在哪裡
+  walk.ekF = u * (m ? -(m[12] - walk.x) * Math.sin(walk.yaw) - (m[14] - walk.z) * Math.cos(walk.yaw) : L.d + 1.2 * Math.sin(L.pitch));
+  walk.ekA = u * 0.5 * clamp(-L.pitch / 0.4, 0, 1);   // 躺著時鏡頭放到下巴前面（11-z-fp-body.js）：看得到胸口和腳，看不到自己的脖子
+  walk.ekL = u * (EYE - Math.max(0.42, m ? m[13] + 0.05 : L.y + 0.64 * Math.cos(L.pitch))); return true;
 }
 /* WEB-022：由髖、膝與外展角算踢腳接觸點，座標為人物右方／前方。 */
 function langziFoot(event, frame) {

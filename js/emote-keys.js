@@ -224,7 +224,7 @@ const EMO_KEYS = {
     { dt: 0.2, pose: { hip: [0.05, 0.05], kn: [0.12, 0.12], sp: 0.1, tw: -0.1 }, move: [0, 0] },
     { dt: 0.32, pose: 'idle', move: [0, 0] },
   ],
-  /* 12-30 躺平：直直往後倒成大字 → 躺一下 → 坐起來 → 單膝 → 站起來。lie＝[髖往前移多少, 髖多高, 身體往前倒幾弧度, 哪裡貼地（1 最低點、2 軀幹）]，跟撲救的關鍵格一樣用（avDrive）；腳一直在原地 */
+  /* 12-30 躺平：直直往後倒成大字 → 躺一下 → 捲起上身、手撐地坐起來 → 兩腳輪流踩回屁股前面 → 身體往前、屁股離地（重心到腳上）→ 蹲著站直（12-31 使用者「應該先坐起來再站起來」）。lie＝[髖往前移多少, 髖多高, 身體往前倒幾弧度, 哪裡貼地（1 最低點、2 軀幹、3 不調：髖和腳的位置已經算好，腳踩在原地）]，跟撲救的關鍵格一樣用（avDrive）；腳一直在原地 */
   lie: [
     { dt: 0, pose: 'idle', lie: [0, 0.98, 0, 1], move: [0, 0] },
     { dt: 0.2, pose: { sh: [[-0.25, 1.1], [-0.25, 1.1]], el: [0.2, 0.2], hip: [0, 0], kn: [0.06, 0.06], sp: -0.06, head: [-0.1, 0] }, lie: [-0.09, 0.97, -0.09, 1], move: [0, 0] },
@@ -232,11 +232,17 @@ const EMO_KEYS = {
     { dt: 0.17, pose: { sh: [[-0.2, 1.45], [-0.2, 1.45]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.08, 0.08], hab: [0.25, 0.25], sp: 0, head: [0.3, 0] }, ease: 'linear', lie: [-0.38, 0.13, -1.5, 2], move: [0, 0] },
     { dt: 0.1, pose: { sh: [[-0.45, 1.4], [-0.45, 1.4]], el: [0.3, 0.3], hip: [0.3, 0.22], kn: [0.25, 0.2], hab: [0.3, 0.3], sp: 0.05, head: [0.2, 0] }, ease: 'out', lie: [-0.38, 0.17, -1.46, 2], move: [0, 0] },
     { dt: 0.14, pose: 'star', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
-    { dt: 1.0, pose: 'star2', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
-    { dt: 0.34, pose: { sh: [[0.55, 0.35], [0.55, 0.35]], el: [0.15, 0.15], hip: [1.0, 1.1], kn: [1.0, 1.3], hab: [0.15, 0.15], sp: 0.3, head: [0.1, 0] }, lie: [-0.3, 0.3, -0.5, 1], move: [0, 0] },
-    { dt: 0.28, pose: 'getKnee', lie: [-0.24, 0.44, 0.6, 1], move: [0, 0] },
-    { dt: 0.25, pose: 'getLunge', lie: [-0.12, 0.64, 0.3, 1], move: [0, 0] },
-    { dt: 0.3, pose: 'idle', lie: [0, 0.98, 0, 1], move: [0, 0] },
+    { dt: 0.8, pose: 'star2', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
+    { dt: 0.17, pose: { sh: [[0.6, 0.75], [0.6, 0.75]], el: [0.8, 0.8], hip: [0.49, 0.49], kn: [0.36, 0.36], hab: [0.3, 0.3], ankle: [0.18, 0.18], sp: 0.35, head: [0.3, 0] }, ease: 'linear', lie: [-0.38, 0.09, -1.2, 3], move: [0, 0] },
+    { dt: 0.17, pose: { sh: [[1, 0.5], [1, 0.5]], el: [0.55, 0.55], hip: [1.07, 1.07], kn: [0.71, 0.71], hab: [0.24, 0.24], ankle: [0.52, 0.52], sp: 0.4, head: [0.15, 0] }, ease: 'linear', lie: [-0.375, 0.08, -0.8, 3], move: [0, 0] },
+    { dt: 0.16, pose: { sh: [[0.82, 0.35], [0.82, 0.35]], el: [0.12, 0.12], hip: [1.87, 1.58], kn: [1.44, 1.01], hab: [0.2, 0.2], ankle: [0.74, 0.51], sp: 0.27, head: [0.05, 0] }, ease: 'linear', lie: [-0.36, 0.075, -0.45, 3], move: [0, 0] },
+    { dt: 0.15, pose: { sh: [[0.62, 0.32], [0.62, 0.32]], el: [0.1, 0.1], hip: [2.12, 2.09], kn: [1.84, 1.55], hab: [0.2, 0.2], ankle: [0.31, 0.58], sp: 0.32, head: [0, 0] }, ease: 'linear', lie: [-0.34, 0.075, -0.28, 3], move: [0, 0] },
+    { dt: 0.15, pose: { sh: [[0.15, 0.3], [0.15, 0.3]], el: [0.1, 0.1], hip: [2.5, 2.5], kn: [1.96, 1.96], hab: [0.2, 0.2], ankle: [-0.05, -0.05], sp: 0.38, head: [-0.1, 0] }, ease: 'linear', lie: [-0.31, 0.09, 0.1, 3], move: [0, 0] },
+    { dt: 0.14, pose: { sh: [[-0.35, 0.25], [-0.35, 0.25]], el: [0.2, 0.2], hip: [2.65, 2.65], kn: [2.23, 2.23], hab: [0.18, 0.18], ankle: [-0.46, -0.46], sp: 0.36, head: [-0.35, 0] }, ease: 'linear', lie: [-0.22, 0.17, 0.5, 3], move: [0, 0] },
+    { dt: 0.14, pose: { sh: [[-1, 0.18], [-1, 0.18]], el: [0.5, 0.5], hip: [2.29, 2.29], kn: [2.15, 2.15], hab: [0.16, 0.16], ankle: [-0.67, -0.67], sp: 0.26, head: [-0.45, 0] }, ease: 'linear', lie: [-0.15, 0.28, 0.68, 3], move: [0, 0] },
+    { dt: 0.16, pose: { sh: [[-0.7, 0.15], [-0.7, 0.15]], el: [0.5, 0.5], hip: [1.46, 1.46], kn: [1.66, 1.66], hab: [0.12, 0.12], ankle: [-0.48, -0.48], sp: 0.18, head: [-0.3, 0] }, ease: 'linear', lie: [-0.08, 0.43, 0.46, 3], move: [0, 0] },
+    { dt: 0.16, pose: { sh: [[-0.25, 0.12], [-0.25, 0.12]], el: [0.35, 0.35], hip: [0.69, 0.69], kn: [0.93, 0.93], hab: [0.06, 0.06], ankle: [-0.2, -0.2], sp: 0.08, head: [-0.1, 0] }, ease: 'linear', lie: [-0.03, 0.56, 0.18, 3], move: [0, 0] },
+    { dt: 0.18, pose: 'idle', lie: [0, 0.62, 0, 1], move: [0, 0] },
   ],
 };
 function emoKeyDuration(key) { return EMO_KEYS[key].reduce((sum, frame) => sum + frame.dt, 0); }
@@ -260,8 +266,18 @@ function emoKeySample(key, time, dir = 1) {
   if (dir < 0) pose = { ...pose, sh: [pose.sh[1], pose.sh[0]], el: [pose.el[1], pose.el[0]], hip: [pose.hip[1], pose.hip[0]], kn: [pose.kn[1], pose.kn[0]], hab: [pose.hab[1], pose.hab[0]], shy: [pose.shy[1], pose.shy[0]], tw: -pose.tw, ankle: [pose.ankle[1], pose.ankle[0]], head: [pose.head[0], -pose.head[1]], lean: -pose.lean };
   pose = { ...pose, emo: key };   /* 標記炫技：新角色看到就把手推出身體外（js/avatar-real.js armClear） */
   if (key === 'towel') { pose.ges = key; pose.gt = time; }   // 手和毛巾照時間擺（js/avatar-emotes.js）
-  if (a.lie) { const e = clamp(ease, 0, 1), L = (j) => a.lie[j] + (b.lie[j] - a.lie[j]) * e; pose.lie = { side: false, sn: 0, d: L(0), y: L(1), pitch: L(2), roll: 0, ga: a.lie[3], gb: b.lie[3], u: e }; }   // 躺平：整個人倒下去（avDrive、大廳 emoteDrive）
+  if (a.lie) { const e = clamp(ease, 0, 1), L = (j) => a.lie[j] + (b.lie[j] - a.lie[j]) * e; pose.lie = { side: false, sn: 0, d: L(0), y: L(1), pitch: L(2), roll: 0, ga: a.lie[3], gb: b.lie[3], u: e, t: time }; }   // 躺平：整個人倒下去（avDrive、大廳 emoteDrive）
   return { pose, move: [dir * (a.move[0] + (b.move[0] - a.move[0]) * ease), a.move[1] + (b.move[1] - a.move[1]) * ease], done: time >= emoKeyDuration(key) };
+}
+/* 12-31 躺平做到一半被打斷（輪到自己發球、被打、按了別的）：也要先坐起來再站，不能像木板一樣整片立起來。
+     av._lieT＝做到第幾秒：還沒倒多少就倒著放回去；已經躺下就馬上接著起身，約 0.8 秒；要打球、要跑就更快。回傳 null＝站好了 */
+const LIE_UP = 1.61, LIE_FLAT = 0.72, LIE_FALL = 0.4;   // 開始起身、已經躺平、收不住要倒下去的那一秒（EMO_KEYS.lie）
+function emoLieUp(av, dt, hurry) {
+  const end = emoKeyDuration('lie'); let t = av._lieT; if (t == null) return null;
+  if (!av._lieB) av._lieB = t < LIE_FALL ? -1 : 1;
+  t += dt * (av._lieB < 0 ? -2 : hurry ? 3.4 : 1.9); if (av._lieB > 0 && t > LIE_FLAT && t < LIE_UP) t = LIE_UP;   // 倒到一半：先躺到地上，不躺著等，馬上坐起來
+  av._lieT = t; if (t <= 0 || t >= end) { av._lieT = null; return null; }
+  const pose = emoKeySample('lie', t).pose; return { ...pose.lie, pose };
 }
 const GES_SEC = { thumb: 1.1, clap: 1.1, wall: 1.7, taunt: 2, nono: 1.5, shh: 1.5, dust: 1.5, point: 1.3, sorry: 1.6, chest: 1.3 };
 function emoPose(k, t) {
