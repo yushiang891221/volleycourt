@@ -366,8 +366,8 @@ function rpLandRing(A, live) {
     const L = S[i].land; if (L && RP.t < L.t + 0.3) B = { h: S[i].h, x: L.x, z: L.z };
   }
   if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = false;   // 比賽當下的圈先收起來
-  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(m); }
-  m.visible = !!B; if (B) m.position.set(B.x, 0.02, B.z);
+  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(mapRingBase(m, 0.36)); }
+  mapRingLook(m); m.visible = !!B; if (B) m.position.set(B.x, 0.02, B.z);
 }
 const RP_TRAIL_CAP = 900;
 // 光尾：跟比賽中同一套畫法。從最近一次碰球開始，顏色、樣式（扣球筆刷、其他網點）照錄下來的那一下；球落地就停在那裡淡掉
@@ -407,7 +407,7 @@ function rpTrail(A, id, m, cutTo) {
     if (out.length) { const i = Math.min(i1, T.length - 2); put(i, clamp((to - T[i].t) / (T[i + 1].t - T[i].t), 0, 1)); }   /* 最後一點：現在的球（或落點） */
     if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position, m);
   }
-  const R = tr.T; R.pts = out; R.fade = fade; R.land = ld > 0; R.landK = Math.min(1, ld / 0.18); R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); if (R.style) tr.halo.material.map = inkHaloTex(R.style);
+  const R = tr.T; R.pts = out; R.fade = fade; R.land = ld > 0; R.landK = Math.min(1, ld / 0.18); R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); tr.halo.userData.ballMesh = m;   /* 12-31 跟比賽當下一樣對到畫出來的球 */  if (R.style) tr.halo.material.map = inkHaloTex(R.style);
   // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
   tr.halo.visible = ld ? hf > 0 : out.length > 1; if (tr.halo.visible) { const p = ld ? vbTrailAt(m.position, m) : out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * (ld ? hf : fade); }
   vbTrailBuild(R, tr.glow, TRAIL.haloR, 0.85, 0, to * 1000, true);

@@ -284,6 +284,32 @@ function mapGroundY(x, z) {
   return Math.min(mapLandY(x, z) + berm, MAP_SEA_Y + 0.03 + d * 0.045 + 0.02 * Math.max(0, d - 3.5) ** 1.6);   // 水邊 3.5 m 內跟海的算法一樣（浪沖上來才對得上）
 }
 const mapCourtSandY = mapGroundY;
+// 12-31 使用者「球有一半在水下應該要看不到才對…卻還是看得到球會被遮住的下面」：光圈、光帶在沙、雪、水面以下的那一段不畫（以前被地面擋住也整圈透出來）。
+//   只看高度，不看被誰擋住：人、網子擋住球時照舊透出來。室內、體育館回傳 -99＝整圈照舊
+function mapCutY(x, z) {
+  if (!mapSoft()) return -99;
+  if (MAPX.kind !== 'paddy') return mapGroundY(x, z);
+  return PADDY_WY + (PADDY_BANK - PADDY_WY) * clamp((Math.max(x - PADDY_OX, z - PADDY_OZ) + 0.1) / 0.5, 0, 1);   // 田埂比水面高
+}
+function mapCutMat(mat) {   // 小圖、光帶共用：材質的 userData.cut.value＝從多高開始畫（世界座標）
+  mat.userData.cut = { value: -99 }; mat.customProgramCacheKey = () => 'mapCut';
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uCutY = mat.userData.cut;
+    s.vertexShader = 'varying float vCutY;\n' + s.vertexShader.replace('#include <logdepthbuf_vertex>', 'vCutY = dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz);\n#include <logdepthbuf_vertex>');
+    s.fragmentShader = 'uniform float uCutY; varying float vCutY;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep(uCutY, uCutY + 0.012, vCutY);\n#include <opaque_fragment>');
+  };
+  return mat;
+}
+// 12-31 使用者「稻田看不到落點圈」：圈一直都有畫，是淡白的圈跟水面反光、腳步的水波太像 → 沙灘、雪地、稻田的圈底下墊一片淡淡的深色、圈本身亮一點。室內、體育館照舊
+function mapRingBase(m, r) {
+  const d = m.userData.base = new THREE.Mesh(new THREE.CircleGeometry(r + 0.05, 40), m.material.clone()); d.material.color.set('#0B0A08'); d.material.opacity = 0.42; d.renderOrder = -1; d.raycast = () => {}; d.visible = false; m.add(d);
+  m.userData.op0 = m.material.opacity; return m;
+}
+function mapRingLook(m) {
+  const s = mapSoft(), u = m.userData, d = vbDirect(), k = (MAPX.kind || '') + d; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s;
+  const a = MAPX.kind === 'paddy' ? 0.42 : 0.28; u.base.material.opacity = d ? a : 1 - Math.pow(1 - a, 2.2);   /* 電腦先混色、最後才調色，同樣的透明度會淡很多 → 換算成跟手機一樣深 */
+  m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0;
+}
 function mapSandColor(x, z, col, i) {
   if (MAPX.kind === 'snow') return snowColor(x, z, col, i);
   const k = 0.93 + 0.12 * mapVN(x * 0.05 + 7, z * 0.05) + 0.06 * mapVN(x * 0.4, z * 0.4), d = mapShoreD(x, z), wet = Math.max(0, Math.min(1, 1 - d / 3));   // 靠海 3 m 內是濕沙
