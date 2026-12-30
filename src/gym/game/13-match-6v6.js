@@ -236,16 +236,20 @@ function vmAiSnapshot(a, row, now) {
   buf.push({ t, arrival: now, stamp, x, z, y, pose, sta, bs });
   while (buf.length > 2 && buf[1].t < t - 1000) buf.shift();
   a.netY = y; a.wx = x; a.wz = z;
+  const toss = pose === 25 || pose === 26;
+  if (stamp != null) { const L = a.netLates || (a.netLates = []); L.push(now - stamp * 1000); if (L.length > 12) L.shift(); if (toss) a.srvD = L.slice().sort((p, q) => p - q)[L.length >> 1]; }   // srvD＝這陣子的消息平常什麼時候到（中間值）：發球照這個時間畫，見 vmTossE
+  if (toss && (!last || last.pose !== pose)) { a._tossP0 = null; a.tossE = null; }   // 新的一次拋球：不能沿用上一次的起點
   // 電腦開始拋球：伺服器有送「拋了幾秒」（bs，負的＝會轉的高拋）就照它；沒有（舊伺服器，發球時 0.2 秒才送一次）就估在兩筆中間開始 → 拋起來的球才會剛好在真的發出去那一刻掉到手上
   if (pose === 25 || pose === 26) {
     const lat = netLat(VM.hostId) * 1000;
     if (bs) { const t0 = now - lat - Math.abs(bs) * 1000; a.tossT0 = last && last.pose === pose && a.tossT0 != null ? Math.min(a.tossT0, t0) : t0; a.tossSpin = bs < 0; }
     else if (!last || last.pose !== pose) { a.tossT0 = now - lat - (last ? clamp(now - last.arrival, 0, 200) / 2 : 0); a.tossSpin = pose === 26; }
-  } else a.tossT0 = null;
+    a.tossD0 = bs && stamp != null ? a.srvD + stamp * 1000 - Math.abs(bs) * 1000 - 10 : null;   /* 10 毫秒：打出去的消息到的那一格，畫面上是上一格的球 */
+  } else a.tossT0 = a.tossD0 = null;
   if (jp && jp.s > (a.jpS || 0)) {
     a.jpS = jp.s; a.netLanded = false;
-    const age = Math.max(0, (stamp ?? jp.t) - jp.t) + netLat(VM.hostId);
-    a.netJump = { ...jp, age };
+    const srv = a.srvD != null, age = srv ? Math.max(0, (now - a.srvD) / 1000 - jp.t) : Math.max(0, (stamp ?? jp.t) - jp.t) + netLat(VM.hostId);
+    a.netJump = { ...jp, age }; if (srv) { a.netJump.srv = true; const v = Math.hypot(jp.vx || 0, jp.vz || 0); if (v > AI_TOSS_RUN.air) { a.netJump.vx *= AI_TOSS_RUN.air / v; a.netJump.vz *= AI_TOSS_RUN.air / v; } }   // 助跑跳發：送來的是起跳前衝的速度，空中其實慢一半多；照送來的畫，人會比球超前 1 公尺
   }
 }
 function vmAiJumpHeight(j, t) {
@@ -327,6 +331,14 @@ function vmAiAt(buf, time, seen = Infinity) {
   }
   return [x, z, y];
 }
+/* 12-31 使用者「發球看球都是在正常的位置被打出去，已經在腳的高度還打出去的要避免」：等發球時 0.2 秒才送一筆，衝刺、起跳的消息會晚到，人就慢半拍再一格跳上去。
+     電腦的助跑和起跳每次都一樣（engine/ai.js SRV_RUN）→ 照拋了幾秒自己算，起跳的消息到了再照它 */
+function vmSrvAhead(a, dt) {
+  const P = a._tossP0; if (!P || a.pose !== 26 || a.netJump || a.tossD0 == null || a.tossE == null || VM.phase !== 'serve') return null;
+  const R = AI_TOSS_RUN, e = a.tossE + dt, up = P.run ? R.up : AI_TOSS_T[1] - (R.T - R.up); if (e < (P.run ? R.go : up)) return null;
+  const d = !P.run ? 0 : e < R.up ? R.v * (e - R.go) ** 2 / (2 * (R.up - R.go)) : R.v * (R.up - R.go) / 2 + R.air * (Math.min(e, R.T) - R.up);
+  return { run: P.run, x: P.x + P.dx * d, z: P.z + P.dz * d, y: e > up ? vmAiJumpHeight({ vy: 4.2, g: JUMP_G, down: 1 }, e - up) : 0 };
+}
 function vmAiPlayback(a, dt, now, ox, oz) {
   if (VM.netPaused) return [ox, oz];
   const buf = a.netBuf;
@@ -341,31 +353,35 @@ function vmAiPlayback(a, dt, now, ox, oz) {
     a.poseT = (a.poseT || 0) + dt; a.pose = left.pose; a.bs = left.bs || 0; a.sta = left.sta;
     return [left.x + (right.x - left.x) * fraction, left.z + (right.z - left.z) * fraction];
   }
-  const delay = VM.wire ? 0 : clamp(1.5 * (a.netGap || 150), 120, 300);
-  a.netDelay = (a.netDelay ?? delay) + (delay - (a.netDelay ?? delay)) * (1 - Math.exp(-dt * 2));
+  const lpN = buf[buf.length - 1]; if (a.srvD != null && lpN.pose !== 25 && lpN.pose !== 26 && !a.netJump) a.srvD = null;   // 發完、落地了：慢慢追回現在的時間
+  const delay = a.srvD != null ? clamp(a.srvD - (a.netOffset || 0), 0, 400) : VM.wire ? 0 : clamp(1.5 * (a.netGap || 150), 120, 300);
+  a.netDelay = (a.netDelay ?? delay) + (delay - (a.netDelay ?? delay)) * (1 - Math.exp(-dt * (a.srvD != null ? 10 : 2)));
   const time = Math.max(a.netTime ?? -Infinity, now - a.netDelay); a.netTime = time;
   /* 12-14 使用者「多真人還是會卡、會順移」：以前新資料一到就每秒 8 m 拉過去。現在新資料讓位置變了多少就記在 ex／ez，
      照走路的速度慢慢修掉；起跳的差距分攤到跳到最高點之前 */
   const lp0 = buf[buf.length - 1]; let [x, z, y] = vmAiAt(buf, time);
   if (a.netSeen != null && lp0.arrival > a.netSeen && !a.netJump && !a.netJumpOn) { const [bx, bz] = vmAiAt(buf, time, a.netSeen); a.netEx = (a.netEx || 0) + bx - x; a.netEz = (a.netEz || 0) + bz - z; }
   a.netSeen = lp0.arrival;
-  const j0 = a.netJump && a.netJump.x != null ? a.netJump : null;
+  const j0 = a.netJump && a.netJump.x != null ? a.netJump : null, ahead = vmSrvAhead(a, dt);
   if (j0) {   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
     const j = j0, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft;
     if (vmTeamOf(a.id) >= 0) { const sdA = vmSide(vmTeamOf(a.id)), [jx] = vmL(j.x, j.z), [lx, lz] = vmL(x, z); if (jx * sdA >= 0.3 && Math.abs(lz) < 5.4 && lx * sdA < 0.35) [x, z] = vmW(sdA * 0.35, lz); }   /* 12-15 使用者「電腦會穿過網子」：往網子飄的跳不能飄過網（主機那邊 engine/ai.js 停在離網 0.35 m） */
     if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
-  } else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
+  } else if (ahead && ahead.run) { x = ahead.x; z = ahead.z; a.netJumpOn = ahead; a.netEx = a.netEz = 0; }
+  else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
   /* 12-22 使用者「6vs6電腦玩也覺得有延遲」「球或電腦一頓一頓」：新資料跟畫面的差距每秒收 12 倍（原本 7），電腦離伺服器上真正的位置比較近。
      verify-peer-smooth：離真正位置 15～30→12～18 cm，不會衝；離線模擬（伺服器比賽核心真實軌跡、延遲 50±40 ms）：6 對 6 速度差一半以上的格子 31→27%。
      試過「照原速度往前推到 0.25 秒」：網路忽快忽慢時電腦會突然衝（每分鐘 26～160 格），沒採用 */
   { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 12), 1 - 3 * dt / e);
     if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
-  { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
+  { const k = Math.hypot(x - ox, z - oz) > 3 || ahead && ahead.run || a.netJump && a.netJump.srv ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手
   if (a.poseC !== lp.pose) { a.poseC = lp.pose; a.poseT = 0; }
   a.poseT = (a.poseT || 0) + dt; a.pose = lp.pose; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;
   if (a.netJump) { const j = a.netJump; j.age += dt; y = vmAiJumpHeight(j, j.age); if (j.age > j.vy / j.g && y === 0) { a.netJump = null; a.netLanded = true; a.netGroundAt = j.t + j.vy / j.g * (1 + 1 / Math.sqrt(j.down)); } }
+  else if (ahead) y = ahead.y;
   else if (a.netLanded) y = buf[buf.length - 1].stamp < a.netGroundAt ? 0 : a.netY;
+  if (a.netJump && a.netJump.srv) { const j = a.netJump; if (j.dy == null) j.dy = (a.y || 0) - y; j.dy *= Math.exp(-dt * 12); y = Math.max(0, y + j.dy); }   // 消息說跳得比較低（沒體力）、比較晚：慢慢接過去，不跳一下
   a.y = y;
   return [x, z];
 }
@@ -375,7 +391,9 @@ const AI_TOSS_T = [0.95, 1.05], AI_TOSS_REL = 0.28;   // 跟 engine/ai.js AI_TOS
 // 拋了幾秒（加入者）：照伺服器的時間算；跟畫面上差一點就慢慢追，不跳
 function vmTossE(a, dt) {
   if (a.tossT0 == null || VM.watchFrames) return (a.tossE = a.poseT);
-  const want = (performance.now() - a.tossT0) / 1000, e = a.poseT <= dt * 1.5 || a.tossE == null ? want : a.tossE + dt;
+  /* 12-31 以前照伺服器的「現在」畫（tossT0），打出去的消息還要一趟才到，球就先往下掉（助跑跳發來回 300 毫秒低半公尺以上）→ 照消息到的時間畫（tossD0），
+     跟跳起來、揮手、真的球同一個延遲，和真人的拋球一樣（peerTossTime）。tossT0 照舊是伺服器的現在：判越位用的 */
+  const want = (performance.now() - (a.tossD0 ?? a.tossT0)) / 1000, e = a.poseT <= dt * 1.5 || a.tossE == null ? want : a.tossE + dt;
   return (a.tossE = e + clamp(want - e, -dt * 0.5, dt * 0.5));
 }
 const vmTossSpin = (a, jp) => (a.srvPlan ? a.srvPlan.type === 'jump' || a.srvPlan.type === 'std' : a.tossSpin ?? jp);   // 會轉的發球＝單手高拋；飄球＝雙手、球不轉
@@ -458,17 +476,22 @@ function tossHandoff(actor) {
 }
 // 12-29 使用者「跳發的時候怎麼不是衝刺啊」：電腦跳發助跑（engine/ai.js SRV_RUN）。T＝拋球到打幾秒、d＝這段時間人往前幾公尺，數字要跟那邊一起改
 //   加入的人看他站多後面就知道會不會助跑（舊伺服器的電腦站在 9.8 m 原地跳），不用多送訊息
-const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 10.6, go: 0.59, up: 1.25 };   // go＝開始跑、up＝起跳
+const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 10.6, go: 0.59, up: 1.25, v: 4.8, air: 2.2 };   // go＝開始跑、up＝起跳、v＝起跳前多快、air＝空中往前多快
 const vmTossRun = (a, av, jp) => jp && (a.srvPlan ? !!a.srvPlan.run : a._tossP0 ? a._tossP0.run : Math.abs(vmL(av.g.position.x, av.g.position.z)[0]) > AI_TOSS_RUN.x);
+// 該打到了、真的球還沒來 late 秒：球放慢停在手邊；0.35 秒還沒來（網路頓住、人也落地了）才慢慢沉到頭上（離地 2 公尺），不會掉到腳邊。drop＝可以再掉幾公尺、u＝這時往下掉多快
+function vmTossWait(late, drop, u) {
+  const g = 0.03, low = (Math.sqrt(u * u + 19.6 * drop) - u) / 9.8, k = 1 - Math.exp(-Math.max(0, late - 0.35) / 0.3); return g * (1 - Math.exp(-late / g)) * (1 - k) + low * k;
+}
 function vmTossBall(a, av, jump, e, dt = 0, spin = jump) {
   const run = vmTossRun(a, av, jump), T = run ? AI_TOSS_RUN.T : AI_TOSS_T[jump ? 1 : 0];
-  if (e > T + 0.02 && !VM.host && !VM.watchFrames && VM.phase === 'serve' && a._toss) e = T + 0.02 + 0.18 * (1 - Math.exp((T + 0.02 - e) / 0.36));   /* 加入者：真的球還沒收到，拋起來的球停在手邊慢慢往下，不要消失（12-25：以前最多等 0.35 秒，網路頓久一點就不見） */
-  else if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
+  const late = e > T && !VM.host && !VM.watchFrames && VM.phase === 'serve' && a._toss ? e - T : 0; if (late) e = T;   /* 加入者：真的球還沒收到，拋起來的球停在手邊（下面 vmTossWait），不要消失（12-25：以前最多等 0.35 秒，網路頓久一點就不見） */
+  if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
   if (!a._toss) { a._toss = newBallMesh(); a._toss.userData.held = true; scene.add(a._toss); }
   if (!a._tossP0 || e < 0.05) { const sd = vmSide(a.team), [x0, z0] = vmW(0, 0), [x1, z1] = vmW(-sd, 0); a._tossP0 = { run, x: av.g.position.x, z: av.g.position.z, dx: x1 - x0, dz: z1 - z0 }; }
   const P = a._tossP0, R = AI_TOSS_REL, F = T - R, fh = 0.36, f0 = 0.33, f1 = (jump ? 0.6 : 0.3) + (run ? AI_TOSS_RUN.d : 0), y0 = jump ? 2.05 : 1.85, y1 = jump ? 3.25 : 2.4;
   AI_TO.p0.set(P.x + P.dx * fh, 1.22, P.z + P.dz * fh); AI_TO.p1.set(P.x + P.dx * f0, y0, P.z + P.dz * f0);
   AI_TO.v.set((P.dx * (f1 - f0)) / F, (y1 - y0 + 4.9 * F * F) / F, (P.dz * (f1 - f0)) / F);
+  if (late) e += vmTossWait(late, y1 - 2, 9.8 * F - AI_TO.v.y);
   if (e < R) tossCarry(a._toss.position, AI_TO.p0, AI_TO.p1, AI_TO.v, e / R, R);
   else { const h = e - R; a._toss.position.copy(AI_TO.p1).addScaledVector(AI_TO.v, h); a._toss.position.y -= 4.9 * h * h; if (spin) a._toss.rotateOnWorldAxis(TOSS_V.set(-P.dz, 0, P.dx), -dt * TOSS_SPIN); }
   a._tossSp = spin && e > R; a._toss.visible = true;
