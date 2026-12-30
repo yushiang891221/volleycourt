@@ -13,7 +13,8 @@ const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.
 // 在遊戲裡跑（看得到遊戲自己的變數）
 const PAGE = String.raw`(async () => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms)), gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height, V = THREE.Vector3, soft = mapSoft();
-  window.requestAnimationFrame = () => 0; await sl(200); if (TP.av) TP.av.g.visible = false; hands.visible = false; for (const a of LIVE_AVS) if (a.g) a.g.visible = false; for (const b of balls) b.m.visible = false;
+  window.requestAnimationFrame = () => 0; await sl(200); { const t = performance.now(); performance.now = () => t; }   /* 時間停住：稻田的球浮著晃，畫得慢的機器前後兩張會差幾點 */
+  if (TP.av) TP.av.g.visible = false; hands.visible = false; for (const a of LIVE_AVS) if (a.g) a.g.visible = false; for (const b of balls) b.m.visible = false;
   const px = () => { vbDraw(); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; }, lum = (a, i) => 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2];
   const diff = (A, B, f, th = 10) => { let n = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > th) { n++; f && f((i / 4) % W, (i / 4 / W) | 0, i); } return n; };
   const cam = (x, y, z, tx, ty, tz, fov) => { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); };
