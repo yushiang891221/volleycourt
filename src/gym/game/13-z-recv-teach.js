@@ -42,7 +42,7 @@ function rectTick(dt) {
   if (S.stage) { S.ring(!ph && d > RECT_C.near && !rectHeld(), ...S.at); rectSignal(t, d); return false; }
   if (S.ph === 'see') { teachFace(S.yaw, 0.05, dt); if ((performance.now() - S.t0) / 1000 < RECT_C.look || !rectFree()) { if (t < RECT_C.lead + 0.4) rectDone(false, ''); return false; } S.ring(true, ...S.at); rectHold('go'); return true; }
   teachFace(S.yaw, 0.05, dt);
-  if (S.ph === 'run' && t > RECT_C.lead && d > (ph ? 0.2 : SETT_C.inn) && !(ph ? rectHeld() : settPushTo(S.at) || rectHeld())) { rectHold('go'); return true; }   // 停下來了：再停一次
+  if (S.ph === 'run' && t > RECT_C.lead && d > (ph ? 0.2 : SETT_C.inn) && teachOff(S, ph ? rectHeld() : settPushTo(S.at) || rectHeld())) { rectHold('go'); return true; }   // 停下來了：再停一次
   if (t <= RECT_C.lead) { S.ring(false); if (S.ph === 'run') S.ph = 'in'; if (!rectHeld() && t > 0.02) { if (!rectFree()) { rectDone(false, ''); return false; } rectHold('press'); } }
   return K.held;
 }

@@ -20,6 +20,8 @@ function teachClock() {
   const rate = (k) => { if (NET.on) k = 1; if (k === r) return; const n = real(); a = virt(n); b = n; r = k; };
   return (GCLK = { real, get held() { return r === 0; }, rate, hold() { rate(0); }, go() { rate(1); } });
 }
+// 走到一半手鬆了：停 0.25 秒才再停住。12-30 使用者真手機「一直閃」：搖桿推在邊緣時一格算有推、一格算沒有，畫面會停、放、停、放
+function teachOff(S, on) { const W = S.clock.real(); if (on) { S.offT = 0; return false; } if (!S.offT) S.offT = W; if (W - S.offT < 250) return false; S.offT = 0; return true; }
 // ---- 開始教一顆：球已經舉出去（spkBall 算好路線）。o：{ stage, c 球場, sg 我這邊, lz 左右位置, el 字卡放哪, glide 幫忙走回起點, done(結果) }
 function spkBall(b, c, sg, lz, T) {
   const p = b.m.position, [x, z] = toWorldOf(c, sg * SPK_C.tx, lz); b.v.set((x - p.x) / T, (SPK_C.ty - p.y) / T + 4.9 * T, (z - p.z) / T); b.acc = null; b.float = null; b.err = null; return b.v;
@@ -77,7 +79,7 @@ function spkTick(dt) {
   // 第一顆：停三次
   if (!S.hit) teachFace(S.face, spkPitch(), dt);
   if (S.ph === 'watch') { if (t <= SPK_C.jump + SPK_C.run) spkHold('run'); }
-  else if (S.ph === 'run') { if (t <= SPK_C.jump) spkHold('jump'); else if (spkFwd() < 0.3) spkHold('run'); }
+  else if (S.ph === 'run') { if (t <= SPK_C.jump) spkHold('jump'); else if (teachOff(S, spkFwd() >= 0.3)) spkHold('run'); }
   else if (S.ph === 'up' || S.ph === 'air') {
     if (walk.swing && !S.sw) { walk.swing = null; S.let = true; }   // 太早放：蓄力接著走，等一下停住讓他重按
     if (walk.air) {

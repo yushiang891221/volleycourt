@@ -4626,7 +4626,7 @@ export function createGameCore(S = {}) {
     release() { unlockMouse(); walk.keys.clear(); }
   };
   var BLKT = null;
-  const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.3, slow: 0.12 };
+  const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.34, go: 0.12, slow: 0.12 };
   function blktStop(...a) { return S.blktStop ? S.blktStop(...a) : undefined; }
   const blktKind = (b, kind) => (BLKT && BLKT.b === b ? 'stuff' : kind);
   const BLKC = { T: 1.7, up: 0.45, vy: 3.6, x: 0.95, back: 3.2, v: 3.3, lanes: [1.7, 0, -1.7, 0] };
