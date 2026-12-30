@@ -62,6 +62,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     glNote('自己回來'); lost = false; lostAt = Date.now();
+    /* 12-31 收回來以後畫法全部不見，但 WARM.done 還記得「備過了」→ 在房間等人時切出去再回來，球、遠處的人、臉都開打後才編（iPhone 停 0.3 秒 × 好幾次）。還沒開打就重新備一次 */
+    if (!VM.on && WARM.done) { WARM.done = false; for (const av of [WARM.me?.av, TP.av]) if (av?.real) av.real.fpWarm = 0; setTimeout(() => { if (VM.on) return; try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }
     const old = scene.environment, pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; pm.dispose(); old?.dispose?.();
     if (MAPX.save) { MAPX.env = null; mapLight(true); }   /* 比賽地圖：天空的環境光也要重算 */

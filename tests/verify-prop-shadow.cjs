@@ -29,7 +29,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
   itemObjs.get('i2').visible = false; api.propShBuild(); assert.equal(api.PROP_SH.n, 4, '藏起來的東西沒有影子'); itemObjs.get('i2').visible = true;
   HALL_SH.dark = true; api.propShShow(); assert.equal(api.PROP_SH.mesh.visible, false, '關燈不畫'); HALL_SH.dark = false; api.propShShow(); assert.equal(api.PROP_SH.mesh.visible, true); api.propShShow(false); assert.equal(api.PROP_SH.mesh.visible, false); 
   // 接上的地方
-  const batch = rd('03-z-static-batch.js'), on = batch.slice(batch.indexOf('function batchOn()'), batch.indexOf('const BATCH_NONE')); assert(on.includes('propShBuild()'), '場地零件合併時要重做'); assert(/if \(draggedCart\) propShBuild\(\)/.test(batch)); assert(/bodyShMesh\(\); propShShow\(\); \}/.test(body), '關燈、開燈要一起切');
+  const batch = rd('03-z-static-batch.js'), on = batch.slice(batch.indexOf('function batchOn()'), batch.indexOf('const BATCH_NONE')); assert(on.includes('propShBuild()'), '場地零件合併時要重做'); assert(/if \(draggedCart\) propShBuild\(\)/.test(batch)); assert(/bodyShMesh\(\);[^\n]* propShShow\(\); \}/.test(body), '關燈、開燈要一起切');
   for (const [f, k] of [['03-z-map-scene.js', 'beach'], ['03-z-map-snow.js', 'snow'], ['03-z-map-paddy.js', 'paddy']]) assert(rd(f).includes(`MAPX.softKind = '${k}'; MAPX.sh = [];`), k + '：重做場地要先清掉舊的位置'); assert((rd('03-z-map-scene.js').match(/mapPalmSh\(x, z, m, PALM_TOP/g) || []).length === 2, '棕櫚樹腳下'); assert(rd('03-z-map-snow.js').includes('mapShSpot(m.elements[12]'), '雪松腳下');
   console.log('PASS 固定擺設的影子：五個場地都有、方向跟人一樣、不壓邊線和噴漆、不加圖、一次畫完');
 })().catch((e) => { console.error('FAIL', e.message || e); process.exit(1); });

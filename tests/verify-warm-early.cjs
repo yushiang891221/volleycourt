@@ -10,6 +10,10 @@ ok(b && /VM\.on && VM\.phase !== 'dead' && VM\.phase !== 'over'/.test(b[1]) && /
 // 12-17 修檢查：積分賽頁 0.3 秒就預先準備、其他照舊 2.5 秒（提交 e752dad「積分賽進場就準備畫面」）
 ok(/setTimeout\(warmBoot, netRanked\(\) \? 300 : 2500\)/.test(boot) && !/setTimeout\(\(\) => \{ try \{ vbWarmFx\(\);[^\n]*2500\)/.test(boot), '開機 2.5 秒（積分賽 0.3 秒）改走 warmBoot');
 const g = fs.readFileSync(path.join(__dirname, '..', 'gym.html'), 'utf8');
+// 12-31 iPhone 開打後停 0.3～4 秒：連回比賽時載入畫面還蓋著就先備；畫面被手機收回又還來要重新備一次
+ok(/const warmBoot = \(\) => \{ if \(!covered\(\) && VM\.on/.test(boot), '載入畫面還蓋著：已經開賽也先備，不等死球');
+{ const r = src('02-render-setup.js'), i = r.indexOf("glNote('自己回來')"), line = r.slice(i).split('\n').find((x) => x.includes('WARM.done = false')), go = (on, done) => { let n = 0; const W = { done, me: { av: { real: { fpWarm: 1 } } } }, VM = { on }; new Function('VM', 'WARM', 'TP', 'setTimeout', 'vbWarmFx', line)(VM, W, {}, (f) => f(), () => n++); return [n, W.me.av.real.fpWarm]; };
+  ok(i > 0 && go(false, true).join() === '1,0' && go(true, true).join() === '0,1' && go(false, false).join() === '0,1', '畫面被收回又還來：還沒開打就重新備一次，比賽中不動'); }
 ok(g.includes('setTimeout(warmBoot, netRanked() ? 300 : 2500)') && g.includes("if (!VM.on && !WARM.done) { try { vbWarmFx()"), 'gym.html 已重新打包');
 // 12-27 使用者「一進遊戲都會看到透明人 腳印有 但是沒有人 是不是加載太慢了」：跟電腦打、體驗場要等人都做好才收載入畫面；人還藏著時影子、倒影、腳印、落地灰塵都不能先出來
 const last = src('16-venues-and-small-team-ai.js'), gate = last.indexOf('await vbWarmGate(soloSeats()'), open = last.indexOf("entryProgress(100, '準備完成')");

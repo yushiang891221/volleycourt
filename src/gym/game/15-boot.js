@@ -35,7 +35,8 @@ function start(hot) {
   renderPlan(); fitPlan(); renderPlan(); planToolState();
   hallShade(MAPX.kind || '');   // 人、球的受光照場地微調（07-z-foot-shadow.js）
   tick();
-  const warmBoot = () => { if (VM.on && VM.phase !== 'dead' && VM.phase !== 'over' && !(VM.phase === 'serve' && performance.now() < VM.whT - 300)) { setTimeout(warmBoot, 400); return; } try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } };   // 12-16：已經開賽（選位時沒做到）就等死球、吹哨前再做，不要卡在發球、來回中
+  const covered = () => { const L = $('game-loading'); return !!L && !L.hidden && !L.classList.contains('done'); };   // 12-31 連回正在打的比賽：載入畫面還蓋著就先備，不用等死球（等到死球＝全部在眼前編）
+  const warmBoot = () => { if (!covered() && VM.on && VM.phase !== 'dead' && VM.phase !== 'over' && !(VM.phase === 'serve' && performance.now() < VM.whT - 300)) { setTimeout(warmBoot, 400); return; } try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } };   // 12-16：已經開賽（選位時沒做到）就等死球、吹哨前再做，不要卡在發球、來回中
   setTimeout(warmBoot, netRanked() ? 300 : 2500);   // 第一次拿球、碰球不卡；12-16 積分賽在進場載入畫面（至少 5 秒）就做完，iPhone 不再在第一次死球頓 0.2 秒
   if (note) toast(note);
   renderHist();

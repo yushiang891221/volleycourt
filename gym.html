@@ -2558,6 +2558,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     glNote('自己回來'); lost = false; lostAt = Date.now();
+    /* 12-31 收回來以後畫法全部不見，但 WARM.done 還記得「備過了」→ 在房間等人時切出去再回來，球、遠處的人、臉都開打後才編（iPhone 停 0.3 秒 × 好幾次）。還沒開打就重新備一次 */
+    if (!VM.on && WARM.done) { WARM.done = false; for (const av of [WARM.me?.av, TP.av]) if (av?.real) av.real.fpWarm = 0; setTimeout(() => { if (VM.on) return; try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }
     const old = scene.environment, pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; pm.dispose(); old?.dispose?.();
     if (MAPX.save) { MAPX.env = null; mapLight(true); }   /* 比賽地圖：天空的環境光也要重算 */
@@ -16851,7 +16853,7 @@ const HALL_TUNE = {   // 各場地的微調（js/look-shade.js TUNE_BASE）；�
 };
 function hallShade(k) { if (typeof k === 'string') HALL_SH.k = k; HALL_SH.on = k !== false; hallShadeSet(); }
 function hallSlow(v) { if (HALL_SH.slow === v) return; HALL_SH.slow = v; hallShadeSet(); }
-function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark && !HALL_SH.slow; setShade(k, HALL_TUNE[HALL_SH.k]); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); propShShow(); }   /* 影子先做好，開局預先編譯才編得到 */
+function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark && !HALL_SH.slow; setShade(k, HALL_TUNE[HALL_SH.k]); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); if (!FOOT_SH.mesh) footShMesh();   /* 12-31 腳底那塊也要先做好：以前第一個人踩地才做，慢手機要等背景排隊的畫法全部編完（iPhone 開打後停 3～4 秒） */ propShShow(); }   /* 影子先做好，開局預先編譯才編得到 */
 const BODY_SH = { on: false, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
   B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
 function bodyShMesh() {
@@ -20228,6 +20230,7 @@ function tmapAvOf(look) {
 }
 function tmapSnap() {
   const now = performance.now(); if (RP.on || VM.on && VM.phase === 'rally') return;
+  { const L = $('game-loading'); if (L && !L.hidden) for (const q of TMAP.want) q.t = now; }   /* 12-31 載入畫面還蓋著不算等：慢手機光載入就超過 15 秒，一開打就走舊方法另開畫面、停 0.7 秒 */
   const i = TMAP.want.findIndex((q) => (q.av = tmapAvOf(q.look)) || now - q.t > 15000); if (i < 0) return;
   const [{ look, av }] = TMAP.want.splice(i, 1); if (!av) { tmapHeadOld(look); return; }
   const S = TMAP.S || (TMAP.S = Object.assign(new THREE.Scene(), { matrixWorldAutoUpdate: false, background: new THREE.Color('#0B362B') })), cam = TMAP.cam || (TMAP.cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20)), R = 64, D = renderer.domElement, pr = renderer.getPixelRatio();
@@ -33867,7 +33870,8 @@ function start(hot) {
   renderPlan(); fitPlan(); renderPlan(); planToolState();
   hallShade(MAPX.kind || '');   // 人、球的受光照場地微調（07-z-foot-shadow.js）
   tick();
-  const warmBoot = () => { if (VM.on && VM.phase !== 'dead' && VM.phase !== 'over' && !(VM.phase === 'serve' && performance.now() < VM.whT - 300)) { setTimeout(warmBoot, 400); return; } try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } };   // 12-16：已經開賽（選位時沒做到）就等死球、吹哨前再做，不要卡在發球、來回中
+  const covered = () => { const L = $('game-loading'); return !!L && !L.hidden && !L.classList.contains('done'); };   // 12-31 連回正在打的比賽：載入畫面還蓋著就先備，不用等死球（等到死球＝全部在眼前編）
+  const warmBoot = () => { if (!covered() && VM.on && VM.phase !== 'dead' && VM.phase !== 'over' && !(VM.phase === 'serve' && performance.now() < VM.whT - 300)) { setTimeout(warmBoot, 400); return; } try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } };   // 12-16：已經開賽（選位時沒做到）就等死球、吹哨前再做，不要卡在發球、來回中
   setTimeout(warmBoot, netRanked() ? 300 : 2500);   // 第一次拿球、碰球不卡；12-16 積分賽在進場載入畫面（至少 5 秒）就做完，iPhone 不再在第一次死球頓 0.2 秒
   if (note) toast(note);
   renderHist();

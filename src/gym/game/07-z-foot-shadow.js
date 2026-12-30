@@ -34,7 +34,7 @@ const HALL_TUNE = {   // 各場地的微調（js/look-shade.js TUNE_BASE）；�
 };
 function hallShade(k) { if (typeof k === 'string') HALL_SH.k = k; HALL_SH.on = k !== false; hallShadeSet(); }
 function hallSlow(v) { if (HALL_SH.slow === v) return; HALL_SH.slow = v; hallShadeSet(); }
-function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark && !HALL_SH.slow; setShade(k, HALL_TUNE[HALL_SH.k]); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); propShShow(); }   /* 影子先做好，開局預先編譯才編得到 */
+function hallShadeSet() { const k = HALL_SH.on && !HALL_SH.dark && !HALL_SH.slow; setShade(k, HALL_TUNE[HALL_SH.k]); BODY_SH.on = k; if (k && !BODY_SH.mesh) bodyShMesh(); if (!FOOT_SH.mesh) footShMesh();   /* 12-31 腳底那塊也要先做好：以前第一個人踩地才做，慢手機要等背景排隊的畫法全部編完（iPhone 開打後停 3～4 秒） */ propShShow(); }   /* 影子先做好，開局預先編譯才編得到 */
 const BODY_SH = { on: false, N: 24, n: 0, mesh: null, at: null, R: [0.05, 0.05, 0.085, 0.085, 0.17, 0.11, 0.045, 0.045, 0.035, 0.035], E: [0.06, 0.06, 0.1, 0.1, 0.17, 0.17, 0.14, 0.14, 0.13, 0.13], sx: 0, sz: 0, p: new Float32Array(40),
   B: [['calf_l', 'foot_l'], ['calf_r', 'foot_r'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r'], ['pelvis', 'neck_01'], ['head', 'head'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r']] };
 function bodyShMesh() {

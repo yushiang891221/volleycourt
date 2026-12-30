@@ -62,6 +62,7 @@ function tmapAvOf(look) {
 }
 function tmapSnap() {
   const now = performance.now(); if (RP.on || VM.on && VM.phase === 'rally') return;
+  { const L = $('game-loading'); if (L && !L.hidden) for (const q of TMAP.want) q.t = now; }   /* 12-31 載入畫面還蓋著不算等：慢手機光載入就超過 15 秒，一開打就走舊方法另開畫面、停 0.7 秒 */
   const i = TMAP.want.findIndex((q) => (q.av = tmapAvOf(q.look)) || now - q.t > 15000); if (i < 0) return;
   const [{ look, av }] = TMAP.want.splice(i, 1); if (!av) { tmapHeadOld(look); return; }
   const S = TMAP.S || (TMAP.S = Object.assign(new THREE.Scene(), { matrixWorldAutoUpdate: false, background: new THREE.Color('#0B362B') })), cam = TMAP.cam || (TMAP.cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20)), R = 64, D = renderer.domElement, pr = renderer.getPixelRatio();
