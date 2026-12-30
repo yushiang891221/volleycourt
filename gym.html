@@ -14054,7 +14054,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   const drop = air ? 0 : Math.max(0, (av.hipH || 0.9) - Math.max(ext[0], ext[1]));
   if (DK) {   // 髖要在關鍵格的位置：根節點（腳底）＝髖的位置 − 轉過的「腳底到髖」
     const hp = DIVE_HV.set(0, av.hipH || 0.9, 0).applyEuler(R.rotation), tx = Math.sin(fd) * DK.d, tz = Math.cos(fd) * DK.d;
-    R.position.x = (tx - hp.x) * fa; R.position.z = (tz - hp.z) * fa; R.position.y = -drop * (1 - fa) + (DK.y - hp.y) * fa; av._rootY = R.position.y;
+    R.position.x = (tx - hp.x) * fa; R.position.z = (tz - hp.z) * fa; const fy = av._ff === 'lie' ? fa * fa : fa; /* 躺平被打斷：高度跟身體的傾斜一起收 */ R.position.y = -drop * (1 - fy) + (DK.y - hp.y) * fy; av._rootY = R.position.y;
   } else {   // 跳躍：Q 版角色比判定用的身高矮，畫面上的離地高度乘 AV_JUMP_K（等於起跳速度和重力乘同倍數：到頂時間不變、手能到網子上方；判定不變）
     R.position.x = 0; R.position.z = 0; av._rootY = av._rootY == null ? R.position.y : av._rootY; av._rootY += (-drop - av._rootY) * (1 - Math.exp(-dt * 22));
     const jk = P.touch === 'block' ? AV_JUMP_BLOCK : AV_JUMP_K; av._jk = av._jk == null ? jk : av._jk + (jk - av._jk) * (1 - Math.exp(-dt * 10));   // 攔網跳得比攻擊高一點；換姿勢時慢慢換，不會突然一跳
@@ -14062,7 +14062,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   }
   // 不陷進地板（翻滾時身體、跑步時鞋尖鞋跟）：全身最低的點比地板低，就把整個人往上抬
   avTree(av);   /* 12-25 省計算：這裡只需要公仔自己的關節，真人骨架等 realSync 擺姿勢時才算（以前這裡多算一整副，馬上又被蓋掉） */
-  if (DK) avGroundSolve(av, DK, fa);   // 撲救：照關鍵格指定的部位貼地（往上、往下都會），手腳不再把人撐高
+  if (DK) { avGroundSolve(av, DK, av._ff === 'lie' ? fa * fa : fa); if (av._ff === 'lie') av._rootY = R.position.y; /* 12-30 躺平：記貼好地的高度，不然站直那一格整個人往上跳 26 公分 */ }   // 撲救：照關鍵格指定的部位貼地（往上、往下都會），手腳不再把人撐高
   else {
     const gy = av.g.getWorldPosition(GP_V).y; let minY = Infinity;
     for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z).applyMatrix4(o.matrixWorld); if (GP_V.y < minY) minY = GP_V.y; }   /* 12-24 省計算：上面剛整個算過位置，直接用，不要每個點都從頭往上再算一次（結果一樣） */
