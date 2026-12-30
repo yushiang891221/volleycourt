@@ -248,7 +248,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
 
 // 開一場積分賽要用的座位表：每個真人一個房間用 id（網頁用它當自己在房間裡的代號），AI 位置是 null
 export function planFor(match) {
-  const n = match.n, ids = new Map(), names = {}, roster = [], casual = isCasual(match.mode);   // 一般模式：名單不帶分數、段位
+  const n = match.n, ids = new Map(), names = {}, roster = [], casual = !match.cup && isCasual(match.mode);   // 一般模式：名單不帶分數、段位
   const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const picks = [];
   match.teams.forEach((team, t) => {

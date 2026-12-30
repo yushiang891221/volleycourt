@@ -7,7 +7,8 @@ import { panel } from './lobby-kit.js';
 import { svg } from './lobby-art.js';
 
 const INK = ['#FFF4DF', '#FFB81C', '#FF7F50', '#67E8B0'];   // 跟伺服器的顏色 0～3 對應
-const ROLE = ['舉球', '大砲', '中間手', '舉對', '大砲', '中間手'];   // 1～6 號位（13-match-6v6.js 的 V6_ROLES、V6_NAME，順序不能改）
+const ROLES = { 2: ['右邊', '左邊'], 4: ['後排右', '後排左', '前排左', '前排右'], 6: ['舉球', '大砲', '中間手', '舉對', '大砲', '中間手'] };   // 照比賽的座位順序，不能改：6 人＝13-match-6v6.js 的 V6_ROLES、4 人＝js/court-formations.js
+const size = () => net()?.state.tokens?.length || 6, roleOf = (k) => (ROLES[size()] || ROLES[6])[k];
 const HOME = [[820, 780], [820, 260], [500, 220], [180, 260], [180, 780], [500, 800]];
 const WHY = { 'not-member': '只有同隊的人能用', ended: '比賽結束了', offline: '連線中斷，重試中', 'old-server': '現在還不能用' };
 const ic = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -20,7 +21,7 @@ const net = () => window.VBCupRoom, mask = (s) => (window.VBProfanity?.maskText 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 let d = null, ui = null, cup = null, color = 0, armed = 0, hooked = false, raf = 0, drag = null, pen = null, pill = null, news = false;
-let cssP; const loadCss = () => cssP ||= new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/cup-room.css?v=1225'; l.onload = l.onerror = () => ok(); document.head.append(l); });
+let cssP; const loadCss = () => cssP ||= new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/cup-room.css?v=1230'; l.onload = l.onerror = () => ok(); document.head.append(l); });
 
 function build() {
   d = panel('cup-room'); const b = d.querySelector('.k-b');
@@ -90,15 +91,15 @@ const nameOf = (m) => mask(net().state.team?.find((x) => x.m === m)?.n || '');
 function tokens() {
   const s = net()?.state; if (!s) return;
   ui.court.classList.toggle('bench', !!s.bench);   // 抽籤後是替補：不能選位置，還是可以拖、可以畫
-  ui.toks.forEach((b, k) => { const [x, y] = tok(k), who = s.pos?.[k], mine = !!who && who === s.me, n = b.querySelector('span'); b.style.setProperty('left', x / 10 + '%', 'important'); b.style.setProperty('top', y / 10 + '%', 'important');
-    b.classList.toggle('me', mine); b.classList.toggle('on', !!who); b.classList.toggle('drag', drag?.k === k && drag.go); if (who) { n.dataset.raw = ''; n.textContent = nameOf(who); } else { delete n.dataset.raw; n.textContent = ROLE[k]; }
+  const N = size(); ui.toks.forEach((b, k) => { b.hidden = k >= N; if (k >= N) return; const [x, y] = tok(k), who = s.pos?.[k], mine = !!who && who === s.me, n = b.querySelector('span'); b.style.setProperty('left', x / 10 + '%', 'important'); b.style.setProperty('top', y / 10 + '%', 'important');
+    b.classList.toggle('me', mine); b.classList.toggle('on', !!who); b.classList.toggle('drag', drag?.k === k && drag.go); if (who) { n.dataset.raw = ''; n.textContent = nameOf(who); } else { delete n.dataset.raw; n.textContent = roleOf(k); }
     b.setAttribute('aria-pressed', String(mine)); b.setAttribute('aria-disabled', String(!!s.bench)); });
 }
 function team() {
   const s = net()?.state; if (!s) return; const P = new Map((net().voice?.peers || []).map((p) => [p.m, p]));
   ui.team.replaceChildren(...(s.team || []).map((t) => {
     const li = el('li', `${t.on ? 'on' : ''}${t.m === s.me ? ' me' : ''}`), n = el('span', 'n', mask(t.n)), k = (s.pos || []).indexOf(t.m), p = P.get(t.m); n.dataset.raw = ''; li.append(el('i', 'dot'), n);
-    if (t.fake) li.append(el('small', '', '電腦')); else if (k >= 0) li.append(el('small', 'pos', `${k + 1} ${ROLE[k]}`)); else if (t.bench) li.append(el('small', '', '替補'));
+    if (t.fake) li.append(el('small', '', '電腦')); else if (k >= 0) li.append(el('small', 'pos', `${k + 1} ${roleOf(k)}`)); else if (t.bench) li.append(el('small', '', '替補'));
     const me = t.m === s.me, st = me ? (net().voice?.micOn ? 'talk' : '') : p ? (p.st === '通了' ? (p.talk ? 'talk' : 'ok') : p.st === '連不到' ? 'bad' : 'wait') : '';
     if (st) { const v = el('em', st); v.innerHTML = st === 'talk' ? IC.mic : IC.ear; v.setAttribute('aria-label', { talk: '講話中', ok: '聽得到', wait: '連線中', bad: '連不到' }[st]); li.append(v); }
     return li;

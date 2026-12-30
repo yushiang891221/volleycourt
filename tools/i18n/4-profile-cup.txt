@@ -552,6 +552,9 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 報名方式 | Entry type | 参加方法
 每隊最多 | Max per team | 1チームの上限
 每隊至少報到 | Min check-in | 最低チェックイン
+幾人制 | Team size | 人数
+已經有人報名，不能改幾人制 | Team size is locked once players have signed up | 参加者がいるため人数は変更できません
+每隊至少報到不能超過上場人數 | Min check-in cannot be more than the players on court | 最低チェックインは出場人数以下にしてください
 冠軍稱號 | Winner's title | 優勝称号
 參加等級 | Level | 参加レベル
 開賽時間不對 | The start time is not valid | 開始時間が正しくありません
