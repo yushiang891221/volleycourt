@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), strip = (s) => s.replace(/^import .*;.*$/gm, '').replace(/export /g, '');
 const store = new Map(), ctx = vm.createContext({ console, Event: class {}, dispatchEvent() {}, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } });
-vm.runInContext(`globalThis.SHOP = (() => { ${strip(read('js/shop-own.js'))}; return { canWear, saveShopOwned, SHOP_EQ, isShopItem, shopOwned }; })(); globalThis.canWear = SHOP.canWear;`, ctx);
+vm.runInContext(`globalThis.SHOP = (() => { ${strip(read('js/shop-own.js'))}; return { canWear, ownsCupTee, saveShopOwned, SHOP_EQ, isShopItem, shopOwned }; })(); globalThis.canWear = SHOP.canWear; globalThis.ownsCupTee = SHOP.ownsCupTee;`, ctx);
 vm.runInContext(strip(read('js/real-look.js')) + strip(read('js/avatar-toy.js').split('// ---------- 材質')[0]) + strip(read('js/jersey.js')) + strip(read('js/appearance.js')) + `;(() => { ${strip(read('js/look-sets.js'))}; Object.assign(globalThis, { LOOK_SETS, wearSet, pastLooks, pastShot }); })()
   ;globalThis.T = (() => { ${strip(read('js/look-draft.js'))}; return { copy, same, readDraft, kitArg, armOff, setSex, setPart, setEq, setKit, setWhole, setNowOf, random, takesOff, writeDraft }; })()`, ctx);
 const run = (s) => vm.runInContext(s, ctx), js = (s) => JSON.parse(run(`JSON.stringify(${s})`) ?? 'null'), all = () => JSON.stringify([...store].sort());
@@ -24,6 +24,12 @@ run('D = T.readDraft()');
 for (const s of steps) { run(`${s}; T.writeDraft(D); var E = T.readDraft(D.ball, D.wheel)`); assert.deepEqual(js('E'), js('D'), `${s} 存了再打開不一樣`); }
 assert.equal(js('D').L.num, 7); assert.equal(js('D').L.hand, 1);
 console.log(`PASS ${steps.length} 種改法存了再打開都一樣`);
+
+// 12-31 盃賽獎品「2027」球衣（supabase/099）：沒有的穿不了；有的穿得上、存得住；已經選過第 7 天 T 恤的人也能穿；別人送來的看得到
+{ const keep = [...store], wear = () => { run("T.setKit(D, { t: 'tee', n: 4 }); T.writeDraft(D)"); return js('readWornJersey()'); };
+  run('setOwnTee(2)'); store.set('vb.account.owner', 'me'); assert.equal(wear(), null, '沒拿到的不能穿'); run("SHOP.saveShopOwned(['band6', 'tee2027'])"); assert.deepEqual(wear(), { tee: 4 }); assert.deepEqual(js('T.readDraft().kit'), { t: 'tee', n: 4 }); assert.equal(run('readOwnTee()'), 2, '第 7 天選的那款還記得');
+  store.set('vb.account.owner', 'other'); assert.equal(js('readWornJersey()'), null, '換帳號就穿不了'); assert.deepEqual(js('[4, 5, -1].map((tee) => wornFromNet({ tee }))'), [{ tee: 4 }, null, null]);
+  store.clear(); for (const [k, v] of keep) store.set(k, v); console.log('PASS 盃賽獎品球衣：有的人才穿得了'); }
 
 // 不能一起戴的：按之前就看得出來，跟真的拿掉的一樣
 run("D.eq = {}; T.setEq(D, 'elbow', 1); T.setEq(D, 'wrist', 1); T.setEq(D, 'hat', 1)");
