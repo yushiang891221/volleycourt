@@ -1145,7 +1145,7 @@ const opts = (list, v) => list.map(([val, txt]) => `<option value="${val}"${Stri
 const sizeMoved = (keep) => !!keep?.size && !!keep.sizeWas && keep.size !== keep.sizeWas;   // 剛換幾人制：每隊人數、至少報到重新給
 function hostHtml(e, keep) {
   const src = e || copyFrom, low = !e && !tester && myLv && myLv < 10, feeLock = e && e.n > 0, modeLock = e && (e.n > 0 || e.nteams > 0);   // copyFrom＝照哪一場再辦一場
-  const md = (keep?.mode || src?.mode) === 'team' ? 'team' : 'solo';   // 12-22 報名方式（換了就重畫：報名費欄跟著換）
+  const md = e && e.mode !== 'team' ? 'solo' : 'team';   // 12-30 使用者「盃賽後續都只能透過隊伍參加」：新辦的一律球隊報名；以前辦的個人賽照舊能改別的
   const top = e ? '' : low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : '';
   const canSize = sizes && !!window.VBPartyBridge?.cz, N = canSize && keep?.size ? seatN({ size: +keep.size }) : seatN(src), subs = sizeMoved(keep) ? Math.max(0, Math.min(2, +keep.roster - +keep.sizeWas)) : src ? cupCap(src) - seatN(src) : 2, least = Math.min(N, src?.min_humans ?? (N === 6 ? 3 : N === 4 ? 2 : 1));   // canSize：資料庫和台北都換好才出現；subs＝幾位替補
   const flex = sched, close = src ? Math.round((t(src, 'starts_at') - t(src, 'signup_until')) / 60e3) : 5, tabs = [['base', '基本'], ...(flex ? [['plan', '賽程']] : []), ['join', '報名']];
@@ -1168,7 +1168,7 @@ function hostHtml(e, keep) {
     <p class="w2 cup-note">開辦費 1000 三人分攤・兩位同意後公開・有主辦退出就取消全退・報名費打完三人平分（最多 3000）${md === 'team' ? '・球隊報名費由隊長付' : ''}</p>`}</div>
     ${flex ? `<div class="cf-p" data-p="plan"${formTab === 'plan' ? '' : ' hidden'}>${FX.planPane(src || {})}</div>` : ''}
     <div class="cf-p" data-p="join"${formTab === 'join' ? '' : ' hidden'}>
-    <label class="w2">報名方式<select name="mode"${modeLock ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([['solo', '個人賽（點隊伍加入）'], ['team', '球隊賽（球隊報名）']], md)}</select></label>
+    <input type="hidden" name="mode" value="${md}">
     <label>每隊最多<select name="roster">${opts([[N, `${N} 人（沒有替補）`], [N + 1, `${N + 1} 人（1 位替補）`], [N + 2, `${N + 2} 人（2 位替補）`]], N + subs)}</select></label>
     <label>每隊至少報到<select name="min_humans">${opts(Array.from({ length: N }, (_, k) => [k + 1, k + 1]), least)}</select></label>
     ${md === 'team' ? `<label>球隊報名費<input name="team_fee" type="number" min="0" max="3000" step="50" value="${src ? src.team_fee || 0 : 500}"${e && e.nteams > 0 ? ' disabled title="已經有球隊報名，不能改"' : ''}></label>`
@@ -1342,7 +1342,7 @@ export async function openCup(id) {
       if (b && !b.disabled) { const T = b.dataset.t != null ? Number(b.dataset.t) : undefined; act(b.dataset.op, b.dataset.op === 'fake' ? { t: T, n: Number(b.dataset.n) } : T); return; }
       const tm = el.closest('[data-team]'); if (tm && /^\d+$/.test(tm.dataset.team)) { roster = Number(tm.dataset.team); msg = ''; drawDlg(); }   // 12-18 隊伍卡少一個引號時讀到「0 style=」→ 名單變成沒有字母的「隊」：只收數字
     });
-    dlg.addEventListener('change', (e) => { if (e.target.matches?.('.cup-form select[name="mode"], .cup-form select[name="size"]')) drawDlg(); });   // 12-22 換報名方式：報名費欄跟著換；12-30 換幾人制：每隊人數、至少報到跟著換
+    dlg.addEventListener('change', (e) => { if (e.target.matches?.('.cup-form select[name="size"]')) drawDlg(); });   // 12-30 換幾人制：每隊人數、至少報到跟著換
     dlg.addEventListener('input', (e) => { const f = e.target.closest?.('.cup-form'); if (f && e.target.name !== 'mode') FX.syncForm(f); else if (e.target.name === 'code') code = e.target.value; });   // 12-24 預估時間、改天的格子跟著變
     dlg.addEventListener('submit', (e) => { const f = e.target.closest('.cup-form'); if (f) { e.preventDefault(); submitHost(f); } });
     dlg.addEventListener('keydown', (e) => { const tm = e.target.closest?.('g[data-team]'); if (tm && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); roster = Number(tm.dataset.team); drawDlg(); } });

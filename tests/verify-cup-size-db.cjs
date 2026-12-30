@@ -23,5 +23,9 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   await assert.rejects(edit(id, { size: 6, roster: 6 }), /size locked/); c = await edit(id, { name: '改名盃' }); assert.deepEqual([c.name, c.size, c.roster], ['改名盃', 4, 5], '改別的不影響');
   const l = (await db.query('select public.cup_server_list() as v')).rows[0].v; assert.equal(l.find((x) => x.id === id).size, 4, '台北看得到');
   assert.equal((await one(P[0], 'public.cup_list()')).find?.((x) => x.id === id)?.size ?? 4, 4);
+  // 12-30「盃賽後續都只能透過隊伍參加」：4 對 4 的球隊賽，隊長勾 5 個可以、6 個不行
+  const tid = (await db.query("insert into public.teams(code, name, owner) values ('T00001', '一號隊', $1) returning id", [P[0]])).rows[0].id; for (const [i, u] of P.slice(0, 6).entries()) await db.query('insert into public.team_members(user_id, team_id, role) values ($1, $2, $3)', [u, tid, i ? 'member' : 'owner']);
+  c = await host({ size: 4, roster: 5, mode: 'team', team_fee: 0, starts_at: inMin(60 * 72) }); const tj = async (n) => { await db.query("update public.cup_moves set last_at = now() - interval '1 minute'"); return one(P[0], 'public.cup_team_join($1, $2::uuid[])', [c.id, P.slice(0, n)]); };
+  await assert.rejects(tj(6), /bad roster/); const tv = await tj(5); assert.deepEqual([tv.squads.length, tv.n, tv.size], [1, 5, 4]); await assert.rejects(join(P[7], c.id, 1), /team cup/, '不能自己點隊伍加入');
   console.log('PASS cup-size-db');
 })().catch((e) => { console.error(e); process.exit(1); });
