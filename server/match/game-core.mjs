@@ -2256,6 +2256,7 @@ export function createGameCore(S = {}) {
   const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
   function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
   function vbPredict(p, v, y, ball = null) {
+    if (ball && ball.next) return ball.next(y);   // 教學：教練拋起來還沒扣，已經知道會扣到哪（13-match-6v6.js）
     if (ball && (ball.acc || ball.float)) return vbPredictFx(p, v, y, ball);
     const a = -4.9, b = v.y, c = p.y - y, d = b * b - 4 * a * c; if (d < 0) return null;
     const t = (-b - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t, z: p.z + v.z * t } : null;
@@ -3551,6 +3552,11 @@ export function createGameCore(S = {}) {
     el.hidden = false;
     el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
   }
+  function tossNext(b, target, flight, y) {
+    const p = b.m.position, a = Math.max(0, (b.v.y + Math.sqrt(Math.max(0, b.v.y * b.v.y + 19.6 * (p.y - 3.25)))) / 9.8), vy = (target.y - 3.25) / flight + 4.9 * flight, t = (vy + Math.sqrt(Math.max(0, vy * vy + 19.6 * (3.25 - y)))) / 9.8, k = t / flight;
+    return { t: (a + t) / VB.ts, x: p.x + (target.x - p.x) * k, z: p.z + (target.z - p.z) * k };
+  }
+  const TUT_RECV_X = 6.5;
   const TUT_SET_START = 4.4, TUT_SET_T = 1.6;
   const TUT_ATK_START = 4, TUT_ATK_Z = 1.8;
   const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump', 3: 'dive' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set', 4: 'dump' },   // 12-16 補撲救、第二球吊過網的示範
@@ -3567,26 +3573,21 @@ export function createGameCore(S = {}) {
     coach: null, toss: null, cj: 0,
     // 攔網教練：手上 2.3 m 往上拋（約到 3.7 m），球落回 3.3 m 時扣過來；球到最高點那一刻教練起跳（玩家看這個起跳）
     TOSS: { y0: 2.3, vy: 5.2, hitY: 3.3, speed: 8, jumpH: 0.6, jumpMs: 700 },
+    // 12-30 使用者看圖選「改」：以前球掉在身後，黃圈下半部在畫面外 → 起點往後站（TUT_RECV_X），球一律落在前面 1.3 公尺、偏一邊，整個圈都看得到
     recvTarget(index) {   // 接球落點：照玩家「現在」的位置算，都在自己場內
-      const [lx, lz] = toLocalOf(this.court, walk.x, walk.z), px = lx * this.sg;
-      const ok = (x, z) => x >= 1.2 && x <= 8.5 && Math.abs(z) <= 4;
-      if (index === 0) {   // 走進落點圈：落在旁邊 2～2.5 m
-        for (let i = 0; i < 24; i++) { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 0.5, x = px + Math.cos(a) * r, z = lz + Math.sin(a) * r; if (ok(x, z)) return this.world(x, z); }
-        return this.world(px > 4.8 ? px - 2.2 : px + 2.2, lz);
-      }
-      if (index === 3) {   // 撲救：落在側邊 3～3.5 m（撲救最遠 5 m）
-        const r = 3 + Math.random() * 0.5, s = Math.random() < 0.5 ? 1 : -1;
-        for (const d of [s, -s]) if (ok(px, lz + d * r)) return this.world(px, lz + d * r);
-        return this.world(px > 4.8 ? px - r : px + r, lz);
-      }
-      const lanes=[-1.8,0,1.8], depths=[6,5,4];
-      return this.world(depths[this.rep||0],lanes[this.rep||0]*this.sg);
+      const [lx, lz] = toLocalOf(this.court, walk.x, walk.z), px = lx * this.sg, x = (lo, hi) => clamp(px - 1.3, lo, hi);
+      const side = (r) => { const s = Math.random() < 0.5 ? 1 : -1; return Math.abs(lz + s * r) <= 4 ? lz + s * r : lz - s * r; };
+      if (index === 0) return this.world(x(2, 7), side(1.7 + Math.random() * 0.4));   // 走進落點圈：離 2.1～2.5 公尺
+      if (index === 3) return this.world(x(3, 6), side(2.8 + Math.random() * 0.4));   // 撲救：離 3.1～3.5 公尺（撲救最遠 5 m）
+      if (index === 2) return this.world(clamp(px - 0.9, 4.2, 5.6), [-1.6, -0.9][this.rep || 0] * this.sg);   // 左右都落在藍圈那一側（球照你面對的方向傳出去，落在正中間會擦邊）。重扣：球又低又快，到腰高時還在圈前面 1.6 公尺 → 落近一點才來得及；也不能太靠網（會打到網子）
+      return this.rep ? this.world(clamp(px - 1.9, 3.8, 5), -1.2 * this.sg) : this.world(x(4, 5.6), -1.8 * this.sg);   // 兩顆要跑的距離一樣（2.2 公尺）：太近會太早到、手抬太平
     },
     tossStep(now) {
       const t = this.toss, b = t.ball;
       if (!balls.includes(b)) { this.toss = null; return; }
       if(t.receive){
-        if(b.v.y<0 && b.m.position.y<=3.25){const cp=b.m.position.clone(),v=t.target.clone().sub(cp).multiplyScalar(1/t.flight);v.y+=4.9*t.flight;vbLaunch(b,cp,v,'spike');this.trajectory(cp,v);this.hitUntil=now+450;this.toss=null;}return;
+        if(b.tutorialHeavy&&!b.next&&b.v.y<0)b.next=(y)=>tossNext(b,t.target,t.flight,y);   // 12-30 按住「接」：球拋到最高點就開始幫忙跑過去（等扣下來只剩 0.3 秒、到不了；一拋就跑會太早到，手抬太平）
+        if(b.v.y<0 && b.m.position.y<=3.25){const cp=b.m.position.clone(),v=t.target.clone().sub(cp).multiplyScalar(1/t.flight);v.y+=4.9*t.flight;b.next=null;vbLaunch(b,cp,v,'spike');this.trajectory(cp,v);this.hitUntil=now+450;this.toss=null;}return;
       }
       if (!t.apex && b.v.y < 0) { t.apex = now; this.cj = now; }
       if (t.apex && b.m.position.y <= this.TOSS.hitY) {
@@ -3665,6 +3666,7 @@ export function createGameCore(S = {}) {
       this.rep=rep;
       if(id==='atk'){this.atkN=(this.atkN||0)+1;this.back=0;this.place(TUT_ATK_START,this.atkZ());}   // 每一顆都從起點助跑，左右輪流
       if(id==='set'&&index<3){this.back=0;this.place(TUT_SET_START,this.setZ);}   // 每一顆都從後面跑上來
+      if(id==='recv'){this.back=0;this.place(TUT_RECV_X,0);}   // 接球也是：接完人在前面，不回來的話下一顆的圈又在身後
       if(id==='move'){if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}const p=this.moveTarget(index,rep);if(this.ring)this.ring.position.set(p.x,.035,p.z);return {x:p.x,z:p.z};}
       this.updateZone();this.next=Math.max(this.next===Infinity?0:this.next,performance.now()+900);return null;
     },
@@ -4370,7 +4372,7 @@ export function createGameCore(S = {}) {
         P.poses = [[0, index >= 2 ? 'crouch' : 'ready'], [tc - 0.4, 'bump'], [tc, 'bumpHit'], [tc + 0.55, 'ready']];
         P.press = [[tc - 0.4, tc, 'bump']]; P.dur = tc + 1.35 / ts + 0.3;
       } else if (key === 'dive') {   // 12-16 撲救：教練打到身旁約 3 m 的低球 → 示範員蹲低起步、衝過去魚躍，手在地板上把球托起來送到舉球區
-        const st = W(5, 0), C = W(5.3, 2.9 * sg, 0.3), p0 = W(-4, 0, 1.6), tc = arcTo(t, p0, aim(p0, C, 1.25), 1.25), Z = W(1.8, -1.2 * sg, 1.7);
+        const st = W(TUT_RECV_X, 0), C = W(TUT_RECV_X - 1.3, 2.9 * sg, 0.3), p0 = W(-4, 0, 1.6), tc = arcTo(t, p0, aim(p0, C, 1.25), 1.25), Z = W(1.8, -1.2 * sg, 1.7);
         arcTo(tc, C, aim(C, Z, 1.5), 1.5);
         P.face = faceTo(st, C); P.at = st; const dir = dirOf(P.face), end = flat(C.clone()).addScaledVector(dir, -0.75), mid = st.clone().lerp(end, 0.45);
         P.path = [[0, st], [tc - 0.7, st], [tc - 0.3, mid], [tc, end], [tc + 1.1, end]];
@@ -4515,7 +4517,7 @@ export function createGameCore(S = {}) {
       if (VB.npc) vbNpcToggle();
       if (walk.hold) { walk.hold.removeFromParent(); walk.hold = null; }
       skill.mode = null; walk.sit = null; walk.spike = null; walk.keys.clear();
-      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
+      this.place(id === 'move' ? 12 : id === 'recv' ? TUT_RECV_X : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
       return true;
     },
     step(id, index) {
@@ -4526,7 +4528,7 @@ export function createGameCore(S = {}) {
         const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
       }
       const setZ = this.setZ = id === 'set' && index < 4 ? -1.6 * this.sg : 0;   // 舉球：靠近比賽舉球員站的位置（12-28 1.2 → 1.6：離 3 號位 1.3 公尺太近，球還在往上就到了、照著拖也舉不過去），教練在後面傳過來
-      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' && index < 3 ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : setZ);
+      this.place(id === 'recv' ? TUT_RECV_X : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : id === 'set' && index < 3 ? TUT_SET_START : 1.8, id === 'atk' ? this.atkZ() : setZ);
       this.updateZone(); if (id === 'atk' && index < 3) document.documentElement.classList.add('tc-spk');
       if (id === 'serve') {
         this.next = Math.max(performance.now(), this.lastServe + 1500);
@@ -4638,10 +4640,11 @@ export function createGameCore(S = {}) {
         const p=this.ball.m.position;
         if(p.y>=1.5 && p.y<=3.2 && this.ball.v.y<0 && Math.hypot(p.x-this.zone.p.x,p.z-this.zone.p.z)<=this.zone.r)this.pending.zoneReached=true;
       }
+      if (this.back && now >= this.back && this.id === 'recv') { this.back = 0; this.place(TUT_RECV_X, 0); }
       if (this.back && now >= this.back && this.id === 'set') { this.back = 0; this.place(TUT_SET_START, this.setZ); }
       if (this.back && now >= this.back) { this.back = 0; this.atkN = (this.atkN || 0) + 1; this.place(TUT_ATK_START, this.atkZ()); }   // 攻擊段：回起點，換另一邊
       if (this.ball && !this.settled && !SPK && !(this.id === 'atk' && this.index < 3 || this.id === 'block') && (this.ball.floorHit || this.ball.rest > 0.3 || !balls.includes(this.ball))) {
-        this.settled=true;this.next=now+2000;if(this.id==='set'&&this.index<3&&!this.drill)this.back=now+1100;
+        this.settled=true;this.next=now+2000;if((this.id==='set'&&this.index<3||this.id==='recv')&&!this.drill)this.back=now+1100;
         const pending=this.pending;this.pending=null;
         const floor=this.ball.floorHit;
         const inside=!this.zone || (this.id==='recv'?pending?.zoneReached:floor && Math.hypot(floor[0]-this.zone.p.x,floor[1]-this.zone.p.z)<=this.zone.r);

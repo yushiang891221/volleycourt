@@ -75,6 +75,7 @@ function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.
 // 球往下掉到高度 y 的時間與位置。給了 ball（那顆球）就把跳發的上旋（b.acc）、飄球的晃動（b.float）一起算，跟 engine/ball.js 同一套力
 //   2026-12-14 使用者：「地上落點圈會有錯誤」＝以前只算重力，跳發掉得比較快、飄球會歪，圈跟真正落地差好幾公尺
 function vbPredict(p, v, y, ball = null) {
+  if (ball && ball.next) return ball.next(y);   // 教學：教練拋起來還沒扣，已經知道會扣到哪（13-match-6v6.js）
   if (ball && (ball.acc || ball.float)) return vbPredictFx(p, v, y, ball);
   const a = -4.9, b = v.y, c = p.y - y, d = b * b - 4 * a * c; if (d < 0) return null;
   const t = (-b - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t, z: p.z + v.z * t } : null;
@@ -97,6 +98,7 @@ function vbPredictFx(p, v, y, b) {
 }
 // 這顆球飛到落點之前會不會先撞到網子（會的話落點不準，不畫圈；碰完網再照新的球路畫）
 function vbNetStop(c, p, b, pr) {
+  if (b.next) return false;
   const [l0, z0] = toLocalOf(c, p.x, p.z), [l1, z1] = toLocalOf(c, pr.x, pr.z); if (Math.sign(l0) === Math.sign(l1)) return false;
   const f = l0 / (l0 - l1), t = f * pr.t * VB.ts, top = NETS[state.net].h; let y = p.y + b.v.y * t + 0.5 * ((b.acc ? b.acc.y : 0) - 9.8) * t * t, z = z0 + (z1 - z0) * f;
   if (b.float) { const S = { x: p.x, y: p.y, z: p.z, vx: b.v.x, vy: b.v.y, vz: b.v.z, T: b.float.t }; for (let i = 0; i < 480; i++) { vbFloatStep(S, b, 1 / 120); const [l, q] = toLocalOf(c, S.x, S.z); if (Math.sign(l) !== Math.sign(l0)) { y = S.y; z = q; break; } } }

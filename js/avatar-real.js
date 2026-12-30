@@ -2196,6 +2196,16 @@ function footStep(av, R, dt, gs) {
   }
 }
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
+// 12-30 使用者看攔網分享圖「這個也太高了吧」，看比較圖選「丙」：畫面上的攔網只跳判定的六成高（腳離地男 105 → 66、女 126 → 89 公分），一般的球剛好在手掌上（以前手比球高 40 公分）。
+//   球比較高（最高時手掌約 2.86 公尺以上）就跟著往上，最多回到以前的高度；離地之後一直用同一套到落地，不會在空中彈一下。
+//   只動別人眼中的樣子：判定、滯空、自己第一人稱、重播第一人稱（眼睛會低過網子）都照舊。
+const BLK_JUMP = 0.6, BLK_PALM = 2.2;
+function blkLow(av, R, dt, jy) {
+  const on = av._tk === 'block', S = R.bj || (R.bj = { w: 0, up: 0, fly: false }), A = av._blk;
+  if (jy < 0.03) { S.fly = on; S.w = on ? 1 : 0; S.up = 0; } else { if (on) S.fly = true; S.w += ((S.fly ? 1 : 0) - S.w) * (1 - Math.exp(-dt * 14)); }
+  const see = on && A && (A.on || (A.push >= 0 && A.push < 0.25)), want = see ? Math.max(0, Math.min(jy * (1 - BLK_JUMP), A.p.y - BLK_PALM - jy * BLK_JUMP)) : 0; S.up += Math.max(-9, Math.min(2.4 * dt, (want - S.up) * (1 - Math.exp(-dt * (see ? 16 : 5)))));   // 一秒最多往上 2.4 公尺：球突然出現也不會往上衝
+  return av._fpv || R.fpcOn ? 0 : S.w * Math.max(0, jy * (1 - BLK_JUMP) - S.up);
+}
 const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.31;   // 12-11 使用者「兩隻手再開一點，但不會被從中打穿」：28 → 31 cm（33 實測開口跟球一樣大）
 // 12-11 使用者「攔網反而太高，低一點點」：空中抬高 8 → 4 cm、手往上 10 → 5 cm
 // BLK_GAP＝攔網兩手腕距離（公尺）：手指張開，兩手最近處要比排球 21 cm 小（實測見提交說明）
@@ -2258,7 +2268,7 @@ function driveReal0(av, dt) {
   if (R.rigHip0 == null) R.rigHip0 = (av.hipH || 0.62) * gs;
   const jy = Math.max(0, av.body.position.y), jumpRig = jy * gs * (av.chibi ? (av._jk || 1) : 1);
   const s = T.hip0 * ds / R.rigHip0, rel = rigHip.sub(gp); rel.y -= jumpRig; rel.multiplyScalar(s);
-  rel.y += jy + T.airUp * ds * sstep(0, 0.7, jy);   /* 2026-12-01 實測女生扣球手離球 14 cm（舉手比男生低 23 cm，判定一樣高）：照跳躍高度慢慢多升、落地前降回來，只動畫面；男生 airUp＝0 */
+  rel.y += jy - blkLow(av, R, dt, jy) + T.airUp * ds * sstep(0, 0.7, jy);   /* 2026-12-01 實測女生扣球手離球 14 cm（舉手比男生低 23 cm，判定一樣高）：照跳躍高度慢慢多升、落地前降回來，只動畫面；男生 airUp＝0 */
   const want = gp.clone().add(rel);
   const cur = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5);
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(cur.clone()))); root.updateMatrixWorld(true);

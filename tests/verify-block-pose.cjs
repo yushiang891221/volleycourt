@@ -24,4 +24,9 @@ for (const start of ['idle', 'blockReady']) {
 const now0 = now, late = { real: {}, body: { position: { y: 0 } }, _b: copy(AVP.idle) }; blkPose(late, AVP.block, false); Object.assign(late._blk, { on: true, t: 0 }); late.body.position.y = 0.3; now += 17;
 assert(blkPose(late, AVP.block, true).sh[0][0] < -2.7, '球已經到了手還沒到位'); assert(now > now0);
 assert(/av\._bodyKeep && !noBody && kind !== 'block'/.test(src) && /\|\| av\._tk === 'block'\) \? null : av\._bodyT/.test(src), '攔網又會沿用上一次接球、舉球的身體補高');
+// 12-30 使用者「這個也太高了吧」選丙：畫面上只跳六成，高球才跟著往上；自己第一人稱、重播第一人稱照舊；空中不會彈一下
+{ const R0 = fs.readFileSync(path.join(__dirname, '../js/avatar-real.js'), 'utf8'), i = R0.indexOf('const BLK_JUMP ='), blkLow = new Function(R0.slice(i, R0.indexOf('\n}', i) + 2) + '\nreturn blkLow;')();
+  const fly = (ball, fp, end = 9) => { const av = { _tk: 'block', _fpv: fp, _blk: { on: false, push: -1, p: { y: ball } } }, R = {}; let y = 0, vy = 4.3, top = 0, last = 0, jerk = 0, palm = 0; for (let n = 0; n < 62; n++) { const t = n / 60; y = Math.max(0, 4.3 * t - 4.2 * t * t); if (t > end) av._tk = null; av._blk.on = ball > 0 && t > 0.22 && t < 0.5; const h = y - blkLow(av, R, 1 / 60, y); top = Math.max(top, h); jerk = Math.max(jerk, Math.abs(h - last)); last = h; if (n === 30) palm = h + 2.2; } return { top, jerk, palm }; };
+  const lo = fly(2.8), hi = fly(3.1), me = fly(2.8, true), cut = fly(2.8, false, 0.55); assert(Math.abs(lo.top - 0.66) < 0.03, '攔網畫面沒有降到六成：' + lo.top); assert(Math.abs(hi.palm - 3.1) < 0.05, '高球手沒有往上迎：' + hi.palm); assert(Math.abs(me.top - 1.1) < 0.02, '自己第一人稱不能跟著變低');
+  assert(lo.jerk < 0.08 && hi.jerk < 0.08 && cut.jerk < 0.08, '空中彈了一下'); assert(/jy - blkLow\(av, R, dt, jy\)/.test(R0), 'driveReal 沒接上'); }
 console.log('PASS 攔網：每一跳手都從臉前推上去、不閃、落地收手、身體不會被舊資料拉高');

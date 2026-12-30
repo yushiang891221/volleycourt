@@ -431,7 +431,7 @@ html:not(.m-touch) body dialog#cup-panel[open] { animation:cupPageIn .3s ease-ou
 #cup-panel[data-view="list"] .cup-in { overflow:hidden; padding:4px 0 0; }
 /* 清單：左大卡＋右邊其他場 */
 #cup-panel .cpl { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); gap:28px; height:100%; min-height:0; }
-#cup-panel .cpl.cpl-empty { display:block; }
+#cup-panel .cpl.cpl-none { grid-template-columns:minmax(0, 1fr); } #cup-panel .cph.cph-none { cursor:default; } #cup-panel .cph.cph-none .cph-tro { filter:grayscale(1) brightness(.55); opacity:.7; }
 #cup-panel .cph { position:relative; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; gap:0; min-height:0; padding:30px 34px; border:0; overflow:hidden; text-align:left; color:var(--cream); cursor:pointer;
   background:linear-gradient(115deg, rgba(11,27,58,.95) 0%, rgba(11,27,58,.84) 55%, rgba(216,88,58,.5) 100%); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%); box-shadow:inset 0 0 0 2px rgba(242,193,78,.55); font:inherit; transition:box-shadow .15s; }
 #cup-panel .cph:hover { box-shadow:inset 0 0 0 3px var(--sun); }
@@ -677,12 +677,14 @@ function heroHtml(c) {
 }
 function listHtml() {
   const top = tester ? '<div class="cl-top"><button type="button" class="b1" data-go="host">辦比賽</button><span>目前只開放測試帳號</span></div>' : '';   // 12-19 使用者「目前都先只能給測試帳號開比賽」（資料庫 063 也擋）
-  if (!cups.length) return `<div class="cpl cpl-empty">${top}<p class="cup-empty">目前沒有比賽</p></div>`;
-  const up = cups.filter(live).sort((a, b) => t(a, 'starts_at') - t(b, 'starts_at')), past = cups.filter((c) => !live(c)).sort((a, b) => t(b, 'starts_at') - t(a, 'starts_at'));
-  const hero = up.find((c) => c.me && c.status === 'playing') || up.find((c) => c.status === 'playing') || up.find((c) => c.me) || up[0] || past[0];
+  // 12-30 使用者看到取消的那場還佔一大張「先把這個刪掉」：沒人報名過就取消的不列；取消的不當大卡片（有人報名過的留在右邊，讓他知道取消、錢退了）
+  const all = cups.filter((c) => c.status !== 'cancelled' || c.n > 0 || c.nteams > 0 || c.me);
+  const up = all.filter(live).sort((a, b) => t(a, 'starts_at') - t(b, 'starts_at')), past = all.filter((c) => !live(c)).sort((a, b) => t(b, 'starts_at') - t(a, 'starts_at'));
+  const hero = up.find((c) => c.me && c.status === 'playing') || up.find((c) => c.status === 'playing') || up.find((c) => c.me) || up[0] || past.find((c) => c.status !== 'cancelled');
   const rest = (l) => l.filter((c) => c !== hero);
   const side = (rest(up).length ? '<h3 class="cl-sec">即將開打</h3>' + rest(up).map((c) => cardHtml(c)).join('') : '')
     + (rest(past).length ? '<h3 class="cl-sec">過去的比賽</h3>' + rest(past).map((c) => cardHtml(c, 1)).join('') : '');
+  if (!hero) return `<div class="cpl${top || side ? '' : ' cpl-none'}"><div class="cph cph-none"><img class="cph-tro" src="assets/img/cup/trophy-cup.webp" alt=""><b class="cph-name">目前沒有比賽</b></div>${top || side ? `<div class="cpl-r"><div class="cpl-side" data-pg="list">${top}${side}</div></div>` : ''}</div>`;
   return `<div class="cpl">${heroHtml(hero)}<div class="cpl-r"><div class="cpl-side" data-pg="list">${top}${side || '<p class="cup-empty">沒有其他比賽</p>'}</div></div></div>`;
 }
 
