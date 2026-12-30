@@ -19,11 +19,12 @@ function inkMesh(cap) {
   geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.setDrawRange(0, 0);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { H: { value: new THREE.Vector4() }, R: { value: 0 }, Z: { value: 0 }, N: { value: 2 }, C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 } },
-    vertexShader: 'attribute vec4 ink; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH; void main() { vI = ink; vP = (modelViewMatrix * vec4(position, 1.0)).xyz; vH = (modelViewMatrix * vec4(H.xyz, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vP, 1.0); }',
-    fragmentShader: `uniform vec3 C; uniform float W, K, S, A, N, R, Z; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH;
+    uniforms: { H: { value: new THREE.Vector4() }, R: { value: 0 }, Z: { value: 0 }, N: { value: 2 }, C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 }, G: { value: -99 } /* 這個高度以下（沙、雪、水裡）不畫 */ },
+    vertexShader: 'attribute vec4 ink; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH; varying float vW; void main() { vI = ink; vW = (modelMatrix * vec4(position, 1.0)).y; vP = (modelViewMatrix * vec4(position, 1.0)).xyz; vH = (modelViewMatrix * vec4(H.xyz, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vP, 1.0); }',
+    fragmentShader: `uniform vec3 C; uniform float W, K, S, A, N, R, Z, G; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH; varying float vW;
       const vec3 INKC = vec3(0.005, 0.009, 0.017), CREAM = vec3(1.0, 0.905, 0.738);
       void main() {
+        if (vW < G) discard;
         float s = vI.x / K, v = vI.y, u = vI.z; vec4 o;
         { float q = max(0.0, W - (vI.x - Z)); if (q * q + v * v * W * W > W * W) discard; }   // 起點（碰到球的地方）收成圓的
         if (R > 0.0) { if (length(cross(normalize(vP), vH)) < R) discard; }   // 光圈還在：不疊到球身上
@@ -59,7 +60,8 @@ function inkBuild(T, m, now, replay) {
   const zoom = replay ? Math.tan((camera.fov * Math.PI) / 360) / Math.tan((LENS.base * Math.PI) / 360) : 1;   // 回放的鏡頭拉得比較近：換算成比賽中看起來一樣大的距離
   if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) * zoom / 7, 1, 1.7);
   if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) * zoom < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
-  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.R.value = T.noHalo || T.land ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
+  const gy = mapCutY(P[n - 1].p.x, P[n - 1].p.z);
+  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.G.value = gy; mt.uniforms.R.value = T.noHalo || T.land ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
   for (let i = 0; i < n; i++) {
     const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
     const L = TR_S.length(), Lr = L / ((TR_D.length() * TR_V.length()) || 1);   /* 寬度方向要連續：跟 vbTrailBuild 一樣 */

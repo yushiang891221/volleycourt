@@ -6,6 +6,7 @@ const fn = (n) => { const i = src.indexOf('\nfunction ' + n + '('); assert(i >= 
 const TS = 0.7, G = 9.8 * TS * TS, R = 0.105, G0 = {}, made = [];
 class Mesh { constructor() { this.rotation = {}; this.position = { set: (x, y, z) => Object.assign(this.position, { x, y, z }) }; this.visible = true; made.push(this); } }
 const c = { Math, Infinity, BALL_R: R, VB: { ts: TS, ringLand: { visible: true }, ringFar: { visible: true }, ringSet: { visible: true } }, VBSettings: { values: { landing: true } }, FLOOR_PO: {}, THREE: { Mesh, RingGeometry: class { }, MeshBasicMaterial: class { } }, RP: { t: 0, g: { add(m) { m.parent = this; } } } };
+c.mapRingBase = (m) => m; c.mapRingLook = () => {};   /* 圈底下墊的深色（只有沙灘、雪地、稻田）：verify-ground-cut 真的畫出來看 */
 vm.createContext(c); vm.runInContext(fn('rpLegLand') + fn('rpLandRing'), c);
 // 一球兩段：發球被接走（還沒落地）→ 接起來飛到落地；一秒 30 格，位置四捨五入到公釐
 const at = (o, v, s) => ({ x: o.x + v.x * s, y: o.y + v.y * s - G * s * s / 2, z: o.z + v.z * s }), fall = (o, v) => { const s = (v.y + Math.sqrt(v.y * v.y + 2 * G * (o.y - R))) / G; return { s, ...at(o, v, s) }; };
