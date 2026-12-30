@@ -110,7 +110,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     hide(ballsGroup); hide(TP.av && TP.av.g); hide(TP.ball); hide(hands); hide(typeof FOOT_SH !== 'undefined' && FOOT_SH.mesh); hide(typeof BODY_SH !== 'undefined' && BODY_SH.mesh);
     for (const a of VM.ai.values()) { hide(a.av && a.av.g); hide(a._toss); }
     for (const p2 of NET.peers.values()) { hide(p2.av && p2.av.g); hide(p2.ball); }
-    const isFx = (o) => o.isSprite || o.isLine || o.isPoints || o.renderOrder > 0 || (o.isMesh && o.material && [].concat(o.material).some((m) => m.transparent && (m.depthWrite === false || m.blending !== THREE.NormalBlending)));   // 透明但會寫深度的（記分板螢幕）不算特效，藏了會變一塊黑框
+    const isFx = (o) => !o.userData.keep && (o.isSprite || o.isLine || o.isPoints || o.renderOrder > 0 || (o.isMesh && o.material && [].concat(o.material).some((m) => m.transparent && (m.depthWrite === false || m.blending !== THREE.NormalBlending))));   // userData.keep＝稻田的水面，藏了人會站在草地上；透明但會寫深度的（記分板螢幕）不算特效，藏了會變一塊黑框
     const big = (o) => { let n = 0; o.traverse(() => n++); return n > 300; };
     for (const top of scene.children) { if (!top.visible || top.isLight || top === camera || (top.isGroup && big(top))) continue; let sk = false; top.traverse((q) => { if (q.isSkinnedMesh) sk = true; }); if (sk) { hide(top); continue; } top.traverse((o) => { if (o.visible && !o.isLight && isFx(o)) hide(o); }); }
     scene.add(tmp);

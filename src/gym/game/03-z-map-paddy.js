@@ -45,21 +45,27 @@ function paddyWater(nz) {
       vec3 mud = mix(vec3(0.050, 0.031, 0.015), vec3(0.126, 0.083, 0.042), smoothstep(0.2, 0.8, mudN)) * (0.70 + 0.6 * smoothstep(0.15, 0.85, mudF)); mud = mix(mud, vec3(0.155, 0.106, 0.057), silt * 0.34 + rim * 0.3 + murk * 0.22);   // 深褐色的泥水；被攪起來的地方（人的腳邊、靠田埂）濁一點、黃一點
       float sg2 = max(dot(R, vec3(0.455, 0.682, 0.573)), 0.0); vec3 sun = vec3(1.0, 0.93, 0.78) * (pow(sg2, 900.0) * 2.2 + pow(sg2, 40.0) * 0.07);   // 太陽在水面上的反光：小波紋打散成一點一點
       gl_FragColor = vec4(mix(mud, rc, F) + sun, 1.0);${PADDY_END}` }));
-  m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
+  m.position.y = PADDY_WY; m.renderOrder = 5; m.userData.keep = true;   /* 分享圖不能把水面當特效藏掉（09-z-share.js），底下的田是挖空的 */
+  m.raycast = () => {}; return m;
 }
 // 遠景（assets/img/paddy/far.webp，Blender 算的一條長圖：仰角 -4.5～18 度，站在球場中間 2.1 公尺高看出去）：同一張圖，地平線以下投影在外面的田上、以上貼在一圈牆上
 const PADDY_SC = 4;   // 背景圖（far2、sky3、rice3）存的時候除以 4，而且先「倒著調過色」（tools/map-art/pack.py）：遊戲最後整張畫面調色後剛好是原本的樣子，電腦（後製）、手機（直接畫）一致
 const paddyMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, ...o }); m.color.setScalar(PADDY_SC); return m; };
 const PADDY_FAR = { t: null, y: 2.1, lo: -4.5, hi: 18, R: 120 };
 const paddyFarTex = () => PADDY_FAR.t || (PADDY_FAR.t = paddyImg('far2'), PADDY_FAR.t.wrapS = THREE.RepeatWrapping, PADDY_FAR.t.anisotropy = 8, PADDY_FAR.t);
+// 12-30 手機降溫：泥水整片蓋住的地方（往內縮 2 公尺）挖空，不用先畫一次田再蓋掉；鏡頭在水面上方的話，洞一定整個被水面擋住。水面要變透明、變小就不能挖
+function paddyLandGeo() {
+  const p = new THREE.CircleGeometry(PADDY_FAR.R + 2, 48).attributes.position, s = new THREE.Shape(Array.from({ length: 48 }, (_, i) => new THREE.Vector2(p.getX(i + 1), p.getY(i + 1)))), X = PADDY_OX - 1, Z = PADDY_OZ - 1;
+  s.holes.push(new THREE.Path([[-X, -Z], [-X, Z], [X, Z], [X, -Z]].map(([x, y]) => new THREE.Vector2(x, y)))); return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+}
 function paddyLand(nz) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(PADDY_FAR.R + 2, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { nz: { value: nz }, far: { value: paddyFarTex() } }, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
+  const m = new THREE.Mesh(paddyLandGeo(), new THREE.ShaderMaterial({ uniforms: { nz: { value: nz }, far: { value: paddyFarTex() } }, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
     uniform sampler2D nz, far; varying vec3 w;
     void main(){ vec2 p = w.xz; float d = length(p), el = -atan(${PADDY_FAR.y.toFixed(1)} - w.y, d) * 57.29578;
       vec3 a = mix(vec3(0.05, 0.11, 0.012), vec3(0.15, 0.27, 0.03), texture2D(nz, p * 0.3).g) * (0.8 + 0.4 * texture2D(nz, p * 0.02).r);
       float u = atan(p.y, p.x) * 0.15915494 + 0.5; vec3 b = textureLod(far, vec2(u, (el + 4.5) / 22.5), clamp(log2(d / 45.0) * 0.5, 0.0, 1.2)).rgb * ${PADDY_SC.toFixed(1)};
       gl_FragColor = vec4(mix(a, b, smoothstep(30.0, 44.0, d)), 1.0);${PADDY_END}` }));
-  m.position.y = 0.1; m.renderOrder = -21; m.raycast = () => {}; return m;
+  m.position.y = 0.1; m.userData.last = 100; m.raycast = () => {}; return m;
 }
 function paddyRing() {
   const F = PADDY_FAR, n = 96, E = [-0.98, 3, 7, 11, 14.5, F.hi], P = [], U = [], C = [], I = [], W = E.length;
@@ -70,7 +76,8 @@ function paddyRing() {
 // 天空：一顆大球（跟遠景同一個中心、同樣遠，接縫才對得起來）。不用 scene.background：那個手機不會調色、電腦會，兩邊顏色不一樣
 function paddySky() {
   const g = new THREE.SphereGeometry(PADDY_FAR.R, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 1 - u.getX(i), 1 - (1 - u.getY(i)) * 0.56);   /* 球只做到地平線下一點（0.56），圖也只取到那裡 */
-  const t = paddyImg('sky3'); t.wrapS = THREE.RepeatWrapping; const m = new THREE.Mesh(g, paddyMat({ map: t, depthWrite: false })); m.position.y = PADDY_FAR.y; m.renderOrder = -30; m.raycast = () => {}; return m;
+  const t = paddyImg('sky3'); t.wrapS = THREE.RepeatWrapping; const m = new THREE.Mesh(g, paddyMat({ map: t, depthWrite: false })); m.position.y = PADDY_FAR.y; m.userData.last = 99;   /* 天空、田在人和稻子後面才畫：被擋住的地方不用算（先天空、再田） */
+  m.raycast = () => {}; return m;
 }
 // 稻子：一排一排的卡片；田埂和隔壁那塊比賽田不長（PADDY_BARE：球場局部座標 x0, x1, z0, z1）
 const PADDY_BARE = [[-22.6, -16.9, -19, 19], [-19, 19, -14.9, -12], [-41, -25.5, -8.5, 7]];
