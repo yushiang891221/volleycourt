@@ -114,4 +114,9 @@ for (const [why, plan] of [['太慢去', {}], ['要按舉球', { run: 1 }], ['�
   assert.equal(run({ recv: true }), 5, '還沒學舉：走回來'); assert.equal(run({ recv: true, spike: true }), 5, '先學會扣、還沒學舉：也要走回來'); assert.equal(run({ recv: true, set: true }), 4.2, '等著學扣：走到助跑的地方');
   assert.equal(run({ recv: true, set: true, spike: true }), undefined, '都學過：不幫他走'); assert.equal(run({ recv: true, spike: true }, { ball: 4 }), undefined, '球在自己這邊：不走'); assert.equal(run({ recv: true, spike: true }, { keys: ['w'] }), undefined, '自己有推：聽他的'); assert.equal(run({ recv: true, spike: true }, { x: 5.2 }), undefined, '已經在場內：不走');
 }
+// 12-30 停住一直沒做到：遊戲幫他做（S.auto、S.help，什麼時候幫在 13-z-teach-stuck.js），完全不按也走得完
+for (const phone of [false, true]) for (const at of AT) {
+  const g = game(phone, at, 0); let ok = false, n = 0; for (let i = 0; i < 6000 && !g.out.length && !ok; i++) g.tick(1 / 60, (s) => { if (!s) return; if (s.hit) { ok = true; return; } if (/\?$/.test(s.ph) && ++n % 30 === 0) { s.auto = s.help = true; } });
+  assert(ok || g.out[0]?.ok, `${phone ? '手機' : '電腦'}、站在 ${at}：不按也要走得完 ` + JSON.stringify([g.out, g.seen]));
+}
 console.log('verify-set-teach：全部通過');

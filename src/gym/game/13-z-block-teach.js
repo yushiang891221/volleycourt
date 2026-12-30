@@ -45,7 +45,7 @@ function blktTick(dt) {
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
   if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && d > BLKT_C.near && !S.jumped, ...S.at);   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < SETT_C.inn) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
-  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at)) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
+  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at) && !S.help) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
   if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
   if (S.ph === 'air' && S.shot && toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z)[0] * S.sg > -0.4) blktHold('move');   // 飛到網子邊、看得出偏哪邊才停（剛打到就停的話，球還在他手上，跟字說的方向相反）
   if (S.ph === 'slide') {   // 時間很慢：手照真的時間移過去，看得到手碰到球
@@ -58,8 +58,8 @@ function blktTick(dt) {
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('mousemove', (e) => { if (BLKT && !locked() && !coarse() && walk.on && !walk.paused && walk.air?.block) walk.blkAim = clamp((walk.blkAim || 0) + clamp(e.movementX || 0, -120, 120) * 0.003 * VBSettings.values.sensitivity, -0.5, 0.5); });
 function blktHold(what) { const S = BLKT; S.ph = what + '?'; S.vy = walk.yaw; S.vp = walk.pitch; S.clock.hold(); blktUi(what, true); }
 function blktDid() {   // 停住時：做對了沒
-  const S = BLKT;
-  if (S.ph === 'go?') { if (!settPushTo(S.at)) return false; S.ph = 'run'; return true; }
+  const S = BLKT; if (S.auto) { if (S.ph === 'jump?' && !walk.air && !walk.jumpPrep) vbJump('block'); if (S.ph === 'move?') walk.blkAim = S.dir * 0.45; }   // 幫他做（13-z-teach-stuck.js）
+  if (S.ph === 'go?') { if (!S.auto && !settPushTo(S.at)) return false; S.ph = 'run'; return true; }
   if (S.ph === 'jump?') { if (!(walk.air?.block || walk.jumpPrep)) return false; if (walk.air) walk.air.y = Math.max(walk.air.y, 0.001);   // 停住剛放開的那一格時間沒有走，高度還是 0 會被當成已經落地
     S.ph = 'air'; return true;
   }

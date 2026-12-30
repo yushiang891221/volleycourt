@@ -1471,7 +1471,7 @@ html.tc-hold .tc-card b { font-size: 34px; } html.tc-hold .tc-card kbd { height:
 html:not(.tc-on) .tc-skip { display: none; }
 .tc-card b { white-space: pre; }
 .tc-why { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); font-size: 44px; font-weight: 900; color: #FFCF3A; text-shadow: 0 2px 2px rgba(0,0,0,.6), 0 0 8px rgba(0,0,0,.35); white-space: nowrap; }   /* 沒打好只說一個詞（13-z-spike-teach.js） */
-.tc-why[hidden], html.tc-hold .tc-why { display: none; } .tc-why small { display: block; margin-top: 4px; font-size: 22px; text-align: center; color: #FFF4DF; }
+.tc-why[hidden], html.tc-hold .tc-why { display: none; } body.touch-ui .tc-why { top: 40%; font-size: 36px; } .tc-why small { display: block; margin-top: 4px; font-size: 22px; text-align: center; color: #FFF4DF; }
 html.tc-spk .tc-card { left: 74%; top: 44%; } html.tc-spk body.touch-ui .tc-card { left: 27%; } html.tc-spk body.touch-ui .tc-skip { left: 70%; }   /* 助跑扣球：球在畫面正上方，字卡、跳過鍵讓到旁邊，該跳的那一刻才看得到球 */
 html:is(.tc-set, .tc-blk) .tc-card { top: 22%; } html:is(.tc-set, .tc-blk) body.touch-ui .tc-card { top: 35%; } html:is(.tc-set, .tc-blk).tc-hold:is([data-sett="go"], [data-sett="move"]) .tc-dim { opacity: .45; }   /* 舉球：黃圈、手和球在畫面中間，字卡往上讓開 */
 html:is(.tc-set, .tc-blk) :is(.vb-cue, #vb-keycue, .vb-ring, #wk-act), html.tc-spk .vb-cue, html.tc-spk #vb-keycue, html.tc-spk .vb-ring, html.tc-spk #wk-act, html[data-tc] .vb-tut-cue { visibility: hidden; }   /* 助跑扣球教學：只留自己的那一句 */
@@ -1480,6 +1480,12 @@ body.touch-ui .tc-skip { right: auto; left: 50%; transform: translateX(-50%); to
 body.touch-ui .tc-card { top: 36%; } body.touch-ui .tc-card b { font-size: 20px; } html.tc-hold body.touch-ui .tc-card b { font-size: 26px; }
 html[data-tc="move"] body.touch-ui .tc-joy { display: block; position: absolute; left: 13%; bottom: 14%; width: 108px; height: 108px; border-radius: 50%; border: 3px solid #F2B705; background: rgba(11,27,58,.45); }
 .tc-joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #F2B705; animation: tcJoy 1.4s ease-in-out infinite; }
+.tc-demo { position: absolute; width: 0; height: 0; } .tc-demo[hidden] { display: none; }   /* 停太久：示範按哪裡、往哪推、往哪拖（13-z-teach-stuck.js） */
+.tc-demo::before { content: ''; position: absolute; box-sizing: border-box; border: 3px solid #F2B705; background: rgba(11,27,58,.45); border-radius: 54px; } .tc-demo.push::before { inset: -54px; } .tc-demo.drag::before { inset: -34px -112px; } .tc-demo.tap::before { display: none; }
+.tc-demo i { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #F2B705; animation: tcDemo 1.5s ease-in-out infinite; } .tc-demo.tap i { width: 88px; height: 88px; margin: -44px; background: none; border: 6px solid #FFF4DF; box-sizing: border-box; animation: tcTap 1s ease-out infinite; }
+@keyframes tcDemo { 0% { transform: translate(calc(var(--dx) * -1), calc(var(--dy) * -.2)); opacity: 0; } 15% { opacity: 1; } 65%, 85% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@keyframes tcTap { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+html.tc-more .tc-card kbd { animation: tcKey 1s ease-in-out infinite; } @keyframes tcKey { 50% { transform: scale(1.22); } } html.tc-more .tc-joy { display: none !important; }
 @keyframes tcJoy { 0%, 20%, 100% { transform: none; } 55%, 80% { transform: translateY(-26px); } }
 html.tc-on .tgyro, html.tc-on #temo,   /* 12-24 開場 3 分鐘：教學時黃色只留該按的那一顆，教完或跳過就回來 */
 html.tc-on #wk-keys, html.tc-on #wk-act, html[data-tc] #wk-act, html.tc-hold .mp-tag, html.tc-on .vb-cue, html.tc-on .vb-ring, html[data-tc] #vm-call, html.tc-hold .wk-cross { visibility: hidden; }

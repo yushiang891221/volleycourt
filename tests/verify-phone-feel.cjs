@@ -14,6 +14,7 @@ const HOOKS = [
   ['11-volley-control.js', ' && !pfOther(s); }', '; }'],   // 12-28 6 對 6 黃圈只給要打的人：別的隊友站得近就不是給我（vbForMe）
   ['13-z-spike-teach.js', `${GUARD} ? PF.yaw : walk.yaw; return ((`, 'walk.yaw; return (('],   // 12-27 助跑扣球教學：停住時「往前推」照畫面的方向算（跟 05-walk.js 一樣）
   ['15-boot.js', `py: ${GUARD} ? PF.yaw : walk.yaw`, 'py: walk.yaw'],
+  ['13-z-teach-stuck.js', `${GUARD} ? PF.yaw : walk.yaw, X = `, 'walk.yaw, X = '],   // 12-30 停太久示範搖桿往哪推：方向照畫面算
   ['13-z-set-teach.js', `${GUARD} ? PF.yaw : walk.yaw, dx = at[0]`, 'walk.yaw, dx = at[0]'],   // 12-28 舉球教學：跑向黃圈的方向照畫面算
   ['11-volley-control.js', ` || !(${GUARD})) { o.b4 = null;`, ') { o.b4 = null;'],   // 12-28 自動跑過去的路上，4 號位的方向跟著人更新：只有新版第三人稱
   ['05-walk.js', "  if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */\n", ''],

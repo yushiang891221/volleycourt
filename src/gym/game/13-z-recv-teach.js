@@ -32,7 +32,7 @@ function rectTick(dt) {
   if (!walk.on || NET.on || walk.sit) { rectStop(); return false; }
   if (S.taps > 2 && !rectHeld() && rectFree()) vbReceive();   // 一直用點的（或手指被系統收走）：第三下起當成按住，不讓他卡在這裡
   if (K.held) {
-    walk.yaw = S.vy; walk.pitch = S.vp; if (!(S.ph === 'go?' && !ph ? settPushTo(S.at) || rectHeld() && VB.assistM > 0 : rectHeld())) return true;
+    walk.yaw = S.vy; walk.pitch = S.vp; if (!(S.ph === 'go?' && !ph ? S.auto || settPushTo(S.at) || rectHeld() && VB.assistM > 0 : rectHeld())) return true;
     S.ph = S.ph === 'go?' ? 'run' : 'in'; rectUi(''); K.go(); return false;
   }
   const t = rectLeft(), d = rectDist(); if (d < RECT_C.near) S.there = true;
@@ -42,7 +42,7 @@ function rectTick(dt) {
   if (S.stage) { S.ring(!ph && d > RECT_C.near && !rectHeld(), ...S.at); rectSignal(t, d); return false; }
   if (S.ph === 'see') { teachFace(S.yaw, 0.05, dt); if ((performance.now() - S.t0) / 1000 < RECT_C.look || !rectFree()) { if (t < RECT_C.lead + 0.4) rectDone(false, ''); return false; } S.ring(true, ...S.at); rectHold('go'); return true; }
   teachFace(S.yaw, 0.05, dt);
-  if (S.ph === 'run' && t > RECT_C.lead && d > (ph ? 0.2 : SETT_C.inn) && !(ph ? rectHeld() : settPushTo(S.at) || rectHeld())) { rectHold('go'); return true; }   // 停下來了：再停一次
+  if (S.ph === 'run' && t > RECT_C.lead && d > (ph ? 0.2 : SETT_C.inn) && !(ph ? rectHeld() : S.help || settPushTo(S.at) || rectHeld())) { rectHold('go'); return true; }   // 停下來了：再停一次
   if (t <= RECT_C.lead) { S.ring(false); if (S.ph === 'run') S.ph = 'in'; if (!rectHeld() && t > 0.02) { if (!rectFree()) { rectDone(false, ''); return false; } rectHold('press'); } }
   return K.held;
 }

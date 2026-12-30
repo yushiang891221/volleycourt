@@ -77,7 +77,7 @@ function spkTick(dt) {
   // 第一顆：停三次
   if (!S.hit) teachFace(S.face, spkPitch(), dt);
   if (S.ph === 'watch') { if (t <= SPK_C.jump + SPK_C.run) spkHold('run'); }
-  else if (S.ph === 'run') { if (t <= SPK_C.jump) spkHold('jump'); else if (spkFwd() < 0.3) spkHold('run'); }
+  else if (S.ph === 'run') { if (t <= SPK_C.jump) spkHold('jump'); else if (spkFwd() < 0.3 && !S.help) spkHold('run'); }
   else if (S.ph === 'up' || S.ph === 'air') {
     if (walk.swing && !S.sw) { walk.swing = null; S.let = true; }   // 太早放：蓄力接著走，等一下停住讓他重按
     if (walk.air) {
@@ -95,15 +95,16 @@ function spkHold(what) { const S = SPK; S.ph = what === 'run' ? 'run?' : what ==
 function spkDid() {   // 停住時：做對了沒
   const S = SPK;
   if (S.ph === 'run?') {
-    if (spkFwd() < 0.3 || (!spkPhone() && !spkArm())) return false;
+    if (!S.auto && (spkFwd() < 0.3 || (!spkPhone() && !spkArm()))) return false;   // auto＝幫他做（13-z-teach-stuck.js）
     if (!spkPhone() && !walk.chargeArm) { walk.chargeArm = 'jump'; walk.chargeArmGround = true; }
     S.ph = 'run'; return true;
   }
   if (S.ph === 'jump?') {   // 方向和跳都要：先按跳再推方向也算
     if (walk.jumpPrep) { walk.jumpPrep = null; S.want = true; }
-    if (!S.want || spkFwd() < 0.3) return false;
+    if (!S.auto && (!S.want || spkFwd() < 0.3)) return false;
     vbJump('attack', true); if (!walk.jumpPrep) return false; S.let = !spkArm(); S.ph = 'up'; return true;
   }
+  if (S.auto) S.let = S.rel = true;
   if (!S.let && walk.swing) { S.ph = 'swing'; S.sw = true; return true; }
   if (!S.let && !walk.charge) { S.let = true; spkUi('re', true); }   // 手機系統打斷：不算失敗，重按
   if (S.let && !walk.charge) { walk.swing = null; vbChargeStart('jump'); if (walk.charge) walk.charge.t = SPK_C.gold; }

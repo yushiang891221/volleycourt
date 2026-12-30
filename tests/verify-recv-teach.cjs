@@ -59,4 +59,9 @@ for (const [why, plan] of [['太慢去', {}], ['要按住接球', { run: 1 }], [
   const n = game(true, [5, 0], 0); n.c.NET.on = true; assert.equal(n.c.rectTick(1 / 60), false); assert.equal(n.S(), null);
   const k = game(false, [5, 0], 0); k.W.keys.add('shift'); k.press(); assert(k.W.recv?.hold && !k.W.dive);
 }
+// 12-30 停住一直沒做到：遊戲幫他做（S.auto、S.help，什麼時候幫在 13-z-teach-stuck.js），完全不按也走得完
+for (const phone of [false, true]) for (const at of AT) {
+  const g = game(phone, at, 0); let ok = false, n = 0; for (let i = 0; i < 6000 && !g.out.length && !ok; i++) g.tick(1 / 60, (s) => { if (!s) return; if (/\?$/.test(s.ph) && ++n % 30 === 0) { s.auto = s.help = true; if (phone || s.ph === 'press?') s.taps = 3; } });
+  assert(ok || g.out[0]?.ok, `${phone ? '手機' : '電腦'}、站在 ${at}：不按也要走得完 ` + JSON.stringify([g.out, g.seen]));
+}
 console.log('verify-recv-teach：全部通過');

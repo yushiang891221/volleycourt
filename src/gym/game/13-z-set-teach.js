@@ -74,7 +74,7 @@ function settTick(dt) {
   if (S.ph === 'out') return false;
   if (S.aim && !settHeld()) { if (walk.setQ?.manual) walk.setQ = null; S.aim = S.rel = null; }   // 太早放：不算，等一下再按一次就好
   if (S.ph === 'run') {
-    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush()) { if (d < SETT_C.inn) S.ph = 'wait'; else settHold('go'); }
+    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush() && !S.help) { if (d < SETT_C.inn) S.ph = 'wait'; else settHold('go'); }
   }
   if (S.ph === 'wait' || S.ph === 'hold') { S.ring(false); teachFace(S.yaw, settPitch(), dt); }
   if (S.ph === 'wait' && t <= S.need) { if (settHeld()) S.ph = 'hold'; else if (!settFree() || !settSelf()) S.ph = 'hold'; else settHold('press'); }
@@ -86,7 +86,8 @@ function settHold(what) { const S = SETT; S.ph = what === 'go' ? 'go?' : what ==
 function settPerfect() { const S = SETT, a = walk.setAim, H = vbManualSetHand(); a.back = false; a.snap = 0; a.chargingAt = performance.now() - S.need * 1000; walk.pitch = S.vp = settPitch(); walk.yaw = S.vy = Math.atan2(-(S.tgt[0] - H.x), -(S.tgt[1] - H.z)); }
 function settDid() {   // 停住時：做對了沒
   const S = SETT;
-  if (S.ph === 'go?') { if (!(settSelf() ? settPush() : settHeld() || settSent())) return false; S.aim = walk.setAim; S.ph = 'run'; return true; }
+  if (S.auto && settFree() && !(S.ph === 'go?' && settSelf())) { if (!settHeld() && !settSent()) vbManualSetPrepare(false); if (S.ph === 'rel?' && settHeld()) { settPerfect(); vbManualSetRelease(); } }   // 幫他按、幫他放（13-z-teach-stuck.js）
+  if (S.ph === 'go?') { if (!(settSelf() ? S.auto || settPush() : settHeld() || settSent())) return false; S.aim = walk.setAim; S.ph = 'run'; return true; }
   if (S.ph === 'press?') { if (!settHeld()) return false; S.aim = walk.setAim; S.ph = 'hold'; return true; }
   if (S.hit || walk.setQ?.manual) { S.ph = 'out'; return true; }   // 放開了：比賽的舉球自己接著做
   if (settHeld()) { if (S.ui === 're!') settUi('rel', true); } else if (S.ui === 'rel!') settUi('re', true);   // 手指被系統收走：再按一次就好

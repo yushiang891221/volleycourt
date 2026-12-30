@@ -13,6 +13,8 @@ const one = (L, plan) => { const n = L.out.length; for (let i = 0; i < 3000 && L
   assert.deepEqual(seen, ['run', 'jump', 'rel']); assert(L.out[0].ok, JSON.stringify(L.out[0]));
   const M = lesson(2); let any = ''; for (let i = 0; i < 4000 && !M.out.length; i++) M.f.tick(1 / 60, () => { any += M.bot.ui(); M.bot.step(null); }); assert.equal(any, '', '第三步不能有提示'); assert(M.out[0].ok, JSON.stringify(M.out[0]));
 }
+// 12-30 停住一直沒做到：遊戲幫他做（S.auto、S.help，什麼時候幫在 13-z-teach-stuck.js），完全不按也走得完
+{ const L = lesson(0); let n = 0; for (let i = 0; i < 6000 && !L.out.length; i++) L.f.tick(1 / 60, () => { const s = L.bot.spk(); if (s && /\?$/.test(s.ph) && ++n % 30 === 0) s.auto = s.help = true; if (!L.bot.ui().endsWith('!')) L.bot.step({ run: 99, jump: 99, hold: 99 }); }); assert(L.out[0]?.ok, '不按也要走得完 ' + JSON.stringify(L.out)); }
 const G = { run: 0.66, jump: 1.46, hold: 0.32 };
 for (const [why, plan] of [['沒助跑', { run: 9, jump: 1.46, hold: 0.32 }], ['沒助跑', { run: 1.25, jump: 1.46, hold: 0.32 }], ['沒助跑', { run: 9, jump: null, hold: 1 }], ['跳太晚', { ...G, jump: null }], ['跳太早', { run: 0.3, jump: 1.05, hold: 0.32 }], ['跳太晚', { ...G, jump: 1.75 }], ['太早跑', { run: 0.05, jump: 1.46, hold: 0.32 }], ['要按住', null]]) {
   const L = lesson(2); let r;

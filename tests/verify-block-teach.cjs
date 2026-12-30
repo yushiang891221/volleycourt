@@ -82,4 +82,9 @@ for (const [why, plan] of [['沒站到他前面', { stay: 1 }], ['要按攔網',
     assert(s.b === b && d < 0.05, `站在 ${at}、原本舉到 ${aim}：黃圈離扣球的地方 ${d.toFixed(2)} 公尺`); assert(z([s.x, s.z]) * z(S.at) > 0 && Math.abs(z([s.x, s.z]) - z(S.at)) < 0.4, '你要站的地方在他正前面'); c.blktStop(); } }
 { const g = game(false, [4, 0], 1); let on = 0; vm.runInContext('blktSet(null); BLKT.set = false', g.c); g.S().ring = (v) => { on += !!v; }; for (let i = 0; i < 5; i++) g.c.blktTick(1 / 60); assert.equal(on, 0, '還沒決定從哪邊扣：不畫圈'); assert.notEqual(g.S().ui, 'go', '沒有圈就不能叫他走到黃圈');
   g.c.Z = g.side; vm.runInContext('blktSet(Z)', g.c); g.c.blktTick(1 / 60); assert(on > 0 && g.S().ui === 'go', '決定了才畫圈、叫他去'); }
+// 12-30 停住一直沒做到：遊戲幫他做（S.auto、S.help，什麼時候幫在 13-z-teach-stuck.js），完全不按也走得完
+for (const phone of [false, true]) for (const at of AT) {
+  const g = game(phone, at, 0); let ok = false, n = 0; for (let i = 0; i < 6000 && !g.out.length && !ok; i++) g.tick(1 / 60, (s) => { if (!s) return; if (/\?$/.test(s.ph) && ++n % 30 === 0) { s.auto = s.help = true; } });
+  assert(ok || g.out[0]?.ok, `${phone ? '手機' : '電腦'}、站在 ${at}：不按也要走得完 ` + JSON.stringify([g.out, g.seen]));
+}
 console.log('verify-block-teach：全部通過');

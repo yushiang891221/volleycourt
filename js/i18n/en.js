@@ -2313,6 +2313,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "舉給你了　往前跑，按住「扣球」跳":"It's set for you　Run up, hold Spike to jump",
 "對面要扣了　他一跳就按{}":"They will spike　Press {0} when they jump",
 "對面要扣了　他一跳就按「攔網」":"They will spike　Press Block when they jump",
+"就是這樣":"That's it",
 "主頁":"Overview",
 "對戰紀錄":"Match history",
 "能力分級表":"Skill levels",

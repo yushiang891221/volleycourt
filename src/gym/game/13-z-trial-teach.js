@@ -54,7 +54,7 @@ function teachFree(id, kind) { if (id === vmMe() && kind !== 'serve') { VM.freeH
 function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
 // ---- 每格一次（drawFrame 一開始）；回傳 true＝暫停中，這一格只畫圖
 function teachTick(dt) {
-  const T = TEACH; if (!T) return false; teachPace();
+  const T = TEACH; if (!T) return false; teachPace(); teachStuck();
   if (T.sv) {   /* 發球停在球亮的那一刻：等他再點一下 */
     if (walk.on && VM.on && walk.jserve === T.sv && !T.sv.hit) { walk.yaw = T.yaw; walk.pitch = T.pitch; return true; }
     T.sv = null; teachUi(''); T.clock.go(); return false;
@@ -106,10 +106,11 @@ function teachServer() {
   VM.srvTeam = me || mate ? 0 : 1; if (VM.srvTeam === 0) VM.srvIdx[0] = me ? 0 : 1;
 }
 // 不停的那顆沒做到：說哪裡不對、等一下會再提醒，然後往下教；放手以後真的輪到他做那件事時提醒，每種最多兩次
-function teachMiss(k, why) {
+function teachMiss(k, why, done = false) {   // done＝遊戲幫他做成功了：不說「沒關係」
   const T = TEACH, tip = k === 'set' && setRawOn(); (T.miss || (T.miss = {}))[k] = 2; teachDone(k, false);
-  T.whyT = performance.now() + (tip ? 1600 : 2400); if (why) spkWord(why, tip ? '' : '沒關係　打球時再提醒你'); else if (!tip) spkWord('沒關係', '打球時再提醒你');   // 舉球輔助關著時，後面馬上會說設定裡可以打開輔助
+  T.whyT = performance.now() + (tip ? 1600 : 2400); if (why) spkWord(why, tip ? '' : '沒關係　打球時再提醒你'); else if (!tip) spkWord(done ? '就是這樣' : '沒關係', '打球時再提醒你');   // 舉球輔助關著時，後面馬上會說設定裡可以打開輔助
 }
+const teachHelped = (k, r) => { const T = TEACH, h = T.helped === k; T.helped = ''; if (h) teachMiss(k, '', r.ok); return h; };   // 停住時是遊戲幫他做的：這一課過去，之後打球時再提醒
 const teachTry = (k) => { const T = TEACH; T[k] = (T[k] || 0) + 1; return T[k]; };
 function teachAgainAt(tc) {   // 現在輪到他做哪一件沒學會的事
   const M = TEACH.miss, me = vmPos(vmMe()), mate = vmPos('aiT'), b = VM.ball, s = vmSide(0); if (!me || !b || tc.last === vmMe()) return '';
@@ -168,8 +169,9 @@ function teachSetBall(b, o) {
 }
 function teachSetDone(r) {
   const T = TEACH; if (!T || !T.on) return; if (r.ok && r.mate) T.ace = VM.t + 2.5;   // 舉得好：隊友這一扣一定得分
+  if (teachHelped('set', r)) return;
   if (!r.stage) { if (r.ok || teachTry('set0') > 1) T.set = 1; return; }   // 停住教的那顆最多兩次
-  if (r.ok) teachDone('set'); else if (teachTry('setTry') >= T.tries) teachMiss('set', r.why);
+  T.setOk = r.ok; if (r.ok) teachDone('set'); else if (teachTry('setTry') >= T.tries) teachMiss('set', r.why);
 }
 // 給玩家扣的高球：第一顆停三次、第二顆只亮信號、第三顆什麼都沒有；沒做到也往下教
 //   球多高照他要走回起點多遠：看球上去那段走得到；左右照他站的地方，本來就會換
@@ -179,7 +181,7 @@ function teachSpikeBall(b, o) {
   spkStart(b, { stage: T.spk || 0, c: VM.c, sg: s, lz, el: T.el, glide: true, done: teachSpikeDone, onHit: () => { T.ace = VM.t + 2.5; }, ...o });
 }
 function teachSpikeDone(r) {
-  const T = TEACH; if (!T || !T.on) return; T.plan = null; if (r.void && teachTry('spkV') < 2) return;   // 不怪他的那種只讓一次，不會一直重來
+  const T = TEACH; if (!T || !T.on) return; T.plan = null; if (teachHelped('spike', r)) return; if (r.void && teachTry('spkV') < 2) return;   // 不怪他的那種只讓一次，不會一直重來
   if (!r.stage) { if (r.ok || teachTry('spk0') > 1) T.spk = 1; return; }
   T.spkN = (T.spkN || 0) + 1; T.spkOk = T.spkOk || r.ok; T.spk = r.stage === 1 ? 2 : 1;
   if (T.spkOk && T.spkN >= 2) teachDone('spike'); else if (!T.spkOk && T.spkN >= 2 * T.tries) teachMiss('spike', r.why);   // 沒打好也往下教，不記「學會了」
@@ -229,12 +231,12 @@ function teachBlockBall(b, n, o) {
 }
 // 接球：第一顆停兩次，之後不停；自己按住、傳到網前就算會，沒做到也先往下教
 function teachRecvDone(r) {
-  const T = TEACH; if (!T || !T.on) return; if (!r.stage) { if (r.ok || teachTry('rcv0') > 1) T.rcv = 1; return; }
+  const T = TEACH; if (!T || !T.on || teachHelped('recv', r)) return; if (!r.stage) { if (r.ok || teachTry('rcv0') > 1) T.rcv = 1; return; }
   if (r.ok) teachDone('recv'); else if (!r.why && teachTry('rcvV') < 2) return; /* 隊友先碰走了：不怪他，再一顆 */ else if (teachTry('rcvTry') >= T.tries) teachMiss('recv', r.why);
 }
 // 攔網（12-28 第 4 項）：第一顆停三次，之後不停；自己走到、跳、手移過去碰到球就算會，沒做到也先往下
 function teachBlockDone(r) {
-  const T = TEACH; if (!T || !T.on) return; T.blkAll = (T.blkAll || 0) + 1; if (r.ok) T.ace = VM.t + 2.5;
+  const T = TEACH; if (!T || !T.on) return; T.blkAll = (T.blkAll || 0) + 1; if (r.ok) T.ace = VM.t + 2.5; if (teachHelped('block', r)) return;
   if (!r.stage) { if (r.ok || teachTry('blk0') > 1) T.blk = 1; return; }
   if (r.ok) teachDone('block'); else if (r.shot && teachTry('blkTry') >= T.tries || T.blkAll >= 3 + T.tries) teachMiss('block', r.why);
 }
