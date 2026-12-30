@@ -16,7 +16,7 @@ const MODES = {
 };
 function env(m, o = {}) {
   const W = { on: true, joy: null }, c = { console, Math, performance, document: { querySelector: () => null }, location: { hostname: 'playone.fyi', search: '' }, walk: W, RP: { on: false }, LOBBY_MODE: false, TRIAL: false, TEACH: null, SETT: null, SPK: null, BLKT: null, RECT: null, practiceRoom: false, NET: { on: false }, skill: {}, VB: {}, TUT_COACH: {}, PHONE_VIEW: true, TP: { manual: null }, PF: { on: true, want: true },
-    VBSettings: { values: { ...SETS, ...o.set }, setOld: !!o.old }, roomViewLock: () => o.lock || null, roomSpectator: () => false, vmTeamOf: () => 0, vmMe: () => 'me', vbExtMine: () => false, vbCourt: () => ({ c: court, lx: 3 }), vbPep: () => ({ x: 0, z: 0 }), ...m }; c.window = c; vm.createContext(c);
+    VBSettings: { values: { ...SETS, ...o.set }, setHelp: o.help || 0 }, roomViewLock: () => o.lock || null, roomSpectator: () => false, vmTeamOf: () => 0, vmMe: () => 'me', vbExtMine: () => false, vbCourt: () => ({ c: court, lx: 3 }), vbPep: () => ({ x: 0, z: 0 }), ...m }; c.window = c; vm.createContext(c);
   if (o.pc) { c.PF.on = false; c.PHONE_VIEW = false; }
   for (const n of ['tpActive', 'pfPrac', 'pfPracT', 'pfMatch', 'pfCam', 'earlyTeach', 'setHoldUse']) vm.runInContext(fn(n), c);
   vm.runInContext(/^const SH_LIVE = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const SH_ON = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const setHoldOn = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0], c); return c;
@@ -24,7 +24,7 @@ function env(m, o = {}) {
 const bad = [];
 for (const [name, m] of Object.entries(MODES)) {
   for (const feel of [null, true]) { const c = env(m, { set: { feel } }); if (!c.setHoldUse('set', false)) bad.push(`${name}（手感 ${feel === null ? '沒選過' : '新'}）：手機舉球不是比賽那一套`); }
-  if (env(m, { old: true }).setHoldUse('set', false)) bad.push(`${name}：測試站選了舊舉球，這裡還是新的`);
+  for (const help of [1, 2]) if (env(m, { help }).setHoldUse('set', false)) bad.push(`${name}：舉球輔助選了${help === 1 ? '半輔助' : '關'}，這裡還是全輔助`);
   for (const o of [{ lock: 'first' }, { first: true }]) { const c = env(m, o); if (o.first) c.TP.manual = false; if (c.tpActive() || !c.setHoldUse('set', false)) bad.push(`${name}（第一人稱）：手機舉球不是比賽那一套`); }
   for (const pc of [false, true]) for (const third of [true, false]) { const c = env(m, { pc, set: { third } }); if (!!c.tpActive() !== third) bad.push(`${name}（${pc ? '電腦' : '手機'}，設定${third ? '開' : '關'}）：預設視角跟比賽不一樣`); }
   for (const pc of [false, true]) { const c = env(m, { pc }); if (c.earlyTeach() !== !!m.teaching) bad.push(`${name}（${pc ? '電腦' : '手機'}）：早一點按${m.teaching ? '教學中不該算' : '沒有算'}`); }

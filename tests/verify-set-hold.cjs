@@ -5,13 +5,6 @@ const assert = require('node:assert/strict'), vm = require('node:vm'), fs = requ
 const { engine, source, constSource } = require('./tutorial-engine.cjs');
 const SRC = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8'), G = 9.8;
 const at = (host, search) => vm.runInNewContext(`${SRC.match(/^const SH_LIVE.*$/m)[0]}\n${SRC.match(/^const SH_ON.*$/m)[0]}; SH_ON`, { location: { hostname: host, search } });
-{ // 12-30 新舊舉球切換：只有測試站的手機能選；正式站就算以前存過「舊」也一律新的；換了馬上算、存得住
-  const st = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/settings.js'), 'utf8');
-  const open = (hostname, coarse = true, search = '', raw = '{"setOld":true}') => { const store = { 'vb.settings': raw }, w = {}, c = { window: w, location: { hostname, search }, matchMedia: () => ({ matches: coarse }), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, document: { addEventListener() {}, body: { classList: { toggle() {} } } }, navigator: {}, innerWidth: 852, innerHeight: 393, addEventListener() {}, dispatchEvent() {}, Event: class {}, CustomEvent: class {}, console, setTimeout, clearTimeout }; vm.runInNewContext(st, c); return { S: w.VBSettings, store }; };
-  const T = 'private-test.volleycourt-static.pages.dev', a = open(T, true, '', '{}'); assert.equal(a.S.setPick, true); assert.equal(a.S.setOld, false, '測試站預設新的');
-  a.S.update({ setOld: true }); assert.equal(a.S.setOld, true, '換了馬上算'); assert(Object.values(a.store).some((v) => /"setOld":true/.test(v)), '要存起來'); a.S.update({ setOld: false }); assert.equal(a.S.setOld, false, '換得回來');
-  for (const [h, co] of [['playone.fyi', true], ['volleycourt-static.pages.dev', true], [T, false], ['localhost', true]]) { const { S } = open(h, co); S.update({ setOld: true }); assert.equal(S.setPick, false, h); assert.equal(S.setOld, false, h + '：一律新的'); }
-}
 assert.equal(at('playone.fyi', ''), true, '12-29 正式站也開'); assert.equal(at('playone.fyi', '?sethold=0'), true, '正式站加網址不會變'); assert.equal(at('private-test.volleycourt-static.pages.dev', ''), true); assert.equal(at('private-test.volleycourt-static.pages.dev', '?sethold=0'), false, '測試站可以看舊的');
 function game({ sg = 1, x = 1.8, z = 0, six = true, mb = true, mates = { a: [3, 3, 'OH'], b: [2.5, 0, 'MB'], c: [3, -3, 'OPP'] }, second = true, cam = true, feel = true, on = true, teach = null, third = false } = {}) {
   const f = engine(), c = f.c, W = c.walk; let now = 5000; f.setTime(now); const court = c.state.items[0], put = (l, w) => c.toWorldOf(court, sg * l, sg * w), el = {};
