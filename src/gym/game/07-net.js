@@ -1086,7 +1086,7 @@ function realHitAim(av) {
   }
   const rel = (p, t) => (A.q || (A.q = new THREE.Vector3())).set(p.x - hvx * t, p.y - A.vy * t + hg * t * t, p.z - hvz * t);   // 碰球點扣掉自己到時候還會移動多少＝現在手該往哪裡伸（不扣，身體會提早被拉高 15 公分）
   if (wait) { A.on = false; if (bm) { A.pre = true; (A.pp || (A.pp = new THREE.Vector3())).copy(rel(A.p, A.t)); A.pt = A.t; } A.at = -1e9; return A; }
-  if (bm) { aimSoft(A, bm); rel(A.p, A.t); if (!(now - at0 < 100 && now >= at0)) A.T0 = smp ? clamp(A.t, 0.05, 0.16) : 0.16; }   // T0＝從開始揮到打到有幾秒：剩得少就整套跟著變快，不會第一格就跳到一半
+  if (bm) { aimSoft(A, bm); rel(A.p, A.t); if (!(now - at0 < 100 && now >= at0)) A.T0 = smp ? clamp(A.t, 0.05, 0.11) : 0.16; }   // T0＝從開始揮到打到有幾秒：剩得少就整套跟著變快，不會第一格就跳到一半；最長 0.11 秒：0.16 的話點一下就起跳的球，手會先伸直等 0.08 秒
   return stay();
 }
 // 12-26 攔網（跟接、舉、扣同一套）：av._blk ＝ st 0 沒有／1 在空中／2 剛落地、t 再幾秒碰到球、p 碰球點、push 碰到後幾秒。只動畫面
@@ -1131,7 +1131,7 @@ function spkPose(av, P, air) {
   const A = av._spk; if (!A || !air || !P.hd || av.fall || av._emo || av._srvBall) return P; let Q = null;
   if (A.push >= 0 && A.push < 0.34) Q = A.push < 0.03 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (A.push - 0.03) / 0.17);
   else if (A.on && A.t < 0.16 && P.touch === 'spike') {   // 原地跳不拱背（12-14 使用者）：身體本來是直的就用直的帶手肘，不然碰球前腿會突然往後勾一下。第一人稱照舊（改了球會更靠畫面上緣）
-    const Ld = av._fpv ? AVP.airLead : avMix(AVP.jpLead, AVP.airLead, (-0.05 - P.hip[0]) / 0.2), t = A.t * 0.16 / (A.T0 || 0.16); Q = t > 0.06 ? avMix(P, Ld, (0.16 - t) / 0.08) : avMix(Ld, AVP.spikeHit, (0.06 - t) / 0.045);
+    const Ld = av._fpv ? AVP.airLead : avMix(AVP.jpLead, AVP.airLead, (-0.05 - P.hip[0]) / 0.2), t = A.t * 0.16 / (A.T0 || 0.16); Q = t > 0.06 ? avMix(P, Ld, Math.max(0, 0.16 - t) / 0.08) : avMix(Ld, AVP.spikeHit, (0.06 - t) / 0.045);
   }
   if (!Q) return P; return { ...Q, hd: 1, kf: 1, touch: A.push > 0.05 ? undefined : 'spike' };   // 打到後手就不再去找球
 }
