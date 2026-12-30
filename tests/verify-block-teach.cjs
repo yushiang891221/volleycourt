@@ -107,4 +107,6 @@ for (const [why, act, pre] of [['按住攔網不放', 'block', 0], ['放開再�
   });
   assert(g.out[0]?.ok, `${why}、滑 ${px} 像素：` + JSON.stringify(g.out)); if (pre === 2) assert(!g.words.length);
 }
+// 12-30 使用者選「快」：比賽按住「攔網」滑，跟教學同一個速度；要是各寫各的數字，手感會不一樣
+{ const rd = (n) => require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game', n), 'utf8'), k = +/const BLKT_KEY = ([\d.]+)/.exec(rd('13-z-block-teach.js'))[1]; assert(k === 0.012, '攔網移手的速度 ' + k); assert(/walk\.blkAim = clamp\(p\.blk \+ dx \* BLKT_KEY, -0\.5, 0\.5\)/.test(rd('17-touch.js')), '比賽的攔網鍵要用 BLKT_KEY'); }
 console.log('verify-block-teach：全部通過');

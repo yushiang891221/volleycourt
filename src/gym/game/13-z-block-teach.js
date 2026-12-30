@@ -101,7 +101,7 @@ function blktUi(k, hold = false) {
 // 手機第一顆：手指從哪裡開始拖都算（按完「攔網」不放直接滑、放開再按任何一顆鍵滑、滑空白處）；搖桿不算，空白處由球場那邊管（09-replay.js）
 //   12-30 使用者真手機「還是被鎖住了 要滑畫面才有用 不是滑按鈕」：拇指在鍵上只滑 20 幾像素，以前要 30 才算、鍵也不動 → 在鍵上滑約 10 像素就算、鍵帽跟著手指。
 //   iPhone 常常手指還在就收走手指追蹤（17-touch.js FOLLOW），pointermove 不一定來 → 這裡聽 touchmove，收走也照樣有
-const BLKT_KEY = 0.012;   // 在鍵上每像素移多少（空白處 0.004）
+const BLKT_KEY = 0.012;   // 在鍵上每像素移多少（空白處 0.004）；比賽的「攔網」鍵也用這個（17-touch.js），要改一起變
 const blktKey = (t, x, y) => t?.closest?.('#vpad button[data-act]') || (t === renderer.domElement && [...document.querySelectorAll('#vpad button[data-act]')].find((b) => { const q = b.getBoundingClientRect(); return q.width && Math.hypot(x - q.left - q.width / 2, y - q.top - q.height / 2) < q.width / 2 + 26; })) || null;   // 按在鍵外面一圈也算那顆（跟 17-touch.js 的容錯一樣）
 function blktKnob(f, dx) { if (dx != null || f.drag) { f.drag = dx != null; for (const k of ['on', 'drag']) f.key?.classList?.toggle(k, f.drag); }   // 跟平常滑按鍵同一個樣子
   if (f.els) for (const el of f.els) { el.style.transition = dx == null ? '' : 'none'; el.style.transform = dx == null ? '' : `translateX(${clamp(dx, -26, 26).toFixed(1)}px)`; } }
