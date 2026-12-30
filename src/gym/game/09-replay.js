@@ -1339,6 +1339,7 @@ document.addEventListener('mousemove', (e) => {
   if (setMenuHolds()) { if (SETM.m) setMenuMove(e.movementX, e.movementY); return; }   // 舉球轉盤開著：滑鼠移動的是轉盤游標，視角不轉；往選項方向拖一下就舉
   if (walk.recv && walk.recv.hold) { vbRecvTilt(e.movementX * 0.004 * VBSettings.values.sensitivity);   /* 滑鼠往哪邊＝哪隻手抬高 */ walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1); return; }   // 按住 V：滑鼠左右轉手臂平台（頭不轉）
   if (walk.air && walk.air.block) { walk.blkAim = clamp((walk.blkAim || 0) + e.movementX * 0.003 * VBSettings.values.sensitivity, -0.5, 0.5); walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1); return; }   // 攔網：左右移動雙手（封直線或斜線），頭不轉
+  if (srtRad(-e.movementX * LOOK_SENS * VBSettings.values.sensitivity)) { walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1); return; }   // 發球拋出後：左右＝轉線，頭不轉
   walk.lookT = performance.now(); walk.yaw -= e.movementX * LOOK_SENS * VBSettings.values.sensitivity; walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1);
 });
 document.addEventListener('pointerlockchange', () => {
@@ -1374,6 +1375,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const dx = e.clientX - l.x, dy = e.clientY - l.y; l.x = e.clientX; l.y = e.clientY;
   if (Math.hypot(e.clientX - l.sx, e.clientY - l.sy) > 5) l.moved = true;
   const sens = (e.pointerType === 'touch' ? 0.006 : 0.0042) * VBSettings.values.sensitivity;
+  if (e.pointerType === 'touch' ? srtPx(dx) : srtRad(-dx * sens)) return;   /* 發球拋出後：左右拖＝轉線 */
   if (okAiming()) { okAimAdd(dx, dy); return; }   /* 輪到自己扣、舉、發：拖右半邊＝移動落點圈 */
   if (e.pointerType === 'touch' && walk.hold && !walk.air && (VM.on || vbCourt())) { walk.yaw -= dx * sens; if (l.hb !== walk.hold) { l.hb = walk.hold; l.hy = e.clientY - dy; l.hd = VB.aimDepth ?? 6; } srvDrag(l.hd, e.clientY - l.hy); return; }   /* 12-16 手機拿著球：右半邊左右拖＝方向、上下拖＝發多遠（鏡頭不抬頭，落點圈才不會被手上的球擋住） */
   if (e.pointerType === 'touch' && walk.air && walk.air.block) { walk.blkAim = clamp((walk.blkAim || 0) + dx * 0.004, -0.5, 0.5); return; }   /* 12-27 手機攔網中也不能轉視角：右半邊拖＝左右移動雙手，跟電腦一樣 */

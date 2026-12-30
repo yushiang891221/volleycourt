@@ -183,7 +183,7 @@ function okPress(act, auto = false) {
   }
   else if (act === 'set') { walk.recv = null; walk.setAim = { back: false, chargingAt: performance.now(), shot: true, ok: true }; pose = 'set'; hands.visible = true; }
 }
-function okSwipe(dx, dy) { const r = OK1.pr; if (r) r.sw = Math.hypot(dx, dy) > 22 ? [clamp(dx, -130, 130), clamp(dy, -130, 130)] : null; }
+function okSwipe(dx, dy) { const r = OK1.pr; if (r && r.k === 'srv') { srtPull(r, dx, false); return; }   /* 發球拋出後：左右滑＝轉線 */ if (r) r.sw = Math.hypot(dx, dy) > 22 ? [clamp(dx, -130, 130), clamp(dy, -130, 130)] : null; }
 function okRelease() { const r = OK1.pr; if (r) r.up = true; }
 function okCancel() { const r = OK1.pr; OK1.pr = null; if (!r) return; if (r.k === 'set' && walk.setAim) vbManualSetCancel(); if (walk.recv && walk.recv.hold) vbReceiveEnd(); if (TOUCH.aim && TOUCH.aim.ok) TOUCH.aim = null; }
 // 每格：照按下的時機把動作做完
