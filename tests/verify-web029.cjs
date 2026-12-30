@@ -25,7 +25,7 @@ const { pathToFileURL } = require('node:url');
   assert.deepEqual(M.botSeats(3000, false, [9000]).map(x => x.rating), [3000]);
   // 12-19 使用者「隊友最低球友＋一律高一階」：真人的電腦隊友最低 2 級（散開 ±150 也不掉到新手），算分照真人分數
   for (const r of [0, 300, 500, 1500, 3000]) for (const x of M.botSeats(r, true, [0, 9000, 2500])) { assert.ok(x.lv >= M.MATE_MIN_LV, `${r} 分的隊友 ${x.lv}`); assert.equal(x.calc, r); }
-  { const src = fs.readFileSync(path.join(__dirname, '../server/rt/server.mjs'), 'utf8'); assert.ok(src.includes('const mateUp = [0, 1].map(t => match.teams[t].length > 0);'), '對面有真人也高一階'); }
+  { const src = fs.readFileSync(path.join(__dirname, '../server/rt/server.mjs'), 'utf8'); assert.ok(src.includes('const mateUp = [0, 1].map(t => !extra?.cup && match.teams[t].length > 0);'), '對面有真人也高一階'); }
   // 2026-12-13 使用者「輸一場扣超多、贏一場加超少」：對手全是電腦、隊友高一階時，隊友不算進隊伍平均 → 同實力贏 +23、輸 -23
   const { rankedChanges } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'elo.mjs')).href);
   for (const n of [2, 6]) for (const r of [500, 1000, 2900, 3000, 4000]) {
@@ -209,7 +209,9 @@ const { pathToFileURL } = require('node:url');
       assert.deepEqual(go(mode, [{ player: 'v', name: 'v', rating: 500, placed: 40, wins: 10 }]).rk, [0, 0.3], '老玩家照舊');
       assert.deepEqual(go(mode, [np(0, 0)], [np(0, 0)]).rk, [0, 0], '兩邊都有真人照舊');
     }
-    assert.deepEqual(go('6v6', [np(0, 0)], [], { cup: { id: 1 } }).rk, [0, 0], '盃賽不變弱');
+    // 12-30 使用者「盃賽就是沒來都是用最弱球速最慢的來做」（上次一隊只來一個人、帶五個電腦拿了冠軍）→ 蓋過 12-23「盃賽的電腦不變弱」：兩隊都最弱，跟到的人多強無關
+    const pro = { player: 'v', name: 'v', rating: 3000, placed: 40, wins: 30 };
+    for (const mode of ['2v2', '4v4', '6v6']) for (const [a, b] of [[[np(0, 0)], []], [[pro], [pro]]]) { const x = go(mode, a, b, { cup: { id: 1 } }); assert.deepEqual(x.rk, [1, 1], '盃賽補的電腦最弱 ' + mode); assert.ok([...x.foe, ...x.mate].every(f => !(M.aiLevelFor(f.rating) > 1.2)), '名單上的分數也是最低：' + JSON.stringify(x)); }
   }
   console.log('WEB-029 配對規則檢查通過');
 })().catch(e => { console.error(e); process.exit(1); });

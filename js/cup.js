@@ -15,19 +15,19 @@ import { hasEmoji, EMOJI_NAME_MSG, badSlur, NAME_MSG } from './profanity.js';
 import { podiumHtml, ensureCss as podiumCss, upgrade3d } from './cup-podium.js';   // 12-20 頒獎畫面
 import { PRE, THIRD, STALE, podiumOf, matchLabel, matchAt, allMatches, drawBracket, realFormat, groupCount, roundName, alive, nextOf, readyAt, forecast, lastActivity, bestOf, planRows, isDone } from './cup-rules.js';   // 12-24 賽程規則：跟台北共用一份
 import * as FX from './cup-flex.js';   // 12-24 休息、改天、循環／分組、主辦現場面板（supabase/081）
-const CLOSE_MIN = 5, SEAT = 6;   // SEAT＝上場人數
+const CLOSE_MIN = 5, seatN = (c) => ([2, 4].includes(c?.size) ? c.size : 6), vsText = (c) => `${seatN(c)} 對 ${seatN(c)}`;   // seatN＝上場人數（12-30 主辦選 2、4、6 人制，supabase/097；沒有這一欄＝6）
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const L = (i) => String.fromCharCode(65 + i);   // 0 → A
 // 12-22 使用者「用球隊名義報名、替補球員 要做 然後還有每隊可以報7-8個這種功能 然後如果前面報的人沒報到就會再開賽前遞補上去後面的人」（supabase/071）
 //   cap＝一隊最多幾人（6～8，舊的比賽 6）；球隊賽（mode＝team）寫球隊名字，個人賽寫「A 隊」
-const cupCap = (c) => Math.max(SEAT, Math.min(8, c?.roster | 0 || SEAT));
+const cupCap = (c) => { const n = seatN(c); return Math.max(n, Math.min(n + 2, c?.roster | 0 || n)); };
 const isTeamCup = (c) => c?.mode === 'team';
 const TN = (c, t) => { const n = c?.squads?.find?.((s) => s.t === t)?.name || (c?.cap && c.cap.slot === t ? c.cap.name : ''); return n ? esc(n) : `${L(t)} 隊`; };
 const tnMap = (c) => new Map((c?.squads || []).map((s) => [s.t, s.name]));
-// 這隊誰上場、誰替補：報到截止前照順序（前 6 位上場、後面替補）；抽籤後照「有報到的前 6 位」（台北 server/shared/cup.mjs lineup）
+// 這隊誰上場、誰替補：報到截止前照順序（前幾位上場、後面替補，6 對 6 就是前 6 位）；抽籤後照「有報到的前幾位」（台北 server/shared/cup.mjs lineup）
 function roles(c, names) {
-  const drawn = !!c.bracket?.rounds; let k = 0;
-  return names.map((x) => { if (drawn) { if (!x.checked) return 'no'; return k++ < SEAT ? 'on' : 'sub'; } return k++ < SEAT ? 'on' : 'sub'; });
+  const drawn = !!c.bracket?.rounds; let k = 0; const N = seatN(c);
+  return names.map((x) => { if (drawn) { if (!x.checked) return 'no'; return k++ < N ? 'on' : 'sub'; } return k++ < N ? 'on' : 'sub'; });
 }
 // 我是不是替補（抽籤後）
 function myBench(c) { const me = c?.me; if (!me || !c.bracket?.rounds) return false; const ns = teamsOf(c).get(me.team) || [], r = roles(c, ns), i = ns.findIndex((x) => x.me); return i >= 0 && r[i] === 'sub'; }
@@ -609,9 +609,9 @@ function runner(c) {
   return ok;
 }
 let late = false;   // 12-25 資料庫有 089：報到截止後還沒抽籤也能報到、主辦能延長報到
-let sched = false, copyFrom = null, side = '', mainTab = '', game = '', formTab = 'base', code = '';   // 12-24 sched＝資料庫有 081（沒有就不畫新的設定）；side 右邊看哪一頁（teams／games／run）、game 主辦點的那一場、code 打的邀請碼
+let sizes = false /* 資料庫有 097：可以選幾人制 */, sched = false, copyFrom = null, side = '', mainTab = '', game = '', formTab = 'base', code = '';   // 12-24 sched＝資料庫有 081（沒有就不畫新的設定）；side 右邊看哪一頁（teams／games／run）、game 主辦點的那一場、code 打的邀請碼
 let credit = null, creditNeed = 0;   // 12-26 信譽分數（supabase/091）：不夠就不能報名；沒貼、測試帳號＝null，照舊
-const gotMe = (r) => { tester = !!r?.tester; sched = !!r?.sched; late = !!r?.late; credit = Number.isFinite(r?.credit) ? r.credit : null; creditNeed = r?.need || 0; };
+const gotMe = (r) => { tester = !!r?.tester; sched = !!r?.sched; late = !!r?.late; sizes = !!r?.size; credit = Number.isFinite(r?.credit) ? r.credit : null; creditNeed = r?.need || 0; };
 let tester = false, testerAsked = false, benchWant = 0;   // benchWant：替補按了「看隊友比賽」（伺服器回 bench 就直接進觀眾席）   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
@@ -656,7 +656,7 @@ function nextDay(c) { if (c.status !== 'playing') return ''; const n = now(), x 
 function cardHtml(c, past) {
   const ms = t(c, 'starts_at'), d = new Date(ms), st = statusText(c), col = ST_COLOR[st] || '#4A5878';
   const tags = (c.host === 'ask' && c.status === 'draft' ? '<span class="tag ask">邀你主辦</span>' : c.host ? '<span class="tag">主辦</span>' : '') + (c.me ? `<span class="tag" style="background:${tc(c.me.team)}">${TN(c, c.me.team)}</span>` : '') + (isTeamCup(c) ? '<span class="tag">球隊賽</span>' : '');
-  const meta = [`${ic('clock')}${hm(ms)} 開賽`, `${ic('team')}隊伍 ${c.nteams || 0}/${c.max_teams}`, `${ic('user')}報名 ${c.n || 0} 人`, `${ic('ball')}${fmt(c)}`,
+  const meta = [`${ic('clock')}${hm(ms)} 開賽`, `${ic('team')}隊伍 ${c.nteams || 0}/${c.max_teams}`, `${ic('user')}報名 ${c.n || 0} 人`, `${ic('ball')}${vsText(c)}`, fmt(c),
     feeText(c, ic('coin'))].map((x) => `<span>${x}</span>`).join('') + `<span class="gold">${ic('tro')}${esc(c.title)}</span>`;
   const sub = live(c) && c.status !== 'playing' ? until(ms) : nextDay(c);
   return `<button type="button" class="cl${past ? ' past' : ''}" data-cup="${c.id}" style="--sc:${col}">`
@@ -669,7 +669,7 @@ function cardHtml(c, past) {
 //   → 整頁、體育館背景；最重要的那場（你報名的進行中 → 比賽中 → 最快開打）放左邊大卡＋寫實獎盃，其他場放右邊
 function heroHtml(c) {
   const ms = t(c, 'starts_at'), d = new Date(ms), st = statusText(c), sub = live(c) && c.status !== 'playing' ? until(ms) : nextDay(c);
-  const chips = [c.format && c.format !== 'ko' ? FX.FMT[c.format] : '', isTeamCup(c) ? '球隊賽' : '', `隊伍 ${c.nteams || 0}/${c.max_teams}`, fmt(c), lvText(c), c.locked ? '要邀請碼' : '', feeText(c)].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  const chips = [vsText(c), c.format && c.format !== 'ko' ? FX.FMT[c.format] : '', isTeamCup(c) ? '球隊賽' : '', `隊伍 ${c.nteams || 0}/${c.max_teams}`, fmt(c), lvText(c), c.locked ? '要邀請碼' : '', feeText(c)].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   return `<button type="button" class="cph" data-cup="${c.id}" style="--sc:${ST_COLOR[st] || '#4A5878'}"><img class="cph-tro" src="${TROPHY(c)}" alt="">`
     + `<span class="cph-tags"><span class="st${c.status === 'playing' ? ' live' : ''}">${st}</span>${c.me ? `<span class="tag" style="background:${tc(c.me.team)}">你在 ${TN(c, c.me.team)}</span>` : ''}${todo(c) ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}</span>`
     + `<span class="cph-when">${d.getMonth() + 1} / ${d.getDate()} 週${'日一二三四五六'[d.getDay()]}・${hm(ms)}${sub ? `<small>${sub}</small>` : ''}</span>`
@@ -854,12 +854,12 @@ async function liveGo() {
   if (!seat()) return;
   const g = liveGames(cur); if (g.length === 1) goWatch(g[0].room); else drawDlg();
 }
-function watchRoom(id, room) {
+function watchRoom(id, room, size) {   // size：模式要跟選手一樣，隨機的場地才會是同一個
   if (going || !(id > 0) || !/^[A-Za-z0-9]{3,64}$/.test(room || '')) return;
   if (trying) { trying.watch(id, room); return; }
-  going = true;
+  going = true; const N = seatN({ size: size ?? (cur?.id === id ? cur : cups.find((x) => x.id === id))?.size });
   const me = 'wch' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
-  const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: '6v6', ranked: '1', watch: '1', cup: String(id | 0), me });
+  const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: `${N}v${N}`, ranked: '1', watch: '1', cup: String(id | 0), me });
   if (wait) { waitSend(false); clearInterval(waitTick); }
   window.VBLobby?.carry?.(q); { const u = `gym.html?${q}`; if (globalThis.VBGo) VBGo(u); else location.href = u; }
 }
@@ -898,7 +898,7 @@ function onAir(m) {
   el.innerHTML = `<span class="oa-tag"><i></i>${m.e === 'bench' ? '你是替補' : '盃賽直播'}</span><span class="oa-txt"><b>${esc(String(m.cup?.name || '盃賽').slice(0, 20))}</b>${many ? `${rooms.size} 場同時開打` : `<small>${esc(String(m.round || '').slice(0, 16))}</small>${team(m.a, 0)}<em>對</em>${team(m.b, 1)}`}</span>`
     + `<button type="button" class="oa-go">${many ? '選一場看' : '觀賽'}</button>` + '<button type="button" class="oa-x" aria-label="關掉">✕</button>';
   if (m.e !== 'bench') { el.dataset.air = id; el.dataset.rooms = [...rooms].join(' '); }
-  el.querySelector('.oa-go').onclick = () => { el.remove(); if (many) pickSeat(id); else watchRoom(id, room); };
+  el.querySelector('.oa-go').onclick = () => { el.remove(); if (many) pickSeat(id); else watchRoom(id, room, m.cup?.size); };
   el.querySelector('.oa-x').onclick = () => el.remove();
   document.documentElement.append(el);   // 掛在 html：大廳 body 有 zoom
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 30e3);
@@ -984,6 +984,7 @@ const fxo = (c) => ({ c, now: now(), TN, tc, mine: c.me?.checked || c.status ===
 const brOf = (c) => (c.bracket?.rounds ? c.bracket : blankBracket(Math.max(2, c.nteams || 0), c));
 const codeBox = () => `<label class="cup-code">邀請碼<input name="code" maxlength="12" autocomplete="off" value="${esc(code)}"></label>`;
 function rosterHtml(c, i) {
+  const SEAT = seatN(c);
   const names = teamsOf(c).get(i) || [], me = c.me, n = now(), canJoin = c.status === 'open' && n < t(c, 'signup_until');
   // 12-22 每隊最多 6～8 人：前 6 位上場、後面替補（抽籤前照報名順序；沒報到的由後面的人遞補）
   const rr = roles(c, names), drawn = !!c.bracket?.rounds, onN = rr.filter((r) => r === 'on').length;
@@ -1011,9 +1012,9 @@ function heroSub(c) {
 }
 function factsHtml(c, br) {
   const early = t(c, 'starts_at') - t(c, 'signup_until') > 6 * 60e3;
-  return [`${ic('ball')}6 對 6${isTeamCup(c) ? '・球隊賽' : ''}`, c.format ? `${ic('tro')}${FX.FMT[br.fmt && c.bracket ? br.fmt : c.format]}${c.third && c.format !== 'rr' ? '・有季軍戰' : ''}` : '', `${ic('clock')}${fmt(c)}${c.best_final && c.best_final !== c.best_of ? `・決賽${FX.BO[c.best_final]}` : ''}`, c.rest_min > 1 ? `${ic('clock')}兩場中間休息 ${c.rest_min} 分鐘` : '',
+  return [`${ic('ball')}${vsText(c)}${isTeamCup(c) ? '・球隊賽' : ''}`, c.format ? `${ic('tro')}${FX.FMT[br.fmt && c.bracket ? br.fmt : c.format]}${c.third && c.format !== 'rr' ? '・有季軍戰' : ''}` : '', `${ic('clock')}${fmt(c)}${c.best_final && c.best_final !== c.best_of ? `・決賽${FX.BO[c.best_final]}` : ''}`, c.rest_min > 1 ? `${ic('clock')}兩場中間休息 ${c.rest_min} 分鐘` : '',
     c.status === 'open' && early ? `${ic('cal')}${FX.whenText(t(c, 'signup_until'), now())} 報名截止` : '', c.locked ? `${ic('user')}${c.code ? `邀請碼 ${esc(c.code)}` : '要邀請碼'}` : '', lvText(c) ? `${ic('up')}${lvText(c)}` : '', `${ic('team')}每隊至少 ${c.min_humans} 人報到`,
-    cupCap(c) > SEAT ? `${ic('user')}每隊最多 ${cupCap(c)} 人（${cupCap(c) - SEAT} 位替補）` : '', `${ic('coin')}${feeText(c)}${(isTeamCup(c) ? c.team_fee : c.fee) > 0 ? ' 金幣' : ''}`]
+    cupCap(c) > seatN(c) ? `${ic('user')}每隊最多 ${cupCap(c)} 人（${cupCap(c) - seatN(c)} 位替補）` : '', `${ic('coin')}${feeText(c)}${(isTeamCup(c) ? c.team_fee : c.fee) > 0 ? ' 金幣' : ''}`]
     .filter(Boolean).map((x) => `<li>${x}</li>`).join('') + `<li class="gold">${ic('tro')}冠軍稱號「${esc(c.title)}」</li>`
     + ((c.hosts || []).length ? `<li class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</li>` : '');
 }
@@ -1111,6 +1112,7 @@ function teamCupBar(c) {
   return `<div class="tc-bar">${open ? '<button type="button" class="b2" data-op="tpick">改名單</button>' : ''}<button type="button" class="b0" data-op="tleave">${armed === 'tleave' ? '再按一次：退出報名、拿回報名費' : '球隊退出報名'}</button></div>`;
 }
 function pickHtml(c) {
+  const SEAT = seatN(c);
   const P = pick, sel = P.sel, full = sel.length >= cupCap(c), first = P.slot == null;
   const rows = P.members.map((m) => {
     const k = sel.indexOf(m.u), low = !tester && m.lv < (c.min_lv || 1), poor = m.cr != null && m.cr < P.need && m.pick == null, off = m.other || ((low || poor) && k < 0);
@@ -1140,10 +1142,12 @@ let myLv = 0;
 // 辦比賽表單；e＝要修改的那場（12-17 使用者「按辦了就不能編輯了這不對」→ 主辦報名截止前都能改，supabase/060）
 const localDt = (ms) => { const d = new Date(ms), p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const opts = (list, v) => list.map(([val, txt]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${txt}</option>`).join('');
+const sizeMoved = (keep) => !!keep?.size && !!keep.sizeWas && keep.size !== keep.sizeWas;   // 剛換幾人制：每隊人數、至少報到重新給
 function hostHtml(e, keep) {
   const src = e || copyFrom, low = !e && !tester && myLv && myLv < 10, feeLock = e && e.n > 0, modeLock = e && (e.n > 0 || e.nteams > 0);   // copyFrom＝照哪一場再辦一場
   const md = (keep?.mode || src?.mode) === 'team' ? 'team' : 'solo';   // 12-22 報名方式（換了就重畫：報名費欄跟著換）
   const top = e ? '' : low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : '';
+  const canSize = sizes && !!window.VBPartyBridge?.cz, N = canSize && keep?.size ? seatN({ size: +keep.size }) : seatN(src), subs = sizeMoved(keep) ? Math.max(0, Math.min(2, +keep.roster - +keep.sizeWas)) : src ? cupCap(src) - seatN(src) : 2, least = Math.min(N, src?.min_humans ?? (N === 6 ? 3 : N === 4 ? 2 : 1));   // canSize：資料庫和台北都換好才出現；subs＝幾位替補
   const flex = sched, close = src ? Math.round((t(src, 'starts_at') - t(src, 'signup_until')) / 60e3) : 5, tabs = [['base', '基本'], ...(flex ? [['plan', '賽程']] : []), ['join', '報名']];
   if (!tabs.some(([k]) => k === formTab)) formTab = 'base';
   const mins = (list, v, zero) => opts((list.includes(v) ? list : [...list, v].sort((a, b) => a - b)).map((x) => [x, `${zero}${x >= 1440 ? `${x / 1440} 天` : x >= 60 ? `${x / 60} 小時` : `${x} 分鐘`}`]), v);
@@ -1152,6 +1156,7 @@ function hostHtml(e, keep) {
     <div class="cf-p" data-p="base"${formTab === 'base' ? '' : ' hidden'}>${top}
     <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃" value="${src ? esc(src.name) : ''}"></label>
     <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${e ? localDt(t(e, 'starts_at')) : nextEight()}"></label>
+    ${canSize ? `<label class="w2">幾人制<select name="size"${modeLock ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([[2, '2 對 2'], [4, '4 對 4'], [6, '6 對 6']], N)}</select></label><input type="hidden" name="sizeWas" value="${N}">` : ''}
     <label class="w4 cup-about"><span>比賽說明</span><textarea name="about" maxlength="200" rows="2" placeholder="可留空">${src ? esc(src.about || '') : ''}</textarea></label>
     <label>每局<select name="score_to">${opts([[25, 25], [21, 21], [15, 15]], src?.score_to ?? 25)}</select></label>
     <label>局數<select name="best_of">${opts([[3, '三局兩勝'], [1, '一局'], [5, '五局三勝']], src?.best_of ?? 3)}</select></label>
@@ -1164,8 +1169,8 @@ function hostHtml(e, keep) {
     ${flex ? `<div class="cf-p" data-p="plan"${formTab === 'plan' ? '' : ' hidden'}>${FX.planPane(src || {})}</div>` : ''}
     <div class="cf-p" data-p="join"${formTab === 'join' ? '' : ' hidden'}>
     <label class="w2">報名方式<select name="mode"${modeLock ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([['solo', '個人賽（點隊伍加入）'], ['team', '球隊賽（球隊報名）']], md)}</select></label>
-    <label>每隊最多<select name="roster">${opts([[6, '6 人（沒有替補）'], [7, '7 人（1 位替補）'], [8, '8 人（2 位替補）']], src?.roster ?? 8)}</select></label>
-    <label>每隊至少報到<select name="min_humans">${opts([1, 2, 3, 4, 5, 6].map((x) => [x, x]), src?.min_humans ?? 3)}</select></label>
+    <label>每隊最多<select name="roster">${opts([[N, `${N} 人（沒有替補）`], [N + 1, `${N + 1} 人（1 位替補）`], [N + 2, `${N + 2} 人（2 位替補）`]], N + subs)}</select></label>
+    <label>每隊至少報到<select name="min_humans">${opts(Array.from({ length: N }, (_, k) => [k + 1, k + 1]), least)}</select></label>
     ${md === 'team' ? `<label>球隊報名費<input name="team_fee" type="number" min="0" max="3000" step="50" value="${src ? src.team_fee || 0 : 500}"${e && e.nteams > 0 ? ' disabled title="已經有球隊報名，不能改"' : ''}></label>`
       : `<label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="${src ? src.fee : 100}"${feeLock ? ' disabled title="已經有人報名，不能改"' : ''}></label>`}
     <label>參加等級<select name="min_lv"${feeLock && !tester ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([1, 3, 5, 10, 15, 20, 30, 50].map((x) => [x, x === 1 ? '不限等級' : `Lv${x} 以上`]), src?.min_lv ?? 5)}</select></label>
@@ -1195,7 +1200,8 @@ async function submitHost(f) {
     const p = { name: v.cupname, score_to: +v.score_to, best_of: +v.best_of, max_teams: mt, min_humans: +v.min_humans, title: v.cuptitle, min_lv: +v.min_lv || (edit ? edit.min_lv : 5) || 5, trophy: v.trophy === 'ball' ? 'ball' : 'cup', about: String(v.about || '').trim().slice(0, 200) };   // 12-20 參加等級、獎盃（使用者「主辦可選 然後主辦也可以選參加的等級」）
     if (v.fee != null) p.fee = Math.max(0, Math.min(500, Math.round(+v.fee || 0)));   // 有人報名後報名費欄是鎖的（不送）
     if (v.mode != null) p.mode = v.mode === 'team' ? 'team' : 'solo';   // 12-22 報名方式、每隊人數、球隊報名費（071）
-    if (v.roster != null) p.roster = Math.max(6, Math.min(8, Math.round(+v.roster || 8)));
+    if (v.roster != null) p.roster = Math.round(+v.roster || 8);
+    if (v.size != null) p.size = seatN({ size: +v.size });   // 12-30 幾人制（097）；有人報名後那格鎖住、不送
     if (v.team_fee != null) p.team_fee = Math.max(0, Math.min(3000, Math.round(+v.team_fee || 0)));
     if (fx) Object.assign(p, fx, { code: inv, max_lv: v.max_lv ? +v.max_lv : null, close_min: +v.close_min || 5, checkin_min: +v.checkin_min || 30 });   // 12-24 休息、改天、賽制、報名截止（081）
     if (!edit || Math.abs(at - t(cur, 'starts_at')) >= 60e3) p.starts_at = at.toISOString();   // 開賽時間沒動就不送（不然會被「至少 15 分鐘後」擋）
@@ -1214,7 +1220,7 @@ function drawIn() {
   const h2 = dlg.querySelector('h2'), back = dlg.querySelector('.cup-back'), box = dlg.querySelector('.cup-in');
   dlg.dataset.view = view === 'cup' && !cur ? 'list' : view;   // 整頁樣式照現在哪一頁換（清單／一場／辦比賽／等候室）
   if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries([...box.querySelectorAll('form [name]')].filter((i) => i.type !== 'radio' || i.checked).map((i) => [i.name, i.value])) : null;   // 鎖住的欄位也留（循環賽時的季軍戰）
-    box.innerHTML = hostHtml(e, keep); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el?.type === 'radio') { const rd = box.querySelector(`[name="${k}"][value="${val}"]`); if (rd) rd.checked = true; } else if (el) el.value = val; }
+    box.innerHTML = hostHtml(e, keep); if (sizeMoved(keep)) { delete keep.roster; delete keep.min_humans; } if (keep) delete keep.sizeWas; if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el?.type === 'radio') { const rd = box.querySelector(`[name="${k}"][value="${val}"]`); if (rd) rd.checked = true; } else if (el) el.value = val; }
     const f = box.querySelector('form'); if (f) FX.syncForm(f, keep ? Object.fromEntries(Object.entries(keep).filter(([k, x]) => k.startsWith('plan_') && new Date(x) > 0).map(([k, x]) => [k.slice(5), new Date(x).toISOString()])) : (e || copyFrom)?.plan && e ? e.plan : {}); return; }
   if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; const f = chatFocus(); if (talkEl) talkEl.remove(); box.innerHTML = waitHtml(cur); mountChat(box, f); return; }
   if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop, sig = `${cur.id}:${side}:${game}:${roster}`, kv = sig === sideSig ? [...box.querySelectorAll('.cup-side [name]')].map((i) => [i.name, i.value, i === document.activeElement]) : []; sideSig = sig;
@@ -1336,7 +1342,7 @@ export async function openCup(id) {
       if (b && !b.disabled) { const T = b.dataset.t != null ? Number(b.dataset.t) : undefined; act(b.dataset.op, b.dataset.op === 'fake' ? { t: T, n: Number(b.dataset.n) } : T); return; }
       const tm = el.closest('[data-team]'); if (tm && /^\d+$/.test(tm.dataset.team)) { roster = Number(tm.dataset.team); msg = ''; drawDlg(); }   // 12-18 隊伍卡少一個引號時讀到「0 style=」→ 名單變成沒有字母的「隊」：只收數字
     });
-    dlg.addEventListener('change', (e) => { if (e.target.matches?.('.cup-form select[name="mode"]')) drawDlg(); });   // 12-22 換報名方式：報名費欄跟著換
+    dlg.addEventListener('change', (e) => { if (e.target.matches?.('.cup-form select[name="mode"], .cup-form select[name="size"]')) drawDlg(); });   // 12-22 換報名方式：報名費欄跟著換；12-30 換幾人制：每隊人數、至少報到跟著換
     dlg.addEventListener('input', (e) => { const f = e.target.closest?.('.cup-form'); if (f && e.target.name !== 'mode') FX.syncForm(f); else if (e.target.name === 'code') code = e.target.value; });   // 12-24 預估時間、改天的格子跟著變
     dlg.addEventListener('submit', (e) => { const f = e.target.closest('.cup-form'); if (f) { e.preventDefault(); submitHost(f); } });
     dlg.addEventListener('keydown', (e) => { const tm = e.target.closest?.('g[data-team]'); if (tm && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); roster = Number(tm.dataset.team); drawDlg(); } });
@@ -1392,7 +1398,7 @@ addEventListener('vb-cup', (e) => {
   if (m.e === 'soon') { soonBar(m); return; }
   if (m.e === 'over') overBar(m);   // 不 return：盃賽頁開著就順便更新
   // 12-22 替補（071 每隊 6～8 人）：自己隊開打 → 在等候室、或剛按了「看隊友比賽」就直接進觀眾席；不然跳橫幅（按觀賽進去）
-  if (m.e === 'bench') { const room = String(m.room || ''); if ((wait && wait.id === id) || benchWant === id) { benchWant = 0; watchRoom(id, room); } else onAir(m); return; }
+  if (m.e === 'bench') { const room = String(m.room || ''); if ((wait && wait.id === id) || benchWant === id) { benchWant = 0; watchRoom(id, room, m.cup?.size); } else onAir(m); return; }
   if (m.e === 'ask') {   // 12-25 有隊沒到，等我（主辦）決定：在等候室就更新按鈕，不然打開那一場（r、i＝比賽房等不到人的那場）
     const c0 = cups.find((x) => x.id === id); if (c0 && !Number.isInteger(m.r)) asked.add(`${id}:${closeAt(c0)}`);
     const room = Number.isInteger(m.r), k = [id, m.r, m.i, m.n].join(':');

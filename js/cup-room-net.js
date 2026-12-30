@@ -1,17 +1,18 @@
 // 12-25 盃賽隊伍空間：網頁的收送和語音（window.VBCupRoom）。畫面在 js/cup-room.js，台北在 server/shared/cup-room.mjs，格式：交接\盃賽隊伍空間_格式.md
 //   走大廳連線（VBPartyBridge）；自己畫的、拖的、選的先變，之後以台北為準
 //   語音：隊友之間直接連（跟比賽語音 07-z-voice.js 同一套做法），台北只牽線。預設只聽，按了才跟瀏覽器要麥克風
-const HOME = [[820, 780], [820, 260], [500, 220], [180, 260], [180, 780], [500, 800]];   // 1～6 號位（台北 cup-room.mjs 一樣）
+const HOMES = { 2: [[750, 600], [250, 600]], 4: [[750, 750], [250, 750], [250, 250], [750, 250]], 6: [[820, 780], [820, 260], [500, 220], [180, 260], [180, 780], [500, 800]] };   // 幾人制的站位（台北 cup-room.mjs 一樣）；幾人制＝台北送來幾個球員
+let HOME = HOMES[6];
 const SEG = 40, TICK = 250, HOLD = 1200, clamp = (v) => Math.max(0, Math.min(1000, Math.round(+v || 0)));
 const br = () => window.VBPartyBridge, send = (m) => !!br()?.online && !!br().send({ k: 'cr', id, ...m });
 
 let seen, id = null, asked = 0, tick = 0, seq = Date.now() % 1e9 * 100, cur = null, n = 0, pend = null, clearing = null;
 const subs = [], out = new Map() /* 線號 → 還沒送的點 */, moved = new Map() /* 第幾個球員 → 還沒送的位置 */, held = new Map() /* 剛拖過：先不聽台北的 */, srvTok = HOME.map((p) => p.slice());
-const state = { ok: false, why: '', me: null, bench: false, team: [], strokes: [], tokens: HOME.map((p) => p.slice()), pos: Array(6).fill(null), chat: [] };
+const state = { ok: false, why: '', me: null, bench: false, team: [], strokes: [], tokens: HOME.map((p) => p.slice()), pos: Array(HOME.length).fill(null), chat: [] };
 const tell = (k) => { for (const f of subs) try { f(k); } catch (e) { console.error(e); } };
 const sidOf = (s) => state.me + '.' + s, numOf = (sid) => +sid.slice(sid.lastIndexOf('.') + 1);
 
-function reset() { state.ok = false; state.me = null; state.bench = false; state.team = []; state.strokes = []; state.tokens = HOME.map((p) => p.slice()); state.pos = Array(6).fill(null); state.chat = []; HOME.forEach((p, k) => { srvTok[k] = p.slice(); }); out.clear(); moved.clear(); held.clear(); cur = pend = clearing = null; }
+function reset() { state.ok = false; state.me = null; state.bench = false; state.team = []; state.strokes = []; state.tokens = HOME.map((p) => p.slice()); state.pos = Array(HOME.length).fill(null); state.chat = []; srvTok.length = 0; HOME.forEach((p, k) => { srvTok[k] = p.slice(); }); out.clear(); moved.clear(); held.clear(); cur = pend = clearing = null; }
 function ask() { asked = Date.now(); if (!br()?.online) { state.why = 'offline'; return; } if (!br().cr) { state.why = br().cr === undefined ? '' : 'old-server'; return; } state.why = ''; send({ e: 'open' }); }
 function open(v) { if (!Number.isInteger(v) || v <= 0) return; if (id !== null && id !== v) close(); if (id === v && state.ok) return; id = v; ask(); if (!tick) tick = setInterval(step, TICK); tell('state'); }
 function close() { if (id === null) return; vcOff(); send({ e: 'close' }); id = null; clearInterval(tick); tick = 0; reset(); state.why = ''; tell('state'); }
@@ -44,9 +45,9 @@ function penMove(x, y) {
 function penEnd() { if (!cur) return; const o = out.get(cur.s); if (o) o.end = true; cur = null; }
 function undo() { if (!state.ok) return; const i = state.strokes.findLastIndex((s) => s.m === state.me); if (i < 0) return; const s = state.strokes[i]; if (s === cur) cur = null; state.strokes.splice(i, 1); const k = numOf(s.id); out.delete(k); send({ e: 'u', s: k }); tell('draw'); }
 function clear() { if (!state.ok) return; cur = null; out.clear(); moved.clear(); held.clear(); state.strokes = []; HOME.forEach((p, k) => { state.tokens[k] = p.slice(); srvTok[k] = p.slice(); }); clearing = new Set(); send({ e: 'x' }); tell('draw'); tell('token'); }
-function token(k, x, y) { if (!state.ok || !(k >= 0 && k < 6)) return; state.tokens[k] = [clamp(x), clamp(y)]; moved.set(k, state.tokens[k].slice()); held.set(k, Date.now()); tell('token'); }
+function token(k, x, y) { if (!state.ok || !(k >= 0 && k < HOME.length)) return; state.tokens[k] = [clamp(x), clamp(y)]; moved.set(k, state.tokens[k].slice()); held.set(k, Date.now()); tell('token'); }
 function pick(k) {
-  if (!state.ok || state.bench || !Number.isInteger(k) || k < -1 || k > 5 || (k >= 0 && state.pos[k] && state.pos[k] !== state.me)) return;
+  if (!state.ok || state.bench || !Number.isInteger(k) || k < -1 || k >= HOME.length || (k >= 0 && state.pos[k] && state.pos[k] !== state.me)) return;
   pend = { k, n: ++n, at: Date.now() }; overlay(state.pos); send({ e: 'p', s: k, n }); tell('pos');
 }
 function overlay(pos) { state.pos = pos.slice(); if (!pend) return; if (pend.k >= 0 && pos[pend.k] && pos[pend.k] !== state.me) return; state.pos = state.pos.map((m) => (m === state.me ? null : m)); if (pend.k >= 0) state.pos[pend.k] = state.me; }
@@ -78,7 +79,7 @@ addEventListener('vb-cr', (ev) => {
   if (m.e === 'hint') { tell('hint'); return; }
   if (id === null || m.id !== id) return;
   if (m.e === 'all') {
-    const back = VC.on; reset(); Object.assign(state, { ok: true, why: '', me: m.me, strokes: m.strokes.map(line), tokens: m.tokens.map((p) => p.slice()), pos: m.pos, chat: m.chat }); team(m.team); m.tokens.forEach((p, k) => { srvTok[k] = p.slice(); });
+    const back = VC.on; HOME = HOMES[m.tokens.length] || HOMES[6]; reset(); Object.assign(state, { ok: true, why: '', me: m.me, strokes: m.strokes.map(line), tokens: m.tokens.map((p) => p.slice()), pos: m.pos, chat: m.chat }); team(m.team); m.tokens.forEach((p, k) => { srvTok[k] = p.slice(); });
     VC.list = new Map(m.voice || []); if (back) vcJoin(); tell('state');
   } else if (m.e === 'b') { if (!state.ok) return; const ch = new Set(); for (const o of m.o) op(o, ch); for (const k of ch) tell(k); }
   else if (m.e === 'pa') { if (pend && m.n === pend.n) pend = null; overlay(m.pos); tell('pos'); }

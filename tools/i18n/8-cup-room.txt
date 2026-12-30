@@ -21,6 +21,12 @@
 {n} 大砲 | {0} Outside | {0} アウトサイド
 {n} 中間手 | {0} Middle | {0} ミドル
 {n} 舉對 | {0} Opposite | {0} オポジット
+{n} 右邊 | {0} Right | {0} 右
+{n} 左邊 | {0} Left | {0} 左
+{n} 後排右 | {0} Back right | {0} 後衛右
+{n} 後排左 | {0} Back left | {0} 後衛左
+{n} 前排左 | {0} Front left | {0} 前衛左
+{n} 前排右 | {0} Front right | {0} 前衛右
 盃賽試看 | Cup preview | 大会プレビュー
 選場次 | Pick a match | 試合を選ぶ
 主辦判定 | Organizer ruling | 主催者の判定

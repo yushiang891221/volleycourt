@@ -5,10 +5,11 @@
 //   存檔：自己一個小檔（跟 lobby.json 分開），10 秒最多寫一次；聊天只放記憶體；盃賽結束就刪
 import crypto from 'node:crypto';
 import { cleanSignal } from './voice.mjs';
+import { sizeOf } from './cup.mjs';
 
 export const LIMIT = { strokes: 60, points: 3000, stroke: 400, seg: 40, chat: 20, chatMs: 2 * 3600e3, teams: 200, keepMs: 14 * 86400e3 };
 export const FLUSH_MS = 250, FLUSH_BUSY_MS = 500, ROSTER_MS = 30e3, HINT_MS = 60e3, SAVE_MS = 10e3;
-const HOME = [[820, 780], [820, 260], [500, 220], [180, 260], [180, 780], [500, 800]];   // 1～6 號位（跟 js/cup-room.js 一樣）
+const HOMES = { 2: [[750, 600], [250, 600]], 4: [[750, 750], [250, 750], [250, 250], [750, 250]], 6: [[820, 780], [820, 260], [500, 220], [180, 260], [180, 780], [500, 800]] }, homeOf = T => HOMES[T.tokens.length];   // 幾人制的站位（跟 js/cup-room-net.js 一樣；2、4 人照比賽的座位順序：右、左／後排右、後排左、前排左、前排右）
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // deps：send(連線, 訊息)、sockets() 大廳全部連線、roster(編號) → 名單、active(編號) → 盃賽或 null（結束、取消、沒這場）、
@@ -25,11 +26,12 @@ export function createCupRooms(deps) {
 
   for (const [k, x] of Object.entries(disk.t || {})) {
     const [id, team] = k.split(':').map(Number); if (!int(id, 1, 1e12) || !int(team, 0, 99) || !x || now() - x.at > LIMIT.keepMs) continue;
-    try { const T = blank(id, team, x.at); T.strokes = x.s.map(([sid, m, c, p]) => ({ sid, m, c, p, z: 1 })); T.tokens = x.k; T.pos = x.p; if (T.tokens.length === 6 && T.pos.length === 6) teams.set(k, T); } catch { /* 壞掉的那隊不要 */ }
+    try { const T = blank(id, team, x.at); T.strokes = x.s.map(([sid, m, c, p]) => ({ sid, m, c, p, z: 1 })); T.tokens = x.k; T.pos = x.p; if (HOMES[T.tokens.length] && T.pos.length === T.tokens.length) teams.set(k, T); } catch { /* 壞掉的那隊不要 */ }
   }
-  function blank(id, team, at = now()) { return { id, team, strokes: [], tokens: HOME.map(p => p.slice()), pos: Array(6).fill(null), chat: [], open: new Set(), voice: new Map(), q: [], last: new Map(), timer: 0, at, hintAt: 0 }; }
+  function blank(id, team, at = now(), n = sizeOf(cups.get(id)?.cup)) { return { id, team, strokes: [], tokens: HOMES[n].map(p => p.slice()), pos: Array(n).fill(null), chat: [], open: new Set(), voice: new Map(), q: [], last: new Map(), timer: 0, at, hintAt: 0 }; }
   function teamAt(id, team) {
-    const k = id + ':' + team; let T = teams.get(k);
+    const k = id + ':' + team; let T = teams.get(k); const C = cups.get(id);
+    if (T && C?.cup && T.tokens.length !== sizeOf(C.cup)) { const n = sizeOf(C.cup); T.tokens = HOMES[n].map(p => p.slice()); T.pos = Array(n).fill(null); }   // 主辦改了幾人制（或名單還沒讀到時先開的）
     if (!T) {
       if (teams.size >= LIMIT.teams) { const old = [...teams].filter(([, x]) => !x.open.size).sort((a, b) => a[1].at - b[1].at)[0]; if (old) teams.delete(old[0]); }
       T = blank(id, team); teams.set(k, T);
@@ -38,7 +40,7 @@ export function createCupRooms(deps) {
   }
   // ── 存檔 ──
   function touch(T) { T.at = now(); dirty = true; if (!saveT) { saveT = later(save, SAVE_MS); saveT?.unref?.(); } }
-  function dump() { return JSON.stringify({ secret, t: Object.fromEntries([...teams].filter(([, T]) => T.strokes.length || T.pos.some(Boolean) || !same(T.tokens, HOME)).map(([k, T]) => [k, { at: T.at, s: T.strokes.map(s => [s.sid, s.m, s.c, s.p]), k: T.tokens, p: T.pos }])) }); }
+  function dump() { return JSON.stringify({ secret, t: Object.fromEntries([...teams].filter(([, T]) => T.strokes.length || T.pos.some(Boolean) || !same(T.tokens, homeOf(T))).map(([k, T]) => [k, { at: T.at, s: T.strokes.map(s => [s.sid, s.m, s.c, s.p]), k: T.tokens, p: T.pos }])) }); }
   function save(sync) { clearTimeout(saveT); saveT = 0; if (!dirty) return; dirty = false; try { deps.store?.(dump(), !!sync); } catch (e) { log('存檔失敗', e && e.message); } }
 
   // ── 名單 ──
@@ -56,8 +58,8 @@ export function createCupRooms(deps) {
     return C.p;
   }
   const teamOf = (C, u) => { const e = (C.list || []).find(x => x.u && x.u === u); return e ? e.team : null; };
-  function members(C, T) {   // 這隊的人；抽籤後：有報到的前 6 位上場，其他是替補（跟 cup.mjs 的 lineup 一樣）
-    const all = (C.list || []).filter(e => e.team === T.team), ok = all.filter(e => e.checked).slice(0, 6), set = C.cup && C.cup.status !== 'open' && C.cup.status !== 'draft';
+  function members(C, T) {   // 這隊的人；抽籤後：有報到的前幾位（幾人制就幾位）上場，其他是替補（跟 cup.mjs 的 lineup 一樣）
+    const all = (C.list || []).filter(e => e.team === T.team), ok = all.filter(e => e.checked).slice(0, sizeOf(C.cup)), set = C.cup && C.cup.status !== 'open' && C.cup.status !== 'draft';
     let f = 0; return all.map(e => ({ u: e.u || null, m: e.u ? mid(T.id, e.u) : 'f' + f++, n: String(e.name || '球友').slice(0, 20), bench: !!(set && e.u && !ok.includes(e)), fake: !e.u }));
   }
   const card = (T, list) => list.map(e => ({ m: e.m, n: e.n, ...(e.u && [...T.open].some(ws => where.get(ws)?.u === e.u) ? { on: 1 } : {}), ...(e.bench ? { bench: 1 } : {}), ...(e.fake ? { fake: 1 } : {}) }));
@@ -142,14 +144,14 @@ export function createCupRooms(deps) {
     if (++w.n > 10) return;   // 一秒最多 10 則（網頁最多 8）
     if (m.e === 'w') {   // 0.25 秒內畫的、拖的
       if (Array.isArray(m.d)) for (const a of m.d.slice(0, 4)) ink(T, w, a);
-      if (Array.isArray(m.t)) for (const a of m.t.slice(0, 6)) if (Array.isArray(a) && int(a[0], 0, 5) && int(a[1], 0, 1000) && int(a[2], 0, 1000)) { T.tokens[a[0]] = [a[1], a[2]]; push(T, ['t', a[0], a[1], a[2], w.m]); }
+      if (Array.isArray(m.t)) for (const a of m.t.slice(0, 6)) if (Array.isArray(a) && int(a[0], 0, T.tokens.length - 1) && int(a[1], 0, 1000) && int(a[2], 0, 1000)) { T.tokens[a[0]] = [a[1], a[2]]; push(T, ['t', a[0], a[1], a[2], w.m]); }
       touch(T); hint(T); return;
     }
     if (m.e === 'u') { if (!int(m.s, 0, 2 ** 40) || !deps.allow('cru:' + u, 60)) return; const sid = w.m + '.' + m.s, i = T.strokes.findIndex(s => s.sid === sid); if (i >= 0) { T.strokes.splice(i, 1); push(T, ['u', sid]); touch(T); } return; }
-    if (m.e === 'x') { if (!deps.allow('crx:' + u, 6)) { flush(T); deps.send(ws, { k: 'cr', e: 'b', id, o: [['s', T.strokes.map(s => [s.sid, s.c, s.p]), T.tokens]] }); return; } T.strokes = []; T.tokens = HOME.map(p => p.slice()); push(T, ['x', w.m]); touch(T); return; }
+    if (m.e === 'x') { if (!deps.allow('crx:' + u, 6)) { flush(T); deps.send(ws, { k: 'cr', e: 'b', id, o: [['s', T.strokes.map(s => [s.sid, s.c, s.p]), T.tokens]] }); return; } T.strokes = []; T.tokens = homeOf(T).map(p => p.slice()); push(T, ['x', w.m]); touch(T); return; }
     if (m.e === 'p') {
       const C = cups.get(id), me = members(C, T).find(e => e.u === u), k = m.n;
-      if (deps.allow('crp:' + u, 40) && me && !me.bench && int(m.s, -1, 5) && !(m.s >= 0 && T.pos[m.s] && T.pos[m.s] !== u)) { const next = T.pos.map(x => (x === u ? null : x)); if (m.s >= 0) next[m.s] = u; if (!same(next, T.pos)) { T.pos = next; push(T, ['p', posOut(T)]); touch(T); hint(T); } }
+      if (deps.allow('crp:' + u, 40) && me && !me.bench && int(m.s, -1, T.pos.length - 1) && !(m.s >= 0 && T.pos[m.s] && T.pos[m.s] !== u)) { const next = T.pos.map(x => (x === u ? null : x)); if (m.s >= 0) next[m.s] = u; if (!same(next, T.pos)) { T.pos = next; push(T, ['p', posOut(T)]); touch(T); hint(T); } }
       deps.send(ws, { k: 'cr', e: 'pa', id, n: int(k, 0, 1e9) ? k : 0, pos: posOut(T) }); return;   // 選不到也回，網頁才會改回來
     }
     if (m.e === 'c') { const s = deps.text(m.t); if (!s || t - (ws.meta.crSay || 0) < 800 || !deps.allow('cupc:' + u, 20)) return; ws.meta.crSay = t; const line = say(T, u, String(ws.meta.name || '球友').slice(0, 20), s); deps.onChat?.(id, T.team, { name: line.n, text: s, at: line.at }, ws); return; }
@@ -173,6 +175,6 @@ export function createCupRooms(deps) {
   }
 
   // 開房用：這隊選好的位置（1～6 號位各是哪個帳號）；users＝這場真的上場的人
-  function positions(id, team, users) { const T = teams.get(id + ':' + team), ok = new Set(users); return T ? T.pos.map(u => (u && ok.has(u) ? u : null)) : Array(6).fill(null); }
+  function positions(id, team, users, n = 6) { const T = teams.get(id + ':' + team), ok = new Set(users); return T && T.pos.length === n ? T.pos.map(u => (u && ok.has(u) ? u : null)) : Array(n).fill(null); }
   return { message, bye: ws => leave(ws), heard, positions, end, save, sweep, size: () => [...teams.values()].reduce((n, T) => n + T.open.size, 0), get teams() { return teams; } };
 }

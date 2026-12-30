@@ -86,7 +86,7 @@ const T = {
       B.join('q1'); assert.ok(B.addReady('q1')); assert.equal(F().picks[1], 'q1', '回來一樣先坐好'); assert.equal(F().deadline - now, 19000); B.receive({ e: 'pick', slot: 4 }, 'q1'); assert.equal(F().phase, 'pick'); assert.equal(F().deadline - now, 6000, '換房主後有人換位置：一樣再給 6 秒'); assert.ok(B.end()); assert.equal(F().pre, undefined, '回到準備就清掉');
     }
     const net = rd('src/gym/game/07-net.js'), i = net.indexOf('function preSeats('), f = vm.runInNewContext('(' + net.slice(i, net.indexOf('\n}\n', i) + 2) + ')'); assert.deepEqual(j(f({ count: 3, picks: ['a', 'b', null, 'c', null, null], pre: [null, null, 'a', null, 'c', 'b'] })), [['b', null, 'a'], [null, 'c', null]]); assert.deepEqual(j(f({ count: 2, picks: ['a', null, 'b', 'c'] })), [['a', null], ['b', 'c']]);
-    assert.match(net, /secs: 21, pre: plan\.pre \}/); const sv = rd('server/rt/server.mjs'); assert.match(sv, /if \(extra\?\.pre\) plan\.pre = extra\.pre\(plan\.ids\)/); assert.match(sv, /cupRooms\.positions\(cup\.id, m\.teams\[t\], teams\[t\]\.map\(p => p\.player\)\)/); assert.equal(sv.match(/lfg: 1, cr: 1\b/g).length, 3);
+    assert.match(net, /secs: 21, pre: plan\.pre \}/); const sv = rd('server/rt/server.mjs'); assert.match(sv, /if \(extra\?\.pre\) plan\.pre = extra\.pre\(plan\.ids\)/); assert.match(sv, /cupRooms\.positions\(cup\.id, m\.teams\[t\], teams\[t\]\.map\(p => p\.player\), n\)/); assert.equal(sv.match(/lfg: 1, cr: 1\b/g).length, 3);
   },
 };
 const bad = []; for (const [n, f] of Object.entries(T)) try { await f(); console.log('通過', n); } catch (e) { bad.push(n); console.log('沒過', n, '\n  ', String(e && e.stack || e).split('\n').slice(0, 9).join('\n   ')); }

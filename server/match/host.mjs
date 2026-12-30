@@ -95,14 +95,14 @@ export class MatchHost {
       const s = {}; for (const [k, v] of Object.entries(p.s)) if (Number.isFinite(v)) s[k] = Math.max(-0.45, Math.min(0.45, v));
       a.prof = { style: Number.isInteger(p.style) ? p.style : 0, s }; }
     const rkT = d.rules && Array.isArray(d.rules.rk) ? d.rules.rk : null;   // 菜鳥程度（積分很低時電腦更弱，0～1）
-    this.rkT = rkT;
+    this.rkT = d.rules && d.rules.weak === 1 ? null : rkT; this.weak = !!(d.rules && d.rules.weak === 1);   // 12-30 盃賽：沒來的位子最弱；打到一半斷線的代打不套（rkT 只給斷線代打用）
     if (rkT) for (const a of g.VM.ai.values()) { const v = +rkT[a.team]; if (v > 0) a.rk = Math.min(1, v); }
     // 真人暱稱（房主開賽時給的）：播報（例如「發球超過 8 秒（小明）」）、結算才不會寫「球友」
     const names = d.names && typeof d.names === 'object' ? d.names : {};
     for (const id of seats.flat()) if (id && typeof names[id] === 'string' && names[id].trim()) { const n = names[id].trim().slice(0, 24); g.VM.names[id] = n; if (g.VM.startData?.names) g.VM.startData.names[id] = n; }
     this.last = performance.now(); this.perf = null;
     clearInterval(this.timer); this.timer = setInterval(() => this.tick(), TICK);
-    this.log('match start', JSON.stringify({ six: !!d.six, seats }));
+    this.log('match start', JSON.stringify({ six: !!d.six, seats, ...(this.weak ? { ai: [...g.VM.ai.values()].map(a => [a.lv, a.rk || 0]) } : {}) }));   // ai（盃賽）：補的電腦多強，有人問得查得到
   }
   // 12-24 效能錯誤查到：暫停那段、收訊息那段沒有保護，一則怪資料就讓整台伺服器當掉、所有房間一起斷 → 出錯只收掉這一場
   tick() { try { this.tickOnce(); } catch (e) { this.fail(e); } }
@@ -292,7 +292,7 @@ export class MatchHost {
   // 斷線太久的真人改由電腦接手（同一個代號、同一個位置，比賽繼續；他本人算中途離開）。網頁收到 vm／e:'sub' 就把他換成電腦
   // 為什麼換電腦（只寫紀錄）：切走視窗、真的沒回應；舊網頁不會說自己切走，分不出來
   subWhy(id) { const a = this.away.get(id); return a ? (a === 'hid' ? '切走（頁面藏起來）' : '切走（點到別的視窗）') : this.tells.has(id) ? '沒回應' : '沒回應或切走（舊網頁分不出）'; }
-  subAi(id, why = this.subWhy(id)) {
+  subAi(id, why = this.subWhy(id), absent = false) {   // absent：開賽時就不在（盃賽用最弱的電腦代打）
     const g = this.g, VM = g.VM; this.frameAcks?.delete(id); this.missAt.delete(id);
     const team = VM.team?.[0]?.includes(id) ? 0 : VM.team?.[1]?.includes(id) ? 1 : -1; if (team < 0 || VM.ai.has(id)) return;
     const p = g.NET.peers.get(id), [x, z] = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? g.vmL(p.x, p.z) : [g.vmSide(team) * 6, 0];
@@ -301,6 +301,7 @@ export class MatchHost {
     const av = { g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null };
     const a = { id, team, name, color: '#8B8D98', ch: VM.chars?.[id] || null, av, tag: { position: { set() {} }, element: {} }, x, z, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: x, tz: z };
     const rk = this.rkT ? +this.rkT[team] : 0; if (rk > 0) a.rk = Math.min(1, rk);
+    if (absent && this.weak) { a.lv = 1; a.rk = 1; }
     VM.ai.set(id, a); VM.names[id] = name; g.NET.peers.delete(id); this.subbed.add(id);
     const look = this.looks?.get(id) || null;
     if (VM.startData) { VM.startData.subs = { ...(VM.startData.subs || {}), [id]: name }; if (look) VM.startData.subLooks = { ...(VM.startData.subLooks || {}), [id]: look }; }   // 重新整理、晚進來的人也知道他是電腦（用他的角色）
