@@ -70,8 +70,7 @@ function startWalk() {
   zonesGroup.traverse((o) => { if (o.userData.isTag) o.visible = false; });
   const ent = entryInfo();
   walk.x = ent.x - ent.nx * 1.6; walk.z = ent.z - ent.nz * 1.6;
-  { const q = new URLSearchParams(location.search);   // 12-30 房間：大家不要都站在門口同一點（疊在一起，鏡頭在別人身體裡，畫面一大片褐色）；房主站中間，其他人沿著牆左右排開，都面向球場、不擋別人
-    if (q.get('room') && q.get('host') !== '1') { const k = (1 + Math.floor(Math.random() * 5)) * (Math.random() < 0.5 ? -1 : 1) * 0.9; [walk.x, walk.z] = collide(walk.x - ent.nz * k, walk.z + ent.nx * k); } }
+  roomSpawn(ent);   // 12-30 房間：大家不要都站在門口同一點（07-z-room-spawn.js）
   walk.yaw = Math.atan2(ent.nx, ent.nz); walk.pitch = -0.04; walk.target = null; walk.zoneKey = '';
   walk.keys.clear(); walk.joy = { x: 0, y: 0 }; walk.joyRun = false; walk.autoRun = false; $('joy').classList.remove('run', 'lock'); $('joy-run').textContent = '左半邊按住＝移動';
   $('walk-ui').hidden = false;
@@ -335,6 +334,7 @@ function updateWalk(dt) {
     if (walk.target && Math.hypot(nx - walk.x, nz - walk.z) < Math.hypot(vx, vz) * dt * 0.2) { walk.target = null; targetMark.visible = false; }
     walk.x = nx; walk.z = nz;
   }
+  if (SPAWN.on) roomSpawnStep();
   if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
   if (!keyMoving) vbServeZone();
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;

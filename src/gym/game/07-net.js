@@ -526,6 +526,7 @@ async function netJoin(room) {
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || (VM.on ? VM.hostId === 'srv' : srvRoom()),   /* 12-24 我還在載入、沒收到比賽：台北可能正在打，不能把大家收回等待 */ send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
+  SPAWN.early = others.map((m) => m.id);   // 比我早到的人：我排開時避開他們（07-z-room-spawn.js）
   for (const m of others) netPeer(m.id, m, true);   // 本來就在房裡的人不跳「進來了」
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();

@@ -10414,8 +10414,7 @@ function startWalk() {
   zonesGroup.traverse((o) => { if (o.userData.isTag) o.visible = false; });
   const ent = entryInfo();
   walk.x = ent.x - ent.nx * 1.6; walk.z = ent.z - ent.nz * 1.6;
-  { const q = new URLSearchParams(location.search);   // 12-30 房間：大家不要都站在門口同一點（疊在一起，鏡頭在別人身體裡，畫面一大片褐色）；房主站中間，其他人沿著牆左右排開，都面向球場、不擋別人
-    if (q.get('room') && q.get('host') !== '1') { const k = (1 + Math.floor(Math.random() * 5)) * (Math.random() < 0.5 ? -1 : 1) * 0.9; [walk.x, walk.z] = collide(walk.x - ent.nz * k, walk.z + ent.nx * k); } }
+  roomSpawn(ent);   // 12-30 房間：大家不要都站在門口同一點（07-z-room-spawn.js）
   walk.yaw = Math.atan2(ent.nx, ent.nz); walk.pitch = -0.04; walk.target = null; walk.zoneKey = '';
   walk.keys.clear(); walk.joy = { x: 0, y: 0 }; walk.joyRun = false; walk.autoRun = false; $('joy').classList.remove('run', 'lock'); $('joy-run').textContent = '左半邊按住＝移動';
   $('walk-ui').hidden = false;
@@ -10679,6 +10678,7 @@ function updateWalk(dt) {
     if (walk.target && Math.hypot(nx - walk.x, nz - walk.z) < Math.hypot(vx, vz) * dt * 0.2) { walk.target = null; targetMark.visible = false; }
     walk.x = nx; walk.z = nz;
   }
+  if (SPAWN.on) roomSpawnStep();
   if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
   if (!keyMoving) vbServeZone();
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
@@ -12944,6 +12944,7 @@ async function netJoin(room) {
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || (VM.on ? VM.hostId === 'srv' : srvRoom()),   /* 12-24 我還在載入、沒收到比賽：台北可能正在打，不能把大家收回等待 */ send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
+  SPAWN.early = others.map((m) => m.id);   // 比我早到的人：我排開時避開他們（07-z-room-spawn.js）
   for (const m of others) netPeer(m.id, m, true);   // 本來就在房裡的人不跳「進來了」
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
@@ -19707,6 +19708,26 @@ function rhStep(dt) {
       sfx('block', 0.45, new THREE.Vector3(G.C.x, 1.75, G.C.z));
     }
   }
+}
+// 12-30 進房站哪裡：以前每個人都站在門口同一點，疊在一起，鏡頭在別人身體裡（畫面中間一大片褐色）
+//   房主站門口中間；其他人沿著牆左右排開（一格 0.9 公尺），都面向球場、不擋別人。
+//   剛開網頁時還不知道房裡誰站哪，先隨機站一格；比我早到的人（SPAWN.early）位置一到，跟他同一格就換到空的格子——只有晚到的人換，兩個人不會同時讓來讓去。
+//   積分賽、盃賽會直接站上球場（rankedPlaceOnCourt），離開這一格就不管了。
+const SPAWN = { on: false, early: null, x: 0, z: 0, ent: null, at: 0 }, SPAWN_GAP = 0.9;
+function spawnAt(k) { const e = SPAWN.ent; return collide(e.x - e.nx * 1.6 - e.nz * k * SPAWN_GAP, e.z - e.nz * 1.6 + e.nx * k * SPAWN_GAP); }
+function spawnGo(p) { [walk.x, walk.z] = p; SPAWN.x = p[0]; SPAWN.z = p[1]; }
+function roomSpawn(ent) {
+  const q = new URLSearchParams(location.search); SPAWN.on = false; if (!q.get('room') || q.get('host') === '1') return;
+  Object.assign(SPAWN, { on: true, ent, at: 0, early: null }); spawnGo(spawnAt((1 + Math.floor(Math.random() * 5)) * (Math.random() < 0.5 ? -1 : 1)));
+}
+function roomSpawnStep() {
+  if (VM.on || Math.hypot(walk.x - SPAWN.x, walk.z - SPAWN.z) > 0.7) { SPAWN.on = false; return; }   // 開打了、自己走開了
+  if (!SPAWN.early) return; const now = performance.now(); SPAWN.at = SPAWN.at || now;
+  const known = [], wait = SPAWN.early.filter((id) => { const p = NET.peers.get(id); if (p?.last) known.push([p.last.x, p.last.z]); return p && !p.last; });
+  if (!wait.length || now - SPAWN.at > 8000) SPAWN.on = false;
+  const free = (p) => known.every((o) => Math.hypot(p[0] - o[0], p[1] - o[1]) > 0.7); if (free([walk.x, walk.z])) return;
+  const ks = []; for (let k = 1; k <= 7; k++) for (const s of [-1, 1]) ks.push([k > 5 ? k : Math.random() * 5, k * s]);   // 近的五格隨機挑，滿了才用更外面的
+  for (const [, k] of ks.sort((a, b) => a[0] - b[0])) { const p = spawnAt(k); if (free(p)) { camera.position.x += p[0] - walk.x; camera.position.z += p[1] - walk.z; spawnGo(p); return; } }
 }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
 //   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
@@ -28882,8 +28903,8 @@ function vbShankVel(v) {
 //   對方怎麼彈由對方自己算（AI 在 engine/ai.js、連線的人在他自己的電腦），不多送任何連線訊息；跳起來、撲救中不算
 const BODY_PREV = new WeakMap();
 function vbBodyPush(dt = 0, vx = 0, vz = 0) {
-  const others = []; if (VM.on) for (const a of VM.ai.values()) others.push(a.av.g.position);
-  for (const p2 of NET.peers.values()) if (p2.av && p2.av.g.visible !== false) others.push(p2.av.g.position);
+  const others = [], ids = new Map(); if (VM.on) for (const a of VM.ai.values()) others.push(a.av.g.position);
+  for (const [id, p2] of NET.peers) if (p2.av && p2.av.g.visible !== false) { others.push(p2.av.g.position); ids.set(p2.av.g.position, id); }
   if (VB.npc) others.push(VB.npc.av.g.position);
   const t = performance.now();
   for (const o of others) {
@@ -28891,8 +28912,11 @@ function vbBodyPush(dt = 0, vx = 0, vz = 0) {
     if (pv && h > 1e-3 && h < 0.3) { ovx = (o.x - pv.x) / h; ovz = (o.z - pv.z) / h; if (Math.hypot(ovx, ovz) > 7) ovx = ovz = 0; }   // 對方的速度：上一格到這一格的位置差（瞬移不算）
     BODY_PREV.set(o, { x: o.x, z: o.z, t });
     let dx = walk.x - o.x, dz = walk.z - o.z, d = Math.hypot(dx, dz); if (!(d < 0.9)) continue;
-    if (d <= 0.001) { const s = Math.random() < 0.5 ? -1 : 1; dx = Math.cos(walk.yaw) * s; dz = -Math.sin(walk.yaw) * s; d = 0.001; dx *= d; dz *= d; }   // 12-30 剛好站在同一點：往自己的左邊或右邊讓開（以前跳過不推，會一直疊著）
-    const nx = dx / d, nz = dz / d; if (d < 0.6) { walk.x = o.x + nx * 0.6; walk.z = o.z + nz * 0.6; }
+    // 12-30 剛好站在同一點（以前跳過不推，會一直疊著）：沿著門口那面牆讓開。真人對真人用代號決定誰往哪邊（兩邊算出來一定相反；各自用亂數的話，畫面慢一拍會一直讓到同一邊、一起滑走），電腦不會自己讓，隨機就好
+    if (d <= 0.001) { const id = ids.get(o), s = (id ? NET.me < id : Math.random() < 0.5) ? -1 : 1, e = entryInfo(); d = 0.001; dx = e.nz * s * d; dz = -e.nx * s * d; }
+    // 還沒開打、兩個真人都站著不動：只有代號大的那個讓。兩個都讓的話，各自看到的對方慢一拍、左右可能相反，會往同一邊一直讓、一起滑走；自己在走的照樣會被擋住
+    const stay = !VM.on && !vx && !vz && ids.has(o) && NET.me < ids.get(o);
+    const nx = dx / d, nz = dz / d; if (d < 0.6 && !stay) [walk.x, walk.z] = collide(o.x + nx * 0.6, o.z + nz * 0.6);   // collide：不會被推出牆外
     const vc = -((vx - ovx) * nx + (vz - ovz) * nz);   // 互相靠近的速度
     if (d > 0.68 && d - vc * dt * 2 > 0.6) continue;   // 撞到＝貼在一起（0.68 內），或兩格內就會撞上（AI 那邊可能先算到、先彈開了）
     if (dt <= 0 || vc < 1.6 || walk.air || walk.dive || walk.sit || o.y > 0.15 || t - (walk.knockT || 0) < 600 || roomSpectator()) continue;   // 12-27 沒上場的人碰到場上的人只停住、不彈開（以前一直往發球的人身上走，每 0.6 秒彈一次）

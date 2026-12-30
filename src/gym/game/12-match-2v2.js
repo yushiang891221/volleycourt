@@ -579,8 +579,8 @@ function vbShankVel(v) {
 //   對方怎麼彈由對方自己算（AI 在 engine/ai.js、連線的人在他自己的電腦），不多送任何連線訊息；跳起來、撲救中不算
 const BODY_PREV = new WeakMap();
 function vbBodyPush(dt = 0, vx = 0, vz = 0) {
-  const others = []; if (VM.on) for (const a of VM.ai.values()) others.push(a.av.g.position);
-  for (const p2 of NET.peers.values()) if (p2.av && p2.av.g.visible !== false) others.push(p2.av.g.position);
+  const others = [], ids = new Map(); if (VM.on) for (const a of VM.ai.values()) others.push(a.av.g.position);
+  for (const [id, p2] of NET.peers) if (p2.av && p2.av.g.visible !== false) { others.push(p2.av.g.position); ids.set(p2.av.g.position, id); }
   if (VB.npc) others.push(VB.npc.av.g.position);
   const t = performance.now();
   for (const o of others) {
@@ -588,8 +588,11 @@ function vbBodyPush(dt = 0, vx = 0, vz = 0) {
     if (pv && h > 1e-3 && h < 0.3) { ovx = (o.x - pv.x) / h; ovz = (o.z - pv.z) / h; if (Math.hypot(ovx, ovz) > 7) ovx = ovz = 0; }   // 對方的速度：上一格到這一格的位置差（瞬移不算）
     BODY_PREV.set(o, { x: o.x, z: o.z, t });
     let dx = walk.x - o.x, dz = walk.z - o.z, d = Math.hypot(dx, dz); if (!(d < 0.9)) continue;
-    if (d <= 0.001) { const s = Math.random() < 0.5 ? -1 : 1; dx = Math.cos(walk.yaw) * s; dz = -Math.sin(walk.yaw) * s; d = 0.001; dx *= d; dz *= d; }   // 12-30 剛好站在同一點：往自己的左邊或右邊讓開（以前跳過不推，會一直疊著）
-    const nx = dx / d, nz = dz / d; if (d < 0.6) { walk.x = o.x + nx * 0.6; walk.z = o.z + nz * 0.6; }
+    // 12-30 剛好站在同一點（以前跳過不推，會一直疊著）：沿著門口那面牆讓開。真人對真人用代號決定誰往哪邊（兩邊算出來一定相反；各自用亂數的話，畫面慢一拍會一直讓到同一邊、一起滑走），電腦不會自己讓，隨機就好
+    if (d <= 0.001) { const id = ids.get(o), s = (id ? NET.me < id : Math.random() < 0.5) ? -1 : 1, e = entryInfo(); d = 0.001; dx = e.nz * s * d; dz = -e.nx * s * d; }
+    // 還沒開打、兩個真人都站著不動：只有代號大的那個讓。兩個都讓的話，各自看到的對方慢一拍、左右可能相反，會往同一邊一直讓、一起滑走；自己在走的照樣會被擋住
+    const stay = !VM.on && !vx && !vz && ids.has(o) && NET.me < ids.get(o);
+    const nx = dx / d, nz = dz / d; if (d < 0.6 && !stay) [walk.x, walk.z] = collide(o.x + nx * 0.6, o.z + nz * 0.6);   // collide：不會被推出牆外
     const vc = -((vx - ovx) * nx + (vz - ovz) * nz);   // 互相靠近的速度
     if (d > 0.68 && d - vc * dt * 2 > 0.6) continue;   // 撞到＝貼在一起（0.68 內），或兩格內就會撞上（AI 那邊可能先算到、先彈開了）
     if (dt <= 0 || vc < 1.6 || walk.air || walk.dive || walk.sit || o.y > 0.15 || t - (walk.knockT || 0) < 600 || roomSpectator()) continue;   // 12-27 沒上場的人碰到場上的人只停住、不彈開（以前一直往發球的人身上走，每 0.6 秒彈一次）
