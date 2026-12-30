@@ -201,6 +201,7 @@ function fpbAfter(av) {
     // 低頭時眼睛也低一點。12-24 使用者「這個角度第一人稱畫面手一直在抖」「沒拿球同樣視角也會抖」：以前每格都往 FPBODY.o 扣一次再慢慢補回來，每格時間長短不一，往下看 15～24 度時鏡頭每格上下跳 2～4 公釐 → 這一格直接算好，最低照舊
     app.y = Math.max(app.y - Math.min(0.19 * FPBODY.dn, 0.05 + 0.04 * FPBODY.dn), E.y - cam0.y - 0.05 - 0.04 * FPBODY.dn + FPBODY.ru); }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
+  if (walk.emote && walk.emote.k === 'lie' && walk.ekA) { const d = walk.ekA + (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (d > 0) { app.x += d * ffx; app.z += d * ffz; } app.y = Math.max(app.y, 0.5 * Math.min(1, walk.ekA / 0.25) - cam0.y); }   // 12-30 躺平：鏡頭在下巴前面、離地至少 50 公分（不然掉進胸口裡）（07-net.js emoKeyWalk），照這一格頭真正的位置算，起身時才不會落到脖子裡
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position, walk.yaw, FPBODY.dn || 0, av.left ? 'l' : 'r', av.real.skW || 0, FPBODY.tilt || 0);
   if (typeof fptAfter === 'function') fptAfter(av, B);   // 扣球停那一下，球和手跟著視線（11-z-fp-touch.js）   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）

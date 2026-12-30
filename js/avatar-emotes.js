@@ -50,6 +50,7 @@ export const MORE = {
     const D = fw.clone().multiplyScalar(Math.cos(a)).addScaledVector(lf, Math.sin(a)).add(V(0, dn + (fp ? 0.02 : 0), 0)).normalize(), X = c.axes(x), S = c.wpos(B['upperarm_' + x]), L = S.distanceTo(c.wpos(B['lowerarm_' + x])) + c.wpos(B['lowerarm_' + x]).distanceTo(c.wpos(B['hand_' + x]));
     const go = ramp(t, 0.08, 0.26) - 0.2 * Math.max(0, wave(t, 0.42, 0.92, 1)) , r = L * (0.55 + 0.42 * go);
     c.arm(x, S.clone().addScaledVector(D, r), at(S, X, 0.35, 0, -0.5, 1), D, V(0, -1, 0).addScaledVector(X.ci, -0.35)); oneFinger(c, x);
+    if (x !== c.x) { const Y = c.axes(c.x), S2 = c.wpos(B['upperarm_' + c.x]); c.arm(c.x, at(S2, { ci: Y.ci, cf: Y.cf, cu: V(0, 1, 0) }, 0.09, 0.05, -0.5, ds), at(S2, Y, 0.35, -0.5, -0.2, 1), V(0, -1, 0).addScaledVector(Y.cf, 0.15), Y.ci.clone().negate()); c.fing(c.x, 'natural'); B['hand_' + c.x].updateMatrixWorld(true); }   // 用另一隻手指的時候，慣用手垂在身體旁邊
   },
   // 抱歉：雙手合十在臉前面，微微鞠躬、低頭
   sorry(c) {

@@ -2142,7 +2142,7 @@ function emoKeyWalk() {
   const time = (performance.now() - event.t0) / 1000;
   [walk.x, walk.z] = emoKeyPosition(event, time); walk.vel = [0, 0]; walk.target = null; walk.yaw = event.yaw;
   if (event.k === 'langzi') langziStep(event, time);
-  if (event.k === 'lie') { const L = emoKeySample('lie', time, 1).pose.lie, h = TP.av && TP.av.real && TP.av.real.B && TP.av.real.B.head, m = h && h.matrixWorld.elements, u = clamp(Math.min(time / 0.15, (emoKeyDuration('lie') - time) / 0.2), 0, 1); /* 頭剛才真的在哪裡 */ walk.ekF = u * (m ? -(m[12] - walk.x) * Math.sin(walk.yaw) - (m[14] - walk.z) * Math.cos(walk.yaw) : L.d + 1.2 * Math.sin(L.pitch)); walk.ekF += u * 0.5 * clamp(-L.pitch / 1.5, 0, 1); /* 躺著時鏡頭放到下巴前面：看得到胸口和腳，看不到自己的脖子 */ walk.ekL = u * (EYE - Math.max(0.42, m ? m[13] + 0.05 : L.y + 0.64 * Math.cos(L.pitch))); }   // 12-30 第一人稱：鏡頭跟著頭躺下去、蹲下去（05-walk.js），看的方向不動
+  if (event.k === 'lie') { const L = emoKeySample('lie', time, 1).pose.lie, h = TP.av && TP.av.real && TP.av.real.B && TP.av.real.B.head, m = h && h.matrixWorld.elements, u = clamp(Math.min(time / 0.15, (emoKeyDuration('lie') - time) / 0.2), 0, 1); /* 頭剛才真的在哪裡 */ walk.ekF = u * (m ? -(m[12] - walk.x) * Math.sin(walk.yaw) - (m[14] - walk.z) * Math.cos(walk.yaw) : L.d + 1.2 * Math.sin(L.pitch)); walk.ekA = u * 0.5 * clamp(-L.pitch / 0.4, 0, 1); /* 躺著時鏡頭放到下巴前面（11-z-fp-body.js）：看得到胸口和腳，看不到自己的脖子 */ walk.ekL = u * (EYE - Math.max(0.42, m ? m[13] + 0.05 : L.y + 0.64 * Math.cos(L.pitch))); }   // 12-30 第一人稱：鏡頭跟著頭躺下去、蹲下去（05-walk.js），看的方向不動
   if (event.k === 'towel') { const u = clamp(Math.min((time - 0.7) / 0.38, (2.76 - time) / 0.34), 0, 1); walk.ekL = 0.85 * u * u * (3 - 2 * u); walk.ekF = 0.3 * u; }
   if (time >= emoKeyDuration(event.k)) walk.emote = null;
   return true;
