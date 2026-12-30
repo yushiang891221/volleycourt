@@ -20242,7 +20242,7 @@ function tmapSnap() {
   try {
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, R / pr, R / pr); renderer.setScissor(0, 0, R / pr, R / pr); renderer.setScissorTest(true);
     renderer.render(S, cam);
-    const c = document.createElement('canvas'); c.width = c.height = R; c.getContext('2d').drawImage(D, 0, D.height - R, R, R, 0, 0, R, R); c.src = c.toDataURL();   // src：Tab 看板用
+    const c = document.createElement('canvas'); c.width = c.height = R; c.getContext('2d').drawImage(D, 0, D.height - R, R, R, 0, 0, R, R); let url = ''; Object.defineProperty(c, 'src', { get: () => url || (url = c.toDataURL()) });   // src：Tab 看板打開時才轉、只轉一次（12-31：以前拍完馬上轉，程式要停下來等顯示晶片全部畫完，慢手機模擬 0.2 秒）
     TMAP_HEADS.set(look, c);
   } catch (er) { console.warn('[小地圖頭像]', er); } finally { S.children = []; av.g.visible = vis; renderer.toneMappingExposure = ex; phoneLightOff(h0); renderer.setScissorTest(false); renderer.setViewport(0, 0, D.width / pr, D.height / pr); }
 }
