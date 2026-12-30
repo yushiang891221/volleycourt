@@ -666,12 +666,15 @@ float seaH(vec2 p) { float d = shoreD(p), al = along(p); return seaHq(p, d, cres
 // 12-30 手機不燙：離岸 13 公尺外水深超過 0.75 公尺，本來就完全不透明，也沒有碎浪、沒有沖上沙灘的泡沫（算出來都是 0）→ 另外一塊用不透明畫，省掉那些算式和它後面的天空；樣子不變
 //   改浪高、海底斜度、碎浪的範圍時要重算這個數（tests/verify-floor-material.cjs 會擋）
 const SEA_OUT = -13;
+// 海面的小波紋：兩層疊著、往不同方向慢慢流（一秒十公分左右），泡沫的地方壓平。12-30 使用者「照建議」修：以前換 three 那句沒對上，一直是停住的單層
+//   電腦、手機共用這一句；兩層直接平均就好，後面本來就會變回長度 1；乘 1.4＝平均後會變平滑，補回跟以前單層一樣的深淺
+const SEA_RIPPLE = '( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz + texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz - 1.0 ) * vec3( vec2( 1.4 - 1.12 * gFoam ), 1.0 )';
 // 海的光照也跟沙地一樣直接在世界座標算（sandShort 的說明）：公式照 three 的，只是海是灰階反光、沒有金屬，很多向量運算變成一個數字
 const seaShort = (f) => {
   const i = f.indexOf('#include <roughnessmap_fragment>'), j = f.indexOf('#include <opaque_fragment>'); if (i < 0 || j < i) throw new Error('海的短算式對不上 three 的材質');
   const lit = (dir, col) => `{ vec3 sd = ${dir} * mat3(viewMatrix); float nl = dot(wn, sd), c2 = max(2.0 + 2.0 * dot(wv, sd), 1e-6), vh = 0.5 * sqrt(c2), nh = max(nl + nv, 0.0); nl = saturate(nl); nh = min(nh * nh / c2, 1.0); float dn = nh * (a2 - 1.0) + 1.0;
         outgoingLight += nl * ${col} * (lam + (0.04 + 0.96 * exp2((-5.55473 * vh - 6.98316) * vh)) * 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nc * nc) + nc * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6) * RECIPROCAL_PI * a2 / (dn * dn)); }`;
-  return 'varying vec3 vNw;\nuniform sampler2D uEn;\n' + f.slice(0, i) + `vec3 mn = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mn.xy *= normalScale;
+  return 'varying vec3 vNw;\nuniform sampler2D uEn;\n' + f.slice(0, i) + `vec3 mn = ${SEA_RIPPLE}; mn.xy *= normalScale;
       vec3 wg = normalize(vNw), tx = normalize(vec3(1.0, 0.0, 0.0) - wg * wg.x), wn = normalize(tx * mn.x + cross(wg, tx) * mn.y + wg * mn.z), wv = normalize(cameraPosition - vec3(vXZ.x, vSY, vXZ.y)), gn = normalize(vNormal), gd = max(abs(dFdx(gn)), abs(dFdy(gn)));
       float ro = min(mix(0.06, 0.85, gFoam) + max(max(gd.x, gd.y), gd.z), 1.0), a2 = ro * ro * ro * ro, nv = dot(wn, wv), nc = saturate(nv);
       vec3 lam = diffuseColor.rgb * RECIPROCAL_PI, outgoingLight = ambientLightColor * lam, rv = reflect(-wv, wn);
@@ -707,7 +710,7 @@ function mapBuildSea() {
   const nm = mapWaveTex(), U = { uT: { value: 0 }, uFoam: { value: mapFoamTex() }, uSunV: { value: new THREE.Vector3() }, uEn: { value: null } };
   const mk = (far) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: !far, roughness: 0.06, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.3 });   // 天空倒影太強海會變灰白
   // 12-29 手機不燙：岸邊距離、浪的位置以前在每一點重算三次 → 算一次大家用（結果一樣）；天空光、貼圖方向跟沙地用同一個省法
-  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea5L' + (far ? 'F' : '') : 'mapSea2';
+  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea6L' + (far ? 'F' : '') : 'mapSea3';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = MAP_SEA_GLSL + '\nvarying vec2 vXZ;\nvarying float vSY;\n' + sh.vertexShader
@@ -716,7 +719,7 @@ function mapBuildSea() {
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); transformed.y = vSY = seaH(p0); vXZ = p0;')
       .replace('#include <project_vertex>', far ? `#include <project_vertex>\n  gl_Position.z += projectionMatrix[3][2] * max(0.0, length(mvPosition.xyz) / ${(MAP_FAR.beach.R - 60).toFixed(1)} - 1.0);` : '#include <project_vertex>');   // 海伸得比天空那顆球遠：深度算成在天空前面，海平線才不會被天空蓋掉
     sh.fragmentShader = MAP_SEA_GLSL + '\nuniform sampler2D uFoam;\nuniform vec3 uSunV;\nvarying vec2 vXZ;\nvarying float vSY;\nfloat gFoam = 0.0;\n' + sh.fragmentShader
-      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = normalize( ( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz * 2.0 - 1.0 ) + ( texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz * 2.0 - 1.0 ) );\n\tmapN.xy *= 1.0 - 0.8 * gFoam;')
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\n\tmapN.xy', SEA_RIPPLE + ';\n\tmapN.xy'))
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${far ? 'float d = shoreD(vXZ), c = crest(swellQ(vXZ, d)), depth = vSY - bedY(d);' : MAP_LITE ? `float d = shoreD(vXZ), al = along(vXZ), q = fract(d / 26.0 - uT / 7.0 + al), c = crest(q), ph = fract(uT / 7.0 - al - 0.12), sY = seaHq(vXZ, d, c, ph), depth = sY - bedY(d);` : 'float d = shoreD(vXZ), q = swellQ(vXZ, d), sY = seaH(vXZ), depth = sY - bedY(d), c = crest(q);'}
       vec3 wc = mix(vec3(0.1, 0.8, 0.72), vec3(0.0, 0.58, 0.68), smoothstep(0.0, 1.6, depth));   // 照片：白沙底的淺水亮青綠、往外變藍綠、遠處深藍   // 水本身很少散射光：顏色要暗，亮的部分靠天空倒影
