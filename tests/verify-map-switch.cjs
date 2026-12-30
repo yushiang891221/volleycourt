@@ -12,7 +12,7 @@ const group = () => ({ userData: {}, children: [], add(...a) { this.children.pus
 const court = { id: 'c', type: 'vb', x: 0, z: 0, rot: 0 }, noop = () => {};
 const G = new Function('S', `const { MAPX, SAND, ARENA, MAP_SUN, SNOW_SUN, scene, state, itemObjs, CAT, MAP_HIDE, WARM, window, buildingGroup, zonesGroup, balls, REAL_AVS, mapIndoor, mapWanted, group, usesHf } = S;
   const no = () => {}, CART_ON = false, BATCH = { on: false }, batchOff = no, mapLight = no, setRealDirt = no, setRealBarefoot = no, realSetBare = no, setRealWinter = no, realSetWinter = no, setTimeout = no, vbWarmFx = no, arenaAfterBuild = no, renderItems = () => mapAfterBuild();
-  const build = (kind) => { MAPX.softKind = kind; if (usesHf[kind]) hfInit(); return group(); }, mapBuildBeach = () => build('beach'), snowBuild = () => build('snow'), paddyBuild = () => build('paddy');
+  const build = (kind) => { MAPX.softKind = kind; if (usesHf[kind]) hfInit(); return group(); }, mapBuildBeach = () => build('beach'), snowBuild = () => build('snow'), paddyBuild = () => build('paddy'), MAP_LITE = true, matteAll = () => {};   // matteAll＝霧面的東西換受光寫法（verify-matte-light 查）
   const mapCourtMarks = () => { const g = group(); g.userData.hfLines = [[-3, -4.8, -3, 4.8, 0.07, 0.06], [3, -4.8, 3, 4.8, 0.07, 0.06]]; return g; }, paddyMarks = () => group();
   ${code.replace(/const hgTex = /, 'const realTex = ')}
   function hgTex() { return { dispose: no }; }

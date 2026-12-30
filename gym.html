@@ -2108,6 +2108,7 @@ import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial, BALLS, myBall } from './js/ball-look.js';
 import { setShade } from './js/look-shade.js';
 import { cheapSkin, cheapTone } from './js/cheap-shade.js';
+import { matteAll, matteEnv } from './js/matte-light.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
 import { devIcon, devKind } from './js/device-icon.js';   // 記分板名字旁的裝置圖示（跟大廳名牌、載入畫面同一套）
@@ -5633,7 +5634,7 @@ function paddyLight() {
   if (!MAPX.sky) { const t = paddyImg('mirror', () => { if (MAPX.kind !== 'paddy' || MAPX.sky !== t) return; MAPX.env = null; mapLight(true); }); t.mapping = THREE.EquirectangularReflectionMapping; MAPX.sky = t; }
   const ok = MAPX.sky.image?.width; scene.background = new THREE.Color('#B9D2E8');   // 天空圖還沒到先看到這個顏色；MAPX.sky＝沒調過色的小張，只拿來算人身上的環境光
   if (ok && !MAPX.env) MAPX.env = mapEnvMake(MAPX.sky);
-  if (MAPX.env) scene.environment = MAPX.env;
+  if (MAPX.env) scene.environment = MAPX.env; mapSandEnv();
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
   hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
   fill.intensity = 0.35; ground.visible = false; hallShade('paddy'); BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
@@ -6188,7 +6189,8 @@ const sandShort = (f, m, SN) => {
       #endif
       ` + f.slice(j);
 };
-function mapSandEnv() { if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
+function mapSandEnv() { if (MAP_LITE) matteEnv(renderer, scene.environment);   // 霧面的東西也要（js/matte-light.js）
+  if (MAP_LITE && MAPX.env) for (const U of [MAPX.sandU, MAPX.seaU]) if (U) U.uEn.value = mapEnvUp(MAPX.env); }   // 材質、天空光誰先好都可以
 function mapSandMat(sand) {
   if (MAPX.sandMat) return MAPX.sandMat;
   const m = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.nor, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, roughness: 0.96, envMapIntensity: 0.3 });
@@ -6331,12 +6333,15 @@ float seaH(vec2 p) { float d = shoreD(p), al = along(p); return seaHq(p, d, cres
 // 12-30 手機不燙：離岸 13 公尺外水深超過 0.75 公尺，本來就完全不透明，也沒有碎浪、沒有沖上沙灘的泡沫（算出來都是 0）→ 另外一塊用不透明畫，省掉那些算式和它後面的天空；樣子不變
 //   改浪高、海底斜度、碎浪的範圍時要重算這個數（tests/verify-floor-material.cjs 會擋）
 const SEA_OUT = -13;
+// 海面的小波紋：兩層疊著、往不同方向慢慢流（一秒十公分左右），泡沫的地方壓平。12-30 使用者「照建議」修：以前換 three 那句沒對上，一直是停住的單層
+//   電腦、手機共用這一句；兩層直接平均就好，後面本來就會變回長度 1；乘 1.4＝平均後會變平滑，補回跟以前單層一樣的深淺
+const SEA_RIPPLE = '( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz + texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz - 1.0 ) * vec3( vec2( 1.4 - 1.12 * gFoam ), 1.0 )';
 // 海的光照也跟沙地一樣直接在世界座標算（sandShort 的說明）：公式照 three 的，只是海是灰階反光、沒有金屬，很多向量運算變成一個數字
 const seaShort = (f) => {
   const i = f.indexOf('#include <roughnessmap_fragment>'), j = f.indexOf('#include <opaque_fragment>'); if (i < 0 || j < i) throw new Error('海的短算式對不上 three 的材質');
   const lit = (dir, col) => `{ vec3 sd = ${dir} * mat3(viewMatrix); float nl = dot(wn, sd), c2 = max(2.0 + 2.0 * dot(wv, sd), 1e-6), vh = 0.5 * sqrt(c2), nh = max(nl + nv, 0.0); nl = saturate(nl); nh = min(nh * nh / c2, 1.0); float dn = nh * (a2 - 1.0) + 1.0;
         outgoingLight += nl * ${col} * (lam + (0.04 + 0.96 * exp2((-5.55473 * vh - 6.98316) * vh)) * 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nc * nc) + nc * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6) * RECIPROCAL_PI * a2 / (dn * dn)); }`;
-  return 'varying vec3 vNw;\nuniform sampler2D uEn;\n' + f.slice(0, i) + `vec3 mn = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mn.xy *= normalScale;
+  return 'varying vec3 vNw;\nuniform sampler2D uEn;\n' + f.slice(0, i) + `vec3 mn = ${SEA_RIPPLE}; mn.xy *= normalScale;
       vec3 wg = normalize(vNw), tx = normalize(vec3(1.0, 0.0, 0.0) - wg * wg.x), wn = normalize(tx * mn.x + cross(wg, tx) * mn.y + wg * mn.z), wv = normalize(cameraPosition - vec3(vXZ.x, vSY, vXZ.y)), gn = normalize(vNormal), gd = max(abs(dFdx(gn)), abs(dFdy(gn)));
       float ro = min(mix(0.06, 0.85, gFoam) + max(max(gd.x, gd.y), gd.z), 1.0), a2 = ro * ro * ro * ro, nv = dot(wn, wv), nc = saturate(nv);
       vec3 lam = diffuseColor.rgb * RECIPROCAL_PI, outgoingLight = ambientLightColor * lam, rv = reflect(-wv, wn);
@@ -6372,7 +6377,7 @@ function mapBuildSea() {
   const nm = mapWaveTex(), U = { uT: { value: 0 }, uFoam: { value: mapFoamTex() }, uSunV: { value: new THREE.Vector3() }, uEn: { value: null } };
   const mk = (far) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: !far, roughness: 0.06, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.3 });   // 天空倒影太強海會變灰白
   // 12-29 手機不燙：岸邊距離、浪的位置以前在每一點重算三次 → 算一次大家用（結果一樣）；天空光、貼圖方向跟沙地用同一個省法
-  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea5L' + (far ? 'F' : '') : 'mapSea2';
+  m.customProgramCacheKey = () => MAP_LITE ? 'mapSea6L' + (far ? 'F' : '') : 'mapSea3';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = MAP_SEA_GLSL + '\nvarying vec2 vXZ;\nvarying float vSY;\n' + sh.vertexShader
@@ -6381,7 +6386,7 @@ function mapBuildSea() {
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); transformed.y = vSY = seaH(p0); vXZ = p0;')
       .replace('#include <project_vertex>', far ? `#include <project_vertex>\n  gl_Position.z += projectionMatrix[3][2] * max(0.0, length(mvPosition.xyz) / ${(MAP_FAR.beach.R - 60).toFixed(1)} - 1.0);` : '#include <project_vertex>');   // 海伸得比天空那顆球遠：深度算成在天空前面，海平線才不會被天空蓋掉
     sh.fragmentShader = MAP_SEA_GLSL + '\nuniform sampler2D uFoam;\nuniform vec3 uSunV;\nvarying vec2 vXZ;\nvarying float vSY;\nfloat gFoam = 0.0;\n' + sh.fragmentShader
-      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = normalize( ( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz * 2.0 - 1.0 ) + ( texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz * 2.0 - 1.0 ) );\n\tmapN.xy *= 1.0 - 0.8 * gFoam;')
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\n\tmapN.xy', SEA_RIPPLE + ';\n\tmapN.xy'))
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${far ? 'float d = shoreD(vXZ), c = crest(swellQ(vXZ, d)), depth = vSY - bedY(d);' : MAP_LITE ? `float d = shoreD(vXZ), al = along(vXZ), q = fract(d / 26.0 - uT / 7.0 + al), c = crest(q), ph = fract(uT / 7.0 - al - 0.12), sY = seaHq(vXZ, d, c, ph), depth = sY - bedY(d);` : 'float d = shoreD(vXZ), q = swellQ(vXZ, d), sY = seaH(vXZ), depth = sY - bedY(d), c = crest(q);'}
       vec3 wc = mix(vec3(0.1, 0.8, 0.72), vec3(0.0, 0.58, 0.68), smoothstep(0.0, 1.6, depth));   // 照片：白沙底的淺水亮青綠、往外變藍綠、遠處深藍   // 水本身很少散射光：顏色要暗，亮的部分靠天空倒影
@@ -6716,7 +6721,7 @@ function mapAfterBuild() {
   if (!kind) return;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();   // 下一格會照新的顯示狀態重新合併
   if (kind === 'arena') { arenaAfterBuild(); return; }
-  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : kind === 'paddy' ? paddyBuild() : mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
+  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : kind === 'paddy' ? paddyBuild() : mapBuildBeach(); if (MAP_LITE) matteAll(MAPX.g);   /* 12-30 手機降溫：霧面的東西每個角算一次光（js/matte-light.js） */ scene.add(MAPX.g); mapLight(true); }
   buildingGroup.visible = false; zonesGroup.visible = false;
   const keep = new Set(); let changed = false;
   for (const it of state.items) {
@@ -13489,7 +13494,7 @@ function realHitAim(av) {
   }
   const rel = (p, t) => (A.q || (A.q = new THREE.Vector3())).set(p.x - hvx * t, p.y - A.vy * t + hg * t * t, p.z - hvz * t);   // 碰球點扣掉自己到時候還會移動多少＝現在手該往哪裡伸（不扣，身體會提早被拉高 15 公分）
   if (wait) { A.on = false; if (bm) { A.pre = true; (A.pp || (A.pp = new THREE.Vector3())).copy(rel(A.p, A.t)); A.pt = A.t; } A.at = -1e9; return A; }
-  if (bm) { aimSoft(A, bm); rel(A.p, A.t); if (!(now - at0 < 100 && now >= at0)) A.T0 = smp ? clamp(A.t, 0.05, 0.16) : 0.16; }   // T0＝從開始揮到打到有幾秒：剩得少就整套跟著變快，不會第一格就跳到一半
+  if (bm) { aimSoft(A, bm); rel(A.p, A.t); if (!(now - at0 < 100 && now >= at0)) A.T0 = smp ? clamp(A.t, 0.05, 0.11) : 0.16; }   // T0＝從開始揮到打到有幾秒：剩得少就整套跟著變快，不會第一格就跳到一半；最長 0.11 秒：0.16 的話點一下就起跳的球，手會先伸直等 0.08 秒
   return stay();
 }
 // 12-26 攔網（跟接、舉、扣同一套）：av._blk ＝ st 0 沒有／1 在空中／2 剛落地、t 再幾秒碰到球、p 碰球點、push 碰到後幾秒。只動畫面
@@ -13534,7 +13539,7 @@ function spkPose(av, P, air) {
   const A = av._spk; if (!A || !air || !P.hd || av.fall || av._emo || av._srvBall) return P; let Q = null;
   if (A.push >= 0 && A.push < 0.34) Q = A.push < 0.03 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (A.push - 0.03) / 0.17);
   else if (A.on && A.t < 0.16 && P.touch === 'spike') {   // 原地跳不拱背（12-14 使用者）：身體本來是直的就用直的帶手肘，不然碰球前腿會突然往後勾一下。第一人稱照舊（改了球會更靠畫面上緣）
-    const Ld = av._fpv ? AVP.airLead : avMix(AVP.jpLead, AVP.airLead, (-0.05 - P.hip[0]) / 0.2), t = A.t * 0.16 / (A.T0 || 0.16); Q = t > 0.06 ? avMix(P, Ld, (0.16 - t) / 0.08) : avMix(Ld, AVP.spikeHit, (0.06 - t) / 0.045);
+    const Ld = av._fpv ? AVP.airLead : avMix(AVP.jpLead, AVP.airLead, (-0.05 - P.hip[0]) / 0.2), t = A.t * 0.16 / (A.T0 || 0.16); Q = t > 0.06 ? avMix(P, Ld, Math.max(0, 0.16 - t) / 0.08) : avMix(Ld, AVP.spikeHit, (0.06 - t) / 0.045);
   }
   if (!Q) return P; return { ...Q, hd: 1, kf: 1, touch: A.push > 0.05 ? undefined : 'spike' };   // 打到後手就不再去找球
 }

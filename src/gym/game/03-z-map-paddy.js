@@ -245,7 +245,7 @@ function paddyLight() {
   if (!MAPX.sky) { const t = paddyImg('mirror', () => { if (MAPX.kind !== 'paddy' || MAPX.sky !== t) return; MAPX.env = null; mapLight(true); }); t.mapping = THREE.EquirectangularReflectionMapping; MAPX.sky = t; }
   const ok = MAPX.sky.image?.width; scene.background = new THREE.Color('#B9D2E8');   // 天空圖還沒到先看到這個顏色；MAPX.sky＝沒調過色的小張，只拿來算人身上的環境光
   if (ok && !MAPX.env) MAPX.env = mapEnvMake(MAPX.sky);
-  if (MAPX.env) scene.environment = MAPX.env;
+  if (MAPX.env) scene.environment = MAPX.env; mapSandEnv();
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
   hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
   fill.intensity = 0.35; ground.visible = false; hallShade('paddy'); BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
