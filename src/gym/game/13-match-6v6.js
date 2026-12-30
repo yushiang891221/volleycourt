@@ -420,7 +420,7 @@ function vmMissStep(dt) {
 /* 12-29 使用者「球整個掉下來了才發到，看起來像是用腳在發球」：以前拋球照對方的「現在」畫（扣掉延遲），可是打出去的消息還要一趟才到，這段時間球一直往下掉
      （來回 300 毫秒＝低 1.3 公尺）→ 畫的時間改成「消息到的時間」：跟揮手、跳起來（07-net.js netPeerSnapshot 的 sv）、真的球同一個延遲。
      k＝聽說他還在拋的最後一刻（拋了幾秒）、hit＝他打到的那一刻。t0 照舊是對方的現在：判越位、8 秒用的，不動 */
-const TOSS_WAIT = 0.35, tossY = (T, e) => T.p1.y + T.v.y * (e - JS_REL) - 4.9 * (e - JS_REL) * (e - JS_REL);   // 真的球還沒到，最多在手邊等幾秒
+const TOSS_WAIT = 0.35, tossY = (T, e0, e = e0 - (T.z || 0)) => T.p1.y + T.v.y * (e - JS_REL) - 4.9 * (e - JS_REL) * (e - JS_REL);   // 真的球還沒到，最多在手邊等幾秒
 function tossHeard(p2, T, now) {   // 這筆消息是拋出去幾秒時送的；lag＝這次拋球的消息平常晚多少（取比較早到的那四分之一）
   const st = p2.netStamp != null && p2.netOffset != null ? p2.netStamp : null, at = st == null ? now : st + p2.netOffset;
   T.off = st == null ? null : p2.netOffset; if (T.lates.length < 12) { T.lates.push(clamp(now - at, 0, 150)); T.lag = T.lates.slice().sort((a, b) => a - b)[T.lates.length >> 2]; }
@@ -428,7 +428,7 @@ function tossHeard(p2, T, now) {   // 這筆消息是拋出去幾秒時送的；
 }
 function peerTossSync(p2, d, from) {
   const q = d.tp, now = performance.now(), T0 = p2.tossP;
-  if (T0 && !T0.end) { const k = tossHeard(p2, T0, now) ?? (now - T0.r0) / 1000; if (d.ts) T0.k = Math.max(T0.k, k); else if (k > JS_REL && tossY(T0, k) > 1.15) { T0.hit = k; T0.h0 = null; } }   // 拋了沒打到是掉到 1 公尺才收，比那高＝打到了
+  if (T0 && !T0.end) { const k = tossHeard(p2, T0, now) ?? (now - T0.r0) / 1000; if (d.ts) { T0.k = Math.max(T0.k, k); if (d.b) T0.by = d.b[1]; } else if (k > JS_REL && (T0.by > 1.75 || tossY(T0, k) > 1.15)) { T0.hit = k; T0.h0 = null; } }   // 拋了沒打到是掉到 1 公尺才收，比那高＝打到了
   if (d.b && !d.ts && p2.tossP && p2.tossP.end) p2.tossP = null;   // 手上又拿到球了：地上那顆收掉
   if (Array.isArray(q) && q.length === 8 && q.every(Number.isFinite) && d.b && Math.hypot(q[0] - d.x, q[2] - d.z) < 3 && Math.hypot(q[3], q[4], q[5]) < 20) {
     const t0 = now - q[6] * 1000 - netLat(from) * 1000, T = p2.tossP;
@@ -445,7 +445,7 @@ function peerTossTime(p2, T, now, dt) {
     T.ha += dt; const over = T.ha - TOSS_WAIT; T.e = over <= 0 ? Math.max(T.e, T.h0 + T.gap * (1 - Math.exp(-T.ha / T.gap))) : T.e + dt * Math.min(1, over / 0.15); return;
   }
   let step = dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
-  if (T.hit == null && !T.end && T.e > JS_REL && T.v.y < 9.8 * (T.e - JS_REL) && tossY(T, T.e) - (p2.y || 0) < 2.5) {   // 往下掉到手邊了
+  if (T.hit == null && !T.end && T.e > JS_REL && T.v.y < 9.8 * (T.e - (T.z || 0) - JS_REL) && tossY(T, T.e) - (p2.y || 0) < 2.5) {   // 往下掉到手邊了
     const r = T.w < TOSS_WAIT ? clamp(1 - (T.e - T.k - 0.1) / 0.04, 0, 1) : Math.min(1, (T.w - TOSS_WAIT) / 0.15); T.w += r < 1 ? dt : 0; step = T.w > TOSS_WAIT ? dt * r : Math.min(step, Math.max(step * r, 0));
   }
   T.e += step;
@@ -455,8 +455,12 @@ function peerTossDraw(p2, av, dt) {
   const now = performance.now(), live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
   if (T.end && (live || (VM.on ? T.rd !== vmRoundNow() : now - T.end > 250))) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
   if (!T.end && now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
-  peerTossTime(p2, T, now, dt);
-  const h = T.e - JS_REL, P = p2.ball.position;
+  const e0 = T.e; peerTossTime(p2, T, now, dt);
+  if (e0 != null && T.e > JS_REL) {   // 12-31 掉到手邊放慢等手，跟發球的人自己看到的一樣（06-interact.js srvWait）
+    const P = p2.ball.position, y = p2.y || 0, hv = T.y0 == null ? 0 : clamp((y - T.y0) / Math.max(dt, 1e-3), -5, 5), st = Math.max(0, T.e - e0);
+    if (st) srvLag(T, T.e - JS_REL, Math.min(st, T.e - JS_REL), T.p1.y, T.v.y, y + EYE + 0.75, hv, Math.hypot(P.x - p2.x, P.z - p2.z) < 1.3);
+  }
+  T.y0 = p2.y || 0; const h = T.e - (T.z || 0) - JS_REL, P = p2.ball.position;
   if (h < 0) tossCarry(P, T.p0, T.p1, T.v, T.e / JS_REL, JS_REL);
   else if (!tossDrop(P, T.p1, T.v, h)) { if (T.spin) p2.ball.rotateOnWorldAxis(TOSS_V.set(T.v.z, 0, -T.v.x).normalize(), dt * TOSS_SPIN); }
   tossSeen(p2.id, P); if (T.end && now - T.end > 250) { av._toB = av._srvBall = null; return true; }   // 手不再跟著掉下去的球

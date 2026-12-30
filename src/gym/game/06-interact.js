@@ -412,7 +412,7 @@ function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
   const d = ballDrawUp(e[12], e[13], e[14], k, this), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
-  (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d - (q && BALL_OPEN.sand ? BALL_R * BALL_VIS * k * (1 - q[1]) : 0) /* 沙、雪、水上落地壓扁：底不動、中心往下，光圈以前沒跟著（差 2.2 公分） */, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
+  (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d - (q ? BALL_R * BALL_VIS * k * (1 - q[1]) : 0) /* 落地壓扁：底不動、中心往下，光圈以前沒跟著（沙、雪、水差 2.2 公分，室內最多約 6 公分） */, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
   if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
   e[13] += d;
@@ -1266,10 +1266,26 @@ function tossCarry(out, p0, p1, v0, u, T) {
   u = clamp(u, 0, 1); const u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = 3 * u2 - 2 * u3, c = (u3 - u2) * T;
   return out.set(p0.x * a + p1.x * b + v0.x * c, p0.y * a + p1.y * b + v0.y * c, p0.z * a + p1.z * b + v0.z * c);
 }
+// 12-31 使用者「確保發球第三人稱 第一人稱去看球都是正常的位置被打出去 如果有那種已經是在腳的高度然後還打出去的就要避免」
+//   以前球掉到腰（1.3 公尺）都還打得到；而且球到手邊才發亮，看到亮再按，球正好掉到腰
+//   → 球快到手邊前就先亮；球掉到手邊時放慢一點等手（最多約 0.25 秒）；掉到頭以下（比手的高度低 0.47 公尺＝腳底上約 1.9 公尺）就打不到。看別人發球用同一套（13-match-6v6.js peerTossDraw）
+const SRV_H = { low: 0.47, v: 1.9, min: 0.25, lead: 0.3, air: 0.14 };   // low＝打得到的最低點（比手低多少）、v＝在手邊掉多快、min＝最慢放到幾成、lead／air＝站著／空中提早幾秒亮
+function srvLow(y, hy) { return y < hy - SRV_H.low; }
+function srvWait(dy, vy) { return vy < 0 && dy < 0.05 && dy > -SRV_H.low ? clamp(SRV_H.v / -vy, SRV_H.min, 1) : 1; }   // dy＝球比手高多少、vy＝球相對手的速度 → 這一格球走幾成
+// 這一格慢下來多少，記在 o.z（秒）、o.zr（走幾成）；t＝離手幾秒、y0＝出手高度。切成小步算，張數低也一樣
+function srvLag(o, t, dt, y0, v0, hy, hv, near) {
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; o.z = o.z || 0; o.zr = o.zr ?? 1;
+  for (let i = 1; i <= n; i++) { const e = t - dt + i * h - o.z; o.zr += ((near ? srvWait(y0 + v0 * e - 4.9 * e * e - hy, v0 - 9.8 * e - hv) : 1) - o.zr) * (1 - Math.exp(-h * 60)); o.z += h * (1 - o.zr); }
+}
+function srvHot(b, H, vy, hvy) {   // 該不該發亮：往下掉，再 lead 秒內會掉到手的高度，而且在手邊
+  if (vy > 0 || srvLow(b.position.y, H.y) || Math.hypot(b.position.x - H.x, b.position.z - H.z) > 0.9) return false; const d = b.position.y - H.y - 0.05, T = walk.air ? SRV_H.air : SRV_H.lead; return d <= 0 || d + (vy - hvy) * T - 4.9 * T * T <= 0;
+}
 function updateJumpServe(dt) {
   const s = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */
   if (!s.hit) {
-    const tf = t - JS_REL;
+    const H = vbHand(true), hvy = walk.air ? walk.air.vy : 0, y0 = b.position.y, x0 = b.position.x, z0 = b.position.z;
+    if (s.free && t > JS_REL) srvLag(s, t - JS_REL, Math.min(dt, t - JS_REL), s.from.y, s.v0.y, H.y, hvy, Math.hypot(b.position.x - H.x, b.position.z - H.z) < 1);   // 掉到手邊：放慢等手
+    const tf = t - JS_REL - (s.z || 0);
     if (tf < 0) tossCarry(b.position, s.p0, s.from, s.v0, t / JS_REL, JS_REL);   // 還沒出手：球在手上，先沉一下再加速往上送
     else b.position.set(s.from.x + s.v0.x * tf, s.from.y + s.v0.y * tf - 4.9 * tf * tf, s.from.z + s.v0.z * tf);
     if (!s.free) b.rotation.y += dt * 4;
@@ -1300,13 +1316,14 @@ function updateJumpServe(dt) {
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
-    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand(true)) < 0.7 && !srvGndHigh(b, vbHand(true)); b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.auto ? s.t > s.auto.hit + 0.25 : s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    b.material = (walk.air || s.free) && tf > 0 && srvHot(b, H, s.v0.y - 9.8 * tf, hvy) ? ballHot : ballMat;
+    if (s.pend && y0 > H.y && b.position.y < H.y && tf > 0) { const k = (y0 - H.y) / (y0 - b.position.y); b.position.set(x0 + (b.position.x - x0) * k, H.y, z0 + (b.position.z - z0) * k); }   // 早就按了：剛好在手的高度打到，不會因為張數低多掉半公尺
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(H) <= 1.0 && !srvGndHigh(b, H) && !srvLow(b.position.y, H.y)) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.v0.y < 9.8 * tf && srvLow(b.position.y, H.y)) { s.pend = null; s.swung = s.why = true; toast(Math.hypot(b.position.x - H.x, b.position.z - H.z) > 0.8 ? '揮空了：球離你太遠' : '按太晚：球掉到頭以下打不到', 2200); } else if (s.auto ? s.t > s.auto.hit + 0.25 + (s.z || 0) : s.t - s.pend.t > (walk.air ? 0.5 : 0.9) + (s.z || 0)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       const drop = VM.on && !VM.host && NET.on;   /* 12-25 連線：裁判那邊沒有這顆球，放進 balls 下一筆資料就被清掉（球在半空中不見）→ 只畫它掉到地上 */
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 };
       if (drop) vmTossMissed(b, s.from, s.v0, tf); else { b.userData.ball = ob; balls.push(ob); }
-      walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
+      walk.jserve = null; hands.visible = false; pose = 'hold'; if (!s.why) toast('拋了沒打到：發球失誤', 1600);   /* 剛說過為什麼就不蓋掉 */
       if (VM.on && VM.host && VM.phase === 'serve') { const team = vmTeamOf(vmMe()); VM.phase = 'rally'; VM.ball = ob; VM.touch = { team, n: 3, last: vmMe(), serve: true }; vmPoint(1 - team, '發球失誤（拋了沒打到）', undefined, vmMe()); }
       else if (drop) NET.tx.publish('vm', { e: 'srvMiss', id: NET.me });
     }
@@ -1322,7 +1339,7 @@ function jumpServeHit(type, chg = null) {
   if (typeof srtLock === 'function') srtLock();   // 揮手＝落點定住
   const H = vbHand(true), d = s.ball.position.distanceTo(H);
   walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing'; hands.visible = true;   // 揮臂動作（12-10：站著打時手原本藏著，第一人稱揮臂看不到手）
-  if (d > 1.1 || srvGndHigh(s.ball, H)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
+  if (d > 1.1 || srvGndHigh(s.ball, H) || srvLow(s.ball.position.y, H.y)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;
   const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : 'std') : type === 'float' ? 'jfloat' : 'jump';   // 跳起來打：拋起來會轉＝打出去也轉、不轉＝飄；站著打一律一般發球（12-23 使用者「改成不會飄就是正常發過去」）
