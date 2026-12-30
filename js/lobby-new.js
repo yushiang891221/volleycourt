@@ -45,7 +45,7 @@ who.append(me, live); root.append(who, modes, rank, prac, side, squad, bar, chat
 { const take = () => { const n = $('lobby-net'); if (n) live.append(n); return !!n; }; if (!take()) { const o = new MutationObserver(() => { if (take()) o.disconnect(); }); o.observe(shell, { childList: true }); o.observe(document.body, { childList: true }); } }
 // 點介面按鈕：沒開就開、已經開著就關（上下兩排一直都在，同一顆再按一次＝收起來）
 //   12-29 第一次按要下載：手指碰到就開始載（LOAD），0.06 秒還沒打開就先出外框（js/lobby-kit.js 的 soon）
-const LOAD = { '#equip-panel': () => import('./look-room.js'), '#team-hub': () => import('./team-panel.js'), '#shop-panel': () => import('./shop.js'), '#profile-panel': () => import('./public-profile.js'), '#l2-rooms': () => import('./lobby-panels.js?v=1224e'), '#rank-board': () => import('./leaderboard.js?v=1229') };
+const LOAD = { '#equip-panel': () => import('./look-room.js'), '#team-hub': () => import('./team-panel.js'), '#shop-panel': () => import('./shop.js'), '#profile-panel': () => import('./public-profile.js'), '#l2-rooms': () => import('./lobby-panels.js?v=1230a'), '#rank-board': () => import('./leaderboard.js?v=1229') };
 const opener = []; const flip = (b, sels, go) => {
   const sel = sels.split(',')[0]; opener.push([b, sels]); b.addEventListener('pointerdown', () => { if (!locked(b.dataset.g)) LOAD[sel]?.().catch(() => {}); });
   return () => { const d = [...document.querySelectorAll(sels)].find(x => x.open); if (d) return shutAll(); if (loading(sel)) return drop(); soon(sel); LOAD[sel]?.().catch(() => unwait(sel)); go(); };
@@ -113,7 +113,7 @@ function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變
   l.forEach((b, i) => { b.style.setProperty('--i', l.length - 1 - i); modes.append(b); });
 }
 arrange(); S.four.querySelector('small').textContent = '一般模式';
-const open = (panel, ...a) => import('./lobby-panels.js?v=1224e').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
+const open = (panel, ...a) => import('./lobby-panels.js?v=1230a').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
 const slide = k => function go() { if (shutAll(go) === false) return; pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
 S.rank.onclick = slide('rank'); const slideFree = slide('free'); S.free.onclick = () => { if (pick === 'free' && vsai) { vsai = false; drawRank(true); } else { vsai = false; slideFree(); } };   // 在選強度那一層：先回到練習的五條
 // 4 對 4：不用再選幾對幾，直接到隊伍畫面（邀請、揪團、開始配對都在那裡）
@@ -276,7 +276,7 @@ openTeam.firstChild.innerHTML = STICKERS.team; openRank.firstChild.innerHTML = S
 async function drawJersey() {   // 貼紙用自己現在穿的顏色和號碼
   let c = { body: '#F07A3A', trim: '#101723', ink: '#101723' }, n = 10;
   try { n = decodeLook(myLookCode()).num ?? 10; } catch {}
-  try { const w = readWornJersey(); if (w?.design) { const J = await import('./jersey.js'), k = J.jerseyColors(J.decodeJersey(w.design)); c = { body: k.body, trim: k.trim, ink: k.ink }; } else if (w && w.tee != null) c = { body: '#24262c', trim: '#101114', ink: '#F4F1EA' }; else if (readBasicKit() === 'blue') c = { body: '#F3F5F8', trim: '#4F9FDB', ink: '#3A86C8' }; } catch {}
+  try { const w = readWornJersey(); if (w?.design) { const J = await import('./jersey.js'), k = J.jerseyColors(J.decodeJersey(w.design)); c = { body: k.body, trim: k.trim, ink: k.ink }; } else if (w && w.tee === 4) c = { body: '#FBFAF6', trim: '#0B1B3A', ink: '#0B1B3A' }; else if (w && w.tee != null) c = { body: '#24262c', trim: '#101114', ink: '#F4F1EA' }; else if (readBasicKit() === 'blue') c = { body: '#F3F5F8', trim: '#4F9FDB', ink: '#3A86C8' }; } catch {}
   openEquip.firstChild.innerHTML = jersey(c, n);
 }
 

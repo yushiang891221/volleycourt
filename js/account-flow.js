@@ -210,7 +210,7 @@ const KEPT_KEY = 'vb.looks.kept', readKept = () => { try { return JSON.parse(loc
 function keepEquip(uid, eq) { try { localStorage.setItem(KEPT_KEY, JSON.stringify({ ...readKept(), [uid]: eq })); } catch {} }
 function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== wornCode() || (!!mine && was.mine !== mine)); }
 // 資料庫回來的欄位順序會變：照 js/look-draft.js 的順序重排，比較才會準
-const mineSlot = (s) => (s && s.k ? { l: s.l, e: s.e, k: s.k.t === 'team' ? { t: 'team', i: s.k.i, c: s.k.c } : s.k.t === 'tee' ? { t: 'tee', n: s.k.n } : { t: s.k.t } } : null);
+const mineSlot = (s) => (s && s.k ? { l: s.l, e: s.e, k: s.k.t === 'team' ? { t: 'team', i: s.k.i, c: s.k.c } : s.k.t === 'tee' && s.k.n < 4 ? { t: 'tee', n: s.k.n } : { t: s.k.t === 'tee' ? 'orange' : s.k.t } } : null);
 function takeExtras(saved, foreign) {   // 回傳 true＝這台的要存上去
   if (!('equip' in saved)) return false;
   const was = readSynced(), eq = wornCode(), mine = readMineText(), kept = keptEquip(ownerNow()); let up = false;

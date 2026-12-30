@@ -5,10 +5,11 @@ const LINE = 9.1;
 function phoneServe(o) {
   const f = engine(), c = f.c, W = c.walk, hits = [], says = [], sg = o.team === 1 ? -1 : 1, court = c.state.items[0], dt = 1 / (o.fps || 60);
   Object.assign(c, { coarse: () => true, okOn: () => false, emoServeGo: () => true, vmSrvNo() {}, vmTeamOf: () => o.team || 0, vmSide: (t) => (t ? -1 : 1), vbTossHud() {}, tpActive: () => false, vbChgHud() {}, myLeft: () => !!o.left, toast: (t) => says.push(t), vmTossMissed() {}, vmPoint() {}, vmRoundNow: () => 1 });
-  c.CHG.full = 0.42; c.serveLaunch = (b, p, kind, q, aim, chg, how) => { hits.push({ kind, q, y: p.y, chg, early: how.early, d: p.distanceTo(c.vbHand(true)) }); };
+  c.CHG.full = 0.42; c.serveLaunch = (b, p, kind, q, aim, chg, how) => { hits.push({ kind, q, aim, y: p.y, chg, early: how.early, d: p.distanceTo(c.vbHand(true)) }); };
   for (const n of ['TOSS', 'TOSS_SPIN']) vm.runInContext(constSource(n), c);
   for (const n of ['vbServeSide', 'vbServeZone', 'tossServe', 'vbTossAuto', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep', 'vbPrimaryDown', 'updateJumpServe', 'jumpServeHit']) vm.runInContext(source(n), c);
   try { vm.runInContext(constSource('TOSS_RUN'), c); for (const n of ['vbTossRun', 'vbTossRoom', 'vbTossVal', 'vbTossBack']) vm.runInContext(source(n), c); } catch (_) { c.oldServe = true; /* 舊版沒有（拿舊的打包檔來比的時候） */ }
+  if (o.srt) { c.RP = { on: false }; for (const n of ['SRT', 'srtReach', 'srtRad', 'srtPx']) vm.runInContext(constSource(n), c); for (const n of ['vbServeAim', 'srtRange', 'srtNow', 'srtAdd', 'srtGyro', 'srtPull', 'srtLimit', 'srtAim', 'srtStep', 'srtLock']) vm.runInContext(source(n), c); c.VB.aimDepth = o.depth ?? 6; c.srtRad2 = vm.runInContext('srtRad', c); }   // 拋出後轉線（verify-serve-turn.cjs）
   c.VM = { on: o.match !== false, c: court, phase: 'serve', host: false }; W.joy = { x: 0, y: 0 };
   const lx0 = LINE + o.back; [W.x, W.z] = c.toWorldOf(court, sg * lx0, o.lz || 0);
   const to = o.face === 'L' ? [-9 * sg, -4.5] : o.face === 'R' ? [-9 * sg, 4.5] : [-9 * sg, o.lz || 0], T = c.toWorldOf(court, ...to); W.yaw = Math.atan2(W.x - T[0], W.z - T[1]) + (typeof o.face === 'number' ? o.face : 0);
@@ -22,7 +23,7 @@ function phoneServe(o) {
   c.tossServe(o.chg); const s = W.jserve, v0 = [s.v0.x, s.v0.y, s.v0.z]; let held = false, done = false, airT = 0, take = null, maxV = 0, land = null, py = null, step = 0;
   for (let i = 0; i < 6 / dt && W.jserve && !s.swung; i++) {
     f.setTime(c.performance.now() + dt * 1000); const x0 = W.x, z0 = W.z;
-    c.updateJumpServe(dt);
+    if (o.srt) o.srt(c, s, c.performance.now(), hits.length > 0); c.updateJumpServe(dt); if (o.seen) o.seen(c, s);
     let vx = 0, vz = 0; if (o.joy && (c.oldServe || s.hit)) {   /* 新的：拋球後搖桿不另外加（05-walk.js） */ W.joy.x = o.joy[0]; W.joy.y = o.joy[1]; const y = W.yaw, sp = o.joy[2] ? 4.9 : 2.6; vx = (-Math.sin(y) * -W.joy.y + Math.cos(y) * W.joy.x) * sp; vz = (-Math.cos(y) * -W.joy.y - Math.sin(y) * W.joy.x) * sp; }
     if (W.air) { vx = W.air.vx + vx * 0.12; vz = W.air.vz + vz * 0.12; } else W.vel = [vx, vz];
     W.x += vx * dt; W.z += vz * dt; c.vbServeZone(); c.camera.position.set(W.x, c.EYE + c.vbAirStep(dt), W.z);

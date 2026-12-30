@@ -2,6 +2,8 @@
 // 畫布座標跟 jersey.js 的 drawJerseyTorso 一樣：寬 w＝整圈身體，正面中心 x＝w/2，背面中心在 x＝0 和 x＝w（接縫兩邊各一半）。
 // 字體用 LXGW WenKai TC（楷書，有繁體），再加飛白、墨點做出毛筆感；花紋都是自己畫的，不照任何參考圖。
 
+import { J2027, draw2027 } from './jersey-2027.js';
+
 export const LIMITED_TEES = [
   { text: '一接懸命', role: 'LIBERO', ink: '#F4F1EA', accent: '#D8262E', deco: 'enso', white: { ink: '#161616', accent: '#D8262E' } },
   { text: '神隼狂舉', role: 'SETTER', ink: '#E9EEF2', accent: '#3FB7C9', deco: 'wing', white: { ink: '#161616', accent: '#1C8FA3' } },
@@ -12,6 +14,9 @@ export const LIMITED_TEES = [
 export const LIMITED_COLORS = { black: '#121212', white: '#F4F3EF' };
 export const LIMITED_BODY = LIMITED_COLORS.black;
 export const LIMITED_FONT = 'LXGW WenKai TC';
+// 第 5 款（tee＝4）＝盃賽獎品「2027」白球衣，花紋在 js/jersey-2027.js；不能在七天任務領，前四名才有（supabase/099）
+export const TEE_CUP = 4;
+export const teeBase = (kind) => (kind === TEE_CUP ? { body: J2027.body, trim: J2027.ink } : { body: LIMITED_BODY, trim: '#222222' });
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -85,6 +90,7 @@ function seal(x, cx, cy, s, r, body) {
 // 整件 T 恤（kind＝0～3）；num 先不印（T 恤款），留著參數以後要加號碼再用
 // color＝'black'（預設）或 'white'
 export function drawLimitedTee(x, w, h, kind, num, color = 'black') {
+  if (kind === TEE_CUP) return draw2027(x, w, h);
   const base = LIMITED_TEES[kind] || LIMITED_TEES[0], r = rng(0x5EED + kind * 977);
   const body = LIMITED_COLORS[color] || LIMITED_COLORS.black, t = color === 'white' ? { ...base, ...base.white } : base;
   const bold = color === 'white' ? 0.075 : 0.05;   // 白底深色字看起來比較細（黑底白字會暈開），筆畫加粗才像毛筆
@@ -108,7 +114,7 @@ export function drawLimitedTee(x, w, h, kind, num, color = 'black') {
 }
 
 // 遊戲裡穿的時候：楷書和 Anton 只下載這件衣服用到的字（沒下載好就先畫，好了再重畫）
-const TEE_TEXT = LIMITED_TEES.map((t) => t.text + t.role).join('') + '限量2026';
+const TEE_TEXT = LIMITED_TEES.map((t) => t.text + t.role).join('') + '限量2026PLAY ONE7';
 let teeFonts = null;
 export const limitedFontsReady = () => teeFonts === true;
 export function ensureLimitedFonts() {
@@ -118,7 +124,7 @@ export function ensureLimitedFonts() {
     const l = document.createElement('link'); l.rel = 'stylesheet';
     l.href = 'https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Anton&text=' + encodeURIComponent(TEE_TEXT) + '&display=swap';
     l.onload = () => ok(); l.onerror = () => ok(); document.head.append(l);
-  }).then(() => Promise.race([Promise.all([document.fonts.load(`700 64px "${LIMITED_FONT}"`, TEE_TEXT), document.fonts.load('64px Anton', 'LIBERO2026')]), new Promise((ok) => setTimeout(ok, 6000))]))
+  }).then(() => Promise.race([Promise.all([document.fonts.load(`700 64px "${LIMITED_FONT}"`, TEE_TEXT), document.fonts.load('64px Anton', 'LIBERO20267')]), new Promise((ok) => setTimeout(ok, 6000))]))
     .catch(() => {}).then(() => { teeFonts = true; return true; });
   return teeFonts;
 }

@@ -16,6 +16,7 @@ function phone({ look = true, pf = false, ok = false, aim = '' } = {}) {   // lo
     document: { body: { classList: { contains: () => false } }, querySelector: () => null }, screen: { orientation: { angle: 90 } }, window: {}, performance: { now: () => T.t },
     addEventListener: (k, f) => { if (k === 'devicemotion') E.motion = f; }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), uiT: (s) => s, setTimeout() {}, TAP_GAP: 100,
     okCam: () => ok, okAiming: () => ok, okAimAdd: () => { E.okMoved++; }, pfCam: () => pf, pfGyro: (y, p) => { E.walk.yaw += y; E.walk.pitch += p; }, touchAimOf: (dx, dy) => ({ dyaw: dx, pitch: dy }),
+    srtGyro: () => { if (!E.turning) return false; E.turned++; return true; }, srtPull: (p, dx, gy) => { if (!E.turning) return false; E.pulled.push([dx, gy]); return true; }, turning: false, turned: 0, pulled: [],   // 發球轉線（06-z-serve-turn.js，自己的檢查在 verify-serve-turn）
     vbAtServeLine: () => true, vbTossStart() {}, vbTossRelease: () => true, vbPrimaryDown() {}, vbJump() {}, vbChgHud() {}, vbAttack() {}, vbChargeRelease() {} };
   const k = Object.keys(E); Object.assign(E, new Function(...k, code)(...k.map((n) => E[n])));
   E.turn = (n = 20) => { const a = [E.walk.yaw, E.walk.pitch, E.okMoved]; for (let i = 0; i < n; i++) { T.t += 1000 / 60; E.motion({ rotationRate: { alpha: 60, beta: 40, gamma: 1 } }); } return Math.abs(E.walk.yaw - a[0]) + Math.abs(E.walk.pitch - a[1]) + (E.okMoved - a[2]); };
@@ -42,6 +43,8 @@ for (const pf of [false, true]) for (const [name, s] of Object.entries(DOING)) f
 { const E = phone(), p = press(E); assert.equal(p.gyro, true); const y = E.walk.yaw; E.turn(30); assert(Math.abs(E.walk.yaw - y - 60 * 0.5 * 2.2 * Math.PI / 180) < 1e-6, '扣球靈敏度照舊 2.2 倍'); E.ACT.spike.move(p, 90, 90, { clientX: 90, clientY: 90 }); assert.deepEqual(E.TOUCH.aim, { view: true }); }
 for (const s of [DOING.攔網, DOING.攔網起跳]) { const E = phone(); Object.assign(E.walk, s); assert.equal(E.turn(), 0, '攔網照舊鎖住'); }
 assert(phone().turn() > 0.1, '平常照舊能轉');
+// 12-31 發球拋出後：轉手機、滑按鈕都是轉線，畫面不動；關掉陀螺儀就只剩滑的
+for (const look of [true, false]) for (const hold of [true, false]) { const E = phone({ look }); E.walk.jserve = {}; E.turning = true; const p = hold ? press(E) : null; assert.equal(E.turn(), 0, '轉線時畫面不能動'); assert.equal(E.turned > 0, look, '陀螺儀開著才轉線'); if (p) { E.ACT.spike.move(p, 40, 9, { clientX: 40, clientY: 9 }); assert.deepEqual(E.pulled, [[40, look]], '滑按鈕也能轉線'); } }
 
 // 12-30 使用者「扣球也可以選擇要用陀螺儀或是用右邊滑桿來決定要扣哪」「兩個要分開不會同時運作」
 { const SPIKE = { 地上按住: {}, 起跳前搖: { jumpPrep: { kind: 'attack' }, chargeArm: 'jump' }, 空中蓄力: { air: {}, charge: { t: 0 } }, 揮出去還沒碰到球: { air: {}, swing: { t: 0 } }, 落地還沒碰到球: { swing: { t: 0 } } };

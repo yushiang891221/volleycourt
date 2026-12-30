@@ -21,6 +21,7 @@ const LIST = [
   'verify-arena-look',   // 12-26 體育館新樣子：關燈模式換回會發光的地板、倒影圖只拍一次、跳起來不留倒影
   'verify-share-pose',   // 12-30 分享圖：攔網手要打直、不照真的時鐘
   'verify-recv-ring',   // 12-30 接球課：球落在玩家前面，黃圈整個看得到
+  'verify-ground-cut',   // 12-31 沙灘、雪地、稻田：落點圈看得清楚，埋住、水下的球和光圈不能露出來，光圈對準球（真的畫出來數點）
   'verify-floor-order',   // 12-29 練球室地板疊三層：被蓋住的最後畫（手機每張省 1.7～3.4 毫秒）
   'verify-peer-kit',   // 12-29 別的真人分好隊就先換隊服，開打那一刻不重做（iPhone 停 0.3～1.5 秒）
   'verify-cheap-shade',   // 12-29 手機不燙：骨架換計算順序，算出來一樣
@@ -95,8 +96,8 @@ const LIST = [
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-gyro-ask', 'verify-gyro-off' /* 12-27 設定關掉陀螺儀就完全不動 */, 'verify-phone-feel' /* 12-26 手機手感試玩版：關掉時走路、方向、速度跟以前一模一樣；只有測試站的手機才有 */, 'verify-drill-no-drag', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
-  'verify-jersey', 'verify-jump-serve', 'verify-serve-depth', 'verify-landing-ring', 'verify-ring-gaps', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump', 'verify-phone-serve',
-  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-serve-hand-net' /* 12-29 看別人發球：球在手邊被打到 */, 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-self-rally' /* 12-29 自己發自己接：接到的是自己剛剛發的那一顆 */, 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-jersey', 'verify-jump-serve', 'verify-serve-depth', 'verify-serve-turn', 'verify-landing-ring', 'verify-ring-gaps', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump', 'verify-phone-serve',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-clean' /* 12-25 回放四個問題 */, 'verify-replay-float', 'verify-serve-again', 'verify-serve-hand-net' /* 12-29 看別人發球：球在手邊被打到 */, 'verify-ai-serve-hand-net' /* 12-31 看電腦發球：球在手邊被打到 */, 'verify-toss-stays' /* 12-25 拋起來的球一直看得到 */, 'verify-replay-restore' /* 12-25 精華收掉，現場的球一定放回來 */, 'verify-serve-cam-bounds' /* 12-25 沙灘退很遠發球，自己和球還在畫面裡 */, 'verify-serve-view', 'verify-self-rally' /* 12-29 自己發自己接：接到的是自己剛剛發的那一顆 */, 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
   'verify-sim-touch', 'verify-sim-online', 'verify-sleeves', 'verify-solo-1v1', 'verify-spike-teach', 'verify-set-teach', 'verify-set-hold', 'verify-press', 'verify-block-teach', 'verify-recv-teach', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
@@ -117,7 +118,7 @@ const LIST = [
   'verify-court-wall',   // 12-27 沒上場的人走不進比賽中的場地：停住、貼邊滑、不閃；上場、代打、打完、坐著都不擋（不開瀏覽器）
   'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
-  'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop', 'verify-cup-size', 'verify-cup-size-db', 'verify-wheel-free-db',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
+  'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop', 'verify-cup-size', 'verify-cup-size-db', 'verify-cup-gift-db', 'verify-wheel-free-db',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
   'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%
   'verify-room-host-drop',   // 12-25 自訂房間房主斷線：真的開伺服器、四個人，其他人照打、同一場、比分不歸零（約 1 分鐘，不開瀏覽器）
   'verify-guest-net',   // 12-24 訪客連線：真的開伺服器，訪客房跟一般房間、大廳互相進不去、名額、開關、離開電腦接手（比賽頁那段在本機跑 node tests/verify-guest-room-page.cjs，約 5 分鐘）
@@ -196,7 +197,7 @@ const COST = {
   'verify-ai-six-zones': 29, 'verify-ai-human-mates': 28, 'verify-ai-serve-net': 15, 'verify-set-owner': 13, 'verify-daily-panel': 11, 'verify-third-over': 9, 'verify-ai-mind': 8,
   'verify-controls-ui': 8, 'verify-issues-db': 8, 'verify-ext-save': 7, 'verify-web020': 7, 'verify-issues-api': 6, 'verify-sim-touch': 6, 'verify-ai-quick-set': 5, 'verify-chat-week': 5,
   'verify-press': 5, 'verify-self-rally': 5, 'verify-ai-attack-routing': 4, 'verify-ai-takeover': 4, 'verify-ai-yield': 4, 'verify-block-landing': 4, 'verify-left-hand': 4,
-  'verify-recv-grade': 4, 'verify-replay-float': 4 }, COST_DEF = 2;
+  'verify-recv-grade': 4, 'verify-ai-serve-hand-net': 20, 'verify-replay-float': 4 }, COST_DEF = 2;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
   for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }

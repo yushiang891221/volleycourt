@@ -347,9 +347,9 @@ Esc 返回 | Esc to go back | Escで戻る
 點一下左鍵＝原地拋，球發亮再按左鍵站著打。 | Click once to toss. Click again when the ball glows to hit standing. | 左クリックでトス。光ったらもう一度押して、立ったまま打つ。
 點一下「扣」＝原地拋，球發亮再按「扣」站著打。 | Tap Spike to toss. Tap again when the ball glows to hit standing. | 「スパイク」でトス。光ったらもう一度押して、立ったまま打つ。
 按住左鍵過一半放開＝高拋，自己助跑按 {} 起跳，空中按住左鍵、放開＝跳發。 | Hold left click past half for a high toss. Run, press {0} to jump, hold left click in the air and let go: a jump serve. | 左クリックを半分より長く押すと高いトス。助走して {0} で跳び、空中で長押しして離すとジャンプサーブ。
-按住左鍵不到一半放開＝矮拋，按 {} 起跳，空中按住左鍵、放開＝跳飄。 | Hold left click less than half for a low toss. Press {0} to jump, hold left click in the air and let go: a jump float. | 左クリックを半分より短く押すと低いトス。{0} で跳び、空中で長押しして離すとジャンプフローター。
+按住左鍵不到一半放開＝矮拋，按 {} 起跳，空中按住左鍵、放開＝跳飄。拋出後左右轉滑鼠還能轉線。 | Hold left click less than half for a low toss. Press {0} to jump, hold left click in the air and let go: a jump float. After the toss, move the mouse sideways to shift your aim. | 左クリックを半分より短く押すと低いトス。{0} で跳び、空中で長押しして離すとジャンプフローター。トスの後もマウスを左右に動かすとコースを変えられる。
 按住「扣」過一半放開＝高拋，會自動助跑起跳，空中按住「扣」、放開＝跳發。 | Hold Spike past half for a high toss. You run and jump automatically. Hold Spike in the air and let go: a jump serve. | 「スパイク」を半分より長く押すと高いトス。自動で助走ジャンプ。空中で長押しして離すとジャンプサーブ。
-按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。 | Hold Spike less than half for a low toss. You jump automatically. Hold Spike in the air and let go: a jump float. | 「スパイク」を半分より短く押すと低いトス。自動でジャンプ。空中で長押しして離すとジャンプフローター。
+按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。拋出後按著「扣」左右滑還能轉線。 | Hold Spike less than half for a low toss. You jump automatically. Hold Spike in the air and let go: a jump float. After the toss, slide Spike sideways to shift your aim. | 「スパイク」を半分より短く押すと低いトス。自動でジャンプ。空中で長押しして離すとジャンプフローター。トスの後も「スパイク」を左右にスライドするとコースを変えられる。
 打進對面藍區。 | Hit it into the blue zone. | 相手コートの青いエリアへ。
 傳進藍區。 | Pass it into the blue zone. | 青いエリアへ返す。
 本球：{} | This ball: {0*} | このボール：{0*}

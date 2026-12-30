@@ -310,9 +310,10 @@ const XRAY = { op: 0.4, ballGeo: null, ballMat: null };
 function vbXray(obj, op = XRAY.op) {
   if (!obj || obj.userData.xray) return obj && obj.userData.xray;
   const mat = obj.material.clone(); mat.depthFunc = THREE.GreaterDepth; mat.depthWrite = false; mat.transparent = true; mat.opacity = (obj.material.opacity ?? 1) * op;
+  const cut = obj.material.userData.cut; if (cut) mapCutMat(mat);   /* 埋在沙、雪、水裡的那一段不透出來（03-z-map-scene.js mapCutY） */
   const g = obj.isSprite ? new THREE.Sprite(mat) : new THREE.Mesh(obj.geometry, mat);
   g.renderOrder = 40; g.frustumCulled = false; g.raycast = () => {}; g.userData.noPick = true; g.userData.op = op;
-  g.onBeforeRender = function () { if (obj.isSprite) this.matrixWorld.copy(obj.matrixWorld);   /* 光圈每格在畫之前才對到球（vbHaloSprite），照它畫完的位置 */ this.material.opacity = (obj.material.opacity ?? 1) * this.userData.op; };
+  g.onBeforeRender = function () { if (obj.isSprite) this.matrixWorld.copy(obj.matrixWorld);   /* 光圈每格在畫之前才對到球（vbHaloSprite），照它畫完的位置 */ this.material.opacity = (obj.material.opacity ?? 1) * this.userData.op; if (cut) this.material.userData.cut.value = cut.value + (obj.userData.cutUp || 0); };
   obj.add(g); obj.userData.xray = g; return g;
 }
 function vbXrayDrop(obj) { const g = obj && obj.userData.xray; if (g) { g.material.dispose(); obj.userData.xray = null; } }
@@ -329,14 +330,16 @@ function vbXrayBalls() {
       m.add(g);
     }
     if (typeof FPT !== 'undefined' && FPT.on && (b.squash > 0 || (FPBODY.act && m.position.distanceTo(camera.position) < 1.2))) { g.visible = false; continue; }   /* 12-29 樣板一球：球打扁那一下這一層沒跟著扁，球會白掉一塊；第一人稱自己的手指在球前面也被塗白 */
+    if (BALL_OPEN.sand && m.userData.wsq) { g.visible = false; continue; }   /* 沙、雪、水上落地壓扁那一下：這層沒跟著扁，球面會白掉一塊 */
     g.visible = !RP.on && m.position.y > BALL_R + 0.06 && b.v && b.v.lengthSq() > 1 && !(b.rest > 0.05);
   }
 }
 function vbHaloSprite(col) {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: vbHaloTex(), color: col, transparent: true, depthWrite: false, toneMapped: false }));
+  const sp = new THREE.Sprite(mapCutMat(new THREE.SpriteMaterial({ map: vbHaloTex(), color: col, transparent: true, depthWrite: false, toneMapped: false })));
   sp.renderOrder = 13; sp.visible = false; sp.userData.noPick = true; scene.add(sp);
   // 2026-11-19 使用者回報光圈一格一格跳、沒跟到球：連線時畫面上的球是平滑過的位置（vmWireRender），光圈以前用物理位置；改成畫光圈前直接對到這一格球畫的位置
-  sp.onBeforeRender = function () { const m = this.userData.ballMesh, P = m && m.userData.drawAt; if (P && m.userData.drawF === frameNo) { this.position.copy(P); this.updateMatrixWorld(); const k = m.userData.drawK || 1; if (k > 1) { const e = this.matrixWorld.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] *= k; } /* 手機遠處的球畫大：光圈一起放大 */ this.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, this.matrixWorld); } };
+  sp.onBeforeRender = function () { const m = this.userData.ballMesh, P = m && m.userData.drawAt; if (P && m.userData.drawF === frameNo) { this.position.copy(P); this.updateMatrixWorld(); const k = m.userData.drawK || 1; if (k > 1) { const e = this.matrixWorld.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] *= k; } /* 手機遠處的球畫大：光圈一起放大 */ this.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, this.matrixWorld); }
+    this.material.userData.cut.value = mapCutY(this.position.x, this.position.z); this.userData.cutUp = m && !BALL_OPEN.wet && m.position.y < BALL_R - 0.008 ? 0.07 : 0; /* 釘在沙裡：旁邊拱起來的沙堆也算地面 */ };
   return sp;
 }
 function vbTrailMesh(add, cap) {
@@ -346,7 +349,7 @@ function vbTrailMesh(add, cap) {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.setDrawRange(0, 0);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, alphaMap: vbTrailTex(), depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  const m = new THREE.Mesh(geo, mapCutMat(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, alphaMap: vbTrailTex(), depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })));
   m.frustumCulled = false; m.renderOrder = add ? 13 : 12; m.visible = false; m.userData.noPick = true; m.userData.cap = n; scene.add(m); return m;
 }
 function vbTrailStart(b, q, kind) {
@@ -417,7 +420,7 @@ function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自�
   const P = T.pts, n = Math.min(P.length, m.userData.cap || TRAIL.max), geo = m.geometry, cam = camera.position;
   m.visible = (replay || !RP.on) && n >= 2 && T.fade > 0; if (!m.visible) return;
   const pa = geo.attributes.position.array, ca = geo.attributes.color.array, c = T.col;
-  const r = c.r + (1 - c.r) * white, g = c.g + (1 - c.g) * white, bl = c.b + (1 - c.b) * white;
+  const r = c.r + (1 - c.r) * white, g = c.g + (1 - c.g) * white, bl = c.b + (1 - c.b) * white; m.material.userData.cut.value = mapCutY(P[n - 1].p.x, P[n - 1].p.z);
   for (let i = 0; i < n; i++) {
     const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
     // 寬度方向要連續：球幾乎正對鏡頭飛（外積很小）時沿用上一段的方向；跟上一段相反就翻回來（以前會左右亂翻成鋸齒）
@@ -500,8 +503,8 @@ function vbWarmFx() {
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
   const aim = vbAimMake(), sand = [...mapWarmList(), staRingMesh(), ...fxFlatWarm()];   // 體力圈、平的特效一起準備
-  aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
-  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringFar, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ink, ...sand, ...ballW]); };
+  const sgr = srvGridMake(); sgr.visible = true; show.push(sgr); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringFar, VB.ringSet, VB.ringPass, ...aim.children, sgr.cells, sgr.dot, halo, glow, core, ink, ...sand, ...ballW]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT());
@@ -1076,7 +1079,8 @@ function vbChgPlace() {
   const o = TP.saved && TP.av ? TP.av.elbows[myLeft() ? 1 : 0] : armR.hand, R = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   camera.updateMatrixWorld(true); o.getWorldPosition(CHG_V); CHG_V.project(camera); lensNdc(CHG_V);
   const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -64 : 34) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 78 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
-  el.style.transform = `translate(${clamp(x, myLeft() ? 78 : 12, R.width - (myLeft() ? 44 : 110)).toFixed(0)}px, ${clamp(y, 40, R.height - el.offsetHeight - 14).toFixed(0)}px)`;
+  const sx = typeof srtClear === 'function' ? srtClear(x, y, el, R) : x;   // 發球：不蓋住對面場地的落點
+  el.style.transform = `translate(${clamp(sx, myLeft() ? 78 : 12, R.width - (myLeft() ? 44 : 110)).toFixed(0)}px, ${clamp(y, 40, R.height - el.offsetHeight - 14).toFixed(0)}px)`;
 }
 function vbSwingStep(dt) {
   vbChargeStep(dt);
@@ -2833,9 +2837,9 @@ function vbNpcSet(b) {
 // ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
 function vbRingsMake() {
   if (VB.ringLand) return;
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return mapRingBase(m, b2); };
   VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
-  VB.ringFar = mk(0.3, 0.345, '#FFFFFF'); VB.ringFar.material.opacity = 0.5;   // 12-30 掉在對面半場的：細一點、淡一點，一眼分得出不是要你去接
+  VB.ringFar = mk(0.3, 0.345, '#FFFFFF'); VB.ringFar.material.opacity = VB.ringFar.userData.op0 = 0.5;   // 12-30 掉在對面半場的：細一點、淡一點，一眼分得出不是要你去接
   const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
   /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
 }
@@ -2884,6 +2888,7 @@ function vbSetRing(now) {
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
+  if (typeof mapRingLook === 'function') for (const m of [VB.ringLand, VB.ringFar, VB.ringSet]) mapRingLook(m);
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
   /* 12-26 使用者「多數玩家會覺得沒看到落點圈 然後又把我人往那邊拉」→ 選「圈移到要站的地方」：平常圈在球落地的地方（看得出會不會出界）；
      接球、舉球輔助開始帶你跑（VB.stand，每格更新），圈 0.18 秒滑到你要站的位置，人剛好跑進圈裡；自己推方向、放開就滑回落點。地上永遠只有一個圈 */
@@ -3391,7 +3396,7 @@ function tpBegin(dt) {
     const c = okCamPlace(dt); camera.position.set(inX(c.x), Math.min(c.y, state.building.H - 0.3), inZ(c.z)); camera.lookAt(c.lx, c.ly, c.lz); camera.updateMatrixWorld(true); return true;
   }
   pos.x = inX(pos.x); pos.z = inZ(pos.z); pos.y = clamp(pos.y, mapCamLow(pos.x, pos.z), state.building.H - 0.3);
-  camera.position.copy(pos); const to = E.clone().addScaledVector(f, 2.5); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
+  const to = E.clone().addScaledVector(f, 2.5); if (typeof srtCam === 'function') srtCam(dt, pos, to); camera.position.copy(pos); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
   if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt); camera.updateMatrixWorld(true);
   return true;
 }
