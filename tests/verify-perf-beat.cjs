@@ -17,4 +17,5 @@ while (!sent && T < 40000) { run(25); tick(T); }
 const L = sent && sent.slow, w = L && L.find((x) => x[1] >= 495 && x[1] <= 530), c = L && L.find((x) => x[1] > 600);
 ok(w && w[8] <= 30, '等顯示晶片：心跳沒停（' + JSON.stringify(w) + '）'); ok(c && c[8] >= 650, '程式卡住：停的時間差不多一樣長（' + JSON.stringify(c) + '）'); { const p = L && L.find((x) => x[1] >= 395 && x[1] <= 420), j = L && L.find((x) => x[1] >= 345 && x[1] <= 370); ok(p && p[9] === 7 && p[10] >= 395, '畫完送出去才卡：第 11 格很長（' + JSON.stringify(p) + '）'); ok(j && j[10] === 0, '背景工作卡住：第 11 格是 0（' + JSON.stringify(j) + '）'); }
 ok(cleared >= 1 && beat === null, '15 秒後心跳關掉');
+ok(/gl: M\.low/.test(src) && /low: Math\.max\(M\.low \|\| 0, gameLite\)/.test(src), '最多降過幾級：比賽紀錄（low）和閃退紀錄（gl）同一種算法');
 process.exit(bad ? 1 : 0);

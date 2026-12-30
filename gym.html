@@ -33699,7 +33699,7 @@ function matchPerfEnd(why = 'over') {
     bad: bad ? 1 : 0, k, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst), ...(M.frz ? { frz: [M.frz, Math.round(M.frzMax)] } : {}),   /* frz＝停 1 秒以上 [幾次, 最久 ms] */
     dr: M.dms > 0 ? Math.round(1000 * M.dn / M.dms) : null, d20: Math.round(100 * M.d20 / Math.max(1, M.dn)),   /* 真的畫的張數；兩張隔超過 20 ms 的占幾 % */
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
-    wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0,   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
+    wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0, low: Math.max(M.low || 0, gameLite) || undefined,   /* low：這一頁最多降過幾級，跟閃退紀錄的 gl 同一種算法才能比（12-31：拿 lite＝結束時第幾級去比，差點誤判成降級害的） */   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real: who.real ?? -1, ai: who.ai ?? -1, six: who.six ?? -1, end: why, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
