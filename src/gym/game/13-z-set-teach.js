@@ -5,7 +5,7 @@
 //   舉球用的就是比賽那一套（vbManualSetPrepare／Release）；第一顆幫三件事：跑的速度剛好趕上、方向和力道剛好、太早放可以再按一次；之後只幫力道
 //   停時間只能用在自己這台打的教學（NET.on 時 teachClock 不會停）
 // 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：手機改教比賽那一套（11-y-z-set-hold.js）——第一顆只停一次「點一下舉球」，放開就好，人自己跑過去、球到手自己舉；第二顆教按久一點＝高球
-// 12-30 舉球輔助三段：手機照他選的那一種教。全輔助＝settNew；半輔助＝按住舉球就帶他跑；關（預設）＝settSelf，跟電腦一樣自己跑到黃圈、按住、放開
+// 12-30 舉球輔助三段：手機照他選的那一種教。全輔助＝settNew；半輔助（沒選過的人）＝按住舉球就帶他跑；關＝settSelf，跟電腦一樣自己跑到黃圈、按住、放開
 var SETT = null;
 const settSelf = () => !vbSetPhone() || (typeof setRawOn === 'function' && setRawOn());   // 自己跑到球下（手機推搖桿）
 const settNew = () => vbSetPhone() && typeof setHoldUse === 'function' && setHoldUse('set', false);

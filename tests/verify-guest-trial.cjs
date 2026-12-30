@@ -9,7 +9,7 @@
 // 用法：node tests/verify-guest-trial.cjs   （SHOT=資料夾 可以順便拍照；MOBILE=1 用手機橫放尺寸；GPU=1 用顯示卡；FULL=1 整場打完；TEACH=1 連教學一起走，單獨跑教學用 verify-guest-teach.cjs）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
-const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '', TEACH = process.env.TEACH || '', AGAIN = TEACH === 'again', ONE = TEACH === 'one', PART = process.env.TEACH_PART || '' /* 只教其中幾課，其他當成都會了：1＝走位、接、發、舉；2＝攔網；3＝助跑扣（沒有顯示卡時一次全教超過 8 分鐘，GitHub 分三支同時跑）；不寫＝全部 */, HAS = (k) => !PART || { move: '1', recv: '1', serve: '1', set: '1', block: '2', spike: '3' }[k] === PART, MOBILE = !!process.env.MOBILE, RAW = MOBILE && !process.env.HELP;   // 手機預設舉球輔助是關的（HELP=full 看全輔助）
+const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '', TEACH = process.env.TEACH || '', AGAIN = TEACH === 'again', ONE = TEACH === 'one', PART = process.env.TEACH_PART || '' /* 只教其中幾課，其他當成都會了：1＝走位、接、發、舉；2＝攔網；3＝助跑扣（沒有顯示卡時一次全教超過 8 分鐘，GitHub 分三支同時跑）；不寫＝全部 */, HAS = (k) => !PART || { move: '1', recv: '1', serve: '1', set: '1', block: '2', spike: '3' }[k] === PART, MOBILE = !!process.env.MOBILE, RAW = MOBILE && process.env.HELP === 'off';   // 手機沒選過＝舉球輔助「半」（12-30 晚）；HELP=off 自己跑、HELP=full 全輔助
 const exe = (() => {
   const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
