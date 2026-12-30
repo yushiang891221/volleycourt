@@ -30936,8 +30936,8 @@ function blktTick(dt) {
   if (walk.air && walk.air.block && !S.jumped) S.jumped = S.now; if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
   if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && d > BLKT_C.near && !S.jumped, ...S.at);   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
-  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < BLKT_C.near) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
-  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at)) blktHold('go'); }
+  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < SETT_C.inn) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
+  if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (!settPushTo(S.at)) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
   if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
   if (S.ph === 'air' && S.shot && toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z)[0] * S.sg > -0.4) blktHold('move');   // 飛到網子邊、看得出偏哪邊才停（剛打到就停的話，球還在他手上，跟字說的方向相反）
   if (S.ph === 'slide') {   // 時間很慢：手照真的時間移過去，看得到手碰到球
@@ -31619,7 +31619,7 @@ function rectTick(dt) {
   if (S.stage) { S.ring(!ph && d > RECT_C.near && !rectHeld(), ...S.at); rectSignal(t, d); return false; }
   if (S.ph === 'see') { teachFace(S.yaw, 0.05, dt); if ((performance.now() - S.t0) / 1000 < RECT_C.look || !rectFree()) { if (t < RECT_C.lead + 0.4) rectDone(false, ''); return false; } S.ring(true, ...S.at); rectHold('go'); return true; }
   teachFace(S.yaw, 0.05, dt);
-  if (S.ph === 'run' && t > RECT_C.lead && d > 0.2 && !(ph ? rectHeld() : settPushTo(S.at) || rectHeld())) { rectHold('go'); return true; }   // 停下來了：再停一次
+  if (S.ph === 'run' && t > RECT_C.lead && d > (ph ? 0.2 : SETT_C.inn) && !(ph ? rectHeld() : settPushTo(S.at) || rectHeld())) { rectHold('go'); return true; }   // 停下來了：再停一次
   if (t <= RECT_C.lead) { S.ring(false); if (S.ph === 'run') S.ph = 'in'; if (!rectHeld() && t > 0.02) { if (!rectFree()) { rectDone(false, ''); return false; } rectHold('press'); } }
   return K.held;
 }
@@ -32055,7 +32055,7 @@ function toBtn() {
 var SETT = null;
 const settSelf = () => !vbSetPhone() || (typeof setRawOn === 'function' && setRawOn());   // 自己跑到球下（手機推搖桿）
 const settNew = () => vbSetPhone() && typeof setHoldUse === 'function' && setHoldUse('set', false);
-const SETT_C = { ang: 62, look: 0.35, near: 0.45, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
+const SETT_C = { ang: 62, look: 0.35, near: 0.45, inn: 0.6 /* 12-30 第一顆：站進看得到的圈裡（圈 0.5～0.66）鬆手就算到，剩一點遊戲帶過去。以前要到 0.22 才算，停在圈邊會一直停住、要剛好朝圓心推才放行 */, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
 const settPitch = () => { const p = 20 + (SETT_C.ang - 35) * 35 / 40; return (vbSetPhone() ? 10 + (p - 20) / 1.4 : p) * Math.PI / 180; };   // vbManualSetShot 反過來：要抬頭幾度
 // 隊友這一下送到網前哪裡：離玩家 2～3.4 公尺（一定要跑，又跑得到）；球多高照要跑多遠
 function settSpot(c, sg) {   // [離網, 左右, 玩家離那裡多遠]
@@ -32116,11 +32116,11 @@ function settTick(dt) {
     if (t < 0.15) { settDone(false, ''); return false; } settHold('go'); return true;
   }
   // 第一顆：停三次
-  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } S.ring(true, ...S.at); settHold('go'); return true; }
+  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } if (settSelf() && d < SETT_C.inn) { S.ph = 'wait'; return false; } S.ring(true, ...S.at); settHold('go'); return true; }
   if (S.ph === 'out') return false;
   if (S.aim && !settHeld()) { if (walk.setQ?.manual) walk.setQ = null; S.aim = S.rel = null; }   // 太早放：不算，等一下再按一次就好
   if (S.ph === 'run') {
-    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush()) settHold('go');
+    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush()) { if (d < SETT_C.inn) S.ph = 'wait'; else settHold('go'); }
   }
   if (S.ph === 'wait' || S.ph === 'hold') { S.ring(false); teachFace(S.yaw, settPitch(), dt); }
   if (S.ph === 'wait' && t <= S.need) { if (settHeld()) S.ph = 'hold'; else if (!settFree() || !settSelf()) S.ph = 'hold'; else settHold('press'); }

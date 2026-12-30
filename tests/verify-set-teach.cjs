@@ -84,6 +84,13 @@ for (const at of AT) for (const [fps, fr] of Object.entries(FPS)) {
     for (let i = 0; i < 4000 && !out && !k.out.length; i++) k.tick(fr(i), (s, dt) => { if (!s) return; if (s.hit) { out = { q: s.hit.q, off: miss(k) }; return; } const u = s.ui || ''; assert(!u.endsWith('!'), '第二顆不能停'); if (u !== u0) { u0 = u; since = 0; } since += dt; if (u === 'go' && since >= late) mv = true; const dx = s.at[0] - K.x, dz = s.at[1] - K.z, d = Math.hypot(dx, dz); K.want = mv && d > 0.15 ? [dx / d * RUN, dz / d * RUN] : [0, 0]; if (!held && u === 'press' && since >= late) { held = true; k.press(); } if (held && K.setAim && k.left() < 0.03 + dt / 2) k.up(); });
     assert(out && out.q > 0.6 && out.off < 0.8, `輔助關：第 2 顆、站在 ${at}、${fps}、反應 ${late} 秒　` + JSON.stringify([out, k.out, k.words, k.seen])); }
 }
+// 12-30 走進看得到的圈裡就鬆手（還差 0.55～0.35 公尺到中心）：算到了，不能停住再叫他跑到圈裡（以前要到 0.22，真人站在圈邊會一直停著、朝哪推都不放行）
+for (const phone of [false, true]) for (const at of AT) for (const stop of [0.55, 0.35]) {
+  const g = game(phone, at, 0, false, phone), { W } = g; let shot = null, gone = 0;
+  for (let i = 0; i < 4000 && !shot; i++) g.tick(1 / 60, (s) => { if (!s) return; if (s.hit) { shot = { q: s.hit.q, off: miss(g) }; return; } const u = s.ui || ''; if (u === 'press!') g.press(); else if (u === 'rel!') g.up();
+    const y = phone ? g.c.PF.yaw : W.yaw, dx = s.at[0] - W.x, dz = s.at[1] - W.z, d = Math.hypot(dx, dz), f = -dx * Math.sin(y) - dz * Math.cos(y), r = dx * Math.cos(y) - dz * Math.sin(y); if (d < stop) gone = 1; W.joy = !gone && (u === 'go!' || s.ph === 'run') ? { x: r / d, y: -f / d } : { x: 0, y: 0 }; });
+  assert.deepEqual(g.seen, ['go!', 'press!', 'rel!'], `站進圈裡鬆手：${phone ? '手機' : '電腦'}、${at}、${stop}　` + g.seen); assert(shot && shot.q > 0.85 && shot.off < 0.5, `站進圈裡鬆手：${at}、${stop}　` + JSON.stringify([shot, g.S()?.ph]));
+}
 { const g = game(true, [6, 1], 1, false, true), x = g.W.x, z = g.W.z; g.press(); for (let i = 0; i < 30; i++) g.tick(1 / 60, () => {}); assert(Math.hypot(g.W.x - x, g.W.z - z) < 1e-6, '輔助關：按住舉球不會自己跑'); }
 for (const [why, plan] of [['太慢去', {}], ['要按舉球', { run: 1 }], ['沒放開', { run: 1, hold: 1 }], ['太早放開', { run: 1, tap: 1 }]]) {   // 沒做到只說一個詞
   const g = game(false, [5.5, 0], 1), { W } = g; for (let i = 0; i < 2000 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; if (plan.run) { const dx = s.at[0] - W.x, dz = s.at[1] - W.z, d = Math.hypot(dx, dz); W.want = d > 0.15 ? [dx / d * RUN, dz / d * RUN] : [0, 0]; } const t = g.left(); if ((plan.hold || plan.tap) && t < 0.8 && t > 0.7 && !W.setAim) g.press(); if (plan.tap && t < 0.5 && W.setAim) g.up(); });

@@ -9,7 +9,7 @@
 var SETT = null;
 const settSelf = () => !vbSetPhone() || (typeof setRawOn === 'function' && setRawOn());   // 自己跑到球下（手機推搖桿）
 const settNew = () => vbSetPhone() && typeof setHoldUse === 'function' && setHoldUse('set', false);
-const SETT_C = { ang: 62, look: 0.35, near: 0.45, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
+const SETT_C = { ang: 62, look: 0.35, near: 0.45, inn: 0.6 /* 12-30 第一顆：站進看得到的圈裡（圈 0.5～0.66）鬆手就算到，剩一點遊戲帶過去。以前要到 0.22 才算，停在圈邊會一直停住、要剛好朝圓心推才放行 */, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
 const settPitch = () => { const p = 20 + (SETT_C.ang - 35) * 35 / 40; return (vbSetPhone() ? 10 + (p - 20) / 1.4 : p) * Math.PI / 180; };   // vbManualSetShot 反過來：要抬頭幾度
 // 隊友這一下送到網前哪裡：離玩家 2～3.4 公尺（一定要跑，又跑得到）；球多高照要跑多遠
 function settSpot(c, sg) {   // [離網, 左右, 玩家離那裡多遠]
@@ -70,11 +70,11 @@ function settTick(dt) {
     if (t < 0.15) { settDone(false, ''); return false; } settHold('go'); return true;
   }
   // 第一顆：停三次
-  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } S.ring(true, ...S.at); settHold('go'); return true; }
+  if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if ((performance.now() - S.t0) / 1000 < SETT_C.look || !settFree()) { if (t < S.need + 0.4) settDone(false, ''); return false; } if (settSelf() && d < SETT_C.inn) { S.ph = 'wait'; return false; } S.ring(true, ...S.at); settHold('go'); return true; }
   if (S.ph === 'out') return false;
   if (S.aim && !settHeld()) { if (walk.setQ?.manual) walk.setQ = null; S.aim = S.rel = null; }   // 太早放：不算，等一下再按一次就好
   if (S.ph === 'run') {
-    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush()) settHold('go');
+    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush()) { if (d < SETT_C.inn) S.ph = 'wait'; else settHold('go'); }
   }
   if (S.ph === 'wait' || S.ph === 'hold') { S.ring(false); teachFace(S.yaw, settPitch(), dt); }
   if (S.ph === 'wait' && t <= S.need) { if (settHeld()) S.ph = 'hold'; else if (!settFree() || !settSelf()) S.ph = 'hold'; else settHold('press'); }

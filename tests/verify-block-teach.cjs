@@ -37,6 +37,12 @@ for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of 
   assert.deepEqual(g.seen, ['go!', 'jump!', 'move!'], say + g.seen); assert(g.out[0]?.ok && g.out[0].hit.kind === 'stuff', say + JSON.stringify(g.out)); const [vx] = g.c.toLocalOf(g.c.VM.c, g.b.m.position.x + g.b.v.x, g.b.m.position.z + g.b.v.z); assert(vx < 0, say + '球要回對面');
   if (process.env.SHOW) console.log(say, JSON.stringify(g.out[0]));
 }
+for (const phone of [false, true]) for (const at of AT) for (const stop of [0.55, 0.35]) {   // 12-30 走進看得到的圈裡就鬆手：算到了，不能停住再叫他走到圈裡
+  const g = game(phone, at, 0), { W } = g; let gone = 0;
+  for (let i = 0; i < 6000 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; const u = s.ui || ''; if (Math.hypot(s.at[0] - W.x, s.at[1] - W.z) < stop) gone = 1; keys(g, s, !gone && (u === 'go!' || s.ph === 'run'));
+    if (u === 'jump!' && s.ph === 'jump?') g.c.vbJump('block'); if (u === 'move!' && s.ph === 'move?') W.blkAim = Math.max(-0.5, Math.min(0.5, (W.blkAim || 0) + s.dir * 0.05)); });
+  assert(g.out[0]?.ok, `站進圈裡鬆手：${phone ? '手機' : '電腦'}、${at}、${stop}　` + JSON.stringify([g.out, g.seen, g.S()?.ph]));
+}
 let n = 0, ok = 0; const bad = [];
 for (const phone of [false, true]) for (const at of AT) for (const [fps, fr] of Object.entries(FPS)) for (const late of [0.15, 0.25, 0.35]) {   // 第二顆：不停。看到字 late 秒後才動
   const g = game(phone, at, 1), { W } = g; let since = 0, u0 = '', go = false, jump = false;
