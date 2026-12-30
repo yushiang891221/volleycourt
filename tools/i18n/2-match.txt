@@ -737,6 +737,11 @@ TOUCH・出界 | TOUCH · Out | ワンタッチ・アウト
 回擊掌！ | High five! | ハイタッチ！
 {} 想擊掌：按住 T 往左回擊掌 | {0} wants a high five: hold T and go left | {0} がハイタッチ待ち：T長押しで左
 {} 想擊掌：走到他旁邊按 T | {0} wants a high five: walk over and press T | {0} がハイタッチ待ち：近づいてT
+等旁邊的隊友一起撞胸… | Waiting for a teammate to chest bump… | 仲間を待っています…
+一起撞胸！ | Chest bump! | チェストバンプ！
+撞胸！ | Chest bump! | チェストバンプ！
+{} 想撞胸：走到他旁邊選撞胸或擊掌 | {0} wants a chest bump: go over and pick chest bump or high five | {0} がチェストバンプ待ち：近づいてチェストバンプかハイタッチ
+旁邊沒人一起撞胸 | No one was there for the bump… | 相手がいなかった…
 旁邊沒人回擊掌 | No one was there… | だれもいなかった…
 擊掌 ×{} | High five! ×{0} | ハイタッチ！×{0}
 {} 在嘲諷你們 | {0} is taunting you | {0} に挑発された

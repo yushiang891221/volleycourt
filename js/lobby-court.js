@@ -58,6 +58,11 @@ function emoteDrive(av, P) {
   const gy = av.g.getWorldPosition(GROUND_V).y; let minY = Infinity;
   const pts = av._lobbyGp || (av._lobbyGp = [...(av.feet || []).flatMap(f => [-0.052, 0.052].flatMap(x => [-0.08, 0.17].map(z => [f, x, -0.062, z]))), ...av.knees.flatMap(k => [[k, 0, 0, 0.075], [k, 0, 0, -0.05]]), ...av.hands.map(h => [h, 0, -0.08, 0])]);
   for (const [o, x, y, z] of pts) { GROUND_V.set(x, y, z); o.localToWorld(GROUND_V); if (GROUND_V.y < minY) minY = GROUND_V.y; }
+  if (P.lie) {   /* 12-30 躺平：整個人往後倒，髖照關鍵格、最低的地方貼地（遊戲在 avDrive） */
+    const h = av.hipH || 0.9, p = P.lie.pitch; av.root.rotation.x = p; av.root.position.set(0, P.lie.y - h * Math.cos(p), P.lie.d - h * Math.sin(p)); av.g.updateMatrixWorld(true); minY = Infinity;
+    for (const [o, x, y, z] of [...pts, [av.spine, 0, 0.3, -0.12], [av.root, 0, h, -0.12]]) { GROUND_V.set(x, y, z); o.localToWorld(GROUND_V); if (GROUND_V.y < minY) minY = GROUND_V.y; }
+    av.root.position.y += (gy - minY) / (av.g.scale.y || 1); av.root.updateMatrixWorld(true); return;
+  }
   if (minY < gy) { av.root.position.y += (gy - minY) / (av.g.scale.y || 1); av.root.updateMatrixWorld(true); }
 }
 
@@ -287,7 +292,7 @@ export function lobbyCourt(old) {
     // 這一格要擺的姿勢
     let ges = null;   // 比讚、拍手、掛電話、嘲諷的手（avatar-real.js gesOnHand）
     const t = act ? (now - act.t0) / 1000 : -1, rest = still.matches ? AVP.idle : idlePose(i, now / 1000);
-    if (t >= 0 && EMO_KEYS[act.key]) emoteDrive(a, emoKeySample(act.key, t, act.dir).pose);   // 有關鍵影格的（浪子、狗熊、搖頭晃腦、閃身）照影格播；只播姿勢，人留在站位上
+    if (t >= 0 && EMO_KEYS[act.key]) { const P = emoKeySample(act.key, t, act.dir).pose; emoteDrive(a, P); if (P.ges) ges = { k: P.ges, t, w: 1, mv: 0 }; }   // 有關鍵影格的（浪子、狗熊、搖頭晃腦、閃身）照影格播；只播姿勢，人留在站位上
     else if (t >= 0) { const w = Math.max(0, Math.min(1, t / 0.15, (act.dur - t) / 0.25)); emoteDrive(a, avMix(rest, emoPose(act.key, t), w)); if (GES_SEC[act.key]) ges = { k: act.key, t, w, mv: 0 }; }
     else emoteDrive(a, rest); a._ges = ges;
     if (type !== 'stand') stancePose(a, type, mate, ms ? Math.sign((ms.z - s.z) * -Math.sin(at.yaw)) || 1 : 0, (type === 'wide') === (s.z > 0) ? 1 : -1);

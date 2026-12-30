@@ -300,7 +300,7 @@ const LAND_W = [[0, 0], [0.58, 0.58], [0.72, 0.65], [0.92, 0.93], [1.2, 1.12], [
 export const landWarp = (t) => { if (!globalThis.VBSettings?.sample || !(t > 0.58)) return t; let i = 1; while (i < LAND_W.length - 1 && t >= LAND_W[i][0]) i++; const [a, x] = LAND_W[i - 1], [b, y] = LAND_W[i]; return x + (y - x) * (t - a) / (b - a); };
 export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
-  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) { if (!V && !av._fpv) armLimit(av, R, dt, false); return 0; }
+  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || av._ff === 'lie' || !ACT.seq))) { if (!V && !av._fpv) armLimit(av, R, dt, false); return 0; }
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
   let yaw = 0, gw = 0, dd = 0, rw = 0, rl = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1; const tf0 = av._ft || 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }

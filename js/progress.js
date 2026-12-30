@@ -132,6 +132,15 @@ export const EMOTES = {   // 圖示在 js/emote-icons.js
   yaotou: { name: '搖頭晃腦', mail: true },
   thumb: { name: '比讚' },
   clap: { name: '拍手' },
+  // 12-30 使用者挑的八個，一開始就有（資料庫要先貼 supabase/098，輪盤才存得進去）
+  nono: { name: '搖手指' },
+  shh: { name: '噓' },
+  dust: { name: '拍灰塵' },
+  point: { name: '指隊友' },
+  sorry: { name: '抱歉' },
+  towel: { name: '擦地板' },
+  lie: { name: '躺平' },
+  chest: { name: '撞胸' },
   cheer: { name: '歡呼', lv: 5 },
   fire: { name: '火力全開', ach: 'cannon1' },
   wall: { name: '掛電話', ach: 'wall' },   // 12-27 使用者「推牆是什麼？改叫掛電話」；代號不改，已經放進輪盤的人照樣有

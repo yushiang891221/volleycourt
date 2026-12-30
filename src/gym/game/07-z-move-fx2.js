@@ -74,6 +74,7 @@ function moveFxHit2(kind, q, p, v, b) {
 function mfxTrack(key) { let T = MFX2.tr.get(key); if (!T) MFX2.tr.set(key, (T = { hot: 0, gold: false, seen: 0, L: { _l: [], _r: [] }, o: new THREE.Vector3(), has: false })); return T; }
 function mfxTrailAv(key, B, dt, fp) {
   if (MFX.lv !== 2 || !MFX.on || !B || !B.hand_l || !B.hand_r || !B.middle_01_l || !B.lowerarm_l || dt <= 0) return;
+  { const a = fp ? TP.av : key; if (a && (a._ges || a._cb)) { const T = MFX2.tr.get(key); if (T) T.L._l.length = T.L._r.length = 0; return; } }   /* 12-30 比讚、噓、抱歉這些手勢不是揮擊，手邊不要有淡藍色弧光 */
   const X = MFX2, T = mfxTrack(key), now = performance.now(), org = fp ? null : X.o.setFromMatrixPosition(B.pelvis.matrixWorld); T.seen = now; T.hot *= Math.exp(-dt * 7); 
   const moved = org && T.has && org.distanceTo(T.o) > 1.5;
   for (const s of [(fp ? myLeft() : key.left) ? '_l' : '_r']) {   /* 12-15 只記慣用手：只有那隻手會畫弧光 */

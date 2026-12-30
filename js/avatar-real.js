@@ -27,6 +27,7 @@ import { HIDE, hideCloth, headHide, farAttrs, farSlim } from './far-hide.js';
 import { EYE_ON, lidMorph, eyeMat, eyeTick } from './eye-life.js';
 import { FORM_ON, skinForm, formGlsl } from './skin-form.js';
 import { CONTACT_ON, contactClose } from './avatar-contact.js';
+import { MORE, chestOnHand, towelOff } from './avatar-emotes.js';
 import { RAMP, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat, olShader, olSee, OL_CULL } from './look-shade.js';
 import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
@@ -2600,15 +2601,27 @@ export const CALL = { go: 0.72, hang: 1.0 };   // 掛電話：第幾秒手從耳
 export const GES = { beat: 0.26, first: 0.2 };   // 拍手：第一下在第幾秒、每幾秒一下
 export const clapGap = (t) => { const c = Math.abs(Math.sin(Math.PI * (t - GES.first) / GES.beat)); return t < GES.first - GES.beat / 2 ? 1 : Math.max(0, (c - 0.28) / 0.72); };   // 0＝合起來（停約 0.05 秒，看得到碰在一起）、1＝張開
 function gesOnHand(av, R, ds) {
-  const G = av._ges, B = R.B; if (!G || !(G.w > 0.01) || !B.hand_l || !R.T.handRest) return;
-  const w = G.w * G.w * (3 - 2 * G.w), HD = R.T.hands;
-  const arm = (x, W, pole, f, n) => {
+  const G = av._ges, B = R.B; if (av._towel && !(G && G.k === 'towel')) towelOff(av); if (!B.hand_l || !R.T.handRest) return;
+  if (av._cb && av._cb.w > 0.01) chestOnHand(av, R, ds, (w) => gesKit(av, R, ds, w, {}));   // 12-30 兩個人撞胸（07-z-chest.js）
+  if (!G || !(G.w > 0.01)) return;
+  const w = G.w * G.w * (3 - 2 * G.w), K = gesKit(av, R, ds, w, G), { arm, fing } = K;
+  if (MORE[G.k]) { MORE[G.k](K); return; }   // 12-30 新的八個（js/avatar-emotes.js）
+  gesOld(av, R, ds, G, w, arm, fing);
+}
+// 擺手勢用的工具：arm 手腕放哪、手肘朝哪、手指朝哪、掌心朝哪；fing 手型；axes 胸口的方向
+function gesKit(av, R, ds, w, G) {
+  const B = R.B, HD = R.T.hands;
+  const arm = (x, W, pole, f, n, k = 1) => { const w = K.w * k; if (w < 0.004) return;
     const up = B['upperarm_' + x], lo = B['lowerarm_' + x], ha = B['hand_' + x], hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
     ikArm(B, x, W, pole); up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), w); up.updateMatrixWorld(true);
     f = f.clone().normalize(); n = n.clone().addScaledVector(f, -n.dot(f)).normalize();
     const Rr = R.T.handRest[x], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
     setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), w)); };
-  const fing = (x, name, only) => FINGER_BONES(x).forEach((m, j) => { if (!only || only.test(m)) B[m].quaternion.slerp(HD[name][x][j], w); });
+  const fing = (x, name, only) => FINGER_BONES(x).forEach((m, j) => { if (!only || only.test(m)) B[m].quaternion.slerp(HD[name][x][j], K.w); });
+  const x = av.left ? 'l' : 'r', K = { av, R, B, G, t: G.t || 0, w, ds, fp: !!av._fpv, x, y: x === 'l' ? 'r' : 'l', arm, fing, axes: (sd) => chestAxes(B, sd), wpos, rotWorld, plantMove }; return K;
+}
+function gesOld(av, R, ds, G, w, arm, fing) {
+  const B = R.B;
   if (G.k === 'thumb') {
     const x = av.left ? 'l' : 'r', { cu, ci, cf } = chestAxes(B, x), S = wpos(B['upperarm_' + x]), t = G.t, s = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
     const go = s((t - 0.08) / 0.16) + 0.12 * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.2) / 0.2)));   // 先收在肩膀旁，再推出去、超過一點點回來

@@ -82,6 +82,16 @@ const AVP = {
   clap: { sh: [[-0.95, 0.25], [-0.95, 0.25]], el: [1.5, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.06, 0.06], sp: 0.03, tw: 0, arm: 0, gait: 1 },
   wall: { sh: [[-1.9, 0.35], [0.35, 0.75]], el: [2.2, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.1, 0.1], sp: -0.04, tw: 0, arm: 0, gait: 1 },   // 掛電話（12-27 使用者，以前叫推牆）
   taunt: { sh: [[-0.8, 0.2], [-1.6, 0]], el: [1.6, 2.2], hip: [0.12, 0.12], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: 0, tw: 0, arm: 0, gait: 0.5 },   // 12-27 使用者：一手遮鼻子嘴巴、一手在胸前左右搧、身體左右搖、腳左右踩
+  // 12-30 使用者挑的：搖手指、噓、拍灰塵、指隊友、抱歉、撞胸（等人回）。手確實的位置在 js/avatar-emotes.js
+  nono: { sh: [[-0.9, 0.3], [0.35, 0.75]], el: [2.0, 1.5], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.1, 0.1], sp: -0.03, tw: 0, arm: 0, gait: 1 },
+  shh: { sh: [[-1.2, 0.1], [0.02, 0.12]], el: [2.2, 0.25], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.08, 0.08], sp: 0.06, tw: 0, arm: 0, gait: 1 },
+  dust: { sh: [[-1.1, -0.3], [0.02, 0.15]], el: [2.0, 0.25], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.08, 0.08], sp: -0.03, tw: 0, arm: 0, gait: 1 },
+  point: { sh: [[-1.4, 0.2], [0.02, 0.12]], el: [0.4, 0.25], hip: [0.05, 0.05], kn: [0.12, 0.12], hab: [0.08, 0.08], sp: 0, tw: 0, arm: 0, gait: 1 },
+  sorry: { sh: [[-0.95, 0.25], [-0.95, 0.25]], el: [1.9, 1.9], hip: [0.05, 0.05], kn: [0.1, 0.1], hab: [0.03, 0.03], sp: 0.05, tw: 0, arm: 0, gait: 1 },
+  chest: { sh: [[-0.3, 0.7], [-0.3, 0.7]], el: [0.7, 0.7], hip: [0.08, 0.08], kn: [0.18, 0.18], hab: [0.1, 0.1], sp: -0.04, tw: 0, arm: 0, gait: 1 },
+  wipe: { sh: [[-1.3, 0.1], [-0.9, 0.3]], el: [0.4, 0.8], hip: [1.6, 1.6], kn: [2.2, 2.2], hab: [0.3, 0.3], sp: 0.7, tw: 0, arm: 0, gait: 0, head: [0.05, 0] },   // 擦地板：蹲到底、膝蓋打開、上身往前壓
+  star: { sh: [[-0.05, 1.45], [-0.05, 1.45]], el: [0.12, 0.12], hip: [0.02, 0.02], kn: [0.06, 0.06], hab: [0.42, 0.42], sp: 0, tw: 0, arm: 0, gait: 0, head: [0.05, 0] },   // 躺平：大字
+  star2: { sh: [[-0.05, 1.45], [-0.05, 1.5]], el: [0.12, 0.2], hip: [0.02, 0.02], kn: [0.06, 0.1], hab: [0.42, 0.45], sp: 0, tw: 0, arm: 0, gait: 0, head: [0.02, 0.4] },
   // 球拍：準備（拍頭在前上方）、上手（拉拍→擊球→收拍）、側身抽球
   rkReady: { sh: [[-1.2, 0.6], [-0.8, 0.25]], el: [1.5, 0.9], hip: [0.55, 0.55], kn: [0.95, 0.95], sp: 0.35, tw: 0, arm: 0 },
   rkOverCock: { sh: [[-2.6, 0.75], [-2.7, 0.1]], el: [2.1, 0.2], hip: [0.2, 0.4], kn: [0.3, 0.6], sp: -0.25, tw: 0.5, arm: 0 },
@@ -203,6 +213,31 @@ const EMO_KEYS = {
     { dt: 0.15, pose: { sh: [[-0.1, 1.5], [-0.28, -1.4]], el: [0.12, 0.18], hip: [0.25, -0.25], kn: [0.48, 0.08], hab: [0.48, 0.65], tw: -0.12 }, ease: 'linear', move: [0.7, 0] },
     { dt: 0.3, pose: 'idle', ease: 'smooth', move: [0.7, 0] },
   ],
+  /* 12-30 使用者「可以從口袋掏出毛巾，然後再放回去」：站著掏 → 蹲下擦三趟 → 站起來塞回去；手和毛巾在 js/avatar-emotes.js（TOWEL 的秒數要跟這裡一樣） */
+  towel: [
+    { dt: 0, pose: 'idle', move: [0, 0] },
+    { dt: 0.34, pose: { hip: [0.06, 0.06], kn: [0.14, 0.14], sp: 0.1, tw: -0.1 }, move: [0, 0] },
+    { dt: 0.4, pose: { hip: [0.2, 0.2], kn: [0.4, 0.4], sp: 0.12 }, move: [0, 0] },
+    { dt: 0.34, pose: 'wipe', move: [0, 0] },
+    { dt: 1.34, pose: 'wipe', move: [0, 0] },
+    { dt: 0.36, pose: { hip: [0.06, 0.06], kn: [0.14, 0.14], sp: 0.1, tw: -0.1 }, move: [0, 0] },
+    { dt: 0.2, pose: { hip: [0.05, 0.05], kn: [0.12, 0.12], sp: 0.1, tw: -0.1 }, move: [0, 0] },
+    { dt: 0.32, pose: 'idle', move: [0, 0] },
+  ],
+  /* 12-30 躺平：直直往後倒成大字 → 躺一下 → 坐起來 → 單膝 → 站起來。lie＝[髖往前移多少, 髖多高, 身體往前倒幾弧度, 哪裡貼地（1 最低點、2 軀幹）]，跟撲救的關鍵格一樣用（avDrive）；腳一直在原地 */
+  lie: [
+    { dt: 0, pose: 'idle', lie: [0, 0.98, 0, 1], move: [0, 0] },
+    { dt: 0.2, pose: { sh: [[-0.25, 1.1], [-0.25, 1.1]], el: [0.2, 0.2], hip: [0, 0], kn: [0.06, 0.06], sp: -0.06, head: [-0.1, 0] }, lie: [-0.09, 0.97, -0.09, 1], move: [0, 0] },
+    { dt: 0.2, pose: { sh: [[-0.35, 1.35], [-0.35, 1.35]], el: [0.15, 0.15], hip: [0.02, 0.02], kn: [0.08, 0.08], hab: [0.1, 0.1], sp: -0.04, head: [0.15, 0] }, ease: 'linear', lie: [-0.24, 0.88, -0.45, 1], move: [0, 0] },
+    { dt: 0.17, pose: { sh: [[-0.2, 1.45], [-0.2, 1.45]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.08, 0.08], hab: [0.25, 0.25], sp: 0, head: [0.3, 0] }, ease: 'linear', lie: [-0.38, 0.13, -1.5, 2], move: [0, 0] },
+    { dt: 0.1, pose: { sh: [[-0.45, 1.4], [-0.45, 1.4]], el: [0.3, 0.3], hip: [0.3, 0.22], kn: [0.25, 0.2], hab: [0.3, 0.3], sp: 0.05, head: [0.2, 0] }, ease: 'out', lie: [-0.38, 0.17, -1.46, 2], move: [0, 0] },
+    { dt: 0.14, pose: 'star', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
+    { dt: 1.0, pose: 'star2', lie: [-0.38, 0.12, -1.5, 2], move: [0, 0] },
+    { dt: 0.34, pose: { sh: [[0.55, 0.35], [0.55, 0.35]], el: [0.15, 0.15], hip: [1.0, 1.1], kn: [1.0, 1.3], hab: [0.15, 0.15], sp: 0.3, head: [0.1, 0] }, lie: [-0.3, 0.3, -0.5, 1], move: [0, 0] },
+    { dt: 0.28, pose: 'getKnee', lie: [-0.24, 0.44, 0.6, 1], move: [0, 0] },
+    { dt: 0.25, pose: 'getLunge', lie: [-0.12, 0.64, 0.3, 1], move: [0, 0] },
+    { dt: 0.3, pose: 'idle', lie: [0, 0.98, 0, 1], move: [0, 0] },
+  ],
 };
 function emoKeyDuration(key) { return EMO_KEYS[key].reduce((sum, frame) => sum + frame.dt, 0); }
 function emoKeyPose(pose) {
@@ -224,12 +259,15 @@ function emoKeySample(key, time, dir = 1) {
   let pose = b.ease === 'spline' ? emoKeySpline([frames[Math.max(0, i - 2)], a, b, frames[Math.min(frames.length - 1, i + 1)]].map((f) => emoKeyPose(f.pose)), u) : avMix(emoKeyPose(a.pose), emoKeyPose(b.pose), ease);
   if (dir < 0) pose = { ...pose, sh: [pose.sh[1], pose.sh[0]], el: [pose.el[1], pose.el[0]], hip: [pose.hip[1], pose.hip[0]], kn: [pose.kn[1], pose.kn[0]], hab: [pose.hab[1], pose.hab[0]], shy: [pose.shy[1], pose.shy[0]], tw: -pose.tw, ankle: [pose.ankle[1], pose.ankle[0]], head: [pose.head[0], -pose.head[1]], lean: -pose.lean };
   pose = { ...pose, emo: key };   /* 標記炫技：新角色看到就把手推出身體外（js/avatar-real.js armClear） */
+  if (key === 'towel') { pose.ges = key; pose.gt = time; }   // 手和毛巾照時間擺（js/avatar-emotes.js）
+  if (a.lie) { const e = clamp(ease, 0, 1), L = (j) => a.lie[j] + (b.lie[j] - a.lie[j]) * e; pose.lie = { side: false, sn: 0, d: L(0), y: L(1), pitch: L(2), roll: 0, ga: a.lie[3], gb: b.lie[3], u: e }; }   // 躺平：整個人倒下去（avDrive、大廳 emoteDrive）
   return { pose, move: [dir * (a.move[0] + (b.move[0] - a.move[0]) * ease), a.move[1] + (b.move[1] - a.move[1]) * ease], done: time >= emoKeyDuration(key) };
 }
-const GES_SEC = { thumb: 1.1, clap: 1.1, wall: 1.7, taunt: 2 };
+const GES_SEC = { thumb: 1.1, clap: 1.1, wall: 1.7, taunt: 2, nono: 1.5, shh: 1.5, dust: 1.5, point: 1.3, sorry: 1.6, chest: 1.3 };
 function emoPose(k, t) {
   if (k === 'slap') return AVP.hi5Hit;
   if (k === 'gather') return AVP.hi5Two;
+  if (k === 'cbw') return AVP.chest;   // 撞胸（比賽裡）：手和跳由 07-z-chest.js 算
   if (GES_SEC[k]) return { ...AVP[k], ges: k, gt: t };
   return AVP.hi5Up;
 }
