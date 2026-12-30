@@ -91,4 +91,12 @@ const { pathToFileURL } = require('node:url');
   J.drawJerseyTorso(a, 512, 300, { style: 16 }, 3); J.drawJerseyTorso(b, 512, 300, { style: 16 }, 3);
   assert.equal(a.log.calls, b.log.calls);
   ok('25 款 × 4 種版位都畫得出來、背面名字跟號碼都在、花紋每次一樣');
+
+  // 12-31 盃賽獎品「2027」：正面、背面（接縫兩邊）都是 2、球、2、7，字不能寬到手臂會遮住
+  { const { draw2027 } = await import(pathToFileURL(path.join(__dirname, '../js/jersey-2027.js')).href), put = [], img = [], keep = global.document;
+    const G = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? (s) => ({ width: s.length * 90, actualBoundingBoxAscent: 172 }) : k === 'fillText' ? (s, x) => put.push([s, x]) : k === 'drawImage' ? (c, x, y, w) => img.push(x + w / 2) : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+    global.document = { createElement: () => ({ getContext: () => G }) }; try { draw2027(G, 1024, 512); } finally { global.document = keep; }
+    assert.equal(put.map((p) => p[0]).join(''), '227PLAY ONE'.repeat(3), '正面一次、背面接縫兩邊各一次'); assert.equal(img.length, 3, '三排都有球');
+    const near = (x, c) => Math.abs(x - c) < 1024 * 0.15; for (const [i, c] of [512, 0, 1024].entries()) { assert.ok(near(img[i], c)); for (const [, x] of put.slice(i * 4, i * 4 + 3)) assert.ok(near(x, c), `字太寬 ${x}`); }
+    ok('盃賽獎品 2027：正面背面都有字和球'); }
 })().catch((e) => { console.error(e); process.exit(1); });

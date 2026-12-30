@@ -14,7 +14,7 @@ export const LIMITED_TEES = [
 export const LIMITED_COLORS = { black: '#121212', white: '#F4F3EF' };
 export const LIMITED_BODY = LIMITED_COLORS.black;
 export const LIMITED_FONT = 'LXGW WenKai TC';
-// 第 5 款（tee＝4）＝盃賽獎品「2027」白球衣，花紋在 js/jersey-2027.js；不能在七天任務領，前四名才有（supabase/100）
+// 第 5 款（tee＝4）＝盃賽獎品「2027」白球衣，花紋在 js/jersey-2027.js；不能在七天任務領，前四名才有（supabase/099）
 export const TEE_CUP = 4;
 export const teeBase = (kind) => (kind === TEE_CUP ? { body: J2027.body, trim: J2027.ink } : { body: LIMITED_BODY, trim: '#222222' });
 
