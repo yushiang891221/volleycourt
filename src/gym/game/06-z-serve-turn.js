@@ -119,16 +119,16 @@ function srvGrid(a) {
   { const [ox, oz] = toWorldOf(c, 0, 0), [ax, az] = toWorldOf(c, sg, 0), [bx, bz] = toWorldOf(c, 0, 1); g.gc.matrix.set(ax - ox, 0, bx - ox, ox, 0, 1, 0, 0, az - oz, 0, bz - oz, oz, 0, 0, 0, 1); g.gc.matrixWorldNeedsUpdate = true; }   // x＝離網幾公尺（對面那邊）、z＝左右
   const quad = (x0, x1, z0, z1, col, o, up = 0) => { for (let i = 0; i < 4; i++) { P.setXYZ(q * 4 + i, i < 2 ? x0 : x1, SGR.y + (i < 2 ? 0 : up), i % 2 ? z1 : z0); K.setXYZW(q * 4 + i, col[0], col[1], col[2], o); } q++; };
   const ok = a.inside, line = ok ? SGR.cream : SGR.grey, W = 0.045, X = 0.12;   // 橫線粗一點：從底線看過去是扁的
-  const soft = mapSoft(), lo = soft ? 0.8 : 0.55; quad(3, 9, -4.5, 4.5, soft ? SGR.ink : line, soft ? 0.24 : 0.07);   // 沙、雪、水面很亮又花：墊一片淡淡的深色（跟地圖那邊的圈同一個做法）
+  const soft = mapSoft(), lo = soft ? 0.8 : 0.55; quad(3, 9, -4.5, 4.5, soft ? SGR.ink : line, soft ? 0.24 : 0.02);   // 沙、雪、水面很亮又花：墊一片淡淡的深色（跟地圖那邊的圈同一個做法）
   quad(6 - X, 6 + X, -4.5, 4.5, line, lo); quad(3, 9, -1.5 - W, -1.5 + W, line, lo); quad(3, 9, 1.5 - W, 1.5 + W, line, lo);
   if (ok) {
     const x0 = a.depth >= 6 ? 6 : a.depth >= 3 ? 3 : 0.3, x1 = a.depth >= 6 ? 9 : a.depth >= 3 ? 6 : 3, zi = clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2), z0 = -4.5 + zi * 3, z1 = z0 + 3;
-    quad(x0, x1, z0, z1, SGR.sun, 0.62);
+    quad(x0, x1, z0, z1, SGR.sun, 0.88);
     quad(x0, x0 + X * 2, z0, z1, SGR.sun, 0.95); quad(x1 - X * 2, x1, z0, z1, SGR.sun, 0.95); quad(x0, x1, z0, z0 + W * 2, SGR.sun, 0.95); quad(x0, x1, z1 - W * 2, z1, SGR.sun, 0.95);
   }
   const d = Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz), tilt = Math.max(0, 0.35 - Math.atan2(camera.position.y, d));
   if (a.tossed && a.hi - a.lo > 0.05) {   // 左右能滑到哪
-    const h = clamp(d * 0.018, 0.12, 0.3), up = 2 * h * Math.sin(tilt), i = h * 0.45;
+    const h = clamp(d * 0.009, 0.06, 0.15), up = 2 * h * Math.sin(tilt), i = h * 0.45;
     quad(a.depth - h, a.depth + h, a.lo - i, a.hi + i, SGR.ink, 0.85, up); quad(a.depth - h + i, a.depth + h - i, a.lo, a.hi, ok ? SGR.cream : SGR.grey, 1, up);
   }
   P.needsUpdate = K.needsUpdate = true; g.cells.geometry.setDrawRange(0, q * 6);
