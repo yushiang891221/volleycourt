@@ -362,8 +362,10 @@ function vmAiPlayback(a, dt, now, ox, oz) {
     if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
   { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手
-  if (a.poseC !== lp.pose) { a.poseC = lp.pose; a.poseT = 0; }
-  a.poseT = (a.poseT || 0) + dt; a.pose = lp.pose; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;
+  /* 12-30 撲救先撲出去、等伺服器的消息（07-z-dive-lead.js dvlEarly）；消息到了接著撲，不重來 */
+  if (a._pre && (lp.pose >= 10 && lp.pose <= 12 || now - a._pre.t > 230)) { if (lp.pose >= 10 && lp.pose <= 12) a.poseC = lp.pose; a._pre = null; }
+  const poseN = a._pre ? a._pre.pose : lp.pose; if (a.poseC !== poseN) { a.poseC = poseN; a.poseT = 0; }
+  a.poseT = (a.poseT || 0) + dt; a.pose = poseN; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;
   if (a.netJump) { const j = a.netJump; j.age += dt; y = vmAiJumpHeight(j, j.age); if (j.age > j.vy / j.g && y === 0) { a.netJump = null; a.netLanded = true; a.netGroundAt = j.t + j.vy / j.g * (1 + 1 / Math.sqrt(j.down)); } }
   else if (a.netLanded) y = buf[buf.length - 1].stamp < a.netGroundAt ? 0 : a.netY;
   a.y = y;
@@ -483,9 +485,10 @@ function vmRenderAi(dt) {
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
-    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0), av.g.position.z - (a._sfz || 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
+    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
     const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
+    if (typeof dvlStep === 'function') [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);

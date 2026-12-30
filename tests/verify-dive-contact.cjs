@@ -59,3 +59,49 @@ assert.match(moc, /DM = diveMeet\(/); assert.match(moc, /DM\.rel\.copy/);
 const D = eval('(' + moc.match(/DIVE_MEET = (\{[^}]+\})/)[1] + ')'); assert(D.r > 0.45 && D.r < 0.65, '球要落在前臂到手'); assert(D.max <= 0.6 && D.speed <= 5, '補位不能太遠、太快');
 assert.doesNotMatch(cut(net, 'avDiveBall') + cut(moc, 'diveMeet'), /walk\.(x|z)\s*[+\-*]?=[^=]|\.v\.(set|add|x\s*=)|ball\.v\.(set|copy)/, '只動畫面，不改位置和球速');
 console.log('PASS 撲救碰球：回放和當下都碰在手上');
+// 5. 12-30 使用者「看回放的時候或是看 AI 在魚躍接球的時候 球都會穿模」：電腦接重扣，判定是球最靠近身體正中央才碰到 → 畫面上的人要先退好，球才會落在手前面（07-z-dive-lead.js）
+//   用伺服器的比賽核心真的扣 40 顆，一格一格跑：碰球那一刻球要在人前面夠遠（不插進頭和背）、又不能遠到手碰不到；遊戲裡的位置、球路跟沒有這段時一模一樣
+(async () => {
+  const { pathToFileURL } = require('node:url'), D = path.join(__dirname, '../server/match/'), { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href); require('../js/court-formations.js');
+  const lead = read('src/gym/game/07-z-dive-lead.js'), DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
+  const run = (on) => {
+    let clock = 1e5; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM, R = [], trace = []; g.setState(JSON.parse(fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'))); g.walk.x = g.walk.z = 40; g.GAME_RNG.s = 7;
+    g.vmApplyRoomRules({ to: 99, bestOf: 1, tactics: 'roles' }); g.VB.ts = 0.7; g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(6).fill(null), Array(6).fill(null)]);
+    const pos = (id) => V.ai.get(id), step = new Function('THREE', 'clamp', 'VM', 'VB', 'balls', 'vmW', 'vmL', 'vmSide', 'vmPos', 'vmTouchNow', 'DIVE_D', 'window', lead + '\nreturn dvlStep;')({ Vector3: class extends V3 { length() { return Math.sqrt(this.lengthSq()); } } }, clamp, V, g.VB, g.balls, g.vmW, g.vmL, g.vmSide, pos, () => V.touch, DIVE_D, {});
+    const BX = [2.6, 6.2, 7.4, 6.2, 2.6, 7.4], BZ = [-3, -3, 0, 3, 3, 0]; let ball = null; for (let i = 0; i < 2400 && V.phase !== 'rally'; i++) { clock += 1000 / 60; g.step(1 / 60); } ball = V.ball; assert(ball, '比賽要能發出第一球');
+    for (let f = 0; f < 40 * 110; f++) { clock += 1000 / 60; const m = f % 110, ci = Math.floor(f / 110), tm = ci % 2, all = [...V.ai.values()], A = all.filter((a) => a.team === tm), O = all.filter((a) => a.team !== tm); V.next = V.brk = null; V.phase = 'rally'; V.ball = ball; if (!g.balls.includes(ball)) g.balls.push(ball);
+      if (m < 6) { const [x, z] = g.vmW(g.vmSide(1 - tm) * 0.9, ((ci * 37) % 60) / 10 - 3); ball.m.position.set(x, 2.95, z); ball.v.set(0, 0, 0); ball.rest = 0; ball.floorHit = null; ball.done = false; V.touch = { team: 1 - tm, n: 2, last: O[1].id }; V.poss = [null, null];
+        for (const L of [A, O]) L.forEach((a, i) => { const s = g.vmSide(a.team); Object.assign(a, { x: s * BX[i], tx: s * BX[i], z: BZ[i] * s, tz: BZ[i] * s, vx: 0, vz: 0, y: 0, pose: 0, swingT: 0, down: 0, reactAt: 0, kt: 0, _dvl: null, _yaw: null }); }); }
+      if (m === 6) { const h = ci >> 1, s = g.vmSide(tm), at = A[[1, 2, 3, 5][h % 4]], p = g.vmL(ball.m.position.x, ball.m.position.z), lat = [0.35, -0.35, 0.6, -0.6, 0.9, -0.9, 0.2, -0.2][(h >> 2) % 8], tx = s * Math.min(8.3, Math.abs(at.x) + [0.2, 0.7, 1.2][h % 3]), tz = at.z + lat, T = Math.hypot(tx - p[0], tz - p[1]) / [17, 20, 23][(h * 5) % 3], b0 = ball.m.position.clone(), [ex, ez] = g.vmW(tx, tz); g.GAME_RNG.s = 1000 + ci * 7919;
+        g.vbLaunch(ball, b0, b0.clone().set((ex - b0.x) / T, (BALL_R - b0.y) / T + 4.9 * T, (ez - b0.z) / T), 'spike', 0.85, false, O[4].id); g.vmOnTouch(ball, O[4].id, 'spike'); }
+      const k0 = `${V.touch.team}${V.touch.n}${V.touch.last}`, B0 = ball.m.position.clone(); g.step(1 / 60); const k1 = `${V.touch.team}${V.touch.n}${V.touch.last}`; if (m >= 6) for (const a of all) trace.push(a.x, a.z, a.pose);
+      if (!on || m < 6) continue;
+      for (const a of all) { const [x, z] = g.vmW(a.x, a.z), dv = a.pose >= 10 && a.pose <= 12 && a.swingT > 0; if (!dv || a._yaw == null) a._yaw = Math.atan2(B0.x - x, B0.z - z); const [sx, sz] = step(a, { g: { rotation: { y: a._yaw } } }, x, z, 1 / 60); assert(Number.isFinite(sx + sz) && Math.hypot(sx - x, sz - z) < 1.8, '人不能挪太遠');
+        if (dv && k0 !== k1 && V.touch.last === a.id && a._dvl.t - a._dvl.d0 > 0.03) { const y = a._yaw + DIVE_D[a.pose - 10], bx = B0.x - sx, bz = B0.z - sz, gx = B0.x - x, gz = B0.z - z; R.push({ side: a.pose !== 10, ahead: bx * Math.sin(y) + bz * Math.cos(y), was: gx * Math.sin(y) + gz * Math.cos(y) }); } } }
+    return { R, trace };
+  };
+  const A = run(true), B = run(false); assert.deepEqual(A.trace, B.trace, '只動畫面：電腦跑的位置、什麼時候撲都不能變');
+  const n = A.R.length, ok = A.R.filter((r) => (r.side ? r.ahead > 0.55 && r.ahead < 1.15 : r.ahead > 0.75 && r.ahead < 1.4)).length, before = A.R.filter((r) => (r.side ? r.was > 0.55 : r.was > 0.75)).length;
+  assert(n >= 15, `要有夠多次撲救可以看（${n}）`); assert(ok / n >= 0.85, `碰球那一刻球要在人前面：${ok}／${n}`); assert(before / n < 0.4, `對照：沒有退位時只有 ${before}／${n}（電腦的規則改了就要重看這一段）`);
+  for (const f of ['engine/ai.js', 'server/match/game-core.mjs']) assert.doesNotMatch(read(f), /_dvl\b/, f + '：判定不能看畫面挪了多少');
+  // 回放：電腦的位置錄的是畫面上的（退好的）位置，播的時候骨架和位置才對得起來
+  assert.match(read('src/gym/game/13-match-6v6.js'), /dvlStep\(a, av, x, z, dt\)[\s\S]*av\.g\.position\.set\(x, 0, z\)/, '挪好的位置要真的畫上去'); assert.match(cut(rp, 'recFrame'), /npcRow\(a\.id, a\.av\.g/, '重播要錄畫面上的位置');
+  assert.match(cut(net, 'vmWireReceive') + read('src/gym/game/13-match-6v6.js').match(/function vmStatePayload[\s\S]*?\n}/)[0], /vmW\(a\.x, a\.z\)/, '送出去的是遊戲位置');
+  console.log(`PASS 電腦撲救：碰球時球在手前面 ${ok}／${n}（沒退位時 ${before}／${n}），遊戲位置沒變`);
+  // 6. 連線看電腦：消息晚一趟網路，畫面上先撲、球貼手等一下。猜錯人會抽一下 → 真的對打 20 分鐘，先撲的要幾乎都真的撲；一定只在加入者那邊、有時限
+  { let clock = 1e6; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM; g.setState(JSON.parse(fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'))); g.walk.x = g.walk.z = 40; g.GAME_RNG.s = 11;
+    g.vmApplyRoomRules({ to: 999, bestOf: 1, tactics: 'roles' }); g.VB.ts = 0.7; g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(6).fill(null), Array(6).fill(null)]);
+    const L = new Function('THREE', 'clamp', 'VM', 'VB', 'balls', 'vmW', 'vmL', 'vmSide', 'vmPos', 'vmTouchNow', 'DIVE_D', 'window', lead + '\nreturn { dvlPlan, dvlMine, dvlSure, dv0 };')({ Vector3: class extends V3 { length() { return Math.sqrt(this.lengthSq()); } } }, clamp, V, g.VB, g.balls, g.vmW, g.vmL, g.vmSide, (id) => V.ai.get(id), () => V.touch, DIVE_D, {});
+    const pre = [], real = [], last = {}, cool = {}; for (let f = 0; f < 60 * 60 * 20; f++) { clock += 1000 / 60; const t = f / 60;
+      if (V.phase === 'rally' && V.ball) for (const a of V.ai.values()) { if (L.dv0(a) || a.y > 0.05 || t < cool[a.id]) continue; const [x, z] = g.vmW(a.x, a.z), [px, pz] = g.vmW(a._px ?? a.x, a._pz ?? a.z), P = L.dvlPlan(a, x, z, (x - px) * 60, (z - pz) * 60); if (P && P[0] - P[8] <= 0.02 && L.dvlMine(a, P) && L.dvlSure(a, V.ball)) { cool[a.id] = t + 0.6; pre.push([a.id, t]); } }
+      for (const a of V.ai.values()) { a._px = a.x; a._pz = a.z; } g.step(1 / 60); for (const a of V.ai.values()) { const q = L.dv0(a); if (q && !last[a.id]) real.push([a.id, t]); last[a.id] = q; } }
+    const right = pre.filter((p) => real.some((r) => r[0] === p[0] && r[1] - p[1] > -0.1 && r[1] - p[1] < 0.2)).length; assert(pre.length >= 8 && right / pre.length >= 0.8, `先撲要猜得準：${right}／${pre.length}（真的撲 ${real.length} 次）`); console.log(`PASS 連線先撲：20 分鐘對打猜對 ${right}／${pre.length}，真的撲 ${real.length} 次`); }
+  assert.match(lead, /if \(!VM\.host && VM\.wire && DVL\.pre\) dvlEarly/, '先撲、貼手等只有加入者做'); assert.match(lead, /ms: clamp\(netLat\('srv'\) \* 1000 \+ 70, 80, 170\)/, '貼手等最多 0.17 秒'); assert.doesNotMatch(lead, /NET\.tx|publish/, '不多送任何訊息');
+  // 7. 球碰到那一格推到前臂表面：兩隻手都不陷進去、最多挪 18 公分
+  { const mk = (x, y, z) => ({ getWorldPosition: (o) => o.copy(new V3(x, y, z)) }), P3 = class extends V3 { clampLength(a, b) { const l = Math.sqrt(this.lengthSq()); return l > b ? this.multiplyScalar(b / l) : this; } length() { return Math.sqrt(this.lengthSq()); } divideScalar(k) { return this.multiplyScalar(1 / k); } clone() { return new P3(this.x, this.y, this.z); } sub(o) { return this.addScaledVector(o, -1); } add(o) { return this.addScaledVector(o, 1); } dot(o) { return this.x * o.x + this.y * o.y + this.z * o.z; } addScaledVector(o, k) { this.x += o.x * k; this.y += o.y * k; this.z += o.z * k; return this; } };
+    const off = new Function('THREE', 'clamp', 'BALL_R', 'BALL_VIS', 'RB_P', cut(net, 'diveBallOff') + '\nreturn diveBallOff;')({ Vector3: P3 }, clamp, BALL_R, 1.125, new P3());
+    const av = { real: { B: { lowerarm_l: mk(0.1, 0.7, 0), lowerarm_r: mk(-0.1, 0.7, 0), hand_l: mk(0.035, 0.6, 0.24), hand_r: mk(-0.035, 0.6, 0.24) } } }, seg = (p, s) => { const e = new P3(0.1 * s, 0.7, 0), h = new P3(0.035 * s, 0.6, 0.24), u = h.clone().sub(e), l = u.length(); u.divideScalar(l); const d = p.clone().sub(e), t = clamp(d.dot(u), 0, l + 0.12); return d.addScaledVector(u, -t).length(); };
+    for (const [x, y, z] of [[0, 0.72, 0.2], [0.05, 0.75, 0.15], [-0.12, 0.7, 0.2], [0, 0.9, 0.2]]) { const p = new P3(x, y, z), o = off(av, p), q = p.clone().addScaledVector(o, 1), m = Math.min(seg(q, 1), seg(q, -1)); assert(o.length() <= 0.181, '最多挪 18 公分'); assert(m > BALL_R * 1.125 + 0.02, `球要在前臂外面（${m.toFixed(3)}）`); assert(m < 0.2, `球要貼著手（${m.toFixed(3)}）`); }
+    console.log('PASS 球推到前臂表面'); }
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
