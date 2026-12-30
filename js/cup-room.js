@@ -21,7 +21,7 @@ const net = () => window.VBCupRoom, mask = (s) => (window.VBProfanity?.maskText 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 let d = null, ui = null, cup = null, color = 0, armed = 0, hooked = false, raf = 0, drag = null, pen = null, pill = null, news = false;
-let cssP; const loadCss = () => cssP ||= new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/cup-room.css?v=1225'; l.onload = l.onerror = () => ok(); document.head.append(l); });
+let cssP; const loadCss = () => cssP ||= new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/cup-room.css?v=1230'; l.onload = l.onerror = () => ok(); document.head.append(l); });
 
 function build() {
   d = panel('cup-room'); const b = d.querySelector('.k-b');

@@ -1,7 +1,7 @@
 /* 盃賽戰術板（js/cup-room.js，12-25）。跟大廳外框同一層：@layer kit＋!important，理由看 css/lobby-kit.css 最上面 */
 @layer kit {
 #cup-room .k-b { padding: 16px 26px 18px !important; gap: 10px !important; }
-#cup-room .cr-why { flex: 1 !important; margin: 0 !important; display: grid !important; place-items: center !important; font: 900 24px/1.4 'Noto Sans TC', sans-serif !important; color: var(--tx) !important; } #cup-room [hidden] { display: none !important; }
+#cup-room .cr-why { flex: 1 !important; margin: 0 !important; display: grid !important; place-items: center !important; font: 900 24px/1.4 'Noto Sans TC', sans-serif !important; color: var(--tx) !important; } #cup-room [hidden], #cup-room .cr-court .cr-p[hidden] { display: none !important; }
 #cup-room .cr { flex: 1 !important; min-height: 0 !important; display: flex !important; gap: 16px !important; } #cup-room .cr.off { display: none !important; }
 #cup-room .cr button { all: unset !important; box-sizing: border-box !important; cursor: pointer !important; touch-action: manipulation !important; } #cup-room .cr button:focus-visible { outline: 3px solid #FFF4DF !important; outline-offset: 2px !important; }
 #cup-room svg { display: block !important; width: 24px !important; height: 24px !important; fill: none !important; stroke: currentColor !important; stroke-width: 2.2 !important; stroke-linecap: round !important; stroke-linejoin: round !important; }
