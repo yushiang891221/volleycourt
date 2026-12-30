@@ -71,7 +71,8 @@
     const setTip=()=>phase==='complete' && section?.id==='set' && touch() && !!coach.pv?.setRaw?.();   /* 舉球課教完、輔助是關的：說一次在哪裡打開 */
     const set4=()=>{const a=SET4[step];return a[Math.min(a.length-1,reps)];};
     const did=d=>step===0?!!d.qw:step===1?(reps?d.k===3:d.k>=2):d.dir===(reps?'R':'L');
-    const cueOf=()=>{ if(neu())return ['set',set4()]; if(old())return ['set',oldS()]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+    const spkHow=()=>section?.id==='atk' && step===2 && touch() ? {gyro:'轉手機瞄準',drag:'滑按鈕瞄準'}[coach.pv?.spk?.()] : '';   /* 12-30 扣球瞄準二選一：照他選的教 */
+    const cueOf=()=>{ if(spkHow())return ['spike','按住「扣」'+spkHow()+'|3 顆中 2 顆']; if(neu())return ['set',set4()]; if(old())return ['set',oldS()]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
       return section?.id==='set'&&!!routes[step]?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){
@@ -223,6 +224,7 @@
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step<3) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
       if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+(neu()||old()?T(old()?oldS():set4()).replace('|',' '):T(routeHow()));
+      if(spkHow())return T('按住「扣」'+spkHow()+'。3 顆中 2 顆。');
       if (touch() && touchTexts[section.id]?.[step]) return T(touchTexts[section.id][step]) + (goal && ' ' + T(goal.trim()));
       return T(texts[section.id]?.[step] || '') + (goal && ' ' + T(goal.trim()));
     }

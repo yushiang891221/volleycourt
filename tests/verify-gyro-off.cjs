@@ -6,12 +6,12 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const src = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8').replace(/\r\n/g, '\n');
 const cut = (a, b, n = 0) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return src.slice(i, j + n); };
 const line = (a) => cut(a, '\n', 1);
-const code = line('  const gyroLive = ') + line('  const gyroWant = ') + line('  const gyroBlk = ') + cut('  const gyroFree = ', ';\n', 2) + cut('  const gbtnStep = ', '\n  };', 5)
+const code = line('const spkGyro = ') + line('const spkPull = ') + line('  const gyroLive = ') + line('  const gyroWant = ') + line('  const gyroBlk = ') + line('  const spkNow = ') + line('  const spkShut = ') + cut('  const gyroFree = ', ';\n', 2) + cut('  const gbtnStep = ', '\n  };', 5)
   + cut("  addEventListener('devicemotion', ", '\n  });', 6) + '\nconst ACT = {' + cut('    spike: {\n', '    dive: {') + '};\nreturn { ACT, gbtnStep };';
 
-function phone({ look = true, pf = false, ok = false } = {}) {   // look＝設定；pf＝新版第三人稱；ok＝簡單操作
+function phone({ look = true, pf = false, ok = false, aim = '' } = {}) {   // look＝設定；aim＝設定「扣球瞄準」（''＝沒選過）；pf＝新版第三人稱；ok＝簡單操作
   const T = { t: 5000 }, E = { T, motion: null, okMoved: 0,
-    GYRO: { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: -1e9 }, VBSettings: { values: { gyroLook: look, gyroSens: 1, sensitivity: 1 } },
+    GYRO: { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: -1e9 }, VBSettings: { values: { gyroLook: look, spikeAim: aim, gyroSens: 1, sensitivity: 1 } },
     walk: { on: true, yaw: 1, pitch: 0, lookT: 0 }, VB: { aimDepth: 6 }, srvDrag() {}, TOUCH: { aim: null }, RP: {}, SETM: {}, EMO: {}, GP: { state: 'ok' }, gbtn: { hidden: true, textContent: '' },
     document: { body: { classList: { contains: () => false } }, querySelector: () => null }, screen: { orientation: { angle: 90 } }, window: {}, performance: { now: () => T.t },
     addEventListener: (k, f) => { if (k === 'devicemotion') E.motion = f; }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), uiT: (s) => s, setTimeout() {}, TAP_GAP: 100,
@@ -43,7 +43,22 @@ for (const pf of [false, true]) for (const [name, s] of Object.entries(DOING)) f
 for (const s of [DOING.攔網, DOING.攔網起跳]) { const E = phone(); Object.assign(E.walk, s); assert.equal(E.turn(), 0, '攔網照舊鎖住'); }
 assert(phone().turn() > 0.1, '平常照舊能轉');
 
+// 12-30 使用者「扣球也可以選擇要用陀螺儀或是用右邊滑桿來決定要扣哪」「兩個要分開不會同時運作」
+{ const SPIKE = { 地上按住: {}, 起跳前搖: { jumpPrep: { kind: 'attack' }, chargeArm: 'jump' }, 空中蓄力: { air: {}, charge: { t: 0 } }, 揮出去還沒碰到球: { air: {}, swing: { t: 0 } }, 落地還沒碰到球: { swing: { t: 0 } } };
+  for (const pf of [false, true]) for (const look of [true, false]) for (const [name, s] of Object.entries(SPIKE)) {
+    const nm = `${pf ? '新版' : '第一人稱'}${look ? '' : '、總開關關著'}、${name}`, at = (E) => [E.walk.yaw, E.walk.pitch, JSON.stringify(E.TOUCH.aim)], mv = (E, p, x, y) => E.ACT.spike.move(p, x, y, { clientX: x, clientY: y });
+    { const E = phone({ pf, look, aim: 'drag' }), p = press(E); Object.assign(E.walk, s); let a = at(E); assert.equal(E.turn(), 0, '選滑動：轉手機不動瞄準 ' + nm); assert.deepEqual(at(E), a); mv(E, p, 6, 5); assert.deepEqual([E.walk.yaw, E.walk.pitch], a.slice(0, 2), '手抖不算 ' + nm); mv(E, p, 40, -20); assert.notDeepEqual(at(E), a, '滑按鈕要動 ' + nm); a = at(E); assert.equal(E.turn(), 0, '滑到一半轉手機也不動 ' + nm); E.ACT.spike.up(p, 40, -20, 300); Object.assign(E.walk, name === '地上按住' ? { swing: { t: 0 } } : s); assert.equal(E.turn(), 0, '放開到碰到球也不動 ' + nm); }
+    { const E = phone({ pf, look, aim: 'gyro' }), p = press(E); Object.assign(E.walk, s); let a = at(E); mv(E, p, 60, 40); mv(E, p, -80, 10); assert.deepEqual(at(E), a, '選陀螺儀：滑按鈕不動瞄準 ' + nm); assert(E.turn() > 0.2, '轉手機要動 ' + nm); a = at(E); mv(E, p, 90, 0); assert.deepEqual(at(E), a); } }
+  // 平常看四周只看總開關；舉球、發球照舊
+  assert(phone({ aim: 'drag' }).turn() > 0.1, '選滑動：平常還是能轉手機看四周'); { const E = phone({ aim: 'drag' }), p = press(E); Object.assign(E.walk, { air: {}, swing: { t: 0 } }); E.ACT.spike.up(p, 0, 0, 300); E.walk.air = null; E.walk.swing = { done: true }; assert(E.turn() > 0.1, '打完落地馬上恢復'); }
+  assert.equal(phone({ aim: 'gyro', look: false }).turn(), 0, '選陀螺儀扣球，總開關關著：平常不會跟著轉');
+  for (const aim of ['', 'drag', 'gyro']) { const E = phone({ aim }); E.walk.setAim = { shot: false }; assert(E.turn() > 0.1, '舉球照舊'); const F = phone({ aim }); F.walk.hold = {}; assert.equal(press(F).gyro, true, '發球照舊用陀螺儀'); assert(F.turn() > 0.1); const G = phone({ aim }); G.walk.jserve = {}; assert.equal(press(G).gyro, true, '跳發第二下照舊'); }
+  // 選了陀螺儀、手機卻沒有（或還沒允許）：自動用滑的；按著的時候資料才來，這一下也不換
+  for (const pf of [false, true]) { const E = phone({ pf, aim: 'gyro' }); E.T.t += 5000; const p = press(E), y = E.walk.yaw; assert.equal(p.gyro, false); E.ACT.spike.move(p, 40, 0, { clientX: 40, clientY: 0 }); assert(pf ? E.walk.yaw < y : E.TOUCH.aim.dyaw, '沒有陀螺儀：滑的'); assert.equal(E.turn(), 0, '這一下不會兩種一起'); }
+  // 滑多少：照離按下去的地方多遠，滑回來就回正；50 幾像素就到 50 度左右
+  { const E = phone({ pf: true, aim: 'drag' }), p = press(E), y = E.walk.yaw, to = (x, z) => { E.ACT.spike.move(p, x, z, { clientX: x, clientY: z }); return (y - E.walk.yaw) * 180 / Math.PI; }; const near = (a, b, d) => assert(Math.abs(a - b) < d, `${a} 應該約 ${b}`); near(to(10, 0), 0, 1e-9); near(to(30, 0), 13.8, 0.5); near(to(60, 0), 51.6, 0.5); near(to(-60, 0), -51.6, 0.5); near(to(0, 0), 0, 1e-9); to(0, 0); const q = E.walk.pitch; to(0, -40); assert(E.walk.pitch > q, '往上滑＝打深'); } }
+
 // 「開啟陀螺儀」黃鈕：iPhone 沒允許過才出現；關掉後不管哪種狀態都不能跳出來
 for (const st of ['ask', 'no', 'ok', 'busy']) { const E = phone({ look: false }); E.GP.state = st; E.T.t += 5000; E.gbtnStep(true); assert.equal(E.gbtn.hidden, true, '關掉後黃鈕不出現：' + st); }
 { const E = phone(); E.GP.state = 'ask'; E.T.t += 5000; E.gbtnStep(true); assert.equal(E.gbtn.hidden, false, '開著又還沒允許：照舊出現'); E.VBSettings.values.gyroLook = false; E.gbtnStep(true); assert.equal(E.gbtn.hidden, true, '一關掉就收起來'); }
-console.log('PASS 陀螺儀關得掉：平常、扣、發、舉、接、攔，新版舊版操作轉手機都不動，扣球改用手指拖；比賽中關掉馬上有效；開著的靈敏度照舊');
+console.log('PASS 陀螺儀關得掉：平常、扣、發、舉、接、攔，新版舊版操作轉手機都不動，扣球改用手指拖；比賽中關掉馬上有效；開著的靈敏度照舊；扣球瞄準二選一：選哪種就只有那種動');

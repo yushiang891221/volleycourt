@@ -535,6 +535,18 @@ Esc 返回 | Esc to go back | Escで戻る
 按住「舉球」往右拖|落點對準 3 號位 | Hold Set, drag right|Aim the landing at middle | 「トス」長押しで右へ|落下点をセンターに
 按住「舉球」再往右拖|落點對準 2 號位 | Hold Set, drag further right|Aim the landing at right | 「トス」長押しでさらに右へ|落下点をライトに
 舉球輔助 | Setting assist | トス補助
+扣球瞄準 | Spike aim | スパイクのねらい
+滑動 | Swipe | スワイプ
+按住扣球滑：左右選方向，上下選遠近 | Hold Spike and swipe: sideways for direction, up or down for depth | スパイク長押しでスワイプ。左右で方向、上下で距離
+按住扣球轉手機：左右選方向，上下選遠近 | Hold Spike and turn your phone: sideways for direction, up or down for depth | スパイク長押しでスマホを傾ける。左右で方向、上下で距離
+陀螺儀還沒允許，先用滑的 | Gyro isn't allowed yet, so swipe for now | ジャイロが未許可のため、今はスワイプ
+這支手機抓不到陀螺儀，先用滑的 | No gyro found on this phone, so swipe for now | ジャイロを検出できないため、今はスワイプ
+按住扣球鍵時往哪滑，就往哪扣 | Hold Spike and swipe to choose where to hit | スパイク長押し中にスワイプした方向へ打つ
+按住扣球鍵時轉手機，選往哪扣 | Hold Spike and turn your phone to choose where to hit | スパイク長押し中にスマホを傾けて打つ方向を選ぶ
+按住「扣」轉手機瞄準|3 顆中 2 顆 | Hold Spike, turn phone to aim|2 of 3 | 「スパイク」長押し＋傾けてねらう|3本中2本
+按住「扣」滑按鈕瞄準|3 顆中 2 顆 | Hold Spike, swipe to aim|2 of 3 | 「スパイク」長押し＋スワイプでねらう|3本中2本
+按住「扣」轉手機瞄準。3 顆中 2 顆。 | Hold Spike and turn your phone to aim. 2 of 3. | 「スパイク」長押しで、傾けてねらう。3本中2本。
+按住「扣」滑按鈕瞄準。3 顆中 2 顆。 | Hold Spike and swipe to aim. 2 of 3. | 「スパイク」長押しで、スワイプしてねらう。3本中2本。
 點一下快攻，按久變高球；往哪滑就舉到哪 | Tap for a quick, hold for a high set; swipe to choose where | タップで速攻、長押しで高いトス。スワイプした方向へ上がる
 會帶你跑到球下，方向幫你修一點；球到手上放開 | Runs you under the ball and nudges your aim; let go when the ball arrives | ボールの下まで運び、方向も少し補正。手に来たら離す
 自己跑到球下，方向和高低自己調；按越久越遠 | Run under the ball and aim it all yourself; hold longer to go farther | 自分でボールの下へ走り、方向も高さも自分で。長く押すほど遠くへ

@@ -16,7 +16,7 @@ const OLD = `spike: {
     if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) { walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); return; }
     const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); } },`;
 function play(code, taps, ballY, { set } = {}) {   // taps：[按下, 放開]（毫秒）；ballY：球一開始多高（決定幾秒後到手邊）；回傳打出去那一刻
-  const e = engine(), { c, walk } = e; Object.assign(c, { gyroLive: () => true, gyroWant: () => true, GYRO: {}, TOUCH: {}, vbTossStart() {}, vbTossRelease: () => false, touchAimOf: () => ({}), vbChgHud() {}, okOn: () => false, ROLE_SUPER: {}, vbManualSetCancel() {} });
+  const e = engine(), { c, walk } = e; Object.assign(c, { gyroLive: () => true, gyroWant: () => true, spkGyro: () => true, GYRO: {}, TOUCH: {}, vbTossStart() {}, vbTossRelease: () => false, touchAimOf: () => ({}), vbChgHud() {}, okOn: () => false, ROLE_SUPER: {}, vbManualSetCancel() {} });
   c.CHG = { full: 0.42, sw0: 0.72, sw1: 0.88, over: 1, max: 1.2 };
   for (const n of ['vbPrimaryDown', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep']) vm.runInContext(source(n), c);
   vm.runInContext(`${GAP.replace('const', 'var')} var ACT = { ${code} };`, c);
