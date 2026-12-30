@@ -11,10 +11,11 @@ function world({ phone = false, set = false, hold = true, x = 3, M = 5, landing 
   const c = { Math, Number, performance: { now: () => now }, TUT_COACH: {}, vbFeedRecv: () => false, VM: { on: false }, LOBBY_MODE: false, RP: { on: false }, window: {}, PHONE_VIEW: phone, STA: { v: 1 }, staSprint: (w) => w, balls: [ball], BALL_R: 0.105, RECV_PLAT: { fwd: 0.8 }, NETS: { n: { h: 2.43 } }, state: { net: 'n' },
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)), VBSettings: { values: { landing } }, camera: { position: { y: 1.62 } }, walk: { on: true, x, z: 0, recv: !set && hold ? { hold: true } : null, setAim: set && hold ? {} : null },
     VB: { ts: 0.8, assist: true, assistM: M, dt: 1 / 60, ringLand: ring, ringPass: {}, ringHot: {}, ringSet: { position: { set() { } }, scale: { setScalar() { } } } },
-    vbCourt: () => ({ c: {}, lx: 1, lz: 0 }), toLocalOf: (_, a, b) => [a, b], vbFwd: () => [1, 0], vbRecvHy: () => (phone ? 0.7 : 1.08), vbSetPhone: () => phone, vbTightUp: () => 0, vmSecond: () => false, vbIsSetter: () => true, roomSpectator: () => false,
+    vbCourt: () => ({ c: {}, lx: 1, lz: 0 }), toLocalOf: (_, a, b) => [a, b], toWorldOf: (_, a, b) => [a, b], vbFwd: () => [1, 0], vbRecvHy: () => (phone ? 0.7 : 1.08), vbSetPhone: () => phone, vbTightUp: () => 0, vmSecond: () => false, vbIsSetter: () => true, roomSpectator: () => false,
     THREE: { Vector3: class { constructor(a, b, d) { Object.assign(this, { x: a, y: b, z: d }); } } } };
   vm.createContext(c); vm.runInContext(line('const RCV_RUN') + '\n' + line('const SET_RUN_M') + '\n' + HELP, c);
-  for (const n of ['vbTruePos', 'vbPredict', 'vbNetStop', 'vbRcvHold', 'vbRcvRun', 'vbAssist', 'vbManualSetOn', 'vbManualSetHand', 'vbManualSetLanding', 'vbSetRun', 'vbManualSetMove', 'vbRingKey', 'vbRingStay', 'vbRings']) vm.runInContext(fn(n), c);
+  for (const n of ['vbTruePos', 'vbPredict', 'vbNetStop', 'vbRcvHold', 'vbRcvRun', 'vbAssist', 'vbManualSetOn', 'vbManualSetHand', 'vbManualSetLanding', 'vbSetRun', 'vbManualSetMove', 'vbRingKey', 'vbRingStay', 'vbFlying', 'vbFlyRing', 'vbSetRing', 'vbRings']) vm.runInContext(fn(n), c);
+  for (const n of ['vbTouchKey', 'vbDown']) vm.runInContext(line('const ' + n + ' = ').replace('const', 'var'), c);
   const land = c.vbPredict(ball.m.position, ball.v, 0.105);
   return { c, ring, land, ball, step(mag = 0) { c.walk.vel = [mag * 2.6, 0]; const v = c.vbManualSetMove(mag * 2.6, 0) || c.vbAssist(Math.abs(mag), 1 / 60); if (v && v.only) mag = 0; if (v) { c.walk.x += v[0] / 60; c.walk.z += v[1] / 60; } if (mag) c.walk.x += mag * 2.6 / 60; now += 1000 / 60; ball.oppT = now; c.vbRings(); return Math.hypot(ring.position.x - c.walk.x, ring.position.z - c.walk.z); }, off: () => Math.hypot(ring.position.x - land.x, ring.position.z - land.z) };
 }
@@ -33,9 +34,9 @@ for (const phone of [true, false]) {
 { const fast = (o = {}) => { const w = world({ hold: false, x: 6, vx: 5, ...o }), b = w.ball, p = b.m.position; Object.assign(p, { x: 0, y: 3.4 }); b.v = { x: 16, y: -5, z: 0, length: () => 17 }; w.go = (n, f) => { let k = 0; for (let i = 0; i < n; i++) { if (!b.floorHit) { const h = 0.8 / 60; p.x += b.v.x * h; p.y += b.v.y * h - 4.9 * h * h; b.v.y -= 9.8 * h; if (p.y <= 0.105) { b.floorHit = [p.x, p.z]; w.at = i; } } f?.(i); w.step(); if (w.ring.visible) k++; } return k; }; return w; };
   { const w = fast(); let gone = 0, lag = 0; w.go(80, (i) => { if (!b0(w) && !w.ring.visible && i) gone++; }); assert.equal(gone, 0, '球落地前圈不能先不見'); assert(!w.ring.visible, '最後要收掉'); }
   { const w = fast(); let after = 0; w.go(80, () => { }); const v = fast(); v.go(w.at + 1); after = v.go(40); assert(after >= 15 && after <= 20, '落地後留約 0.3 秒：' + after + ' 格'); assert(Math.hypot(v.ring.position.x - v.ball.floorHit[0], v.ring.position.z - 1) < 0.35, '圈停在球落地的地方'); }
-  { const w = fast(); w.go(80); const v = fast(); v.go(w.at - 1); assert(v.ring.visible); v.ball.lk = 'bump'; v.ball.v.y = 6; v.ball.mine = true; v.step(); assert(!v.ring.visible, '接到了：圈馬上收'); assert.equal(v.go(20), 0); }
+  { const w = fast(); w.go(80); const v = fast(); v.go(w.at - 1); assert(v.ring.visible); v.ball.lk = 'bump'; v.ball.v.y = 6; v.ball.mine = true; const x0 = v.ring.position.x; v.step(); assert(v.ring.visible && Math.abs(v.ring.position.x - x0) > 3, '接到了：圈馬上換到新的落點（12-30 每一下都要有圈）'); assert.equal(v.go(20), 20, '自己接起來的也一直有圈'); }
   { const w = fast(); w.go(80); const v = fast(); v.go(w.at + 2); assert(v.ring.visible); v.ball.lk = 'bump'; const n = v.go(40); assert(n >= 13, '已經落地：連線判得分時紀錄會換人，圈照樣留滿 ' + n); }
-  { const w = fast(); w.go(3); assert(w.ring.visible); w.c.walk.air = {}; assert.equal(w.go(3), 0, '跳起來才收的：不留'); }
+  { const w = fast(); w.go(3); assert(w.ring.visible); w.c.walk.air = {}; assert.equal(w.go(3), 3, '跳起來也照樣有圈'); assert(!w.c.VB.target && !w.c.VB.land, '只是多畫：跳在空中時不當成要接的球'); }
   { const w = fast({ landing: false }); assert.equal(w.go(80), 0, '設定關掉：一格都不畫'); }
   { const w = fast(); w.go(80); const v = fast(); v.go(w.at + 3); assert(v.ring.visible); v.c.balls.length = 0; v.step(); assert(!v.ring.visible, '球收走圈也收'); }
 }

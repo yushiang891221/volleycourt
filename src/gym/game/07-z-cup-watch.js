@@ -32,6 +32,7 @@ function cwStep(dt) {
   if (typeof hands !== 'undefined' && hands) hands.visible = false;
   if (now - CAST.idleAt > 4000 !== CW.idle) { CW.idle = !CW.idle; document.body.classList.toggle('cw-idle', CW.idle); }   // 4 秒沒動：只留現在這一種的名字，動一下五種都回來
   vbParts(dt);   // 12-25 擊球粒子要有人清：以前坐觀眾席不會清，看越久場上留越多、越來越卡（一般觀戰 05-walk.js 本來就有清）
+  vbRings();   // 12-30 觀眾席也有落點圈
   if (CW.view < 2) castStep(dt, CW.view);
   else {
     camera.position.set(s.x, s.eye, s.z);

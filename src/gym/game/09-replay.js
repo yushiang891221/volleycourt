@@ -349,6 +349,26 @@ function rpCurve(T, i, u, out) {   // T[i] → T[i+1] 這段的 u（0～1）位�
   return out;
 }
 function rpTrackIdx(T, t) { let lo = 0, hi = T.length - 1; if (hi < 1 || t < T[0].t) return -1; if (t >= T[hi].t) return hi; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (T[md].t <= t) lo = md; else hi = md; } return lo; }
+// 12-30 重播也有落點圈：這一下打出去的球會掉在哪（有落地就用真正落地的那一點，被人碰走的照最後的球路往下算），跟比賽中一樣換人碰就換、落地後多留 0.3 秒
+function rpLegLand(A, id, T, h, e) {
+  const B = A.bounces.find((q) => q.id === id && q.t > h && q.t <= e + 0.01); if (B) return { t: B.t, x: B.x, z: B.z };
+  const g = 9.8 * VB.ts * VB.ts, bad = (q) => q.held || q.cut; let n = T.length - 1; while (n > 0 && T[n].t >= e - 0.01) n--;
+  let a = n; while (a > 0 && T[a - 1].t > h && T[n].t - T[a - 1].t < 0.13 && !bad(T[a])) a--;
+  const p = T[n], q = T[a], D = p.t - q.t; if (a >= n || D < 0.02 || bad(p) || p.y < BALL_R) return null;
+  const vy = (p.y - q.y) / D - (g * D) / 2, w = (vy + Math.sqrt(vy * vy + 2 * g * (p.y - BALL_R))) / g; return { t: p.t + w, x: p.x + ((p.x - q.x) / D) * w, z: p.z + ((p.z - q.z) / D) * w };
+}
+function rpLandRing(A, live) {
+  let B = null;
+  if (VBSettings.values.landing) for (const id of live) {
+    const T = A.tracks.get(id), S = T && T.st; if (!S || !S.length || T[0].r && T[0].r[5]) continue;   // 羽球、匹克球不畫
+    let i = S.length - 1; while (i >= 0 && S[i].h > RP.t) i--; if (i < 0 || B && S[i].h <= B.h) continue;
+    if (S[i].land === undefined) S[i].land = rpLegLand(A, id, T, S[i].h, S[i + 1] ? S[i + 1].h : Infinity);
+    const L = S[i].land; if (L && RP.t < L.t + 0.3) B = { h: S[i].h, x: L.x, z: L.z };
+  }
+  if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = false;   // 比賽當下的圈先收起來
+  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(m); }
+  m.visible = !!B; if (B) m.position.set(B.x, 0.02, B.z);
+}
 const RP_TRAIL_CAP = 900;
 // 光尾：跟比賽中同一套畫法。從最近一次碰球開始，顏色、樣式（扣球筆刷、其他網點）照錄下來的那一下；球落地就停在那裡淡掉
 //   12-25 使用者截圖「球上面有一片」：以前沒記是哪一種打法，扣球也畫成網點，而且圖案大小只在第一球算一次、之後一直沿用 → 每一次碰球、每次換鏡頭重算
@@ -480,6 +500,7 @@ function updateReplay(dt) {
   // 光尾面向鏡頭，要等這一格的鏡頭擺好才畫（以前先畫光尾再移鏡頭，換鏡頭那一格是歪的）
   const cutTo = !RP.camP || RP.camP.distanceTo(camera.position) > 1; (RP.camP ||= new THREE.Vector3()).copy(camera.position);
   for (const id of live) rpTrail(A, id, RP.ballsM.get(id), cutTo);
+  rpLandRing(A, live);
   // 角落資訊
   if (RP.hud && RP.hl) hlHud();
   else if (RP.hud && performance.now() - RP.hudT > 100) {

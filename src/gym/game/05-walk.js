@@ -358,7 +358,7 @@ function updateWalk(dt) {
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + le + (walk.fdP || 0), walk.yaw, FP_HIT.roll);   /* FP_HIT＝自己碰到球時鏡頭頓一下（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }
-  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); rhStep(dt); /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */ /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
+  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else { vbParts(dt); vbRings(); /* 12-30 觀戰也有落點圈 */ } rhStep(dt); /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */ /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
   if (walk.blL > 0.001 && walk.blX != null && !tpActive()) { walk.blApp = new THREE.Vector3(walk.blX * walk.blL, -walk.blL * (walk.blY || 0), walk.blZ * walk.blL); camera.position.add(walk.blApp); }   // 接球、舉球前傾（只畫面：畫完那一格就移回來，按鍵判定照舊，見 02-render-setup.js renderScene）
   applyPose(dt); placeHeld();
   if (window.VBTutorial?.active) window.VBTutorial.frame(tutSnapshot());

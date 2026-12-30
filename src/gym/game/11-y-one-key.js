@@ -290,7 +290,7 @@ function okStand() {
   const dx = g[0] - walk.x, dz = g[1] - walk.z, d = Math.hypot(dx, dz), col = P.act === 'recv' && okOut(P.b) ? '#E5484D' : d < 0.45 ? '#3DDC84' : '#FFFFFF';
   a.position.set(g[0], 0.021, g[1]); o.position.set(g[0], 0.021, g[1]); for (const m of OK1.st) m.material.color.set(col);
   o.scale.setScalar(1 + 1.5 * clamp((P.t ?? 1) / 1.2, 0, 1)); w.visible = d > 1.1; if (w.visible) { w.position.set(walk.x + (dx / d) * 0.85, 0.021, walk.z + (dz / d) * 0.85); w.rotation.z = Math.atan2(-dz, dx); }
-  if (VB.ringLand) VB.ringLand.visible = VB.ringSet.visible = VB.ringPass.visible = false;   // 只留一個圈，不要好幾個疊在一起
+  if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = VB.ringPass.visible = false;   // 只留一個圈，不要好幾個疊在一起
 }
 // ---- 鏡頭：跟在身後 4 公尺多，方向固定朝網子（只有自己拖才轉），不追球、扣球也不換位置；這球會飛很高就慢慢退後一點，頭上的球留在畫面裡
 function okCamPlace(dt) {
