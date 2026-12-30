@@ -966,7 +966,8 @@ function realBumpBall(av) {
 //   自己＝照遊戲判定那一套往前算（11-z-fp-body.js fpbRecvAt）；別人、電腦、重播＝照畫面上球的速度算。只動畫面，判定、球路、連線資料都不變
 const RCV_LEAD = 0.45, RCV_P = new THREE.Vector3();
 // 接球、舉球用的時鐘（毫秒）：重播照錄影裡的時間走。以前用真的時間，重播一轉慢動作「再幾秒碰球」就從 0.15 跳成 0.37，人倒退一格（12-26 第一人稱量到）
-const rcvClock = () => RP.on ? RP.t * 1000 : performance.now();
+let SHARE_CLK = null;   // 分享圖一瞬間重播一段錄影時用錄影的時間（09-z-share.js）；用真的時間的話手還沒舉起來就拍了
+const rcvClock = () => RP.on ? RP.t * 1000 : SHARE_CLK ?? performance.now();
 function rcvFix(A, now) { for (const k of ['at', 'hit', 'tk']) if (A[k] > now) A[k] = -1e9; }   // 重播往回跳、進出重播：時鐘變小，舊的時間作廢
 // 12-26 使用者「人做動作前都會抖 舉球 扣球 接球」：接、舉、扣、攔都先猜「球再幾秒、在哪裡碰到」，以前拿一格的位移除以一格的時間當球速，每格的時間會差一兩毫秒 →
 //   球速每格差一成、猜的點每格跳 4～10 公分（144 張的螢幕更多），人就跟著抖。現在三件事：

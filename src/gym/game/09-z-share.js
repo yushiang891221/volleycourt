@@ -61,7 +61,8 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     scene.add(tmp); for (const m of made) { tmp.add(m.g); REAL_AVS.add(m.av); }
     let mePos = null, meFwd = null, meY = 0; const others = [];
     for (let fi = 0; fi <= ia; fi++) {
-      const f = fr[fi], dt = fi ? clamp(f.t - fr[fi - 1].t, 0.001, 0.1) : 1 / 30;
+      const f = fr[fi], dt = fi ? clamp(f.t - fr[fi - 1].t, 0.001, 0.1) : 1 / 30; SHARE_CLK = f.t * 1000;   // 12-30 使用者「這個攔網的圖也太怪了吧」：手的動作照錄影的時間走
+      if (c === 'blk' && fi && f.t >= B.t && fr[fi - 1].t < B.t) { const M = made.find((m) => m.p[0] === 'me'); if (M) blkState(M.av).hit = SHARE_CLK; }   // 這一格攔到球：手伸直
       for (const [id, x, y, z, , sk] of f.b) { let m = balls0.get(id); if (!m) { m = newBallMesh(); tmp.add(m); balls0.set(id, m); } m.visible = true; m.position.set(x, y, z); m.userData.seen = fi; }
       for (const m of balls0.values()) if (m.userData.seen !== fi) m.visible = false;
       for (const { av, p } of made) {
@@ -84,9 +85,9 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     //   拍照這一格直接擺成這個動作真正碰到球的樣子：攻擊、發球＝揮臂打到球（手臂往前上方伸直）；接球＝前臂併好的平台（撲救就照撲救）；舉球＝兩手在額頭上方包球
     { const M = made.find((m) => m.p[0] === 'me'), r = M && at.p.find((q) => q[0] === 'me');
       if (M && r && mode !== 'floor') { const pc = r[5], air = (r[3] || 0) > 0.08;
-        const hit = c === 'atk' || c === 'srv' ? [4, 0.07] : c === 'rcv' ? (pc >= 10 && pc <= 12 ? null : [21, 0]) : c === 'set' ? (pc === 22 || pc === 23 ? [22, 0] : [20, 0]) : null;
+        const hit = c === 'atk' || c === 'srv' ? [4, 0.07] : c === 'rcv' ? (pc >= 10 && pc <= 12 ? null : [21, 0]) : c === 'set' ? (pc === 22 || pc === 23 ? [22, 0] : [20, 0]) : c === 'blk' ? [9, 0] : null;
         if (c === 'rcv') { const G = M.av.g.position, yaw = M.av.g.rotation.y - Math.PI, P = new THREE.Vector3(G.x - Math.sin(yaw) * 0.5, 0.8, G.z - Math.cos(yaw) * 0.5); let nb = null, nd = 3; for (const m of balls0.values()) if (m.visible) { const d = m.position.distanceTo(P); if (d < nd) { nd = d; nb = m; } } if (nb) nb.position.copy(P); }   // 接球：球先擺到腰前，手的平台才會去貼它
-        if (hit) for (let i = 0; i < 10; i++) { const av = M.av; av.poseC = hit[0]; av.poseT = hit[1]; av.fall = null; avDrive(av, c === 'rcv' ? avMix(AVP.bumpHit, AVP.bump, 0.4) : avPoseOf(hit[0], 0.08), 1, 0, air); av._step = null;   /* 接球：碰球那下的平台（手往前伸、膝蓋半蹲），21 號是等球的深蹲、手垂到膝蓋 */ if (c === 'rcv') av._tk = 'bump'; for (const { av: a2 } of made) a2._rt = performance.now() - 1000 / 30; realSync(); } } }
+        if (hit) for (let i = 0; i < 10; i++) { const av = M.av; av.poseC = hit[0]; av.poseT = hit[1]; av.fall = null; if (c === 'blk') Object.assign(blkState(av), { st: 1, up: SHARE_CLK - 1000, hit: SHARE_CLK, fly: true });   /* 攔網：兩手已經打直、壓過網子 */ avDrive(av, c === 'rcv' ? avMix(AVP.bumpHit, AVP.bump, 0.4) : c === 'blk' ? avBlockPose(r[9] || 0) : avPoseOf(hit[0], 0.08), 1, 0, air || c === 'blk'); av._step = null;   /* 接球：碰球那下的平台（手往前伸、膝蓋半蹲），21 號是等球的深蹲、手垂到膝蓋 */ if (c === 'rcv') av._tk = 'bump'; for (const { av: a2 } of made) a2._rt = performance.now() - 1000 / 30; realSync(); } } }
     // 碰球那一刻球一定在手上（12-16 使用者「這些都不是要接觸到球的那一刻」）：擺好姿勢後，把球放到這個動作碰球的部位——
     //   攻擊、發球＝揮臂手掌；舉球＝兩手中間上方；攔網＝兩手中間前方；接球＝兩前臂併起來的平台。離太遠（錄錯格）就不動
     { const M = made.find((m) => m.p[0] === 'me'), Bn = M && M.av.real && M.av.real.B;
@@ -98,11 +99,13 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
         let tgt;
         if (c === 'atk' || c === 'srv') { const h = M.av.left ? hl : hr; tgt = out(h, fw.clone().multiplyScalar(0.75).addScaledVector(up, 0.65), 0.05); }   // 掌心朝前上方
         else if (c === 'set') tgt = out(mid, up.clone().addScaledVector(fw, 0.25), 0.02);   // 兩手包在球下面
-        else if (c === 'blk') tgt = out(mid, fw.clone().addScaledVector(up, 0.15), 0.05);   // 手掌前面
+        else if (c === 'blk') { const e = W(Bn.lowerarm_l).add(W(Bn.lowerarm_r)).multiplyScalar(0.5), palm = mid.clone().addScaledVector(mid.clone().sub(e).normalize(), 0.09); if (palm.y < NETS[state.net].h) return null;   // 手比網子低的不拿來當候選
+          tgt = out(palm, fw.clone().addScaledVector(up, 0.15), 0.03); }   // 手掌（手腕再上去 9 公分）前面
         else { const e = W(Bn.lowerarm_l).add(W(Bn.lowerarm_r)).multiplyScalar(0.5); tgt = out(e.lerp(mid, 0.55), fw.clone().addScaledVector(up, 0.9), 0.045); }   // 前臂平台上方偏前
         let nb = null, nd = 1.5; for (const m of balls0.values()) if (m.visible) { const d = m.position.distanceTo(tgt); if (d < nd) { nd = d; nb = m; } }
         if (nb) nb.position.copy(tgt);
       } }
+    SHARE_CLK = null;
     for (const { av } of made) { REAL_AVS.delete(av); if (typeof LIVE_AVS !== 'undefined') LIVE_AVS.delete(av); }
     if (!mePos) return null;
     // 場上真的東西先藏起來（場館、燈光、地圖不動）；做好的人先拿出來，不然整組被當成人藏掉
@@ -172,6 +175,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     }
     return n ? outs : outs[0];
   } finally {
+    SHARE_CLK = null;
     for (const o of hid) o.visible = true;
     scene.remove(tmp); for (const m of made) { if (m.g.parent) m.g.parent.remove(m.g); if (typeof rpDispose === 'function') rpDispose(m.g); if (m.av && m.av.real) m.av.real.dead = true; }
     if (window.wakeRender) window.wakeRender(300);
@@ -180,8 +184,10 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
 // ---- 疊上數據做成 1080×1920（IG 限動）
 async function shareCard(info) {
   const has = SHARE_HX.map((c, i) => [c, +(info.hx || [])[i] || 0]).filter(([c]) => SHARE.best[c]).sort((a, b) => b[1] - a[1]);
-  if (!has.length) return null;
-  const c = has[0][0];
+  for (const [c] of has) { const r = await shareCards(info, c); if (r) return r; }   // 最好那一項拍不出來（攔網手沒過網子）→ 換下一項
+  return null;
+}
+async function shareCards(info, c) {
   // 照這一下真的發生的事挑角度（12-16 使用者：實際打也要有這些圖）：攔死球落到對面→球落地那張；跳起來舉→低角度往上；魚躍→空中碰球；
   //   扣球→正面斜前方；條件不合（shareShot 回 null）就退回側面／背後那張
   //   12-16 使用者「出五張讓玩家可以換著選」：特別的那張（有發生才有）放第一張，其他照分數挑不同角度補到五張

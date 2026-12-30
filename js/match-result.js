@@ -285,7 +285,8 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   // 12-16 分享成績圖：照這場最好的項目，從自己那個動作最好看的一瞬間拍一張（gym 09-z-share.js）
   if (window.VBShareCard && window.VBShareCard.has()) {
     const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'mr-share'; sb.textContent = '分享成績圖';
-    sb.onclick = () => window.VBShareCard.open({ won, score: String(final || '').replace(/^局數\s*/, '').replace(/（.*$/, ''), name: nameOf(me), hx: my.hx, st, spk });
+    sb.onclick = () => window.VBShareCard.open({ won, score: String(final || '').replace(/^局數\s*/, '').replace(/（.*$/, '').replace(/^(\d+)：(\d+)$/, myTeam === 1 ? '$2：$1' : '$1：$2'),   // 分享圖：自己的分數在前，才不會寫「勝 14：16」
+      name: nameOf(me), hx: my.hx, st, spk });
     d.querySelector('.mr-btns').prepend(sb);
   }
   // 12-09 使用者：積分賽打完可以跟上一場的隊友繼續配對、或離開隊伍（同隊有真人隊友才出現；伺服器等同隊都選好或 30 秒）
