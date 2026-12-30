@@ -3327,16 +3327,20 @@ export function createGameCore(S = {}) {
     buf.push({ t, arrival: now, stamp, x, z, y, pose, sta, bs });
     while (buf.length > 2 && buf[1].t < t - 1000) buf.shift();
     a.netY = y; a.wx = x; a.wz = z;
+    const toss = pose === 25 || pose === 26;
+    if (stamp != null) { const L = a.netLates || (a.netLates = []); L.push(now - stamp * 1000); if (L.length > 12) L.shift(); if (toss) a.srvD = L.slice().sort((p, q) => p - q)[L.length >> 1]; }   // srvD＝這陣子的消息平常什麼時候到（中間值）：發球照這個時間畫，見 vmTossE
+    if (toss && (!last || last.pose !== pose)) { a._tossP0 = null; a.tossE = null; }   // 新的一次拋球：不能沿用上一次的起點
     // 電腦開始拋球：伺服器有送「拋了幾秒」（bs，負的＝會轉的高拋）就照它；沒有（舊伺服器，發球時 0.2 秒才送一次）就估在兩筆中間開始 → 拋起來的球才會剛好在真的發出去那一刻掉到手上
     if (pose === 25 || pose === 26) {
       const lat = netLat(VM.hostId) * 1000;
       if (bs) { const t0 = now - lat - Math.abs(bs) * 1000; a.tossT0 = last && last.pose === pose && a.tossT0 != null ? Math.min(a.tossT0, t0) : t0; a.tossSpin = bs < 0; }
       else if (!last || last.pose !== pose) { a.tossT0 = now - lat - (last ? clamp(now - last.arrival, 0, 200) / 2 : 0); a.tossSpin = pose === 26; }
-    } else a.tossT0 = null;
+      a.tossD0 = bs && stamp != null ? a.srvD + stamp * 1000 - Math.abs(bs) * 1000 - 10 : null;   /* 10 毫秒：打出去的消息到的那一格，畫面上是上一格的球 */
+    } else a.tossT0 = a.tossD0 = null;
     if (jp && jp.s > (a.jpS || 0)) {
       a.jpS = jp.s; a.netLanded = false;
-      const age = Math.max(0, (stamp ?? jp.t) - jp.t) + netLat(VM.hostId);
-      a.netJump = { ...jp, age };
+      const srv = a.srvD != null, age = srv ? Math.max(0, (now - a.srvD) / 1000 - jp.t) : Math.max(0, (stamp ?? jp.t) - jp.t) + netLat(VM.hostId);
+      a.netJump = { ...jp, age }; if (srv) { a.netJump.srv = true; const v = Math.hypot(jp.vx || 0, jp.vz || 0); if (v > AI_TOSS_RUN.air) { a.netJump.vx *= AI_TOSS_RUN.air / v; a.netJump.vz *= AI_TOSS_RUN.air / v; } }   // 助跑跳發：送來的是起跳前衝的速度，空中其實慢一半多；照送來的畫，人會比球超前 1 公尺
     }
   }
   const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };
@@ -3360,6 +3364,7 @@ export function createGameCore(S = {}) {
   function peerTossSync(...a) { return S.peerTossSync ? S.peerTossSync(...a) : undefined; }
   function peerTossDraw(...a) { return S.peerTossDraw ? S.peerTossDraw(...a) : undefined; }
   function tossHandoff(...a) { return S.tossHandoff ? S.tossHandoff(...a) : undefined; }
+  const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 10.6, go: 0.59, up: 1.25, v: 4.8, air: 2.2 };
   function vmRenderAi(...a) { return S.vmRenderAi ? S.vmRenderAi(...a) : undefined; }
   function vmStatePayload() {
     const matchBall = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find(b => b.room);
