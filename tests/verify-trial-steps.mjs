@@ -39,6 +39,12 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
   assert.equal(run((f) => { f.teachDone('recv'); f.teachEnd(false); f.hit('me', 'bump'); f.teachOver(); }), 'recv', '沒教完也沒按跳過就打完：不算哪一種');
   const m2 = read('src/gym/game/12-match-2v2.js'); assert.match(m2, /VM\.freeHit\?\.\(id, kind\);/); assert.match(m2, /markTrialDone\(\); teachOver\(\);/);
 }
+{ // 12-30 舉球剛好是最後一課：以前直接收尾，「覺得難…」那句沒出現（真的開瀏覽器跑才看到）
+  const src = read('src/gym/game/13-z-trial-teach.js').replace(/\r/g, ''), L = src.split('\n').filter((x) => /^  if \(\(T\.endWait|^  if \(T\.tip /.test(x) || /^  if \(T\.tipT > /.test(x)); assert.equal(L.length, 3);
+  const T = { tip: true, endWait: true, clock: { held: false } }, VM = { phase: 'rally', serveAt: 0, t: 0 }; let now = 0, ui = '', end = 0;
+  const tick = new Function('T', 'VM', 'performance', 'teachRing', 'teachUi', 'teachEnd', L.join('\n')).bind(null, T, VM, { now: () => now }, () => {}, (k) => { ui = k; }, () => { end = now; });
+  tick(); assert(!ui && !end, '球還在飛：都不說'); VM.phase = 'dead'; now = 1000; tick(); assert.equal(ui, 'tip'); VM.phase = 'serve'; now = 4000; tick(); assert(!end, '說完以前不收尾'); now = 4600; tick(); assert.equal(end, 4600, '說完就收尾');
+}
 { // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：放手後隊友傳給你舉 → 看隊友在哪一邊講怎麼舉，最多三次；舊版、沒教完、不是你舉的不出現
   const teach = read('src/gym/game/13-z-trial-teach.js').replace(/\r/g, ''), i = teach.indexOf('function teachSet('), src = teach.slice(i, teach.indexOf('\n}', i) + 2);
   const make = () => { const E = { T: { learned: true, prompt: '' }, VM: { phase: 'rally', touch: null }, P: { me: { x: 2, z: 0 }, aiT: { x: 5, z: 2 } }, s: 1, pf: true, t: 0 }; E.go = new Function('E', `const TEACH = E.T, VM = E.VM, RP = { on: false }, vmMe = () => 'me', vmPos = (id) => E.P[id], vmSide = () => E.s, setHoldUse = () => E.pf, setHoldOld = () => !!E.old, setRawOn = () => !!E.raw, performance = { now: () => E.t }, teachUi = (k) => { TEACH.prompt = k; };\n${src}\nreturn teachSet;`)(E); E.pass = (o = {}) => { E.VM.touch = { team: 0, n: 1, last: 'aiT', ...o }; E.go(); const r = E.T.prompt; E.VM.touch = { team: 0, n: 2, last: 'me' }; E.go(); assert.equal(E.T.prompt, '', '舉出去就收'); return r; }; return E; };

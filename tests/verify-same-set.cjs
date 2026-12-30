@@ -19,11 +19,13 @@ function env(m, o = {}) {
     VBSettings: { values: { ...SETS, ...o.set }, setHelp: o.help || 0 }, roomViewLock: () => o.lock || null, roomSpectator: () => false, vmTeamOf: () => 0, vmMe: () => 'me', vbExtMine: () => false, vbCourt: () => ({ c: court, lx: 3 }), vbPep: () => ({ x: 0, z: 0 }), ...m }; c.window = c; vm.createContext(c);
   if (o.pc) { c.PF.on = false; c.PHONE_VIEW = false; }
   for (const n of ['tpActive', 'pfPrac', 'pfPracT', 'pfMatch', 'pfCam', 'earlyTeach', 'setHoldUse']) vm.runInContext(fn(n), c);
+  vm.runInContext(/^const vbSetPhone = .*$/m.exec(all.get('11-volley-control.js'))[0], c);
   vm.runInContext(/^const SH_LIVE = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const SH_ON = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0] + '\n' + /^const setHoldOn = .*$/m.exec(all.get('11-y-z-set-hold.js'))[0], c); return c;
 }
 const bad = [];
 for (const [name, m] of Object.entries(MODES)) {
-  for (const feel of [null, true]) { const c = env(m, { set: { feel } }); if (!c.setHoldUse('set', false)) bad.push(`${name}（手感 ${feel === null ? '沒選過' : '新'}）：手機舉球不是比賽那一套`); }
+  for (const feel of [null, true, false]) { const c = env(m, { set: { feel } }); if (feel === false) c.PF.on = c.PF.want = false; if (!c.setHoldUse('set', false)) bad.push(`${name}（手感 ${feel === null ? '沒選過' : feel ? '新' : '舊'}）：手機舉球不是比賽那一套`); }
+  if (env(m, { pc: true }).setHoldUse('set', false)) bad.push(`${name}：電腦不能用手機的舉球`);
   for (const help of [1, 2]) if (env(m, { help }).setHoldUse('set', false)) bad.push(`${name}：舉球輔助選了${help === 1 ? '半輔助' : '關'}，這裡還是全輔助`);
   for (const o of [{ lock: 'first' }, { first: true }]) { const c = env(m, o); if (o.first) c.TP.manual = false; if (c.tpActive() || !c.setHoldUse('set', false)) bad.push(`${name}（第一人稱）：手機舉球不是比賽那一套`); }
   for (const pc of [false, true]) for (const third of [true, false]) { const c = env(m, { pc, set: { third } }); if (!!c.tpActive() !== third) bad.push(`${name}（${pc ? '電腦' : '手機'}，設定${third ? '開' : '關'}）：預設視角跟比賽不一樣`); }

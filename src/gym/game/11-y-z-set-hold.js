@@ -8,9 +8,9 @@ const SH_LIVE = true;   // 12-29 使用者試過：「第一部分手機都可�
 const SH_C = { t: [0.2, 0.45, 0.75] /* 按到幾秒換下一種 */, pull: 22 /* 轉手機要轉到幾個像素才算有拉 */, flick: 13 /* 手指滑幾個像素就算（12-29 使用者「我如果只能點一下下我怎麼分方向」：點的時候順手滑一下就好；手指按著抖大多在 8 以內；按久一點手指會滾，要多 3 個像素） */, top: 3.3 /* 點一下、還沒有人跳：球最高飛到幾公尺 */, reach: 1.3 /* 低球最多離隊友幾公尺 */, max: 60, gyro: 64 /* 轉手機 1 弧度＝拉幾個像素 */, back: 1.75 /* 離左邊超過幾弧度＝背舉 */, turn: 10, flat: [0.55, 0.05], high: [1.25, 0.04] /* 球飛幾秒：固定＋每公尺 */, wait: 3 /* 放開後最多等球幾秒 */, still: -0.5 /* 一直按著沒放：當成早這麼多秒，品質約 9 折 */ };
 const SH_ON = (() => { const L = typeof location === 'undefined' ? {} : location, q = /[?&]sethold=([01])(&|$)/.exec(L.search || ''), test = L.hostname === 'private-test.volleycourt-static.pages.dev'; return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1] === '1' : SH_LIVE || test; })();
 const setHoldOn = () => SH_ON && !VBSettings.setHelp;   // 設定「舉球輔助」：全輔助＝這一套（12-30 使用者改三段，預設關）；半輔助＝v2.27 那套（按多久＝力道、拖或轉手機＝方向、帶你跑到球下）；關＝11-y-z-set-raw.js。電腦永遠不會用到這個檔
-const setHoldOld = () => !setHoldOn() && PF.on;
+const setHoldOld = () => !setHoldOn() && vbSetPhone();
 function setHoldUse(kind, back) {
-  return setHoldOn() && kind === 'set' && !back && (!VM.on || VM.phase === 'rally') && typeof pfMatch === 'function' && PF.on && walk.on && pfMatch() && !(VM.on && VM.ext && vbExtMine());
+  return setHoldOn() && kind === 'set' && !back && (!VM.on || VM.phase === 'rally') && typeof pfMatch === 'function' && vbSetPhone() && walk.on && pfMatch() && !(VM.on && VM.ext && vbExtMine());
 }
 // 練習場沒有隊友：陪練對碰＝不拉就舉給他；舉進籃框＝往籃框那邊拉（差 30 度內）就對準籃框
 const SH_MATES = () => (VM.on && VM.team[vmTeamOf(vmMe())]) || [];
@@ -32,7 +32,7 @@ function setHoldPt(l, w, k, T) {
   return { name: nm[w > 1.65 ? 0 : w < -1.65 ? 2 : 1], x, z, y: back ? 3 : 2.95, kind: 'set', k, T };
 }
 const setHoldPulled = (h) => !!h.bk || Math.hypot(h.x, h.y) >= (SH_C.flick + (h.k ? 3 : 0)) * (h.on ? 0.55 : 1) || Math.hypot(h.x + h.g, h.y) >= SH_C.pull * (h.on ? 0.55 : 1);
-const setHoldFp = () => !pfCam();   // 第一人稱：身體就是畫面，自己轉會暈
+const setHoldFp = () => !pfCam();   // 第一人稱、舊的第三人稱：身體就是畫面，自己轉會暈（12-30 以前關掉「新版第三人稱」的手機選「全」卻是「半」的舉法）
 function setHoldDir(h, H) {   // 手指拉的方向換成場上的方向：[離網變多少, 往 4 號位那邊多少]
   if (h.bk) return [0, -1];
   const px = h.x + h.g, a = setHoldFp() ? walk.yaw : PF.yaw, rx = Math.cos(a), rz = -Math.sin(a), fx = -Math.sin(a), fz = -Math.cos(a), [hl, hw] = setHoldL(H.x, H.z), [el, ew] = setHoldL(H.x + rx * px - fx * h.y, H.z + rz * px - fz * h.y); return [el - hl, ew - hw];
