@@ -2,7 +2,7 @@
 // 使用者 12-30「稻田看不到落點圈 而且球有一半在水下應該要看不到才對 雪地跟沙灘也應該有這個問題…球的光圈也會有些微跑位的問題」
 //   真的打開遊戲，沙灘、雪地、稻田（和室內對照）各畫幾張，數畫面上的點：
 //   1. 三種落點圈都看得到，而且跟旁邊的地夠分明  2. 沙、雪、水面以下：球和光圈一個點都沒有；上面的照樣有
-//   3. 人擋住球時光圈照舊透出來（只有地面以上）  4. 球落地壓扁時光圈跟著球的中心  5. 室內光圈照舊整圈、圈底下沒有墊深色
+//   3. 人擋住球時光圈照舊透出來（只有地面以上）  4. 球落地壓扁時光圈跟著球的中心  （室內也要：總機 12-31）  5. 室內光圈照舊整圈、圈底下沒有墊深色
 // 用法：node tests/verify-ground-cut.cjs   （會開無畫面瀏覽器約 1～3 分鐘，本機跑要先拿鎖、加 GPU=1；HTML=舊版 gym.html 可以確認這支真的抓得到）
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(root, 'gym.html'), sl = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -13,7 +13,8 @@ const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.
 // 在遊戲裡跑（看得到遊戲自己的變數）
 const PAGE = String.raw`(async () => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms)), gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height, V = THREE.Vector3, soft = mapSoft();
-  window.requestAnimationFrame = () => 0; await sl(200); if (TP.av) TP.av.g.visible = false; hands.visible = false; for (const a of LIVE_AVS) if (a.g) a.g.visible = false; for (const b of balls) b.m.visible = false;
+  window.requestAnimationFrame = () => 0; await sl(200); { const t = performance.now(); performance.now = () => t; }   /* 時間停住：稻田的球浮著晃，畫得慢的機器前後兩張會差幾點 */
+  if (TP.av) TP.av.g.visible = false; hands.visible = false; for (const a of LIVE_AVS) if (a.g) a.g.visible = false; for (const b of balls) b.m.visible = false;
   const px = () => { vbDraw(); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; }, lum = (a, i) => 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2];
   const diff = (A, B, f, th = 10) => { let n = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > th) { n++; f && f((i / 4) % W, (i / 4 / W) | 0, i); } return n; };
   const cam = (x, y, z, tx, ty, tz, fov) => { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); };
@@ -34,7 +35,7 @@ const PAGE = String.raw`(async () => {
   // ---- 壓扁那一下：光圈的中心＝球的中心（底不動）
   { const at = [], bl = [], o0 = h.onAfterRender, o1 = m.onAfterRender, gap = () => +(at.pop() - bl.pop()).toFixed(4);   // 兩個都量同一格真的畫出來的位置（稻田的球浮著晃，隔一格就不一樣）
     h.onAfterRender = function () { at.push(this.matrixWorld.elements[13]); o0.apply(this, arguments); }; m.onAfterRender = function () { bl.push(this.matrixWorld.elements[13]); o1.apply(this, arguments); };
-    m.userData.wsq = [1.08, 0.85]; vbDraw(); o.壓扁 = gap(); m.userData.wsq = null; vbDraw(); o.平常 = gap(); h.onAfterRender = o0; m.onAfterRender = o1; }
+    o.壓扁 = 0; for (const q of [[1.08, 0.85], [1.264, 0.56], [0.934, 1.11]]) { m.userData.wsq = q; vbDraw(); const g = gap(); if (Math.abs(g) > Math.abs(o.壓扁)) o.壓扁 = g; } /* 輕、室內最重的一下、彈回來拉長 */ m.userData.wsq = null; vbDraw(); o.平常 = gap(); h.onAfterRender = o0; m.onAfterRender = o1; }
   m.visible = h.visible = false; for (const q of SAND.mounds || []) q.m.visible = false;
   // ---- 地上的圈：近（4 公尺）、遠（10 公尺）
   if (!VB.ringLand) vbRingsMake(); if (typeof mapRingLook === 'function') for (const r of [VB.ringLand, VB.ringFar, VB.ringSet]) mapRingLook(r); VB.ringHot.visible = false; o.圈 = {};
@@ -64,8 +65,8 @@ const PAGE = String.raw`(async () => {
     need(r.球.down === 0 && r.球.n > 1000 * P, `${nm}：地面底下看得到球 ${r.球.down} 點（球共 ${r.球.n} 點）`); need(r.球.sink > 0.015, `${nm}：球沒有沉下去（${r.球.sink}），這段等於沒量`);
     need(Math.abs(r.壓扁) < 0.002 && Math.abs(r.平常) < 0.002, `${nm}：光圈離球中心 ${r.壓扁}、${r.平常} 公尺`); need(r.墊, `${nm}：圈底下沒有墊深色`);
     for (const [c, [n, d]] of Object.entries(r.圈)) { const far = c.endsWith('遠'); need(n > (far ? 40 : 700) * P && d > (far ? 45 : 60), `${nm} ${c}圈看不清楚：${n} 點、跟旁邊差 ${d}`); } }
-  { const r = res.gym; need(r.沒人擋.low < -0.03 && r.人擋住.low < -0.03, `室內光圈要照舊整圈（最低 ${r.沒人擋.low}）`); need(!r.墊, '室內的圈底下不該墊深色'); need(Object.values(r.圈).every(([n]) => n > 20), '室內的圈不見了'); }
+  { const r = res.gym; need(Math.abs(r.壓扁) < 0.002 && Math.abs(r.平常) < 0.002, `室內：光圈離球中心 ${r.壓扁}、${r.平常} 公尺`); need(r.沒人擋.low < -0.03 && r.人擋住.low < -0.03, `室內光圈要照舊整圈（最低 ${r.沒人擋.low}）`); need(!r.墊, '室內的圈底下不該墊深色'); need(Object.values(r.圈).every(([n]) => n > 20), '室內的圈不見了'); }
   if (errs.length) bad.push('畫法編譯有錯：' + [...new Set(errs)].slice(0, 2).join('｜'));
   if (bad.length) { console.error('FAIL\n  - ' + bad.join('\n  - ')); process.exit(1); }
-  console.log('PASS 沙灘、雪地、稻田：落點圈看得清楚，埋住、水下的球和光圈都沒有露出來，光圈對準球；室內照舊'); setTimeout(() => process.exit(0), 700);
+  console.log('PASS 沙灘、雪地、稻田：落點圈看得清楚，埋住、水下的球和光圈都沒有露出來，光圈對準球；室內光圈也對準、其他照舊'); setTimeout(() => process.exit(0), 700);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

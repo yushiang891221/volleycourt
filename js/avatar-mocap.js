@@ -275,16 +275,20 @@ function armBlend(B, n, q0, q1, t, out) {
 }
 // 12-27 撲救：身體配合碰球那一刻（使用者「感覺球都不是在手上」）。碰球時肩膀中間離球 DIVE_MEET.r 公尺＝球剛好在前臂靠手腕那段；
 //   從 DIVE_MEET.lead 秒前開始慢慢補（最多 DIVE_MEET.max 公尺），碰完再慢慢追回遊戲位置。S＝肩膀中間離髖多遠用上一格擺好的樣子
-export const DIVE_MEET = { r: 0.56, lead: 0.3, max: 0.6, speed: 5, hold: 0.08, back: 0.42, drag: 0.5 };   // drag：碰到球那 hold 秒身體頓一下（只剩一半速度），球先往上離開，不會擦過臉
+export const DIVE_MEET = { r: 0.56, lead: 0.3, max: 0.6, speed: 5, hold: 0.08, back: 0.42, drag: 0.5, side: 0.56, up: 0.42 };   // drag：碰到球那 hold 秒身體頓一下（只剩一半速度），球先往上離開，不會擦過臉
 function diveMeet(av, R, dt, want, dir, ds, adv) {
   const M = R.dvM || (R.dvM = { s: new THREE.Vector3(), c: new THREE.Vector3(), rel: new THREE.Vector3(), has: false }), tau = av._dbT, K = DIVE_MEET, goal = new THREE.Vector3(), v = av._dvv || [0, 0];
   if (tau > 0 && M.has && av._db) {
     const S = want.clone().add(M.rel), P = av._db, r = K.r * ds, dy = S.y - P.y, h = Math.sqrt(Math.max(0.04, r * r - dy * dy));
     goal.set(P.x - dir.x * h - S.x - v[0] * tau - dir.x * adv, 0, P.z - dir.z * h - S.z - v[1] * tau - dir.z * adv); const mxL = (av._dvm || K.max) * ds; if (goal.length() > mxL) goal.setLength(mxL);
     const u = Math.max(0, 1 - tau / K.lead); goal.multiplyScalar(smooth(u)); M.c.copy(goal);
-  } else if (tau != null && tau <= 0) { M.dg ||= new THREE.Vector3(-v[0], 0, -v[1]).multiplyScalar(K.drag); goal.copy(M.c).addScaledVector(M.dg, Math.min(-tau, K.hold)).multiplyScalar(1 - smooth(Math.max(0, Math.min(1, (-tau - K.hold) / K.back)))); }
+  } else if (tau != null && tau <= 0 && M.has && av._dbN && av._dbN.y < want.y + M.rel.y + K.up * ds && -tau < 0.3) {   // 12-30 剛碰到、球還沒飛過頭：人先停在球旁邊，讓球直直往上離開（以前繼續往球那邊倒，球從臉和肩膀穿過去）
+    const S = want.clone().add(M.rel), P = av._dbN, gap = (P.x - S.x) * dir.x + (P.z - S.z) * dir.z, k = Math.min(0, gap - K.side * ds); goal.set(dir.x * k, 0, dir.z * k);
+    const m = M.s.x * dir.x + M.s.z * dir.z; if (goal.x * dir.x + goal.z * dir.z > m) goal.copy(M.s); else goal.add(M.s).addScaledVector(dir, -m); const mxL = 1.1 * ds; if (goal.length() > mxL) goal.setLength(mxL);
+    M.c.copy(goal); M.t1 = -tau; M.dg = null;
+  } else if (tau != null && tau <= 0) { if (M.t1) M.dg = new THREE.Vector3(); M.dg ||= new THREE.Vector3(-v[0], 0, -v[1]).multiplyScalar(K.drag); goal.copy(M.c).addScaledVector(M.dg, Math.min(-tau, K.hold)).multiplyScalar(1 - smooth(Math.max(0, Math.min(1, (-tau - Math.max(K.hold, M.t1 || 0)) / K.back)))); }
   else goal.copy(M.s).multiplyScalar(Math.exp(-6 * dt));
-  const d = goal.sub(M.s), L = d.length(), mx = K.speed * (av._dvm > K.max ? 1.3 : 1) * dt; if (L > mx) d.setLength(mx);
+  const d = goal.sub(M.s), L = d.length(), mx = K.speed * (av._dbN && tau <= 0 ? 1.8 : av._dvm > K.max ? 1.3 : 1) * dt; if (L > mx) d.setLength(mx);
   M.s.add(d); want.add(M.s); return M;
 }
 // 12-29 撲救按下去下一格就開始動（以前晚 0.06 秒），站著突然撲時手會一格跳 60 公分 → 前 0.16 秒手臂每節每秒最多轉 22 弧度，還是很快但看得到過程

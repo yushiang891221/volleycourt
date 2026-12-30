@@ -40,5 +40,6 @@ export function draw2027(x, w, h) {
   x.fillStyle = J2027.body; x.fillRect(0, 0, w, h);
   const small = (t, cx, y, s, col) => { x.save(); x.font = `${s}px Anton, Impact, sans-serif`; x.textAlign = 'center'; x.fillStyle = col; if ('letterSpacing' in x) x.letterSpacing = `${s * 0.18}px`; x.fillText(t, cx, y); x.restore(); };
   const put = (cx, cy, W, s) => { const H = row(x, cx, cy, W); small('PLAY ONE', cx, cy + H / 2 + s * 1.9, s, J2027.hot); };
-  put(w / 2, h * 0.37, w * 0.25, w * 0.021); for (const bx of [0, w]) put(bx, h * 0.42, w * 0.275, w * 0.023);
+  put(w / 2, h * 0.40, w * 0.23, w * 0.021);   // 造型部門試過四種：再寬、再高，「7」的右上角會被袖子帶歪
+  for (const bx of [0, w]) put(bx, h * 0.42, w * 0.275, w * 0.023);
 }

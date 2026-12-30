@@ -139,13 +139,13 @@ function engine() {
   vm.runInContext(gym.match(/const CAM_SPIKE_MAX = [^;]+;/)[0], c);
   vm.runInContext(gym.match(/const JSV = [^;]+;/)[0], c);
   vm.runInContext('this.AI_TOSS_T=[0.95,1.05];this.AI_TOSS_REL=0.28;', c);   // 教練發球（接球段第 2 步）：跟 verify-free-drills 同一組
-  for (const name of ['BLK_HW', 'PAN_WORD', 'RUN_JUMP', 'vbPlainJump', 'SPK_KMH', 'SPKTIP', 'RECV_PLAT', 'RECV_ARM', 'DIVE_PULL', 'RECV_TOP', 'OVER_TOP', 'vbSetReach']) vm.runInContext(constSource(name), c);   /* 攔網寬度、舉球碰得到的距離：用遊戲裡的定義 */
+  for (const name of ['BLK_HW', 'PAN_WORD', 'RUN_JUMP', 'vbPlainJump', 'SPK_KMH', 'SPKTIP', 'RECV_PLAT', 'RECV_ARM', 'DIVE_PULL', 'RECV_TOP', 'OVER_TOP', 'vbSetReach', 'SRV_H']) vm.runInContext(constSource(name), c);   /* 攔網寬度、舉球碰得到的距離：用遊戲裡的定義 */
   vm.runInContext('Math.random = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();', c);   /* 固定亂數：教練落點每次一樣，測試結果穩定 */
   for (const name of ['toWorldOf', 'toLocalOf', 'courtAt', 'vbCourt', 'solveShot', 'vbPredict', 'vbFloatStep', 'vbPredictFx', 'vbMine', 'vbLaunch',
     'vbTiltToCam', 'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbApproachFix', 'vbAirSet', 'vbHandX', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
     'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbRecvArmDeg', 'vbReceiveEnd', 'vbDoReceive', 'vbRecvTop', 'vbReceiveTarget', 'vbNetArc', 'vbNext',
     'vbSet', 'vbSetLowStep', 'vbSetStep', 'vbSetTight', 'vbTightCap', 'vbSpot', 'vbSendSet', 'vmQuickMate', 'vmQuickBall', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
-    'staGame', 'staFree', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'emoServeGo', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveFloatPath', 'serveFloatAim', 'serveLaunch']) {
+    'staGame', 'staFree', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'emoServeGo', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'srvLow', 'srvWait', 'srvLag', 'srvHot', 'updateJumpServe', 'jumpServeHit', 'serveFloatPath', 'serveFloatAim', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */
     vm.runInContext(source(name), c);
   }

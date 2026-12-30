@@ -11226,7 +11226,7 @@ function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
   const d = ballDrawUp(e[12], e[13], e[14], k, this), q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
-  (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d - (q && BALL_OPEN.sand ? BALL_R * BALL_VIS * k * (1 - q[1]) : 0) /* 沙、雪、水上落地壓扁：底不動、中心往下，光圈以前沒跟著（差 2.2 公分） */, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
+  (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d - (q ? BALL_R * BALL_VIS * k * (1 - q[1]) : 0) /* 落地壓扁：底不動、中心往下，光圈以前沒跟著（沙、雪、水差 2.2 公分，室內最多約 6 公分） */, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
   if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
   e[13] += d;
@@ -12080,10 +12080,26 @@ function tossCarry(out, p0, p1, v0, u, T) {
   u = clamp(u, 0, 1); const u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = 3 * u2 - 2 * u3, c = (u3 - u2) * T;
   return out.set(p0.x * a + p1.x * b + v0.x * c, p0.y * a + p1.y * b + v0.y * c, p0.z * a + p1.z * b + v0.z * c);
 }
+// 12-31 使用者「確保發球第三人稱 第一人稱去看球都是正常的位置被打出去 如果有那種已經是在腳的高度然後還打出去的就要避免」
+//   以前球掉到腰（1.3 公尺）都還打得到；而且球到手邊才發亮，看到亮再按，球正好掉到腰
+//   → 球快到手邊前就先亮；球掉到手邊時放慢一點等手（最多約 0.25 秒）；掉到頭以下（比手的高度低 0.47 公尺＝腳底上約 1.9 公尺）就打不到。看別人發球用同一套（13-match-6v6.js peerTossDraw）
+const SRV_H = { low: 0.47, v: 1.9, min: 0.25, lead: 0.3, air: 0.14 };   // low＝打得到的最低點（比手低多少）、v＝在手邊掉多快、min＝最慢放到幾成、lead／air＝站著／空中提早幾秒亮
+function srvLow(y, hy) { return y < hy - SRV_H.low; }
+function srvWait(dy, vy) { return vy < 0 && dy < 0.05 && dy > -SRV_H.low ? clamp(SRV_H.v / -vy, SRV_H.min, 1) : 1; }   // dy＝球比手高多少、vy＝球相對手的速度 → 這一格球走幾成
+// 這一格慢下來多少，記在 o.z（秒）、o.zr（走幾成）；t＝離手幾秒、y0＝出手高度。切成小步算，張數低也一樣
+function srvLag(o, t, dt, y0, v0, hy, hv, near) {
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; o.z = o.z || 0; o.zr = o.zr ?? 1;
+  for (let i = 1; i <= n; i++) { const e = t - dt + i * h - o.z; o.zr += ((near ? srvWait(y0 + v0 * e - 4.9 * e * e - hy, v0 - 9.8 * e - hv) : 1) - o.zr) * (1 - Math.exp(-h * 60)); o.z += h * (1 - o.zr); }
+}
+function srvHot(b, H, vy, hvy) {   // 該不該發亮：往下掉，再 lead 秒內會掉到手的高度，而且在手邊
+  if (vy > 0 || srvLow(b.position.y, H.y) || Math.hypot(b.position.x - H.x, b.position.z - H.z) > 0.9) return false; const d = b.position.y - H.y - 0.05, T = walk.air ? SRV_H.air : SRV_H.lead; return d <= 0 || d + (vy - hvy) * T - 4.9 * T * T <= 0;
+}
 function updateJumpServe(dt) {
   const s = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */
   if (!s.hit) {
-    const tf = t - JS_REL;
+    const H = vbHand(true), hvy = walk.air ? walk.air.vy : 0, y0 = b.position.y, x0 = b.position.x, z0 = b.position.z;
+    if (s.free && t > JS_REL) srvLag(s, t - JS_REL, Math.min(dt, t - JS_REL), s.from.y, s.v0.y, H.y, hvy, Math.hypot(b.position.x - H.x, b.position.z - H.z) < 1);   // 掉到手邊：放慢等手
+    const tf = t - JS_REL - (s.z || 0);
     if (tf < 0) tossCarry(b.position, s.p0, s.from, s.v0, t / JS_REL, JS_REL);   // 還沒出手：球在手上，先沉一下再加速往上送
     else b.position.set(s.from.x + s.v0.x * tf, s.from.y + s.v0.y * tf - 4.9 * tf * tf, s.from.z + s.v0.z * tf);
     if (!s.free) b.rotation.y += dt * 4;
@@ -12114,13 +12130,14 @@ function updateJumpServe(dt) {
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
-    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand(true)) < 0.7 && !srvGndHigh(b, vbHand(true)); b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.auto ? s.t > s.auto.hit + 0.25 : s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    b.material = (walk.air || s.free) && tf > 0 && srvHot(b, H, s.v0.y - 9.8 * tf, hvy) ? ballHot : ballMat;
+    if (s.pend && y0 > H.y && b.position.y < H.y && tf > 0) { const k = (y0 - H.y) / (y0 - b.position.y); b.position.set(x0 + (b.position.x - x0) * k, H.y, z0 + (b.position.z - z0) * k); }   // 早就按了：剛好在手的高度打到，不會因為張數低多掉半公尺
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(H) <= 1.0 && !srvGndHigh(b, H) && !srvLow(b.position.y, H.y)) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.v0.y < 9.8 * tf && srvLow(b.position.y, H.y)) { s.pend = null; s.swung = s.why = true; toast(Math.hypot(b.position.x - H.x, b.position.z - H.z) > 0.8 ? '揮空了：球離你太遠' : '按太晚：球掉到頭以下打不到', 2200); } else if (s.auto ? s.t > s.auto.hit + 0.25 + (s.z || 0) : s.t - s.pend.t > (walk.air ? 0.5 : 0.9) + (s.z || 0)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       const drop = VM.on && !VM.host && NET.on;   /* 12-25 連線：裁判那邊沒有這顆球，放進 balls 下一筆資料就被清掉（球在半空中不見）→ 只畫它掉到地上 */
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 };
       if (drop) vmTossMissed(b, s.from, s.v0, tf); else { b.userData.ball = ob; balls.push(ob); }
-      walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
+      walk.jserve = null; hands.visible = false; pose = 'hold'; if (!s.why) toast('拋了沒打到：發球失誤', 1600);   /* 剛說過為什麼就不蓋掉 */
       if (VM.on && VM.host && VM.phase === 'serve') { const team = vmTeamOf(vmMe()); VM.phase = 'rally'; VM.ball = ob; VM.touch = { team, n: 3, last: vmMe(), serve: true }; vmPoint(1 - team, '發球失誤（拋了沒打到）', undefined, vmMe()); }
       else if (drop) NET.tx.publish('vm', { e: 'srvMiss', id: NET.me });
     }
@@ -12136,7 +12153,7 @@ function jumpServeHit(type, chg = null) {
   if (typeof srtLock === 'function') srtLock();   // 揮手＝落點定住
   const H = vbHand(true), d = s.ball.position.distanceTo(H);
   walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing'; hands.visible = true;   // 揮臂動作（12-10：站著打時手原本藏著，第一人稱揮臂看不到手）
-  if (d > 1.1 || srvGndHigh(s.ball, H)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
+  if (d > 1.1 || srvGndHigh(s.ball, H) || srvLow(s.ball.position.y, H.y)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;
   const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : 'std') : type === 'float' ? 'jfloat' : 'jump';   // 跳起來打：拋起來會轉＝打出去也轉、不轉＝飄；站著打一律一般發球（12-23 使用者「改成不會飄就是正常發過去」）
@@ -13740,6 +13757,17 @@ function realBumpSlide(av, p) {
   if (Math.abs(tt - t) < 0.01) return out;
   return out.copy(u).multiplyScalar(clamp((tt - t) * len, -0.16, 0.16));
 }
+// 12-30 使用者「看回放、看 AI 魚躍接球的時候球都會穿模」：撲救碰到那一格球一格飛 30 公分，常常已經陷進前臂或手掌裡 →
+//   兩隻手各自算（手肘到指尖），球推到剛好貼在表面；離手還有一點距離就拉近貼上。最多挪 18 公分，之後照球的時間慢慢接回真正的球路。只動畫面
+function diveBallOff(av, p, outOnly = false) {   // outOnly＝只往外推，不拉近（還沒碰到、或已經飛走的時候）
+  const B = av.real && av.real.B, q = p.clone(), out = new THREE.Vector3(); if (!B || !B.lowerarm_l) return out;
+  const need = BALL_R * BALL_VIS + 0.04, A = ['l', 'r'].map((s) => { const e = B['lowerarm_' + s].getWorldPosition(new THREE.Vector3()), h = B['hand_' + s].getWorldPosition(new THREE.Vector3()), u = h.clone().sub(e), l = u.length() || 1e-3; return { e, u: u.divideScalar(l), l: l + 0.12 }; });
+  const gap = (a) => RB_P.copy(q).sub(a.e).addScaledVector(a.u, -clamp(RB_P.dot(a.u), 0, a.l)).length();   // RB_P＝手上最近的點指向球心
+  let g = Infinity; for (const a of A) { const d = gap(a); if (d < g) { g = d; out.copy(RB_P); } }
+  if (!outOnly && g > need && g < 1) q.addScaledVector(out, -Math.min(0.11, g - need) / g);
+  for (let i = 0; i < 4; i++) for (const a of A) { const d = gap(a); if (d < need - 1e-3 && d > 1e-3) q.addScaledVector(RB_P, (need - d) / d); }
+  return out.copy(q).sub(p).clampLength(0, 0.18);
+}
 // 畫面要畫之前：場上看得到的新角色都跟著自己的公仔擺好
 // 12-17 使用者「每張地圖能盡量減少運算的就減少」：本機量 6 對 6，12 個人的動作（骨架、姿勢）每格約 2.3 ms，是手機最花時間的一塊 →
 //   手機上：網子對面、離鏡頭 11 m 以上的人動作隔一格才算一次（30 張／秒，遠處看不出來）；畫面外的人 6 格算一次（轉回來時不會停在很久以前的姿勢）；
@@ -14055,7 +14083,7 @@ const DB_C = new THREE.Vector3(), DB_B = new THREE.Vector3(), DB_F = new THREE.V
 //   → 先算「再幾秒、在哪裡碰到」（av._dbT 秒、av._db 位置），撲出去時身體就配合那一刻（js/avatar-mocap.js diveMeet）。只動畫面
 //   自己＝照遊戲判定那一套往前算（11-volley-control.js vbRecvStep）；電腦、別人＝球掉到約 0.5 m、或最靠近人的那一刻
 function avDivePlan(av, m, going) {
-  const p = DB_B, own = av === TP.av && walk.on, b = m.userData.ball, g = 9.8 * VB.ts * VB.ts, v = own ? b && DB_V.copy(b.v).multiplyScalar(VB.ts) : m.userData.av || m.userData.hv; if (!v || v.lengthSq() < 0.5) return null;   // 球在畫面上每秒走 球速 × VB.ts
+  const p = DB_B, own = av === TP.av && walk.on, b = m.userData.ball, g = 9.8 * VB.ts * VB.ts, v = own ? b && DB_V.copy(b.v).multiplyScalar(VB.ts) : (av._dvAi && dvlBallV(b)) || m.userData.av || m.userData.hv; if (!v || v.lengthSq() < 0.5) return null;   // 球在畫面上每秒走 球速 × VB.ts
   const at = (u) => [p.x + v.x * u, p.y + v.y * u - (g * u * u) / 2, p.z + v.z * u];
   const N = !own && av._dvN;   // 連線的別人：位置已經對到現在（netDiveAt），用跟他本人一樣的判定往前算
   if (own || N) {
@@ -14071,6 +14099,12 @@ function avDivePlan(av, m, going) {
     if (pc) return v.y - g * pc[1] < 0 ? [Math.hypot(pc[2] - av.g.position.x - N.vx * pc[1], pc[4] - av.g.position.z - N.vz * pc[1]), ...pc.slice(1)] : null;
   }
   const G = av.g.position, w = av._dvv || [0, 0]; let pc = null;
+  if (av._dvAi) {   // 12-30 電腦：照它自己的規則（engine/ai.js）。追球撲＝球低於 0.9 公尺、離他 1.3 公尺內就碰；接重扣＝最靠近身體那一刻。離他多遠要用遊戲位置算（畫面上的人已經先退好，07-z-dive-lead.js）
+    const S = av._dvAi, hard = S.hard; let last = null; if (v.y >= 0 && !going) return null;
+    for (let u = 0; u < 0.6; u += 1 / 120) { const q = at(u), dh = Math.hypot(q[0] - S.px - S.vx * u, q[2] - S.pz - S.vz * u), c = dh + (q[1] > 0.65 ? 1 : 0); if (q[1] < 0.12) return null;
+      if (q[1] < 0.5 || (hard ? last != null && c > last && q[1] < 0.9 : q[1] < 0.9 && dh < 1.3)) return dh < 1.75 && v.y - g * u < 0 ? [Math.min(dh, 1.29), u, ...q] : null; last = c; }
+    return null;
+  }
   for (let u = 0; u < 0.6; u += 1 / 120) { const q = at(u), dh = Math.hypot(q[0] - G.x - w[0] * u, q[2] - G.z - w[1] * u); if (pc && (dh > pc[0] || q[1] < 0.5)) break; pc = [dh, u, ...q]; }
   return pc && (pc[1] > 0 || going) && v.y - g * pc[1] < 0 && pc[0] < 2 && pc[3] < 1.3 && pc[1] < 0.55 ? pc : null;   // 已經彈起來、從旁邊過去的球不追；本來就在接的那顆還在往下掉（還沒碰到）→ 繼續跟
 }
@@ -14087,10 +14121,11 @@ function avDiveBall(av, dt) {
   (av.spine || av.g).getWorldPosition(DB_C);
   let best = null, bd = 4.5;
   for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m)) continue; m.updateWorldMatrix(true, false); DB_F.setFromMatrixPosition(m.matrixWorld); const d = DB_F.distanceTo(DB_C); if (d < bd) { bd = d; best = m; DB_B.copy(DB_F); } }
-  const LK = best && best.userData.lock, hv = best && best.userData.hv;
+  if (!best && av._dvAi && VM.ball && dvlBallV(VM.ball)) { const m = VM.ball.m; m.updateWorldMatrix(true, false); DB_F.setFromMatrixPosition(m.matrixWorld); if (DB_F.distanceTo(DB_C) < 4.5) { best = m; DB_B.copy(DB_F); } }   // 球在鏡頭外也要對到球：重播會拍到
+  const LK = best && best.userData.lock, hv = best && best.userData.hv; av._dbN = best && T0 != null && T0 < 0.05 ? (av._dbM || (av._dbM = new THREE.Vector3())).copy(DB_B) : null;   // 球現在在哪（剛碰到那一下，人要讓開）
   if (LK && LK.av === av) { (av._db || (av._db = new THREE.Vector3())).copy(LK.C); av._dbw = clamp(1 - ((performance.now() - LK.t0) / 1000 - 0.2) / 0.25, 0, 1); av._dbL = true; av._dbT = -(performance.now() - LK.t0) / 1000; return; }   // 碰到球之後只盯擊球點一下（約 0.2 秒後慢慢放掉）：碰球記錄會留約 1 秒，一直盯著，人滑過去之後頭就轉回去看後面地上（12-09 使用者：頭往右撇）
   const pl = best && !av._fpv ? avDivePlan(av, best, T0 != null) : null;
-  if (pl) { if (pl[0] > 1.3 && !(av === TP.av && walk.on)) av._dvm = 1; (av._db || (av._db = new THREE.Vector3())).set(pl[2], pl[3], pl[4]); (av._dbv || (av._dbv = new THREE.Vector3())).copy(av === TP.av && walk.on ? DB_V : best.userData.av || hv); (av._dbB || (av._dbB = new THREE.Vector3())).copy(DB_B); av._dbT = Math.max(1e-3, pl[1]); av._dbw = clamp((0.5 - pl[1]) / 0.2, 0, 1); av._dbL = false; return; }
+  if (pl) { if (pl[0] > 1.3 && !(av === TP.av && walk.on)) av._dvm = 1; (av._db || (av._db = new THREE.Vector3())).set(pl[2], pl[3], pl[4]); (av._dbv || (av._dbv = new THREE.Vector3())).copy(av === TP.av && walk.on ? DB_V : (av._dvAi && dvlBallV(best.userData.ball)) || best.userData.av || hv); (av._dbB || (av._dbB = new THREE.Vector3())).copy(DB_B); av._dbT = Math.max(1e-3, pl[1]); av._dbw = clamp((0.5 - pl[1]) / 0.2, 0, 1); av._dbL = false; return; }
   const own = av === TP.av && walk.on;
   if (T0 != null && av._db && (own ? T0 < 0.05 && T0 > -0.03 : T0 > -0.45)) { av._dbT = own ? Math.min(0, T0 - dt) : T0 - dt; if (T0 < -0.2) av._dbw = Math.max(0, (av._dbw || 0) - dt * 4); return; }   // 剛碰到、碰球紀錄下一格才會有：手留在碰球點（別人：球先彈走、人的畫面晚一點才到，也照原本算好的點接完）
   if (hv && hv.lengthSq() > 1 && hv.dot(DB_F.copy(DB_C).sub(DB_B)) > 0) {
@@ -14400,7 +14435,10 @@ function touchPass() {
       U.hv = (U.hv || new THREE.Vector3()).copy(v);
     }
     U.hp = (U.hp || new THREE.Vector3()).copy(p); U.ht = now;
-    const L = U.lock; if (!L) continue;
+    // 12-30 撲救：碰到的前後一兩格，球也不能陷進手和前臂裡（判定常比手晚一格，球一格飛 15～30 公分）→ 陷進去多少就往外推多少
+    let dvA = null; for (const av of LIVE_AVS) if ((av._fa || 0) > 0.1 && av.fall && av.real && now - av._drv < 150 && av.g.parent && ballShown(av.g) && Math.hypot(av.g.position.x - p.x, av.g.position.z - p.z) < 1.9) { dvA = av; break; }
+    const keep = (o) => { if (!dvA) return o; const e = diveBallOff(dvA, TCH.Bb.copy(p).add(o), true); return o.add(e); };
+    const L = U.lock; if (!L) { if (dvA) { const o = keep(TCH.V.set(0, 0, 0)); if (o.lengthSq() > 1e-5) U.pull = { x: o.x, y: o.y, z: o.z, w: 1, t: now }; } continue; }
     const kd = L.ev ? L.kind : L.av._tk || L.kind, LK = HIT_LOCK[kd] || HIT_LOCK.reach, u = (now - L.t0) / 1000 / LK[0];
     // 2026-11-20 使用者：球路會飄、不像正常拋物線。原因是下面「畫面上的球接回真正位置」用頭尾平滑（smoothstep）在 0.2 秒內縮完，
     //   等於在球上多加一段很大的加速度（差 0.5 m 時約 ±25 m/s²），球看起來在空中轉彎。
@@ -14412,8 +14450,9 @@ function touchPass() {
     const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
     if (u < 1 && !(kd === 'block' && TCH_CFG.block.still)) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
     // 球心：先在「剛好貼著手」的位置（擊球點＋手還差的距離），再照球的時間等速接回真正的位置
-    if (!L.off) { L.off = kd === 'block' && TCH_CFG.block.still ? new THREE.Vector3() : kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
-    const hold = TCH.V.copy(L.off).multiplyScalar(Math.max(0, 1 - ub)); U.pull = { x: hold.x, y: hold.y, z: hold.z, w: 1, t: now };
+    const rb = L.av.real && (kd === 'bump' || (kd === 'reach' && (L.av._fa || 0) > 0.1));   // 12-30 撲救也照真人模型的前臂貼（以前用看不見的舊公仔的手算，球剛碰到那一格被拉進手臂裡 10～16 公分）
+    if (!L.off) { L.off = kd === 'block' && TCH_CFG.block.still ? new THREE.Vector3() : rb ? ((L.av._fa || 0) > 0.1 ? diveBallOff : realBumpSlide)(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !rb) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
+    const hold = keep(TCH.V.copy(L.off).multiplyScalar(Math.max(0, 1 - ub))); U.pull = { x: hold.x, y: hold.y, z: hold.z, w: 1, t: now };
   }
 }
 scene.onBeforeRender = touchPass;
@@ -15463,6 +15502,7 @@ function vmWireReceive(d, from) {
   const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
   const seen = !hadFrame && d.event && d.event.kind === 'serve' && d.event.actor !== NET.me ? tossHandoff(d.event.actor) : null;   /* 12-14：發球的第一格，從拋起來的球接過去 */
   const flown = !seen && !!b.wirePath, before = seen ? seen.clone() : vmWireAt(b, now); if (b.wireVisualError) before.add(b.wireVisualError);
+  if (flown && b.dvHold) { before.copy(b.dvHold.p); if (d.event && d.event.actor === b.dvHold.id) b.dvHold = null; }   /* 12-30 電腦撲救：球貼在他手上等消息，消息到了就從手上飛走（07-z-dive-lead.js） */
   b.wireRemote = true;
   if (!w.pending && !(d.ball.floor && b.wireLocal)) {   /* 已經落地、本機在算彈跳：同一個落地的球路不要再把球拉回落點 */
     b.wirePrediction = null; vmWireApply(b, d.ball);
@@ -15552,6 +15592,7 @@ function vmWireRemoteStep(b, dt) {
     if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
   }
   if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / (b.srvEase ? .13 : now - (b.blkEase || 0) < 300 ? .035 : .08)));
+  { const h = typeof dvlHeld === 'function' && !prediction && !ball.floor ? dvlHeld(b) : null; if (h) (b.wireVisualError ||= new THREE.Vector3()).copy(h).sub(b.m.position); }
   /* 12-11 使用者：「看到已經落地了，下一秒球還繼續打」→ 裁判看到球落地後，附近有真人會先等 0.6 秒（他的救球可能還在路上，12-match vmJudge），
      以前加入者一收到落地就放落地波紋、球照彈起來，接著救球被裁判收下、球又飛起來。現在裁判還沒判分（還在 rally）時，球先停在落點、不放落地效果，
      判分了（或等超過 0.8 秒）才照常彈跳；救球被收下＝球從地板邊被撈起來 */
@@ -16533,6 +16574,85 @@ function castDemoStep(now) {   // 打完停 10 秒，再打一場
   if (!CAST.overAt) CAST.overAt = now; else if (now - CAST.overAt > 10000) castDemoGo(VM.c);
 }
 if (CAST_DEMO && /[?&]debug\b/.test(location.search)) window.VBCast = { cam: (n) => { CAST.pin = n; }, state: () => ({ shot: CAST.shot, cam: CAST.cam, ph: VM.phase, sc: VM.sc, rp: RP.on, fov: +camera.fov.toFixed(1), idle: CAST.idle, map: MAPX.kind, pt: CAST.pt && CAST.pt.rp }), view: (k) => cwView(k) };   // 本機檢查用
+// ---------------------------------------------------------------- 12-30 電腦撲救：人先退好，球才會落在手前面
+// 使用者「看回放的時候或是看 AI 在魚躍接球的時候 球都會穿模」。量到：接重扣時，判定是「球最靠近身體正中央」那一刻才算碰到（離身體 0～0.3 公尺、離地 0.45～0.85），
+//   撲出去到碰球又只有約 0.05 秒 → 球先從頭和背插進去，再從腳邊往上穿出來，最深 31 公分。重播照當下的骨架播，跟著一起穿
+// 做法：照電腦自己的規則先算出「幾秒後、在哪裡碰到」（engine/ai.js vmAiRole、aiDiveWait），碰球前 LEAD 秒開始把畫面上的人慢慢挪到球的後面（側撲＝旁邊），碰完再慢慢滑回去
+//   只動畫面：判定、球路、電腦強弱都不看這裡；連線看電腦也走這裡（用畫面上的球算），重播錄的是挪好的位置
+const DVL = { lead: 0.38, max: 1.3, speed: 4.6, late: 9, hard: 13, r: [1.16, 0.95], sb: 0, pre: true, hold: 0.12, brake: 0.6, back: 0.75, on: true };
+// 比賽球現在每秒走多少（畫面上的速度）。畫面上的球速只有球在鏡頭裡才算得到；你背後的隊友撲救時也要有，不然重播拍到他就穿模 → 這台電腦在算比賽就直接用真的球速
+const DVL_V = new THREE.Vector3();
+function dvlBallV(b) { if (!b || !balls.includes(b) || !b.v) return null; const U = b.m.userData; return !VM.host && U.av ? U.av : DVL_V.copy(b.v).multiplyScalar(VB.ts || 1); }
+function dvlPlan(a, x, z, vx, vz) {   // [幾秒後, x, y, z, 往哪撲的方向 x, z, 側撲嗎]；不會撲或算不出來＝null
+  const b = VM.ball, v = dvlBallV(b), ts = VB.ts || 1, g = 9.8 * ts * ts; if (!v || VM.phase !== 'rally') return null;
+  const p = b.m.position, dv = dv0(a), vh = Math.hypot(v.x, v.z); if (!(p.y < 3.6) || vh < 1 || (!dv && (v.length() / ts < DVL.hard || v.y > 1 || ((T) => T.n > 0 && T.team === a.team)(vmTouchNow())))) return null;
+  const [cx, cz] = vmW(0, 0), [nx, nz] = vmW(-vmSide(a.team), 0), ox = nx - cx, oz = nz - cz;   // 往網子的方向
+  const at = (u) => [p.x + v.x * u, p.y + v.y * u - (g * u * u) / 2, p.z + v.z * u]; let go = dv ? 0 : -1, side = 0, sw = 1, gx = x, gz = z, wx = vx, wz = vz, last = null;
+  // 還沒撲之前：他正跑向「球掉到 1 公尺高的地方再往後 0.8 公尺」，跑到就停（不能當成會一直跑下去）
+  let sx = 0, sz = 0; if (!dv) { let w = 0; while (at(w)[1] > 1 && w < 0.8) w += 1 / 60; const q = at(w); sx = q[0] - ox * 0.8 - x; sz = q[2] - oz * 0.8 - z; const d = Math.hypot(sx, sz) || 1, sp = Math.max(0, (vx * sx + vz * sz) / d); wx = (sx / d) * sp; wz = (sz / d) * sp; }
+  for (let u = 0; u < 0.6; u += 1 / 120) {
+    const q = at(u), dh = Math.hypot(q[0] - gx, q[2] - gz); if (q[1] < 0.12) return null;
+    if (go < 0) {   // 還沒撲：球進到身前 1.05 公尺、低於 1.5 公尺才撲出去
+      if (q[1] < 1.5 && Math.hypot(q[0] - gx - ox * 0.4, q[2] - gz - oz * 0.4) < 1.05) { go = u; const s = (q[0] - gx) * oz - (q[2] - gz) * ox; side = Math.abs(s) < 0.2 ? 0 : s > 0 ? 1 : -1; sw = clamp((Math.abs(s) - 0.2) / 0.3, 0, 1);
+        let w = u; while (at(w)[1] > 0.5 && w < u + 0.4) w += 1 / 120; const e = at(w), ex = e[0] - gx, ez = e[2] - gz, d = Math.hypot(ex, ez) || 1, sp = clamp((d - 0.55) / 0.4, 3.5, 7.5) * ts; wx = (ex / d) * sp; wz = (ez / d) * sp; }
+    } else {
+      const c = dh + (q[1] > 0.65 ? 1 : 0); if (q[1] < 0.5 || (last != null && c > last && q[1] < 0.9)) { if (dh > 1.35) return null; const h = [-v.x / vh, -v.z / vh]; return [u, q[0], q[1], q[2], h[0], h[1], side, sw, u - go]; }
+      last = c;
+    }
+    if (go < 0 && (gx - x) * sx + (gz - z) * sz >= sx * sx + sz * sz) continue;   // 已經跑到定點
+    gx += wx / 120; gz += wz / 120;
+  }
+  return null;
+}
+function dvlStep(a, av, x, z, dt) {   // 回傳 [x, z]：畫面上的人要站哪
+  const S = a._dvl || (a._dvl = { x: 0, z: 0, px: x, pz: z, vx: 0, vz: 0, tc: -9, t: 0, k: 0 }); S.t += dt;
+  if (dt > 1e-4) { const ux = (x - S.px) / dt, uz = (z - S.pz) / dt, k = Math.hypot(ux, uz) > 14 ? 0 : 0.5; S.vx += ((k ? ux : 0) - S.vx) * 0.5; S.vz += ((k ? uz : 0) - S.vz) * 0.5; } S.px = x; S.pz = z;
+  { const v = dv0(a) && S.hard === undefined ? dvlBallV(VM.ball) : null; if (v) S.hard = v.length() / (VB.ts || 1) > DVL.hard; else if (!dv0(a)) S.hard = undefined; } av._dvAi = S.hard === undefined ? null : S;
+  if (!DVL.on || a.y > 0.05 || VM.phase === 'serve') { S.k = 0; S.x = S.z = 0; return [x, z]; }
+  if (!dv0(a)) S.d0 = S.t;
+  const dv = dv0(a), P = S.k === 2 || (dv && vmTouchNow().last === a.id) ? null : dvlKeep(a) || dvlPlan(a, x, z, S.vx, S.vz); let gx = 0, gz = 0, tau = 0.2;
+  if (P && P[0] < DVL.lead && (a._cp || dvlMine(a, P))) {
+    if (!VM.host && VM.wire && DVL.pre) dvlEarly(a, P, dv, dt);
+    const sd = dv ? (a.pose === 10 ? 0 : a.pose === 12 ? 1 : -1) : P[6]; let ux = P[4], uz = P[5];   // 魚躍：面對球飛來的方向；側撲：往那一側
+    if (dv) { const r = av.g.rotation.y + DIVE_D[a.pose - 10]; ux = Math.sin(r); uz = Math.cos(r); } else if (sd) { const s = sd > 0 ? 1 : -1, w = P[7], hx = ux, hz = uz; ux = hx * (1 - w) + hz * s * w; uz = hz * (1 - w) - hx * s * w; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }   // 剛好在魚躍和側撲中間、還說不準：先退到斜後方，真的撲出去再修
+    const tc = P[0], age = dv ? S.t - S.d0 + tc : P[8], R = sd ? DVL.r[1] : clamp(DVL.r[0] - (age - 0.067) * 4.5, 0.86, DVL.r[0]);   // 魚躍撲出去越久才碰到，頭已經收回來 → 不用退那麼遠（退太遠手會碰不到球）
+    const sb = sd ? DVL.sb : 0; gx = P[1] - ux * R - P[4] * sb - (x + (a._cp ? 0 : S.vx * tc)); gz = P[3] - uz * R - P[5] * sb - (z + (a._cp ? 0 : S.vz * tc)); tau = Math.max(tc, dt); S.k = 1; S.tc = S.t + tc;
+    const l = Math.hypot(gx, gz), mxl = a._cp ? 2 : DVL.max; if (l > mxl) { gx *= mxl / l; gz *= mxl / l; }
+  } else if (S.k && (S.t > S.tc - 0.06 || S.k === 2)) {   // 碰到了：先停一下讓球往上離開，再慢慢滑回遊戲位置
+    if (S.k === 1) { S.k = 2; S.tc = Math.min(S.tc, S.t); S.hx = S.x; S.hz = S.z; } if (S.t - S.tc < DVL.hold) { S.hx -= S.vx * dt * DVL.brake; S.hz -= S.vz * dt * DVL.brake; const l = Math.hypot(S.hx, S.hz); if (l > DVL.max + 0.2) { S.hx *= (DVL.max + 0.2) / l; S.hz *= (DVL.max + 0.2) / l; } }   // 碰到那一下身體頓住，不會繼續往球下面鑽
+    const e = clamp((S.t - S.tc - DVL.hold) / DVL.back, 0, 1), w = 1 - e * e * (3 - 2 * e); S.x = S.hx * w; S.z = S.hz * w; if (e >= 1) S.k = 0; return [x + S.x, z + S.z];
+  }
+  const mx = (a._cp ? 12 : dv ? DVL.late : DVL.speed) * dt; let dx = (gx - S.x) * Math.min(1, dt / tau), dz = (gz - S.z) * Math.min(1, dt / tau); const l = Math.hypot(dx, dz); if (l > mx) { dx *= mx / l; dz *= mx / l; }
+  S.x += dx; S.z += dz; if (Math.hypot(S.x, S.z) < 0.003 && !gx && !gz) { S.x = S.z = 0; S.k = 0; } return [x + S.x, z + S.z];
+}
+// 連線看電腦：伺服器說「他撲了」「他碰到了」都晚一趟網路（約 0.05～0.1 秒）才到，球卻照現在的時間往前飛 → 以前人還站著、球先從腳邊滑過去，再從身體裡面被拉回上面
+//   → 照同一套規則自己先算：該撲就先撲出去；算好碰到的那一刻，球先貼在手上等，消息一到就從手上飛走（等不到就放開照常飛）。只動畫面，球的真正位置、判定都不變
+function dvlEarly(a, P, dv, dt) {
+  const now = performance.now(), b = VM.ball; if (!dv && P[0] - P[8] <= dt * 1.2 && dvlSure(a, b)) a._pre = { pose: P[7] >= 0.5 && P[6] ? (P[6] > 0 ? 12 : 11) : 10, t: now }, a._cp = { P, at: now + P[0] * 1000, k: b.wirePath && b.wirePath.k };
+  const k = b.wirePath && b.wirePath.k; if (P[0] <= dt * 1.2 && (dv || a._pre) && k && b.dvHoldK !== k) { b.dvHoldK = k; b.dvHold = { p: new THREE.Vector3(P[1], P[2], P[3]), t: now, ms: clamp(netLat('srv') * 1000 + 70, 80, 170), k, id: a.id }; }
+}
+// 先撲的時候就算好的碰球點：電腦在這台的位置比伺服器慢一趟網路（跑著撲會差 1 公尺多），之後都照這一點，不再用慢半拍的位置重算
+function dvlKeep(a) {
+  const c = a._cp; if (!c) return null; const now = performance.now(), b = VM.ball, k = b && b.wirePath && b.wirePath.k; if (VM.host || k !== c.k || now > c.at + 170) { a._cp = null; return null; }
+  const P = c.P.slice(); P[0] = Math.max(0, (c.at - now) / 1000); return P;
+}
+// 會不會真的撲（猜錯人會抽一下）：來球夠快、人不在球路正中間、球還沒掉太低。比賽核心模擬 80 分鐘對打：真的撲 122 次，先撲 87 次、猜錯 5 次（沒猜到的照舊等消息）
+//   球剛從隊友身邊經過＝多半他已經碰到、只是消息還沒到 → 後面的人不要跟著撲
+function dvlSure(a, b) {
+  const v = b.v.length(), h = Math.hypot(b.v.x, b.v.z) || 1, p = vmL(b.m.position.x, b.m.position.z), q = vmL(b.m.position.x + b.v.x / h, b.m.position.z + b.v.z / h), ux = q[0] - p[0], uz = q[1] - p[1];
+  if (v < 15.2 || b.m.position.y < 0.42 || Math.hypot(p[0] - (a.x - vmSide(a.team) * 0.4), p[1] - a.z) < 0.5) return false;
+  for (const id of VM.team[a.team] || []) { const o = id && id !== a.id && vmPos(id); if (!o) continue; const rx = p[0] - o.x, rz = p[1] - o.z, al = rx * ux + rz * uz; if (al > 0 && al < 1.6 && Math.abs(rx * uz - rz * ux) < 0.9) return false; }
+  return true;
+}
+// 球貼在手上等的那一小段：回傳要停的位置（不用等了＝null）
+function dvlHeld(b) {
+  const H = b.dvHold; if (!H) return null; if (VM.host || performance.now() - H.t > H.ms || (b.wirePath && b.wirePath.k !== H.k) || VM.phase !== 'rally') { b.dvHold = null; return null; } return H.p;
+}
+const dv0 = (a) => a.pose >= 10 && a.pose <= 12 && (!VM.host || a.swingT > 0);   // 正在撲（av.fall 晚一格才有）
+function dvlMine(a, P) {   // 這一球是不是他的：同隊離碰球點最近的人
+  const p = vmL(P[1], P[3]), d = Math.hypot(p[0] - a.x, p[1] - a.z);
+  for (const id of VM.team[a.team] || []) { if (!id || id === a.id) continue; const q = vmPos(id); if (q && Math.hypot(q.x - p[0], q.z - p[1]) < d - 0.05) return false; } return true;
+}
 // ---- 畫面四周的兩個提示（2026-12-26 使用者：「一顆球打到越後面 應該是要越緊張的 然後視角越來越狹隘 但是不會妨礙遊玩」
 //   「畫面上可能球不在裏面 所以有提示球在哪裡…類似玩槍戰時被打到 會有子彈射過來的那種提示」）
 //   1 緊張：這一球過網越多次，四周越暗、慢慢脈動（前 3 次沒有，第 8 次到頂）。只有邊邊變暗，鏡頭角度不變；疊在畫布上面、名牌和按鍵下面，球靠近哪一邊那一邊就讓開
@@ -29497,16 +29617,20 @@ function vmAiSnapshot(a, row, now) {
   buf.push({ t, arrival: now, stamp, x, z, y, pose, sta, bs });
   while (buf.length > 2 && buf[1].t < t - 1000) buf.shift();
   a.netY = y; a.wx = x; a.wz = z;
+  const toss = pose === 25 || pose === 26;
+  if (stamp != null) { const L = a.netLates || (a.netLates = []); L.push(now - stamp * 1000); if (L.length > 12) L.shift(); if (toss) a.srvD = L.slice().sort((p, q) => p - q)[L.length >> 1]; }   // srvD＝這陣子的消息平常什麼時候到（中間值）：發球照這個時間畫，見 vmTossE
+  if (toss && (!last || last.pose !== pose)) { a._tossP0 = null; a.tossE = null; }   // 新的一次拋球：不能沿用上一次的起點
   // 電腦開始拋球：伺服器有送「拋了幾秒」（bs，負的＝會轉的高拋）就照它；沒有（舊伺服器，發球時 0.2 秒才送一次）就估在兩筆中間開始 → 拋起來的球才會剛好在真的發出去那一刻掉到手上
   if (pose === 25 || pose === 26) {
     const lat = netLat(VM.hostId) * 1000;
     if (bs) { const t0 = now - lat - Math.abs(bs) * 1000; a.tossT0 = last && last.pose === pose && a.tossT0 != null ? Math.min(a.tossT0, t0) : t0; a.tossSpin = bs < 0; }
     else if (!last || last.pose !== pose) { a.tossT0 = now - lat - (last ? clamp(now - last.arrival, 0, 200) / 2 : 0); a.tossSpin = pose === 26; }
-  } else a.tossT0 = null;
+    a.tossD0 = bs && stamp != null ? a.srvD + stamp * 1000 - Math.abs(bs) * 1000 - 10 : null;   /* 10 毫秒：打出去的消息到的那一格，畫面上是上一格的球 */
+  } else a.tossT0 = a.tossD0 = null;
   if (jp && jp.s > (a.jpS || 0)) {
     a.jpS = jp.s; a.netLanded = false;
-    const age = Math.max(0, (stamp ?? jp.t) - jp.t) + netLat(VM.hostId);
-    a.netJump = { ...jp, age };
+    const srv = a.srvD != null, age = srv ? Math.max(0, (now - a.srvD) / 1000 - jp.t) : Math.max(0, (stamp ?? jp.t) - jp.t) + netLat(VM.hostId);
+    a.netJump = { ...jp, age }; if (srv) { a.netJump.srv = true; const v = Math.hypot(jp.vx || 0, jp.vz || 0); if (v > AI_TOSS_RUN.air) { a.netJump.vx *= AI_TOSS_RUN.air / v; a.netJump.vz *= AI_TOSS_RUN.air / v; } }   // 助跑跳發：送來的是起跳前衝的速度，空中其實慢一半多；照送來的畫，人會比球超前 1 公尺
   }
 }
 function vmAiJumpHeight(j, t) {
@@ -29588,6 +29712,14 @@ function vmAiAt(buf, time, seen = Infinity) {
   }
   return [x, z, y];
 }
+/* 12-31 使用者「發球看球都是在正常的位置被打出去，已經在腳的高度還打出去的要避免」：等發球時 0.2 秒才送一筆，衝刺、起跳的消息會晚到，人就慢半拍再一格跳上去。
+     電腦的助跑和起跳每次都一樣（engine/ai.js SRV_RUN）→ 照拋了幾秒自己算，起跳的消息到了再照它 */
+function vmSrvAhead(a, dt) {
+  const P = a._tossP0; if (!P || a.pose !== 26 || a.netJump || a.tossD0 == null || a.tossE == null || VM.phase !== 'serve') return null;
+  const R = AI_TOSS_RUN, e = a.tossE + dt, up = P.run ? R.up : AI_TOSS_T[1] - (R.T - R.up); if (e < (P.run ? R.go : up)) return null;
+  const d = !P.run ? 0 : e < R.up ? R.v * (e - R.go) ** 2 / (2 * (R.up - R.go)) : R.v * (R.up - R.go) / 2 + R.air * (Math.min(e, R.T) - R.up);
+  return { run: P.run, x: P.x + P.dx * d, z: P.z + P.dz * d, y: e > up ? vmAiJumpHeight({ vy: 4.2, g: JUMP_G, down: 1 }, e - up) : 0 };
+}
 function vmAiPlayback(a, dt, now, ox, oz) {
   if (VM.netPaused) return [ox, oz];
   const buf = a.netBuf;
@@ -29602,31 +29734,37 @@ function vmAiPlayback(a, dt, now, ox, oz) {
     a.poseT = (a.poseT || 0) + dt; a.pose = left.pose; a.bs = left.bs || 0; a.sta = left.sta;
     return [left.x + (right.x - left.x) * fraction, left.z + (right.z - left.z) * fraction];
   }
-  const delay = VM.wire ? 0 : clamp(1.5 * (a.netGap || 150), 120, 300);
-  a.netDelay = (a.netDelay ?? delay) + (delay - (a.netDelay ?? delay)) * (1 - Math.exp(-dt * 2));
+  const lpN = buf[buf.length - 1]; if (a.srvD != null && lpN.pose !== 25 && lpN.pose !== 26 && !a.netJump) a.srvD = null;   // 發完、落地了：慢慢追回現在的時間
+  const delay = a.srvD != null ? clamp(a.srvD - (a.netOffset || 0), 0, 400) : VM.wire ? 0 : clamp(1.5 * (a.netGap || 150), 120, 300);
+  a.netDelay = (a.netDelay ?? delay) + (delay - (a.netDelay ?? delay)) * (1 - Math.exp(-dt * (a.srvD != null ? 10 : 2)));
   const time = Math.max(a.netTime ?? -Infinity, now - a.netDelay); a.netTime = time;
   /* 12-14 使用者「多真人還是會卡、會順移」：以前新資料一到就每秒 8 m 拉過去。現在新資料讓位置變了多少就記在 ex／ez，
      照走路的速度慢慢修掉；起跳的差距分攤到跳到最高點之前 */
   const lp0 = buf[buf.length - 1]; let [x, z, y] = vmAiAt(buf, time);
   if (a.netSeen != null && lp0.arrival > a.netSeen && !a.netJump && !a.netJumpOn) { const [bx, bz] = vmAiAt(buf, time, a.netSeen); a.netEx = (a.netEx || 0) + bx - x; a.netEz = (a.netEz || 0) + bz - z; }
   a.netSeen = lp0.arrival;
-  const j0 = a.netJump && a.netJump.x != null ? a.netJump : null;
+  const j0 = a.netJump && a.netJump.x != null ? a.netJump : null, ahead = vmSrvAhead(a, dt);
   if (j0) {   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
     const j = j0, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft;
     if (vmTeamOf(a.id) >= 0) { const sdA = vmSide(vmTeamOf(a.id)), [jx] = vmL(j.x, j.z), [lx, lz] = vmL(x, z); if (jx * sdA >= 0.3 && Math.abs(lz) < 5.4 && lx * sdA < 0.35) [x, z] = vmW(sdA * 0.35, lz); }   /* 12-15 使用者「電腦會穿過網子」：往網子飄的跳不能飄過網（主機那邊 engine/ai.js 停在離網 0.35 m） */
     if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
-  } else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
+  } else if (ahead && ahead.run) { x = ahead.x; z = ahead.z; a.netJumpOn = ahead; a.netEx = a.netEz = 0; }
+  else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
   /* 12-22 使用者「6vs6電腦玩也覺得有延遲」「球或電腦一頓一頓」：新資料跟畫面的差距每秒收 12 倍（原本 7），電腦離伺服器上真正的位置比較近。
      verify-peer-smooth：離真正位置 15～30→12～18 cm，不會衝；離線模擬（伺服器比賽核心真實軌跡、延遲 50±40 ms）：6 對 6 速度差一半以上的格子 31→27%。
      試過「照原速度往前推到 0.25 秒」：網路忽快忽慢時電腦會突然衝（每分鐘 26～160 格），沒採用 */
   { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 12), 1 - 3 * dt / e);
     if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
-  { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
+  { const k = Math.hypot(x - ox, z - oz) > 3 || ahead && ahead.run || a.netJump && a.netJump.srv ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手
-  if (a.poseC !== lp.pose) { a.poseC = lp.pose; a.poseT = 0; }
-  a.poseT = (a.poseT || 0) + dt; a.pose = lp.pose; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;
+  /* 12-30 撲救先撲出去、等伺服器的消息（07-z-dive-lead.js dvlEarly）；消息到了接著撲，不重來 */
+  if (a._pre && (lp.pose >= 10 && lp.pose <= 12 || now - a._pre.t > 230)) { if (lp.pose >= 10 && lp.pose <= 12) a.poseC = lp.pose; a._pre = null; }
+  const poseN = a._pre ? a._pre.pose : lp.pose; if (a.poseC !== poseN) { a.poseC = poseN; a.poseT = 0; }
+  a.poseT = (a.poseT || 0) + dt; a.pose = poseN; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;
   if (a.netJump) { const j = a.netJump; j.age += dt; y = vmAiJumpHeight(j, j.age); if (j.age > j.vy / j.g && y === 0) { a.netJump = null; a.netLanded = true; a.netGroundAt = j.t + j.vy / j.g * (1 + 1 / Math.sqrt(j.down)); } }
+  else if (ahead) y = ahead.y;
   else if (a.netLanded) y = buf[buf.length - 1].stamp < a.netGroundAt ? 0 : a.netY;
+  if (a.netJump && a.netJump.srv) { const j = a.netJump; if (j.dy == null) j.dy = (a.y || 0) - y; j.dy *= Math.exp(-dt * 12); y = Math.max(0, y + j.dy); }   // 消息說跳得比較低（沒體力）、比較晚：慢慢接過去，不跳一下
   a.y = y;
   return [x, z];
 }
@@ -29636,7 +29774,9 @@ const AI_TOSS_T = [0.95, 1.05], AI_TOSS_REL = 0.28;   // 跟 engine/ai.js AI_TOS
 // 拋了幾秒（加入者）：照伺服器的時間算；跟畫面上差一點就慢慢追，不跳
 function vmTossE(a, dt) {
   if (a.tossT0 == null || VM.watchFrames) return (a.tossE = a.poseT);
-  const want = (performance.now() - a.tossT0) / 1000, e = a.poseT <= dt * 1.5 || a.tossE == null ? want : a.tossE + dt;
+  /* 12-31 以前照伺服器的「現在」畫（tossT0），打出去的消息還要一趟才到，球就先往下掉（助跑跳發來回 300 毫秒低半公尺以上）→ 照消息到的時間畫（tossD0），
+     跟跳起來、揮手、真的球同一個延遲，和真人的拋球一樣（peerTossTime）。tossT0 照舊是伺服器的現在：判越位用的 */
+  const want = (performance.now() - (a.tossD0 ?? a.tossT0)) / 1000, e = a.poseT <= dt * 1.5 || a.tossE == null ? want : a.tossE + dt;
   return (a.tossE = e + clamp(want - e, -dt * 0.5, dt * 0.5));
 }
 const vmTossSpin = (a, jp) => (a.srvPlan ? a.srvPlan.type === 'jump' || a.srvPlan.type === 'std' : a.tossSpin ?? jp);   // 會轉的發球＝單手高拋；飄球＝雙手、球不轉
@@ -29661,7 +29801,7 @@ function vmMissStep(dt) {
 /* 12-29 使用者「球整個掉下來了才發到，看起來像是用腳在發球」：以前拋球照對方的「現在」畫（扣掉延遲），可是打出去的消息還要一趟才到，這段時間球一直往下掉
      （來回 300 毫秒＝低 1.3 公尺）→ 畫的時間改成「消息到的時間」：跟揮手、跳起來（07-net.js netPeerSnapshot 的 sv）、真的球同一個延遲。
      k＝聽說他還在拋的最後一刻（拋了幾秒）、hit＝他打到的那一刻。t0 照舊是對方的現在：判越位、8 秒用的，不動 */
-const TOSS_WAIT = 0.35, tossY = (T, e) => T.p1.y + T.v.y * (e - JS_REL) - 4.9 * (e - JS_REL) * (e - JS_REL);   // 真的球還沒到，最多在手邊等幾秒
+const TOSS_WAIT = 0.35, tossY = (T, e0, e = e0 - (T.z || 0)) => T.p1.y + T.v.y * (e - JS_REL) - 4.9 * (e - JS_REL) * (e - JS_REL);   // 真的球還沒到，最多在手邊等幾秒
 function tossHeard(p2, T, now) {   // 這筆消息是拋出去幾秒時送的；lag＝這次拋球的消息平常晚多少（取比較早到的那四分之一）
   const st = p2.netStamp != null && p2.netOffset != null ? p2.netStamp : null, at = st == null ? now : st + p2.netOffset;
   T.off = st == null ? null : p2.netOffset; if (T.lates.length < 12) { T.lates.push(clamp(now - at, 0, 150)); T.lag = T.lates.slice().sort((a, b) => a - b)[T.lates.length >> 2]; }
@@ -29669,7 +29809,7 @@ function tossHeard(p2, T, now) {   // 這筆消息是拋出去幾秒時送的；
 }
 function peerTossSync(p2, d, from) {
   const q = d.tp, now = performance.now(), T0 = p2.tossP;
-  if (T0 && !T0.end) { const k = tossHeard(p2, T0, now) ?? (now - T0.r0) / 1000; if (d.ts) T0.k = Math.max(T0.k, k); else if (k > JS_REL && tossY(T0, k) > 1.15) { T0.hit = k; T0.h0 = null; } }   // 拋了沒打到是掉到 1 公尺才收，比那高＝打到了
+  if (T0 && !T0.end) { const k = tossHeard(p2, T0, now) ?? (now - T0.r0) / 1000; if (d.ts) { T0.k = Math.max(T0.k, k); if (d.b) T0.by = d.b[1]; } else if (k > JS_REL && (T0.by > 1.75 || tossY(T0, k) > 1.15)) { T0.hit = k; T0.h0 = null; } }   // 拋了沒打到是掉到 1 公尺才收，比那高＝打到了
   if (d.b && !d.ts && p2.tossP && p2.tossP.end) p2.tossP = null;   // 手上又拿到球了：地上那顆收掉
   if (Array.isArray(q) && q.length === 8 && q.every(Number.isFinite) && d.b && Math.hypot(q[0] - d.x, q[2] - d.z) < 3 && Math.hypot(q[3], q[4], q[5]) < 20) {
     const t0 = now - q[6] * 1000 - netLat(from) * 1000, T = p2.tossP;
@@ -29686,7 +29826,7 @@ function peerTossTime(p2, T, now, dt) {
     T.ha += dt; const over = T.ha - TOSS_WAIT; T.e = over <= 0 ? Math.max(T.e, T.h0 + T.gap * (1 - Math.exp(-T.ha / T.gap))) : T.e + dt * Math.min(1, over / 0.15); return;
   }
   let step = dt + clamp(want - T.e - dt, -dt * 0.5, dt * 0.5);
-  if (T.hit == null && !T.end && T.e > JS_REL && T.v.y < 9.8 * (T.e - JS_REL) && tossY(T, T.e) - (p2.y || 0) < 2.5) {   // 往下掉到手邊了
+  if (T.hit == null && !T.end && T.e > JS_REL && T.v.y < 9.8 * (T.e - (T.z || 0) - JS_REL) && tossY(T, T.e) - (p2.y || 0) < 2.5) {   // 往下掉到手邊了
     const r = T.w < TOSS_WAIT ? clamp(1 - (T.e - T.k - 0.1) / 0.04, 0, 1) : Math.min(1, (T.w - TOSS_WAIT) / 0.15); T.w += r < 1 ? dt : 0; step = T.w > TOSS_WAIT ? dt * r : Math.min(step, Math.max(step * r, 0));
   }
   T.e += step;
@@ -29696,8 +29836,12 @@ function peerTossDraw(p2, av, dt) {
   const now = performance.now(), live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
   if (T.end && (live || (VM.on ? T.rd !== vmRoundNow() : now - T.end > 250))) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
   if (!T.end && now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
-  peerTossTime(p2, T, now, dt);
-  const h = T.e - JS_REL, P = p2.ball.position;
+  const e0 = T.e; peerTossTime(p2, T, now, dt);
+  if (e0 != null && T.e > JS_REL) {   // 12-31 掉到手邊放慢等手，跟發球的人自己看到的一樣（06-interact.js srvWait）
+    const P = p2.ball.position, y = p2.y || 0, hv = T.y0 == null ? 0 : clamp((y - T.y0) / Math.max(dt, 1e-3), -5, 5), st = Math.max(0, T.e - e0);
+    if (st) srvLag(T, T.e - JS_REL, Math.min(st, T.e - JS_REL), T.p1.y, T.v.y, y + EYE + 0.75, hv, Math.hypot(P.x - p2.x, P.z - p2.z) < 1.3);
+  }
+  T.y0 = p2.y || 0; const h = T.e - (T.z || 0) - JS_REL, P = p2.ball.position;
   if (h < 0) tossCarry(P, T.p0, T.p1, T.v, T.e / JS_REL, JS_REL);
   else if (!tossDrop(P, T.p1, T.v, h)) { if (T.spin) p2.ball.rotateOnWorldAxis(TOSS_V.set(T.v.z, 0, -T.v.x).normalize(), dt * TOSS_SPIN); }
   tossSeen(p2.id, P); if (T.end && now - T.end > 250) { av._toB = av._srvBall = null; return true; }   // 手不再跟著掉下去的球
@@ -29715,17 +29859,22 @@ function tossHandoff(actor) {
 }
 // 12-29 使用者「跳發的時候怎麼不是衝刺啊」：電腦跳發助跑（engine/ai.js SRV_RUN）。T＝拋球到打幾秒、d＝這段時間人往前幾公尺，數字要跟那邊一起改
 //   加入的人看他站多後面就知道會不會助跑（舊伺服器的電腦站在 9.8 m 原地跳），不用多送訊息
-const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 10.6, go: 0.59, up: 1.25 };   // go＝開始跑、up＝起跳
+const AI_TOSS_RUN = { T: 1.7, d: 2.65, x: 10.6, go: 0.59, up: 1.25, v: 4.8, air: 2.2 };   // go＝開始跑、up＝起跳、v＝起跳前多快、air＝空中往前多快
 const vmTossRun = (a, av, jp) => jp && (a.srvPlan ? !!a.srvPlan.run : a._tossP0 ? a._tossP0.run : Math.abs(vmL(av.g.position.x, av.g.position.z)[0]) > AI_TOSS_RUN.x);
+// 該打到了、真的球還沒來 late 秒：球放慢停在手邊；0.35 秒還沒來（網路頓住、人也落地了）才慢慢沉到頭上（離地 2 公尺），不會掉到腳邊。drop＝可以再掉幾公尺、u＝這時往下掉多快
+function vmTossWait(late, drop, u) {
+  const g = 0.03, low = (Math.sqrt(u * u + 19.6 * drop) - u) / 9.8, k = 1 - Math.exp(-Math.max(0, late - 0.35) / 0.3); return g * (1 - Math.exp(-late / g)) * (1 - k) + low * k;
+}
 function vmTossBall(a, av, jump, e, dt = 0, spin = jump) {
   const run = vmTossRun(a, av, jump), T = run ? AI_TOSS_RUN.T : AI_TOSS_T[jump ? 1 : 0];
-  if (e > T + 0.02 && !VM.host && !VM.watchFrames && VM.phase === 'serve' && a._toss) e = T + 0.02 + 0.18 * (1 - Math.exp((T + 0.02 - e) / 0.36));   /* 加入者：真的球還沒收到，拋起來的球停在手邊慢慢往下，不要消失（12-25：以前最多等 0.35 秒，網路頓久一點就不見） */
-  else if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
+  const late = e > T && !VM.host && !VM.watchFrames && VM.phase === 'serve' && a._toss ? e - T : 0; if (late) e = T;   /* 加入者：真的球還沒收到，拋起來的球停在手邊（下面 vmTossWait），不要消失（12-25：以前最多等 0.35 秒，網路頓久一點就不見） */
+  if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
   if (!a._toss) { a._toss = newBallMesh(); a._toss.userData.held = true; scene.add(a._toss); }
   if (!a._tossP0 || e < 0.05) { const sd = vmSide(a.team), [x0, z0] = vmW(0, 0), [x1, z1] = vmW(-sd, 0); a._tossP0 = { run, x: av.g.position.x, z: av.g.position.z, dx: x1 - x0, dz: z1 - z0 }; }
   const P = a._tossP0, R = AI_TOSS_REL, F = T - R, fh = 0.36, f0 = 0.33, f1 = (jump ? 0.6 : 0.3) + (run ? AI_TOSS_RUN.d : 0), y0 = jump ? 2.05 : 1.85, y1 = jump ? 3.25 : 2.4;
   AI_TO.p0.set(P.x + P.dx * fh, 1.22, P.z + P.dz * fh); AI_TO.p1.set(P.x + P.dx * f0, y0, P.z + P.dz * f0);
   AI_TO.v.set((P.dx * (f1 - f0)) / F, (y1 - y0 + 4.9 * F * F) / F, (P.dz * (f1 - f0)) / F);
+  if (late) e += vmTossWait(late, y1 - 2, 9.8 * F - AI_TO.v.y);
   if (e < R) tossCarry(a._toss.position, AI_TO.p0, AI_TO.p1, AI_TO.v, e / R, R);
   else { const h = e - R; a._toss.position.copy(AI_TO.p1).addScaledVector(AI_TO.v, h); a._toss.position.y -= 4.9 * h * h; if (spin) a._toss.rotateOnWorldAxis(TOSS_V.set(-P.dz, 0, P.dx), -dt * TOSS_SPIN); }
   a._tossSp = spin && e > R; a._toss.visible = true;
@@ -29744,9 +29893,10 @@ function vmRenderAi(dt) {
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
-    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0), av.g.position.z - (a._sfz || 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
+    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
     const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
+    if (typeof dvlStep === 'function') [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);
