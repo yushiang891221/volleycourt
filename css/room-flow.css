@@ -61,7 +61,8 @@ body.touch-ui #room-panel #room-close{width:calc(100% - 20px);padding:7px;font-s
 #room-pick .pick-slot{position:absolute;z-index:1;left:clamp(var(--cw)/2 + 8px,var(--x),100% - var(--cw)/2 - 8px);top:clamp(var(--ch)/2 + 4px,var(--y),100% - var(--ch)/2 - 4px);width:var(--cw);height:var(--ch);transform:translate(-50%,-50%);display:flex;align-items:center;gap:9px;margin:0;padding:0 12px 0 10px;box-sizing:border-box;background:none;border:0;border-radius:0;box-shadow:none;color:var(--u-cream);font:inherit;text-align:left;cursor:pointer;isolation:isolate}
 #room-pick .pick-slot:before{content:'';position:absolute;z-index:-1;inset:0;background:rgba(12,20,42,.62);border:2px dashed rgba(255,244,223,.6);box-sizing:border-box;transform:skewX(-7deg)}
 #room-pick .pick-slot:after{content:'';position:absolute;inset:-4px -6px}   /* 按得到的範圍比看到的大一點 */
-#room-pick .pick-slot:hover:not(:disabled):before{background:rgba(12,20,42,.85);border-color:var(--u-sun)}
+#room-pick:focus-visible{outline:0}   /* 面板本身不要一圈白框 */
+#room-pick .pick-slot:hover:not(:disabled,.on):before{background:rgba(12,20,42,.85);border-color:var(--u-sun)}
 #room-pick .pick-slot:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #room-pick .pick-slot:disabled{cursor:default;opacity:1}
 #room-pick .pick-slot.on{color:var(--u-ink)}#room-pick .pick-slot.on:before{background:var(--u-cream);border:0}

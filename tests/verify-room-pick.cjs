@@ -118,6 +118,11 @@ async function screens() {
     await open(844, 390, 1, 'zh', true); await ev(`await room({n:4,ids:['h','a','b','c'],me:'b',ranked:true});R.h.startPlannedPick({lock:lock(['h','a','b','c']),court:'c1',count:4,lv:3,to:15,bestOf:1,secs:21});R.a.pick(5);R.h.pick(2)`); await sl(250);
     assert.equal(await ev(`return document.querySelector('[data-side=opp]').textContent.includes('阿志')`), false, '對手怎麼選看不到'); assert(await ev(`return [...document.querySelectorAll('[data-side=opp] .pick-slot')].every((b)=>b.disabled&&!b.classList.contains('on'))`)); assert.equal(await ev('return look(2)'), 'on|小太陽|true'); await tap('.pick-slot[data-slot="0"]'); await sl(200); assert.equal(await ev('return R.h.snapshot.flow.picks[0]'), 'b'); assert.equal(await ev(`return document.querySelectorAll('.bot').length`), 2); assert.equal(await ev(`return getComputedStyle(document.getElementById('room-shuffle')).display`), 'none', '積分賽沒有隨機分隊'); log('積分賽');
 
+    // 電腦：滑鼠點完還停在上面，自己那格照樣是黃底黑字（12-30 真的房間拍到變黑、名字看不見）；面板沒有一圈白框
+    await open(1366, 700, 0, 'zh'); await ev(`await room({n:6,ids:['h','a']});R.h.toggleReady();R.a.toggleReady();R.h.begin()`); await sl(150); await tap('.pick-slot[data-slot="0"]'); await sl(250);
+    assert.deepEqual(await ev(`const b=slot(0),s=getComputedStyle(b,'::before');return [b.matches(':hover'),s.backgroundColor,getComputedStyle(b).color]`), [true, 'rgb(255, 184, 28)', 'rgb(16, 23, 35)'], '滑鼠停在自己那格：顏色要對');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Shift', windowsVirtualKeyCode: 16 }); assert.equal(await ev(`const P=document.getElementById('room-pick');P.focus();return getComputedStyle(P).outlineStyle`), 'none', '面板沒有外框'); await shot('電腦_滑鼠停在上面'); log('滑鼠停在自己那格');
+
     // 隨機分隊
     for (const [w, h, touch, lang] of [[1366, 700, 0, 'zh'], [844, 390, 1, 'zh'], [667, 375, 1, 'zh'], [667, 375, 1, 'en'], [667, 375, 1, 'ja'], [1366, 700, 0, 'en']]) {
       await open(w, h, touch, lang); await ev(`await room({n:6,ids:[...'habcdefgijkl']})`); await tap('#room-shuffle'); await sl(lang === 'zh' ? 60 : 200);
