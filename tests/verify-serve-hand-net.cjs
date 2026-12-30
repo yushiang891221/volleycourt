@@ -12,18 +12,22 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let now = 0, lat = 0.1;
   const mesh = () => Object.assign(new THREE.Object3D(), { visible: false });
-  const C = { THREE, Math, Number, Array, Object, clamp, netLat: () => lat, performance: { now: () => now }, JS_REL: REL, JUMP_G: G, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105, balls: [], NETQ: { slow: 1 }, netFast: () => true, avTossHand() {}, newBallMesh: mesh, scene: new THREE.Object3D(), ballsGroup: new THREE.Object3D(),
+  const C = { THREE, Math, Number, Array, Object, clamp, netLat: () => lat, performance: { now: () => now }, JS_REL: REL, JUMP_G: G, EYE: 1.62, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105, balls: [], NETQ: { slow: 1 }, netFast: () => true, avTossHand() {}, newBallMesh: mesh, scene: new THREE.Object3D(), ballsGroup: new THREE.Object3D(),
     NET: { me: 'me', peers: new Map() }, VM: { on: true, host: false, hostId: 'srv', phase: 'serve', ball: null, ai: new Map(), srvSeq: 5 }, vmSide: () => 1, vmW: (x, z) => [x, z], vmL: (x, z) => [x, z] };
   vm.createContext(C);
   vm.runInContext('"use strict";' + cut(inter, 'function tossCarry(', 'function updateJumpServe(') + cut(six, 'const AI_TOSS_T = [', 'const AI_TOSS_RUN') + cut(net, 'function netPeerSnapshot(', '// Match protocol 2')
     + '\nObject.assign(globalThis, { snap: netPeerSnapshot, play: netPeerPlayback, sync: peerTossSync, draw: peerTossDraw, hand: tossHandoff });', C);
 
   // 發球的人自己：拋多高、打的時候跳多高（VY＝0 站著打）；球掉到手的高度才打
-  const KINDS = { 高拋跳發: { ry: 2.12, h: 3.5, VY: 4.5, vx: -1.5 }, 矮拋跳飄: { ry: 1.92, h: 1.7, VY: 3.6, vx: -1.3 }, 高拋站著打: { ry: 2.12, h: 2.6, VY: 0, vx: -0.5 }, 原地拋站著打: { ry: 1.92, h: 1.0, VY: 0, vx: 0 }, 高拋晚一點才打: { ry: 2.12, h: 3.5, VY: 4.5, vx: -1.5, wait: 0.1 } };
+  const KINDS = { 高拋跳發: { ry: 2.12, h: 3.5, VY: 4.5, vx: -1.5 }, 矮拋跳飄: { ry: 1.92, h: 1.7, VY: 3.6, vx: -1.3 }, 高拋站著打: { ry: 2.12, h: 2.6, VY: 0, vx: -0.5 }, 原地拋站著打: { ry: 1.92, h: 1.0, VY: 0, vx: 0 }, 高拋晚一點才打: { ry: 2.12, h: 3.5, VY: 4.5, vx: -1.5, wait: 0.1 }, 跳發按到最晚: { ry: 2.12, h: 3.5, VY: 4.5, vx: -1.5, late: 1 }, 跳飄按到最晚: { ry: 1.92, h: 1.7, VY: 3.6, vx: -1.3, late: 1 }, 站著按到最晚: { ry: 1.92, h: 1.0, VY: 0, vx: 0, late: 1 }, 高拋站著按到最晚: { ry: 2.12, h: 2.6, VY: 0, vx: -0.5, late: 1 } };
   function serve(K) {
-    const vy = Math.sqrt(19.6 * K.h), up = K.VY / G, H = 1.62 + 0.75 + K.VY * K.VY / (2 * G), hit = REL + (vy + Math.sqrt(vy * vy - 19.6 * (H - K.ry))) / 9.8 + (K.wait || 0), tUp = K.VY ? REL + (vy + Math.sqrt(vy * vy - 19.6 * (H - K.ry))) / 9.8 - up : 1e9;
+    const vy = Math.sqrt(19.6 * K.h), up = K.VY / G, H = 1.62 + 0.75 + K.VY * K.VY / (2 * G), hit0 = REL + (vy + Math.sqrt(vy * vy - 19.6 * (H - K.ry))) / 9.8 + (K.wait || 0), tUp = K.VY ? REL + (vy + Math.sqrt(vy * vy - 19.6 * (H - K.ry))) / 9.8 - up : 1e9;
     const p0 = V(9.8, 1.45, 0), p1 = V(9.5, K.ry, 0), v = V(K.vx, vy, 0), y = (t) => { const q = t - tUp; return q <= 0 ? 0 : Math.max(0, K.VY * q - G / 2 * q * q); }, bodyX = (t) => 9.8 - 2.2 * clamp(t - tUp + 0.5, 0, 1.2) * (K.VY ? 1 : 0);
-    return { ...K, hit, tUp, p0, p1, v, y, bodyX, ball: (t) => { if (t < REL) { const o = V(0, 0, 0); return vm.runInContext('tossCarry', C)(o, p0, p1, v, t / REL, REL); } const h = t - REL; return V(p1.x + v.x * h, p1.y + v.y * h - 4.9 * h * h, 0); } };
+    // 掉到手邊放慢（跟遊戲同一個 srvWait）；late＝撐到打得到的最低點才按（舊版＝比手低 1.1 公尺都打得到）
+    const slow = vm.runInContext('typeof srvLag === "function" ? srvLag : null', C), low = slow ? vm.runInContext('SRV_H', C).low : 1.05, Z = [0], st = {}; let late = null;
+    for (let i = 1; i < 60 * 6; i++) { const t = i * F, h = t - REL - Z[i - 1], by = K.ry + vy * h - 4.9 * h * h, hy = y(t) + 2.37, on = t > REL && slow; if (on) slow(st, t - REL, Math.min(F, t - REL), K.ry, vy, hy, (y(t) - y(t - F)) / F, true); Z[i] = st.z || 0; if (late == null && t > REL && vy < 9.8 * h && by < hy - low + 0.09) late = t - F; }
+    const zAt = (t) => { const i = Math.max(0, t / F), k = Math.min(Z.length - 2, Math.floor(i)); return Z[k] + (Z[k + 1] - Z[k]) * (i - k); }, hit = K.late ? late : hit0;
+    return { ...K, hit, tUp, p0, p1, v, y, bodyX, ball: (t) => { if (t < REL) { const o = V(0, 0, 0); return vm.runInContext('tossCarry', C)(o, p0, p1, v, t / REL, REL); } const h = t - REL - zAt(t); return V(p1.x + v.x * h, p1.y + v.y * h - 4.9 * h * h, 0); } };
   }
   const NETS = [60, 150, 300, 500].map((rtt) => ({ rtt, jit: 12 + rtt * 0.08 }));
   // 一球：miss＝拋了沒打；refuse＝打了裁判沒收
@@ -49,7 +53,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
       while (k < pk.length && pk[k].at <= t) { const d = pk[k++].d; if (!C.snap(p2, d, now)) continue; if (d.p === 4 && swing == null) swing = t; p2.pose = d.p; C.sync(p2, d, 'o'); if (d.b) p2.ballT = d.b; }
       if (!p2.last) continue;
       const o = C.play(p2, F, now); p2.x = o[0]; p2.z = o[1]; p2.y = o[3];
-      if (t >= live) { swing ??= t; const s = C.hand('o'); assert(s, '真的球來了，找不到拋起來的球'); const own = A.ball(A.hit); Object.assign(R, { low: own.y - s.y, dx: Math.abs(own.x - s.x), sh: s.y - p2.y - SH, body: p2.y - A.y(A.hit), swing: (t - swing) / 1000, y: s.y, own: own.y }); return R; }
+      if (t >= live) { swing ??= t; const s = C.hand('o'); assert(s, '真的球來了，找不到拋起來的球'); const own = A.ball(A.hit); Object.assign(R, { feet: s.y - p2.y, off: Math.abs((s.y - p2.y) - (own.y - A.y(A.hit))), low: own.y - s.y, dx: Math.abs(own.x - s.x), sh: s.y - p2.y - SH, body: p2.y - A.y(A.hit), swing: (t - swing) / 1000, y: s.y, own: own.y }); return R; }
       if (!p2.tossP) continue; C.draw(p2, av, F); const P = p2.ball.position.clone(); if (!p2.ball.visible) R.gone++;
       if (prev) { R.step = Math.max(R.step, P.distanceTo(prev)); if (P.y < 0.3) R.fell = 1; if (!R.fell && p2.tossP && p2.tossP.v.y - 9.8 * (p2.tossP.e - REL) < 0 && P.y > 0.6) R.back = Math.max(R.back, P.y - prev.y); } prev = P;
     }
