@@ -5574,7 +5574,7 @@ function paddyMirror() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const z = cv.getContext('2d'); z.filter = 'blur(3px)'; z.fillStyle = '#C79A7A'; z.fillRect(46, 0, 14, 110); z.fillRect(68, 0, 14, 110); z.fillStyle = '#17181C'; z.fillRect(42, 82, 44, 44); z.fillStyle = '#FFFFFF'; z.fillRect(38, 118, 52, 80); z.fillStyle = '#C79A7A'; z.fillRect(26, 124, 12, 70); z.fillRect(90, 124, 12, 70); z.beginPath(); z.ellipse(64, 218, 14, 18, 0, 0, 7); z.fill(); z.fillStyle = '#2A1C14'; z.beginPath(); z.ellipse(64, 226, 15, 14, 0, 0, 7); z.fill();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; const N = 14, g = new THREE.PlaneGeometry(1.05, 1.95).translate(0, -0.975, 0); g.setAttribute('iTop', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: t } }, side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   // 不是「半透明」那一批：要在圈圈、影子前面畫
-    vertexShader: 'attribute vec3 iTop; varying vec2 u; varying vec3 k; varying float s, h; void main(){ u = uv; k = iTop; h = position.y * instanceMatrix[1].y + instanceMatrix[3].y; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); s = o.x + o.z; gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
+    vertexShader: 'attribute vec3 iTop; varying vec2 u; varying vec3 k; varying float s, h; void main(){ u = uv; k = iTop; h = position.y * instanceMatrix[1].y + instanceMatrix[3].y; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); s = o.x + o.z; vec3 p = o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); float e = cameraPosition.y - ' + PADDY_WY.toFixed(2) + '; if (e > 0.02) { vec4 q = projectionMatrix * viewMatrix * vec4(cameraPosition + (p - cameraPosition) * e / max(cameraPosition.y - p.y, 0.01), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }',   // 前後用「水面上那一點」比：以前卡片插在水裡，被泡在水下的腿擋住，倒影中間挖出兩條腿的形狀（12-31）
     fragmentShader: `uniform sampler2D map; varying vec2 u; varying vec3 k; varying float s, h; void main(){ if (h > ${PADDY_WY.toFixed(2)}) discard; float d = 1.0 - u.y; vec2 q = vec2(u.x + sin(d * 46.0 + s * 3.0) * 0.035 * (0.3 + d) + sin(d * 19.0) * 0.02 * d, d); vec4 t = texture2D(map, q); float a = t.a * 0.62 * (1.0 - d * 0.45); if (a < 0.01) discard; float j = smoothstep(0.45, 0.48, q.y) * (1.0 - smoothstep(0.75, 0.78, q.y)) * (1.0 - smoothstep(0.19, 0.22, abs(q.x - 0.5))); gl_FragColor = vec4(mix(t.rgb, k, j) * 0.62, a);${PADDY_END}` }), N);
   m.count = 0; m.frustumCulled = false; m.renderOrder = 6; m.raycast = () => {}; return (PADDY.rf = m);
 }
@@ -5649,6 +5649,7 @@ function paddyLight() {
   if (MAPX.env) scene.environment = MAPX.env; mapSandEnv();
   scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
   hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
+  scene.userData.olCut = PADDY_WY;   // 人物黑邊在水面以下不畫（js/look-shade.js），離開稻田 mapLight(false) 還原
   fill.intensity = 0.35; ground.visible = false; hallShade('paddy'); BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
 }
 // 貼在地上的圖（圈圈、噴漆、影子、落點，全部共用 FLOOR_PO）：畫的那一刻抬到水面，畫完放回去；離開水田就不動
@@ -6716,7 +6717,7 @@ function mapLight(on) {
     BALL_OPEN.on = BALL_OPEN.sand = true;
     sun.color.set('#FFD9AE'); sun.intensity = 3.0;   // 下午偏晚：白光帶一點點暖（夕陽那版太黃） sun.position.copy(MAP_SUN).multiplyScalar(70);
     fill.intensity = 0.3; ground.visible = false; hallShade('beach');   /* 人、球的受光照場地微調（07-z-foot-shadow.js） */
-  } else if (MAPX.save) { hallShade('');   /* 人、球的受光換回練球室的 */
+  } else if (MAPX.save) { scene.userData.olCut = -99; hallShade('');   /* 人、球的受光換回練球室的 */
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
     sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = false;

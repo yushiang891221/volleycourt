@@ -2,7 +2,7 @@
 // 使用者 12-30「稻田看不到落點圈 而且球有一半在水下應該要看不到才對 雪地跟沙灘也應該有這個問題…球的光圈也會有些微跑位的問題」
 //   真的打開遊戲，沙灘、雪地、稻田（和室內對照）各畫幾張，數畫面上的點：
 //   1. 三種落點圈都看得到，而且跟旁邊的地夠分明  2. 沙、雪、水面以下：球和光圈一個點都沒有；上面的照樣有
-//   3. 人擋住球時光圈照舊透出來（只有地面以上）  4. 球落地壓扁時光圈跟著球的中心  （室內也要：總機 12-31）  5. 室內光圈照舊整圈、圈底下沒有墊深色
+//   3. 人擋住球時光圈照舊透出來（只有地面以上）  4. 球落地壓扁時光圈跟著球的中心  （室內也要：總機 12-31）  5. 稻田的人水面以下看不到腿  6. 室內光圈照舊整圈、圈底下沒有墊深色
 // 用法：node tests/verify-ground-cut.cjs   （會開無畫面瀏覽器約 1～3 分鐘，本機跑要先拿鎖、加 GPU=1；HTML=舊版 gym.html 可以確認這支真的抓得到）
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(root, 'gym.html'), sl = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +41,11 @@ const PAGE = String.raw`(async () => {
   if (!VB.ringLand) vbRingsMake(); if (typeof mapRingLook === 'function') for (const r of [VB.ringLand, VB.ringFar, VB.ringSet]) mapRingLook(r); VB.ringHot.visible = false; o.圈 = {};
   for (const [far, y, z] of [['近', 1.9, 5.5], ['遠', 2.4, 11.5]]) { cam(2.5, y, z, 2.5, 0.2, 1.5, 40); const B = px();
     for (const [nm, r] of [['白', VB.ringLand], ['對面', VB.ringFar], ['黃', VB.ringSet]]) { r.position.set(2.5, 0.02, 1.5); r.scale.setScalar(1); r.visible = true; const A = px(); r.visible = false; let hi = 0, lo = 0; const n = diff(A, B, (x, y2, i) => { const e = lum(A, i) - lum(B, i); hi = Math.max(hi, e); lo = Math.min(lo, e); }, 6); o.圈[nm + far] = [n, Math.round(hi - lo)]; } }
+  // ---- 人站在水裡：水面以下不能看到腿（黑邊、倒影被腿切出來的形狀都算）；把整個人藏起來再畫一次，水面以下要一模一樣（12-31 使用者看圖說「修」）
+  if (TP.av && (MAPX.kind === 'paddy' || !soft)) { const g = TP.av.g, body = []; g.visible = true; g.updateMatrixWorld(true); g.traverse((q) => { if (!q.isMesh || (q.material && q.material.polygonOffsetFactor <= -8)) return; body.push(q); if (q.userData.of) q.visible = q.userData.of.visible; });
+    const e = TP.av.real.B.pelvis.matrixWorld.elements, P = new V(e[12], G + 0.03, e[14]), [fx, fz] = vbFwd(); cam(P.x + fx * 2.2, 1.1, P.z + fz * 2.2, P.x, 0.35, P.z, 30);
+    const A = px(); for (const q of body) q.layers.set(5); const B = px(); for (const q of body) q.layers.set(0); let up = 0, down = 0; diff(A, B, (x, y) => { if (yAt(x, y, P) < G - 0.05) down++; else up++; });
+    const ol = body.filter((q) => q.userData.of); for (const q of ol) q.layers.set(5); const C = px(); for (const q of ol) q.layers.set(0); o.腿 = { up, down, line: diff(A, C), 倒影: MAPX.kind === 'paddy' ? PADDY.rf.count : 0 }; g.visible = false; }
   o.墊 = !!(VB.ringLand.userData.base && VB.ringLand.userData.base.visible); return o;
 })()`;
 (async () => {
@@ -65,8 +70,9 @@ const PAGE = String.raw`(async () => {
     need(r.球.down === 0 && r.球.n > 1000 * P, `${nm}：地面底下看得到球 ${r.球.down} 點（球共 ${r.球.n} 點）`); need(r.球.sink > 0.015, `${nm}：球沒有沉下去（${r.球.sink}），這段等於沒量`);
     need(Math.abs(r.壓扁) < 0.002 && Math.abs(r.平常) < 0.002, `${nm}：光圈離球中心 ${r.壓扁}、${r.平常} 公尺`); need(r.墊, `${nm}：圈底下沒有墊深色`);
     for (const [c, [n, d]] of Object.entries(r.圈)) { const far = c.endsWith('遠'); need(n > (far ? 40 : 700) * P && d > (far ? 45 : 60), `${nm} ${c}圈看不清楚：${n} 點、跟旁邊差 ${d}`); } }
+  { const a = res.paddy.腿, b = res.gym.腿, k = res.paddy.px / 518400; need(a && a.down === 0, `稻田：水面底下還看得到腿 ${a && a.down} 點`); need(a && a.up > 3000 * k && a.line > 300 * k && a.倒影 > 0, `稻田：水面以上的人、黑邊或倒影不見了（${JSON.stringify(a)}）`); need(b && b.line > 300 * k, `室內：人的黑邊不見了（${JSON.stringify(b)}）`); }
   { const r = res.gym; need(Math.abs(r.壓扁) < 0.002 && Math.abs(r.平常) < 0.002, `室內：光圈離球中心 ${r.壓扁}、${r.平常} 公尺`); need(r.沒人擋.low < -0.03 && r.人擋住.low < -0.03, `室內光圈要照舊整圈（最低 ${r.沒人擋.low}）`); need(!r.墊, '室內的圈底下不該墊深色'); need(Object.values(r.圈).every(([n]) => n > 20), '室內的圈不見了'); }
   if (errs.length) bad.push('畫法編譯有錯：' + [...new Set(errs)].slice(0, 2).join('｜'));
   if (bad.length) { console.error('FAIL\n  - ' + bad.join('\n  - ')); process.exit(1); }
-  console.log('PASS 沙灘、雪地、稻田：落點圈看得清楚，埋住、水下的球和光圈都沒有露出來，光圈對準球；室內光圈也對準、其他照舊'); setTimeout(() => process.exit(0), 700);
+  console.log('PASS 沙灘、雪地、稻田：落點圈看得清楚，埋住、水下的球、光圈和腿都沒有露出來，光圈對準球；室內光圈也對準、其他照舊'); setTimeout(() => process.exit(0), 700);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
