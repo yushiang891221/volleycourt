@@ -213,7 +213,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     joy.style.left = (e.clientX - box.left - R) + 'px'; joy.style.top = (e.clientY - box.top - R) + 'px'; joy.style.bottom = 'auto';
     jc = [e.clientX, e.clientY]; joy.classList.add('live'); joySet(e);
   };
-  const joyMove = (e) => { if (e.pointerId === jid) joySet(e); };
+  let jmv = 0; const joyMove = (e) => { if (e.pointerId === jid) { jmv = performance.now(); joySet(e); } };
   const joyEnd = (e) => {
     if (e.pointerId !== jid) return; if (e.isTrusted && e.type === 'pointercancel') tbAdd('jcancel'); jid = null; jc = null; jsrc = null; walk.joy = { x: 0, y: 0 }; walk.joyRun = false;
     joy.classList.remove('run', 'lock', 'live'); knob.style.transform = ''; tag.textContent = '左半邊按住＝移動'; joy.style.left = joy.style.top = joy.style.bottom = '';
@@ -225,6 +225,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const SYNC = [(has) => { if (jw && jw.touch && !has(jw.src)) jw = null; if (jid != null && jsrc && !has(jsrc)) { tbAdd('gone'); joyEnd({ pointerId: jid }); } }];
   for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { for (const f of FOLLOW) f(e); }, true);
   for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, (e) => { const L = [...e.touches].map((q) => q.target); for (const f of SYNC) f((el) => L.includes(el), e); }, { capture: true, passive: true });
+  /* 12-30 使用者真手機「滑按鈕沒反應、滑畫面才有用」：iPhone 收走手指追蹤以後 pointermove 可能不再來，觸控事件還在 → 0.06 秒沒收到就用觸控事件補（按鍵、搖桿都補） */
+  const MOVES = [(c, t) => { if (jid != null && jsrc === c.target && t - jmv > 60) joySet(c); }];
+  addEventListener('touchmove', (e) => { const t = performance.now(); for (const c of e.changedTouches) for (const f of MOVES) f(c, t); }, { capture: true, passive: true });
   const joyResume = () => { if (!jw || walk.paused || RP.on) return; const w = jw; jw = null; const ev = { pointerId: w.id, pointerType: w.touch ? 'touch' : '', clientX: w.x, clientY: w.y, target: w.src, currentTarget: w.el, preventDefault() {}, stopPropagation() {} }; joyStart(ev); if (jid === w.id) { tbAdd('jjoin'); joySet({ clientX: w.cx, clientY: w.cy }); } };
   const RELEASE = [() => { jw = null; if (jid != null) joyEnd({ pointerId: jid }); }];   /* 切到背景、來電、通知蓋住：手指放開收不到 → 全部當放開（下面按鍵也加進來） */
   const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };   window.VBTouchRelease = releaseAll;   /* 12-11：遊戲裡跳出視窗（離開比賽？）時也全部當放開 */
@@ -375,7 +378,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (p && e.pointerId === p.id) move(e);
     });
     const move = (e) => {
-      e.stopPropagation(); p.cx = e.clientX; p.cy = e.clientY; knobMove(b, p.kn, e);
+      e.stopPropagation(); p.mv = performance.now(); p.cx = e.clientX; p.cy = e.clientY; knobMove(b, p.kn, e);
       if (!p.early) A.move && A.move(p, e.clientX - p.x, e.clientY - p.y, e);
     };
     const end = (e) => {
@@ -394,6 +397,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (w && e.pointerId === w.pointerId) { if (e.type === 'pointermove') { w.clientX = e.clientX; w.clientY = e.clientY; } else w = null; }
       if (!p || e.pointerId !== p.id || b.contains(e.target)) return; if (e.type === 'pointermove') move(e); else end(e);
     });
+    MOVES.push((c, t) => { if (p && p.src === c.target && t - (p.mv || 0) > 60) { move({ type: 'pointermove', pointerId: p.id, clientX: c.clientX, clientY: c.clientY, stopPropagation() {} }); p && (p.mv = 0); } });
     SYNC.push((has, e) => {
       if (w && w.src && !has(w.src)) w = null;
       if (!p || !p.src || has(p.src)) return; tbAdd('gone');

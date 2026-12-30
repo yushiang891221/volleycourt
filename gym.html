@@ -30946,7 +30946,7 @@ function blktSide(c, sg) { const [x, z] = toLocalOf(c, walk.x, walk.z), far = z 
 // o：{ stage, c 球場, sg 我這邊, side 對面從哪邊扣, att()＝攻擊手（y 高度、vy）, el 字卡, ring(秀不秀, x, z), done(結果) }；b 還沒舉出來之前（對面剛接起來）也可以先叫，之後 blktSet
 function blktStart(b, o) {
   blktStop(); const N = toWorldOf(o.c, 0, 0), A = toWorldOf(o.c, o.sg, 0);
-  BLKT = { b, ...o, ph: 'see', clock: teachClock(), net: Math.atan2(A[0] - N[0], A[1] - N[1]), t0: performance.now(), now: 1, wall: 0, at: null, set: false, up: 0, jumped: 0, shot: 0, hit: null, d: 9, dir: 0, mv: [0, 0], ui: null };
+  BLKT = { b, ...o, ph: 'see', clock: teachClock(), net: Math.atan2(A[0] - N[0], A[1] - N[1]), t0: performance.now(), now: 1, wall: 0, at: null, set: false, up: 0, jumped: 0, shot: 0, hit: null, fing: new Map(), d: 9, dir: 0, mv: [0, 0], ui: null };
   blktSet(null); document.documentElement.classList.add('tc-blk');
 }
 function blktSet(side, lane = side * BLKT_C.side) {   // lane 他從左右哪裡扣（課裡也有正中間）；要站的地方：攻擊手正前面、往場中間 0.25 公尺（才看得到他）
@@ -30954,7 +30954,7 @@ function blktSet(side, lane = side * BLKT_C.side) {   // lane 他從左右哪裡
   const I = toWorldOf(S.c, 0, -S.side), O = toWorldOf(S.c, 0, 0), y = S.net; S.in = [I[0] - O[0], I[1] - O[1]]; S.dir = Math.sign(Math.cos(y) * S.in[0] - Math.sin(y) * S.in[1]) || 1;   // 場中間在畫面的右邊（1）還是左邊（-1）
   S.yaw = S.net + S.dir * 0.22;   // 稍微看向攻擊手
 }
-function blktStop() { const S = BLKT; if (!S) return; blktUi(''); S.ring(false); BLKT = null; S.clock.go(); document.documentElement.classList.remove('tc-blk'); }
+function blktStop() { const S = BLKT; if (!S) return; for (const f of S.fing.values()) blktKnob(f); blktUi(''); S.ring(false); BLKT = null; S.clock.go(); document.documentElement.classList.remove('tc-blk'); }
 const blktDist = () => Math.hypot(BLKT.at[0] - walk.x, BLKT.at[1] - walk.z);
 // 碰到就是攔死（比賽會看運氣：攔死、彈起來、被打手）：剛學會要看得到球被攔回去
 const blktKind = (b, kind) => (BLKT && BLKT.b === b ? 'stuff' : kind);
@@ -30998,7 +30998,8 @@ function blktHold(what) { const S = BLKT; S.ph = what + '?'; S.vy = walk.yaw; S.
 function blktDid() {   // 停住時：做對了沒
   const S = BLKT; if (S.auto) { if (S.ph === 'jump?' && !walk.air && !walk.jumpPrep) vbJump('block'); if (S.ph === 'move?') walk.blkAim = S.dir * 0.45; }   // 幫他做（13-z-teach-stuck.js）
   if (S.ph === 'go?') { if (!S.auto && !settPushTo(S.at)) return false; S.ph = 'run'; return true; }
-  if (S.ph === 'jump?') { if (!(walk.air?.block || walk.jumpPrep)) return false; if (walk.air) walk.air.y = Math.max(walk.air.y, 0.001);   // 停住剛放開的那一格時間沒有走，高度還是 0 會被當成已經落地
+  if (S.ph === 'jump?') { if (!walk.air && !walk.jumpPrep && [...S.fing.values()].some((f) => f.act === 'block')) vbJump('block');   // 還沒停住就先按著「攔網」等：也算
+    if (!(walk.air?.block || walk.jumpPrep)) return false; if (walk.air) walk.air.y = Math.max(walk.air.y, 0.001);   // 停住剛放開的那一格時間沒有走，高度還是 0 會被當成已經落地
     S.ph = 'air'; return true;
   }
   const a = blktAim(); S.low = Math.min(S.low ?? a, a); if (walk.air && a < BLKT_C.go && a - S.low < BLKT_C.go) return false; S.ph = 'slide'; return true;   // 先拖錯邊的，從錯的那邊往回算
@@ -31024,25 +31025,42 @@ function blktDone(ok, why) {
 function blktUi(k, hold = false) {
   const S = BLKT; if (!S) return; const id = k ? k + (hold ? '!' : '') : ''; if (S.ui === id) return; S.ui = id; if (window.__gym) window.__gym.blktUi = id;
   const ph = vbSetPhone(), root = document.documentElement, card = S.el?.querySelector('.tc-card'); root.classList.toggle('tc-hold', hold);
-  const lit = { go: 'move', jump: 'block', move: 'aim' }[k];   // 手機：走路亮搖桿、跳亮「攔網」、移手全部暗下來
+  const lit = { go: 'move', jump: 'block', move: ph ? 'block' : 'aim' }[k];   // 手機：走路亮搖桿，跳和移手都亮「攔網」
   if (k) { root.dataset.sett = k; if (lit) root.dataset.tc = lit; else delete root.dataset.tc; } else { delete root.dataset.tc; delete root.dataset.sett; }
   if (!card) return; card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, e = key('b'), side = S.dir > 0, w = ['w', 'a', 's', 'd'].map(key).join('');
   const pc = { 'go!': `對面要扣了，你去攔　${w}走到黃圈`, 'jump!': `他跳了　按${e}`, 'move!': side ? '手移向球　滑鼠往右' : '手移向球　滑鼠往左', go: '你去攔　走到黃圈', wait: `他一跳就按${e}`, jump: `按${e}`, move: side ? '滑鼠往右' : '滑鼠往左' };
-  const tp = { 'go!': '對面要扣了，你去攔　搖桿走到黃圈', 'jump!': '他跳了　按「攔網」', 'move!': side ? '手移向球　右半邊往右拖' : '手移向球　右半邊往左拖', go: '你去攔　走到黃圈', wait: '他一跳就按「攔網」', jump: '按「攔網」', move: side ? '右半邊往右拖' : '右半邊往左拖' };
+  const tp = { 'go!': '對面要扣了，你去攔　搖桿走到黃圈', 'jump!': '他跳了　按「攔網」', 'move!': side ? '手移向球　按住「攔網」往右滑' : '手移向球　按住「攔網」往左滑', go: '你去攔　走到黃圈', wait: '他一跳就按「攔網」', jump: '按「攔網」', move: side ? '按住「攔網」往右滑' : '按住「攔網」往左滑' };
   card.innerHTML = `<b>${(ph ? tp : pc)[id]}</b>`;
 }
 // ---- 按鍵（00-imports-setup.js）：第一顆只有「攔網」有用，而且要等停住；空中拖、滑鼠照舊給遊戲
-// 手機第一顆：手指從哪裡開始拖都算（右半邊大多是按鍵，按完「攔網」手指也常常還沒放開，以前整個沒反應）；搖桿、已經在拖畫面的那根不算
-if (typeof addEventListener === 'function') addEventListener('pointermove', (e) => {
-  const S = BLKT; if (!S || S.stage || e.pointerType !== 'touch' || !walk.air?.block || walk.paused || walk.look?.id === e.pointerId || e.target?.closest?.('#joy, .joy-zone')) return;
-  const F = S.fing || (S.fing = {}), x = F[e.pointerId]; F[e.pointerId] = e.clientX; if (x != null) walk.blkAim = clamp((walk.blkAim || 0) + (e.clientX - x) * 0.004, -0.5, 0.5);
-}, { capture: true, passive: true });
+// 手機第一顆：手指從哪裡開始拖都算（按完「攔網」不放直接滑、放開再按任何一顆鍵滑、滑空白處）；搖桿不算，空白處由球場那邊管（09-replay.js）
+//   12-30 使用者真手機「還是被鎖住了 要滑畫面才有用 不是滑按鈕」：拇指在鍵上只滑 20 幾像素，以前要 30 才算、鍵也不動 → 在鍵上滑約 10 像素就算、鍵帽跟著手指。
+//   iPhone 常常手指還在就收走手指追蹤（17-touch.js FOLLOW），pointermove 不一定來 → 這裡聽 touchmove，收走也照樣有
+const BLKT_KEY = 0.012;   // 在鍵上每像素移多少（空白處 0.004）
+const blktKey = (t, x, y) => t?.closest?.('#vpad button[data-act]') || (t === renderer.domElement && [...document.querySelectorAll('#vpad button[data-act]')].find((b) => { const q = b.getBoundingClientRect(); return q.width && Math.hypot(x - q.left - q.width / 2, y - q.top - q.height / 2) < q.width / 2 + 26; })) || null;   // 按在鍵外面一圈也算那顆（跟 17-touch.js 的容錯一樣）
+function blktKnob(f, dx) { if (dx != null || f.drag) { f.drag = dx != null; for (const k of ['on', 'drag']) f.key?.classList?.toggle(k, f.drag); }   // 跟平常滑按鍵同一個樣子
+  if (f.els) for (const el of f.els) { el.style.transition = dx == null ? '' : 'none'; el.style.transform = dx == null ? '' : `translateX(${clamp(dx, -26, 26).toFixed(1)}px)`; } }
+function blktTouch(e) {
+  const S = BLKT; if (!S || S.stage) return; const F = S.fing;
+  for (const c of e.changedTouches) {
+    let f = F.get(c.identifier); if (e.type === 'touchend' || e.type === 'touchcancel') { if (f) blktKnob(f); F.delete(c.identifier); continue; }
+    if (!f) { const b = blktKey(c.target, c.clientX, c.clientY); if (!b) continue; F.set(c.identifier, (f = { x: c.clientX, x0: c.clientX, act: b.dataset.act, key: b, els: b.querySelectorAll('.tic, .tt') })); }
+    f.tg = c.target; blktSlide(f, c.clientX, e.type === 'touchmove');
+  }
+}
+function blktSlide(f, x, mv) {   // 兩種事件都記同一個位置，不會重複算
+  const dx = x - f.x; f.x = x; if (!mv || walk.paused || !walk.air?.block) { f.x0 = x; return; }
+  walk.blkAim = clamp((walk.blkAim || 0) + dx * BLKT_KEY, -0.5, 0.5); blktKnob(f, x - f.x0);
+}
+// 安卓 Chrome 手指滑不到 15 像素時不送 touchmove、只送 pointermove → 兩種都收
+if (typeof addEventListener === 'function') addEventListener('pointermove', (e) => { const S = BLKT; if (!S || S.stage || e.pointerType !== 'touch') return; for (const f of S.fing.values()) if (f.tg === e.target) { blktSlide(f, e.clientX, true); return; } }, { capture: true, passive: true });
+if (typeof addEventListener === 'function') for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(t, blktTouch, { capture: true, passive: true });
 function blktInput(e) {
   const S = BLKT; if (!S || S.stage || !walk.on || walk.paused || VBSettings.isOpen || S.ph === 'out' || !(e.type === 'keydown' || e.type === 'pointerdown')) return;
-  const tg = e.target && e.target.closest ? e.target : null; let act = ''; if (e.pointerType === 'touch') (S.fing || (S.fing = {}))[e.pointerId] = e.clientX;
+  const tg = e.target && e.target.closest ? e.target : null; let act = '';
   if (e.type === 'keydown') { if (/INPUT|TEXTAREA|SELECT/.test(tg?.tagName || '')) return; act = TEACH_KEY[VBSettings.key(e)] || ''; }
-  else if (tg?.closest('button[data-act]')) act = TEACH_ACT[tg.closest('button[data-act]').dataset.act] || 'x';
+  else if (e.pointerType === 'touch' ? blktKey(tg, e.clientX, e.clientY) : tg?.closest('button[data-act]')) act = TEACH_ACT[(e.pointerType === 'touch' ? blktKey(tg, e.clientX, e.clientY) : tg.closest('button[data-act]')).dataset.act] || 'x';
   else if (e.pointerType === 'mouse' && locked() /* 滑鼠還沒鎖住：讓他點一下鎖回來，不然移不了手 */ && !tg?.closest('button, a, input, select, dialog, [role="dialog"]')) act = 'x';
   if (!act) return; e.preventDefault(); e.stopImmediatePropagation(); if (act === 'block' && S.ph === 'jump?' && !e.repeat) vbJump('block');
 }
@@ -32522,7 +32540,7 @@ function stuckShow(T, id, ph, S) {
   let el = T.el.querySelector('.tc-demo'); if (!id) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.innerHTML = '<i></i>'; T.el.append(el); }
   const phone = document.body.classList.contains('touch-ui'), drag = ph === 'move?', push = ph === 'run?' || ph === 'go?' && (id[0] === 'b' || id[0] === 's' && settSelf()); let x = 0, y = 0, dx = 0, dy = 0;
-  if (drag) { x = innerWidth * (phone ? 0.64 : 0.5); y = innerHeight * 0.64; dx = S.dir * 70; }
+  if (drag) { const b = phone && document.querySelector('#vpad button[data-act="block"]')?.getBoundingClientRect(); x = b?.width ? b.left + b.width / 2 : innerWidth * 0.5; y = b?.width ? b.top + b.height / 2 : innerHeight * 0.64; dx = S.dir * 70; }
   else if (!phone) { el.hidden = true; return; }
   else if (push) {   // 搖桿往哪推：扣球往前；其他朝黃圈（照畫面的方向）
     x = innerWidth * 0.13 + 54; y = innerHeight * 0.86 - 54; dy = -30;
@@ -33712,7 +33730,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     joy.style.left = (e.clientX - box.left - R) + 'px'; joy.style.top = (e.clientY - box.top - R) + 'px'; joy.style.bottom = 'auto';
     jc = [e.clientX, e.clientY]; joy.classList.add('live'); joySet(e);
   };
-  const joyMove = (e) => { if (e.pointerId === jid) joySet(e); };
+  let jmv = 0; const joyMove = (e) => { if (e.pointerId === jid) { jmv = performance.now(); joySet(e); } };
   const joyEnd = (e) => {
     if (e.pointerId !== jid) return; if (e.isTrusted && e.type === 'pointercancel') tbAdd('jcancel'); jid = null; jc = null; jsrc = null; walk.joy = { x: 0, y: 0 }; walk.joyRun = false;
     joy.classList.remove('run', 'lock', 'live'); knob.style.transform = ''; tag.textContent = '左半邊按住＝移動'; joy.style.left = joy.style.top = joy.style.bottom = '';
@@ -33724,6 +33742,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const SYNC = [(has) => { if (jw && jw.touch && !has(jw.src)) jw = null; if (jid != null && jsrc && !has(jsrc)) { tbAdd('gone'); joyEnd({ pointerId: jid }); } }];
   for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { for (const f of FOLLOW) f(e); }, true);
   for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, (e) => { const L = [...e.touches].map((q) => q.target); for (const f of SYNC) f((el) => L.includes(el), e); }, { capture: true, passive: true });
+  /* 12-30 使用者真手機「滑按鈕沒反應、滑畫面才有用」：iPhone 收走手指追蹤以後 pointermove 可能不再來，觸控事件還在 → 0.06 秒沒收到就用觸控事件補（按鍵、搖桿都補） */
+  const MOVES = [(c, t) => { if (jid != null && jsrc === c.target && t - jmv > 60) joySet(c); }];
+  addEventListener('touchmove', (e) => { const t = performance.now(); for (const c of e.changedTouches) for (const f of MOVES) f(c, t); }, { capture: true, passive: true });
   const joyResume = () => { if (!jw || walk.paused || RP.on) return; const w = jw; jw = null; const ev = { pointerId: w.id, pointerType: w.touch ? 'touch' : '', clientX: w.x, clientY: w.y, target: w.src, currentTarget: w.el, preventDefault() {}, stopPropagation() {} }; joyStart(ev); if (jid === w.id) { tbAdd('jjoin'); joySet({ clientX: w.cx, clientY: w.cy }); } };
   const RELEASE = [() => { jw = null; if (jid != null) joyEnd({ pointerId: jid }); }];   /* 切到背景、來電、通知蓋住：手指放開收不到 → 全部當放開（下面按鍵也加進來） */
   const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };   window.VBTouchRelease = releaseAll;   /* 12-11：遊戲裡跳出視窗（離開比賽？）時也全部當放開 */
@@ -33874,7 +33895,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (p && e.pointerId === p.id) move(e);
     });
     const move = (e) => {
-      e.stopPropagation(); p.cx = e.clientX; p.cy = e.clientY; knobMove(b, p.kn, e);
+      e.stopPropagation(); p.mv = performance.now(); p.cx = e.clientX; p.cy = e.clientY; knobMove(b, p.kn, e);
       if (!p.early) A.move && A.move(p, e.clientX - p.x, e.clientY - p.y, e);
     };
     const end = (e) => {
@@ -33893,6 +33914,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (w && e.pointerId === w.pointerId) { if (e.type === 'pointermove') { w.clientX = e.clientX; w.clientY = e.clientY; } else w = null; }
       if (!p || e.pointerId !== p.id || b.contains(e.target)) return; if (e.type === 'pointermove') move(e); else end(e);
     });
+    MOVES.push((c, t) => { if (p && p.src === c.target && t - (p.mv || 0) > 60) { move({ type: 'pointermove', pointerId: p.id, clientX: c.clientX, clientY: c.clientY, stopPropagation() {} }); p && (p.mv = 0); } });
     SYNC.push((has, e) => {
       if (w && w.src && !has(w.src)) w = null;
       if (!p || !p.src || has(p.src)) return; tbAdd('gone');

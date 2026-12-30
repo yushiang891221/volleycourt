@@ -39,7 +39,7 @@ function stuckShow(T, id, ph, S) {
   let el = T.el.querySelector('.tc-demo'); if (!id) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.innerHTML = '<i></i>'; T.el.append(el); }
   const phone = document.body.classList.contains('touch-ui'), drag = ph === 'move?', push = ph === 'run?' || ph === 'go?' && (id[0] === 'b' || id[0] === 's' && settSelf()); let x = 0, y = 0, dx = 0, dy = 0;
-  if (drag) { x = innerWidth * (phone ? 0.64 : 0.5); y = innerHeight * 0.64; dx = S.dir * 70; }
+  if (drag) { const b = phone && document.querySelector('#vpad button[data-act="block"]')?.getBoundingClientRect(); x = b?.width ? b.left + b.width / 2 : innerWidth * 0.5; y = b?.width ? b.top + b.height / 2 : innerHeight * 0.64; dx = S.dir * 70; }
   else if (!phone) { el.hidden = true; return; }
   else if (push) {   // 搖桿往哪推：扣球往前；其他朝黃圈（照畫面的方向）
     x = innerWidth * 0.13 + 54; y = innerHeight * 0.86 - 54; dy = -30;

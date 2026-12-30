@@ -243,8 +243,8 @@ Esc 返回 | Esc to go back | Escで戻る
 對面要扣了|你去攔 | They're about to spike|Go block | 相手が打ってくる|ブロックに行こう
 球會停三次：走到黃圈、他跳了按 {}、手往球移。 | The ball freezes 3 times: walk to the yellow circle, press {0} when they jump, move your hands to the ball. | ボールは3回止まる：黄色い円へ、相手が跳んだら {0}、手をボールへ動かす。
 不停了，看提示：走到黃圈、他一跳就按 {}、手往球移。 | No freeze now. Follow the prompts: walk to the yellow circle, press {0} when they jump, move your hands to the ball. | もう止まらない。合図で黄色い円へ、相手が跳んだら {0}、手をボールへ動かす。
-球會停三次：搖桿走到黃圈、他跳了按「攔」、右半邊往球拖。 | The ball freezes 3 times: stick to the yellow circle, press Block when they jump, drag the right side toward the ball. | ボールは3回止まる：スティックで黄色い円へ、相手が跳んだら「ブロック」、右半分をボールの方へドラッグ。
-不停了，看提示：走到黃圈、他一跳就按「攔」、右半邊往球拖。 | No freeze now. Follow the prompts: walk to the yellow circle, press Block when they jump, drag the right side toward the ball. | もう止まらない。合図で黄色い円へ、相手が跳んだら「ブロック」、右半分をボールの方へドラッグ。
+球會停三次：搖桿走到黃圈、他跳了按「攔」、按住「攔」往球滑。 | The ball freezes 3 times: stick to the yellow circle, press Block when they jump, hold Block and slide toward the ball. | ボールは3回止まる：スティックで黄色い円へ、相手が跳んだら「ブロック」、押したままボールの方へ。
+不停了，看提示：走到黃圈、他一跳就按住「攔」、往球滑。 | No freeze now. Follow the prompts: walk to the yellow circle, hold Block when they jump and slide toward the ball. | もう止まらない。合図で黄色い円へ、相手が跳んだら「ブロック」を押したままボールの方へ。
 他一跳就按 {}，手往球移。 | Press {0} when they jump, then move your hands to the ball. | 相手が跳んだら {0}、手をボールへ動かす。
 按住{}　{}往前跑 | Hold {0}　{1} to run forward | {0} 長押し　{1} で前へ走る
 {}不放　按{}跳 | Keep {0} held　{1} to jump | {0} を押したまま　{1} で跳ぶ
@@ -506,12 +506,12 @@ Esc 返回 | Esc to go back | Escで戻る
 滑鼠往左 | Mouse left | マウスを左へ
 對面要扣了，你去攔 搖桿走到黃圈 | They will spike: go block. Stick to the yellow ring | 相手が打つ スティックで黄色い輪へ
 他跳了 按「攔網」 | They jumped: press Block | 相手が跳んだ「ブロック」を押す
-手移向球 右半邊往右拖 | Hands to the ball: drag right | 手をボールへ 右半分を右にドラッグ
-手移向球 右半邊往左拖 | Hands to the ball: drag left | 手をボールへ 右半分を左にドラッグ
+手移向球 按住「攔網」往右滑 | Hands to the ball: hold Block, slide right | 手をボールへ 「ブロック」を押したまま右へ
+手移向球 按住「攔網」往左滑 | Hands to the ball: hold Block, slide left | 手をボールへ 「ブロック」を押したまま左へ
 他一跳就按「攔網」 | When they jump, press Block | 相手が跳んだらすぐ「ブロック」
 按「攔網」 | Press Block | 「ブロック」を押す
-右半邊往右拖 | Drag right | 右半分を右にドラッグ
-右半邊往左拖 | Drag left | 右半分を左にドラッグ
+按住「攔網」往右滑 | Hold Block, slide right | 「ブロック」を押したまま右へ
+按住「攔網」往左滑 | Hold Block, slide left | 「ブロック」を押したまま左へ
 沒站到他前面 | Not in front of them | 相手の正面にいない
 要按攔網 | Press block | ブロックを押そう
 跳太慢 | Jumped too late | 跳ぶのが遅い

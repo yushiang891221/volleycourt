@@ -97,4 +97,14 @@ for (const phone of [false, true]) for (const [why, aim] of [['來回拖', (n) =
   const g = game(true, [4, 0], 0); let n = 0; for (let i = 0; i < 1500 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; keys(g, s, s.ph === 'go?' || s.ph === 'run'); if (s.ph === 'jump?') g.c.vbJump('block'); if (s.ph === 'move?') { n++; g.W.blkAim = -0.05 * s.dir * (n % 2); } }); assert(n > 300 && !g.out.length, '沒往球拖不能自己過');
   const e = game(true, [5, -2.1], 0), K = vm.runInContext('teachClock()', e.c); let flip = 0, was = null; for (let i = 0; i < 3000 && !['wait', 'jump?'].includes(e.S()?.ph); i++) e.tick(1 / 60, (s) => { if (!s) return; keys(e, s, i % 3 !== 0); if (s.ph === 'go?' || s.ph === 'run') { if (was != null && was !== K.held) flip++; was = K.held; } }); assert(flip <= 2, '走路時一直停停放放 ' + flip);
 }
+// 12-30 使用者真手機「還是被鎖住了 要滑畫面才有用 不是滑按鈕」：在鍵上滑一點點（拇指 15 像素）就要算；只收得到觸控事件（iPhone 收走手指追蹤）也要；還沒停住就先按著「攔網」也算
+for (const [why, act, pre] of [['按住攔網不放', 'block', 0], ['放開再按攔網', 'block', 1], ['接球', 'bump', 1], ['扣球', 'spike', 1], ['舉球', 'set', 1], ['撲救', 'dive', 1], ['停住前就按著攔網', 'block', 2]]) for (const px of [15, 25, 60]) {
+  const g = game(true, [4, 0], 0), { c, W } = g, mk = (a) => { const b = { dataset: { act: a }, querySelectorAll: () => [{ style: {} }] }; return { closest: (q) => (q.includes('data-act') ? b : null) }; }, keyB = mk('block'), keyO = mk(act), ev = (type, t, x) => c.blktTouch({ type, changedTouches: [{ identifier: 7, target: t, clientX: x, clientY: 0 }] }); let st = 0, n = 0;
+  for (let i = 0; i < 6000 && !g.out.length; i++) g.tick(1 / 60, (s) => {
+    if (!s) return; keys(g, s, s.ph === 'go?' || s.ph === 'run'); if (pre === 2 && s.ph === 'wait' && !st) { st = 1; ev('touchstart', keyB, 600); }
+    if (s.ph === 'jump?' && !st) { st = 1; ev('touchstart', keyB, 600); c.vbJump('block'); if (pre) ev('touchend', keyB, 600); }
+    if (s.ph === 'move?') { n++; if (n === 10 && pre === 1) ev('touchstart', keyO, 700); if (n > 10 && n <= 15) ev('touchmove', pre === 1 ? keyO : keyB, (pre === 1 ? 700 : 600) + s.dir * px * (n - 10) / 5); assert(n < 200, `${why}、滑 ${px} 像素：鎖住了`); }
+  });
+  assert(g.out[0]?.ok, `${why}、滑 ${px} 像素：` + JSON.stringify(g.out)); if (pre === 2) assert(!g.words.length);
+}
 console.log('verify-block-teach：全部通過');
