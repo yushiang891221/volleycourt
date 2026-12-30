@@ -234,7 +234,7 @@ export function createAccountService(client) {
         host: ['cup_host', { p: arg }], yes: ['cup_host_answer', { p_id: id, p_yes: true }], no: ['cup_host_answer', { p_id: id, p_yes: false }], quit: ['cup_host_quit', { p_id: id }], me: ['cup_me', {}], kick: ['cup_kick_unchecked', { p_id: id }], go: ['cup_start_now', { p_id: id }], edit: ['cup_edit', { p_id: id, p: arg }], fake: ['cup_fake', { p_id: id, p_team: arg?.t, p_n: arg?.n }],
         tpick: ['cup_team_pick', { p_id: id }], team: ['cup_team_join', { p_id: id, p_users: arg?.users ?? arg, ...(arg?.code ? { p_code: arg.code } : {}) }],
         plan: ['cup_plan', { p_id: id, p: arg }], stop: ['cup_stop', { p_id: id, p_why: arg || '' }], put: ['cup_put', { p_id: id, p_name: arg?.name, p_team: arg?.t ?? null }], drop: ['cup_drop_team', { p_id: id, p_team: arg }], delay: ['cup_delay', { p_id: id, p_min: arg }],   // 12-24 主辦工具（supabase/081）
-        tleave: ['cup_team_leave', { p_id: id }] }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
+        tleave: ['cup_team_leave', { p_id: id }], gift: ['cup_gift', { p_id: id, p_gift: arg || '' }] /* 12-31 前 4 名獎品（supabase/099） */ }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
       const { data, error: er0 } = await reader.ask(R[0], R[1]), error = er0 || (data?.err ? { message: data.err } : null);   // data.err：邀請碼猜錯（資料庫要記次數，不能用丟錯誤的方式回，會連次數一起退掉）
       if (error) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';

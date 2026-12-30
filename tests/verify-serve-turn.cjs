@@ -1,0 +1,46 @@
+'use strict';
+// 12-31 使用者「選定落點的指標做得更直觀更好看」「會不會有機會能夠轉線」「如果球速太快能轉線的幅度越小？」→ 亮格子＋拋出後可以左右轉線（src/gym/game/06-z-serve-turn.js）
+//   用遊戲真的拋球、助跑、起跳、蓄力、揮手跑：拋出後只有左右能動、深淺鎖住；揮手那一刻鎖住；越快轉越少；不能瞬間跳過去；手指放開的晃動不算；身體和自動助跑不受影響
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { phoneServe } = require('./phone-serve-sim.cjs');
+const rd = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game', f), 'utf8');
+// dx(t)＝拋出後 t 秒時手指離按下去的地方幾像素
+function go(o, dx = () => 0) {
+  const L = [], p = {}; let yaw = null, aim0 = null;
+  const r = phoneServe({ face: 'mid', lz: 0, back: 2.4, chg: 0.75, fps: 60, ...o,
+    srt: (c, s) => { if (yaw == null) { yaw = c.walk.yaw; aim0 = s.aim; } if (o.mouse) c.srtRad2(o.mouse(s.t)); else if (o.gyro) c.srtGyro(o.gyro(s.t), 1 / 60); else c.srtPull(p, dx(s.t), false); if (o.wheel) c.VB.aimDepth = 3; assert.equal(c.walk.yaw, yaw, '身體、鏡頭不轉'); },
+    seen: (c, s) => { if (s.tn) L.push({ t: s.t, z: s.aim.tlz - aim0.tlz, R: s.tn.R, d: s.aim.depth, lock: !!s.lock, hit: s.hit, side: s.tn.side, air: !!c.walk.air, ant: s.aim.ant, in: s.aim.inside, tlz: s.aim.tlz }); } });
+  assert(r.ok, '照著做要打得到 ' + JSON.stringify(o)); const a = r.hit.aim; return { r, L, a, aim0, off: a.tlz - aim0.tlz, last: L.at(-1) };
+}
+let n = 0; const near = (a, b, e, m) => { n++; assert(Math.abs(a - b) <= e, `${m}：${a} 應該約 ${b}`); }, yes = (v, m) => { n++; assert(v, m); };
+// 沒動＝跟以前一樣，落點一步都不動，誤差也不加
+for (const chg of [0.05 + 0.2, 0.4, 0.75, 1]) { const g = go({ chg }); near(g.off, 0, 1e-9, '沒滑：落點不動'); near(g.a.turn, 0, 0, '沒滑：不加誤差'); near(g.a.depth, g.aim0.depth, 0, '深淺一樣'); }
+// 左右滑到底：矮拋 3 公尺、普通跳發約 1.2、全力約 0.7；滑右邊＝畫面右邊，左右對稱、兩隊都對
+for (const team of [0, 1]) for (const dir of [1, -1]) {
+  const lo = go({ chg: 0.4, team }, (t) => (t > 0.6 ? 200 * dir : 0)), mid = go({ chg: 0.75, team, hold: 0.12 }, (t) => (t > 0.6 ? 200 * dir : 0)), full = go({ chg: 1, team, hold: 0.33 }, (t) => (t > 0.6 ? 200 * dir : 0));
+  near(Math.abs(lo.off), 3, 0.02, '矮拋'); yes(Math.abs(mid.off) > 0.95 && Math.abs(mid.off) < 1.5, '普通跳發 ' + mid.off); yes(Math.abs(full.off) > 0.68 && Math.abs(full.off) < 0.95, '全力跳發 ' + full.off);
+  for (const g of [lo, mid, full]) { yes(Math.sign(g.off) === dir * g.last.side, '方向'); near(g.a.turn, Math.abs(g.off), 1e-9, '轉多少'); near(g.a.depth, g.aim0.depth, 0, '深淺鎖住'); }
+}
+// 深淺鎖住：拋出後滾輪、上下拖不管用
+{ const g = go({ chg: 0.75, wheel: true }, () => 30); near(g.a.depth, 6, 0, '拋出後深淺不能動'); }
+// 空中蓄力越滿，範圍連續縮小；超出的落點平順收回來（一格不跳）
+for (const [chg, less] of [[0.55, 0.35], [0.75, 0.25], [1, 0.1]]) { const g = go({ chg, hold: 0.33, press: 0.05 }, (t) => (t > 0.5 ? 200 : 0)), A = g.L.filter((q) => !q.lock), R0 = A.find((q) => q.air).R, R1 = A.at(-1).R; if (process.env.SHOW) console.log(`拋 ${chg}：起跳時左右各 ${R0.toFixed(2)}、蓄滿 ${R1.toFixed(2)} 公尺`); yes(R1 < R0 - less, `蓄力時縮小 ${R0} ${R1}`); for (let i = 1; i < A.length; i++) { yes(Math.abs(A[i].R - A[i - 1].R) < 0.75, '範圍不跳'); if (A[i].t > 1) yes(Math.abs(A[i].z - A[i - 1].z) < 0.12, '收回來要平順 ' + (A[i].z - A[i - 1].z)); } }
+// 從最左到最右約 0.3 秒，不能瞬間跳過去
+for (const fps of [20, 30, 60]) { const g = go({ chg: 0.4, fps }, (t) => (t < 0.75 ? -200 : 200)), i = g.L.findIndex((q) => q.t >= 0.75), a = g.L[i - 1].z, b = Math.max(...g.L.map((q) => q.z * g.last.side)) , j = g.L.findIndex((q, k) => k >= i && q.z * g.last.side > b - 0.3); near(a * g.last.side, -3, 0.05, '先到最左'); near(b, 3, 0.05, '再到最右'); const dt = g.L[j].t - g.L[i - 1].t; yes(dt > 0.22 && dt < 0.45, `${fps} 張：${dt} 秒`); }
+// 揮手＝鎖住：之後手指怎麼滑都不動
+{ const g = go({ chg: 0.4, hold: 0.1 }, (t) => (t > 0.6 ? 20 : 0) + (t > 1.6 ? 300 : 0)); const K = g.L.filter((q) => q.lock); yes(K.length > 0 && K.every((q) => Math.abs(q.z - g.off) < 1e-9), '鎖住以後不動'); }
+// 手指放開那一下的小晃動不算；真的還在滑就照滑到的地方
+{ let up = 0; const probe = go({ chg: 0.4, hold: 0.2 }, () => 30); up = probe.L.find((q) => q.lock).t; const calm = Math.abs(probe.off), g = go({ chg: 0.4, hold: 0.2 }, (t) => (t > up - 0.04 ? 36 : 30)); near(Math.abs(g.off), calm, 1e-6, '放開前晃 6 像素不算'); }
+// 用力滑到底不會自己滑出界、不會繞到標誌桿外；瞄界外的（拿球時就瞄出去）照樣看得出來
+for (const lz of [-4, 0, 4]) for (const face of ['L', 'R', 'mid']) for (const depth of [2.5, 6, 8.7]) for (const dir of [1, -1]) { const g = go({ chg: 0.4, lz, face, depth }, (t) => (t > 0.5 ? 200 * dir : 0)); if (g.aim0.inside) yes(g.a.inside, `場內的滑到底還在場內 ${lz} ${face} ${depth} ${dir} ${g.a.tlz}`); else yes(!g.L[0].in, '本來就在界外：照樣灰色'); }
+// 滑鼠：不小心碰一點點不算，真的轉才動；轉手機慢慢飄不算
+{ near(go({ chg: 0.4, mouse: (t) => (t < 0.7 ? 0.0006 : 0) }).off, 0, 1e-9, '滑鼠碰一下不算'); yes(Math.abs(go({ chg: 0.4, mouse: () => 0.01 }).off) > 2, '滑鼠轉要動'); near(go({ chg: 0.4, gyro: () => 3 }).off, 0, 1e-9, '手機慢慢飄不算'); yes(Math.abs(go({ chg: 0.4, gyro: () => 40 }).off) > 2, '轉手機要動'); }
+{ const a = go({ chg: 0.4, mouse: () => 0.01 }), b = go({ chg: 0.4, gyro: () => 40 }); yes(Math.sign(a.off) === -a.last.side && Math.sign(b.off) === -b.last.side, '往左轉＝落點往左'); }
+// 自動助跑、起跳、打到球：滑不滑都一樣
+for (const chg of [0.4, 0.75, 1]) { const a = go({ chg }).r, b = go({ chg }, (t) => Math.sin(t * 9) * 150).r; near(b.take[0], a.take[0], 1e-9, '起跳的地方一樣'); near(b.hit.d, a.hit.d, 1e-9, '手離球一樣近'); near(b.maxV, a.maxV, 1e-9, '跑一樣快'); }
+// 誤差：轉越多越不準；只有發球的人自己畫；每一種輸入都接上
+const I = rd('06-interact.js'), T = rd('17-touch.js'), P = rd('09-replay.js');
+assert.match(I, /a\.turn \* SRT\.err/); assert.match(I, /const srv = !!\(show && a && a\.court\); srvGrid\(srv \? a : null\);/); assert.match(P, /if \(srtRad\(-e\.movementX/); assert.match(P, /\? srtPx\(dx\) : srtRad\(-dx \* sens\)\) return;/); assert.match(T, /p\.sv && srtPull\(p, dx, gy\)/); assert.match(rd('11-y-one-key.js'), /r\.k === 'srv'\) \{ srtPull\(r, dx, false\)/);
+assert(!/NET\.|publish/.test(rd('06-z-serve-turn.js')), '格子不送給別人');
+// 看得到落點：拋球抬頭不會抬到地面不見、第三人稱鏡頭不沉到背後、力道條讓開對面場地
+{ const V = rd('11-volley-control.js'); assert.match(I, /srtLook\(s\)/); assert.match(V, /srtCam\(dt, pos, to\);\s*camera\.position\.copy\(pos\)/); assert.match(V, /srtClear\(x, y, el, R\)/); }
+console.log(`發球轉線檢查通過：${n} 項`);

@@ -9,8 +9,8 @@ const CODE_MS = 10 * 60000;     // 邀請連結代碼 10 分鐘有效
 const GONE_MS = 60000;          // 隊員斷線 60 秒沒回來就移出隊伍
 const clean = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, '').trim() : '';
 const lookOf = s => { const v = clean(s); return v.length <= 160 ? v : ''; };
-// 2026-12-11 隊員穿的球衣（大廳站上球場給隊友看）：個人／球隊球衣代碼字串、限量 T 恤 { tee: 0～3 }，其他當沒穿
-const tjOf = j => { if (typeof j === 'string') { const v = clean(j); return v && v.length <= 240 ? v : 0; } return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } : 0; };
+// 2026-12-11 隊員穿的球衣（大廳站上球場給隊友看）：個人／球隊球衣代碼字串、限量 T 恤 { tee: 0～3 }、盃賽獎品 { tee: 4 }，其他當沒穿
+const tjOf = j => { if (typeof j === 'string') { const v = clean(j); return v && v.length <= 240 ? v : 0; } return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 5 ? { tee: j.tee } : 0; };
 export const STANCES = ['stand', 'ball', 'cross', 'hug', 'wide', 'arm'];   // 2026-12-11 大廳待機姿勢（js/lobby-ranked.js 換姿勢鍵）：隊員自己選的，轉給隊友
 
 export function createParties({ send, sockets, now = Date.now, ratingOf = () => null }) {

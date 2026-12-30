@@ -55,5 +55,7 @@ export function saveShopOwned(list) {
 export const readTestShop = () => read(SHOP_TEST_KEY) || { list: [], spent: 0 };
 export function saveTestShop(list, spent) { try { localStorage.setItem(SHOP_TEST_KEY, JSON.stringify({ owner: owner(), list, spent })); dispatchEvent(new Event('vb-shop-own')); } catch { /* 存不了就當沒買 */ } }
 export const ownsShop = (id) => shopOwned().includes(id) || readTestShop().list.includes(id);
+const TRY = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 跟 js/ball-look.js 的 TEST_SITE 同一條
+export const CUP_TEE = 'tee2027', ownsCupTee = () => TRY || shopOwned().includes(CUP_TEE);   // 盃賽獎品「2027」球衣（supabase/099，前 4 名才有）；測試站都能看
 export const canWear = (slot, n) => !isShopItem(slot, n) || ownsShop(slot + (n | 0));   // 不是商店賣的＝本來就能戴
 export const paidOnly = (eq) => { const o = { ...eq }, own = shopOwned(); for (const k in o) if (isShopItem(k, o[k]) && !own.includes(k + (o[k] | 0))) o[k] = 0; return o; };   // 存進帳號的只能有真的買過的
