@@ -13,26 +13,30 @@ const ICON = { ...I,
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
 };
 // 按鈕去哪裡：關掉公告、按大廳裡原本那顆（鎖頭、登入、紅點都照原本的）。那顆不在畫面上就不放按鈕
-const GO = { four: '[data-k=four]', rank: '[data-k=rank]', room: '[data-k=room]', set: '[data-l2=set]', task: '[data-l2=task]', pen: '[data-l2=pen]', look: '#equip-open' };
+const GO = { four: '[data-k=four]', rank: '[data-k=rank]', room: '[data-k=room]', set: '[data-l2=set]', help: '[data-l2=set]' /* 設定的「控制」那頁，舉球輔助滑桿只有手機有 */, task: '[data-l2=task]', pen: '[data-l2=pen]', look: '#equip-open' };
 const LEFT = ['four', 'rank', 'room'];   // 左邊那幾條：組隊、配對中不能按（會換掉模式）
-const target = (k) => { const e = document.querySelector(k === 'look' ? GO[k] : `#l2 ${GO[k]}`); return !e || e.hidden || !e.isConnected || (LEFT.includes(k) && document.documentElement.classList.contains('l2-teaming')) ? null : e; };
+const PHONE = matchMedia('(pointer: coarse)').matches;
+const target = (k) => { if (k === 'help' && !PHONE) return null; const e = document.querySelector(k === 'look' ? GO[k] : `#l2 ${GO[k]}`); return !e || e.hidden || !e.isConnected || (LEFT.includes(k) && document.documentElement.classList.contains('l2-teaming')) ? null : e; };
 const READ_KEY = 'vb.news.read';
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const readList = () => { try { const v = JSON.parse(localStorage.getItem(READ_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const markRead = (id) => { try { localStorage.setItem(READ_KEY, JSON.stringify([...new Set([...readList(), id])].slice(-40))); } catch {} };
 
+// 設定打開後翻到有「舉球輔助」滑桿的那頁
+function helpTab(n = 0) { const p = document.querySelector('.vb-settings[open] [data-sethelp]')?.closest('[role=tabpanel]'); if (p) document.getElementById(p.getAttribute('aria-labelledby'))?.click(); else if (n < 40) setTimeout(helpTab, 50, n + 1); }
+
 function page(box, sec) {
   const { tt, when, cover, lead, go, gt } = sec.dataset, art = mk('article', 'news-page'), hero = mk('header', 'nw-hero'), tx = mk('div', 'nw-htx'), h = mk('div', 'nw-h', tt);
   h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '3'); paint(hero, cover);
   if (when) tx.append(mk('small', '', when)); tx.append(h, mk('div', 'nw-lead', lead)); hero.append(tx);
-  const cards = mk('div', 'nw-cards'); for (const e of [tx, cards]) e.dataset.raw = '';   // 公告內文沒翻：整段留中文，不要只換掉其中幾個字（按鈕、看更多照翻）
-  if (go) { const b = mk('button', 'nw-go', gt); b.type = 'button'; b.dataset.to = go; b.onclick = () => { box.close(); setTimeout(() => { if (!document.querySelector('dialog[open]')) target(go)?.click(); }, 60); }; hero.append(b); }   // 關掉後會先問暱稱的話就不跳
+  const cards = mk('div', 'nw-cards'); const tr = 'tr' in sec.dataset; if (!tr) for (const e of [tx, cards]) e.dataset.raw = '';   // 公告內文沒翻：整段留中文，不要只換掉其中幾個字（按鈕、看更多照翻）。有 data-tr 的那則有翻
+  if (go) { const b = mk('button', 'nw-go', gt); b.type = 'button'; b.dataset.to = go; b.onclick = () => { box.close(); setTimeout(() => { if (!document.querySelector('dialog[open]')) target(go)?.click(); if (go === 'help') helpTab(); }, 60); }; hero.append(b); }   // 關掉後會先問暱稱的話就不跳
   for (const p of sec.querySelectorAll('p')) {
     const c = mk('div', 'nw-card'), i = mk('i'), t = p.querySelector('b'), d = mk('div'), body = mk('span'); if (t) { t.remove(); d.append(t); } else c.classList.add('say'); i.setAttribute('aria-hidden', 'true');
     i.innerHTML = `<svg viewBox="0 0 24 24">${ICON[p.dataset.i] || ICON.ball}</svg>`; body.append(...p.childNodes); d.append(body); c.append(i, d); cards.append(c);
   }
   art.append(hero, cards);
-  const ul = sec.querySelector('ul'); if (ul) { ul.dataset.raw = ''; const m = mk('details', 'nw-more'); m.append(mk('summary', '', '看更多'), ul); art.append(m); }
+  const ul = sec.querySelector('ul'); if (ul) { if (!tr) ul.dataset.raw = ''; const m = mk('details', 'nw-more'); m.append(mk('summary', '', '看更多'), ul); art.append(m); }
   return art;
 }
 const paint = (e, cover) => { if (cover.includes('/')) e.style.backgroundImage = `url(${cover})`; else e.classList.add('nw-' + cover); };   // 沒有圖的用海報底色（css/lobby-news.css）
@@ -48,7 +52,7 @@ function build() {
   const read = readList();
   const rows = items.map((sec, i) => {
     const { id, tt, when, cover } = sec.dataset, b = mk('button', 'news-row' + (read.includes(id) ? '' : ' unread')); b.type = 'button'; b.setAttribute('role', 'tab');
-    paint(b, cover); const t = mk('span', 'news-tt', tt); t.dataset.raw = ''; if (when) t.append(mk('small', '', when));
+    paint(b, cover); const t = mk('span', 'news-tt', tt); if (!('tr' in sec.dataset)) t.dataset.raw = ''; if (when) t.append(mk('small', '', when));
     b.append(t, mk('i', 'news-dot')); b.onclick = () => show(i);
     const p = page(box, sec); p.hidden = true; list.append(b); view.append(p);
     return { b, page: p, id };

@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>/* 本機調整手機按鍵用（tools/touch-tune.html、管理平台介面調整）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
   <script src="js/mobile-gate.js" data-fit="820" data-fit-h="360"></script>
-  <script src="js/lobby-pick.js?v=1230c"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
+  <script src="js/lobby-pick.js?v=1230d"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
   <script>VBLobbyPick.head()</script>
   <title>Play One｜遊戲大廳</title>
   <!-- 12-09 貼網址時的預覽（LINE、Discord、FB、IG 等）：圖要 1200×630、網址要完整 https -->
@@ -158,13 +158,14 @@
   <h2 id="lobby-news-title">大廳公告</h2>
   <!-- 12-28 使用者「公告是不是可以做得更好閱讀」：一則＝一個 section。最新的放最上面；data-lead 一句話講重點；一件事一個 p（小標 b＋內文，內文 30 字內），最多 5 個；其他放 ul（收在「看更多」）。
        data-id 是記「看過沒」用的，改標題時不要動；data-go 是按鈕去哪裡（js/lobby-news.js 的 GO），沒有就不要寫 -->
-  <section data-id="手機舉球換新 12/29 更新" data-tt="手機舉球換新" data-when="12/29 更新" data-cover="teal" data-lead="按多久決定舉哪種球，往哪滑就舉到哪。" data-go="four" data-gt="去打 4 對 4">
-    <p data-i="bolt"><b>點一下是快攻</b>球又低又快，電腦隊友會先跳起來等。</p>
-    <p data-i="ball"><b>按久一點換球</b>點一下 A 快，再久依序是 B 快、平快、高球。</p>
-    <p data-i="hand"><b>往哪滑就舉到哪</b>左、右、中間都可以，往下滑給後排。</p>
-    <p data-i="cam"><b>攔網看得更清楚</b>鏡頭拉遠，手、球、對面的人都看得到。</p>
-    <p data-i="jump"><b>撲救更快</b>按下去馬上衝出去，不用等。</p>
-    <ul><li>跑著按「接球」就是接球，要撲按「撲救」</li><li>現在不能按的鍵會抖一下</li><li>電腦隊友不再搶你旁邊的球</li></ul>
+  <!-- data-tr＝這一則英文、日文也有翻（tools/i18n/7-lobby-new.txt 最下面），改字要一起改 -->
+  <section data-tr data-id="舉球輔助自己選 12/30 更新" data-tt="舉球輔助自己選" data-when="12/30 更新" data-cover="teal" data-lead="手機預設是關，想要幫忙可以打開。" data-go="help" data-gt="去設定">
+    <p data-i="me"><b>自己跑到球下</b>跑過去按住「舉球」，球到手上時放開。</p>
+    <p data-i="hand"><b>方向和高低自己調</b>按住後左右滑是方向，上下滑是高低，按越久越遠。</p>
+    <p data-i="set"><b>想要幫忙</b>到「設定 → 控制」，拉「舉球輔助」滑桿。</p>
+    <p data-i="ball"><b>「半」和「全」</b>半會帶你跑、方向修一點。全就是之前那套。</p>
+    <p data-i="cam"><b>背舉時鏡頭不再轉走</b>畫面留在原本的方向，手機和電腦都一樣。</p>
+    <ul><li>攔網時鏡頭拉遠，手、球、對面的人都看得到</li><li>按「撲救」馬上衝出去，不用等</li><li>跑著按「接球」就是接球，要撲按「撲救」</li><li>現在不能按的鍵會抖一下</li><li>電腦隊友不再搶你旁邊的球</li></ul>
   </section>
   <section data-id="4 對 4、定級賽 12/28 更新" data-tt="4 對 4 開打" data-when="12/28 更新" data-cover="assets/img/news/four-1228.webp" data-lead="新的一般模式，定級賽也只要打 5 場。" data-go="four" data-gt="去打 4 對 4">
     <p data-i="ball"><b>按一下就配對</b>15 分一局。沒人的時候，由電腦補上。</p>
