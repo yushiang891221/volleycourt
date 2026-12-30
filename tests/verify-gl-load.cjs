@@ -26,4 +26,7 @@ const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8');
 ok(g.includes('window.__glTrouble = ') && g.includes('!window.__glTrouble?.()'), 'gym.html 已重新打包');
 // 12-28 手機省 23 MB：頭的表情形狀載完只留眉毛要用的；有人改回整份留著，畫面看不出來 → 在這裡擋
 { const a = fs.readFileSync(path.join(root, 'js/avatar-real.js'), 'utf8'); ok(/o\.geometry\.morphAttributes = \{\};/.test(a) && /k\.startsWith\('BRW_'\)/.test(a) && /ms = f\.mo,/.test(a) && !/f\.geo\.morphAttributes/.test(a), '頭的表情形狀只留眉毛要用的'); }
+// 12-31 收載入畫面：整張一起淡掉。「哪一種載入畫面」的規則加了 :not(.done)，淡出那 0.3 秒就會露出底下舊的「進入球館中…」小框
+{ const css = (t) => t.slice(t.indexOf('<style id="game-entry-style">'), t.indexOf('</style>', t.indexOf('<style id="game-entry-style">'))).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [n, t] of [['原始碼', sh], ['gym.html', g]]) { const c = css(t); ok(!c.includes(':not(.done)') && c.includes('html.ml-entry #game-loading>:not(#ml-root):not(#entry-fail){display:none!important}') && c.includes('html.ranked-entry #game-loading .entry-box{display:none}') && c.includes('.room-entry #game-loading .entry-box{display:none}'), n + '：淡出時不露出舊的小框'); } }
 process.exit(bad ? 1 : 0);

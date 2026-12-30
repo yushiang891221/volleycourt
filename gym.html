@@ -39,14 +39,15 @@ window.__fontCss=Promise.all(['https://fonts.googleapis.com/css2?family=Anton&di
 <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-180.png">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style id="game-entry-style">
+/* 12-31 收載入畫面時整張一起淡掉：這裡的規則別加 :not(.done)，不然淡出那 0.3 秒會露出底下舊的「進入球館中…」小框 */
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading .entry-box h1{font-size:28px;color:#f5a268}#game-loading .entry-box small{color:#61cdb8;letter-spacing:3px}#game-loading .entry-box progress{width:100%;height:8px;accent-color:#ed9458}#game-loading .entry-box p{color:#a3b4ca}#game-loading .entry-box a{color:#f5a268}
-#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading{background:#0B1424}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
+#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading{background:#0B1424}html.ml-entry #game-loading #ml-root{display:block}html.ml-entry #game-loading>:not(#ml-root):not(#entry-fail){display:none!important}
 #entry-fail{position:absolute;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:min(86vw,520px);margin:0;padding:16px 22px;background:#101723;border:3px solid #FFF4DF;color:#FFF4DF;font:900 18px/1.5 'Noto Sans TC','Microsoft JhengHei',sans-serif;text-align:center}#entry-fail[hidden]{display:none}#entry-fail:not([hidden])~.entry-box>:not(a){visibility:hidden}
 #ml-root .ml-back{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:9;padding:6px 12px;background:rgba(16,23,35,.82);color:#FFF4DF;border:1px solid rgba(255,244,223,.8);font:700 13px 'Noto Sans TC',sans-serif;text-decoration:none}
 #ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
-html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-entry #game-loading:not(.done) #ranked-loading{display:block}
+html.ranked-entry #game-loading .entry-box{display:none}html.ranked-entry #game-loading #ranked-loading{display:block}
 .rl-art{position:absolute;inset:0;z-index:0;background-position:center;background-size:cover}
 #ranked-loading[data-mode="2v2"] .rl-art{background:radial-gradient(circle,rgba(120,40,28,.34) 0 4px,transparent 5px) 0 0/34px 34px,linear-gradient(108deg,#D8583A 0 49.4%,#FFF4DF 49.4% 50.6%,#0E8981 50.6%)}
 #ranked-loading[data-mode="6v6"] .rl-art{background:radial-gradient(circle,rgba(18,45,80,.3) 0 4px,transparent 5px) 0 0/34px 34px,linear-gradient(180deg,#D8583A 0 49.5%,#FFF4DF 49.5% 50.5%,#0E8981 50.5%)}
@@ -87,7 +88,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 #ranked-loading[data-mode="6v6"] .rl-progress-number{font-size:clamp(25px,3vw,38px)}
 #ranked-loading[data-mode="6v6"] .rl-track{height:13px}
 #ranked-loading[data-mode="6v6"] .rl-stage{font-size:10px}
-.room-entry #game-loading:not(.done) .entry-box{display:none}.room-entry #game-loading:not(.done) #room-loading{display:block}
+.room-entry #game-loading .entry-box{display:none}.room-entry #game-loading #room-loading{display:block}
 #room-loading{display:none;position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle,rgba(194,112,0,.52) 0 7px,transparent 8px) 0 0/48px 48px,linear-gradient(110deg,#ffc029,#f6ad17);color:#fff4df;font-family:'Noto Sans TC',sans-serif}
 .room-loading-video{position:absolute;left:3%;top:2%;width:94%;height:90%;object-fit:contain;background:transparent}
 .room-loading-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,20,43,.72),transparent 35%,transparent 75%,rgba(8,20,43,.08));pointer-events:none}
