@@ -407,18 +407,19 @@ T 換頁 | T: next page | Tで次へ
 黑布只能第一人稱 | Curtain is first-person only | 黒幕は一人称のみ
 ## 大廳公告（index.html 有 data-tr 的那則）
 12/30 更新 | Dec 30 update | 12/30 更新
-舉球輔助自己選 | Pick your setting assist | トス補助を選べます
-手機預設是關，想要幫忙可以打開。 | On phones, setting assist is now off by default. Turn it on if you want help. | スマホのトス補助は初期設定でオフになりました。必要ならオンにできます。
-自己跑到球下 | Run under the ball | 自分でボールの下へ
-跑過去按住「舉球」，球到手上時放開。 | Get there, hold Set, and let go when the ball arrives. | 走って「トス」を長押し、手に来たら離します。
-方向和高低自己調 | Aim it yourself | 方向も高さも自分で
-按住後左右滑是方向，上下滑是高低，按越久越遠。 | Slide sideways to aim, up or down for height. Hold for distance. | 押したまま左右で方向、上下で高さ。長く押すほど遠くへ。
-想要幫忙 | Want some help? | 補助がほしいとき
-到「設定 → 控制」，拉「舉球輔助」滑桿。 | Go to Settings → Controls and move the Setting assist slider. | 「設定 → 操作」で「トス補助」のスライダーを動かします。
-「半」和「全」 | Half and Full | 「半分」と「フル」
-半會帶你跑、方向修一點。全就是之前那套。 | Half runs you there and fixes aim a bit. Full is as before. | 半分は移動と方向を少し補助。フルはこれまでと同じです。
+舉球輔助有三段 | 3 levels of setting assist | トス補助は3段階
+手機可以自己選：關、半、全。 | On phones, pick what suits you: Off, Half or Full. | スマホでオフ・半分・フルから選べます。
+關：全部自己來 | Off: all you | オフ：全部自分で
+自己跑到球下，方向、高低、遠近都自己調。 | Run under the ball and set aim, height and distance yourself. | 自分でボールの下へ走り、方向・高さ・距離も自分で。
+半：幫你一點 | Half: a little help | 半分：少し補助
+會帶你跑到球下，方向也幫你修一點。 | Runs you under the ball and nudges your aim. | ボールの下まで運び、方向も少し補正します。
+在哪裡調 | Where to change it | 変え方
+到「設定 → 控制」拉「舉球輔助」滑桿。沒調過就是關。 | Settings → Controls, Setting assist slider. Off by default. | 「設定 → 操作」の「トス補助」で変更。初期設定はオフ。
+全：幫你最多 | Full: the most help | フル：いちばん補助
+點一下快攻，按久變高球，往哪滑就舉到哪。 | Tap for a quick, hold for a high set, swipe to pick where. | タップで速攻、長押しで高いトス。スワイプした方向へ。
 背舉時鏡頭不再轉走 | Camera stays on back sets | バックトスで視点が回らない
 畫面留在原本的方向，手機和電腦都一樣。 | The view no longer turns away, on phone and computer. | スマホもPCも、画面の向きはそのままです。
+選「關」時：按住「舉球」，左右滑是方向，上下滑是高低，球到手上放開 | On Off: hold Set, slide sideways to aim, up or down for height, let go when the ball arrives | 「オフ」のとき：「トス」を押したまま左右で方向、上下で高さ。手に来たら離します
 攔網時鏡頭拉遠，手、球、對面的人都看得到 | The camera pulls back on blocks, so you see your hands, the ball and the other side | ブロック時は視点が引き、手・ボール・相手が見えます
 按「撲救」馬上衝出去，不用等 | Dive now launches the moment you press it | 「フライング」は押した瞬間に飛び出します
 跑著按「接球」就是接球，要撲按「撲救」 | Pass while running is now just a pass. Press Dive to dive | 走りながらの「レシーブ」はレシーブのまま。飛び込むときは「フライング」
