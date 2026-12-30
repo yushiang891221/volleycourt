@@ -1188,7 +1188,9 @@ function vbPop(l1, l2, at = null, kmh = null, col = '') {
   el.innerHTML = `<span class="sp-in"><span class="sp-row">${l1}</span>${l2 ? `<span class="sp-row"${col ? ` style="color:${col}"` : ''}>${l2}</span>` : ''}</span>`;
   let x = 0.55, y = 0.3;   // 碰球點在畫面上的位置（看不到就放右上）
   if (at && camera) { const v = lensNdc(at.clone().project(camera)); if (v.z < 1 && v.z > -1) { x = clamp((v.x + 1) / 2 + 0.03, 0.08, 0.7); y = clamp((1 - v.y) / 2, 0.14, 0.7); } }   // 字的左邊貼著球（手）旁邊
-  const { cv } = viewBox(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
+  const { cv } = viewBox(), px = x * cv.width; let py = y * cv.height;
+  if (PHONE_VIEW) { const fs = clamp(Math.min(cv.width, cv.height) * 0.054, 26, 54); if (px + fs * 7 > cv.width - 180) py = Math.max(py, 56 + fs * 0.9); }   // 12-30 手機右上角是「視角」和選單：字會碰到就放到鍵的下面（用字的大小估，不當場量）
+  el.style.left = (cv.left + px) + 'px'; el.style.top = (cv.top + py) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
   const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.firstChild.data = Math.round(kmh * (1 - (1 - f) ** 3)); /* 只改字的內容：整個換掉會讓整頁重查一遍 */ if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
