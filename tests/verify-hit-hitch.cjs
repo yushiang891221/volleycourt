@@ -21,6 +21,12 @@ const T = G('17-touch.js'), V = G('11-volley-control.js'), H = G('11-z-hit-warm.
 }
 // ---- 跳字：不當場問、樣式先放好
 { const P = cut(V, 'vbPop'); ok(!/getBoundingClientRect|offsetWidth|innerWidth|clientWidth/.test(P) && /viewBox\(\)/.test(P), '跳字用共用的畫布位置，不當場問'); ok(/vbPopCss\(\)/.test(P) && /visibility = 'hidden'/.test(cut(V, 'vbPopWarm')), '樣式先放好，先做的那個字看不到'); }
+{ // 12-30 手機：跳字會碰到右上角「視角」、選單就放到鍵的下面；離得遠的、電腦的照舊貼著球
+  const at = (phone, w, h, nx, ny) => { let el; const E = { PHONE_VIEW: phone, camera: {}, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lensNdc: (v) => v, viewBox: () => ({ cv: { left: 0, top: 0, width: w, height: h } }), vbPopCss() {}, setTimeout() {}, matchMedia: () => ({ matches: true }), document: { querySelectorAll: () => [], createElement: () => (el = { style: {}, querySelector: () => null }), body: { appendChild() {} } } };
+    vm.createContext(E); vm.runInContext(cut(V, 'vbPop'), E); E.vbPop('Monster Block', '30', { clone: () => ({ project: () => ({ x: nx, y: ny, z: 0 }) }) }); return [parseFloat(el.style.left), parseFloat(el.style.top)]; };
+  for (const [w, h] of [[844, 390], [667, 375], [932, 430], [1180, 820]]) for (let nx = -1; nx <= 1; nx += 0.1) { const fs = Math.min(54, Math.max(26, h * 0.054)), [x, y] = at(true, w, h, nx, 0.95); ok(x + fs * 7 <= w - 180 || y - fs * 0.8 >= 52, `${w}x${h} 跳字碰到右上角的鍵 ${x},${y}`); }
+  ok(JSON.stringify(at(true, 844, 390, -0.6, 0.95)) === JSON.stringify(at(false, 844, 390, -0.6, 0.95)), '左邊的照舊'); ok(at(false, 844, 390, 0.6, 0.95)[1] < 60, '電腦照舊');
+}
 // ---- 先跑一遍：不出聲、不在對打中跑、不碰比賽
 {
   ok(/vbHitWarm\(\)/.test(cut(V, 'vbWarmFx')) && !/await|return vbHitWarm/.test(cut(V, 'vbWarmFx').split('vbHitWarm')[1]), '預先準備會叫它，而且不等它（載入不會變久）');
