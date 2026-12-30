@@ -184,7 +184,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
     const pitR = a === 90 ? -ry : a === 270 ? ry : a === 180 ? -rx : rx;   // 繞螢幕橫軸：上緣往自己傾（往上看）為正
     if (oka) { const z = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 4); okAimAdd(-z(yawR) * dt * 6, -z(pitR) * dt * 6); return; }   // 簡單操作：轉手機＝移動落點圈（左右轉＝左右，上緣往後倒＝深，往前＝近）
     if (GYRO.on) {   // 按住「扣」瞄準：照原本的
-      const k = (Math.PI / 180) * 2.2 * dt;   // 1.3 倍：手腕轉小一點就夠   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 1.7；12-17 晚 又說「再高一點」→ 2.2 */
+      const k = (Math.PI / 180) * 2.2 * dt; if (srtGyro(yawR, dt)) return;   // 發球拋出後：左右轉手機＝轉線   // 1.3 倍：手腕轉小一點就夠   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 1.7；12-17 晚 又說「再高一點」→ 2.2 */
       walk.yaw += yawR * k; walk.pitch = clamp(walk.pitch + pitR * k, -1.2, 1.1); walk.lookT = performance.now(); return;
     }
     // 平常轉視角（使用者 2026-11-17 要求）：不用校正正前方——畫面現在看哪裡就從哪裡開始，轉多少加多少，跟手指拖曳直接相加
@@ -193,7 +193,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
     GYRO.sy = GYRO.sy * 0.5 + yawR * 0.5; GYRO.sp = GYRO.sp * 0.5 + pitR * 0.5;
     const dz = (v) => v * clamp((Math.abs(v) - 0.5) / 2, 0, 1);
     const y = dz(GYRO.sy), pt = dz(GYRO.sp); if (!y && !pt) return;
-    const k = (Math.PI / 180) * dt * 1.7 * (VBSettings.values.gyroSens || 1);   /* 12-19 陀螺儀自己的靈敏度（設定→遊戲），不再跟手指拖曳綁在一起 */   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 轉 10 度畫面轉 13 度（手指拖曳不變）；12-17 晚 又說「再高一點」→ 轉 10 度畫面轉 17 度（扣球瞄準 1.7→2.2，一樣多三成） */
+    const k = (Math.PI / 180) * dt * 1.7 * (VBSettings.values.gyroSens || 1); if (srtGyro(y, dt)) return;   /* 12-19 陀螺儀自己的靈敏度（設定→遊戲），不再跟手指拖曳綁在一起 */   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 轉 10 度畫面轉 13 度（手指拖曳不變）；12-17 晚 又說「再高一點」→ 轉 10 度畫面轉 17 度（扣球瞄準 1.7→2.2，一樣多三成） */
     if (typeof pfCam === 'function' && pfCam()) { pfGyro(y * k, pt * k, Math.abs(y) + Math.abs(pt) > 6); return; }   /* 手感試玩版：平常＝轉畫面，要扣、舉、發＝瞄準 */
     walk.yaw += y * k; walk.pitch = clamp(walk.pitch + pt * k, -1.2, 1.1);
     if (Math.abs(y) + Math.abs(pt) > 6) walk.lookT = now;   // 真的在轉才暫停視角輔助
@@ -279,6 +279,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
         // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
         const gy = p.gyro && (p.sv ? gyroWant() : spkGyro());   // 按著的時候才關掉：這一下就改回拖曳
         if (p.hold) { if (!gy) walk.yaw = p.yaw - dx * 0.005; srvDrag(p.depth, dy); return; }
+        if (p.sv && srtPull(p, dx, gy)) return;   // 發球拋出後：左右滑＝轉線（開著陀螺儀也能滑，滑了這一下就聽手指的）
         if (p.pf && !gy && !p.sv) { const [x, y] = spkPull(dx, dy); walk.yaw -= x - p.sx; walk.pitch = clamp(walk.pitch - (y - p.sy), -1.2, 1.1); p.sx = x; p.sy = y; walk.lookT = performance.now(); return; }   // 扣球：照手指離按下去的地方多遠，滑回來就回正中間
         if (p.pf && !gy) { if (p.mx == null) { if (Math.hypot(dx, dy) < 14) return; p.mx = e.clientX; p.my = e.clientY; } const k = 0.008 * VBSettings.values.sensitivity; walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.6, -1.2, 1.1); walk.lookT = performance.now(); p.mx = e.clientX; p.my = e.clientY; return; }
         if (gy) return;   // 轉手機瞄準時，手指不小心滑動不算
@@ -541,7 +542,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
     m.rotation.x = -Math.PI / 2; m.renderOrder = 4; m.visible = false; scene.add(m); TOUCH.mark = m; return m;
   };
   const markStep = () => {
-    const a = TOUCH.aim, ct = a && walk.on ? vbCourt() : null; if (!ct) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
+    const a = TOUCH.aim, ct = a && walk.on && !(walk.jserve && !walk.jserve.hit) /* 發球有亮格子 */ ? vbCourt() : null; if (!ct) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     const dyaw = a.view ? 0 : a.dyaw, down = a.view ? clamp((-walk.pitch - 0.05) / 0.55, 0, 1) : a.down;   // 轉手機瞄準：照現在的視角（跟扣球公式一樣）
     const yaw = walk.yaw + dyaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), depth = 6.6 - 4.6 * down;
     const [lx] = toLocalOf(ct.c, walk.x, walk.z), [ax] = toLocalOf(ct.c, walk.x + fx, walk.z + fz), dlx = ax - lx;
