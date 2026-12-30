@@ -21,11 +21,11 @@
   const SAMPLE_LIVE = true;
   const sampleOn = (() => { const L=typeof location==='undefined'?{}:location, q=/[?&]sample=([01])(&|$)/.exec(L.search||''), test=L.hostname==='private-test.volleycourt-static.pages.dev';
     return q && (test || /^(localhost|127\.0\.0\.1)$/.test(L.hostname)) ? q[1]==='1' : SAMPLE_LIVE || test; })();
-  /* 12-30 使用者「我覺得舉球輔助改三段 1全輔助 現在正式的 2半輔助 3關輔助 預設關輔助 玩家可以自己選」：手機才有，電腦版不加輔助。沒選過的人（新的、舊存檔）都是關。遊戲裡看 VBSettings.setHelp：0 全、1 半、2 關（電腦一律 0，舉球的程式自己分電腦手機） */
+  /* 12-30 使用者「我覺得舉球輔助改三段 1全輔助 現在正式的 2半輔助 3關輔助 預設關輔助 玩家可以自己選」：手機才有，電腦版不加輔助。12-30 晚改「舉球沒有特別選的就預設半自動」：沒自己選過＝半。以前改別的設定會把 off 一起存進去，分不出是不是自己選的 → 只有 setHelpPick＝true 的 off 才算選過；full、half 一定是自己選的。遊戲裡看 VBSettings.setHelp：0 全、1 半、2 關（電腦一律 0，舉球的程式自己分電腦手機） */
   const phoneSet = () => matchMedia('(pointer: coarse)').matches;
   const SET_HELP = [['full','全','點一下快攻，按久變高球；往哪滑就舉到哪'],['half','半','會帶你跑到球下，方向幫你修一點；球到手上放開'],['off','關','自己跑到球下，方向和高低自己調；按越久越遠']];
   const setHelp = () => phoneSet() ? SET_HELP.findIndex(([k])=>k===values.setHelp) : 0;
-  const defaults = () => ({ setHelp:'off', feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, focusPc:true, oneKey:true, trailInk:true,
+  const defaults = () => ({ setHelp:'half', setHelpPick:false, feel:null, assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, focusPc:true, oneKey:true, trailInk:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
     sensitivity:1, gyroSens:1, swap:[false,false,false], volume:100, sfx:100, crowd:100, music:100, mute:false, nickname:'', btnLang:'zh', mapSize:100, boardSize:100, talkMode:'key', controlVersion:5, setFast:11, setSlow:5.5, setCharge:.9, keys:defaultKeys() });
   const read = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
@@ -59,7 +59,7 @@
     for (const [k,min,max] of [['sensitivity',.1,5],['gyroSens',.3,3],['volume',0,100],['sfx',0,100],['crowd',0,100],['music',0,100],['mapSize',60,150],['boardSize',60,150]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     for (const [k,min,max] of [['setFast',8,14],['setSlow',4,7],['setCharge',.4,1.6]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     if (['high','low'].includes(raw.quality)) v.quality=raw.quality;
-    if (SET_HELP.some(([k])=>k===raw.setHelp)) v.setHelp=raw.setHelp;
+    if (SET_HELP.some(([k])=>k===raw.setHelp)) { const pick=raw.setHelpPick===true || raw.setHelpPick===undefined && raw.setHelp!=='off'; if(pick){v.setHelp=raw.setHelp;v.setHelpPick=true;} }
     if (['en','zh'].includes(raw.btnLang)) v.btnLang=raw.btnLang;   // 12-20 使用者：手機按鍵英文 Bungee／中文 Mochiy Pop，設定裡可以選；12-21「預設要是中文」
     if (['key','auto'].includes(raw.talkMode)) v.talkMode=raw.talkMode;   // 12-22 使用者「可以去音效那裏改要用哪一種模式按按鍵或是自動感應」：比賽語音 key＝按住講話、auto＝打開麥克風後有聲音才送（07-z-voice.js）
     if (typeof raw.nickname==='string' && !nicknameError(raw.nickname, 12)) v.nickname=raw.nickname.trim();
@@ -96,7 +96,7 @@
   const keep={};   // 只在這一頁有效的設定（體驗場名牌預設關）：畫面照新的，存檔一直存原本的
   function session(patch) { for(const k of Object.keys(patch)) if(!(k in keep)) keep[k]=values[k]; values=clean({...values,...patch}); audioKind(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); }
   function save() { try { localStorage.setItem('vb.settings',JSON.stringify({...values,...keep})); localStorage.setItem('vb.mp.name',values.nickname); return true; } catch (_) { return false; } }
-  function update(patch) { values=clean({...values,...patch}); audioKind(); const saved=save(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); if(dialog) dialog.querySelector('.settings-note').textContent=saved?'已儲存，立即生效':'已套用；瀏覽器無法儲存設定'; return saved; }
+  function update(patch) { if(patch && 'setHelp' in patch && !('setHelpPick' in patch)) patch={...patch,setHelpPick:true}; values=clean({...values,...patch}); audioKind(); const saved=save(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); if(dialog) dialog.querySelector('.settings-note').textContent=saved?'已儲存，立即生效':'已套用；瀏覽器無法儲存設定'; return saved; }
   // 12-25 開始畫面的喇叭拿掉了（使用者「右上角的聲音可以不要嗎」）：那顆會把整個遊戲靜音而且一直記住，按過的人會找不到地方開 → 靜音的人恢復一次，之後照自己的設定
   if(read('vb.unmute')!=='1') { try { localStorage.setItem('vb.unmute','1'); } catch (_) {} if(values.mute && read('vb.settings')) { values.mute=false; save(); } }
   // 12-25 玩家「一進比賽就沒有聲音、手機聲音也調最大了」：iPhone 側邊切靜音時網頁的音效會整個不出聲 → 跟系統說這頁是在播放聲音。

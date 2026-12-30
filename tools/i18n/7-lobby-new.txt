@@ -414,7 +414,7 @@ T 換頁 | T: next page | Tで次へ
 半：幫你一點 | Half: a little help | 半分：少し補助
 會帶你跑到球下，方向也幫你修一點。 | Runs you under the ball and nudges your aim. | ボールの下まで運び、方向も少し補正します。
 在哪裡調 | Where to change it | 変え方
-到「設定 → 控制」拉「舉球輔助」滑桿。沒調過就是關。 | Settings → Controls, Setting assist slider. Off by default. | 「設定 → 操作」の「トス補助」で変更。初期設定はオフ。
+到「設定 → 控制」拉「舉球輔助」滑桿。沒調過就是半。 | Settings → Controls, Setting assist slider. Half by default. | 「設定 → 操作」の「トス補助」で変更。初期設定は半分。
 全：幫你最多 | Full: the most help | フル：いちばん補助
 點一下快攻，按久變高球，往哪滑就舉到哪。 | Tap for a quick, hold for a high set, swipe to pick where. | タップで速攻、長押しで高いトス。スワイプした方向へ。
 背舉時鏡頭不再轉走 | Camera stays on back sets | バックトスで視点が回らない

@@ -67,7 +67,7 @@
     let wasNeu=0; const how=()=>neu()?1:coach.pv?.setRaw?.()?2:0;
     const routesN=[[[2,'wheelQuick','快攻']],[[1,'flat','平快'],[1,'high','高球']],[[1,'high','4 號位'],[3,'high','2 號位（背舉）']]];
     const SET4=[['點一下「舉球」|低又快的快攻'],['按久一點再放|快又平的球','按到寫「高球」再放|又高又慢'],['按住「舉球」往左滑|球往左邊去','按住「舉球」往右滑|背舉到右邊']];
-    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['跑到球下會面向左邊|按住「舉球」給 4 號位','按住「舉球」往右拖|落點對準 3 號位','按住「舉球」再往右拖|落點對準 2 號位'], oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 舉球輔助三段（設定）：半輔助教 SET4O、關（預設）教 SET4R，全輔助教 SET4 */
+    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['跑到球下會面向左邊|按住「舉球」給 4 號位','按住「舉球」往右拖|落點對準 3 號位','按住「舉球」再往右拖|落點對準 2 號位'], oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 舉球輔助三段（設定）：半輔助（沒選過的人）教 SET4O、關教 SET4R，全輔助教 SET4 */
     const setTip=()=>phase==='complete' && section?.id==='set' && touch() && !!coach.pv?.setRaw?.();   /* 舉球課教完、輔助是關的：說一次在哪裡打開 */
     const set4=()=>{const a=SET4[step];return a[Math.min(a.length-1,reps)];};
     const did=d=>step===0?!!d.qw:step===1?(reps?d.k===3:d.k>=2):d.dir===(reps?'R':'L');

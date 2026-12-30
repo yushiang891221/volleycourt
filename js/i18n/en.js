@@ -3953,7 +3953,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "半：幫你一點":"Half: a little help",
 "會帶你跑到球下，方向也幫你修一點。":"Runs you under the ball and nudges your aim.",
 "在哪裡調":"Where to change it",
-"到「設定 → 控制」拉「舉球輔助」滑桿。沒調過就是關。":"Settings → Controls, Setting assist slider. Off by default.",
+"到「設定 → 控制」拉「舉球輔助」滑桿。沒調過就是半。":"Settings → Controls, Setting assist slider. Half by default.",
 "全：幫你最多":"Full: the most help",
 "點一下快攻，按久變高球，往哪滑就舉到哪。":"Tap for a quick, hold for a high set, swipe to pick where.",
 "背舉時鏡頭不再轉走":"Camera stays on back sets",
