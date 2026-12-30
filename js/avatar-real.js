@@ -2198,14 +2198,14 @@ function footStep(av, R, dt, gs) {
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
 // 12-30 使用者看攔網分享圖「這個也太高了吧」，看比較圖選「丙」；後來說「只改照片，比賽裡維持原本的高度」
 //   → 只有分享圖專用的人（09-z-share.js 做的，av._shotLow）攔網跳判定的六成高，手掌剛好在一般的球上；球比較高就跟著往上，最多回到比賽的高度。
-//   比賽中、重播、精華的人都沒有這個記號，一律照原本的高度。
+//   比賽中、重播、精華的人都沒有這個數字，一律照原本的高度。
 const BLK_JUMP = 0.6, BLK_PALM = 2.2;
 function blkLow(av, R, dt, jy) {
   if (!av._shotLow) return 0;
   const on = av._tk === 'block', S = R.bj || (R.bj = { w: 0, up: 0, fly: false }), A = av._blk;
   if (jy < 0.03) { S.fly = on; S.w = on ? 1 : 0; S.up = 0; } else { if (on) S.fly = true; S.w += ((S.fly ? 1 : 0) - S.w) * (1 - Math.exp(-dt * 14)); }
   const see = on && A && (A.on || (A.push >= 0 && A.push < 0.25)), want = see ? Math.max(0, Math.min(jy * (1 - BLK_JUMP), A.p.y - BLK_PALM - jy * BLK_JUMP)) : 0; S.up += Math.max(-9, Math.min(2.4 * dt, (want - S.up) * (1 - Math.exp(-dt * (see ? 16 : 5)))));   // 一秒最多往上 2.4 公尺：球突然出現也不會往上衝
-  return S.w * Math.max(0, jy * (1 - BLK_JUMP) - S.up);
+  return Math.min(S.w * Math.max(0, jy * (1 - BLK_JUMP) - S.up), Math.max(0, jy + BLK_PALM - av._shotLow));   // _shotLow＝手掌最低要留在多高（網子再上去一點）：本來就跳不高的不再降，不然手低於網子、那張會被丟掉
 }
 const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.31;   // 12-11 使用者「兩隻手再開一點，但不會被從中打穿」：28 → 31 cm（33 實測開口跟球一樣大）
 // 12-11 使用者「攔網反而太高，低一點點」：空中抬高 8 → 4 cm、手往上 10 → 5 cm
