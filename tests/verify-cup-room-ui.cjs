@@ -92,6 +92,13 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.lo
     }
     ok('大廳按鈕、紅點、用不了的時候說原因');
 
+    // 12-30 幾人制：4 對 4 四顆、2 對 2 兩顆，名稱照比賽的位置；回到 6 對 6 照舊
+    for (const [N, tk, want] of [[4, [[750, 750], [250, 750], [250, 250], [750, 250]], ['後排右', '後排左', '前排左', '前排右']], [2, [[750, 600], [250, 600]], ['右邊', '左邊']]]) {
+      await page(1440, 810, false); await ev(`S.tokens=${JSON.stringify(tk)};S.pos=Array(${N}).fill(null);VBCupRoom._fire('state');await tick(80);return 1`);
+      assert.deepEqual(await ev(`return [...document.querySelectorAll('#cup-room .cr-p')].filter(b=>b.getBoundingClientRect().width>0).map(b=>b.querySelector('span').textContent)`), want, N + ' 人制的球員'); await shot('size' + N);
+    }
+    ok('2、4 人制的戰術板');
+
     // 2. 各種大小都不切到、不用捲（語音開著、有連不到的人＝最擠）
     const fails = [];
     for (const [W, H, m] of [[1920, 950], [1440, 810], [1366, 650], [1280, 620], [932, 430, 1], [844, 390, 1], [740, 360, 1], [667, 375, 1]]) { await page(W, H, m); await ev(`VBCupRoom.voice.on(true);VBCupRoom.pick(1);await tick();return 1`); const b = await cut(); if (b.length) fails.push([W, H, b.slice(0, 5)]); await shot(`s${W}`); }
