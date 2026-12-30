@@ -25,7 +25,7 @@ function teachUi(k, hold = false) {
   const card = T.el.querySelector('.tc-card'); card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = K.atk ? key('atk') : '<kbd class="long">滑鼠左鍵</kbd>';
   const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', toss: '點一下' + mouse + '　把球拋起來', hit: '球亮了　再點一下' + mouse, end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球', ...TEACH_ONE };
-  const tp = { move: '用左邊搖桿走到黃圈', toss: '點一下「發球」　把球拋起來', hit: '球亮了　再點一下', end: '換你自己打　按住扣球起跳，放開打出去', setL: '點一下舉球是快攻　按久變高球', setR: '隊友在右邊　按舉球往右滑', ...TEACH_ONE, ...(setHoldOld() ? { setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' } : null) };
+  const tp = { move: '用左邊搖桿走到黃圈', toss: '點一下「發球」　把球拋起來', hit: '球亮了　再點一下', end: '換你自己打　按住扣球起跳，放開打出去', setL: '點一下舉球是快攻　按久變高球', setR: '隊友在右邊　按舉球往右滑', ...TEACH_ONE, tip: '覺得難　到設定打開舉球輔助', ...(setRawOn() ? { setL: '自己跑到球下　按住舉球，球到手上放開', setR: '隊友在右邊　按住舉球往右拖' } : setHoldOld() ? { setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' } : null) };
   card.innerHTML = `<b>${(ph ? tp : pc)[k]}</b>`;
 }
 function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈；舉球教學給球會掉到哪
@@ -88,13 +88,15 @@ function teachTick(dt) {
   if (RP.on) return false;
   if ((T.endWait || T.blkAll >= 6) && VM.phase !== 'rally') { teachEnd(true); return false; }
   STA.v = Math.max(STA.v, 0.9);
+  if (T.tip && VM.phase !== 'rally') { T.tip = false; T.tipT = performance.now() + 3500; }   /* 舉球剛教完、輔助是關的：這球落地後說一次在哪裡打開，說完才發球 */
+  if (T.tipT > performance.now() && VM.phase !== 'rally') { T.plan = null; teachRing(false); teachUi('tip'); if (VM.phase === 'serve') { VM.serveAt = Math.max(VM.serveAt, VM.t + 0.6); VM.srvDl = performance.now() + 8000; } return T.clock.held; }
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
 }
 // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候只教點一下、按久一點；往哪滑放手以後才講（11-y-z-set-hold.js）。12-29 按跳過的人、「打一球」的人也看得到
 //   → 放手後前三次隊友傳給你舉時，看隊友在哪一邊講怎麼舉；球舉出去就收
 function teachSet() {
-  const T = TEACH, tc = VM.touch, mine = (T.learned || T.skip) && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof setHoldUse === 'function' && (setHoldUse('set', false) || setHoldOld());
+  const T = TEACH, tc = VM.touch, mine = (T.learned || T.skip) && VM.phase === 'rally' && !RP.on && tc && tc.team === 0 && tc.n === 1 && !tc.serve && tc.last !== vmMe() && typeof setHoldUse === 'function' && (setHoldUse('set', false) || setHoldOld() || setRawOn());
   if (!mine) { if (T.setOn) { T.setOn = false; if (T.prompt === 'setL' || T.prompt === 'setR') { T.endAt = 0; teachUi(''); } } return; }
   if (T.setOn || (T.setN || 0) >= 3) return;
   const a = vmPos(tc.last), me = vmPos(vmMe()); if (!a || !me) return;
@@ -206,7 +208,7 @@ function teachBlockDone(r) {
   if (r.shot) T.blkTry = (T.blkTry || 0) + 1; if (r.ok) teachDone('block'); else if (T.blkTry >= 3) teachDone('block', false);
 }
 function teachDone(k, step = true) {
-  const T = TEACH; T.done[k] = true; if (step) trialStep(k);
+  const T = TEACH; T.done[k] = true; if (step) trialStep(k); if (k === 'set' && setRawOn()) T.tip = true;
   if (TEACH_HIT.every((x) => T.done[x])) { T.done.move = true; if (k !== 'recv') T.endWait = true; else teachEnd(true); }   // 最後學的是扣球、攔網：等這球落地再說「換你自己打」
 }
 // ---- 來回中：輪到的動作自動幫他站好、面向對，時間到就暫停

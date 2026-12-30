@@ -154,8 +154,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     };
     const flipView = async () => { await ev(`document.getElementById('tview').click(); void 0`); await sl(300); };
     await sweep('平常的視角', KEYS); await flipView(); await sweep('換另一種視角', KEYS); await flipView();
-    await load('&feel=1&setpick=1'); await watchDive(); await watchKeys(); for (const k of KEYS) P9[k] = await pos(k); await sweep('新版第三人稱', KEYS.filter((k) => k !== 'set'));   // 重新開一次：測試站的樣子
-    for (const [nm, v] of [['新舉球', { setOld: false, setRaw: false }], ['舊舉球', { setOld: true, setRaw: false }], ['舊舉球・沒有輔助', { setOld: true, setRaw: true }]]) { await ev(`VBSettings.update(${JSON.stringify(v)}); void 0`); await sl(150); await sweep(nm, ['set']); } await ev(`VBSettings.update({ setOld: false, setRaw: false }); void 0`);
+    await load('&feel=1'); await watchDive(); await watchKeys(); for (const k of KEYS) P9[k] = await pos(k); await sweep('新版第三人稱', KEYS.filter((k) => k !== 'set'));   // 重新開一次
+    for (const [nm, v] of [['全輔助', { setHelp: 'full' }], ['半輔助', { setHelp: 'half' }], ['舉球輔助關', { setHelp: 'off' }]]) { await ev(`VBSettings.update(${JSON.stringify(v)}); void 0`); await sl(150); await sweep(nm, ['set']); }
     // 方向照手指：接轉手臂、攔移雙手、撲選方向，滑過別顆也一樣
     for (const s9 of [-1, 1]) {
       await free9(); await down(2, ...P9.bump); await until(RECV, 1500); await move(2, s9 * 70); const a = await ev('__gym.walk.recvAim'); await up(2); ok(Math.sign(a) === s9 && Math.abs(a) > 0.2, `接：往${s9 < 0 ? '左' : '右'}滑，手臂轉那邊`, a);

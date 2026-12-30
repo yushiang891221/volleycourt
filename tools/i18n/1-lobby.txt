@@ -676,7 +676,6 @@ OK 繃 | Bandage | ばんそうこう
 關 | Off | オフ
 {n} 公尺 | {0} m | {0} m
 視角輔助 | Camera assist | 視点補助
-背舉視角轉移 | Turn camera on back set | バックトスで視点を回す
 落點圈 | Landing marker | 落下点マーク
 按鍵提示 | Key hints | 操作ヒント
 預設第三人稱 | Third person by default | 初期視点を三人称にする

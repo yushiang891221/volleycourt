@@ -2161,26 +2161,6 @@ function vbManualSetRelease() {
   if (near.t <= 0) vbManualSetStep();
   return true;
 }
-// 背舉出手後仰頭看球（2026-12-01 使用者給的第一人稱照片）：0.12 秒仰到約 75 度、停到 0.5 秒、再 0.4 秒慢慢回來。
-//   只疊在畫面上，不改 walk.pitch（原本瞄準的方向不變）；這時按別的動作就馬上收回
-function vbBackLook(dt) {
-  const s = walk.backLook; if (!s) return null;
-  if (VBSettings.values.setLook === false) { walk.backLook = null; return null; }   // 2026-12-07 玩家回報背舉鏡頭會暈：設定「遊戲」頁可關，關掉＝鏡頭完全不轉
-  // 2026-12-06 使用者：背舉後鏡頭突然大轉會暈 → 以前 0.12 秒就仰到 75 度＋側傾；改成 0.35 秒慢慢仰、最多多抬 0.55 弧度（約 30 度）、不側傾，收回 0.5 秒；接著做別的動作時收回快 2 倍（以前 4 倍，等於一下子甩回來）
-  s.t += walk.setAim || walk.air || walk.recv || walk.swing || walk.dive ? dt * 2 : dt;
-  // 2026-12-06 使用者：鏡頭直接順著球往上、往後看（像真人舉完後仰看球，畫面會倒過來也沒關係）：抬頭的角度＝球在眼睛上方／前後的角度，球跑到頭後面就超過 90 度（倒著看）；1.0 秒後 0.5 秒慢慢回來
-  if (s.b && typeof balls !== 'undefined') {
-    if (s.t >= 1.5) { walk.backLook = null; return null; }
-    const q = s.b.m.position, [fx, fz] = vbFwd(), dx = q.x - camera.position.x, dz = q.z - camera.position.z, ahead = dx * fx + dz * fz, up = q.y - camera.position.y;
-    if (s.t < 1.0 && balls.includes(s.b) && up > -0.3) s.want = clamp(Math.atan2(up, ahead) - walk.pitch, 0, 2.7);   // 最多仰到 155 度左右（頭往後倒著看）
-    const back = s.t < 1.0 ? 1 : 1 - clamp((s.t - 1.0) / 0.5, 0, 1), e = back * back * (3 - 2 * back);
-    s.off += ((s.want || 0) * e - s.off) * (1 - Math.exp(-dt * (s.t < 1.0 ? 9 : 14)));   // 跟著球平順地轉（不會一格一格跳）
-    return { pitch: s.off, roll: 0 };
-  }
-  if (s.t >= 1.15) { walk.backLook = null; return null; }
-  const k = s.t < 0.35 ? s.t / 0.35 : s.t < 0.65 ? 1 : 1 - (s.t - 0.65) / 0.5, e = k * k * (3 - 2 * k);
-  return { pitch: Math.min(0.55, Math.max(0, 1.1 - walk.pitch)) * e, roll: 0 };
-}
 /* 12-22 手機 B＋A 一起用：還在自動跑過去時，球的路線離手還很遠（vbManualSetBall 找不到）→ 改認正在跑去舉的那顆球（2 秒內到手的高度），記著等跑到位、球到手上再推 */
 function vbSetQueueBall() {
   if (!vbSetPhone() || typeof vbManualSetLanding !== 'function') return null;
@@ -2262,7 +2242,7 @@ function vbDoManualSet(b, shot) {
   velocity.x += -fz * sr + fx * sf; velocity.z += fx * sr + fz * sf; velocity.y += slip && slip.hit ? slip.rise : 0;
   if (atkBack) { const sp = 2.2 + gameRandom() * 1.8, side = (gameRandom() - 0.5) * 2; velocity.set(-fx * sp - fz * side, 5 + gameRandom() * 1.5, -fz * sp + fx * side); }   // 往後（偏左右一點）又高地噴走
   if (sideSpray) { const sd = Math.sign(right) || 1, sp = 2.5 + gameRandom() * 2; velocity.set(-fz * sd * sp - fx * 1.2, 4.5 + gameRandom() * 1.5, fx * sd * sp - fz * 1.2); }   // 往偏的那一邊（帶一點往後）噴走
-  vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
+  vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
   b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && hs && hs.id ? hs.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
@@ -3331,24 +3311,8 @@ function myAvPose() {
   if (VB.npc && VB.target) return [AVP.ready, k];
   return [AVP.idle, k];
 }
-// 背舉鏡頭（2026-12-05 使用者選的）：第一人稱背舉時球往身後飛，整條方向線都在鏡頭後面看不到 →
-//   按住背舉時鏡頭平順滑到身體右前上方、斜看身後（看得到自己、球路、攻擊點），推球後再停 0.8 秒讓你看球飛，再平順滑回眼睛
-//   只動畫面用的鏡頭（跟第三人稱一樣只在畫這一格時移過去），判定、瞄準方向都照第一人稱
-const BK_HOLD = 800;
-// 12-24 第一人稱量到：畫自己身體以後，滑出去的前三成被「鏡頭跟頭」拉回頭裡 → 停住 0.13 秒再一格跳 1 公尺，滑回來也一格跳 88 公分，不是使用者要的平順
-//   → 一開始滑就先收起自己的身體（離頭太近會看到頭裡面，滑出三成才畫，跟以前一樣），從眼睛現在的位置（跟頭那一點差距也算）開始滑
-const BK_SMOOTH = true;   // 12-24 使用者在管理總表按「可以」（背舉鏡頭不再跳一下）：正式站也開
-function tpBackStep(dt) {
-  const a = walk.setAim, now = performance.now(), tp = tpActive();
-  if (!tp && a && a.back && VBSettings.values.setLook !== false) TP.bkT = now;   // 12-07：設定「背舉視角轉移」關掉＝按住背舉時鏡頭也不移
-  if (VBSettings.values.setLook === false) TP.bkT = null;
-  const want = !tp && walk.on && TP.bkT != null && now - TP.bkT < BK_HOLD;
-  TP.bk = clamp((TP.bk || 0) + (want ? dt / 0.35 : -dt / 0.45), 0, 1);   // 0.35 秒滑過去、0.45 秒滑回來
-  const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
-}
 function tpBegin(dt) {
-  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= (BK_SMOOTH ? 0 : 0.3) && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
-  if (FPBODY.act && !fb) (TP.bkO || (TP.bkO = new THREE.Vector3())).copy(FPBODY.app);   /* 眼睛跟頭差多少，背舉鏡頭從那裡開始滑 */
+  const tp = tpActive(), fb = !tp && fpbWant(), on = tp || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
   FPBODY.act = fb;
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
@@ -3369,19 +3333,8 @@ function tpBegin(dt) {
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上
   TP.ball.visible = !!walk.hold; av._held = walk.hold && !skill.mode && av.hands ? TP.ball : null; TP.ball.userData.held = true; if (walk.hold) { if (!av._held) walk.hold.getWorldPosition(TP.ball.position); else avHeldBall(av, TP.ball.position); }   // 拿著球：畫在人的兩手中間（不跟鏡頭上下跑）
   TP.saved = { p: E, q: camera.quaternion.clone(), hv: hands.visible };
-  if (!tp) {   // 背舉鏡頭：剛離開眼睛時還在頭裡，先留第一人稱的手、不畫自己的人
-    const show = bk > 0.3 || fb; av.g.visible = show; TP.ball.visible = show && !!walk.hold; if (show) { hands.visible = false; if (walk.hold) walk.hold.visible = false; }
-    const fh = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), rt = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw)), P0 = av.g.position;
-    const C = P0.clone().addScaledVector(fh, 1.0).addScaledVector(rt, 3.1); C.y = 2.9 + air;
-    const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
-    C.x = clamp(C.x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3); C.z = clamp(C.z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
-    const L = P0.clone().addScaledVector(fh, -2.0); L.y = 2.6 + air;
-    const m4 = new THREE.Matrix4().lookAt(C, L, camera.up), qB = new THREE.Quaternion().setFromRotationMatrix(m4);
-    const from = E.clone(); if (BK_SMOOTH && !fb && fpbWant()) { hands.visible = false; if (TP.bkO) from.add(TP.bkO); }   /* 不能改 E：畫完要還原成它，判定照它 */
-    camera.position.lerpVectors(from, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
-    return true;
-  }
   hands.visible = false; if (walk.hold) walk.hold.visible = false;
+  if (!tp) { camera.updateMatrixWorld(true); return true; }   // 第一人稱畫自己的身體：鏡頭不動
   // 鏡頭：在你右肩後上方（人不會擋住畫面中間），看你前方；不跑出建物
   const cp = Math.cos(walk.pitch), f = new THREE.Vector3(-Math.sin(walk.yaw) * cp, Math.sin(walk.pitch), -Math.cos(walk.yaw) * cp);
   const pos = E.clone().addScaledVector(f, -3.0); pos.y += 0.85; pos.x += Math.cos(walk.yaw) * 0.6; pos.z -= Math.sin(walk.yaw) * 0.6;

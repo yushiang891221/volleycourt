@@ -41,7 +41,7 @@ function fixture() {
   c.tutEv=(type,data)=>events.push({type,data});c.NET.on=false;
   c.walk.x=0;c.walk.z=0;c.walk.yaw=0;c.walk.pitch=.5;c.camera.position.set(0,1.62,0);
   c.coarse=()=>false;c.LOBBY_MODE=false;c.TOUCH={setId:null};c.vbTruePos=b=>b.m.position;c.vbOwnSide=()=>true;c.vmTeamOf=()=>0;c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.NET.peers=new Map();c.VM.team=[['me'],[]];c.VM.ai=new Map();c.thirdTouch=false;c.secondTouch=true;c.vmThird=()=>c.thirdTouch;c.vmSecond=()=>c.secondTouch;c.gameRandom=()=>.99;c.VB_REACH={atk:.5,recv:.95,set:.45};c.VB.setPath=null;c.toastLog=[];c.toast=t=>c.toastLog.push(t);
-  for(const name of ['vbSetLowStep','vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetTap','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbSetTight','vbTightUp','vbTightCap','vbTightLean','vbTightHop','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  for(const name of ['vbSetLowStep','vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetTap','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbSetTight','vbTightUp','vbTightCap','vbTightLean','vbTightHop','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
   vm.runInContext(constSource('OH_ATK_PERFECT'),c);   // 上手接扣球「超級準」的時間（遊戲裡的定義）
   c.vbManualSetPath=()=>{};
   c.sprayDo=()=>{};   // 噴漆（Z）：這裡只測舉球鍵，不畫噴漆
@@ -273,13 +273,6 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   for(const phone of [false,true]){for(const raw of [1/60,1/20,.55,.9])assert.equal(go(phone,raw,true).r,'碰到',`一格 ${raw.toFixed(2)} 秒，放得準要碰得到`);
     const n=go(phone,1/60,false);assert.equal(n.r,'沒碰到球');assert(Math.abs(n.t-(phone?.7:.5))<.04,'球沒來：等多久照舊 '+n.t);}
   console.log('PASS 機器很卡時舉球放得準也碰得到，球沒來照舊算沒碰到');
-}
-{
-  // 背舉仰頭：只疊在畫面上，不改瞄準；0.9 秒內回正；按別的動作更快收回
-  const {c}=fixture();c.walk.setAim=null;c.walk.pitch=.5;c.walk.backLook={t:0};let top=0,n=0,r;
-  while((r=c.vbBackLook(1/60))&&n++<100)top=Math.max(top,r.pitch);assert(Math.abs(top-.55)<1e-9);assert.equal(c.walk.pitch,.5);assert(n>66&&n<=70);assert.equal(r?r.roll:0,0);assert.equal(c.walk.backLook,null);
-  c.walk.backLook={t:0};c.walk.recv={};n=0;while(c.vbBackLook(1/60))n++;assert(n<=35);
-  console.log('PASS back-set look-up never changes aim and returns');
 }
 {
   const f=fixture(),{c}=f;c.vbManualSetPrepare(false);f.setTime(1600);c.vbManualSetCancel();assert.equal(c.vbManualSetRelease(),false);assert(!c.walk.setQ);

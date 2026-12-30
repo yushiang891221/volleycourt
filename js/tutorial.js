@@ -67,7 +67,8 @@
     let wasNeu=0; const how=()=>neu()?1:coach.pv?.setRaw?.()?2:0;
     const routesN=[[[2,'wheelQuick','快攻']],[[1,'flat','平快'],[1,'high','高球']],[[1,'high','4 號位'],[3,'high','2 號位（背舉）']]];
     const SET4=[['點一下「舉球」|低又快的快攻'],['按久一點再放|快又平的球','按到寫「高球」再放|又高又慢'],['按住「舉球」往左滑|球往左邊去','按住「舉球」往右滑|背舉到右邊']];
-    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['跑到球下會面向左邊|按住「舉球」給 4 號位','按住「舉球」往右拖|落點對準 3 號位','按住「舉球」再往右拖|落點對準 2 號位'], oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 測試站選了舊舉球：教舊的 */
+    const SET4O=['按住「舉球」面向 4 號位|球到手上放開','按住「舉球」往右拖一點|舉給 3 號位','按住「舉球」，另一指點「背舉」|舉給 2 號位'], SET4R=['跑到球下會面向左邊|按住「舉球」給 4 號位','按住「舉球」往右拖|落點對準 3 號位','按住「舉球」再往右拖|落點對準 2 號位'], oldS=()=>(coach.pv?.setRaw?.()?SET4R:SET4O)[step], old=()=>section?.id==='set' && !!routes[step] && touch() && !!coach.pv?.setOld?.();   /* 12-30 舉球輔助三段（設定）：半輔助教 SET4O、關（預設）教 SET4R，全輔助教 SET4 */
+    const setTip=()=>phase==='complete' && section?.id==='set' && touch() && !!coach.pv?.setRaw?.();   /* 舉球課教完、輔助是關的：說一次在哪裡打開 */
     const set4=()=>{const a=SET4[step];return a[Math.min(a.length-1,reps)];};
     const did=d=>step===0?!!d.qw:step===1?(reps?d.k===3:d.k>=2):d.dir===(reps?'R':'L');
     const cueOf=()=>{ if(neu())return ['set',set4()]; if(old())return ['set',oldS()]; if(!touch()){const c=section?.id==='set'&&!!routes[step]?'先跑到黃圈|按住 '+kn('sf')+' 看'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
@@ -238,7 +239,8 @@
       if(cue){   // 12-16 電腦版也閃大字
         const k=['running','success'].includes(phase)&&section?section.id+':'+step+':'+(section.id==='set'?reps:'')+':'+phase:'';
         if(k&&k!==cueKey){ if(phase==='running'){const [ic,t]=cueOf();showCue(t,ic);} else if(!skipped)showCue('做到了！','',1300,true); }
-        cueKey=k; if(!k&&cue.classList.contains('on')){clearTimeout(cueTimer);cue.className='vb-tut-cue';}
+        if(!k&&setTip()){if(cueKey!=='tip')showCue('覺得難|可以到設定打開舉球輔助','',3800);cueKey='tip';}
+        else {cueKey=k; if(!k&&cue.classList.contains('on')){clearTimeout(cueTimer);cue.className='vb-tut-cue';}}
       }
       { const act=touch()&&phase==='running'&&section?cueOf()[0]:''; for(const b of panel.ownerDocument.querySelectorAll('.vpad button[data-act]'))b.classList.toggle('tut-glow',!!act&&b.dataset.act===act); }
       panel.classList.toggle('vb-tut-mini',touch()&&['running','success'].includes(phase));
@@ -324,8 +326,9 @@
           ? `<p>${passed ? '這段完成！馬上進入下一段：' : '這段有略過，還不算會。下一段：'}${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
           : `<p>${passed ? '這段完成！' : '這段有略過，還不算會。'}${view().allDone ? '六個動作都會了，最後連起來打一球。' : ''}</p>${view().allDone ? '<button data-action="one">打一球</button>' : ''}${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
         : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
+      const tip = setTip() ? '<p>覺得難，可以到設定打開舉球輔助。</p>' : '';
       const head = full && section ? `新手教學 第 ${sections.indexOf(section) + 1}／${sections.length} 段・` : '';
-      const markup = `<strong>${head}${T(section?.name || '')} ${step + 1}／${section?.count || 0}</strong>${body}`;
+      const markup = `<strong>${head}${T(section?.name || '')} ${step + 1}／${section?.count || 0}</strong>${tip}${body}`;
       panel.dataset.phase = phase;
       if (markup !== lastMarkup) { panel.innerHTML = markup; lastMarkup = markup; }
     }
@@ -390,7 +393,7 @@
         const all = !saved.sk[section.id]; delete saved.sk[section.id]; if (all) saved.done[section.id] = true; else saved.at[section.id] = 0;   // 有略過：不算學會，下次從頭練這段（以前學會的照算）
         passed = all; phase = 'complete'; coach.stop?.(); persist();
         const next = sections[sections.indexOf(section) + 1];
-        if (full && next?.enabled) { clearTimeout(nextTimer); nextTimer = setTimeout(() => { if (phase === 'complete' && full) nextSection(); }, 2500); }   // 新手教學：2.5 秒後自動進下一段（滑鼠不放開，接著練）
+        if (full && next?.enabled) { clearTimeout(nextTimer); nextTimer = setTimeout(() => { if (phase === 'complete' && full) nextSection(); }, setTip() ? 4000 : 2500); }   // 新手教學：2.5 秒後自動進下一段（滑鼠不放開，接著練）
         else coach.release?.();
         render();
       } else { step++; enter(); }
@@ -431,7 +434,7 @@
       render();
     }
     function frame(state) {
-      if (phase === 'running' && section?.id === 'set' && how() !== wasNeu) { enter(); return; }   // 上課中換新舊舉球：這一步照新選的重教
+      if (phase === 'running' && section?.id === 'set' && how() !== wasNeu) { enter(); return; }   // 上課中換舉球輔助：這一步照新選的重教
       if (phase === 'drill') { coach.frame(); if (freeRun) freeTick(); else chTick(); return; }
       snapshot = state;
       if (phase === 'success') { if (now() - successAt >= (skipped ? 800 : 1800)) advance(); return; }   // 做到了：停 1.8 秒讓球飛完、看清楚結果再換下一步（按跳過不用等）

@@ -3,8 +3,9 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const { engine, source, constSource } = require('./tutorial-engine.cjs');
 const RUN = 2.6;
 const HOLD = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8');
+const RAW = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/11-y-z-set-raw.js'), 'utf8');
 const HELP = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/gym/game/11-y-z-run-help.js'), 'utf8');   // 手機自動跑時搖桿怎麼算（12-30）
-function game(phone, at, stage, neu = false) {   // 自己在 at（離網、左右），隊友在後面剛接起來
+function game(phone, at, stage, neu = false, raw = false) {   // 自己在 at（離網、左右），隊友在後面剛接起來
   const f = engine(), c = f.c, W = c.walk, el = {}; let now = 5000; f.setTime(now);
   c.$ = () => Object.assign(el, { hidden: false, style: {}, dataset: {}, clientWidth: 0 }); c.PHONE_VIEW = phone; c.LOBBY_MODE = false; c.window.__rkOn = false; c.roomSpectator = () => false; c.PF = { yaw: 0 }; c.pfCam = () => phone; c.VBSettings.values.keys = {}; c.VBSettings.keyName = String; c.esc = String;
   for (const n of ['vbChgHud', 'vbManualSetHud', 'staPay', 'recHit', 'vbSetPop', 'vbGradePop', 'setMenuClose', 'buzz']) c[n] = () => {}; c.gameRandom = () => 0.99; c.vbOverheadIsAttack = () => false; c.vmCanBlock = () => false; c.MREC = { local: { sets: {} } }; c.vmSay = () => {}; c.fpBumpBall = () => null; c.VM_OPT = {};
@@ -18,6 +19,7 @@ function game(phone, at, stage, neu = false) {   // 自己在 at（離網、左�
   Object.assign(c.VM, { on: true, host: true, phase: 'rally', ball: b, six: false, c: court, t: 0, ai: new Map(), team: [['me', 'aiT'], ['ai1', 'ai2']], touch: { team: 0, n: 1, last: 'aiT' }, sc: [0, 0], poss: [null, null] }); c.NET.peers = new Map();
   c.vmSecond = () => true; c.vmTeamOf = (id) => (id === 'me' || id === 'aiT' ? 0 : 1); c.vmPos = () => null; c.vmW = (x, z) => c.toWorldOf(court, x, z); c.vmL = (x, z) => c.toLocalOf(court, x, z); c.vmGrade = () => {};
   if (neu) { c.location = { hostname: 'playone.fyi', search: '' }; c.okAng = (a) => Math.atan2(Math.sin(a), Math.cos(a)); c.PF.net = c.PF.yaw; c.PF.on = true; c.pfMatch = () => true; c.TOUCH = { on: false }; c.vmMe = () => 'me'; c.vmThird = () => false; c.vmSmallCount = () => 2; c.vbExtMine = () => false; c.vbQuickBOk = () => false; c.vmPos = (id) => (id === 'aiT' ? { x: 3, z: 2 } : null); vm.runInContext(HOLD, c); }
+  if (raw) { c.VBSettings.setHelp = 2; c.okCam = () => false; c.vmThird = () => false; c.vmMe = () => 'me'; c.vbIsSetter = () => true; c.TUT_COACH = {}; c.okAng = (a) => Math.atan2(Math.sin(a), Math.cos(a)); c.PF_C = { set: +/set: ([\d.]+), hit/.exec(constSource('PF_C'))[1] }; vm.runInContext(RAW, c); c.pfSetStart = () => { if (!vm.runInContext('setRawStart()', c)) W.pitch = c.PF_C.set; }; }
   const words = []; c.spkWord = (w) => words.push(w); vm.runInContext('spkWord = this.spkWord', c); const seen = [], out = []; c.O = { stage, c: court, sg, el: null, ring: () => {}, done: (r) => out.push(r) }; c.B = b;
   vm.runInContext('settBall(B, O.c, O.sg, !O.stage); settStart(B, O)', c);
   const S = () => vm.runInContext('SETT', c), left = () => vm.runInContext('settLeft()', c), press = () => c.vbManualSetPrepare(false), up = () => { c.settInput({ type: 'keyup' }); c.vbManualSetRelease(); };
@@ -70,6 +72,19 @@ for (const stage of [0, 1]) for (const at of AT) for (const [fps, fr] of Object.
   assert.deepEqual(g.seen, [stage ? 'go' : 'go!'], say); assert(shot && shot.q > 0.7, say + JSON.stringify([shot, g.out, g.words]));
   if (hold < 0.2) assert(shot.top < 3.45, '點一下＝低快 ' + say + shot.top); else assert(shot.off < 0.8 && shot.k >= (wall > 0.05 ? 2 : 3) && shot.top > (shot.k === 3 ? 4.5 : 3.5), '按久＝高球到 4 號位 ' + say + JSON.stringify(shot)); assert.deepEqual(g.words, [], say);
 }
+// 12-30 舉球輔助「關」（預設）：手機也是自己推搖桿跑到黃圈、按住、放開。只按舉球不會帶他跑；照著做一定舉得到 4 號位
+for (const at of AT) for (const [fps, fr] of Object.entries(FPS)) {
+  const g = game(true, at, 0, false, true), { W } = g, say = `輔助關：第 1 顆、站在 ${at}、${fps}　`; let idle = 0, last = '', y = 0, shot = null;
+  for (let i = 0; i < 4000 && !shot; i++) g.tick(fr(i), (s) => { if (!s) return; if (s.hit) { shot = { q: s.hit.q, off: miss(g) }; return; } const u = s.ui || '';
+    if (u !== last) { last = u; idle = u ? 40 : 0; y = g.b.m.position.y; W.joy = { x: 0, y: 0 }; } if (idle > 0) { idle--; assert.equal(g.b.m.position.y, y, '停住時球不能動，也不會自己跑'); return; }
+    if (u === 'press!') g.press(); else if (u === 'rel!') g.up();
+    const dx = s.at[0] - W.x, dz = s.at[1] - W.z, f = -dx * Math.sin(g.c.PF.yaw) - dz * Math.cos(g.c.PF.yaw), r = dx * Math.cos(g.c.PF.yaw) - dz * Math.sin(g.c.PF.yaw), d = Math.hypot(f, r) || 1; W.joy = u === 'go!' || s.ph === 'run' ? { x: r / d, y: -f / d } : { x: 0, y: 0 }; });
+  assert.deepEqual(g.seen, ['go!', 'press!', 'rel!'], say); assert(shot && shot.q > 0.85 && shot.off < 0.5, say + JSON.stringify(shot));
+  for (const late of [0.2, 0.4]) { const k = game(true, at, 1, false, true), K = k.W; let since = 0, u0 = '', out = null, mv = false, held = false;
+    for (let i = 0; i < 4000 && !out && !k.out.length; i++) k.tick(fr(i), (s, dt) => { if (!s) return; if (s.hit) { out = { q: s.hit.q, off: miss(k) }; return; } const u = s.ui || ''; assert(!u.endsWith('!'), '第二顆不能停'); if (u !== u0) { u0 = u; since = 0; } since += dt; if (u === 'go' && since >= late) mv = true; const dx = s.at[0] - K.x, dz = s.at[1] - K.z, d = Math.hypot(dx, dz); K.want = mv && d > 0.15 ? [dx / d * RUN, dz / d * RUN] : [0, 0]; if (!held && u === 'press' && since >= late) { held = true; k.press(); } if (held && K.setAim && k.left() < 0.03 + dt / 2) k.up(); });
+    assert(out && out.q > 0.6 && out.off < 0.8, `輔助關：第 2 顆、站在 ${at}、${fps}、反應 ${late} 秒　` + JSON.stringify([out, k.out, k.words, k.seen])); }
+}
+{ const g = game(true, [6, 1], 1, false, true), x = g.W.x, z = g.W.z; g.press(); for (let i = 0; i < 30; i++) g.tick(1 / 60, () => {}); assert(Math.hypot(g.W.x - x, g.W.z - z) < 1e-6, '輔助關：按住舉球不會自己跑'); }
 for (const [why, plan] of [['太慢去', {}], ['要按舉球', { run: 1 }], ['沒放開', { run: 1, hold: 1 }], ['太早放開', { run: 1, tap: 1 }]]) {   // 沒做到只說一個詞
   const g = game(false, [5.5, 0], 1), { W } = g; for (let i = 0; i < 2000 && !g.out.length; i++) g.tick(1 / 60, (s) => { if (!s) return; if (plan.run) { const dx = s.at[0] - W.x, dz = s.at[1] - W.z, d = Math.hypot(dx, dz); W.want = d > 0.15 ? [dx / d * RUN, dz / d * RUN] : [0, 0]; } const t = g.left(); if ((plan.hold || plan.tap) && t < 0.8 && t > 0.7 && !W.setAim) g.press(); if (plan.tap && t < 0.5 && W.setAim) g.up(); });
   assert.equal(g.out[0]?.ok, false); assert.equal(g.words.join(), why, JSON.stringify(g.out[0]));

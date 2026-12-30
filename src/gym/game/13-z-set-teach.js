@@ -5,7 +5,9 @@
 //   舉球用的就是比賽那一套（vbManualSetPrepare／Release）；第一顆幫三件事：跑的速度剛好趕上、方向和力道剛好、太早放可以再按一次；之後只幫力道
 //   停時間只能用在自己這台打的教學（NET.on 時 teachClock 不會停）
 // 12-29 使用者「你確保手機跟電腦個別在所有模式下都是一樣的操作方式嗎」：手機改教比賽那一套（11-y-z-set-hold.js）——第一顆只停一次「點一下舉球」，放開就好，人自己跑過去、球到手自己舉；第二顆教按久一點＝高球
+// 12-30 舉球輔助三段：手機照他選的那一種教。全輔助＝settNew；半輔助＝按住舉球就帶他跑；關（預設）＝settSelf，跟電腦一樣自己跑到黃圈、按住、放開
 var SETT = null;
+const settSelf = () => !vbSetPhone() || (typeof setRawOn === 'function' && setRawOn());   // 自己跑到球下（手機推搖桿）
 const settNew = () => vbSetPhone() && typeof setHoldUse === 'function' && setHoldUse('set', false);
 const SETT_C = { ang: 62, look: 0.35, near: 0.45, react: 0.35, run: 2.6 };   // ang 出手角度；look 碰到球後先看多久才停；near 到圈裡；react 信號早幾秒亮（真的秒）
 const settPitch = () => { const p = 20 + (SETT_C.ang - 35) * 35 / 40; return (vbSetPhone() ? 10 + (p - 20) / 1.4 : p) * Math.PI / 180; };   // vbManualSetShot 反過來：要抬頭幾度
@@ -60,7 +62,7 @@ function settTick(dt) {
   if (settOver() || RP.on) return false;
   if (S.hit) return false;
   if (S.stage > 1) return false;   // 「打一球」：什麼都不提示
-  if (S.stage) { S.ring(!vbSetPhone() && d > SETT_C.near && !settHeld(), ...S.at); settSignal(t, d); return false; }
+  if (S.stage) { S.ring(settSelf() && d > SETT_C.near && !settHeld(), ...S.at); settSignal(t, d); return false; }
   if (settNew()) {   // 手機第一顆：停一次等他按，之後照比賽
     if (S.ph === 'out') return false;
     if (S.ph === 'run') { if (settHeld() || settSent() || S.hit) return false; S.aim = S.rel = null; S.ph = 'see'; }   // 按了卻沒記到（球還太遠）：再停一次請他按
@@ -72,10 +74,10 @@ function settTick(dt) {
   if (S.ph === 'out') return false;
   if (S.aim && !settHeld()) { if (walk.setQ?.manual) walk.setQ = null; S.aim = S.rel = null; }   // 太早放：不算，等一下再按一次就好
   if (S.ph === 'run') {
-    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (!vbSetPhone() && !settPush()) settHold('go');
+    if (d < SETT_C.near * 0.5 || t <= S.need + 0.02) S.ph = 'wait'; else if (settSelf() && !settPush()) settHold('go');
   }
   if (S.ph === 'wait' || S.ph === 'hold') { S.ring(false); teachFace(S.yaw, settPitch(), dt); }
-  if (S.ph === 'wait' && t <= S.need) { if (settHeld()) S.ph = 'hold'; else if (!settFree() || vbSetPhone()) S.ph = 'hold'; else settHold('press'); }
+  if (S.ph === 'wait' && t <= S.need) { if (settHeld()) S.ph = 'hold'; else if (!settFree() || !settSelf()) S.ph = 'hold'; else settHold('press'); }
   if (S.ph === 'hold' && t <= dt * 0.6 + 0.004) { if (!settFree() && !settHeld()) settDone(false, ''); else settHold(settHeld() ? 'rel' : 're'); }
   return K.held;
 }
@@ -84,7 +86,7 @@ function settHold(what) { const S = SETT; S.ph = what === 'go' ? 'go?' : what ==
 function settPerfect() { const S = SETT, a = walk.setAim, H = vbManualSetHand(); a.back = false; a.snap = 0; a.chargingAt = performance.now() - S.need * 1000; walk.pitch = S.vp = settPitch(); walk.yaw = S.vy = Math.atan2(-(S.tgt[0] - H.x), -(S.tgt[1] - H.z)); }
 function settDid() {   // 停住時：做對了沒
   const S = SETT;
-  if (S.ph === 'go?') { if (!(vbSetPhone() ? settHeld() || settSent() : settPush())) return false; S.aim = walk.setAim; S.ph = 'run'; return true; }
+  if (S.ph === 'go?') { if (!(settSelf() ? settPush() : settHeld() || settSent())) return false; S.aim = walk.setAim; S.ph = 'run'; return true; }
   if (S.ph === 'press?') { if (!settHeld()) return false; S.aim = walk.setAim; S.ph = 'hold'; return true; }
   if (S.hit || walk.setQ?.manual) { S.ph = 'out'; return true; }   // 放開了：比賽的舉球自己接著做
   if (settHeld()) { if (S.ui === 're!') settUi('rel', true); } else if (S.ui === 'rel!') settUi('re', true);   // 手指被系統收走：再按一次就好
@@ -92,7 +94,7 @@ function settDid() {   // 停住時：做對了沒
 }
 // ---- 第二顆起：不停，該做的時候亮一下
 function settSignal(t, d) {
-  const S = SETT, ph = vbSetPhone(); let k = '';
+  const S = SETT, ph = !settSelf(); let k = '';
   if (walk.setQ || S.rel) k = ''; else if (settNew()) k = settHeld() ? '' : 'go'; else if (ph) k = settHeld() ? 'rel' : 'go';
   else if (settHeld()) k = 'rel'; else if (t <= S.need + SETT_C.react) k = 'press'; else if (d > SETT_C.near && !S.there) k = 'go';
   settUi(k);
@@ -119,7 +121,7 @@ function settUi(k, hold = false) {
   if (!card) return; card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, e = key('sf');
   const pc = { 'go!': `隊友接到了，你去舉　${['w', 'a', 's', 'd'].map(key).join('')}跑到黃圈`, 'press!': `按住${e}`, 'rel!': `球到手上　放開${e}`, 're!': `再按一次${e}　放開`, go: '你去舉　跑到黃圈', press: `看隊友那邊　按住${e}`, rel: '球到手上放開' };
-  const tp = settNew() ? { 'go!': '隊友接到了，你去舉　點一下「舉球」', go: '你去舉　這次按久一點，舉高球' } : { 'go!': '隊友接到了，你去舉　按住「舉球」', 'rel!': '球到手上　放開', 're!': '再按一次「舉球」　放開', go: '你去舉　按住「舉球」', rel: '球到手上放開' };
+  const tp = settNew() ? { 'go!': '隊友接到了，你去舉　點一下「舉球」', go: '你去舉　這次按久一點，舉高球' } : settSelf() ? { 'go!': '隊友接到了，你去舉　推搖桿跑到黃圈', 'press!': '按住「舉球」', 'rel!': '球到手上　放開', 're!': '再按一次「舉球」　放開', go: '你去舉　跑到黃圈', press: '按住「舉球」　左右拖瞄準', rel: '球到手上放開' } : { 'go!': '隊友接到了，你去舉　按住「舉球」', 'rel!': '球到手上　放開', 're!': '再按一次「舉球」　放開', go: '你去舉　按住「舉球」', rel: '球到手上放開' };
   card.innerHTML = `<b>${(ph ? tp : pc)[id]}</b>`;
 }
 // ---- 按鍵（00-imports-setup.js 最早掛上）：第一顆只收「舉球」，其他打球的鍵先不算；放開的那一下先把方向、力道弄剛好（手指點很快、機器很慢也一樣）
