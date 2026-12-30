@@ -10908,7 +10908,7 @@ function updateFocus() {
   else if (walk.focus && walk.focus.kind === 'ball') t = walk.focus.label;   /* 只寫「撿起球」 */
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
   else if (!window.VBTutorial?.active || typeof selfNoPick === 'function' && selfNoPick()) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
-  else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
+  else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? (spkTurn() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '按住「扣」起跳蓄力、滑按鈕瞄準、放開扣球') : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
   const btn = $('wk-act'); btn.hidden = !t; btn.classList.toggle('srv-tip', !!t && t === tip); if (t) $('wk-act-t').textContent = uiAtk(t);
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
@@ -26882,12 +26882,13 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
     if (PF.to == null) { PF.tw = okAng(to - (PF.by ?? walk.yaw)); PF.p0 = PF.by == null ? walk.pitch : PF.bp; } else PF.tw += okAng(to - PF.to);
     const d = PF.tw * (jp ? Math.min(1, dt / Math.max(1e-6, 0.1 - jp.t)) : 1 - Math.exp(-25 * dt)); walk.yaw += d; PF.tw -= d; PF.to = to;
   } else PF.to = null;
-  if (jp && jp !== PF.jp && !walk.setAim && !walk.setQ) walk.pitch = (vbIsSetter() && vmSecond() ? PF_C.dump : PF_C.hit) + PF.tilt + (aim ? walk.pitch - PF.p0 : 0);
+  if (jp && jp !== PF.jp && !walk.setAim && !walk.setQ) walk.pitch = (vbIsSetter() && vmSecond() ? PF_C.dump : PF_C.hit) + pfTl() + (aim ? walk.pitch - PF.p0 : 0);
   PF.air = walk.air || null; PF.jp = walk.jumpPrep || null;
 }
 // 12-26 使用者「新版把陀螺儀拿掉後就不太靈活了」「陀螺儀拿掉之後我就不能打定的角度了」：轉手機整段接回來。
 //   平常＝看旁邊、抬頭低頭（跟手指拖曳加在一起）；要扣球（按下扣、跳，到打出去）、舉球、拿球＝直接瞄。起跳前轉好的方向和高低會帶進扣球
 //   y、p＝轉多少（弧度，往左、往上為正）；big＝真的在轉，不是手在抖
+const pfTl = () => (typeof spkGyro === 'function' && !spkGyro() ? 0 : PF.tilt);   // 扣球選「滑動」：之前轉手機抬頭低頭多少，不帶進扣球的遠近
 function pfBlk() { return !!((walk.air && walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind === 'block')); }
 function pfAiming() { const a = walk.air || walk.jumpPrep; return !!(walk.hold || walk.chargeArm || (walk.setAim && !walk.setAim.shot) || (a && !a.block && a.kind !== 'block')); }
 function pfGyro(y, p, big) {
@@ -26904,7 +26905,7 @@ function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身�
   if ((walk.air && !walk.air.block) || ((walk.jumpPrep || walk.chargeArm) && (GYRO.on || pfPh() === 'rally'))) return;   // 要扣球：pfStep 已經在轉；正在轉手機瞄準：不搶
   const now = performance.now(), n = PF.net + (pfPep() && !walk.air ? PF.off : 0), ease = (to, r) => { const m = 7 * dt; walk.yaw += clamp(okAng(to - walk.yaw) * (1 - Math.exp(-r * dt)), -m, m); };
   if (walk.air) return ease(n, 12);   // 攔網：正對網子
-  walk.pitch += (PF_C.hit + PF.tilt - walk.pitch) * (1 - Math.exp(-6 * dt));
+  walk.pitch += (PF_C.hit + pfTl() - walk.pitch) * (1 - Math.exp(-6 * dt));
   if (pfPh() !== 'rally') {   // 死球：往哪跑臉就朝哪；拖畫面＝看那邊；等發球＝面向網子
     if (pfPh() === 'serve') return ease(n, 4);
     if (PF.raw && Math.hypot(PF.raw[0], PF.raw[1]) > 0.8) return ease(Math.atan2(-PF.raw[0], -PF.raw[1]), 8);
@@ -33715,10 +33716,16 @@ function tbLate(e, k, multi) {
   if (multi) tbAdd('lMulti');
 }
 globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; if (/Android/.test(navigator.userAgent)) s.gy = GYRO.ok ? 1 : 0;   /* 12-28 安卓有沒有收到過陀螺儀的資料：跟著原本那筆一起送，看有多少手機沒有 */ return Object.keys(s).length ? s : null; };
-const GYRO = { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
-function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
-  const down = clamp(0.3 + dy / 120, 0, 1);
-  return { dyaw: clamp(-dx * 0.006, -0.61, 0.61), pitch: -(0.05 + 0.55 * down), down };
+const GYRO = { ok: 0, on: false, t: 0, noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0, hd: false, sv: false, by1: '' };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
+// 12-30 使用者「扣球也可以選擇要用陀螺儀或是用右邊滑桿來決定要扣哪」「兩個要分開不會同時運作」：設定「扣球瞄準」。沒選過＝有陀螺儀用陀螺儀、沒有就滑（跟以前一樣）
+//   只管扣球，跟「陀螺儀」總開關分開。選陀螺儀、手機卻沒有或還沒允許＝先用滑的
+const spkGyro = () => { const v = VBSettings.values.spikeAim; return v ? v === 'gyro' : VBSettings.values.gyroLook !== false; };
+const spkTurn = () => spkGyro() && performance.now() - GYRO.ok < 1000;   // 現在真的是用轉的（字照這個說）
+// 滑按鈕：10 像素以內當手抖，之後從 0 開始算；滑越遠轉越快（20 像素 14 度、50 像素 52 度），一下就到最邊邊、小角度也好調
+const spkPull = (dx, dy) => { const m = Math.hypot(dx, dy), k = m > 10 ? (m - 10) / m : 0, f = (d) => { const a = Math.abs(d * k); return Math.sign(d) * a * (0.008 + 0.0002 * a) * (VBSettings.values.sensitivity || 1); }; return [f(dx), f(dy) * 0.6]; };
+function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 57 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
+  const [x, y] = spkPull(dx, dy), down = clamp(0.3 + y / 0.55, 0, 1);
+  return { dyaw: clamp(-x, -1, 1), pitch: -(0.05 + 0.55 * down), down };
 }
 (() => {
   if (!matchMedia('(pointer: coarse)').matches) return;   // 電腦：到這裡就結束
@@ -33745,6 +33752,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 平常也用陀螺儀轉視角的時機：設定有開、在遊戲裡、沒暫停、沒開選單／舉球轉盤／表情選單／重播／排行榜、扣球最後那一下不轉（跟手指拖曳一樣）
   // 12-27 使用者「手機版攔網的時候就要鎖著陀螺儀 跟電腦攔網起跳後就不能轉視角是一樣的概念」：按下攔網到落地，轉手機不動畫面
   const gyroBlk = () => !!((walk.air && walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind === 'block'));
+  // 現在是不是在扣球：手指按著扣、起跳、空中、揮出去到碰到球。舉球、發球不算（照舊）
+  const spkNow = () => !walk.hold && !walk.setAim && !walk.jserve && !!(GYRO.hd || (walk.air && !walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind !== 'block' && !walk.jumpPrep.set) || walk.chargeArm || walk.charge || (walk.swing && !walk.swing.done));
+  // 這一球不准用轉的：選了滑的，或這一下是用滑的開始的（按下去就決定，中途不換）
+  const spkShut = () => { if (!spkNow()) { GYRO.by1 = ''; return false; } return GYRO.by1 ? GYRO.by1 === 'drag' : !spkGyro(); };
   const gyroFree = () => gyroWant() && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
     && !(walk.spike && walk.spike.t > 0.98) && !document.body.classList.contains('touch-more') && !document.querySelector('dialog[open]');
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
@@ -33758,7 +33769,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   { let fv = VBSettings.values.feel; const g = pfGate(location.hostname, location.search, PHONE_VIEW, fv === false ? '0' : '1');   /* null＝還沒選：先試用新版 */
     if (g !== null) {
       PF.test = true; PF.want = PF.on = g; PF.ask = fv == null;
-      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, setOld: () => setHoldOld() || setRawOn() /* 舉球輔助選半輔助或關 */, setRaw: setRawOn, set4: () => setHoldOn() /* 跟比賽一樣的舉球：舉球課教這一套 */, setDid: setHoldDid, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
+      TUT_COACH.pv = { third: pfPracT, noArrow: () => pfCam() && !walk.setAim, setOld: () => setHoldOld() || setRawOn() /* 舉球輔助選半輔助或關 */, setRaw: setRawOn, set4: () => setHoldOn() /* 跟比賽一樣的舉球：舉球課教這一套 */, setDid: setHoldDid, spk: () => (spkTurn() ? 'gyro' : 'drag') /* 扣球課照這個說 */, end: (c) => { if (c.id === 'move' && c.index === 6 && PF.on && TP.manual === false) TP.manual = null; } };   // 練習教練要知道的畫面狀態：從這裡掛上去，伺服器核心才不會把鏡頭的程式也包進去
       addEventListener('vb-settings-change', () => { const v = VBSettings.values.feel; PF.ask = v == null; if (v !== fv && v != null) PF.want = v; fv = v; });   /* 設定裡換新舊：做完手上的動作就換 */
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tview tfeel'; fb.id = 'tfeel'; fb.hidden = true; $('tmenu').after(fb);
       // 不能等 click：另一根手指還按著搖桿時，瀏覽器不會送 click（12-26 實測推著跑按沒反應）→ 手指在鈕上放開就換；鍵盤、滑鼠照舊走 click
@@ -33829,7 +33840,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const r = e.rotationRate; if (!r || r.alpha == null || r.beta == null) return;
     const now = performance.now(), dt = clamp((now - (GYRO.t || now)) / 1000, 0, 0.05); GYRO.t = now;
     if (Math.abs(r.beta) + Math.abs(r.gamma) + Math.abs(r.alpha || 0) > 0) GYRO.ok = now;
-    if (gyroBlk() || !gyroWant()) { GYRO.sy = GYRO.sp = 0; return; }   // 關掉＝什麼時候轉手機畫面都不動（平常、扣球、發球、簡單操作），比賽中關掉馬上有效
+    if (gyroBlk() || (GYRO.on ? !(GYRO.sv ? gyroWant() : spkGyro()) : !gyroWant() || spkShut())) { GYRO.sy = GYRO.sp = 0; return; }   // 關掉＝什麼時候轉手機畫面都不動（平常、扣球、發球、簡單操作），比賽中關掉馬上有效
     const free = !GYRO.on && gyroFree(), oka = okAiming();
     if (!GYRO.on && !free && !oka) { GYRO.sy = GYRO.sp = 0; return; }
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) % 360, a = (ang + 360) % 360;
@@ -33930,7 +33941,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     spike: {
       down(p) {
         p.hold = !!walk.hold; p.yaw = walk.yaw; p.pitch = walk.pitch; p.depth = VB.aimDepth ?? 6; walk.touchAim = null;
-        p.gyro = gyroWant() && gyroLive(); GYRO.on = p.gyro;   // 有陀螺儀：轉手機瞄準；沒有、或在設定關掉：拖曳瞄準
+        p.sv = p.hold || !!walk.jserve; p.gyro = (p.sv ? gyroWant() : spkGyro()) && gyroLive(); GYRO.on = p.gyro; GYRO.sv = p.sv; GYRO.hd = !p.sv; GYRO.by1 = p.sv ? '' : p.gyro ? 'gyro' : 'drag'; p.sx = p.sy = 0;   // 扣球照「扣球瞄準」選的，一次只有一種；發球照舊（有陀螺儀就用）
         if (p.hold) { if (vbAtServeLine()) vbTossStart('touch'); return; }   // 拿著球：按住蓄力拋球（可以同時拖曳瞄準），放開才拋
         p.pf = typeof pfCam === 'function' && pfCam();   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */
         TOUCH.aim = p.gyro || p.pf ? { view: true } : touchAimOf(0, 0);
@@ -33941,15 +33952,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       },
       move(p, dx, dy, e) {
         // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
-        const gy = p.gyro && gyroWant();   // 按著的時候才關掉：這一下就改回拖曳
+        const gy = p.gyro && (p.sv ? gyroWant() : spkGyro());   // 按著的時候才關掉：這一下就改回拖曳
         if (p.hold) { if (!gy) walk.yaw = p.yaw - dx * 0.005; srvDrag(p.depth, dy); return; }
+        if (p.pf && !gy && !p.sv) { const [x, y] = spkPull(dx, dy); walk.yaw -= x - p.sx; walk.pitch = clamp(walk.pitch - (y - p.sy), -1.2, 1.1); p.sx = x; p.sy = y; walk.lookT = performance.now(); return; }   // 扣球：照手指離按下去的地方多遠，滑回來就回正中間
         if (p.pf && !gy) { if (p.mx == null) { if (Math.hypot(dx, dy) < 14) return; p.mx = e.clientX; p.my = e.clientY; } const k = 0.008 * VBSettings.values.sensitivity; walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.6, -1.2, 1.1); walk.lookT = performance.now(); p.mx = e.clientX; p.my = e.clientY; return; }
         if (gy) return;   // 轉手機瞄準時，手指不小心滑動不算
         TOUCH.aim = touchAimOf(dx, dy);
       },
       up(p, dx, dy, dur) {
         const tapped = () => { if (p.gnd && (p.held ?? dur) < 160 && walk.swing && !walk.jserve) walk.swing.tap = p.tu ?? performance.now(); };   // 地上點一下：起跳、球到手邊就打（跟以前一樣）；記下時間，空中再按就換成那一下
-        const aim = TOUCH.aim; TOUCH.aim = null; GYRO.on = false;
+        const aim = TOUCH.aim; TOUCH.aim = null; GYRO.on = GYRO.hd = false;
         if (p.hold) { if (!vbTossRelease('touch') && walk.hold && !vbAtServeLine()) vbPrimaryDown(false); return; }
         if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
           walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); tapped(); return;
@@ -34060,7 +34072,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (e.isTrusted && e.type === 'pointercancel') tbAdd('cancel');
       const q = p; p = null; TOUCH.press = null; clearTimeout(b._rel); b._rel = setTimeout(() => { b.classList.remove('on', 'drag'); b.classList.add('rel'); b._rel = setTimeout(() => b.classList.remove('rel'), 300); }, Math.max(knobEnd(q.kn), 140 - (performance.now() - b._dn)));   // 12-20 放開彈回來；12-29 使用者「按鍵回饋目前沒有感受」：點得再快，按下去的樣子也至少留 0.14 秒
       if (q.early) { if (e.type === 'pointercancel') { if (EARLY.q) EARLY.q = null; } else earlyUp(earlyAct[b.dataset.act]); return; }
-      if (e.type === 'pointercancel') { if (A === ACT.set) { q.jw = false; /* 12-23 跳起來舉、還沒離地就中斷：不再抬手（以前會一直舉著） */ TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
+      if (e.type === 'pointercancel') { if (A === ACT.set) { q.jw = false; /* 12-23 跳起來舉、還沒離地就中斷：不再抬手（以前會一直舉著） */ TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = GYRO.hd = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
       if (q.wait && !(typeof EARLY !== 'undefined' && EARLY.q)) pressNo(b, b.dataset.act);   // 倒地時按「接」「舉」等站起來，還沒站起來就放開＝這一下沒做
       q.tu = e.timeStamp || performance.now(); q.held = q.tu - q.ts;   // 手指真正按了多久（手機卡住時，程式處理到的時間會比較長）
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t); if (A === ACT.bump) earlyUp('recv');
