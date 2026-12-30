@@ -20,6 +20,7 @@ function paddyNoiseTex() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = H[y * N + (x + 1) % N] - H[i], dy = H[((y + 1) % N) * N + x] - H[i]; d[i * 4] = A[i] * 255; d[i * 4 + 1] = B[i] * 255; d[i * 4 + 2] = clamp(128 + dx * 2600, 0, 255); d[i * 4 + 3] = clamp(128 + dy * 2600, 0, 255); }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+// 注意：田地（paddyLand）中間有洞，水面要是變透明或變小，洞要先補回來
 // 泥水：越平著看越像鏡子（倒映天空、稻子、田埂上的人），低頭看是黃褐色的泥
 function paddyWater(nz) {
   const NF = MAP_LITE ? 0 : 14, U = PADDY.u = { sky: { value: paddyImg('mirror') }, nz: { value: nz }, uO: { value: new THREE.Vector2(PADDY_OX, PADDY_OZ) }, uT: { value: 0 }, ...(NF ? { uF: { value: Array.from({ length: NF }, () => new THREE.Vector4()) } } : {}) };
