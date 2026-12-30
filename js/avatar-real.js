@@ -2522,13 +2522,14 @@ function spikeOnBall(av, R, dt, ds, gs, jy, again = false) {   // again＝同一
   const stk = CONTACT_ON() && hit1 && !!bb && A.push < 0.1 && bb.distanceTo(A.p) < 0.14; if (!hit1) R.skHold = 0; else if (stk) R.skHold = A.push; const pu = hit1 ? A.push - (R.skHold || 0) : 0;
   const sv = srv && CONTACT_ON() && powerStep && R.pw && R.pw.sv && R.pw.sv.h >= 0 ? R.pw.sv : null;   // 12-29 發球也一樣：打到後手順著送出去就往下揮，不要指著飛走的球 0.2 秒
   const sh2 = !!sv && !!bb && sv.h < 0.12 && bb.distanceTo(sv.hp) < 0.14; if (sh2) sv.hold = sv.h; const su = sv ? sv.h - sv.hold : 0;   // 球還停在手上（擊球停格）：手先貼著，球走了才揮下來
-  let k = 0; if (sv) k = su < SPK.go ? 1 : 0; else if (bb && srv) k = av._srvK ?? 1; else if (hit1) k = pu < SPK.go ? 1 : 0; else if (pre) k = Math.max(0, Math.min(1, (0.1 - A.t) / 0.06)); else if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
+  let k = 0; if (sv) k = su < SPK.go ? 1 : 0; else if (bb && srv) k = av._srvK ?? 1; else if (hit1) k = pu < SPK.go ? 1 : 0; else if (pre) k = Math.max(0, Math.min(1, (0.1 - A.t * 0.16 / (A.T0 || 0.16)) / 0.06)); else if (bb && av._tk === 'spike' && !(A && CONTACT_ON())) k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));   // 12-30 還沒揮的時候手留在後面拉著：以前球進到 1.3 公尺手就先往前追球，放開又退回去再揮（一頓一頓）
   R.skW = (R.skW || 0) + (k - (R.skW || 0)) * Math.min(1, dt * (hit1 || sv ? sp * (stk || sh2 ? 45 : 18) : k > (R.skW || 0) ? 30 : 8));
   const sh = new THREE.Vector3();   // 手臂伸直還差的部分：人在空中往球那邊補（往上最多 0.45 m、水平最多 0.35 m）
-  const aim = pre ? A.p : sv ? sv.hp.clone().addScaledVector(V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), SPK.thru * ds * Math.min(1, su / SPK.go)) : bb, near = pre ? Math.max(0, Math.min(1, 1 - A.t / 0.28)) : Math.min(1, R.skW * 1.5);
+  const aim = pre ? A.q || A.p : sv ? sv.hp.clone().addScaledVector(V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), SPK.thru * ds * Math.min(1, su / SPK.go)) : bb, near = pre ? Math.max(0, Math.min(1, 1 - A.t / 0.28)) : Math.min(1, R.skW * 1.5);
   if (!again && aim && !hit1 && near > 0.01 && (jy > 0.05 || srv)) {
     const Lr = (S.distanceTo(wpos(LO)) + wpos(LO).distanceTo(wpos(HA))) * 0.99, Rv = (av._bballR || 0.105) + 0.07 * ds;
-    const D = aim.clone().sub(S), dl = D.length() - Rv - Lr;
+    const D = aim.clone().sub(S); if (pre && CONTACT_ON() && jy > 0.05) { const b = Math.min(1, A.t / (A.T0 || 0.16)) * ds; D.addScaledVector(V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), -0.3 * b).y -= 0.24 * b; }   // 肩膀還在後面：揮出去自己會往前上方送，不用身體補（js/avatar-contact.js 也一樣）
+    const dl = D.length() - Rv - Lr;
     if (dl > 0) { sh.copy(D).setLength(dl); const ground = jy <= 0.05, uM = ground ? 0.15 : 0.45, hM = ground ? 0.15 : 0.35; sh.y = Math.max(0, Math.min(uM, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > hM) { sh.x *= hM / hl; sh.z *= hM / hl; } sh.multiplyScalar(near * near * (3 - 2 * near)); }
   }
   if (!again) { const sv = R.skV || (R.skV = new THREE.Vector3()), v0 = CONTACT_ON() ? sv.clone() : null; sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6 * sp))); if (v0) { const st = sv.clone().sub(v0), m = 4 * Math.max(dt * sp, 0.004); if (st.length() > m) sv.copy(v0).add(st.setLength(m)); }   /* 12-29 樣板一球：身體靠過去每秒最多 4 公尺，不會第一格就跳 12 公分 */ R.skUp = sv.length();

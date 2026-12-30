@@ -98,6 +98,17 @@ const PAGE = String.raw`(async () => {
       g.chgRelease(); for (let i = 0; i < 8; i++) { step(2, () => { walk.pitch = after; }); rec('扣球揮臂 ' + p + (after !== p ? ' 往下看' : ''), meas()); }
       key('Space', false); step(15);
     }
+    // 12-30 站在地上按住攻擊、球快到手邊：手先往後拉起來等放開（動作部門 501351635）。只有樣板打開才有，GitHub 開的是樣板關的畫面 → 這一段自己打開，量完關回去
+    for (const p of [-0.2, 0.35, 0.9]) {
+      const s0 = g.VBSettings.sample; g.VBSettings.sample = true; reset(-5, p);
+      const m = g.newBallMesh(), T1 = 1.2, a = [-2.4, 2, 1.2], e = [-4.6, 2.42, 0], b = { m, v: new T.Vector3((e[0] - a[0]) / T1, (e[1] - a[1]) / T1 + 4.9 * T1, (e[2] - a[2]) / T1), rest: 0 }; m.position.set(...a); m.userData.ball = b; g.ballsGroup.add(m); g.balls.push(b);
+      const eta = () => { const y = b.v.y, d = y * y + 19.6 * (m.position.y - 2.42); return (d < 0 ? 0 : (y + Math.sqrt(d)) / 9.8) / (g.VB.ts || 1); };   // 球再幾秒到手的高度（練習的球飛得比較慢，要除掉）
+      for (let i = 0; i < 90 && eta() > 0.5; i++) step(1, () => { walk.pitch = p; }); walk.chargeArm = 'jump'; walk.chargeArmGround = true; let up = 0;
+      for (let i = 0; i < 7; i++) { step(1, () => { walk.pitch = p; }); rec('站著按住攻擊 ' + p, meas()); if (g.TP.av._spk && g.TP.av._spk.pre) up++; }
+      walk.chargeArm = null; walk.chargeArmGround = false; g.vbAttack(false);
+      for (let i = 0; i < 7; i++) { step(1, () => { walk.pitch = p; }); rec('站著放開揮 ' + p, meas()); }
+      out.__gnd = Math.min(out.__gnd ?? 99, up); const k = g.balls.indexOf(b); if (k >= 0) g.balls.splice(k, 1); g.ballsGroup.remove(m); g.VBSettings.sample = s0; step(15);
+    }
     for (const p of [-0.3]) { reset(-5, p); if (g.vbDive()) for (let i = 0; i < 15; i++) { step(4, () => { walk.pitch = p; }); rec('撲救 ' + p, meas()); } step(15); }
   }
   // 切回第三人稱：自己的模型要整個換回原本的材質、沒有補底（別人看到的、第三人稱看到的都跟以前一樣）
@@ -119,7 +130,7 @@ const PAGE = String.raw`(async () => {
     for (let n = 1; n <= 3; n++) {
       const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-clip-')); profs.push(prof);
       const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, `--window-size=${process.env.FPCLIP_SIZE || '640,360'}`, '--no-first-run', '--no-default-browser-check',
-        '--disable-background-networking', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+        '--disable-background-networking', '--mute-audio', `--use-angle=${process.env.FPCLIP_ANGLE || 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
       if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
       const p = spawn(exe, [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let errTxt = '', exited = null; p.stderr.on('data', (d) => { errTxt = (errTxt + d).slice(-2000); }); p.on('exit', (c) => { exited = c; });
@@ -170,7 +181,7 @@ const PAGE = String.raw`(async () => {
   // ---- 判斷：每格 [外面 %, 裡面 %, 描邊 %, 鏡頭俯仰（弧度，負＝往下看）, 補底幾片]
   const fails = [], f = (x) => x.toFixed(2), worst = {};
   for (const [k, rows] of Object.entries(res)) {
-    if (k === '__tp') continue;
+    if (k.startsWith('__')) continue;
     for (const [G, R, B, pitch, lid, act, vis, fov] of rows) {
       if (!act || !vis) { fails.push(`${k}：量的時候第一人稱身體沒開（act=${act} 看得到=${vis} fov=${fov}）`); continue; }
       const w = worst[k] || (worst[k] = { g: 0, r: 0, b: 0, n: 0, rd: 0, gd: 99 }); w.n++;
@@ -187,6 +198,7 @@ const PAGE = String.raw`(async () => {
   if (process.env.FPCLIP_DUMP) for (const [k, rows] of Object.entries(res)) if (k.includes(process.env.FPCLIP_DUMP)) console.log(k, JSON.stringify(rows));   // 除錯：印出某幾種情況每一格的原始數字
   for (const [k, w] of Object.entries(worst)) console.log(`${k}（${w.n} 格）：描邊最多 ${f(w.b)} %、往前看時裡面最多 ${f(w.r)} %、自己最多 ${f(w.g)} %` + (w.gd < 99 ? `、往下看時裡面最多 ${f(w.rd)} %、看得到自己最少 ${f(w.gd)} %` : ''));
   const tp = res.__tp; if (!tp || tp.fpcMat || tp.lid || tp.fpcOn) fails.push(`切回第三人稱沒有換回原本的樣子：${JSON.stringify(tp)}`);
+  if (!(res.__gnd >= 2)) fails.push(`站著按住攻擊：手沒有先抬起來（量到 ${res.__gnd} 格），這一段等於沒量到`);
   if (Object.keys(worst).length < (L1 - L0) * 15) fails.push(`量到的情況太少（${Object.keys(worst).length}），有動作沒做出來`);
   if (errs.length) fails.push(`網頁有程式錯誤 ${errs.length} 個：${[...new Set(errs)].slice(0, 3).join('｜')}`);
   if (fails.length) { console.error('FAIL 第一人稱看得到身體裡面：\n  - ' + [...new Set(fails)].slice(0, 40).join('\n  - ')); process.exit(1); }
