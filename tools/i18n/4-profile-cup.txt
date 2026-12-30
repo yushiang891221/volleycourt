@@ -822,3 +822,7 @@ Lv{n} 以下 | Up to Lv{0} | Lv{0}以下
 信譽 -{n} | Trust -{0} | 信用 -{0}
 信譽 {n}，要 {n} 才能報名 | Trust {0} – you need {1} to enter | 信用 {0}：参加には {1} 必要です
 「{}」的信譽分數不夠 | "{0}" does not have enough trust | 「{0}」の信用スコアが足りません
+前 4 名獎品 | Top 4 prize | 上位4チームの賞品
+2027 球衣 | 2027 jersey | 2027ユニフォーム
+前 4 名：2027 球衣 | Top 4: 2027 jersey | 上位4チーム：2027ユニフォーム
+獎品沒存到，請到「編輯」再選一次 | Prize not saved. Choose it again in Edit. | 賞品が保存できませんでした。「編集」でもう一度選んでください
