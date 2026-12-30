@@ -9,10 +9,13 @@ const MODE = (m) => String(m || '').replace(/^(\d)v(\d)$/, '$1 對 $2');
 let filter = '', body = null;
 export function openRooms() {
   const d = panel('l2-rooms'); body = d.querySelector('.k-b');
-  if (!d.dataset.ready) { d.dataset.ready = '1'; addEventListener('vb-rooms', () => { if (d.open) drawRooms(); }); }
+  if (!d.dataset.ready) { d.dataset.ready = '1'; addEventListener('vb-rooms', later); }
   window.VBRooms?.refresh(); drawRooms(); if (!d.open) d.showModal();
 }
 const create = () => { document.getElementById('l2-rooms').close(); document.getElementById('create').click(); };
+// 12-30 手指還按著（或剛放開還在彈回）時先不重畫：整塊換新會把手下那顆丟掉，那一下就白按了。放開後再換成最新的
+let due = 0;
+function later() { clearTimeout(due); if (!body?.closest('dialog').open) return; if (window.VBPressing?.(body)) due = setTimeout(later, 60); else drawRooms(); }
 function drawRooms() {
   const R = window.VBRooms, all = [...(R?.list || [])], modes = [...new Set(all.map((r) => r.mode))].sort();
   if (filter && !modes.includes(filter)) filter = '';
@@ -20,7 +23,7 @@ function drawRooms() {
   const top = body.querySelector('.rl-list')?.scrollTop || 0;
   const bar = mk('div', 'rl-bar'), chips = mk('div', 'rl-chips');
   for (const [k, t] of [['', '全部'], ...modes.map((m) => [m, MODE(m)])]) { const b = btn('k-chip', t, () => { filter = k; drawRooms(); }); b.setAttribute('aria-pressed', String(k === filter)); chips.append(b); }
-  const re = btn('k-ic', '', () => { R?.refresh(); drawRooms(); }); re.innerHTML = svg('ref'); re.setAttribute('aria-label', '重新整理'); bar.append(...(all.length ? [chips] : []), re);
+  const re = btn('k-ic', '', () => { R?.refresh(); later(); }); re.innerHTML = svg('ref'); re.setAttribute('aria-label', '重新整理'); bar.append(...(all.length ? [chips] : []), re);
   const ul = mk('div', 'rl-list');
   for (const r of list) {
     const row = mk('div', 'k-row'), tx = mk('div', 'k-tx'), n = mk('b', '', r.name); n.dataset.raw = ''; const s = mk('small'), h = mk('span', '', r.hostName || ''); h.dataset.raw = '';

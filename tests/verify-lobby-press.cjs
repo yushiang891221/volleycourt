@@ -37,7 +37,7 @@ async function browser(policy, fn) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'press-')); let br = null, ws = null;
   try {
     const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', `--autoplay-policy=${policy}`,
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', ...(process.env.GPU ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])];
     if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
     let tg = null;
     for (let n = 0; n < 3 && !tg; n++) {
@@ -98,7 +98,7 @@ let base = '';
         if (phone) await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); else { await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); await b.ev(`(() => { const e = __k[${i}], c = getComputedStyle(e); window.__s0 = [c.scale, c.filter, c.opacity, c.transform, c.translate, c.animationName].join(); })()`); await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); }
         const hit = await b.ev(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(__s()))))`); if (!hit) bad.push(`${where}：${name || '（沒名字）'}${dis ? '（不能按）' : ''}　點到 ${await b.ev(`(() => { const t = document.elementFromPoint(${x}, ${y}), e = __k[${i}]; return (t ? t.tagName + '.' + (t.id || t.getAttribute('class') || '') : '沒有') + (e.isConnected ? '' : '、鍵被換掉了') + (e.checkVisibility() ? '' : '、鍵看不見') + (t && e.contains(t) ? '' : '、不是這顆') + '、開著：' + ([...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join() || '沒有面板') + '、' + (document.documentElement.dataset.kz || '') + document.getElementById('l2').className; })()`)}`); if (process.env.LIST) console.log(`    ${hit ? '有' : '沒有'}　${where}　${name}${dis ? '（不能按）' : ''}`); seen.n++;
         if (await b.ev(`(() => { const e = __k[${i}]; return e.matches('label.settings-row') && !!e.querySelector('[type=checkbox]') && 'press' in e.dataset && e.dataset.press !== 's'; })()`)) bad.push(`${where}：${name}　整列都變米白（只要開關自己變）`);
-        { const z = await b.ev(`(() => { const e = __k[${i}], k = e.dataset.press; if (k !== undefined && getComputedStyle(e).outlineStyle !== 'none') return '多一圈框'; return k === undefined ? '' : k + ' ' + getComputedStyle(e).scale; })()`), want = { ' ': '0.88', w: '0.95', s: 'none' }[z[0]]; if (z && !(want && z.endsWith(want))) bad.push(`${where}：${name}　按著的樣子不對 ${z}`); }   // 小鍵 .88、寬的 .95、整列的開關不縮
+        { const z = await b.ev(`(() => { const e = __k[${i}], k = e.dataset.press; if (k !== undefined && !e.isConnected) return '按著時鍵被換掉了（那一下會白按）'; if (k !== undefined && getComputedStyle(e).outlineStyle !== 'none') return '多一圈框'; return k === undefined ? '' : k + ' ' + getComputedStyle(e).scale; })()`), want = { ' ': '0.88', w: '0.95', s: 'none' }[z[0]]; if (z && !(want && z.endsWith(want))) bad.push(`${where}：${name}　按著的樣子不對 ${z}`); }   // 小鍵 .88、寬的 .95、整列的開關不縮
         if (phone) await b.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); else { await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'left', buttons: 1 }); await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 2, y: 2, button: 'left', clickCount: 1 }); }
       }
       await sl(520); const re = await b.ev(`[...new Set(__re)]`); if (re.length) bad.push(`${where}：放開後進場動畫又播一次：${re.join('、')}`);   // 會滑過去蓋住別顆（12-29「練習」蓋住「跟電腦打」）
@@ -110,6 +110,21 @@ let base = '';
       for (const [n, s, p] of PANELS.filter((_, i) => (i < 6 ? one : two))) { await b.ev(`document.querySelector(${JSON.stringify(s)}).click()`); try { await b.until(n, `[...document.querySelectorAll(${JSON.stringify(p)})].some((d) => d.open)`, 12000); } catch (_) { bad.push(W + ' ' + n + '：打不開'); continue; } await sl(900); await touchAll(W + ' ' + n, p, phone); if (n === '設定') { const c = await b.ev(`document.querySelectorAll('.vb-settings[open] .k-nav button').length`); for (let i = 1; i < c; i++) { await b.ev(`document.querySelectorAll('.vb-settings[open] .k-nav button')[${i}].click()`); await sl(150); await touchAll(W + ' 設定第 ' + (i + 1) + ' 頁', p, phone); } } await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`); await sl(120); }
       if (two) { await b.ev(`document.querySelector('#l2 .l2-modes [data-k=rank]').click()`); await sl(500); await b.ev(`document.querySelector('#l2 .l2-rank [data-k="2v2"]').click()`); await sl(500); await touchAll(W + ' 積分賽', '#l2', phone); await b.ev(`document.querySelector('#l2 .l2-modes [data-k=rank]').click()`); await sl(400); await b.ev(`document.querySelector('#l2 .l2-modes [data-k=free]').click()`); await sl(700); await touchAll(W + ' 練習', '#l2', phone); }
       log(`${W} 碰了 ${seen.n} 顆`); seen.n = 0; assert.deepEqual(b.errs, [], W + ' 畫面有錯誤');
+    }
+    // 12-30 手指還按著時房間列表更新：手下那顆不能被換掉（換掉＝那一下白按；GitHub 上兩次沒過，當時誤報成「多一圈框」）
+    if (!PART || PART === 'rooms') for (const phone of [false, true]) {
+      await enter(phone); await go(); const W = phone ? '手機' : '電腦', out = [];
+      for (const [name, sel, room] of [['重新整理', '.rl-bar .k-ic', 0], ['開房間', '.k-f .k-bt.l', 0], ['加入', '.rl-list .k-row .k-bt', 1]]) {
+        await b.ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelector('#l2 [data-k=room]').click()`); await b.until('自訂房間', `!!document.querySelector('#l2-rooms[open]')`); await sl(700);
+        await b.ev(`(() => { const R = VBRooms; Object.defineProperty(R, 'list', { configurable: true, get: () => ${room} ? [{ id: 'r1', no: 7, name: '測試房', mode: '2v2', count: window.__cnt || 1, max: 4, status: 'waiting', hostName: '小明' }] : [] }); window.__cnt = 1; window.__sent = () => dispatchEvent(new CustomEvent('vb-rooms', { detail: { rooms: VBRooms.list, connected: true } })); __sent(); })()`); await sl(700);
+        const [x, y] = await b.at('#l2-rooms ' + sel); await b.ev(`(() => { const e = window.__e = document.querySelector('#l2-rooms ${sel}'); window.__got = 0; e.onclick = () => { __got++; }; })()`);
+        if (phone) await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); else { await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); }
+        await b.ev(`window.__cnt = 2; __sent()`); await sl(120); const kept = await b.ev(`[__e.isConnected, 'press' in __e.dataset, getComputedStyle(__e).outlineStyle]`);
+        if (phone) await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+        await sl(900); out.push([name, ...kept, await b.ev('__got'), room ? await b.ev(`document.querySelector('#l2-rooms .rl-n')?.textContent`) : '']);
+      }
+      console.log(`  ${W} 按著時列表更新：` + JSON.stringify(out)); for (const [name, on, press, line, got, n] of out) { assert(on && press, `${W}「${name}」按著時被換掉了`); assert.equal(line, 'none', `${W}「${name}」多一圈框`); assert.equal(got, 1, `${W}「${name}」那一下白按了`); if (n) assert.equal(n, '2 / 4', `${W} 放開後列表要換成新的`); }
+      log(W + ' 按著時房間列表更新，那一下照樣算');
     }
     if (!PART || PART === 'wait') {
       await enter(true); await go(); for (let n = -1, t = Date.now(), t0 = t; Date.now() - t < 1500 && Date.now() - t0 < 20000;) { if (SENT.length !== n) { n = SENT.length; t = Date.now(); } await sl(100); }   // 等大廳自己的讀取都停了

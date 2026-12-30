@@ -52,6 +52,8 @@
     const h = held; held = null; if (!h) return; const w = h.b.dataset.press || '';
     h.b._pu = setTimeout(() => { h.b.removeAttribute('data-press'); h.b.dataset.up = w; h.b._pa = play(w === 's' ? h.b.control : h.b, [{ scale: w === 'w' ? .95 : .88, offset: 0, easing: EA }, { scale: w === 'w' ? 1.02 : 1.06, offset: .55, easing: EA }, { scale: 1, offset: 1 }], 280); h.b._pu = setTimeout(() => h.b.removeAttribute('data-up'), 290); }, Math.max(0, min - (now() - h.t)));
   }
+  // 要整塊重畫的面板先問：裡面有沒有鍵還按著、或剛放開還在彈回（這時換掉，那一下會白按）
+  window.VBPressing = (box) => !!box.querySelector('[data-press], [data-up]');
   // ── 現在不能按 ──
   let tip = null, saidT = 0, saidB = null;
   function no(b) {
