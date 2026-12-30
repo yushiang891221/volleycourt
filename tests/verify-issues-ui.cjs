@@ -39,7 +39,7 @@ async function browser(policy, fn) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'issues-ui-')); let br = null, ws = null;
   try {
     const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', `--autoplay-policy=${policy}`,
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', ...(process.env.GPU ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])];
     if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
     let tg = null;
     for (let n = 0; n < 3 && !tg; n++) {
@@ -60,7 +60,7 @@ async function browser(policy, fn) {
     const tap = async ([x, y]) => { await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     const shot = async (n) => { if (!SHOT) return; const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(SHOT, { recursive: true }); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
     await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });
-    try { await fn({ send, ev, until, at, click, tap, shot, errs }); } catch (e) { await shot('卡住').catch(() => {}); console.log('卡住時：', await ev(`JSON.stringify({ url: location.href, iq: document.querySelector('#feedback-panel')?.dataset.iq, open: document.querySelector('#feedback-panel')?.open, cls: document.querySelector('#feedback-panel')?.className, toast: window.__toast, dl: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), txt: document.querySelector('.iq-wrap')?.innerText.slice(0, 300) })`).catch(String), errs); throw e; }
+    try { await fn({ send, ev, until, at, click, tap, shot, errs }); } catch (e) { await shot('卡住').catch(() => {}); const at = await ev(`JSON.stringify({ iq: document.querySelector('#feedback-panel')?.dataset.iq, open: document.querySelector('#feedback-panel')?.open, cls: document.querySelector('#feedback-panel')?.className, toast: window.__toast, dl: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), txt: document.querySelector('.iq-wrap')?.innerText.slice(0, 80), url: location.pathname, ms: Math.round(performance.now()), log: (window.__log || []).slice(-22) })`).catch(String), line = /verify-issues-ui\.cjs:(\d+):\d+\)?$/m.exec(String(e.stack).split('\n').filter((l) => !/until/.test(l)).join('\n'))?.[1]; e.message += `｜第 ${line} 行｜${at}｜${errs.slice(0, 3).join('、')}`; throw e; }
   } finally { try { ws?.close(); } catch (_) { /* 已關 */ } if (br) kill(br); await sl(300); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (_) { /* 留給系統清 */ } }
 }
 
@@ -103,7 +103,11 @@ async function api(q, r) {
   await sql("select public.issue_vote($1, $2, -1, '一場會變長，打得順的時候會被打斷。') v", [users['四四'], one]); const say = await sql("select public.issue_say($1, $2, '手機要先看小地圖再移動，現在真的太趕。') v", [users['三三'], one]); await later();
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/`;
   await browser('no-user-gesture-required', async (b) => {
-    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const f = window.fetch; window.fetch = (u, i) => String(u?.url || u).includes('/rpc/feedback_status') ? Promise.resolve(new Response(JSON.stringify({ submitted: localStorage.getItem('test.sent') === '1' }), { status: 200, headers: { 'content-type': 'application/json' } })) : f(u, i); }` });
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ // 12-31 線上偶爾「等不到：到 one」、本機重現不了：記下經過，沒過時寫進錯誤
+      window.__log = []; const note = (...a) => { __log.push(Math.round(performance.now()) + ' ' + a.join(' ')); if (__log.length > 60) __log.shift(); }, g = window.fetch;
+      window.fetch = (u, i) => { const p = g(u, i), n = String(u?.url || u); if (n.includes('/api/issues')) { const k = n.split('?')[1] || String(i?.body || '').slice(0, 40); note('送', k); p.then((r) => note('回', r.status, k), (e) => note('斷', k, e.message)); } return p; };
+      new MutationObserver((l) => { for (const x of l) note('頁', x.target.dataset.iq); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-iq'] }); addEventListener('click', (e) => note('點', String(e.target.className || e.target.tagName).slice(0, 24)), true);
+      const f = window.fetch; window.fetch = (u, i) => String(u?.url || u).includes('/rpc/feedback_status') ? Promise.resolve(new Response(JSON.stringify({ submitted: localStorage.getItem('test.sent') === '1' }), { status: 200, headers: { 'content-type': 'application/json' } })) : f(u, i); }` });
     const size = async (width, height) => { const phone = width < 1000; await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone, ...(phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: phone }); };
     const enter = async (who, lang = 'zh') => {
       await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`, 60000);
@@ -117,7 +121,8 @@ async function api(q, r) {
     const txt = (s) => b.ev(`[...document.querySelectorAll(${JSON.stringify(P + s)})].filter((x) => x.getClientRects().length).map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`);
     const type = (s, v) => b.ev(`(() => { const e = document.querySelector(${JSON.stringify(P + s)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     const choose = async (i, send) => { assert.deepEqual(await b.ev(`[...document.querySelectorAll('#feedback-panel .iq-pick button')].map((e) => e.getAttribute('aria-checked'))`), [String(i === 0), String(i === 1)], '選到哪一顆'); assert.deepEqual((await txt(i ? '[data-submit]' : '.iq-wf .k-bt:not(.gy)')), [send]); };
-    const calm = () => b.until('送完', `!document.querySelector('#feedback-panel.iq-busy')`), at = (v) => b.until('到 ' + v, `document.querySelector('#feedback-panel')?.dataset.iq === '${v}'`), seen = (t) => b.until('看到 ' + t, `document.querySelector('#feedback-panel .iq-wrap').innerText.includes(${JSON.stringify(t)})`);
+    // calm 多等 0.12 秒：js/press.js 收到回應後還會擋 0.06 秒的連點。被退回後 0.006 秒就再按同一顆會被吃掉，真人沒這麼快（線上「等不到：到 one」就是這個）
+    const calm = async () => { await b.until('送完', `!document.querySelector('#feedback-panel.iq-busy')`); await sl(120); }, at = (v) => b.until('到 ' + v, `document.querySelector('#feedback-panel')?.dataset.iq === '${v}'`), seen = (t) => b.until('看到 ' + t, `document.querySelector('#feedback-panel .iq-wrap').innerText.includes(${JSON.stringify(t)})`);
     const fits = async (what) => {   // 沒有超出、沒有被切掉、按鈕夠大
       const r = await b.ev(`(() => { const d = document.querySelector('#feedback-panel'), D = d.getBoundingClientRect(), vis = (e) => e.getClientRects().length, bad = [];
         if (D.left < -1 || D.right > innerWidth + 1 || D.bottom > innerHeight + 1) bad.push('視窗超出畫面');
@@ -214,4 +219,4 @@ async function api(q, r) {
     assert.deepEqual(b.errs.filter((e) => /issue|feedback|iq/i.test(e)), []);
   });
   server.close(); console.log('PASS 公開議題（畫面）'); process.exit(0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error('FAIL ' + e.message + '\n' + e.stack); process.exit(1); });
