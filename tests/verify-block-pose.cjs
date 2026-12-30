@@ -24,9 +24,12 @@ for (const start of ['idle', 'blockReady']) {
 const now0 = now, late = { real: {}, body: { position: { y: 0 } }, _b: copy(AVP.idle) }; blkPose(late, AVP.block, false); Object.assign(late._blk, { on: true, t: 0 }); late.body.position.y = 0.3; now += 17;
 assert(blkPose(late, AVP.block, true).sh[0][0] < -2.7, '球已經到了手還沒到位'); assert(now > now0);
 assert(/av\._bodyKeep && !noBody && kind !== 'block'/.test(src) && /\|\| av\._tk === 'block'\) \? null : av\._bodyT/.test(src), '攔網又會沿用上一次接球、舉球的身體補高');
-// 12-30 使用者「這個也太高了吧」選丙：畫面上只跳六成，高球才跟著往上；自己第一人稱、重播第一人稱照舊；空中不會彈一下
-{ const R0 = fs.readFileSync(path.join(__dirname, '../js/avatar-real.js'), 'utf8'), i = R0.indexOf('const BLK_JUMP ='), blkLow = new Function(R0.slice(i, R0.indexOf('\n}', i) + 2) + '\nreturn blkLow;')();
-  const fly = (ball, fp, end = 9) => { const av = { _tk: 'block', _fpv: fp, _blk: { on: false, push: -1, p: { y: ball } } }, R = {}; let y = 0, vy = 4.3, top = 0, last = 0, jerk = 0, palm = 0; for (let n = 0; n < 62; n++) { const t = n / 60; y = Math.max(0, 4.3 * t - 4.2 * t * t); if (t > end) av._tk = null; av._blk.on = ball > 0 && t > 0.22 && t < 0.5; const h = y - blkLow(av, R, 1 / 60, y); top = Math.max(top, h); jerk = Math.max(jerk, Math.abs(h - last)); last = h; if (n === 30) palm = h + 2.2; } return { top, jerk, palm }; };
-  const lo = fly(2.8), hi = fly(3.1), me = fly(2.8, true), cut = fly(2.8, false, 0.55); assert(Math.abs(lo.top - 0.66) < 0.03, '攔網畫面沒有降到六成：' + lo.top); assert(Math.abs(hi.palm - 3.1) < 0.05, '高球手沒有往上迎：' + hi.palm); assert(Math.abs(me.top - 1.1) < 0.02, '自己第一人稱不能跟著變低');
-  assert(lo.jerk < 0.08 && hi.jerk < 0.08 && cut.jerk < 0.08, '空中彈了一下'); assert(/jy - blkLow\(av, R, dt, jy\)/.test(R0), 'driveReal 沒接上'); }
+// 12-30 使用者「只改照片，比賽裡維持原本的高度」：比賽、重播、第一人稱都不降；只有分享圖專用的人（_shotLow）跳六成、高球手往上迎、空中不會彈一下
+{ const dir = path.join(__dirname, '..'), R0 = fs.readFileSync(path.join(dir, 'js/avatar-real.js'), 'utf8'), i = R0.indexOf('const BLK_JUMP ='), blkLow = new Function(R0.slice(i, R0.indexOf('\n}', i) + 2) + '\nreturn blkLow;')();
+  const fly = (ball, shot, end = 9) => { const av = { _tk: 'block', _shotLow: shot, _blk: { on: false, push: -1, p: { y: ball } } }, R = {}; let y = 0, top = 0, last = 0, jerk = 0, palm = 0, cut = 0; for (let n = 0; n < 62; n++) { const t = n / 60; y = Math.max(0, 4.3 * t - 4.2 * t * t); if (t > end) av._tk = null; av._blk.on = ball > 0 && t > 0.22 && t < 0.5; const low = blkLow(av, R, 1 / 60, y), h = y - low; cut = Math.max(cut, Math.abs(low)); top = Math.max(top, h); jerk = Math.max(jerk, Math.abs(h - last)); last = h; if (n === 30) palm = h + 2.2; } return { top, jerk, palm, cut }; };
+  for (const b of [2.5, 2.8, 3.1, 3.4]) { const g = fly(b, undefined); assert(g.cut === 0, '比賽中的攔網被降低了'); }
+  const lo = fly(2.8, true), hi = fly(3.1, true), off = fly(2.8, true, 0.55); assert(Math.abs(lo.top - 0.66) < 0.03, '照片裡的攔網沒有降到六成：' + lo.top); assert(Math.abs(hi.palm - 3.1) < 0.05, '照片裡高球手沒有往上迎：' + hi.palm);
+  assert(lo.jerk < 0.08 && hi.jerk < 0.08 && off.jerk < 0.08, '空中彈了一下'); assert(/jy - blkLow\(av, R, dt, jy\)/.test(R0), 'driveReal 沒接上');
+  const set = []; for (const d of ['js', 'src/gym/game']) for (const f of fs.readdirSync(path.join(dir, d))) if (f.endsWith('.js') && /_shotLow\s*=[^=]/.test(fs.readFileSync(path.join(dir, d, f), 'utf8'))) set.push(f);
+  assert.deepEqual(set, ['09-z-share.js'], '只有拍分享圖可以把人標成跳低一點，現在有：' + set.join('、')); }
 console.log('PASS 攔網：每一跳手都從臉前推上去、不閃、落地收手、身體不會被舊資料拉高');

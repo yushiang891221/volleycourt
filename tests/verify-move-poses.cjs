@@ -178,8 +178,7 @@ const PAGE = String.raw`(async () => {
     { // 攔網：跳起來、兩手都伸到頭上很高
       const rec = res[`${view}_block`].rec, h = col('block', 0), hands = max(rec.map((s) => Math.min(s[1], s[2]))), over = max(rec.map((s) => Math.min(s[1], s[2]) - s[0]));
       check(max(h) > res[`${view}_block`].s0[0] + 0.6, `${V}攔網：頭最高 ${f2(max(h))} m，沒跳起來`);
-      // 12-30 使用者看攔網圖「這個也太高了吧」選「丙」：第三人稱手腕最高約 2.72 m（網子 2.43），不能太低也不能又變回太高（以前 3.1）；自己第一人稱照舊
-      if (V === '第三人稱') check(hands > 2.62 && hands < 2.95, `${V}攔網：兩手最高 ${f2(hands)} m，要在 2.62～2.95 m`); else check(hands > 2.9, `${V}攔網：兩手最高 ${f2(hands)} m，要超過 2.9 m`);
+      check(hands > 2.9, `${V}攔網：兩手最高 ${f2(hands)} m，要超過 2.9 m`);
       check(over > 0.25, `${V}攔網：兩手只比頭高 ${f2(over)} m，手要伸直舉高`);
       console.log(`${V}攔網：頭最高 ${f2(max(h))} m、兩手最高 ${f2(hands)} m（比頭高 ${f2(over)} m）`);
     }
