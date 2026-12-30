@@ -63,7 +63,7 @@ function bad() {
   const P = document.getElementById('room-pick'), out = [], say = (t) => out.push(t), r = (e) => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, touch = document.body.classList.contains('touch-ui'), see = (e) => e.checkVisibility();
   const d = r(P); if (!P.open) return ['沒打開']; if (d.left < 0 || d.right > W || d.bottom > H || r(P.querySelector('.pk-ic')).top < 0 || d.top < 4) say('面板出畫面 ' + [d.left, d.top, d.right, d.bottom].map(Math.round) + ' / ' + W + 'x' + H);
   const ft = r(P.querySelector('.pick-foot')); if (ft.bottom > d.bottom + 1) say('最下面那行出框'); const hd = [...P.querySelectorAll('header > h2, header > .pk-tags > span, #pick-clock')].map(r); hd.forEach((a, i) => { const b = hd[i + 1]; if (b && a.right > b.left + 1) say('標題列擠在一起 ' + i); });
-  const tg = P.querySelector('.pk-tags'); if (tg.scrollWidth > tg.clientWidth + 1) say('字：標籤被切 ' + tg.scrollWidth + '>' + tg.clientWidth);
+  const tg = P.querySelector('.pk-tags'); if (tg.scrollWidth > tg.clientWidth + 1) say('標籤被切 ' + tg.scrollWidth + '>' + tg.clientWidth);
   for (const h of P.querySelectorAll('.pick-half')) { const q = r(h), B = [...h.querySelectorAll('.pick-slot')], opp = h.dataset.side === 'opp', t = r(h.querySelector('.pk-team')); if (t.top < r(P.querySelector('header')).bottom - 1) say('隊名壓到標題列');
     B.forEach((b, i) => { const a = r(b); if (a.left < q.left || a.right > q.right || a.top < q.top - 1 || a.bottom > q.bottom + 1) say('格子出半場 ' + b.textContent); if (opp) return; if (touch && (a.height < 44 || a.width < 84)) say('格子太小 ' + Math.round(a.width) + 'x' + Math.round(a.height)); if (h.dataset.side && a.left < t.right && a.right > t.left && a.top < t.bottom - 3 && a.bottom > t.top) say('格子蓋到隊名 ' + b.textContent); for (const c of B.slice(i + 1).map(r)) if (a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) say('格子相疊 ' + b.textContent);
       for (const it of b.querySelectorAll('.pk-tx i')) if (see(it) && r(it).right > r(it.parentElement).right + 1) say('字：' + it.textContent + ' ' + it.style.transform); if (r(b.querySelector('.pk-tx')).height > a.height) say('字太高 ' + b.textContent); }); }
@@ -92,7 +92,7 @@ async function screens() {
     await send('Runtime.enable'); await send('Page.enable');
     await open(844, 390, 1, 'zh');
     const REAL = await ev(`const c=document.createElement('canvas').getContext('2d'),w=(f)=>{c.font='700 40px '+f;return c.measureText('Find players').width};return Math.abs(w("'Noto Sans TC', monospace")-w('monospace'))>1`); if (!REAL) log('這台沒有 Noto Sans TC：字有沒有被切只記錄');
-    const SIZES = [['電腦', 1920, 950, 0, 'zh'], ['小電腦', 1280, 620, 0, 'zh'], ['平板', 1180, 820, 1, 'zh'], ['大手機', 932, 430, 1, 'zh'], ['手機', 844, 390, 1, 'zh'], ['小手機', 667, 375, 1, 'zh'], ['小手機有網址列', 667, 331, 1, 'zh'], ['小手機', 667, 375, 1, 'en'], ['小手機', 667, 375, 1, 'ja'], ['電腦', 1366, 700, 0, 'en'], ['電腦', 1366, 700, 0, 'ja']], fails = [], keep = (at, b) => { const cut = b.filter((t) => t.startsWith('字：')); if (cut.length && !REAL) log('（字型不同，只記錄）' + at + ' ' + cut.join('、')); b = b.filter((t) => REAL || !t.startsWith('字：')); if (b.length) fails.push(at + '：' + b.join('、')); };
+    const ONLY = process.env.ONLY === 'wide', SIZES = ONLY ? [] : [['電腦', 1920, 950, 0, 'zh'], ['小電腦', 1280, 620, 0, 'zh'], ['平板', 1180, 820, 1, 'zh'], ['大手機', 932, 430, 1, 'zh'], ['手機', 844, 390, 1, 'zh'], ['小手機', 667, 375, 1, 'zh'], ['小手機有網址列', 667, 331, 1, 'zh'], ['小手機', 667, 375, 1, 'en'], ['小手機', 667, 375, 1, 'ja'], ['電腦', 1366, 700, 0, 'en'], ['電腦', 1366, 700, 0, 'ja']], fails = [], wide = [], keep = (at, b) => { const cut = b.filter((t) => t.startsWith('字：')); if (cut.length && !REAL) log('（字型不同，只記錄）' + at + ' ' + cut.join('、')); b = b.filter((t) => REAL || !t.startsWith('字：')); if (b.length) fails.push(at + '：' + b.join('、')); };
     for (const [name, w, h, touch, lang] of SIZES) {
       for (const ranked of [false, true]) {
         await open(w, h, touch, lang, ranked);
@@ -106,6 +106,14 @@ async function screens() {
       log(`${name} ${w}x${h} ${lang}`);
     }
     if (fails.length) throw new Error(fails.length + ' 種不對：\n' + fails.slice(0, 40).join('\n'));
+
+    // 字型比較寬的手機（GitHub 那台、有些安卓）：英日文的標題列照樣放得下，不能剛剛好
+    for (const lang of ['en', 'ja']) for (const tactics of ['roles', 'rotation']) for (const [fun, view] of [['cloth', 'free'], ['dark', 'third'], ['items', 'first']]) {
+      await open(667, 375, 1, lang); await ev(`const s=document.createElement('style');s.textContent='*{font-family:Verdana,"DejaVu Sans",sans-serif!important}';document.head.append(s);await room({n:6,ids:['h','a','b','c','d','e','f','g'],tactics:'${tactics}',fun:'${fun}'});R.h.setView('${view}');for(const x of 'habcdefg')R[x].toggleReady();R.h.begin();R.h.pick(5);R.b.pick(0)`); await sl(400);
+      const m = await ev(`const t=document.querySelector('.pk-tags'),l=t.lastElementChild.getBoundingClientRect().right,c=document.getElementById('pick-clock').getBoundingClientRect().left;return {need:t.scrollWidth,have:t.clientWidth,gap:Math.round(c-l),bad:bad().filter((x)=>!x.startsWith('字：'))}`); await shot(`寬字型_${lang}_${tactics}_${fun}`);
+      console.log('  寬字型', lang, tactics, fun, JSON.stringify(m)); if (m.need > m.have + 1 || m.gap < 18 /* 標準間隔 10，再留 8 */ || m.bad.length) wide.push(`${lang}_${tactics}_${fun} ${JSON.stringify(m)}`);
+    }
+    assert.deepEqual(wide, [], '寬字型的標題列放不下'); log('字型比較寬也放得下');
 
     // 按得到：開著倒數、每 0.2 秒重畫
     await open(844, 390, 1, 'zh');
