@@ -394,10 +394,11 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   else if (r.next === 'nextSet') { const nx = VM.six ? vm6NextSet : vm2NextSet; fn = () => vmBreakStart(nx); }   /* 12-21 局間休息 30 秒（13-z-set-break.js） */
   else if (r.next === 'swap') fn = () => { vm6Swap(); vmSetupServe(); vmSay('決勝局 8 分換場', 'srv', 2200); };
   vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
-  VM.next = { at: VM.t + (by ? 9 + HL_GAP : 3.2), fn, ...(r.next === 'nextSet' || r.next === 'over' ? { end: 1 } : {}) };   // 長等待只給第一球；每一分後恢復一般發球節奏（end：整局打完，不用暫停）
+  VM.next = { at: VM.t + (VM.noScore ? 2 : by ? 9 + HL_GAP : 3.2), fn, ...(r.next === 'nextSet' || r.next === 'over' ? { end: 1 } : {}) };   // 長等待只給第一球；每一分後恢復一般發球節奏（end：整局打完，不用暫停）
   /* 12-16 使用者「落地到下一球的時間可能變成3秒之類的（不含精華影片）」：精華播完回到現場再給 HL_GAP 秒（可以擊掌）才擺發球位置 */
   /* 12-16 使用者：有精華的球多等（播到球落地＋第一人稱，約 9 秒），所有真人都按跳過就直接發（vmHlSkip） */
-  VM.hlWait = by ? { next: VM.next, s: new Set() } : null;
+  /* 12-30 教的球（noScore）不播重播、死球 2 秒：使用者選「少等一點」，教學 163 秒裡約 119 秒在等 */
+  VM.hlWait = by && !VM.noScore ? { next: VM.next, s: new Set() } : null;
   const land = VM.land; VM.land = null;
   vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
   if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);

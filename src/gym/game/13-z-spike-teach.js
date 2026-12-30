@@ -157,9 +157,10 @@ function spkEl() {   // 練習模式用的字卡（第一場用教學自己的�
   let el = $('teach'); if (el) return el; el = document.createElement('div'); el.id = 'teach'; el.className = 'teach'; el.innerHTML = '<div class="tc-dim"></div><div class="tc-joy"><i></i></div><div class="tc-card" role="status" aria-live="polite" hidden></div>'; $('walk-ui').prepend(el); return el;
 }
 let spkWordT = 0;
-function spkWord(t) {   // 沒打好只說一個詞
+function spkWord(t, more = '') {   // 沒打好只說一個詞；more＝下面一行小字（不再重教時，說等一下會再提醒）
   const p = $('teach') || spkEl(); let el = p.querySelector('.tc-why'); if (!el) { el = document.createElement('div'); el.className = 'tc-why'; p.append(el); }
-  el.textContent = t; el.hidden = false; clearTimeout(spkWordT); spkWordT = setTimeout(() => { el.hidden = true; }, 1600);
+  el.textContent = t; if (more) { const s = document.createElement('small'); s.textContent = more; el.append(s); }
+  el.hidden = false; clearTimeout(spkWordT); spkWordT = setTimeout(() => { el.hidden = true; }, more ? 2400 : 1600);
 }
 // ---- 按鍵（00-imports-setup.js 最早掛上，比遊戲先收到）。第一顆：還沒停到「該跳了」之前，跳、扣都不算，免得一按就跳走
 function spkInput(e) {

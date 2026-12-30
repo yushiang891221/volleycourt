@@ -8,10 +8,10 @@
 //   攔網（12-23 使用者「攔網沒有暫停讓人知道要按的時機欸」）：放最後教。對面舉球時自動帶到網前對準攻擊手，他一跳起來就停，按了跳起來把球攔回對面落地
 //   發球（總機加的）：輪到你發球時亮發球鍵，按一下就過網，不算在「都學過」裡；還在教的期間每次都亮（12-23：第二次沒亮，發不過去就丟一分、攔網晚半分鐘才教到）
 var TEACH = null;   // 時鐘 teachClock 在 13-z-spike-teach.js
-const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { toss: 'spike', hit: 'spike', end: 'spike', setL: 'set', setR: 'set' };
+const TEACH_HIT = ['recv', 'set', 'spike', 'block'], TEACH_BTN = { toss: 'spike', hit: 'spike', end: 'spike', setL: 'set', setR: 'set', aRecv: 'bump', aSet: 'set', aSpike: 'spike', aBlock: 'block' };
 const TEACH_ONE = { oneA: '這球自己接　再自己助跑扣', oneB: '這球自己舉　再去網前攔', oneOk: '都做到了　現在開始計分', oneGo: '現在開始計分　邊打邊練' };   // 「打一球」（13-z-one-rally.js）
 function teachStart() {
-  TEACH = { on: true, clock: teachClock(), done: {}, served: false, srv: 0, sv: null, plan: null, mv: null, v: [0, 0], prompt: '', ace: -1, moveT: 0, moveSeq: -1, ring: null, lv: [...VM.ai.values()].map((a) => [a, a.lv]) };
+  TEACH = { on: true, clock: teachClock(), done: {}, served: false, srv: 0, sv: null, plan: null, mv: null, v: [0, 0], prompt: '', ace: -1, tries: 1 /* 不停的球每種只試一次，沒做到也往下教（12-30 使用者選的）；檢查會調大 */, moveT: 0, ring: null, lv: [...VM.ai.values()].map((a) => [a, a.lv]) };
   VM.steer = trialSteer; VM.noScore = true; /* 教的球不算分 */ for (const a of VM.ai.values()) a.lv = 4;   // 教的時候電腦要接得到、傳得到；學完換回原本的強度
   const el = document.createElement('div'); el.id = 'teach'; el.className = 'teach'; el.innerHTML = '<div class="tc-dim"></div><div class="tc-joy"><i></i></div><div class="tc-card" role="status" aria-live="polite"></div><button type="button" class="tc-skip">跳過教學<kbd>Enter</kbd></button>';
   $('walk-ui').prepend(el); TEACH.el = el;
@@ -24,8 +24,8 @@ function teachUi(k, hold = false) {
   const root = document.documentElement; root.classList.toggle('tc-hold', hold); if (k) root.dataset.tc = TEACH_BTN[k] || k; else delete root.dataset.tc;
   const card = T.el.querySelector('.tc-card'); card.hidden = !k; if (!k) return;
   const K = VBSettings.values.keys, key = (a) => `<kbd>${esc(VBSettings.keyName(K[a]))}</kbd>`, ph = document.body.classList.contains('touch-ui'), mouse = K.atk ? key('atk') : '<kbd class="long">滑鼠左鍵</kbd>';
-  const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', toss: '點一下' + mouse + '　把球拋起來', hit: '球亮了　再點一下' + mouse, end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球', ...TEACH_ONE };
-  const tp = { move: '用左邊搖桿走到黃圈', toss: '點一下「發球」　把球拋起來', hit: '球亮了　再點一下', end: '換你自己打　按住扣球起跳，放開打出去', setL: '點一下舉球是快攻　按久變高球', setR: '隊友在右邊　按舉球往右滑', ...TEACH_ONE, tip: '覺得難　到設定打開舉球輔助', ...(setRawOn() ? { setL: '自己跑到球下　按住舉球，球到手上放開', setR: '隊友在右邊　按住舉球往右拖' } : setHoldOld() ? { setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' } : null) };
+  const pc = { move: ['w', 'a', 's', 'd'].map(key).join('') + '走到黃圈', toss: '點一下' + mouse + '　把球拋起來', hit: '球亮了　再點一下' + mouse, end: '換你自己打　' + key(' ') + '跳　' + mouse + '扣球', aRecv: '球來了，你去接　按住' + key('v'), aSet: '你去舉　跑到球下按住' + key('sf') + '，到手上放開', aSpike: '舉給你了　往前跑，' + key(' ') + '跳　' + mouse + '扣', aBlock: '對面要扣了　他一跳就按' + key('b'), ...TEACH_ONE };
+  const tp = { move: '用左邊搖桿走到黃圈', toss: '點一下「發球」　把球拋起來', hit: '球亮了　再點一下', end: '換你自己打　按住扣球起跳，放開打出去', aRecv: '球來了，你去接　按住「接球」', aSpike: '舉給你了　往前跑，按住「扣球」跳', aBlock: '對面要扣了　他一跳就按「攔網」', setL: '點一下舉球是快攻　按久變高球', setR: '隊友在右邊　按舉球往右滑', ...TEACH_ONE, tip: '覺得難　到設定打開舉球輔助', ...(setRawOn() ? { setL: '自己跑到球下　按住舉球，球到手上放開', setR: '隊友在右邊　按住舉球往右拖' } : setHoldOld() ? { setL: '按住舉球面向左邊　球到手上放開', setR: '隊友在右邊　按住舉球，再點「背舉」' } : null) };
   card.innerHTML = `<b>${(ph ? tp : pc)[k]}</b>`;
 }
 function teachRing(show, wx, wz) {   // 沒給位置＝走位教學的固定圈；舉球教學給球會掉到哪
@@ -54,7 +54,7 @@ function teachFree(id, kind) { if (id === vmMe() && kind !== 'serve') { VM.freeH
 function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
 // ---- 每格一次（drawFrame 一開始）；回傳 true＝暫停中，這一格只畫圖
 function teachTick(dt) {
-  const T = TEACH; if (!T) return false;
+  const T = TEACH; if (!T) return false; teachPace();
   if (T.sv) {   /* 發球停在球亮的那一刻：等他再點一下 */
     if (walk.on && VM.on && walk.jserve === T.sv && !T.sv.hit) { walk.yaw = T.yaw; walk.pitch = T.pitch; return true; }
     T.sv = null; teachUi(''); T.clock.go(); return false;
@@ -62,7 +62,7 @@ function teachTick(dt) {
   if (!T.on) {
     T.mv = null; teachCount();
     if (!T.skip && !T.served && VM.phase === 'serve' && !RP.on && vmServer() === vmMe()) { T.endAt = 0; teachServe(dt); return T.clock.held; }   // 四個動作先教完、還沒輪過發球：發球還是教到會
-    teachSet();
+    teachSet(); teachAgain();
     if (T.endAt && (performance.now() > T.endAt || VM.phase === 'over')) { T.endAt = 0; teachUi(''); }
     return false;
   }
@@ -86,12 +86,43 @@ function teachTick(dt) {
   T.mv = null;
   if (!VM.on || VM.phase === 'over') { teachEnd(false); return false; }
   if (RP.on) return false;
-  STA.v = Math.max(STA.v, 0.9);
-  if (T.tip && VM.phase !== 'rally') { T.tip = false; T.tipT = performance.now() + 3500; }   /* 舉球剛教完、輔助是關的：這球落地後說一次在哪裡打開，說完才發球 */
+  STA.v = Math.max(STA.v, 0.9); if (VM.phase === 'dead') teachServer();
+  if (T.tip && VM.phase !== 'rally' && performance.now() > (T.whyT || 0)) { T.tip = false; T.tipT = performance.now() + 3500; }   /* 舉球剛教完、輔助是關的：這球落地後說一次在哪裡打開，說完才發球 */
   if (T.tipT > performance.now() && VM.phase !== 'rally') { T.plan = null; teachRing(false); teachUi('tip'); if (VM.phase === 'serve') { VM.serveAt = Math.max(VM.serveAt, VM.t + 0.6); VM.srvDl = performance.now() + 8000; } return T.clock.held; }
-  if ((T.endWait || T.blkAll >= 6) && VM.phase !== 'rally') { teachEnd(true); return false; }   // 放在提醒後面：舉球是最後一課時，先說完那句再收尾
+  if ((T.endWait || T.blkAll >= 3 + T.tries) && !T.tip && VM.phase !== 'rally' && performance.now() > (T.whyT || 0)) { teachEnd(true); return false; }   // 放在提醒後面：舉球是最後一課時，先說完那句再收尾
   if (VM.phase === 'serve') teachServe(dt); else { teachRing(false); if (VM.phase === 'rally') teachRally(dt); else { T.plan = null; teachUi(''); } }
   return T.clock.held;
+}
+// 12-30 教的時候少等一點（使用者選的）：吹哨和電腦發球早一點。球飛多快完全沒動
+function teachPace() {
+  const T = TEACH; if (!VM.noScore || !T.seen || T.one || VM.phase !== 'serve' || T.paceSeq === VM.srvSeq) return;
+  T.paceSeq = VM.srvSeq; if ((T.mine || 0) > T.tries) T.served = true; /* 自己發：停的一次、不停的一次，沒打到也往下，不一直叫他重發 */ if (vmServer() === vmMe()) T.mine = (T.mine || 0) + 1;
+  VM.whT = Math.min(VM.whT, performance.now() + 1500); VM.srvDl = VM.whT + 8000; VM.serveAt = Math.min(VM.serveAt, VM.t + 2.1);
+}
+// 12-30 下一球誰發：教的球不算分，就挑最快輪到下一課的人發。以前照誰得分，好手五、六球都自己發，每次多看電腦打 8 秒；
+//   剛發完球站在底線後面，也來不及跑去網前攔，那一球白打。自己的發球一樣教兩次（配舉球那兩顆）
+function teachServer() {
+  const T = TEACH, D = T.done, me = D.recv && !D.set && T.srv < 2 && (T.mine || 0) <= T.tries, mate = D.recv && D.set && D.spike && !D.block;   // 攔網：隊友發，對面接起來就來扣
+  VM.srvTeam = me || mate ? 0 : 1; if (VM.srvTeam === 0) VM.srvIdx[0] = me ? 0 : 1;
+}
+// 不停的那顆沒做到：說哪裡不對、等一下會再提醒，然後往下教；放手以後真的輪到他做那件事時提醒，每種最多兩次
+function teachMiss(k, why) {
+  const T = TEACH, tip = k === 'set' && setRawOn(); (T.miss || (T.miss = {}))[k] = 2; teachDone(k, false);
+  T.whyT = performance.now() + (tip ? 1600 : 2400); if (why) spkWord(why, tip ? '' : '沒關係　打球時再提醒你'); else if (!tip) spkWord('沒關係', '打球時再提醒你');   // 舉球輔助關著時，後面馬上會說設定裡可以打開輔助
+}
+const teachTry = (k) => { const T = TEACH; T[k] = (T[k] || 0) + 1; return T[k]; };
+function teachAgainAt(tc) {   // 現在輪到他做哪一件沒學會的事
+  const M = TEACH.miss, me = vmPos(vmMe()), mate = vmPos('aiT'), b = VM.ball, s = vmSide(0); if (!me || !b || tc.last === vmMe()) return '';
+  if (tc.team === 0) return tc.serve ? '' : tc.n === 1 && M.set && !vbSetPhone() /* 手機在 teachSet */ ? 'set' : tc.n === 2 && M.spike ? 'spike' : '';
+  if (tc.n === 2 && !tc.serve && M.block && (!mate || Math.abs(me.x) < Math.abs(mate.x) + 0.5)) return 'block';
+  const p = M.recv && vmPredL(vmBallL(b), 1); return p && Math.sign(p.x) === s && Math.abs(p.x) < 9.2 && Math.abs(p.z) < 4.7 && (!mate || Math.hypot(p.x - me.x, p.z - me.z) < Math.hypot(p.x - mate.x, p.z - mate.z)) ? 'recv' : '';
+}
+function teachAgain() {
+  const T = TEACH, M = T.miss; if (!M || !T.learned) return;
+  const tc = VM.touch, id = VM.phase === 'rally' && !RP.on && tc && tc.team >= 0 ? `${VM.srvSeq}:${tc.team}${tc.n}${tc.last}` : '';
+  if (T.agId !== id) { T.agId = id; if (T.ag && T.prompt === T.ag) { T.endAt = 0; teachUi(''); } T.ag = ''; }
+  if (!id || T.ag) return; const k = teachAgainAt(tc); if (!k || !(M[k] > 0)) return;
+  M[k]--; T.ag = 'a' + k[0].toUpperCase() + k.slice(1); T.endAt = performance.now() + 4000; teachUi(T.ag);
 }
 // 12-27 使用者「教學裡面要教 不然這樣玩家學不會」：教的時候只教點一下、按久一點；往哪滑放手以後才講（11-y-z-set-hold.js）。12-29 按跳過的人、「打一球」的人也看得到
 //   → 放手後前三次隊友傳給你舉時，看隊友在哪一邊講怎麼舉；球舉出去就收
@@ -117,11 +148,11 @@ function teachServe(dt) {
     if (!walk.hold || now < VM.whT) { teachUi(''); return; }
     VM.srvDl = now + 8000; teachUi('toss'); return;   // 等他按，不讀秒
   }
-  if (T.done.move || T.moveSeq === VM.srvSeq) { teachRing(false); teachUi(''); return; }
-  // 先走到黃圈，走到了對面才發球；20 秒還沒走到就先打，下一次發球再教
+  if (T.done.move) { teachRing(false); teachUi(''); return; }
+  // 先走到黃圈，走到了對面才發球；20 秒還沒走到就先打，不再每次發球都等他（12-30：亂按的人一場等了四分鐘）
   const [x, z] = teachRing(true); teachUi('move'); T.moveT += dt;
   if (Math.hypot(walk.x - x, walk.z - z) < 0.75) { T.done.move = true; trialStep('move'); }
-  else if (T.moveT > 20) { T.moveT = 0; T.moveSeq = VM.srvSeq; }
+  else if (T.moveT > 20) T.done.move = true;
   else { VM.serveAt = Math.max(VM.serveAt, VM.t + 1.2); if (!VM.whDone) VM.whT = Math.max(VM.whT, now + 600); }
 }
 // ---- 球往哪裡飛：一律用算好的拋物線（T＝球飛幾秒；球的時間比真的慢，見 VB.ts）
@@ -130,17 +161,17 @@ function teachFly(b, lx, lz, y, T) {
   if (b.lk === 'set') vbMarkSet(b);   // 舉球改了方向：地上的黃圈（扣的人會在那裡）跟著重算，不然留在原本要舉的地方（12-28 使用者「為什麼落點跟打的人位置不一樣」）
 }
 function teachPlan(kind, b) { TEACH.plan = { kind, b }; walk.recv = null; walk.ohQ = null; if (walk.setAim || walk.setQ) vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; }
-// 給玩家舉的球（12-28 第 3 項）：隊友一碰到球就出發。第一顆停三次，之後不停；自己舉出去、隊友打得到一次就算會，試三顆還沒做到就先往下教
+// 給玩家舉的球（12-28 第 3 項）：隊友一碰到球就出發。第一顆停三次，之後不停；自己舉出去、隊友打得到就算會，沒做到也先往下教
 function teachSetBall(b, o) {
   const T = TEACH, s = vmSide(0); T.plan = null; settBall(b, VM.c, s, !T.set && !o);
   settStart(b, { stage: T.set || 0, c: VM.c, sg: s, el: T.el, ring: teachRing, done: teachSetDone, ...o });
 }
 function teachSetDone(r) {
   const T = TEACH; if (!T || !T.on) return; if (r.ok && r.mate) T.ace = VM.t + 2.5;   // 舉得好：隊友這一扣一定得分
-  if (!r.stage) { if (r.ok) T.set = 1; return; }
-  T.setTry = (T.setTry || 0) + 1; T.setOk = T.setOk || r.ok; if (T.setOk) teachDone('set'); else if (T.setTry >= 3) teachDone('set', false);
+  if (!r.stage) { if (r.ok || teachTry('set0') > 1) T.set = 1; return; }   // 停住教的那顆最多兩次
+  if (r.ok) teachDone('set'); else if (teachTry('setTry') >= T.tries) teachMiss('set', r.why);
 }
-// 給玩家扣的高球：第一顆停三次、第二顆只亮信號、第三顆什麼都沒有；沒做到就再輪一次（最多四顆不停的球，不讓這場拖太久）
+// 給玩家扣的高球：第一顆停三次、第二顆只亮信號、第三顆什麼都沒有；沒做到也往下教
 //   球多高照他要走回起點多遠：看球上去那段走得到；左右照他站的地方，本來就會換
 function teachSpikeBall(b, o) {
   const T = TEACH, s = vmSide(0), q = vmPos(vmMe()), lz = clamp(q.z, -2.8, 2.8), d = Math.hypot(q.x - s * SPK_C.x0, q.z - lz);
@@ -148,10 +179,10 @@ function teachSpikeBall(b, o) {
   spkStart(b, { stage: T.spk || 0, c: VM.c, sg: s, lz, el: T.el, glide: true, done: teachSpikeDone, onHit: () => { T.ace = VM.t + 2.5; }, ...o });
 }
 function teachSpikeDone(r) {
-  const T = TEACH; if (!T || !T.on) return; T.plan = null; if (r.void) return;
-  if (!r.stage) { if (r.ok) T.spk = 1; return; }
+  const T = TEACH; if (!T || !T.on) return; T.plan = null; if (r.void && teachTry('spkV') < 2) return;   // 不怪他的那種只讓一次，不會一直重來
+  if (!r.stage) { if (r.ok || teachTry('spk0') > 1) T.spk = 1; return; }
   T.spkN = (T.spkN || 0) + 1; T.spkOk = T.spkOk || r.ok; T.spk = r.stage === 1 ? 2 : 1;
-  if (T.spkOk && T.spkN >= 2) teachDone('spike'); else if (!T.spkOk && T.spkN >= 4) teachDone('spike', false);   // 一直沒打好就先往下教，不記「學會了」
+  if (T.spkOk && T.spkN >= 2) teachDone('spike'); else if (!T.spkOk && T.spkN >= 2 * T.tries) teachMiss('spike', r.why);   // 沒打好也往下教，不記「學會了」
 }
 const teachAce = () => { for (const a of VM.ai.values()) if (a.team === 1) { a.reactAt = VM.t + 0.3; a.blk = null; } };   // 剛學會的那一扣：對面來不及反應，一定落地
 // vmOnTouch 一進來就叫（12-match-2v2.js）：還沒學完時，把電腦這一下的球改成我們要的
@@ -161,7 +192,7 @@ function trialSteer(b, id, kind) {
   if (!T.on) return;
   if (BLKT) { if (BLKT.set && !BLKT.shot && vmTeamOf(id) === 1 && ['spike', 'tip', 'hit'].includes(kind)) { blktShot(b); return; } if (BLKT.set || vmTeamOf(id) !== 1) blktDone(false, ''); }   // 他打下去了：這一扣往場中間打
   settTouch(id, kind); rectTouch(id, kind); T.plan = null; if (T.one) return oneSteer(b, id, kind); const me = vmMe(), team = vmTeamOf(id), s = vmSide(team), tc = VM.touch, n = kind === 'serve' ? 0 : tc.team === team && !tc.serve ? tc.n + 1 : 1, D = T.done;
-  const toBlock = D.recv && D.set && D.spike && !D.block && (T.blkAll || 0) < 6;   // 前三個都會了：對面好好舉一顆、好好扣一顆給他攔（一直沒攔到就放手，不讓這場拖太久）
+  const toBlock = D.recv && D.set && D.spike && !D.block && (T.blkAll || 0) < 3 + T.tries;   // 前三個都會了：對面好好舉一顆、好好扣一顆給他攔（一直沒攔到就放手，不讓這場拖太久）
   if (id === me) return;
   const over = kind === 'serve' || n >= 3 || kind === 'spike' || kind === 'tip' || kind === 'hit';
   if (team === 0) {
@@ -196,16 +227,16 @@ function teachBlockBall(b, n, o) {
     blktStart(b, { c: VM.c, sg: vmSide(0), side: 1, att: () => VM.ai.get(VM.poss[1]?.attacker), el: TEACH.el, ring: teachRing, ...o });
   } else { const z = blktSide(VM.c, vmSide(0)); teachFly(b, s * 0.85, z * BLKT_C.side, 3.2, 1.7); if (BLKT) blktSet(z); }
 }
-// 接球：第一顆停兩次，之後不停；自己按住、傳到網前一次就算會，試三顆還沒做到就先往下教
+// 接球：第一顆停兩次，之後不停；自己按住、傳到網前就算會，沒做到也先往下教
 function teachRecvDone(r) {
-  const T = TEACH; if (!T || !T.on) return; if (!r.stage) { if (r.ok) T.rcv = 1; return; }
-  T.rcvTry = (T.rcvTry || 0) + 1; if (r.ok) teachDone('recv'); else if (T.rcvTry >= 3) teachDone('recv', false);
+  const T = TEACH; if (!T || !T.on) return; if (!r.stage) { if (r.ok || teachTry('rcv0') > 1) T.rcv = 1; return; }
+  if (r.ok) teachDone('recv'); else if (!r.why && teachTry('rcvV') < 2) return; /* 隊友先碰走了：不怪他，再一顆 */ else if (teachTry('rcvTry') >= T.tries) teachMiss('recv', r.why);
 }
-// 攔網（12-28 第 4 項）：第一顆停三次，之後不停；自己走到、跳、手移過去碰到球一次就算會，試三顆還沒做到就先往下
+// 攔網（12-28 第 4 項）：第一顆停三次，之後不停；自己走到、跳、手移過去碰到球就算會，沒做到也先往下
 function teachBlockDone(r) {
   const T = TEACH; if (!T || !T.on) return; T.blkAll = (T.blkAll || 0) + 1; if (r.ok) T.ace = VM.t + 2.5;
-  if (!r.stage) { if (r.ok) T.blk = 1; return; }
-  if (r.shot) T.blkTry = (T.blkTry || 0) + 1; if (r.ok) teachDone('block'); else if (T.blkTry >= 3) teachDone('block', false);
+  if (!r.stage) { if (r.ok || teachTry('blk0') > 1) T.blk = 1; return; }
+  if (r.ok) teachDone('block'); else if (r.shot && teachTry('blkTry') >= T.tries || T.blkAll >= 3 + T.tries) teachMiss('block', r.why);
 }
 function teachDone(k, step = true) {
   const T = TEACH; T.done[k] = true; if (step) trialStep(k); if (k === 'set' && setRawOn()) T.tip = true;

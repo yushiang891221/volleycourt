@@ -1471,7 +1471,7 @@ html.tc-hold .tc-card b { font-size: 34px; } html.tc-hold .tc-card kbd { height:
 html:not(.tc-on) .tc-skip { display: none; }
 .tc-card b { white-space: pre; }
 .tc-why { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); font-size: 44px; font-weight: 900; color: #FFCF3A; text-shadow: 0 2px 2px rgba(0,0,0,.6), 0 0 8px rgba(0,0,0,.35); white-space: nowrap; }   /* 沒打好只說一個詞（13-z-spike-teach.js） */
-.tc-why[hidden] { display: none; }
+.tc-why[hidden], html.tc-hold .tc-why { display: none; } .tc-why small { display: block; margin-top: 4px; font-size: 22px; text-align: center; color: #FFF4DF; }
 html.tc-spk .tc-card { left: 74%; top: 44%; } html.tc-spk body.touch-ui .tc-card { left: 27%; } html.tc-spk body.touch-ui .tc-skip { left: 70%; }   /* 助跑扣球：球在畫面正上方，字卡、跳過鍵讓到旁邊，該跳的那一刻才看得到球 */
 html:is(.tc-set, .tc-blk) .tc-card { top: 22%; } html:is(.tc-set, .tc-blk) body.touch-ui .tc-card { top: 35%; } html:is(.tc-set, .tc-blk).tc-hold:is([data-sett="go"], [data-sett="move"]) .tc-dim { opacity: .45; }   /* 舉球：黃圈、手和球在畫面中間，字卡往上讓開 */
 html:is(.tc-set, .tc-blk) :is(.vb-cue, #vb-keycue, .vb-ring, #wk-act), html.tc-spk .vb-cue, html.tc-spk #vb-keycue, html.tc-spk .vb-ring, html.tc-spk #wk-act, html[data-tc] .vb-tut-cue { visibility: hidden; }   /* 助跑扣球教學：只留自己的那一句 */
