@@ -3569,16 +3569,16 @@ export function createGameCore(S = {}) {
       walk.turn = null; camera.position.set(p.x, EYE, p.z);
       camera.rotation.set(0, walk.yaw, 0, 'YXZ');
     },
-    circle(p, color = 0xffd34e) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.67, 0.8, 48), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));
-      ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.035, p.z); ring.userData.noPick = true;
+    circle(p, color = 0xffb300) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.64, 0.8, 48), new THREE.MeshBasicMaterial({ color, toneMapped: false /* 照原色：不然洗成米白，木地板上看不清楚 */, transparent: true, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));   // transparent：地板最後才畫（12-29 降溫），不透明的圈會先畫、被地板整片蓋掉（12-30 使用者「沒有那個圈圈」）
+      ring.renderOrder = 4; ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.035, p.z); ring.userData.noPick = true;
       scene.add(ring); this.objects.push(ring); return ring;
     },
     progress(value) {
       const ring=this.ring;if(!ring)return;
       if(!ring.userData.progress){
-        const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,side:THREE.DoubleSide,depthWrite:false,...FLOOR_PO,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
-        arc.rotation.x=-Math.PI/2;arc.userData.noPick=true;scene.add(arc);this.objects.push(arc);ring.userData.progress=arc;
+        const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,transparent:true,side:THREE.DoubleSide,depthWrite:false,...FLOOR_PO,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
+        arc.renderOrder=5;arc.rotation.x=-Math.PI/2;arc.userData.noPick=true;scene.add(arc);this.objects.push(arc);ring.userData.progress=arc;
       }
       const arc=ring.userData.progress;arc.position.copy(ring.position);arc.position.y+=.003;arc.visible=value>0;arc.geometry.setDrawRange(0,Math.floor(clamp(value,0,1)*120)*6);
     },
@@ -4621,7 +4621,7 @@ export function createGameCore(S = {}) {
       if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
       this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
     },
-    pause() { this.paused = true; this.next = Infinity; },
+    pause() { this.paused = true; this.next = Infinity; if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
     stop() { if (!this.id) return; this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
     release() { unlockMouse(); walk.keys.clear(); }
   };

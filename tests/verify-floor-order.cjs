@@ -14,4 +14,9 @@ assert(gym.includes('ground.userData.last = ') && gym.includes('fl.userData.last
   const mk = (n, name, userData) => ({ n, who: 1, groupOrder: 0, renderOrder: 0, z: 0, id: 0, material: { id: 9 - n }, object: { name, userData } }), L = [mk(0, 'Human', {}), mk(1, '', { kind: 'skin' }), mk(2, '', { kind: 'jersey' }), mk(3, '', { hair: true })];
   const got = L.sort(sort).map((r) => r.n).join(); if (got !== '3,2,1,0') throw new Error('人物的畫圖順序不對：' + got);
 }
+{   // 12-30 使用者「沒有那個圈圈」：地板最後才畫，貼在地上的圈如果是不透明、又不佔深度，會先畫、再被地板整片蓋掉 → 貼地的材質只要 depthWrite: false 就一定要 transparent: true
+  const dir = path.join(__dirname, '../src/gym/game'); let n = 0;
+  for (const f of fs.readdirSync(dir)) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/new THREE\.Mesh\w+Material\(\{[^}]*FLOOR_PO[^}]*\}/g)) if (/depthWrite: ?false/.test(m[0])) { n++; assert(/transparent: ?true/.test(m[0]), f + '：貼在地上的東西會被地板蓋掉（少 transparent: true）：' + m[0].slice(0, 160)); }
+  assert(n >= 5, '沒找到貼地的材質，檢查寫法變了：' + n);
+}
 console.log('PASS 練球室地板：上面的先畫，被蓋住的最後畫');

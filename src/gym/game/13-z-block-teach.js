@@ -43,10 +43,10 @@ function blktTick(dt) {
   const a = S.att(), d = (S.d = blktDist()); if (S.set && a && a.y > 0 && !S.up) S.up = S.now;
   if (walk.air && walk.air.block && !S.jumped) S.jumped = S.now; if (S.jumped && !walk.air && !walk.jumpPrep) S.land = true;
   if (S.hit) return false; if (S.shot && blktAim() >= 0.2) S.aimed = true;
-  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && d > BLKT_C.near && !S.jumped, ...S.at);   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
+  if (S.stage) { if (walk.air?.block) vbBlockHands(dt); /* 剛學：手移快一倍 */ if (S.stage > 1) return false; S.ring(S.set && (S.tut || d > BLKT_C.near) && !S.jumped, ...S.at);   /* 大廳的課：站到了圈也留著，起跳才收（12-30 使用者「沒有那個圈圈」） */   /* 還沒決定從哪邊扣：不畫圈 */ blktSignal(a, d); return false; }
   if (S.ph === 'see') { teachFace(S.net, 0.12, dt); if (!S.set || (performance.now() - S.t0) / 1000 < BLKT_C.look || !blktFree()) { if (S.up) blktDone(false, ''); return false; } if (d < SETT_C.inn) S.ph = 'wait'; else { S.ring(true, ...S.at); blktHold('go'); return true; } }
   if (S.ph === 'run') { if (d < BLKT_C.near * 0.5 || S.up) S.ph = 'wait'; else if (teachOff(S, settPushTo(S.at))) { if (d < SETT_C.inn) S.ph = 'wait'; else blktHold('go'); } }
-  if (S.ph === 'wait') { S.ring(false); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
+  if (S.ph === 'wait') { S.ring(!!S.tut && !S.up, ...S.at); teachFace(S.yaw, 0.2, dt); if (S.up && a && a.vy <= 3.1) { if (!blktFree() || d > 1.3 || a.vy < -1) blktDone(false, ''); else blktHold('jump'); } }
   if (S.ph === 'air' && S.shot && toLocalOf(S.c, S.b.m.position.x, S.b.m.position.z)[0] * S.sg > -0.4) blktHold('move');   // 飛到網子邊、看得出偏哪邊才停（剛打到就停的話，球還在他手上，跟字說的方向相反）
   if (S.ph === 'slide') {   // 時間很慢：手照真的時間移過去，看得到手碰到球
     // 12-30 使用者真手機「這個卡住了 一直閃」：以前手還沒到就再停住，來回拖會每一格停、放、停、放，手差一點點也不放行 → 開始移了就一定移到底，之後怎麼拖都不退回去
