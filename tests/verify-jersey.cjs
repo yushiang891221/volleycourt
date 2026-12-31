@@ -92,11 +92,17 @@ const { pathToFileURL } = require('node:url');
   assert.equal(a.log.calls, b.log.calls);
   ok('25 款 × 4 種版位都畫得出來、背面名字跟號碼都在、花紋每次一樣');
 
-  // 12-31 盃賽獎品「2027」：正面、背面（接縫兩邊）都是 2、球、2、7，字不能寬到手臂會遮住
-  { const { draw2027 } = await import(pathToFileURL(path.join(__dirname, '../js/jersey-2027.js')).href), put = [], img = [], keep = global.document;
-    const G = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? (s) => ({ width: s.length * 90, actualBoundingBoxAscent: 172 }) : k === 'fillText' ? (s, x) => put.push([s, x]) : k === 'drawImage' ? (c, x, y, w) => img.push(x + w / 2) : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
-    global.document = { createElement: () => ({ getContext: () => G }) }; try { draw2027(G, 1024, 512); } finally { global.document = keep; }
+  // 12-31 盃賽獎品「2027」：平常貼整張圖（正面 2027、背面羊頭）；圖抓不到才用程式畫的簡單版：正面、背面（接縫兩邊）都是 2、球、2、7，字不能寬到手臂會遮住
+  { const { draw2027, ART, J2027 } = await import(pathToFileURL(path.join(__dirname, '../js/jersey-2027.js')).href), T = await import(pathToFileURL(path.join(__dirname, '../js/jersey-limited.js')).href), keep = global.document; let put = [], img = [], big = [];
+    const G = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? (s) => ({ width: s.length * 90, actualBoundingBoxAscent: 172 }) : k === 'fillText' ? (s, x) => put.push([s, x]) : k === 'drawImage' ? (c, x, y, w, h) => (c === ART.img ? big.push([x, y, w, h]) : img.push(x + w / 2)) : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+    const draw = () => { put = []; img = []; big = []; global.document = { createElement: () => ({ getContext: () => G }) }; try { draw2027(G, 1024, 512); } finally { global.document = keep; } };
+    draw(); assert.equal(put.length + img.length + big.length, 0, '圖還在下載：先是白的，不要閃一下舊花紋'); assert.equal(T.teeReady(T.TEE_CUP), false, '還沒好要說還沒好，拍小圖才會等');
+    ART.img = { width: 1024 }; draw(); assert.deepEqual(big, [[0, 0, 1024, 512]], '圖好了＝貼滿整件一次'); assert.equal(put.length, 0); assert.ok(T.teeReady(T.TEE_CUP));
+    ART.img = null; ART.bad = true; draw(); assert.ok(T.teeReady(T.TEE_CUP), '抓不到也不能一直等');
     assert.equal(put.map((p) => p[0]).join(''), '227PLAY ONE'.repeat(3), '正面一次、背面接縫兩邊各一次'); assert.equal(img.length, 3, '三排都有球');
     const near = (x, c) => Math.abs(x - c) < 1024 * 0.15; for (const [i, c] of [512, 0, 1024].entries()) { assert.ok(near(img[i], c)); for (const [, x] of put.slice(i * 4, i * 4 + 3)) assert.ok(near(x, c), `字太寬 ${x}`); }
-    ok('盃賽獎品 2027：正面背面都有字和球'); }
+    ART.bad = false;
+    const f = fs.readFileSync(path.join(__dirname, '../assets/img/tee2027.webp')); assert.equal(f.toString('latin1', 8, 12), 'WEBP'); assert.ok(f.length < 150 * 1024, '圖不要超過 150 KB');
+    assert.equal(T.teeBase(T.TEE_CUP).sleeve, J2027.sleeve); assert.equal(T.teeBase(0).sleeve, undefined, '其他限量款的袖子不變');
+    ok('盃賽獎品 2027：整張圖、還沒到、抓不到三種都對'); }
 })().catch((e) => { console.error(e); process.exit(1); });

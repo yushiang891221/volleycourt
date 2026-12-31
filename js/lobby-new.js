@@ -276,7 +276,7 @@ openTeam.firstChild.innerHTML = STICKERS.team; openRank.firstChild.innerHTML = S
 async function drawJersey() {   // 貼紙用自己現在穿的顏色和號碼
   let c = { body: '#F07A3A', trim: '#101723', ink: '#101723' }, n = 10;
   try { n = decodeLook(myLookCode()).num ?? 10; } catch {}
-  try { const w = readWornJersey(); if (w?.design) { const J = await import('./jersey.js'), k = J.jerseyColors(J.decodeJersey(w.design)); c = { body: k.body, trim: k.trim, ink: k.ink }; } else if (w && w.tee === 4) c = { body: '#FBFAF6', trim: '#0B1B3A', ink: '#0B1B3A' }; else if (w && w.tee != null) c = { body: '#24262c', trim: '#101114', ink: '#F4F1EA' }; else if (readBasicKit() === 'blue') c = { body: '#F3F5F8', trim: '#4F9FDB', ink: '#3A86C8' }; } catch {}
+  try { const w = readWornJersey(); if (w?.design) { const J = await import('./jersey.js'), k = J.jerseyColors(J.decodeJersey(w.design)); c = { body: k.body, trim: k.trim, ink: k.ink }; } else if (w && w.tee === 4) c = { body: '#FBFAF6', trim: '#E8A317', ink: '#0B1B3A' }; else if (w && w.tee != null) c = { body: '#24262c', trim: '#101114', ink: '#F4F1EA' }; else if (readBasicKit() === 'blue') c = { body: '#F3F5F8', trim: '#4F9FDB', ink: '#3A86C8' }; } catch {}
   openEquip.firstChild.innerHTML = jersey(c, n);
 }
 

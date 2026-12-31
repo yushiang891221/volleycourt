@@ -30,7 +30,7 @@ import { CONTACT_ON, contactClose } from './avatar-contact.js';
 import { MORE, chestOnHand, towelOff } from './avatar-emotes.js';
 import { RAMP, SHADE_HEAD, shadeGlsl, shadeUniforms, kindOf, olMat, olShader, olSee, OL_CULL } from './look-shade.js';
 import './skin-sphere.js';   // 12-26 人物第一次畫不再把每個點都算一遍
-import { drawLimitedTee, teeBase, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
+import { drawLimitedTee, teeBase, ensureTee, teeReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
 const TARGET_H = { m: 1.88, f: 1.74 };   // 使用者 2026-12-01：男女身高可以不一樣；打點、攔網判定一樣
@@ -240,9 +240,10 @@ function drawDesign(J, L) {
 function paintJersey(R, L) {
   drawJersey(R.jer, L);
   if (L.tee != null) {   // 12-07 限量黑 T：不畫側邊線、袖子跟身體同色、領口深灰
-    R.jU.uSide.value = -1; R.jU.uSlv.value.set(teeBase(L.tee).body); R.jU.uTrim.value.set(teeBase(L.tee).trim); setKitUniforms(R.jU, L);
-    if (limitedFontsReady()) return Promise.resolve();
-    return ensureLimitedFonts().then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
+    const b = teeBase(L.tee); R.jU.uSide.value = -1; R.jU.uSlv.value.set(b.sleeve || b.body); R.jU.uTrim.value.set(b.trim); setKitUniforms(R.jU, L);
+    if (b.sleeve) { R.jU.uKit.value.y = 1; R.jU.uCuffC.value.set(b.trim); }   // 盃賽獎品：連肩袖，袖口跟領口同色
+    if (teeReady(L.tee)) return Promise.resolve();
+    return ensureTee(L.tee).then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
   }
   R.jU.uSide.value = L.design ? -1 : 0.07;   // 有設計的球衣不畫固定的側邊線，免得蓋住花紋
   R.jU.uSlv.value.set(L.sleeve || L.jersey); setKitUniforms(R.jU, L);
