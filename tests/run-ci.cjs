@@ -193,7 +193,7 @@ const COST = {
   'verify-room-host-drop': 148, 'verify-entry-fail-page': 147, 'verify-tap-multi': 144, 'verify-ground-cut': 130 /* 83～138 秒，再加等人出現 */, 'verify-cup-flex-ui': 118, 'verify-lobby-4v4': 115,
   'verify-loading-gl': 114, 'verify-vs-ai': 100, 'verify-first-ask': 95, 'verify-cup-cut-page': 93, 'verify-guest-phone': 93, 'verify-touch-hold': 89, 'verify-classroom-3d-3': 88,
   'verify-guest-teach-block': 86, 'verify-fp-clip-3': 80, 'verify-guest-teach-spike': 78, 'verify-classroom-3d-2': 77, 'verify-lobby-devices': 75, 'verify-fp-clip-2': 73, 'verify-fp-clip-1': 71,
-  'verify-room-pick': 67, 'verify-classroom-3d-1': 64, 'verify-ai-three-reports': 59, 'verify-casual': 54, 'verify-net-gate': 48, 'verify-guest-net': 47, 'verify-ai-four-short': 46, 'verify-tap-quick': 45,
+  'verify-room-pick': 67, 'verify-classroom-3d-1': 64, 'verify-ai-three-reports': 59, 'verify-casual': 54, 'verify-net-gate': 48, 'verify-guest-net': 47, 'verify-ai-four-short': 90, 'verify-tap-quick': 45,
   'verify-title-music': 43, 'verify-guest-again': 41, 'verify-issues-ui': 38, 'verify-lobby-news': 38, 'verify-replay-pad': 38, 'verify-ai-quick': 37, 'verify-room-rejoin': 33, 'verify-ai-six-zones': 32,
   'verify-enter-gym': 32, 'verify-lobby-top': 32, 'verify-guest-abuse': 29, 'verify-ai-human-mates': 28, 'verify-ai-touch-together': 26, 'verify-move-poses': 26, 'verify-lobby-open-page': 25,
   'verify-ui-sound': 25, 'verify-guest-wait': 24, 'verify-ai-serve-hand-net': 16, 'verify-ai-serve-net': 12, 'verify-set-owner': 11, 'verify-daily-panel': 9, 'verify-third-over': 9, 'verify-ai-mind': 8,

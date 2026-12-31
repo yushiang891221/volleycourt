@@ -7,7 +7,7 @@ const root = path.resolve(process.env.TREE || path.resolve(__dirname, '..')), D 
 (async () => {
   const { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href), venue = fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'), R = { spk: [0, 0], tip: [0, 0], back: 0 };
   let rs = 4242; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-  for (let gi = 0; gi < 12; gi++) {
+  for (let gi = 0; gi < 24; gi++) {
     let clock = 1e5, last = '', w = null; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM; g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = 501 + gi * 977;
     g.vmApplyRoomRules({ lv: 2, to: 15, bestOf: 1 }); g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(4).fill(null), Array(4).fill(null)]); for (const a of V.ai.values()) a.lv = 2;
     const o = g.vmL(0, 0), ex = g.vmL(1, 0), ez = g.vmL(0, 1), m = [ex[0] - o[0], ez[0] - o[0], ex[1] - o[1], ez[1] - o[1]], det = m[0] * m[3] - m[1] * m[2], toW = (x, z) => [((x - o[0]) * m[3] - (z - o[1]) * m[1]) / det, ((z - o[1]) * m[0] - (x - o[0]) * m[2]) / det];
