@@ -216,17 +216,22 @@ assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], 
     assert.ok(f && f.w === 1 && f.ff === 1, '真人隊沒來：假人隊晉級'); }
 }
 
-// ---- 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有主辦的比賽，報到不夠、比賽房等不到人都停下來等主辦 ----
+// ---- 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有主辦的比賽，報到夠的不到兩隊、比賽房等不到人都停下來等主辦 ----
+//      12-31 使用者「用最爛的電腦補 不足2人報到直接棄權」：有兩隊以上夠人就不問，不夠的隊直接棄權
 {
-  const E4 = [...[0, 1, 2, 3].map((i) => entry(i, 0)), entry(4, 1), entry(5, 2), ...[6, 7, 8, 9].map((i) => entry(i, 3)), entry(10, 4, false)];
+  const E4 = [...[0, 1, 2, 3].map((i) => entry(i, 0)), entry(4, 1), entry(5, 2), ...[6, 7, 8, 9].map((i) => entry(i, 3)), entry(10, 4, false)], E1 = E4.filter((e) => e.u !== U(8) && e.u !== U(9));   // E4：兩隊夠人（要 3 人）；E1：只有 A 隊夠
   const mk = (E = E4) => { let live = E, st = T0; const S = setup(() => [mkCup({ id: 30, host: U(99), rest_min: 1, wait_min: 10, third: true, entries: E })]);
     const rpc = S.deps.rpc; S.deps.rpc = async (fn, a) => (fn === 'cup_server_entries' ? JSON.parse(JSON.stringify(live)) : fn === 'cup_server_list' ? (await rpc(fn, a)).map((c) => ({ ...c, starts_at: new Date(st).toISOString() })) : rpc(fn, a));
     S.set = (e) => { live = e; }; S.move = (x) => { st = x; }; S.asks = () => S.pushes.filter(([u, m]) => u === U(99) && m.e === 'ask').map(([, m]) => m); S.cancelled = () => S.calls.filter(([fn]) => fn === 'cup_cancel').map(([, a]) => a.p_why); return S; };
-  { const S = mk(); clock = T0 - 4 * MIN; for (let k = 0; k < 3; k++) await S.cups.tick(true);
-    assert.equal(S.cur()[0].status, 'open', '人數不夠：不抽籤'); assert.deepEqual(S.cancelled(), [], '不取消'); assert.equal(S.asks().length, 3, '還在等就每次檢查都送（比賽頁也連著大廳，只送一次會被吃掉）'); assert.equal(new Set(S.asks().map((m) => m.n)).size, 1, '同一次用同一個 n，網頁只跳一次');
+  { const S = mk(); clock = T0 - 5 * MIN - 1000; await S.cups.tick(true); assert.equal(S.cur()[0].status, 'open', '還沒截止不抽'); clock = T0 - 5 * MIN; await S.cups.tick(true);
+    assert.equal(S.cur()[0].status, 'drawn', '不夠的隊直接棄權，不等主辦'); assert.deepEqual(S.cups.bracketOf(30).out, [1, 2, 4]); assert.deepEqual([S.asks().length, S.cancelled().length], [0, 0]); }
+  for (const size of [2, 4, 6]) { const S = setup(() => [mkCup({ id: 30, host: U(99), rest_min: 1, wait_min: 10, size, min_humans: 2, entries: [entry(0, 0), entry(1, 0), entry(2, 0, false), entry(3, 1), entry(4, 1), entry(5, 2), entry(6, 2, false)] })]);   // 他問的「3 人報名 2 人報到」：照打，沒報到的不進場
+    clock = T0 - 4 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true); assert.deepEqual(S.cups.bracketOf(30).out, [2], '只報到 1 人：棄權'); const R = [...S.rooms.values()]; assert.equal(R.length, 1); assert.deepEqual(R[0].teams.map((x) => x.map((e) => e.player).sort()), [[U(0), U(1)], [U(3), U(4)]]); assert.ok(!S.pushes.some(([, m]) => m.e === 'ask')); }
+  { const S = mk(E1); clock = T0 - 4 * MIN; for (let k = 0; k < 3; k++) await S.cups.tick(true);
+    assert.equal(S.cur()[0].status, 'open', '只有一隊夠人：不抽籤'); assert.deepEqual(S.cancelled(), [], '不取消'); assert.equal(S.asks().length, 3, '還在等就每次檢查都送（比賽頁也連著大廳，只送一次會被吃掉）'); assert.equal(new Set(S.asks().map((m) => m.n)).size, 1, '同一次用同一個 n，網頁只跳一次');
     assert.deepEqual(await S.cups.run(30, 'draw', { t: 1 }), { ok: 1 }); const br = S.cups.bracketOf(30);
     assert.deepEqual(br.out, [4], '四隊剛好：一個都沒報到的第五隊棄權，不補（補了反而有人輪空）'); assert.equal(br.rounds[0].length, 2, 'A、B、C、D 四隊都打'); assert.equal(S.rooms.size, 0, '還沒到開賽時間');
-    clock = T0 + 1000; await S.cups.tick(true); assert.equal(S.rooms.size, 2); assert.deepEqual([...S.rooms.values()].flatMap((r) => r.teams.map((x) => x.length)).sort(), [1, 1, 4, 4]);
+    clock = T0 + 1000; await S.cups.tick(true); assert.equal(S.rooms.size, 2); assert.deepEqual([...S.rooms.values()].flatMap((r) => r.teams.map((x) => x.length)).sort(), [1, 1, 2, 4]);
     assert.match((await S.cups.run(30, 'draw', { t: 1 })).err, /已經抽籤/); }
   // 12-25 使用者「要，整隊電腦補」：三隊有來、第四隊報名沒報到 → 整隊電腦，四隊照打、沒有人輪空；季軍戰、結算都照常
   { const E3 = [entry(0, 0), entry(1, 1, false), entry(2, 1, false), entry(3, 2), entry(4, 2), entry(5, 3), entry(6, 3)], S = mk(E3); clock = T0 - 4 * MIN; await S.cups.tick(true); assert.equal(S.cur()[0].status, 'open', '先問主辦');
@@ -239,9 +244,9 @@ assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], 
     assert.deepEqual(n([entry(0, 0), entry(1, 1), entry(2, 2), no(3, 3), no(4, 4)]), [[0, 1, 2, 3], [4]], '只補到四隊'); assert.deepEqual(n([entry(0, 0), entry(1, 1), no(2, 2)]), [[0, 1], [2]], '兩隊剛好打決賽，不補');
     assert.deepEqual(n([entry(0, 0), no(1, 1), no(2, 2)]), [[0], [1, 2]], '只有一隊有來：不補，不能一隊打電腦拿冠軍'); assert.deepEqual(n([entry(0, 0), entry(1, 1), entry(2, 2), no(3, 3), no(4, 4)], { format: 'rr' }), [[0, 1, 2, 3], [4]], '循環賽補成雙數');
     assert.deepEqual(closeSignup(mkCup({ min_humans: 1 }), () => 0, [entry(0, 0), entry(1, 1), entry(2, 2), no(3, 3)]).out, [3], '沒按（或按棄權）照舊'); }
-  { const S = mk(); clock = T0 + 6 * MIN; await S.cups.tick(true); assert.equal(S.rooms.size, 0);   // 過了開賽時間才決定：抽完馬上開打
-    assert.deepEqual(await S.cups.run(30, 'draw', { t: 0 }), { ok: 1 }); assert.deepEqual(S.cups.bracketOf(30).out, [1, 2, 4]); assert.equal(S.rooms.size, 1, '馬上開打'); }
-  { const S = mk(); clock = T0 - 4 * MIN; await S.cups.tick(true); S.set(E4.filter((e) => e.team === 0 || e.team === 3)); clock += MIN; await S.cups.tick(true); assert.equal(S.cur()[0].status, 'drawn', '人補齊了自動抽籤'); }
+  { const S = mk(); clock = T0 + 6 * MIN; await S.cups.tick(true); await S.cups.tick(true);   // 伺服器到開賽後才活過來：一樣自動棄權，接著開打
+    assert.deepEqual(S.cups.bracketOf(30).out, [1, 2, 4]); assert.equal(S.rooms.size, 1, '馬上開打'); }
+  { const S = mk(E1); clock = T0 - 4 * MIN; await S.cups.tick(true); assert.equal(S.cur()[0].status, 'open'); S.set(E4.filter((e) => e.team === 0 || e.team === 3)); clock += MIN; await S.cups.tick(true); assert.equal(S.cur()[0].status, 'drawn', '人補齊了自動抽籤'); }
   { const S = mk(E4.slice(0, 5)); S.set(E4.slice(0, 4)); clock = T0 - 4 * MIN; await S.cups.tick(true); assert.deepEqual(S.cancelled(), []);   // 只有一隊
     assert.match((await S.cups.run(30, 'draw', { t: 1 })).err, /不到兩隊/); assert.match((await S.cups.run(30, 'draw', { t: 0 })).err, /不到兩隊/);
     S.move(clock + 15 * MIN); await S.cups.tick(true); clock += 11 * MIN; await S.cups.tick(true); assert.equal(new Set(S.asks().map((m) => m.n)).size, 2, '延長之後還是不夠：算新的一次，網頁再跳'); assert.deepEqual(S.cancelled(), []);
@@ -259,7 +264,7 @@ assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], 
   { const S = await room(); clock = T0 + 3 * MIN; S.go = 'ff'; const a = S.m().a, m = S.m(); await S.cups.tick(true); assert.equal(m.ff, 1, '主辦判棄賽'); assert.equal(m.w, a); assert.match(S.closed[0], /沒有進場，棄賽/); }
   { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); assert.deepEqual(await S.cups.run(30, 'redo', { r: 0, i: 0 }), { ok: 1 }); assert.ok(S.rooms.size === 2 && !S.m().ask && S.m().at === clock, '再等一次：重開房間重新等'); }
   { const S = await room(); S.pr = { started: false, side: [[3, 0], [3, 0]] }; clock = T0 + 11 * MIN; await S.cups.tick(true); assert.equal(S.m().st, 'play', '兩隊都沒來也等主辦'); assert.equal(S.m().ask, 3); }
-  { const S = mk(); S.deps.push = ((p) => (u, m) => { p(u, m); return u === U(99) ? S.on : 1; })(S.deps.push); S.on = 0; clock = T0 - 4 * MIN; await S.cups.tick(true); await S.cups.tick(true); assert.equal(S.asks().length, 2, '主辦不在線：下次再送'); S.on = 1; await S.cups.tick(true); await S.cups.tick(true); assert.equal(S.asks().length, 4, '主辦不在線、回來都收得到');
+  { const S = mk(E1); S.deps.push = ((p) => (u, m) => { p(u, m); return u === U(99) ? S.on : 1; })(S.deps.push); S.on = 0; clock = T0 - 4 * MIN; await S.cups.tick(true); await S.cups.tick(true); assert.equal(S.asks().length, 2, '主辦不在線：下次再送'); S.on = 1; await S.cups.tick(true); await S.cups.tick(true); assert.equal(S.asks().length, 4, '主辦不在線、回來都收得到');
     const n = createCups(S.deps); await n.tick(true); assert.equal(S.cur()[0].status, 'open'); assert.equal(S.asks().length, 5, '台北重開：照樣等主辦、再通知'); assert.deepEqual(await n.run(30, 'draw', { t: 1 }), { ok: 1 }); }
   { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); assert.equal(S.m().ask, 2); S.rooms.clear(); const n = createCups(S.deps); clock += MIN; await n.tick(true); let m = n.bracketOf(30).rounds[0][0]; assert.ok(m.st === 'play' && !m.ask && m.at === clock && S.rooms.size === 1, '等主辦時台北重開：房間重開、大家再進場');
     clock += 11 * MIN; await n.tick(true); m = n.bracketOf(30).rounds[0][0]; assert.equal(m.ask, 2, '還是沒來就再等主辦');

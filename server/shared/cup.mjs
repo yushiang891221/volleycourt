@@ -147,13 +147,14 @@ export function createCups(deps) {
       if (t < start - mins(CLOSE_MIN)) { say.delete(c.id); return; }
       const list = await entries(c, true), how = say.get(c.id);
       const { ok, out, bracket } = closeSignup(how === 1 ? { ...c, min_humans: 1 } : c, deps.rand, list, how === 1);
-      // 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：有隊人數不夠、或不到兩隊 → 不抽籤、不取消，等主辦按（run 的 draw、資料庫的 cup_delay／cup_stop）；
+      // 12-25 使用者「時間逾時沒到不要直接取消比賽」「讓主辦處理 讓主辦決定」：報到夠的不到兩隊 → 不抽籤、不取消，等主辦按（run 的 draw、資料庫的 cup_delay／cup_stop）；
+      //   12-31 使用者「用最爛的電腦補 不足2人報到直接棄權」：有兩隊以上夠人就直接抽籤，不到 min_humans 的隊棄權、不停下來問主辦
       //   等的時候人補齊了就自動抽籤。開賽時間過 1 小時都沒人處理才取消退費（報名費不能一直卡著）。沒有主辦的官方比賽照舊
-      if (c.host && (!bracket || (how == null && out.length))) {
+      if (c.host && !bracket) {
         say.delete(c.id);
         if (t - start > HOST_MAX) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '主辦沒有處理' }); log(c.id, '取消：報到不夠，1 小時沒人處理'); return; }
         const k = `${c.id}:ask:${start}`;
-        if (!done.has(k)) { done.add(k); log(c.id, '報到人數不夠，等主辦決定', '夠', ok.map(letter).join('') || '無', '不夠', out.map(letter).join('') || '無'); pushAll(users(list), { k: 'cup', e: 'update', cup: info(c) }); }
+        if (!done.has(k)) { done.add(k); log(c.id, '報到夠的不到兩隊，等主辦決定', '夠', ok.map(letter).join('') || '無', '不夠', out.map(letter).join('') || '無'); pushAll(users(list), { k: 'cup', e: 'update', cup: info(c) }); }
         askHost(c, { n: start });
         return;
       }
