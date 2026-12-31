@@ -1,5 +1,5 @@
-// 盃賽獎品球衣「2027」：白底、正面 2（排球）27 撞破球衣、背面羊頭（2027 羊年），黑連肩袖、金領口金袖口。元旦盃前四名才有。
-//   12-31 使用者：「不夠帥」「這是遊戲」「要確保圖片品質，不是向量圖形」「用 blender 畫」「羊頭不要那麼恐怖、不要那麼立體寫實」「2027 在前面、羊頭在後面」「不要寫 champion」
+// 盃賽獎品球衣「2027」：白底、正面 2（排球）27、背面羊頭撞破球衣（2027 羊年），黑連肩袖、金領口金袖口。元旦盃前四名才有。
+//   12-31 使用者：「不夠帥」「這是遊戲」「要確保圖片品質，不是向量圖形」「用 blender 畫」「羊頭不要那麼恐怖、不要那麼立體寫實」「2027 在前面、羊頭在後面」「不要寫 champion」「前面不要裂痕」「新的羊比較好，但顏色配色原本 blender 的比較好」（黑金紅）
 //   圖是 Blender 建模上色算出來的（交接/角色工具/造型間/獎品2027/ram2.py、compose2.py），已經照布料每個高度拉長多少先壓過，穿上身球才是圓的。
 //   畫布座標跟 jersey.js 的 drawJerseyTorso 一樣：正面中心 x＝w/2，背面中心在 x＝0 和 x＝w（接縫兩邊各一半）。
 export const J2027 = { name: '2027', body: '#FBFAF6', ink: '#0B1B3A', hot: '#D8330A', sun: '#FFA400', trim: '#A87400', sleeve: '#0A0A0F' };   // trim 看起來比較暗：遊戲燈光會變亮，畫面上才是金色
@@ -46,7 +46,7 @@ export function load2027() {
   return (ART.wait ||= new Promise((ok) => {
     const m = new Image(); m.onload = () => (m.decode ? m.decode().catch(() => {}) : Promise.resolve()).then(() => { ART.img = m; ok(); });   // 先在背景解開，畫上去時才不會頓
     m.onerror = () => { ART.bad = true; ok(); };
-    m.src = new URL('../assets/img/tee2027.webp?v=1', import.meta.url).href;
+    m.src = new URL('../assets/img/tee2027.webp?v=2', import.meta.url).href;
   }));
 }
 export function draw2027(x, w, h) {
