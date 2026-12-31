@@ -115,7 +115,7 @@ test('6v6 MB stays inside OH/OP/S wings, including humans and crossed starting p
 });
 
 test('3/4/5: eligible double blockers do not converge onto one outer position', () => {
-  for (const n of [3, 4, 5]) for (const team of [0, 1]) {
+  for (const n of [3, 5]) for (const team of [0, 1]) {
     const { c, VM, sd } = setup(team, n - 1, 'normal', 0, n), th = { z: 0 };
     const pair = c.vmSmallBlockers(team, th);
     if (pair.length === 1) assert.equal(c.vmBlockLane(VM.ai.get(pair[0]), th), 0);
@@ -123,6 +123,17 @@ test('3/4/5: eligible double blockers do not converge onto one outer position', 
       const a = c.vmBlockLane(VM.ai.get(pair[0]), th) / sd, b = c.vmBlockLane(VM.ai.get(pair[1]), th) / sd;
       assert(a > b); assert(Math.abs(a - b) > .6 && Math.abs(a - b) < .95);
     }
+  }
+});
+
+// 2027-01-01 使用者「前排攔網應該是誰打都要雙摳」：左、中、右、站多遠都兩個一起，左邊的人在左
+test('4: both front players always block together, left player on the left', () => {
+  for (const team of [0, 1]) for (const L of [-3.6, -1.5, 0, 1.5, 3.6]) {
+    const { c, VM, sd } = setup(team, 3, 'normal', 0, 4), th = { z: sd * L }, [, , l, r] = VM.rot[team], at = (id) => (th.z + c.vmBlockLane(VM.ai.get(id), th)) / sd;
+    assert(c.vm6BlockPick(VM.ai.get(l), th) && c.vm6BlockPick(VM.ai.get(r), th), `從 ${L} 打，沒有兩個人攔`); assert(!c.vm6BlockPick(VM.ai.get(VM.rot[team][0]), th), '後排跑去攔網');
+    assert(at(l) - at(r) > .6 && at(l) - at(r) < .95, `從 ${L} 打，兩個人站 ${at(l).toFixed(2)}、${at(r).toFixed(2)}`); assert(Math.abs((at(l) + at(r)) / 2 - L) < .3);
+    if (Math.abs(L) > 3) continue; const h = { x: sd * .6, z: sd * (L + .1) }; VM.ai.delete(l); c.vmPos = (id) => (id === l ? h : VM.ai.get(id));   // 左前是真人、已經在網前：電腦站他右邊，不擠他
+    assert(h.z / sd - at(r) > .75 && h.z / sd - at(r) < .95, `真人在 ${h.z / sd}，電腦站 ${at(r).toFixed(2)}`);
   }
 });
 
