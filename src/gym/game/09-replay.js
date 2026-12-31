@@ -366,7 +366,7 @@ function rpLandRing(A, live) {
     const L = S[i].land; if (L && RP.t < L.t + 0.3) B = { h: S[i].h, x: L.x, z: L.z };
   }
   if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = false;   // 比賽當下的圈先收起來
-  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(mapRingBase(m, 0.36)); }
+  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#F2B705', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(mapRingBase(m, 0.28, 0.36)); }
   mapRingLook(m); m.visible = !!B; if (B) m.position.set(B.x, 0.02, B.z);
 }
 const RP_TRAIL_CAP = 900;

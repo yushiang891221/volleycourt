@@ -300,15 +300,24 @@ function mapCutMat(mat) {   // 小圖、光帶共用：材質的 userData.cut.va
   };
   return mat;
 }
-// 12-31 使用者「稻田看不到落點圈」：圈一直都有畫，是淡白的圈跟水面反光、腳步的水波太像 → 沙灘、雪地、稻田的圈底下墊一片淡淡的深色、圈本身亮一點。室內、體育館照舊
-function mapRingBase(m, r) {
-  const d = m.userData.base = new THREE.Mesh(new THREE.CircleGeometry(r + 0.05, 40), m.material.clone()); d.material.color.set('#0B0A08'); d.material.opacity = 0.42; d.renderOrder = -1; d.raycast = () => {}; d.visible = false; m.add(d);
+// 12-31 使用者「稻田看不到落點圈」：圈一直都有畫，是淡白的圈跟水面反光、腳步的水波太像 → 沙灘、雪地、稻田的圈底下墊一片淡淡的深色、圈本身亮一點
+//   12-31 圈全部改黃色（使用者「落地圈可以全部用黃色的嗎」）：木地板、橘色球場上黃色不夠跳 → 圈的兩邊都加一道深色細邊（沙灘、雪地、稻田再墊整片；使用者「現在白色的在沙灘上有點不顯眼」）
+function ringGeo(a, b, cut) {   // cut＝斷成四段（攻擊點）
+  const g = new THREE.RingGeometry(a, b, 40); if (cut) g.setIndex([...g.index.array].filter((_, i) => ((i / 6) | 0) % 10 > 1)); return g;
+}
+function mapRingBase(m, a, b, cut) {
+  const mk = (geo, op) => { const d = new THREE.Mesh(geo, m.material.clone()); d.material.color.set('#0B0A08'); d.material.opacity = op; d.renderOrder = -1; d.raycast = () => {}; d.visible = false; m.add(d); return d; };
+  m.userData.base = mk(new THREE.CircleGeometry(b + 0.05, 40), 0.42); m.userData.edge = mk(ringGeo(Math.max(0.01, a - 0.03), b + 0.03, cut), 0.6);
   m.userData.op0 = m.material.opacity; return m;
 }
+// 圈的顏色：黃 #F2B705、該跳了＝綠 #30A46C。電腦最後那段調色（AgX）會把黃洗成土黃，在沙灘上跟沙一個樣 → 電腦給反算過的值（線性，可以超過 1、是負的），調完剛好是原色
+const RING_PC = [[2.3723, 0.5468, -0.2963], [-0.0559, 0.4017, 0.1046]];
+function ringCol(m, go) { if (vbDirect()) m.material.color.set(go ? '#30A46C' : '#F2B705'); else m.material.color.setRGB(...RING_PC[go ? 1 : 0]); }
 function mapRingLook(m) {
-  const s = mapSoft(), u = m.userData, d = vbDirect(), k = (MAPX.kind || '') + d; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s;
-  const a = MAPX.kind === 'paddy' ? 0.42 : 0.28; u.base.material.opacity = d ? a : 1 - Math.pow(1 - a, 2.2);   /* 電腦先混色、最後才調色，同樣的透明度會淡很多 → 換算成跟手機一樣深 */
-  m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0;
+  const s = mapSoft(), u = m.userData, d = vbDirect(), k = (MAPX.kind || '') + d; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s; u.edge.visible = true;
+  const ink = (a) => d ? a : 1 - Math.pow(1 - a, 2.2);   /* 電腦先混色、最後才調色，同樣的透明度會淡很多 → 換算成跟手機一樣深 */
+  u.base.material.opacity = ink(MAPX.kind === 'paddy' ? 0.42 : 0.34); u.edge.material.opacity = ink((s ? 0.75 : 0.6) * u.op0);
+  m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0; ringCol(m);
 }
 function mapSandColor(x, z, col, i) {
   if (MAPX.kind === 'snow') return snowColor(x, z, col, i);

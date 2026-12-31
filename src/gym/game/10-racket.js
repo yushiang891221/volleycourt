@@ -131,7 +131,7 @@ function rkStart(c, o = {}) {
   RK.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false, ...FLOOR_PO })); RK.shadow.rotation.x = -Math.PI / 2; scene.add(RK.shadow);
   RK.trailN = 18; RK.trailPts = []; RK.trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: RK.trailN }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.45 })); RK.trail.frustumCulled = false; scene.add(RK.trail);
   const ring = (a, b, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
-  RK.landM = ring(0.1, 0.16, '#FFFFFF'); RK.stanceM = ring(0.34, 0.42, '#FFFFFF');
+  RK.landM = ring(0.1, 0.16, '#F2B705'); RK.stanceM = ring(0.34, 0.42, '#FFFFFF');
   STA.v = 1; STA.lock = false; RK.cam = null; RK.look = null; RK.hitN = 0; RK.rally = 0; RK.bounceReq = 0; RK.waitPt = null; RK.acc = 0; RK.clock = 0; RK.next = null;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   skill.mode = null; hands.visible = false; $('wk-combo').hidden = true; walk.keys.clear();
@@ -506,7 +506,7 @@ function rkVisuals(myPlan, now) {
   // 落點提示、站位圈（金色＝可以殺、紅色＝可以進攻）
   const hint = RK.opt.hint && b.live;
   RK.landM.visible = !!(hint && RK.path && RK.path.land && !b.bounces && !b.netHit);
-  if (RK.landM.visible) { const [lx, lz] = rkW(c, RK.path.land[0], RK.path.land[1]); RK.landM.position.set(lx, 0.015, lz); const out = Math.abs(RK.path.land[0]) > S.HL || Math.abs(RK.path.land[1]) > S.HW; RK.landM.material.color.set(out ? '#9AA4B2' : '#FFFFFF'); }
+  if (RK.landM.visible) { const [lx, lz] = rkW(c, RK.path.land[0], RK.path.land[1]); RK.landM.position.set(lx, 0.015, lz); const out = Math.abs(RK.path.land[0]) > S.HL || Math.abs(RK.path.land[1]) > S.HW; RK.landM.material.color.set(out ? '#9AA4B2' : '#F2B705'); }
   RK.stanceM.visible = !!(hint && myPlan && b.by !== RK.my);
   if (RK.stanceM.visible) {
     const [sx, sz] = rkW(c, myPlan.x, myPlan.z); RK.stanceM.position.set(sx, 0.016, sz);

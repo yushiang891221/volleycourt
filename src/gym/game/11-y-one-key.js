@@ -287,7 +287,7 @@ function okStand() {
     OK1.st = [mk(0.42, 0.56, 40), mk(0.6, 0.66, 40), mk(0.001, 0.26, 3)];
   }
   const [a, o, w] = OK1.st; a.visible = o.visible = w.visible = !!g; if (!g) return;
-  const dx = g[0] - walk.x, dz = g[1] - walk.z, d = Math.hypot(dx, dz), col = P.act === 'recv' && okOut(P.b) ? '#E5484D' : d < 0.45 ? '#3DDC84' : '#FFFFFF';
+  const dx = g[0] - walk.x, dz = g[1] - walk.z, d = Math.hypot(dx, dz), col = P.act === 'recv' && okOut(P.b) ? '#E5484D' : d < 0.45 ? '#3DDC84' : '#F2B705';
   a.position.set(g[0], 0.021, g[1]); o.position.set(g[0], 0.021, g[1]); for (const m of OK1.st) m.material.color.set(col);
   o.scale.setScalar(1 + 1.5 * clamp((P.t ?? 1) / 1.2, 0, 1)); w.visible = d > 1.1; if (w.visible) { w.position.set(walk.x + (dx / d) * 0.85, 0.021, walk.z + (dz / d) * 0.85); w.rotation.z = Math.atan2(-dz, dx); }
   if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = VB.ringPass.visible = false;   // 只留一個圈，不要好幾個疊在一起

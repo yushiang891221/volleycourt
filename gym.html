@@ -5979,15 +5979,24 @@ function mapCutMat(mat) {   // 小圖、光帶共用：材質的 userData.cut.va
   };
   return mat;
 }
-// 12-31 使用者「稻田看不到落點圈」：圈一直都有畫，是淡白的圈跟水面反光、腳步的水波太像 → 沙灘、雪地、稻田的圈底下墊一片淡淡的深色、圈本身亮一點。室內、體育館照舊
-function mapRingBase(m, r) {
-  const d = m.userData.base = new THREE.Mesh(new THREE.CircleGeometry(r + 0.05, 40), m.material.clone()); d.material.color.set('#0B0A08'); d.material.opacity = 0.42; d.renderOrder = -1; d.raycast = () => {}; d.visible = false; m.add(d);
+// 12-31 使用者「稻田看不到落點圈」：圈一直都有畫，是淡白的圈跟水面反光、腳步的水波太像 → 沙灘、雪地、稻田的圈底下墊一片淡淡的深色、圈本身亮一點
+//   12-31 圈全部改黃色（使用者「落地圈可以全部用黃色的嗎」）：木地板、橘色球場上黃色不夠跳 → 圈的兩邊都加一道深色細邊（沙灘、雪地、稻田再墊整片；使用者「現在白色的在沙灘上有點不顯眼」）
+function ringGeo(a, b, cut) {   // cut＝斷成四段（攻擊點）
+  const g = new THREE.RingGeometry(a, b, 40); if (cut) g.setIndex([...g.index.array].filter((_, i) => ((i / 6) | 0) % 10 > 1)); return g;
+}
+function mapRingBase(m, a, b, cut) {
+  const mk = (geo, op) => { const d = new THREE.Mesh(geo, m.material.clone()); d.material.color.set('#0B0A08'); d.material.opacity = op; d.renderOrder = -1; d.raycast = () => {}; d.visible = false; m.add(d); return d; };
+  m.userData.base = mk(new THREE.CircleGeometry(b + 0.05, 40), 0.42); m.userData.edge = mk(ringGeo(Math.max(0.01, a - 0.03), b + 0.03, cut), 0.6);
   m.userData.op0 = m.material.opacity; return m;
 }
+// 圈的顏色：黃 #F2B705、該跳了＝綠 #30A46C。電腦最後那段調色（AgX）會把黃洗成土黃，在沙灘上跟沙一個樣 → 電腦給反算過的值（線性，可以超過 1、是負的），調完剛好是原色
+const RING_PC = [[2.3723, 0.5468, -0.2963], [-0.0559, 0.4017, 0.1046]];
+function ringCol(m, go) { if (vbDirect()) m.material.color.set(go ? '#30A46C' : '#F2B705'); else m.material.color.setRGB(...RING_PC[go ? 1 : 0]); }
 function mapRingLook(m) {
-  const s = mapSoft(), u = m.userData, d = vbDirect(), k = (MAPX.kind || '') + d; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s;
-  const a = MAPX.kind === 'paddy' ? 0.42 : 0.28; u.base.material.opacity = d ? a : 1 - Math.pow(1 - a, 2.2);   /* 電腦先混色、最後才調色，同樣的透明度會淡很多 → 換算成跟手機一樣深 */
-  m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0;
+  const s = mapSoft(), u = m.userData, d = vbDirect(), k = (MAPX.kind || '') + d; if (!u.base || u.look === k) return; u.look = k; u.base.visible = s; u.edge.visible = true;
+  const ink = (a) => d ? a : 1 - Math.pow(1 - a, 2.2);   /* 電腦先混色、最後才調色，同樣的透明度會淡很多 → 換算成跟手機一樣深 */
+  u.base.material.opacity = ink(MAPX.kind === 'paddy' ? 0.42 : 0.34); u.edge.material.opacity = ink((s ? 0.75 : 0.6) * u.op0);
+  m.material.opacity = s ? Math.min(1, u.op0 + 0.25) : u.op0; ringCol(m);
 }
 function mapSandColor(x, z, col, i) {
   if (MAPX.kind === 'snow') return snowColor(x, z, col, i);
@@ -21114,7 +21123,7 @@ function rpLandRing(A, live) {
     const L = S[i].land; if (L && RP.t < L.t + 0.3) B = { h: S[i].h, x: L.x, z: L.z };
   }
   if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = false;   // 比賽當下的圈先收起來
-  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(mapRingBase(m, 0.36)); }
+  let m = RP.landM; if (!m || m.parent !== RP.g) { if (!B) return; m = RP.landM = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: '#F2B705', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; RP.g.add(mapRingBase(m, 0.28, 0.36)); }
   mapRingLook(m); m.visible = !!B; if (B) m.position.set(B.x, 0.02, B.z);
 }
 const RP_TRAIL_CAP = 900;
@@ -22827,7 +22836,7 @@ function rkStart(c, o = {}) {
   RK.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false, ...FLOOR_PO })); RK.shadow.rotation.x = -Math.PI / 2; scene.add(RK.shadow);
   RK.trailN = 18; RK.trailPts = []; RK.trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: RK.trailN }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.45 })); RK.trail.frustumCulled = false; scene.add(RK.trail);
   const ring = (a, b, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
-  RK.landM = ring(0.1, 0.16, '#FFFFFF'); RK.stanceM = ring(0.34, 0.42, '#FFFFFF');
+  RK.landM = ring(0.1, 0.16, '#F2B705'); RK.stanceM = ring(0.34, 0.42, '#FFFFFF');
   STA.v = 1; STA.lock = false; RK.cam = null; RK.look = null; RK.hitN = 0; RK.rally = 0; RK.bounceReq = 0; RK.waitPt = null; RK.acc = 0; RK.clock = 0; RK.next = null;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   skill.mode = null; hands.visible = false; $('wk-combo').hidden = true; walk.keys.clear();
@@ -23202,7 +23211,7 @@ function rkVisuals(myPlan, now) {
   // 落點提示、站位圈（金色＝可以殺、紅色＝可以進攻）
   const hint = RK.opt.hint && b.live;
   RK.landM.visible = !!(hint && RK.path && RK.path.land && !b.bounces && !b.netHit);
-  if (RK.landM.visible) { const [lx, lz] = rkW(c, RK.path.land[0], RK.path.land[1]); RK.landM.position.set(lx, 0.015, lz); const out = Math.abs(RK.path.land[0]) > S.HL || Math.abs(RK.path.land[1]) > S.HW; RK.landM.material.color.set(out ? '#9AA4B2' : '#FFFFFF'); }
+  if (RK.landM.visible) { const [lx, lz] = rkW(c, RK.path.land[0], RK.path.land[1]); RK.landM.position.set(lx, 0.015, lz); const out = Math.abs(RK.path.land[0]) > S.HL || Math.abs(RK.path.land[1]) > S.HW; RK.landM.material.color.set(out ? '#9AA4B2' : '#F2B705'); }
   RK.stanceM.visible = !!(hint && myPlan && b.by !== RK.my);
   if (RK.stanceM.visible) {
     const [sx, sz] = rkW(c, myPlan.x, myPlan.z); RK.stanceM.position.set(sx, 0.016, sz);
@@ -26153,14 +26162,15 @@ function vbNpcSet(b) {
   b.npcT = performance.now(); b.mine = false; n.up = 0.5;
   vbSendSet(b, tx, tz, o.y, o.T, o.k, '陪練', b.m.position.clone().lerp(new THREE.Vector3(n.x, 2.35, n.z), 0.7));
 }
-// ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
+// ---- 地上的圈：12-31 使用者「落地圈可以全部用黃色的嗎」→ 全部同一個黃，靠形狀分：
+//   一整圈＝球會掉在這（重扣中間多一小圈）；細的、淡的＝掉在對面；粗的、斷成四段、會跳動（該跳時變綠）＝攻擊點，舉過來的球會經過那裡
 function vbRingsMake() {
   if (VB.ringLand) return;
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return mapRingBase(m, b2); };
-  VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
-  VB.ringFar = mk(0.3, 0.345, '#FFFFFF'); VB.ringFar.material.opacity = VB.ringFar.userData.op0 = 0.5;   // 12-30 掉在對面半場的：細一點、淡一點，一眼分得出不是要你去接
-  const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
-  /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
+  const mk = (a, b2, col, cut) => { const m = new THREE.Mesh(ringGeo(a, b2, cut), new THREE.MeshBasicMaterial({ color: col, toneMapped: false /* 照原色：不然洗成米白 */, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return mapRingBase(m, a, b2, cut); };
+  VB.ringLand = mk(0.28, 0.36, '#F2B705'); VB.ringSet = mk(0.4, 0.54, '#F2B705', true); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
+  VB.ringFar = mk(0.3, 0.345, '#F2B705'); VB.ringFar.material.opacity = VB.ringFar.userData.op0 = 0.55;   // 12-30 掉在對面半場的：細一點、淡一點，一眼分得出不是要你去接
+  const hot = VB.ringHot = mk(0.1, 0.2, '#F2B705'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
+  /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：中間多一小圈
 }
 /* 12-29 使用者「跟企聯打的時候 他球速太快了 沒有出現落點圈」：重扣只飛 0.45 秒，圈在球剩 0.8 公尺高就先收掉，看不清楚落在哪。
    球掉完最後這段圈都留著，落地後再留 0.3 秒；有人碰到球就馬上收。只是多畫一下：VB.target 照舊，不會帶人跑、不影響判定 */
@@ -26202,17 +26212,17 @@ function vbSetRing(now) {
   if (s.b.lk !== D.lk || vbDown(s.b) || s.b.v.y < 0 && s.b.m.position.y < 2.2) return false;
   if (typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 /* 正在教攔網：地上只留你要站的那個黃圈 */) return false;
   if (!VM.on) return true; const t = vmTeamOf(vmMe()), on = t >= 0 && (VM.six ? vbForMe(s) : Math.sign(vmL(s.x, s.z)[0]) === vmSide(t));
-  if (D.on === undefined || D.on === on) { D.on = on; D.t = now; } else if (now - D.t > 250) { D.on = on; D.t = now; }   // 兩個人離攻擊點差不多遠時，「是不是舉給我的」會來回變：連續 0.25 秒都變了才換，黃圈白圈不會一直閃
+  if (D.on === undefined || D.on === on) { D.on = on; D.t = now; } else if (now - D.t > 250) { D.on = on; D.t = now; }   // 兩個人離攻擊點差不多遠時，「是不是舉給我的」會來回變：連續 0.25 秒都變了才換，攻擊點和落點圈不會來回閃
   return D.on;
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
-  if (typeof mapRingLook === 'function') for (const m of [VB.ringLand, VB.ringFar, VB.ringSet]) mapRingLook(m);
+  if (typeof mapRingLook === 'function') for (const m of [VB.ringLand, VB.ringFar, VB.ringSet, VB.ringHot]) mapRingLook(m);
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
   /* 12-26 使用者「多數玩家會覺得沒看到落點圈 然後又把我人往那邊拉」→ 選「圈移到要站的地方」：平常圈在球落地的地方（看得出會不會出界）；
      接球、舉球輔助開始帶你跑（VB.stand，每格更新），圈 0.18 秒滑到你要站的位置，人剛好跑進圈裡；自己推方向、放開就滑回落點。地上永遠只有一個圈 */
   const now = performance.now(), w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
-  const set = vbSetRing(now), t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w || (typeof vbFlyRing === 'function' ? vbFlyRing() : null);   // set＝黃圈亮著：舉給你扣的那顆不再疊一個白圈
+  const set = vbSetRing(now), t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w || (typeof vbFlyRing === 'function' ? vbFlyRing() : null);   // set＝黃圈亮著：舉給你扣的那顆不再疊一個落點圈
   const M = t && t.far && VB.ringFar || VB.ringLand; VB.ringLand.visible = !!t && VBSettings.values.landing && !set && M === VB.ringLand; if (VB.ringFar) VB.ringFar.visible = !!t && VBSettings.values.landing && !set && M === VB.ringFar;
   if (t) {
     const pr = t.at ? t : vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
@@ -26264,7 +26274,7 @@ function vbCue() {
   if (cue && kc && cue[0] !== 'ready') cue[1] = cue[1].replace(/（.*?）/, '');   // 右邊已經有大按鍵提示，中間只留「跳！」這種時機字
   if (cue && !touch) cue[1] = cue[1].replaceAll('空白鍵', VBSettings.keyName(VBSettings.values.keys[' '])).replaceAll('（B）', '（' + VBSettings.keyName(VBSettings.values.keys.b) + '）');
   if (!cue) { el.hidden = true; } else { el.hidden = false; el.dataset.k = cue[0]; if (el.textContent !== uiT(cue[1])) el.textContent = cue[1]; }
-  if (VB.ringSet) VB.ringSet.material.color.set(cue && cue[0] === 'jump' ? '#30A46C' : '#F2B705');
+  if (VB.ringSet) ringCol(VB.ringSet, !!cue && cue[0] === 'jump');
 }
 // ---- WEB-010 比賽紀錄：開房比賽（練習不算）結束時，每個真人把自己的結果記進帳號
 //   房主統計每個人的扣球／攔網／發球得分、失誤、一球內攔網次數；自己的完美接球、舉球次數和連擊持球在自己的遊戲裡算
@@ -27118,7 +27128,7 @@ function okStand() {
     OK1.st = [mk(0.42, 0.56, 40), mk(0.6, 0.66, 40), mk(0.001, 0.26, 3)];
   }
   const [a, o, w] = OK1.st; a.visible = o.visible = w.visible = !!g; if (!g) return;
-  const dx = g[0] - walk.x, dz = g[1] - walk.z, d = Math.hypot(dx, dz), col = P.act === 'recv' && okOut(P.b) ? '#E5484D' : d < 0.45 ? '#3DDC84' : '#FFFFFF';
+  const dx = g[0] - walk.x, dz = g[1] - walk.z, d = Math.hypot(dx, dz), col = P.act === 'recv' && okOut(P.b) ? '#E5484D' : d < 0.45 ? '#3DDC84' : '#F2B705';
   a.position.set(g[0], 0.021, g[1]); o.position.set(g[0], 0.021, g[1]); for (const m of OK1.st) m.material.color.set(col);
   o.scale.setScalar(1 + 1.5 * clamp((P.t ?? 1) / 1.2, 0, 1)); w.visible = d > 1.1; if (w.visible) { w.position.set(walk.x + (dx / d) * 0.85, 0.021, walk.z + (dz / d) * 0.85); w.rotation.z = Math.atan2(-dz, dx); }
   if (VB.ringLand) VB.ringLand.visible = VB.ringFar.visible = VB.ringSet.visible = VB.ringPass.visible = false;   // 只留一個圈，不要好幾個疊在一起

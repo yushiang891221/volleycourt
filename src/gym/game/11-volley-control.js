@@ -2834,14 +2834,15 @@ function vbNpcSet(b) {
   b.npcT = performance.now(); b.mine = false; n.up = 0.5;
   vbSendSet(b, tx, tz, o.y, o.T, o.k, '陪練', b.m.position.clone().lerp(new THREE.Vector3(n.x, 2.35, n.z), 0.7));
 }
-// ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
+// ---- 地上的圈：12-31 使用者「落地圈可以全部用黃色的嗎」→ 全部同一個黃，靠形狀分：
+//   一整圈＝球會掉在這（重扣中間多一小圈）；細的、淡的＝掉在對面；粗的、斷成四段、會跳動（該跳時變綠）＝攻擊點，舉過來的球會經過那裡
 function vbRingsMake() {
   if (VB.ringLand) return;
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return mapRingBase(m, b2); };
-  VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
-  VB.ringFar = mk(0.3, 0.345, '#FFFFFF'); VB.ringFar.material.opacity = VB.ringFar.userData.op0 = 0.5;   // 12-30 掉在對面半場的：細一點、淡一點，一眼分得出不是要你去接
-  const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
-  /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
+  const mk = (a, b2, col, cut) => { const m = new THREE.Mesh(ringGeo(a, b2, cut), new THREE.MeshBasicMaterial({ color: col, toneMapped: false /* 照原色：不然洗成米白 */, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return mapRingBase(m, a, b2, cut); };
+  VB.ringLand = mk(0.28, 0.36, '#F2B705'); VB.ringSet = mk(0.4, 0.54, '#F2B705', true); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
+  VB.ringFar = mk(0.3, 0.345, '#F2B705'); VB.ringFar.material.opacity = VB.ringFar.userData.op0 = 0.55;   // 12-30 掉在對面半場的：細一點、淡一點，一眼分得出不是要你去接
+  const hot = VB.ringHot = mk(0.1, 0.2, '#F2B705'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
+  /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：中間多一小圈
 }
 /* 12-29 使用者「跟企聯打的時候 他球速太快了 沒有出現落點圈」：重扣只飛 0.45 秒，圈在球剩 0.8 公尺高就先收掉，看不清楚落在哪。
    球掉完最後這段圈都留著，落地後再留 0.3 秒；有人碰到球就馬上收。只是多畫一下：VB.target 照舊，不會帶人跑、不影響判定 */
@@ -2883,17 +2884,17 @@ function vbSetRing(now) {
   if (s.b.lk !== D.lk || vbDown(s.b) || s.b.v.y < 0 && s.b.m.position.y < 2.2) return false;
   if (typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 /* 正在教攔網：地上只留你要站的那個黃圈 */) return false;
   if (!VM.on) return true; const t = vmTeamOf(vmMe()), on = t >= 0 && (VM.six ? vbForMe(s) : Math.sign(vmL(s.x, s.z)[0]) === vmSide(t));
-  if (D.on === undefined || D.on === on) { D.on = on; D.t = now; } else if (now - D.t > 250) { D.on = on; D.t = now; }   // 兩個人離攻擊點差不多遠時，「是不是舉給我的」會來回變：連續 0.25 秒都變了才換，黃圈白圈不會一直閃
+  if (D.on === undefined || D.on === on) { D.on = on; D.t = now; } else if (now - D.t > 250) { D.on = on; D.t = now; }   // 兩個人離攻擊點差不多遠時，「是不是舉給我的」會來回變：連續 0.25 秒都變了才換，攻擊點和落點圈不會來回閃
   return D.on;
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
-  if (typeof mapRingLook === 'function') for (const m of [VB.ringLand, VB.ringFar, VB.ringSet]) mapRingLook(m);
+  if (typeof mapRingLook === 'function') for (const m of [VB.ringLand, VB.ringFar, VB.ringSet, VB.ringHot]) mapRingLook(m);
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
   /* 12-26 使用者「多數玩家會覺得沒看到落點圈 然後又把我人往那邊拉」→ 選「圈移到要站的地方」：平常圈在球落地的地方（看得出會不會出界）；
      接球、舉球輔助開始帶你跑（VB.stand，每格更新），圈 0.18 秒滑到你要站的位置，人剛好跑進圈裡；自己推方向、放開就滑回落點。地上永遠只有一個圈 */
   const now = performance.now(), w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
-  const set = vbSetRing(now), t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w || (typeof vbFlyRing === 'function' ? vbFlyRing() : null);   // set＝黃圈亮著：舉給你扣的那顆不再疊一個白圈
+  const set = vbSetRing(now), t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w || (typeof vbFlyRing === 'function' ? vbFlyRing() : null);   // set＝黃圈亮著：舉給你扣的那顆不再疊一個落點圈
   const M = t && t.far && VB.ringFar || VB.ringLand; VB.ringLand.visible = !!t && VBSettings.values.landing && !set && M === VB.ringLand; if (VB.ringFar) VB.ringFar.visible = !!t && VBSettings.values.landing && !set && M === VB.ringFar;
   if (t) {
     const pr = t.at ? t : vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t, on = !!w && w.b === t.b, R = VB.ringGo && VB.ringGo.b === t.b ? VB.ringGo : (VB.ringGo = { b: t.b, k: 0, t: now, x: pr.x, z: pr.z });
@@ -2945,7 +2946,7 @@ function vbCue() {
   if (cue && kc && cue[0] !== 'ready') cue[1] = cue[1].replace(/（.*?）/, '');   // 右邊已經有大按鍵提示，中間只留「跳！」這種時機字
   if (cue && !touch) cue[1] = cue[1].replaceAll('空白鍵', VBSettings.keyName(VBSettings.values.keys[' '])).replaceAll('（B）', '（' + VBSettings.keyName(VBSettings.values.keys.b) + '）');
   if (!cue) { el.hidden = true; } else { el.hidden = false; el.dataset.k = cue[0]; if (el.textContent !== uiT(cue[1])) el.textContent = cue[1]; }
-  if (VB.ringSet) VB.ringSet.material.color.set(cue && cue[0] === 'jump' ? '#30A46C' : '#F2B705');
+  if (VB.ringSet) ringCol(VB.ringSet, !!cue && cue[0] === 'jump');
 }
 // ---- WEB-010 比賽紀錄：開房比賽（練習不算）結束時，每個真人把自己的結果記進帳號
 //   房主統計每個人的扣球／攔網／發球得分、失誤、一球內攔網次數；自己的完美接球、舉球次數和連擊持球在自己的遊戲裡算
