@@ -34,6 +34,7 @@ async function load({ host = 'playone.fyi', search = '', path: p = '/', token = 
 
   { const { G: a, cls: c } = await load({ token: true, session: true }); assert.equal(a.isGuest(), false); assert(!c.has('guest')); for (const k of Object.keys(a.GUEST_LOCKED)) assert.equal(a.blocked(k), false); assert.equal(a.ask('ranked'), false); }
   { const { G: a } = await load({ token: true, session: false }); assert.equal(a.isGuest(), false, '登入紀錄還在、網路一時不通：不當訪客'); }
+  for (const [host, w] of [['playone.fyi', null], ['www.playone.fyi', null], ['private-test.volleycourt-static.pages.dev', 3], ['localhost', 3]]) for (const z of ['4v4', '6v6']) { const { G: a } = await load({ host, search: '' }); assert.equal(a.vsAi(`?site=bs-shenjing&practice=1&vsai=${z}&lv=3`)?.lv ?? null, w, `${host} 的 ${z}：測試站專用，正式站打不開`); }   // 01-01 加 4 對 4
   { const { G: a } = await load({ host: 'localhost', search: '?dev' }); assert.equal(a.isGuest(), false, '本機開發模式'); assert.equal(a.guestPage('?trial=1&lobby=ws://127.0.0.1:1'), 'trial'); }
   { const { G: a } = await load({ path: '/gym.html' }); assert.equal(a.ask('ranked'), true); assert.equal(location.href, 'index.html?login=1#lobby'); assert.equal(a.takeBack(), 'ranked'); assert.equal(a.takeBack(), '', '只接一次'); }
   console.log('PASS 有帳號的人什麼都不鎖；訪客按鎖住的功能會去登入並記得接回來');
