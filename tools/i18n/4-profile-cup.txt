@@ -523,6 +523,8 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 比賽暫時連不上，請稍後再試 | Cups are not available now. Please try again later | 大会に接続できません。あとでお試しください
 10 等以上才能辦比賽 | Reach level 10 to host a cup | 大会を開くにはLv10以上が必要です
 測試員：不限等級、不收錢、主辦可以留空（只有自己） | Tester: no level limit, no cost, co-hosts optional | テスター：レベル制限なし、無料、共同主催は空欄でもOK
+個人賽（點隊伍加入） | Solo entry (tap a team to join) | 個人参加（チームを選んで参加）
+球隊賽（球隊報名） | Team entry | チーム参加
 {n} 人（沒有替補） | {0} (no subs) | {0}人（控えなし）
 {n} 人（{n} 位替補） | {0} ({1} subs) | {0}人（控え{1}人）
 球隊報名費 | Team fee | チーム参加費
@@ -547,6 +549,7 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 比賽說明 | About | 説明
 每局 | Points | 1セット
 最多幾隊 | Max teams | 最大チーム数
+報名方式 | Entry type | 参加方法
 每隊最多 | Max per team | 1チームの上限
 每隊至少報到 | Min check-in | 最低チェックイン
 幾人制 | Team size | 人数

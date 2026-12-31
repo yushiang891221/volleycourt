@@ -40,5 +40,21 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   await db.query("insert into public.shop_owned(user_id, item, price) values ($1, 'band6', 200)", [P[win[0] * 2]]); assert.deepEqual((await one(P[win[0] * 2], 'public.my_looks()')).own, ['band6', 'tee2027'], '商店買的照樣在');
   const before = (await db.query('select count(*)::int as n from public.cup_gifts')).rows[0].n, d = await host(); await db.query('insert into public.cup_entries(cup_id, user_id, team, checked_at) values ($1, $2, 0, now())', [d.id, P[[0, 1, 2, 3, 4, 5].find((t) => t && !win.includes(t)) * 2]]); await done(d.id);
   assert.equal((await db.query('select count(*)::int as n from public.cup_gifts')).rows[0].n, before, '沒選獎品的盃賽不發');
+
+  // 12-31 使用者「個人報名也可以好了」「16隊單淘汰」：4 對 4 個人賽、16 隊，照真的步驟走：自己點隊伍 → 換隊 → 報到 → 抽籤 → 打完 → 前 4 名都拿到、沒來的扣信譽
+  { const { closeSignup } = await import('../server/shared/cup.mjs'), Q = []; for (let i = 0; i < 38; i++) Q.push(await db.player('個人' + i, { exp: 3000, coins: 500 }));
+    const free = () => db.query("update public.cup_moves set last_at = now() - interval '1 minute'"), join = async (u, id, t) => { await free(); return one(u, 'public.cup_join(p_id => $1, p_team => $2)', [id, t]); };
+    let x = await one(T, 'public.cup_host($1::jsonb)', [JSON.stringify({ co: [], min_lv: 1, name: '個人盃', mode: 'solo', format: 'ko', size: 4, roster: 5, min_humans: 2, max_teams: 16, fee: 0, score_to: 21, starts_at: new Date(Date.now() + 86400e3).toISOString() })]); assert.deepEqual([x.mode, x.size, x.roster, x.max_teams], ['solo', 4, 5, 16]); await gift(T, x.id, 'tee2027');
+    for (let i = 0; i < 32; i++) await join(Q[i], x.id, i >> 1);   // 16 隊各 2 人
+    for (let i = 32; i < 35; i++) await join(Q[i], x.id, 0); await assert.rejects(join(Q[35], x.id, 0), /team full/, '4 人＋1 替補滿了'); await assert.rejects(join(Q[35], x.id, 16), /bad team/);
+    x = await join(Q[34], x.id, 1); assert.equal(x.me.team, 1, '換隊'); x = await join(Q[35], x.id, 0); assert.equal(x.me.team, 0, '空出來的位子補得進去');
+    await db.query("update public.cups set starts_at = now() + interval '20 minutes', signup_until = now() + interval '15 minutes', checkin_min = 30 where id = $1", [x.id]);
+    const no = new Set([3, 30]); for (let i = 0; i < 36; i++) if (!no.has(i)) await one(Q[i], 'public.cup_checkin($1)', [x.id]);   // 3 號（隊 1）、30 號（隊 15）沒來；隊 0 五個都來，第 5 個是替補
+    x = await join(Q[36], x.id, 15); assert.equal(x.me.checked, true, '報到開始後才加入的直接算報到');
+    const E = (await db.query('select public.cup_server_entries($1) as v', [x.id])).rows[0].v, c1 = closeSignup({ ...x }, rnd, E); assert.deepEqual([c1.ok.length, c1.out.length, c1.bracket.rounds.map((r) => r.length).join()], [16, 0, '8,4,2,1']);
+    const b = c1.bracket; for (let g = 0; !RU.isDone(b) && g < 9; g++) { for (const { m } of RU.allMatches(b)) if (m.st === 'wait' && m.a >= 0 && m.b >= 0) Object.assign(m, { st: 'done', sets: [2, 0], log: [[21, 9], [21, 9]], w: [0, 1].includes(m.a) || [0, 1].includes(m.b) ? ([0, 1].includes(m.a) ? m.a : m.b) : m.a }); RU.advance(b); }
+    const W = await top4(b); assert.equal(W.length, 4); assert.ok(W.includes(0), '有替補的隊要在前 4 名'); await db.query("update public.cups set status = 'playing' where id = $1", [x.id]); await db.query('select public.cup_finish($1, $2::jsonb, $3::uuid[], $4::uuid[], $5::uuid[])', [x.id, JSON.stringify(b), [], [], []]);
+    let k = 0; for (const [i, e] of Q.slice(0, 37).entries()) { const team = i < 32 ? i >> 1 : i === 34 ? 1 : i === 36 ? 15 : 0, want = W.includes(team) && !no.has(i); assert.equal((await one(e, 'public.my_looks()')).own.includes('tee2027'), want, `個人${i} 隊${team}`); k += want; }
+    assert.ok(k >= 8); for (const i of [0, 3, 30, 35]) assert.equal((await db.query('select public.credit_score($1) as v', [Q[i]])).rows[0].v, no.has(i) ? 60 : 100, '沒報到的剩 60'); console.log(`過：個人賽 16 隊，前 4 名隊裡有報到的 ${k} 人都拿到（替補也有）、沒來的扣信譽`); }
   console.log('PASS cup-gift-db');
 })().catch((e) => { console.error(e); process.exit(1); });
