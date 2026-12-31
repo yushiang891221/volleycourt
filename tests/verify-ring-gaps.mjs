@@ -21,13 +21,14 @@ const make = new Function('E', `const { performance, VB, walk, balls, state, NET
 const mesh = () => ({ visible: false, position: { x: 0, z: 0, set(x, y, z) { this.x = x; this.z = z; } }, scale: { setScalar() { } } });
 const hit = []; let wrong = 0, legs = 0, flick = 0;
 const len = (v) => Object.assign({ x: v.x, y: v.y, z: v.z }, { length() { return Math.hypot(this.x, this.y, this.z); } });
+const fresh = () => ({ rest: 0, m: { position: { x: 0, y: 0, z: 0, clone() { return { ...this }; } } }, v: len({ x: 0, y: 0, z: 0 }) });
 export function run(n, seed, lv, wire, pts) {
   let clock = 1e5, ph = '', key = '', prev = null, seg = null, dead = false; let sets = 0; const out = new Map(), Q = [];
   const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM; g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = seed;
   const c = g.state.items.find((i) => i.type === 'vb'); g.vmApplyRoomRules({ lv, to: pts, bestOf: 1, tactics: 'roles' });
   const none = Array(n).fill(null); if (n === 2) g.vmStart(c, -1, null, [], [none, [...none]]); else g.vm6Start(c, -1, {}, [none, [...none]]);
   const NETS = new Proxy({}, { get: () => ({ h: 2.43 }) }), eyes = V.team[0].map((id) => {
-    const b = { rest: 0, m: { position: { x: 0, y: 0, z: 0, clone() { return { ...this }; } } }, v: len({ x: 0, y: 0, z: 0 }) }, walk = { x: 0, z: 0, air: null }, F = { on: true, host: !wire, phase: 'serve', ball: b, team: V.team, touch: {}, tc: null, srvId: null, sg: V.sg, c, six: V.six };
+    const b = fresh(), walk = { x: 0, z: 0, air: null }, F = { on: true, host: !wire, phase: 'serve', ball: b, team: V.team, touch: {}, tc: null, srvId: null, sg: V.sg, c, six: V.six };
     const E = { performance: { now: () => clock }, VB: { ts: g.VB.ts, assistM: 0, ringLand: mesh(), ringFar: mesh(), ringSet: mesh(), ringPass: {}, ringHot: {} }, walk, balls: [], state: { net: 'n' }, NETS, VM: F, toLocalOf: (_, x, z) => g.vmL(x, z), vmL: g.vmL, toWorldOf: (_, x, z) => g.vmW(x, z), vmPosNow: (q) => { const a = V.ai.get(q); return { x: a.x, z: a.z }; }, vmMe: () => id, vmTeamOf: (q) => (V.team[0].includes(q) ? 0 : V.team[1].includes(q) ? 1 : -1), vmSide: g.vmSide,
       vbCourt: () => { const [lx, lz] = g.vmL(walk.x, walk.z); return Math.abs(lx) < 15 && Math.abs(lz) < 8 ? { c, lx, lz } : null; } };
     E.vmTouchNow = () => (F.host ? F.touch : F.tc ? { team: F.tc[0], n: F.tc[1], last: F.tc[2], blk: !!F.tc[3] } : F.srvId ? { team: E.vmTeamOf(F.srvId), n: 3, last: F.srvId, serve: true } : { team: -1, n: 0, last: null });
@@ -39,7 +40,7 @@ export function run(n, seed, lv, wire, pts) {
     eyes.forEach((e) => { const who = S.team === 1 ? '對面' : S.last === e.id ? '自己' : '隊友', k = `${who} ${S.serve ? '發球' : S.kind === 'block' ? '攔網' : `第 ${S.n} 下`}${S.net ? '（擦網後）' : ''}${S.team === 0 && S.n === 2 && S.kind !== 'block' ? (S.kind !== 'set' ? '（用接的）' : S.low ? '沒舉好（掉下來沒人扣）' : '舉得好') : ''}→${side}${oob}`, R = out.get(k) || { n: 0, miss: 0, ms: 0, extra: 0 }; R.n++; if (S.flash.get(e.id) > 0) R.extra++; if (S.gap.get(e.id) > OK) { R.miss++; R.ms = Math.max(R.ms, Math.round(S.gap.get(e.id))); } out.set(k, R); }); };
   for (let i = 0; i < 60 * 900 && V.phase !== 'over'; i++) {
     clock += 1000 / 60; if (V.phase === 'serve' && ph !== 'serve') { V.whT = clock; V.serveAt = V.t + .5; } if (V.next) V.next.at = Math.min(V.next.at, V.t + .3); ph = V.phase; g.step(DT);
-    const b = V.ball, T = V.touch; if (!b || V.phase !== 'rally' || b.floorHit) { if (seg) flush(b ? g.vmL(b.floorHit ? b.floorHit[0] : b.m.position.x, b.floorHit ? b.floorHit[1] : b.m.position.z) : prev, !!b && !!b.floorHit); key = ''; Q.length = 0; for (const e of eyes) { e.E.balls.length = 0; e.F.phase = V.phase; e.none = 0; e.at = null; e.E.VB.setSpot = null; } continue; }
+    const b = V.ball, T = V.touch; if (!b || V.phase !== 'rally' || b.floorHit) { if (seg) flush(b ? g.vmL(b.floorHit ? b.floorHit[0] : b.m.position.x, b.floorHit ? b.floorHit[1] : b.m.position.z) : prev, !!b && !!b.floorHit); key = ''; Q.length = 0; for (const e of eyes) { e.E.balls.length = 0; e.F.phase = V.phase; e.none = 0; e.at = null; e.E.VB.setSpot = null; if (V.phase === 'serve' && e.used) { e.used = false; e.b = e.F.ball = fresh(); } } continue; }   /* 真的遊戲每次發球都把舊球清掉、做一顆新的（vmSetupServe、連線收到「沒有球」都會 vmClearBalls）；以前整場同一顆，同一個人連發兩球、第一球直接得分，第二球會被當成已經落地 */
     const p = b.m.position, v = b.v, at = g.vmL(p.x, p.z), k = [V.srvSeq, T.team, T.n, T.last, T.serve ? 's' : '', b.lk === 'block' ? 'b' + b.blkT : ''].join('|'), net = !!prev && k === key && Math.hypot(v.x - prev.v.x, v.z - prev.v.z) > 1 && Math.abs(at[0]) < 0.7;
     if (k !== key || net) { if (seg) flush(at); const kind = b.blkT ? 'block' : b.lk;
       if (T.team === 0 && T.n === 2 && b.lk === 'set' && !net && ++sets % 4 === 0) { v.x += ((sets * 7) % 11 - 5) * .5; v.z += ((sets * 5) % 9 - 4) * .7; }   /* 每 4 顆舉球故意舉歪 1 顆：電腦幾乎不會舉歪，真人會 */
@@ -54,7 +55,7 @@ export function run(n, seed, lv, wire, pts) {
         o.acc = q.b.acc; o.float = q.b.float; o.v = len({ x: q.b.v.x, y: q.b.v.y - 9.8 * h, z: q.b.v.z }); Object.assign(o.m.position, { x: q.b.p.x + q.b.v.x * h, y: q.b.p.y + q.b.v.y * h - 4.9 * h * h, z: q.b.p.z + q.b.v.z * h });
         if (e.last !== q.k) { e.last = q.k; o.lk = q.b.lk; set = q.b.lk === 'set'; } F.srvId = q.T.serve ? q.T.last : null; F.tc = q.T.serve ? null : [q.T.team, q.T.n, q.T.last, q.T.blk ? 1 : 0];
       }
-      o.mine = (wire ? (F.tc ? F.tc[2] : F.srvId) : T.last) === e.id; F.phase = 'rally'; if (!e.E.balls.length) { e.E.balls.push(o); o.oppT = 0; o.floorHit = null; }
+      o.mine = (wire ? (F.tc ? F.tc[2] : F.srvId) : T.last) === e.id; F.phase = 'rally'; if (!e.E.balls.length) { e.used = true; e.E.balls.push(o); o.oppT = 0; o.floorHit = null; }
       if (set) { const t = o.setT; e.assist.mark(o); if (!wire) o.setT = t; }   /* 別人舉球：黃圈的位置（跟收到訊息時一樣算） */
       e.assist(0, DT); e.assist.rings(); const W = e.E.VB, white = W.ringLand.visible || W.ringFar.visible, n = +W.ringLand.visible + +W.ringFar.visible + +W.ringSet.visible;
       { const kd = W.ringSet.visible ? '黃' : W.ringFar.visible ? '細' : W.ringLand.visible ? '白' : '', kk = wire ? e.last : S.k; if (e.fk !== kk) { e.ch = 0; legs++; } else if (e.kd && e.kd !== kd && ++e.ch > 2) flick++; e.fk = kk; e.kd = kd; }   /* 同一球沒人碰，圈換了三次以上＝在閃 */

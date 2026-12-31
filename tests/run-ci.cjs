@@ -190,8 +190,8 @@ const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
 const COST = {
   'verify-guest-teach': 340 /* 221～474 秒：要打到五課都教完，看球運 */, 'verify-lobby-press': 238, 'verify-dist-play': 170, 'verify-one-rally': 168, 'verify-phone-feel': 154, 'verify-guest-trial': 151,
-  'verify-room-host-drop': 148, 'verify-entry-fail-page': 147, 'verify-tap-multi': 144, 'verify-ground-cut': 130 /* 83～138 秒，再加等人出現 */, 'verify-cup-flex-ui': 118, 'verify-lobby-4v4': 115,
-  'verify-loading-gl': 114, 'verify-vs-ai': 100, 'verify-first-ask': 95, 'verify-cup-cut-page': 93, 'verify-guest-phone': 93, 'verify-touch-hold': 89, 'verify-classroom-3d-3': 88,
+  'verify-room-host-drop': 148, 'verify-entry-fail-page': 147, 'verify-tap-multi': 144, 'verify-ground-cut': 178 /* 83～178 秒 */, 'verify-cup-flex-ui': 118, 'verify-lobby-4v4': 115,
+  'verify-loading-gl': 114, 'verify-vs-ai': 200 /* 01-01 多開一場 4 對 4 */, 'verify-first-ask': 95, 'verify-cup-cut-page': 93, 'verify-guest-phone': 93, 'verify-touch-hold': 89, 'verify-classroom-3d-3': 88,
   'verify-guest-teach-block': 86, 'verify-fp-clip-3': 80, 'verify-guest-teach-spike': 78, 'verify-classroom-3d-2': 77, 'verify-lobby-devices': 75, 'verify-fp-clip-2': 73, 'verify-fp-clip-1': 71,
   'verify-room-pick': 67, 'verify-classroom-3d-1': 64, 'verify-ai-three-reports': 59, 'verify-casual': 54, 'verify-net-gate': 48, 'verify-guest-net': 47, 'verify-ai-four-short': 90, 'verify-tap-quick': 45,
   'verify-title-music': 43, 'verify-guest-again': 41, 'verify-issues-ui': 38, 'verify-lobby-news': 38, 'verify-replay-pad': 38, 'verify-ai-quick': 37, 'verify-room-rejoin': 33, 'verify-ai-six-zones': 32,
