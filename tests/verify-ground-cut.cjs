@@ -4,7 +4,7 @@
 //   1. 三種落點圈都看得到，而且跟旁邊的地夠分明  2. 沙、雪、水面以下：球和光圈一個點都沒有；上面的照樣有
 //   3. 人擋住球時光圈照舊透出來（只有地面以上）  4. 球落地壓扁時光圈跟著球的中心  （室內也要：總機 12-31）  5. 稻田的人水面以下看不到腿  6. 室內光圈照舊整圈、圈底下沒有墊深色
 // 用法：node tests/verify-ground-cut.cjs   （會開無畫面瀏覽器約 1～3 分鐘，本機跑要先拿鎖、加 GPU=1；HTML=舊版 gym.html 可以確認這支真的抓得到；
-//   SLOW=8000 讓人物「先編譯、送貼圖」那步多花 8 秒，照出慢的機器上人還沒準備好、先藏著那段）
+//   SLOW=8000 讓人物「先編譯、送貼圖」那步多花 8 秒、之後每張畫面多花 1.2 秒，照出慢的機器上人先藏著、倒影沒更新那兩段）
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(root, 'gym.html'), sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const exe = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && fs.existsSync(p));
@@ -46,6 +46,7 @@ const PAGE = String.raw`(async () => {
   // ---- 人站在水裡：水面以下不能看到腿（黑邊、倒影被腿切出來的形狀都算）；把整個人藏起來再畫一次，水面以下要一模一樣（12-31 使用者看圖說「修」）
   if (TP.av && (MAPX.kind === 'paddy' || !soft)) { const g = TP.av.g, body = []; g.visible = true; g.updateMatrixWorld(true); g.traverse((q) => { if (!q.isMesh || (q.material && q.material.polygonOffsetFactor <= -8)) return; body.push(q); if (q.userData.of) q.visible = q.userData.of.visible; });
     const e = TP.av.real.B.pelvis.matrixWorld.elements, P = new V(e[12], G + 0.03, e[14]), [fx, fz] = vbFwd(); cam(P.x + fx * 2.2, 1.1, P.z + fz * 2.2, P.x, 0.35, P.z, 30);
+    if (MAPX.kind === 'paddy') { TP.av._drv = performance.now(); mapStep(0); }   /* 倒影每張畫面更新一次，人超過 1 秒沒更新就不畫；慢的機器一張就超過 1 秒 → 時間停在那一張就是 0（12-31 GitHub 偶發），所以這裡照遊戲每張畫面呼叫的那支（mapStep）再算一次 */
     const A = px(); for (const q of body) q.layers.set(5); const B = px(); for (const q of body) q.layers.set(0); let up = 0, down = 0; diff(A, B, (x, y) => { if (yAt(x, y, P) < G - 0.05) down++; else up++; });
     const ol = body.filter((q) => q.userData.of); for (const q of ol) q.layers.set(5); const C = px(); for (const q of ol) q.layers.set(0); o.腿 = { up, down, line: diff(A, C), 倒影: MAPX.kind === 'paddy' ? PADDY.rf.count : 0 }; g.visible = false; }
   o.墊 = !!(VB.ringLand.userData.base && VB.ringLand.userData.base.visible); return o;
@@ -65,8 +66,9 @@ const PAGE = String.raw`(async () => {
     for (const k of ['beach', 'snow', 'paddy', 'gym']) { await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug${k === 'gym' ? '' : '&map=' + k}` }); const t0 = Date.now(); await sl(1000); let ok = false;
       for (; !ok && Date.now() - t0 < 180000;) { await sl(500); ok = await ev(`!!(window.__gym && __gym.ev && __gym.walk && __gym.walk.on && __gym.TP && __gym.TP.av && __gym.TP.av.real && (${k === 'gym'} || __gym.ev('MAPX.kind') === '${k}' && __gym.ev('!!MAPX.g')))`).catch(() => false); }
       assert(ok, `${k} 沒載好`); const t1 = Date.now();
-      // 稻田、室內要量人：遊戲等臉和頭髮下載、編譯好才讓人出現（avatar-real.js root.visible），PAGE 會把時間停住，所以要先等他真的出現（稻田再等倒影也畫了）。12-31 GitHub 上沒等，人那段全部是 0
-      if (k === 'paddy' || k === 'gym') { for (ok = false; !ok && Date.now() - t1 < 90000;) { ok = await ev(`__gym.TP.av.g.visible && __gym.TP.av.real.root.visible${k === 'paddy' ? " && __gym.ev('PADDY.rf.count') > 0" : ''}`); if (!ok) await sl(250); } assert(ok, `${k}：等了 90 秒，人一直沒有出現在畫面上`); }
+      // 稻田、室內要量人：遊戲等臉和頭髮下載、編譯好才讓人出現（avatar-real.js root.visible），PAGE 會把時間停住，所以要先等他真的出現。12-31 GitHub 上沒等，人那段全部是 0
+      if (k === 'paddy' || k === 'gym') { for (ok = false; !ok && Date.now() - t1 < 90000;) { ok = await ev(`__gym.TP.av.g.visible && __gym.TP.av.real.root.visible`); if (!ok) await sl(250); } assert(ok, `${k}：等了 90 秒，人一直沒有出現在畫面上`); }
+      if (SLOW) { await ev('{ const r = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => r((t) => { const e = performance.now() + 1200; while (performance.now() < e); f(t); }); }'); await sl(5000); }
       await sl(Math.max(300, 2500 - (Date.now() - t1))); const t2 = Date.now(); res[k] = await ev(`__gym.ev(${JSON.stringify(PAGE)})`); console.log(k, `載入 ${((t1 - t0) / 1000).toFixed(1)} 秒、等人 ${((t2 - t1) / 1000).toFixed(1)} 秒、量 ${((Date.now() - t2) / 1000).toFixed(1)} 秒`, JSON.stringify(res[k])); }
   } finally { try { ws.close(); } catch (_) { /* 沒開 */ } if (br) kill(br); server.close(); setTimeout(() => { for (const d of profs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* 晚點系統清 */ } }, 500); }
   const bad = [], need = (ok, t) => { if (!ok) bad.push(t); };
