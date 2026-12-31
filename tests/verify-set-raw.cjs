@@ -43,6 +43,11 @@ const land = (p, v, y = 0.105) => { const t = (v.y + Math.sqrt(v.y * v.y + 19.6 
     assert.equal(v, null, '不自動跑'); assert.equal(c.VB.srun, null); const L = c.vbManualSetLanding(), s = c.VB.stand; assert(s && s.b === b && Math.hypot(s.x - L.x, s.z - L.z) < 1e-6, '圈在要站的地方'); void W; } }
 { // 點一下給已經跳起來的隊友：留著
   const g = game(true), { c } = g; c.vbManualSetTap = () => ({ yaw: 1, speed: 5, angle: 1, spot: { id: 'aiT', name: '快攻' }, hit: true, tap: true, bands: [] }); assert(c.vbManualSetAssist(c.vbManualSetHand(), { tap: true, yaw: 0, angle: 1, speed: 5 }).tap); assert(c.vbManualSetAssist(c.vbManualSetHand(), { yaw: 0, angle: 1, speed: 5 }).raw); }
+{ // 2027-01-01 點一下往右滑：只給在我右邊跳起來的人，沒有就舉到 2 號位；沒往右滑照舊給左邊跳起來的
+  for (const raw of [true, false]) { const g = game(raw, { x: 1.8, z: 0 }), { c } = g, H = c.vbManualSetHand(), J = (w) => { const [x, z] = g.put(1.5, w); return [{ id: 'j', name: '快攻', x, y: 2.9, z }]; }, tap = (rt) => c.vbManualSetAssist(H, { tap: true, rt, yaw: c.walk.yaw, angle: 1, speed: 3 }), nm = raw ? '關' : '半', me = c.toLocalOf(g.ct, H.x, H.z)[1];
+    c.VM.on = true; c.VM.six = false; let list = []; c.vbManualSetJumpers = () => list; const side = (F) => { const q = land(H, c.vbManualSetVel(F.yaw, F.angle, F.speed), 2.7); return (c.toLocalOf(g.ct, q[0], q[1])[1] - me) * (Math.sign(c.vbCourt().lx) || 1); };
+    list = J(1.2); assert.equal(tap(false).spot.id, 'j', nm + '：沒往右滑，照舊給跳起來的人'); assert.notEqual(tap(true).spot.id, 'j', nm + '：往右滑不能給左邊跳起來的人'); assert.equal(tap(true).spot.name, '2 號位'); assert(side(tap(true)) < -2.5, nm + '：要到右邊 ' + side(tap(true)));
+    list = J(-1.2); assert.equal(tap(true).spot.id, 'j', nm + '：右邊有人跳起來就給他'); } }
 { const g = game(true, { phone: false }); assert.equal(vm.runInContext('setRawOn()', g.c), false, '電腦版不變'); }
 { // 12-30 使用者「應該說跑上來就會自動面左 然後再開始無輔助自己調」：自己跑到了，人先面向 4 號位；按下去從那裡開始；按著以後不再幫忙轉
   const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -69,12 +74,12 @@ const land = (p, v, y = 0.105) => { const t = (v.y + Math.sqrt(v.y * v.y + 19.6 
     for (const to of [dx, ...(o.then != null ? [o.then] : [])]) { const from = p.mx - p.x; for (let i = 1; i <= 8; i++) { const X = p.x + from + (to - from) * i / 8; c.SETK.move(p, X - p.x, 0, { clientX: X, clientY: 200 }); } } return { off, turn: y0 - W.yaw }; };
   for (const raw of [false, true]) { const nm = raw ? '關' : '半';
     for (const [x, z] of [[1.5, 0], [2, -0.5], [2, 1], [3, 0], [1.2, -1.2]]) {
-      for (const [room, at] of [[205, 112], [244, 112], [130, 112], [60, 47]]) for (const dx of [at, room - 4]) { const r = go(raw, x, z, room, dx); assert(r.off('2 號位') < 8, `${nm}：站 ${x}/${z}、離螢幕邊 ${room}，往右滑 ${dx} 像素還差 ${r.off('2 號位').toFixed(0)} 度才到 2 號位`); }
+      for (const [room, at] of [[205, 80], [244, 80], [130, 80], [60, 47]]) for (const dx of [at, room - 4]) { const r = go(raw, x, z, room, dx); assert(r.off('2 號位') < 8, `${nm}：站 ${x}/${z}、離螢幕邊 ${room}，往右滑 ${dx} 像素還差 ${r.off('2 號位').toFixed(0)} 度才到 2 號位`); }
       for (const dx of [-15, -60, -150]) assert(Math.abs(go(raw, x, z, 205, dx).turn - dx * 0.01) < 1e-9, `${nm}：往左要照舊`);
       assert(Math.abs(go(raw, x, z, 60, 8).turn - 0.08) < 1e-6, `${nm}：鍵在最右邊，手指抖一下不能偏掉`); assert(Math.abs(go(raw, x, z, 205, 120, { then: 0 }).turn) < 1e-6, `${nm}：滑回來要回到原點`); assert(Math.abs(go(raw, x, z, 205, 60, { then: -40 }).turn + 0.4) < 1e-6, `${nm}：滑過去再往左＝往左`);
-      assert(go(raw, x, z, 205, 112, { sens: 0.4 }).off('2 號位') < 8, `${nm}：靈敏度調低的人也要滑得到`);
+      assert(go(raw, x, z, 205, 80, { sens: 0.4 }).off('2 號位') < 8, `${nm}：靈敏度調低的人也要滑得到`);
     }
-    for (const dx of [52, 65, 78]) assert(go(raw, 2, 1, 205, dx).off('3 號位') < 12, `${nm}：中間停得住（${dx}）`);
+    for (const dx of [30, 44, 58]) assert(go(raw, 2, 1, 205, dx).off('3 號位') < 12, `${nm}：中間停得住（${dx}）`);
     for (const [o, w] of [[{ third: true }, '第三下'], [{ back: true }, '已經換背舉'], [{ cam: false }, '第一人稱']]) assert(Math.abs(go(raw, 2, 0, 205, 100, o).turn - (o.cam === false ? 0.5 : 1)) < 1e-6, `${nm}：${w}照舊`);
   }
 }
