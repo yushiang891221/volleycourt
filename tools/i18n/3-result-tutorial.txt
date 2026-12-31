@@ -287,13 +287,13 @@ Esc 返回 | Esc to go back | Escで戻る
 亮的格子是落點　點一下{}拋球 | The lit square is your target　Tap {0} to toss | 光るマスが落ちる場所　{0} を1回でトス
 球亮了　再點一下{}　線就鎖住 | It's lit　Tap {0} to hit. Your aim locks | 光った　もう1回 {0} で打つ。コースはここで決まる
 球亮了　放開{}打出去 | It's lit　Let go of {0} to hit | 光った　{0} を離して打つ
-球在空中　左右移滑鼠，換格子 | Ball in the air　Move the mouse sideways to change squares | ボールは空中　マウスを左右に動かしてマスを変える
+球在空中　左右移滑鼠，換線 | Ball in the air　Move the mouse sideways to change your aim | ボールは空中　マウスを左右に動かしてコースを変える
 點一下{}拋球　拋出後左右移滑鼠 | Tap {0} to toss　Then move the mouse sideways | {0} を1回でトス　その後マウスを左右に
 亮的格子是落點　點一下「發球」拋球 | The lit square is your target　Tap Serve to toss | 光るマスが落ちる場所　「サーブ」を1回でトス
 球亮了　再點一下打出去，線就鎖住 | It's lit　Tap again to hit. Your aim locks | 光った　もう1回で打つ。コースはここで決まる
 球亮了　放開打出去，線就鎖住 | It's lit　Let go to hit. Your aim locks | 光った　離して打つ。コースはここで決まる
-球在空中　按住「發球」左右滑，換格子 | Ball in the air　Hold Serve and slide sideways to change squares | ボールは空中　「サーブ」を押したまま左右にスライドしてマスを変える
-球在空中　按住「扣球」左右滑，換格子 | Ball in the air　Hold Spike and slide sideways to change squares | ボールは空中　「スパイク」を押したまま左右にスライドしてマスを変える
+球在空中　按住「發球」左右滑，換線 | Ball in the air　Hold Serve and slide sideways to change your aim | ボールは空中　「サーブ」を押したまま左右にスライドしてコースを変える
+球在空中　按住「扣球」左右滑，換線 | Ball in the air　Hold Spike and slide sideways to change your aim | ボールは空中　「スパイク」を押したまま左右にスライドしてコースを変える
 點一下「發球」拋球　拋出後按住左右滑 | Tap Serve to toss　Then hold and slide sideways | 「サーブ」を1回でトス　その後長押しで左右に
 隊友打不到 | Teammate couldn't reach it | 味方が打てない
 要按舉球 | Use Set | トスを使う
@@ -304,7 +304,7 @@ Esc 返回 | Esc to go back | Escで戻る
 點「扣」起跳|空中再點＝吊球 | Tap Spike to jump|tap again to tip | 「スパイク」でジャンプ|空中でもう一度＝フェイント
 搖桿推向球|按「撲」 | Push toward the ball|tap Dive | ボールの方へ倒して|「フライング」
 右半邊上下拖＝遠近|落點圈移進藍圈 | Drag up/down for distance|Move the target into the blue circle | 右側を上下＝距離|落下点を青い円へ
-點一下「扣」拋球|按住左右滑換格子，放開打 | Tap Spike to toss|Hold and slide to aim, let go to hit | 「スパイク」でトス|押して左右にスライド、離して打つ
+點一下「扣」拋球|按住左右滑換線，放開打 | Tap Spike to toss|Hold and slide to aim, let go to hit | 「スパイク」でトス|押して左右にスライド、離して打つ
 按住過一半＝高拋|自動跳發 | Hold past half: high toss|Auto jump serve | 半分より長く＝高いトス|自動でジャンプサーブ
 按住不到一半＝矮拋|自動跳飄 | Hold less than half: low toss|Auto jump float | 半分より短く＝低いトス|自動でジャンプフローター
 點畫面|鎖定滑鼠 | Click the screen|to lock the mouse | 画面をクリック|マウスを固定
@@ -317,7 +317,7 @@ Esc 返回 | Esc to go back | Escで戻る
 {}＋{}|撲救 | {0} + {1}|Dive | {0}＋{1}|フライング
 空中按右鍵|吊球 | Right click in the air|to tip | 空中で右クリック|フェイント
 滾輪＝遠近|落點圈移進藍圈 | Scroll for distance|Move the target into the blue circle | ホイール＝距離|落下点を青い円へ
-點一下左鍵拋球|左右移滑鼠換格子，再點 | Click to toss|Move the mouse to aim, click again | 左クリックでトス|マウスで左右に狙い、もう一度
+點一下左鍵拋球|左右移滑鼠換線，再點 | Click to toss|Move the mouse to aim, click again | 左クリックでトス|マウスで左右に狙い、もう一度
 按住過一半＝高拋|起跳空中打 | Hold past half: high toss|Jump and hit | 半分より長く＝高いトス|跳んで打つ
 按住不到一半＝矮拋|起跳空中打 | Hold less than half: low toss|Jump and hit | 半分より短く＝低いトス|跳んで打つ
 按住 {} 瞄準|{} | Hold {0} to aim|{1*} | {0} 長押しでねらう|{1*}

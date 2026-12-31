@@ -40,8 +40,8 @@ function srvtHold(ph) {
 function srvtNext(S) { S.s.wait = false; S.ph = 'fall'; S.auto = false; srvtUi(''); S.clock.go(); }
 // ---- 畫面：一句短話。第一場由 teachUi 畫，大廳課自己畫；字兩邊同一份
 function srvtText(ph, mouse, lob = false) {   // lob＝大廳課：那顆鍵上寫的是「扣球」
-  return ph ? { turn: lob ? '球在空中　按住「扣球」左右滑，換格子' : '球在空中　按住「發球」左右滑，換格子', rel: '球亮了　放開打出去，線就鎖住', hit: '球亮了　再點一下打出去，線就鎖住' }
-    : { turn: '球在空中　左右移滑鼠，換格子', rel: '球亮了　放開' + mouse + '打出去', hit: '球亮了　再點一下' + mouse + '　線就鎖住' };
+  return ph ? { turn: lob ? '球在空中　按住「扣球」左右滑，換線' : '球在空中　按住「發球」左右滑，換線', rel: '球亮了　放開打出去，線就鎖住', hit: '球亮了　再點一下打出去，線就鎖住' }
+    : { turn: '球在空中　左右移滑鼠，換線', rel: '球亮了　放開' + mouse + '打出去', hit: '球亮了　再點一下' + mouse + '　線就鎖住' };
 }
 function srvtUi(k, hold = false) {
   const S = SRVT, id = k + (hold ? '!' : ''); if (!S || S.ui === id) return; S.ui = id; if (window.__gym) window.__gym.srvtUi = id;

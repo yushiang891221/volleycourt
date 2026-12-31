@@ -43,4 +43,20 @@ assert.match(I, /a\.turn \* SRT\.err/); assert.match(I, /const srv = !!\(show &&
 assert(!/NET\.|publish/.test(rd('06-z-serve-turn.js')), '格子不送給別人');
 // 看得到落點：拋球抬頭不會抬到地面不見、第三人稱鏡頭不沉到背後、力道條讓開對面場地
 { const V = rd('11-volley-control.js'); assert.match(I, /srtLook\(s\)/); assert.match(V, /srtCam\(dt, pos, to\);\s*camera\.position\.copy\(pos\)/); assert.match(V, /srtClear\(x, y, el, R\)/); }
+// 1-1 使用者「他們沒有看到轉線的線」：從底線後面看，黃條在畫面上要夠粗、露在圓點兩邊、不是白的、不畫到邊線外；圓點跟黃條一樣高
+{ const src = rd('06-z-serve-turn.js'), vm = require('node:vm'), pos = [], col = [], RY = [2.4, 0.5, -0.3], C = { Math, MAPX: { kind: '' }, PADDY_WY: 0.27, srvDotTex: () => 0, RING_PC: [RY], AIM_C: {}, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), toWorldOf: (_c, x, z) => [x, z], mapSoft: () => false, vbDirect: () => false, tpActive: () => C.tp, walk: { air: false }, camera: { fov: 60, position: {} },
+    vbTiltToCam: (o, x, z, r, y0) => { o.position.y = y0 + r * 0.2; }, SGR: { n: 20, y: 0.022, thick: +src.match(/thick: ([\d.]+)/)[1], ink: [0, 0, 0], cream: [1, 1, 1], grey: [0.5, 0.5, 0.5], ring: [1, 1, 0] } }; vm.createContext(C);
+  const mesh = () => ({ visible: false, geometry: { setDrawRange(a, b) { this.r = [a, b]; }, attributes: { position: { setXYZ: (i, ...v) => { pos[i] = v; } }, color: { setXYZW: (i, ...v) => { col[i] = v; } } } }, material: {}, scale: { setScalar(v) { this.v = v; }, copy() {} } });
+  const g = { cells: mesh(), dot: mesh(), see: mesh(), dotSee: mesh(), dotOk: true, gc: { matrix: { set() {} } }, gd: { position: { set(x, y, z) { Object.assign(this, { x, y, z }); } } } }; C.srvGridMake = () => g; C.VB = { srvGrid: g };
+  vm.runInContext(src.slice(src.indexOf('function srvGrid(a) {')) + ';this.srvGrid = srvGrid;', C);
+  for (const [name, y, x, H] of [['第一人稱', 1.62, 11.5, 720], ['第三人稱', 2.87, 12.5, 720], ['手機', 2.8, 11, 390]]) for (const depth of [4, 7.5, 8.8]) for (const tlz of [-4, 0, 3]) for (const R of [0.7, 3]) for (const inside of [true, false]) {
+    Object.assign(C.camera.position, { x, y, z: 0 }); C.tp = y > 2; C.walk.air = !C.tp; const lo = Math.max(-4.2, tlz - R), hi = Math.min(4.2, tlz + R); if (hi - lo < 0.05) continue;
+    C.srvGrid({ court: {}, sg: 1, inside, depth, tlz, tx: -depth, tz: tlz, tossed: true, lo, hi });
+    const N = g.cells.geometry.r[1] / 6, Q = [...Array(N).keys()].map((q) => ({ p: pos.slice(q * 4, q * 4 + 4), c: col[q * 4] })), f = H / 2 / Math.tan(Math.PI / 6), [m, l, r] = Q.slice(-3), py = ([X, Y]) => f * (y - Y) / (x + X), tall = py(m.p[0]) - py(m.p[2]), w = `${name} 深 ${depth} 左右 ${tlz} 範圍 ${R}`;
+    yes(N <= C.SGR.n, '格子數量裝得下'); yes(tall >= H * 0.008 && tall >= 3.2, `${w}：黃條太細 ${tall}`); yes(tall <= H * 0.03, `${w}：黃條太粗 ${tall}`);
+    assert.deepEqual([...m.c.slice(0, 3)], inside ? RY : C.SGR.grey, '黃的（界外才灰）'); yes(Q.every((q) => q.c[0] !== 1), '拋出後沒有跟場地線很像的白線');
+    const a = m.p[0][2], b = m.p[1][2]; yes(b - a >= g.dot.scale.v * 1.15 || b - a >= hi - lo, `${w}：圓點不能把黃條整個蓋住`); yes(a >= -4.5 - 1e-9 && b <= 4.5 + 1e-9 && a <= lo && b >= hi, '黃條剛好是能滑到的範圍'); near(l.p[1][2], a, 1e-9, '左邊的頭'); near(r.p[0][2], b, 1e-9, '右邊的頭');
+    near(g.gd.position.y, (m.p[0][1] + m.p[2][1]) / 2, 0.12, '圓點在黃條上'); yes(g.see.visible === !C.tp, '只有第一人稱跳起來時透過自己的手'); if (g.see.visible) yes(g.see.geometry.r[0] + g.see.geometry.r[1] === N * 6 && g.see.geometry.r[1] === 36, '透出來的只有黃條');
+  }
+}
 console.log(`發球轉線檢查通過：${n} 項`);

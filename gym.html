@@ -12586,8 +12586,10 @@ function srtLock() {
 
 // ---- 亮格子：對面半場 3～9 公尺分 6 格（左中右 × 深淺），瞄哪格亮哪格，圓點＝準確的落點；瞄 3 公尺線前面的短球就亮前面那一格
 //   只畫在自己畫面、平貼地板（使用者：不要看板、不要空中箭頭、不要花俏），球員照樣站在格子上面。全部放同一張網格，一次畫完
-//   拋出後多一條橫線＝現在左右能滑到的範圍，蓄力越滿縮越短
-const SGR = { n: 16, y: 0.022, ...Object.fromEntries(Object.entries(AIM_C).map(([k, v]) => [k, new THREE.Color(v).toArray()])) };   // 顏色跟落點圈同一組
+//   拋出後亮的那一格收成一條粗黃條＝現在左右能滑到的範圍，兩頭立起來的短邊＝最多到這裡，蓄力越滿縮越短
+//   1-1 使用者「在正式站上沒有看到可以轉線的發球」「他們沒有看到轉線的線」：以前是米白短線，跟球場白線混在一起、又被圓點整個蓋住
+//     → 換成跟落點圈同一個黃、粗細照畫面算（再遠再扁都一樣粗）、拋出後圓點縮小、整個半場先墊一片深色。青綠試過：體育館場外的地就是青綠，會混在一起
+const SGR = { n: 20, y: 0.022, thick: 0.01, ...Object.fromEntries(Object.entries(AIM_C).map(([k, v]) => [k, new THREE.Color(v).toArray()])), ring: new THREE.Color('#F2B705').toArray() };   // 顏色跟落點圈同一組
 function srvDotTex(ok) {
   const id = 'dot' + +ok; if (AIM_TEX[id]) return AIM_TEX[id];
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), C = S / 2;
@@ -12601,30 +12603,39 @@ function srvGridMake() {
   const base = { transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true };
   const cells = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ ...base, vertexColors: true, ...FLOOR_PO })); cells.renderOrder = 2; cells.frustumCulled = false; cells.raycast = () => {};
   const dot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...base, map: srvDotTex(true), ...FLOOR_PO })); dot.rotation.x = -Math.PI / 2; dot.renderOrder = 3; dot.raycast = () => {};
-  const gc = new THREE.Group(), gd = new THREE.Group(); gc.matrixAutoUpdate = false; gc.add(cells); gd.add(dot);
-  const g = new THREE.Group(); g.add(gc, gd); g.visible = false; scene.add(g); return (VB.srvGrid = Object.assign(g, { cells, dot, gc, gd }));
+  const geo2 = new THREE.BufferGeometry(); geo2.setIndex(geo.index); geo2.setAttribute('position', geo.attributes.position); geo2.setAttribute('color', geo.attributes.color);   // 透出來的那一份：同一組點，只畫黃條那幾塊
+  const see = new THREE.Mesh(geo2, Object.assign(cells.material.clone(), { depthTest: false, opacity: 0.55 })), dotSee = new THREE.Mesh(dot.geometry, Object.assign(dot.material.clone(), { depthTest: false, opacity: 0.55 })); for (const m of [see, dotSee]) { m.renderOrder = 30; m.frustumCulled = false; m.visible = false; m.raycast = () => {}; } dotSee.renderOrder = 31; dotSee.rotation.copy(dot.rotation);
+  const gc = new THREE.Group(), gd = new THREE.Group(); gc.matrixAutoUpdate = false; gc.add(cells, see); gd.add(dot, dotSee);
+  const g = new THREE.Group(); g.add(gc, gd); g.visible = false; scene.add(g); return (VB.srvGrid = Object.assign(g, { cells, dot, gc, gd, see, dotSee }));
 }
 function srvGrid(a) {
   if (!a || !a.court) { if (VB.srvGrid) VB.srvGrid.visible = false; return; }
   const g = srvGridMake(), c = a.court, sg = -a.sg, P = g.cells.geometry.attributes.position, K = g.cells.geometry.attributes.color; let q = 0; g.visible = true;
   { const [ox, oz] = toWorldOf(c, 0, 0), [ax, az] = toWorldOf(c, sg, 0), [bx, bz] = toWorldOf(c, 0, 1); g.gc.matrix.set(ax - ox, 0, bx - ox, ox, 0, 1, 0, 0, az - oz, 0, bz - oz, oz, 0, 0, 0, 1); g.gc.matrixWorldNeedsUpdate = true; }   // x＝離網幾公尺（對面那邊）、z＝左右
   const quad = (x0, x1, z0, z1, col, o, up = 0) => { for (let i = 0; i < 4; i++) { P.setXYZ(q * 4 + i, i < 2 ? x0 : x1, SGR.y + (i < 2 ? 0 : up), i % 2 ? z1 : z0); K.setXYZW(q * 4 + i, col[0], col[1], col[2], o); } q++; };
+  const Y = vbDirect() ? SGR.ring : RING_PC[0], tn = a.tossed && a.hi - a.lo > 0.05;   // 黃＝跟落點圈同一個（電腦最後的調色會洗淡，給反算過的）
   const ok = a.inside, line = ok ? SGR.cream : SGR.grey, W = 0.045, X = 0.12;   // 橫線粗一點：從底線看過去是扁的
-  const soft = mapSoft(), lo = soft ? 0.8 : 0.55; quad(3, 9, -4.5, 4.5, soft ? SGR.ink : line, soft ? 0.24 : 0.02);   // 沙、雪、水面很亮又花：墊一片淡淡的深色（跟地圖那邊的圈同一個做法）
-  quad(6 - X, 6 + X, -4.5, 4.5, line, lo); quad(3, 9, -1.5 - W, -1.5 + W, line, lo); quad(3, 9, 1.5 - W, 1.5 + W, line, lo);
-  if (ok) {
+  const soft = mapSoft(), lo = soft ? 0.8 : 0.55; quad(3, 9, -4.5, 4.5, SGR.ink, soft ? 0.3 : 0.26);   // 墊一片淡淡的深色：跟球場的線、地板分得開（沙、雪、水面很亮又花，更需要）
+  if (!tn) { quad(6 - X, 6 + X, -4.5, 4.5, line, lo); quad(3, 9, -1.5 - W, -1.5 + W, line, lo); quad(3, 9, 1.5 - W, 1.5 + W, line, lo); }   // 米白格線跟球場白線很像，拋出後用不到了就收掉
+  if (ok && !tn) {   // 拋出後格子收掉，把亮的讓給能轉的範圍
     const x0 = a.depth >= 6 ? 6 : a.depth >= 3 ? 3 : 0.3, x1 = a.depth >= 6 ? 9 : a.depth >= 3 ? 6 : 3, zi = clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2), z0 = -4.5 + zi * 3, z1 = z0 + 3;
-    quad(x0, x1, z0, z1, SGR.sun, 0.88);
-    quad(x0, x0 + X * 2, z0, z1, SGR.sun, 0.95); quad(x1 - X * 2, x1, z0, z1, SGR.sun, 0.95); quad(x0, x1, z0, z0 + W * 2, SGR.sun, 0.95); quad(x0, x1, z1 - W * 2, z1, SGR.sun, 0.95);
+    quad(x0, x1, z0, z1, Y, 0.88);
+    quad(x0, x0 + X * 2, z0, z1, Y, 0.95); quad(x1 - X * 2, x1, z0, z1, Y, 0.95); quad(x0, x1, z0, z0 + W * 2, Y, 0.95); quad(x0, x1, z1 - W * 2, z1, Y, 0.95);
   }
   const d = Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz), tilt = Math.max(0, 0.35 - Math.atan2(camera.position.y, d));
-  if (a.tossed && a.hi - a.lo > 0.05) {   // 左右能滑到哪
-    const h = clamp(d * 0.009, 0.06, 0.15), up = 2 * h * Math.sin(tilt), i = h * 0.45;
-    quad(a.depth - h, a.depth + h, a.lo - i, a.hi + i, SGR.ink, 0.85, up); quad(a.depth - h + i, a.depth + h - i, a.lo, a.hi, ok ? SGR.cream : SGR.grey, 1, up);
+  const s = clamp(d * 0.085, 0.5, 1.45) * (tn ? 0.62 : 1);
+  let up = 0; const q0 = q;
+  if (tn) {   // 左右能滑到哪：u＝畫面高度的 1% 多一點在那個距離是幾公尺；圓點最多滑到貼著兩頭的短邊（短邊不畫到邊線外）
+    const u = 2 * Math.tan(camera.fov * Math.PI / 360) * d * SGR.thick, k = Math.sin(clamp(Math.atan2(camera.position.y, d) + tilt, 0.35, 1.5)), h = clamp(u / 2 / k, 0.07, 0.6), H = h * 1.6, b = u * 0.55, i = u * 0.18, r = s * 0.42;
+    const e = Math.max(4.5, Math.abs(a.tlz)), lo = Math.max(a.lo - r, -e), hi = Math.min(a.hi + r, e), bar = (x, z0, z1, col, o, m) => quad(a.depth - x - m / k, a.depth + x + m / k, z0 - m, z1 + m, col, o, 2 * (x + m / k) * Math.sin(tilt)), col = ok ? Y : SGR.grey;
+    bar(h, lo, hi, SGR.ink, 0.95, i); bar(H, lo - b, lo, SGR.ink, 0.95, i); bar(H, hi, hi + b, SGR.ink, 0.95, i);
+    up = h * Math.sin(tilt); bar(h, lo, hi, col, 1, 0); bar(H, lo - b, lo, col, 1, 0); bar(H, hi, hi + b, col, 1, 0);
   }
   P.needsUpdate = K.needsUpdate = true; g.cells.geometry.setDrawRange(0, q * 6);
   if (g.dotOk !== ok) { g.dotOk = ok; g.dot.material.map = srvDotTex(ok); g.dot.material.needsUpdate = true; }
-  const s = clamp(d * 0.085, 0.5, 1.45); g.dot.scale.setScalar(s); g.gd.position.set(a.tx, 0.03, a.tz); vbTiltToCam(g.gd, a.tx, a.tz, 0.5 * s, 0.03);
+  g.dot.scale.setScalar(s); g.gd.position.set(a.tx, 0.03, a.tz); vbTiltToCam(g.gd, a.tx, a.tz, 0.5 * s, 0.03); g.gd.position.y = Math.max(g.gd.position.y, 0.03 + up); if (up && MAPX.kind === 'paddy' && g.gd.position.y > 0.12) g.gd.position.y += PADDY_WY;   // 稻田只會自動把 12 公分以下的抬到水面（paddyFloorUp），高的自己抬。圓點跟黃條一樣高，才不會看起來掉在黃條前面
+  // 第一人稱跳起來：自己舉著的左手剛好擋在對面場地前面 → 被擋住的地方淡淡透出來。其他時候照樣被人擋住
+  const see = tn && walk.air && !tpActive(); g.see.visible = g.dotSee.visible = !!see; if (see) { g.see.geometry.setDrawRange(q0 * 6, (q - q0) * 6); g.dotSee.material.map = g.dot.material.map; g.dotSee.scale.copy(g.dot.scale); g.see.material.opacity = g.dotSee.material.opacity = vbDirect() ? 0.8 : 0.55; }   // 電腦先混色才調色，同樣的透明度看起來濃
 }
 // ---------------------------------------------------------------- 多人連線：一間房最多 4 人，互相看得到、共用一顆球
 // 連線方式：有設定 Cloudflare 房間伺服器（rt-worker/，api/rt-config 給網址）就用它，連不上或沒設定才用 Ably（api/rt-token 發通行證）；
@@ -32510,8 +32521,8 @@ function srvtHold(ph) {
 function srvtNext(S) { S.s.wait = false; S.ph = 'fall'; S.auto = false; srvtUi(''); S.clock.go(); }
 // ---- 畫面：一句短話。第一場由 teachUi 畫，大廳課自己畫；字兩邊同一份
 function srvtText(ph, mouse, lob = false) {   // lob＝大廳課：那顆鍵上寫的是「扣球」
-  return ph ? { turn: lob ? '球在空中　按住「扣球」左右滑，換格子' : '球在空中　按住「發球」左右滑，換格子', rel: '球亮了　放開打出去，線就鎖住', hit: '球亮了　再點一下打出去，線就鎖住' }
-    : { turn: '球在空中　左右移滑鼠，換格子', rel: '球亮了　放開' + mouse + '打出去', hit: '球亮了　再點一下' + mouse + '　線就鎖住' };
+  return ph ? { turn: lob ? '球在空中　按住「扣球」左右滑，換線' : '球在空中　按住「發球」左右滑，換線', rel: '球亮了　放開打出去，線就鎖住', hit: '球亮了　再點一下打出去，線就鎖住' }
+    : { turn: '球在空中　左右移滑鼠，換線', rel: '球亮了　放開' + mouse + '打出去', hit: '球亮了　再點一下' + mouse + '　線就鎖住' };
 }
 function srvtUi(k, hold = false) {
   const S = SRVT, id = k + (hold ? '!' : ''); if (!S || S.ui === id) return; S.ui = id; if (window.__gym) window.__gym.srvtUi = id;
