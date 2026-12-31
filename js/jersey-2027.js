@@ -1,6 +1,8 @@
-// 盃賽獎品球衣「2027」：白底，2、排球、2、7（12-31 使用者「設計一件20(0是排球)27的白色球衣」，元旦盃前四名才有）。
+// 盃賽獎品球衣「2027」：白底、正面 2（排球）27 撞破球衣、背面羊頭（2027 羊年），黑連肩袖、金領口金袖口。元旦盃前四名才有。
+//   12-31 使用者：「不夠帥」「這是遊戲」「要確保圖片品質，不是向量圖形」「用 blender 畫」「羊頭不要那麼恐怖、不要那麼立體寫實」「2027 在前面、羊頭在後面」「不要寫 champion」
+//   圖是 Blender 建模上色算出來的（交接/角色工具/造型間/獎品2027/ram2.py、compose2.py），已經照布料每個高度拉長多少先壓過，穿上身球才是圓的。
 //   畫布座標跟 jersey.js 的 drawJerseyTorso 一樣：正面中心 x＝w/2，背面中心在 x＝0 和 x＝w（接縫兩邊各一半）。
-export const J2027 = { name: '2027', body: '#FBFAF6', ink: '#0B1B3A', hot: '#D8330A', sun: '#FFA400' };
+export const J2027 = { name: '2027', body: '#FBFAF6', ink: '#0B1B3A', hot: '#D8330A', sun: '#FFA400', trim: '#A87400', sleeve: '#0A0A0F' };   // trim 看起來比較暗：遊戲燈光會變亮，畫面上才是金色
 
 // 排球：一格一格算出 18 片（六個面、每面三條，相鄰的面方向錯開），跟真的球一樣，不用圖檔
 let ball = null;
@@ -36,8 +38,21 @@ function row(x, cx, cy, W) {
   put('2', w2); x.drawImage(ball2027(), px, cy - h / 2, h, h); px += h + gap * k; put('2', w2); put('7', w7);
   x.restore(); return h;
 }
+// 整件的圖：有人穿才下載。還沒到＝先畫白的，抓不到＝改用下面程式畫的簡單版（字和球）
+export const ART = { img: null, bad: false, wait: null };
+export const ready2027 = () => !!ART.img || ART.bad;
+export function load2027() {
+  if (ready2027() || typeof Image === 'undefined') return Promise.resolve();
+  return (ART.wait ||= new Promise((ok) => {
+    const m = new Image(); m.onload = () => (m.decode ? m.decode().catch(() => {}) : Promise.resolve()).then(() => { ART.img = m; ok(); });   // 先在背景解開，畫上去時才不會頓
+    m.onerror = () => { ART.bad = true; ok(); };
+    m.src = new URL('../assets/img/tee2027.webp?v=1', import.meta.url).href;
+  }));
+}
 export function draw2027(x, w, h) {
   x.fillStyle = J2027.body; x.fillRect(0, 0, w, h);
+  if (ART.img) { x.drawImage(ART.img, 0, 0, w, h); return; }
+  if (!ART.bad) return;
   const small = (t, cx, y, s, col) => { x.save(); x.font = `${s}px Anton, Impact, sans-serif`; x.textAlign = 'center'; x.fillStyle = col; if ('letterSpacing' in x) x.letterSpacing = `${s * 0.18}px`; x.fillText(t, cx, y); x.restore(); };
   const put = (cx, cy, W, s) => { const H = row(x, cx, cy, W); small('PLAY ONE', cx, cy + H / 2 + s * 1.9, s, J2027.hot); };
   put(w / 2, h * 0.40, w * 0.23, w * 0.021);   // 造型部門試過四種：再寬、再高，「7」的右上角會被袖子帶歪

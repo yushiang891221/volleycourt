@@ -113,7 +113,7 @@ export const KITS = {
 };
 export function kitOf(team) {
   if (KITS[team]) return KITS[team];
-  if (team && typeof team === 'object' && Number.isInteger(team.tee) && team.tee === 4) return { name: 'tee:4', label: '2027 球衣', body: '#FBFAF6', trim: '#0B1B3A', num: '#0B1B3A', numEdge: '#FFFFFF', shorts: '#0B1B3A', accent: '#FBFAF6', sleeve: '#FBFAF6', tee: 4 };   // 盃賽獎品（js/jersey-2027.js）
+  if (team && typeof team === 'object' && Number.isInteger(team.tee) && team.tee === 4) return { name: 'tee:4', label: '2027 球衣', body: '#FBFAF6', trim: '#A87400', num: '#0B1B3A', numEdge: '#FFFFFF', shorts: '#0A0A0F', accent: '#FBFAF6', sleeve: '#0A0A0F', tee: 4 };   // 盃賽獎品（js/jersey-2027.js）
   if (team && typeof team === 'object' && Number.isInteger(team.tee) && team.tee >= 0 && team.tee < 4)   // 12-07 七天任務第 7 天的限量黑 T（四款字，花紋在 js/jersey-limited.js）
     return { name: 'tee:' + team.tee, label: '限量 T 恤', body: '#121212', trim: '#222222', num: '#F4F1EA', numEdge: '#121212', shorts: '#1C1C21', accent: '#121212', sleeve: '#121212', tee: team.tee };
   if (team && typeof team === 'object' && team.design) {   // 個人球衣（J1）：{ design: 代碼或設計物件 }

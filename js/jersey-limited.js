@@ -2,7 +2,7 @@
 // 畫布座標跟 jersey.js 的 drawJerseyTorso 一樣：寬 w＝整圈身體，正面中心 x＝w/2，背面中心在 x＝0 和 x＝w（接縫兩邊各一半）。
 // 字體用 LXGW WenKai TC（楷書，有繁體），再加飛白、墨點做出毛筆感；花紋都是自己畫的，不照任何參考圖。
 
-import { J2027, draw2027 } from './jersey-2027.js';
+import { J2027, draw2027, ready2027, load2027 } from './jersey-2027.js';
 
 export const LIMITED_TEES = [
   { text: '一接懸命', role: 'LIBERO', ink: '#F4F1EA', accent: '#D8262E', deco: 'enso', white: { ink: '#161616', accent: '#D8262E' } },
@@ -16,7 +16,10 @@ export const LIMITED_BODY = LIMITED_COLORS.black;
 export const LIMITED_FONT = 'LXGW WenKai TC';
 // 第 5 款（tee＝4）＝盃賽獎品「2027」白球衣，花紋在 js/jersey-2027.js；不能在七天任務領，前四名才有（supabase/099）
 export const TEE_CUP = 4;
-export const teeBase = (kind) => (kind === TEE_CUP ? { body: J2027.body, trim: J2027.ink } : { body: LIMITED_BODY, trim: '#222222' });
+// 要等什麼才畫得完整：獎品等圖，其他款等字型
+export const teeReady = (kind) => (kind === TEE_CUP ? ready2027() : limitedFontsReady());
+export const ensureTee = (kind) => (kind === TEE_CUP ? load2027() : ensureLimitedFonts());
+export const teeBase = (kind) => (kind === TEE_CUP ? { body: J2027.body, trim: J2027.trim, sleeve: J2027.sleeve } : { body: LIMITED_BODY, trim: '#222222' });
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
