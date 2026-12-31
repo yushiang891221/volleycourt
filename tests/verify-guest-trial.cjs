@@ -141,6 +141,13 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const click = async () => { const [x, y] = await ev(`[innerWidth * .6, innerHeight * .55]`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
     const press = async (k) => { if (MOBILE) return tap(`#vpad button[data-act="${{ recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', jump: 'dive' /* 12-26 手機沒有「跳」，換成撲救 */ }[k]}"]`); if (k === 'spike' || k === 'serve') return click(); const c = KEY[{ recv: 'v', set: 'sf', block: 'b', jump: ' ' }[k]]; await key(c, 'down'); await sl(60); await key(c, 'up'); };
     // 12-27 助跑扣球（13-z-spike-teach.js）：會停的那顆用真的按鍵／手指照畫面做；不停的那幾顆在頁面裡照球的時間（遊戲裡的時間，不是真的時間）按（這台沒有顯示卡，一格好幾百毫秒，從外面按會來不及）
+    // 12-31 發球拋出後換線（13-z-serve-teach.js）：停在最高點；沒換到別格以前打不出去、按錯鍵不算；手機按住「發球」滑、電腦移滑鼠，格子換了才接著走
+    let turned = 0; const turn = async () => {
+      const v = () => ev(`__gym.srvtS()`), a = await v(); await sl(200); if (!MOBILE) await press('serve'); await press('recv'); assert((await st()).held, '還沒換格子要一直停著'); assert.equal((await v()).cell, a.cell0, '沒滑不能動'); await shot('教-發球-換線');
+      if (MOBILE) { const [x, y] = await center('#vpad button[data-act="spike"]'); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 4 }] }); for (let k = 1; k <= 8; k++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + a.go * k * 7, y, id: 4 }] }); if (k === 4) await shot('教-發球-換到一半'); } }
+      else for (let k = 0; k < 40 && await ev(`__gym.srvtS()?.ph === 'turn'`); k++) { await ev(`document.querySelector('canvas').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', movementX: ${a.go * 14}, bubbles: true }))`); if (k === 6) await shot('教-發球-換到一半'); await sl(20); }
+      await until('換了格子就接著走', `!__gym.srvtS() || __gym.srvtS().ph !== 'turn'`, 8000); assert.notEqual((await v())?.cell ?? -1, a.cell0, '亮的格子要真的換了'); turned++;
+    };
     const spk = { seen: [], at: null, joy: null }, mouse = async (type) => { const [x, y] = await ev(`[innerWidth * .6, innerHeight * .55]`); await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
     const spikeStop = async (p) => {
       const J = { x: 150, y: 270, id: 1 }, up = { x: 150, y: 225, id: 1 };
@@ -233,7 +240,9 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       if (dirs) { if (MOBILE) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else for (const k of dirs) await key(KEY[k], 'up'); dirs = ''; }
       if (rect.id && !await ev(`!!__gym.rectS()`)) { if (MOBILE) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await key(KEY.v, 'up'); rect.id = null; }   // 接完了：放開
-      if (S.p === 'toss') { await press('serve'); await sl(300); continue; }
+      if (S.p === 'toss' || S.p === 'toss2') { await press('serve'); await sl(300); continue; }
+      if (S.p === 'turn!') { await turn(); continue; }
+      if (S.p === 'rel!') { if (MOBILE) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); holds.serve = (holds.serve || 0) + 1; await until('放開就打出去', `!__gym.teach.clock.held`, 5000); continue; }
       if (S.p === 'hit!') { await sl(300); assert((await st()).held, '拋起來、球亮了：沒按就一直停著'); await press('recv'); assert((await st()).held, '按錯鍵要繼續等'); await shot('教-發球-再點'); await press('serve'); holds.serve = (holds.serve || 0) + 1; await until('再點一下就打出去', `!__gym.teach.clock.held`, 5000); continue; }
       if (S.phase === 'dead' && !SHOT) await ev(`(() => { const V = __gym.vm; if (V.phase === 'dead' && V.next && !V.next.fast) { V.next.fast = 1; V.next.at = Math.min(V.next.at, V.t + 0.5); } })()`);   // 沒有顯示卡時很慢：得分後不等精華播完
       if (S.phase === 'serve' && !S.p && !SHOT) await ev(`(() => { const V = __gym.vm; V.whT = Math.min(V.whT, performance.now() + 150); if (V.serveAt < 1e8) V.serveAt = Math.min(V.serveAt, V.t + 0.3); })()`);   // 1e9＝電腦已經在拋球，改掉會一直重拋、永遠發不出去   // 兩球中間等吹哨也不空等（走位那段有提示，不會走到這裡）
@@ -273,12 +282,13 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     // 12-27：還沒輪到自己發球就把四個動作教完（看誰得分，偶爾會發生）→ 遊戲會在第一次輪到自己發球時補亮一次；以前這裡不等，GitHub 上偶爾沒過。LATE=1＝故意走這條
     if (TEACH && !S.on && !S.served) for (const T1 = Date.now(); Date.now() - T1 < 60000 && !S.served; await sl(100)) {
       S = await st(); if (S.p !== lastP) { teachLog.push(`（補）${S.p || '（沒有提示）'}　${S.sc}`); lastP = S.p; }
-      if (S.p === 'toss' || S.p === 'hit!') { await press('serve'); await sl(300); S = await st(); continue; }
+      if (S.p === 'turn!') { await turn(); continue; } if (S.p === 'rel!' && MOBILE) { await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sl(300); continue; }
+      if (S.p === 'toss' || S.p === 'toss2' || S.p === 'hit!') { await press('serve'); await sl(300); S = await st(); continue; }
       await ev(`(() => { const V = __gym.vm; if (V.phase === 'rally' && V.ball) { V.ball.v.x *= 0.2; V.ball.v.z *= 0.2; } if (V.phase === 'dead') { V.srvTeam = 0; V.srvIdx[0] = 0; if (V.next && !V.next.fast) { V.next.fast = 1; V.next.at = Math.min(V.next.at, V.t + 0.5); } } if (V.phase === 'serve') { V.whT = Math.min(V.whT, performance.now() + 150); if (V.serveAt < 1e8) V.serveAt = Math.min(V.serveAt, V.t + 0.3); } })()`);   // 讓這球快點落地、下一球換自己發
     }
     if (TEACH) {
       console.log('教學過程：\n  ' + teachLog.join('\n  ')); if (HAS('block')) await rings(1);
-      assert(!S.on, '教學沒有教完　' + teachLog.slice(-6).join('／') + JSON.stringify(await ev(`[__gym.rectLog, __gym.spkLog, __gym.settLog, __gym.blktLog]`))); assert.deepEqual({ ...(PART === '1' && !holds.serve ? { serve: undefined } : {}) /* 四課先教完才輪到自己發球：發球在上面（補）那段停過了 */, ...holds }, { ...Object.fromEntries(['recv', 'set', 'spike', 'block', 'serve'].filter(HAS).map((k) => [k, 1])), ...(process.env.LATE ? { serve: holds.serve } : {}), ...(PART === '1' && !holds.serve ? { serve: undefined } : {}) }, '接、舉、扣、攔各停一顆，發球停一次');
+      assert(!S.on, '教學沒有教完　' + teachLog.slice(-6).join('／') + JSON.stringify(await ev(`[__gym.rectLog, __gym.spkLog, __gym.settLog, __gym.blktLog]`))); assert.deepEqual({ ...(PART === '1' && !holds.serve ? { serve: undefined } : {}) /* 四課先教完才輪到自己發球：發球在上面（補）那段停過了 */, ...holds }, { ...Object.fromEntries(['recv', 'set', 'spike', 'block', 'serve'].filter(HAS).map((k) => [k, 1])), ...(process.env.LATE ? { serve: holds.serve } : {}), ...(PART === '1' && !holds.serve ? { serve: undefined } : {}) }, '接、舉、扣、攔各停一顆，發球停一次'); if (HAS('serve') && holds.serve) assert(turned, '發球要教拋出後換線');
       if (HAS('spike')) { assert.equal(await ev(`__gym.teach.spkOk`), true, '不停的球照時間按要打得到：' + JSON.stringify(await ev(`[__gym.spk, __gym.spkLog, __gym.spkEv]`))); assert.deepEqual(spk.seen.slice(0, 3), ['run!', 'jump!', 'rel!'], '扣球停三次：該跑、該跳、該放開'); }
       if (HAS('recv')) { console.log('接球：' + rect.seen.join('、') + '　' + JSON.stringify(await ev(`__gym.rectLog`))); assert.deepEqual([...new Set(rect.seen)], MOBILE ? ['go!'] : ['go!', 'press!'], '接球停的順序'); assert.equal(await ev(`__gym.rectLog.some((r) => r.s && r.ok)`), true, '不停的接球照字做要接得到、傳到網前'); console.log('舉球：' + sett.seen.join('、') + '　' + JSON.stringify(await ev(`__gym.settLog`))); assert.deepEqual([...new Set(sett.seen)], MOBILE && !RAW ? ['go!'] : ['go!', 'press!', 'rel!'], '舉球停的順序'); assert.equal(await ev(`__gym.teach.setOk`), true, '不停的舉球照時間按，隊友要打得到：' + JSON.stringify(await ev(`__gym.settLog`))); }
       if (HAS('block')) { console.log('攔網：' + blkt.seen.join('、') + '　' + JSON.stringify(await ev(`__gym.blktLog`))); assert.deepEqual([...new Set(blkt.seen)], ['go!', 'jump!', 'move!'], '攔網停的順序'); assert.equal(await ev(`__gym.blktLog.some((r) => r.s && r.ok)`), true, '不停的攔網照字做要攔得到'); }

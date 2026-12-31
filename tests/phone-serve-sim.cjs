@@ -22,6 +22,7 @@ function phoneServe(o) {
   const from = c.toLocalOf(court, W.x, W.z)[0] * sg - LINE, run = [];
   c.tossServe(o.chg); const s = W.jserve, v0 = [s.v0.x, s.v0.y, s.v0.z]; let held = false, done = false, airT = 0, take = null, maxV = 0, land = null, py = null, step = 0;
   for (let i = 0; i < 6 / dt && W.jserve && !s.swung; i++) {
+    if (o.tick && o.tick(c, s, dt, hits)) continue;   // 教學停住（verify-serve-teach.cjs）
     f.setTime(c.performance.now() + dt * 1000); const x0 = W.x, z0 = W.z;
     if (o.srt) o.srt(c, s, c.performance.now(), hits.length > 0); c.updateJumpServe(dt); if (o.seen) o.seen(c, s);
     let vx = 0, vz = 0; if (o.joy && (c.oldServe || s.hit)) {   /* 新的：拋球後搖桿不另外加（05-walk.js） */ W.joy.x = o.joy[0]; W.joy.y = o.joy[1]; const y = W.yaw, sp = o.joy[2] ? 4.9 : 2.6; vx = (-Math.sin(y) * -W.joy.y + Math.cos(y) * W.joy.x) * sp; vz = (-Math.cos(y) * -W.joy.y - Math.sin(y) * W.joy.x) * sp; }

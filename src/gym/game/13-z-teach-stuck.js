@@ -9,12 +9,12 @@ function stuckSeen(e) { if (STUCK && (e.type === 'keydown' || e.type === 'pointe
 if (typeof addEventListener === 'function') addEventListener('pointermove', stuckSeen, { capture: true, passive: true });
 // 訪客第一場用 TEACH；大廳的新手教學（攻擊、攔網會停住）用 LOB。12-30 使用者在大廳教學卡住：以前只接了第一場
 const LOB = { el: null, clock: null };
-function stuckLobby() { if (SPK || BLKT) { LOB.el = spkEl(); LOB.clock = teachClock(); } else if (!LOB.stkUi) return; teachStuck(LOB); }
+function stuckLobby() { if (SPK || BLKT || SRVT) { LOB.el = spkEl(); LOB.clock = teachClock(); } else if (!LOB.stkUi) return; teachStuck(LOB); }
 // 大廳教學這一顆是遊戲幫他做的：算過，下一步不停、換他自己做
 function stuckLobbyDone(r) { if (!LOB.helped) return; LOB.helped = ''; if (r.void) return; spkWord(r.ok ? '就是這樣' : '沒關係', '換你自己試一次'); r.ok = true; }
 function stuckAt(T) {   // 現在停在哪一步：[哪一課, 哪一步, 那一課的狀態]
-  if (T.sv) return ['serve', 'hit', T.sv];
-  if (!T.clock.held) return T.prompt === 'toss' && walk.hold && !walk.jserve ? ['serve', 'toss', walk.hold] : null;   // 等他拋球：時間沒停，也一樣會一直等
+  if (SRVT) return T.clock.held ? ['serve', SRVT.ph, SRVT] : null;
+  if (!T.clock.held) return /^toss/.test(T.prompt) && walk.hold && !walk.jserve ? ['serve', 'toss', walk.hold] : null;   // 等他拋球：時間沒停，也一樣會一直等
   const S = SPK || SETT || BLKT || RECT; return S ? [SPK ? 'spike' : SETT ? 'set' : BLKT ? 'block' : 'recv', S.ph, S] : null;
 }
 function teachStuck(T = TEACH) {
@@ -26,7 +26,7 @@ function teachStuck(T = TEACH) {
   q.t += dt; const more = S.help || q.t >= STUCK.more; if (more && (S.help || W - (T.actT || -1e9) < STUCK.idle * 1000)) q.h += dt;
   stuckShow(T, more ? id : null, ph, S);
   if (q.h < (S.help ? STUCK.show : STUCK.help)) return;
-  if (k === 'serve') { if (ph === 'hit') jumpServeHit('std'); else if (!walk.serve && vmServeOK()) tossServe(0); q.h = 0; return; }
+  if (k === 'serve') { if (ph === 'turn') { S.auto = true; return; } if (ph === 'hit') jumpServeHit('std'); else if (!walk.serve && vmServeOK()) tossServe(0); q.h = 0; return; }
   S.help = S.auto = true; T.helped = k; if (k === 'recv' && (ph === 'press?' || vbSetPhone())) S.taps = 3;   // 接球：第三下起本來就當成按住
   if (q.h > (q.d || (q.d = q.h + STUCK.drop))) stuckDrop(k, S);
 }
@@ -38,8 +38,8 @@ function stuckShow(T, id, ph, S) {
   if (T.stkUi === id) return; T.stkUi = id; document.documentElement.classList.toggle('tc-more', !!id);
   let el = T.el.querySelector('.tc-demo'); if (!id) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.innerHTML = '<i></i>'; T.el.append(el); }
-  const phone = document.body.classList.contains('touch-ui'), drag = ph === 'move?', push = ph === 'run?' || ph === 'go?' && (id[0] === 'b' || id[0] === 's' && settSelf()); let x = 0, y = 0, dx = 0, dy = 0;
-  if (drag) { const b = phone && document.querySelector('#vpad button[data-act="block"]')?.getBoundingClientRect(); x = b?.width ? b.left + b.width / 2 : innerWidth * 0.5; y = b?.width ? b.top + b.height / 2 : innerHeight * 0.64; dx = S.dir * 70; }
+  const phone = document.body.classList.contains('touch-ui'), drag = ph === 'move?' || ph === 'turn', push = ph === 'run?' || ph === 'go?' && (id[0] === 'b' || id[0] === 's' && settSelf()); let x = 0, y = 0, dx = 0, dy = 0;
+  if (drag) { const b = phone && document.querySelector(`#vpad button[data-act="${ph === 'turn' ? 'spike' : 'block'}"]`)?.getBoundingClientRect(); x = b?.width ? b.left + b.width / 2 : innerWidth * 0.5; y = b?.width ? b.top + b.height / 2 : innerHeight * 0.64; dx = (ph === 'turn' ? S.dir() * (S.s.tn?.side || 1) : S.dir) * 70; }
   else if (!phone) { el.hidden = true; return; }
   else if (push) {   // 搖桿往哪推：扣球往前；其他朝黃圈（照畫面的方向）
     x = innerWidth * 0.13 + 54; y = innerHeight * 0.86 - 54; dy = -30;

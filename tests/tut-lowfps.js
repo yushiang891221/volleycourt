@@ -130,7 +130,7 @@
       if (st === 0) { if (!walk.hold || !T.zone) return; aim(); if (step === 0) return; st = 1; t0 = F.t; pd('pointerdown'); return; }
       if (st === 1) { aim(); if ((F.t - t0) / 1000 >= [0, 0.05, 0.8, 0.3][step]) { st = 2; t0 = F.t; pd('pointerup'); } return; }
       if (st === 2 && js) { ball = js; st = 3; t0 = F.t; }
-      if (st === 3 && step === 1) { if ((F.t - t0) / 1000 >= 0.6) { st = 9; pd('pointerdown'); setTimeout(() => pd('pointerup'), 0); } return; }   // 按早了遊戲會等球掉到手邊自動打
+      if (st === 3 && step === 1) { const tv = g.srvtS?.(); if (tv && !tv.stage && tv.ph !== 'hit') { if (tv.held) cv.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', movementX: 14 * tv.go, bubbles: true })); return; }   /* 12-31 停在最高點：把落點移進藍圈 */ if ((F.t - t0) / 1000 >= 0.6) { st = 9; pd('pointerdown'); setTimeout(() => pd('pointerup'), 0); } return; }   // 按早了遊戲會等球掉到手邊自動打
       if (st === 3) {   // 跳起來打：算球掉到「最高點時手的高度」的時間和位置，站過去、提早起跳
         const s = ball, eye = g.camera.position.y, hitY = eye + (o.apex ?? 0.8) + 0.75 - 0.05, vy = s.v0.y, dy = s.from.y - hitY, disc = vy * vy + 19.6 * dy; if (disc < 0) { st = 9; return; }
         const tf = (vy + Math.sqrt(disc)) / 9.8, hx = s.from.x + s.v0.x * tf, hz = s.from.z + s.v0.z * tf, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);

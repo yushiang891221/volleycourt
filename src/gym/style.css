@@ -1460,7 +1460,8 @@ html.trial #w-list, html.trial #w-host, html.trial #w-end, html.trial .room-info
 /* 12-23 體驗場邊打邊教（13-z-trial-teach.js） */
 .teach { position: absolute; inset: 0; pointer-events: none !important; font-family: "Noto Sans TC", system-ui, sans-serif; }
 .tc-dim { position: absolute; inset: 0; background: rgba(6,12,24,.58); opacity: 0; transition: opacity .12s; }
-html.tc-hold .tc-dim { opacity: 1; }
+html.tc-hold .tc-dim { opacity: 1; } html.tc-hold[data-sett="turn"] .tc-dim { opacity: .3; }   /* 發球換線：要看得到對面亮的格子 */
+html[data-sett="turn"] body.touch-ui .tc-card { left: 35% !important; top: 74% !important; } html[data-sett="turn"] body.touch-ui .tc-skip { left: 17%; top: 44%; } html[data-sett="turn"] .vb-tut-progress { visibility: hidden; }   /* 牌子會蓋到球。 手機：球拋在畫面正上方、格子在中間，字卡放左下（右下是發球鍵），跳過鍵讓到左邊 */
 .tc-card { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); padding: 10px 20px; border-radius: 12px; background: rgba(11,27,58,.92); color: #FFF4DF; white-space: nowrap; }
 .tc-card[hidden] { display: none; }
 .tc-card b { font-size: 24px; font-weight: 900; display: flex; align-items: center; gap: 8px; }

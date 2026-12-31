@@ -1072,10 +1072,10 @@ function vbTiltToCam(o, x, z, r, y0, flat = 0) {
 function vbAimHint(a) {
   let el = $('aim-hint'); const now = performance.now();
   if (a && walk.hold && VB.aimHintBall !== walk.hold && (VB.aimHintN || 0) < 3) { VB.aimHintBall = walk.hold; VB.aimHintN = (VB.aimHintN || 0) + 1; VB.aimHintT = now; }
-  const on = a && walk.hold && now - (VB.aimHintT || 0) < 2000, s = on ? vbScreen(new THREE.Vector3(a.tx, 0.3, a.tz)) : null;
+  const tip = a && typeof srtTip === 'function' ? srtTip() : '', on = tip || a && walk.hold && now - (VB.aimHintT || 0) < 2000, s = on ? vbScreen(new THREE.Vector3(a.tx, 0.3, a.tz)) : null;
   if (!s) { if (el) el.style.opacity = '0'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'aim-hint'; el.style.cssText = 'position:absolute;z-index:31;pointer-events:none;transform:translate(-50%,-150%);font:900 15px/1.2 "Noto Sans TC",sans-serif;color:#FFB81C;text-shadow:2px 2px 0 #101723;white-space:nowrap;transition:opacity .3s'; $('walk-ui').appendChild(el); }
-  el.textContent = coarse() || document.body.classList.contains('touch-ui') ? '上下拖：遠／近' : '滾輪：遠／近'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.style.opacity = '1';
+  el.textContent = tip || (coarse() || document.body.classList.contains('touch-ui') ? '上下拖：遠／近' : '滾輪：遠／近'); el.style.fontSize = tip ? '22px' : '15px'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.style.opacity = '1';
 }
 function vbAimRing() {
   vbTossHud();   // 發球蓄力條（每一格更新）
@@ -1335,7 +1335,7 @@ function updateJumpServe(dt) {
 //   12-10 使用者「四個動作都要用正確部位接觸」：跳發也一樣（以前球在手上方 30～40 cm 就打到，第三人稱跳發跳得比扣球低、手搆不到）→ 空中也等球掉到手的高度
 function srvGndHigh(ball, H) { return ball.position.y > H.y + 0.05; }
 function jumpServeHit(type, chg = null) {
-  const s = walk.jserve; if (!s || s.hit || s.swung || (!walk.air && !s.free) || s.t < JS_REL) return;
+  const s = walk.jserve; if (!s || s.hit || s.swung || s.wait /* 教學：還沒換過線 */ || (!walk.air && !s.free) || s.t < JS_REL) return;
   if (typeof srtLock === 'function') srtLock();   // 揮手＝落點定住
   const H = vbHand(true), d = s.ball.position.distanceTo(H);
   walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing'; hands.visible = true;   // 揮臂動作（12-10：站著打時手原本藏著，第一人稱揮臂看不到手）

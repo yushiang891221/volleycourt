@@ -1871,7 +1871,7 @@ const TUT_COACH = {
     if (back && this.home && this.court) this.place(...this.home);   // 示範完回練習位置
   },
   clearStep() {
-    this.demoEnd(); spkStop(); blktStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
+    this.demoEnd(); spkStop(); blktStop(); srvtStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
     if (this.held?.userData.ball) this.owned.add(this.held.userData.ball);
     for (const ball of this.owned) {
       const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -2047,6 +2047,7 @@ const TUT_COACH = {
       if (this.aimT >= 0.5) { this.aimT = 0; window.VBTutorial.emit('aim'); }
     }
     if (this.id === 'serve') {
+      srvtLobby(this);
       if (!this.pending && !walk.hold && !walk.serve && !walk.jserve && this.next === Infinity) this.next = now + 1500;
       if (now >= this.next) this.give();
       return;
@@ -2056,7 +2057,7 @@ const TUT_COACH = {
     if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
     this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
   },
-  pause() { this.paused = true; this.next = Infinity; if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
+  pause() { this.paused = true; this.next = Infinity; srvtStop(); if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
   stop() { if (!this.id) return; globalThis.document?.documentElement?.classList?.remove('tc-recv'); this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
   release() { unlockMouse(); walk.keys.clear(); }
 };

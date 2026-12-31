@@ -69,6 +69,15 @@ function srtStep(dt) {
   const now = performance.now(); T.h.push([now, T.want]); while (T.h.length > 2 && now - T.h[1][0] > SRT.still * 1000) T.h.shift();
   s.aim = srtAim(T);
 }
+// 12-31 使用者「但是發球可以轉的教學要教一下」：老玩家不會重看教學 → 比賽裡自己發球，拋起來時落點旁邊說一句；最多三次，轉過一次就不再說
+const srtSeen = (n) => { try { if (n != null) localStorage.setItem('vb.srvturn', n); return +localStorage.getItem('vb.srvturn') || 0; } catch (e) { return 9; } };
+const srtKnow = () => { if (srtSeen() < 9) srtSeen(9); };   // 會了
+function srtTip() {
+  const s = walk.jserve; if (!s || s.hit || s.swung || s.lock || !VM.on || !s.aim?.court || (typeof SRVT !== 'undefined' && SRVT) || (typeof TEACH !== 'undefined' && TEACH?.on)) return '';
+  if (s.tip == null) { const n = srtSeen(); s.tip = n < 3; if (s.tip) srtSeen(n + 1); }
+  if (s.tn && Math.abs(s.tn.at) > 0.5) { if (s.tip) srtKnow(); s.tip = false; }
+  return !s.tip ? '' : coarse() || document.body.classList.contains('touch-ui') ? '左右滑：換線' : '左右移滑鼠：換線';
+}
 // 看球抬頭最多抬多高：球在畫面上面、對面場地還在畫面下面（以前最多抬 60 度，電腦上地面整個看不到，不知道自己轉到哪）
 const srtLook = (s) => (s.aim && s.aim.court ? Math.max(0.2, camera.fov * Math.PI / 360 - (tpActive() ? 0.34 : 0.46)) : 9);
 // 電腦第三人稱：拋球後抬頭看球，鏡頭會沉到背後，自己的身體剛好擋住對面的落點 → 鏡頭不沉下去，看的方向不變。打出去後慢慢回來

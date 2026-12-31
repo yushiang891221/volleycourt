@@ -4512,7 +4512,7 @@ export function createGameCore(S = {}) {
       if (back && this.home && this.court) this.place(...this.home);   // 示範完回練習位置
     },
     clearStep() {
-      this.demoEnd(); spkStop(); blktStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
+      this.demoEnd(); spkStop(); blktStop(); srvtStop(); this.back = 0; this.atkHelp = 0; document.documentElement.classList.remove('tc-spk');
       if (this.held?.userData.ball) this.owned.add(this.held.userData.ball);
       for (const ball of this.owned) {
         const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -4688,6 +4688,7 @@ export function createGameCore(S = {}) {
         if (this.aimT >= 0.5) { this.aimT = 0; window.VBTutorial.emit('aim'); }
       }
       if (this.id === 'serve') {
+        srvtLobby(this);
         if (!this.pending && !walk.hold && !walk.serve && !walk.jserve && this.next === Infinity) this.next = now + 1500;
         if (now >= this.next) this.give();
         return;
@@ -4697,7 +4698,7 @@ export function createGameCore(S = {}) {
       if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
       this.back = 0; if (this.srvT && !this.rep) this.srvTeach(); else this.feed();
     },
-    pause() { this.paused = true; this.next = Infinity; if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
+    pause() { this.paused = true; this.next = Infinity; srvtStop(); if (BLKT || SPK) { spkStop(); blktStop(); } },   // 停住的時候按「略過這步」：不放開的話時間一直停著，永遠換不到下一步（12-30）
     stop() { if (!this.id) return; globalThis.document?.documentElement?.classList?.remove('tc-recv'); this.pv?.end(this);   /* 走位課最後一步要按「視角」：教完換回第三人稱，下一課才不會停在第一人稱 */ this.clearStep(); selfStop(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
     release() { unlockMouse(); walk.keys.clear(); }
   };
@@ -4705,6 +4706,8 @@ export function createGameCore(S = {}) {
   const BLKT_C = { x: 0.65, side: 1.7, off: [0.85, 0.75], look: 0.3, near: 0.45, aim: 0.34, go: 0.12, slow: 0.12 };
   function blktStop(...a) { return S.blktStop ? S.blktStop(...a) : undefined; }
   const blktKind = (b, kind) => (BLKT && BLKT.b === b ? 'stuff' : kind);
+  function blktKnob(f, dx) { if (dx != null || f.drag) { f.drag = dx != null; for (const k of ['on', 'drag']) f.key?.classList?.toggle(k, f.drag); }   // 跟平常滑按鍵同一個樣子
+    if (f.els) for (const el of f.els) { el.style.transition = dx == null ? '' : 'none'; el.style.transform = dx == null ? '' : `translateX(${clamp(dx, -26, 26).toFixed(1)}px)`; } }
   const BLKC = { T: 1.7, up: 0.45, vy: 3.6, x: 0.95, back: 3.2, v: 3.3, lanes: [1.7, 0, -1.7, 0] };
   const blkcLane = (C) => BLKC.lanes[(C.blkN || 0) % 4] * C.sg;
   function blkcFeed(...a) { return S.blkcFeed ? S.blkcFeed(...a) : undefined; }
@@ -4716,6 +4719,35 @@ export function createGameCore(S = {}) {
   function selfFrame(...a) { return S.selfFrame ? S.selfFrame(...a) : undefined; }
   function selfInfo(...a) { return S.selfInfo ? S.selfInfo(...a) : undefined; }
   function selfStop(...a) { return S.selfStop ? S.selfStop(...a) : undefined; }
+  var SRVT = null;
+  const SRVT_C = { far: 0.9, goal: 0.6, step: 2.4 };
+  const srvtCell = (a) => clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2);
+  function srvtStart(s, o) {
+    srvtStop(); SRVT = { s, ...o, clock: teachClock(), ph: 'up', cell: s.aim?.court ? srvtCell(s.aim) : 0, fing: null, w: 0, yaw: 0, pitch: 0, ui: '', dir: () => { const T = s.tn; return !T || T.hi >= -T.lo ? 1 : -1; } };   // dir＝往哪邊還有得滑（球場的左右）
+    s.wait = !o.stage;   // 還沒轉過以前打不出去（06-interact.js jumpServeHit）
+  }
+  function srvtStop() { const S = SRVT; if (!S) return; srvtUi(''); srvtDrop(); SRVT = null; S.s.wait = false; S.clock.go(); }
+  function srvtText(ph, mouse, lob = false) {   // lob＝大廳課：那顆鍵上寫的是「扣球」
+    return ph ? { turn: lob ? '球在空中　按住「扣球」左右滑，換格子' : '球在空中　按住「發球」左右滑，換格子', rel: '球亮了　放開打出去，線就鎖住', hit: '球亮了　再點一下打出去，線就鎖住' }
+      : { turn: '球在空中　左右移滑鼠，換格子', rel: '球亮了　放開' + mouse + '打出去', hit: '球亮了　再點一下' + mouse + '　線就鎖住' };
+  }
+  function srvtUi(k, hold = false) {
+    const S = SRVT, id = k + (hold ? '!' : ''); if (!S || S.ui === id) return; S.ui = id; if (window.__gym) window.__gym.srvtUi = id;
+    const root = document.documentElement; if (k) root.dataset.sett = 'turn'; else delete root.dataset.sett;   // 字卡、變暗的樣子（style.css）
+    if (S.say) { S.say(k, hold); return; }
+    const card = S.el.querySelector('.tc-card'); root.classList.toggle('tc-hold', hold); if (k) root.dataset.tc = 'spike'; else delete root.dataset.tc;
+    card.hidden = !k; card.style.left = k ? '66%' : '';   // 電腦：左上是課的說明，字卡讓到右邊（手機照 style.css）
+    if (k) card.innerHTML = `<b>${srvtText(document.body.classList.contains('touch-ui'), teachMouse(), true)[k]}</b>`;
+  }
+  const teachMouse = () => { const k = VBSettings.values.keys.atk; return k ? `<kbd>${esc(VBSettings.keyName(k))}</kbd>` : '<kbd class="long">滑鼠左鍵</kbd>'; };
+  function srvtKnob(f, dx) { if (f?.key) blktKnob(f, dx); }
+  function srvtDrop() { const f = SRVT?.fing; if (f) { srvtKnob(f); SRVT.fing = null; } }
+  function srvtLobby(C) {   // 每格（13-match-6v6.js frame）
+    const s = walk.jserve; if (!s || s.hit || s.tch || C.index !== 1 || !s.aim?.court) return; s.tch = true;
+    const a = s.aim, z = clamp(a.tlz, -4.2, 4.2), to = z - (Math.sign(z) || 1) * SRVT_C.step, [x, w] = toWorldOf(a.court, -a.sg * a.depth, to); C.zone = { p: new THREE.Vector3(x, 0, w), r: 2 };
+    if (C.zoneMesh) { C.zoneMesh.scale.set(C.zone.r / 0.8, C.zone.r / 0.8, 1); C.zoneMesh.position.set(x, 0.045, w); }
+    srvtStart(s, { stage: 0, tut: true, el: spkEl(), goal: (q) => Math.hypot(q.tx - x, q.tz - w) <= C.zone.r * SRVT_C.goal }); SRVT.dir = () => Math.sign(to - s.aim.tlz) || 1;
+  }
   const BRK_SEC = 30;
   const TO_SEC = 15, TO_MAX = 2;
   let VM_CUPTO = false;
@@ -4820,7 +4852,19 @@ export function createGameCore(S = {}) {
   }
   function toBtn(...a) { return S.toBtn ? S.toBtn(...a) : undefined; }
   var SPK = null, SPK_RUN = false;
+  var GCLK = null;
   const SPK_C = { x0: 4, take: 1.8, tx: 1, ty: 2.95, y: 3.4, T: 1.5, jump: 0.58, run: 0.8, dash: 0.42, gold: 0.312 /* 剛變金色；再晚一點主攻、接應會變紫色，字就對不上 */, react: 0.27, minRun: 1.5, minV: 1.8, minH: 3.4 };
+  function teachClock() {
+    if (GCLK) return GCLK;
+    const P = performance, real = P.now.bind(P); let b = real(), a = b, r = 1; const virt = (t) => (NET.on ? t : a + (t - b) * r);   // 連線時一定是真的時間，教學停過多久都不留
+    P.now = () => virt(real());
+    try {   // 按鍵事件自己的時間也跟著退，免得按鍵紀錄（17-touch.js）以為每一下都晚到
+      const d = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');
+      if (d && d.get && d.configurable) Object.defineProperty(Event.prototype, 'timeStamp', { ...d, get() { const t = d.get.call(this); return t > 0 ? Math.min(virt(Math.max(t, b)), P.now()) : t; } });
+    } catch (e) { /* 改不了就算了，只影響紀錄 */ }
+    const rate = (k) => { if (NET.on) k = 1; if (k === r) return; const n = real(); a = virt(n); b = n; r = k; };
+    return (GCLK = { real, get held() { return r === 0; }, rate, hold() { rate(0); }, go() { rate(1); } });
+  }
   function spkBall(...a) { return S.spkBall ? S.spkBall(...a) : undefined; }
   function spkStart(...a) { return S.spkStart ? S.spkStart(...a) : undefined; }
   function spkStop(...a) { return S.spkStop ? S.spkStop(...a) : undefined; }
