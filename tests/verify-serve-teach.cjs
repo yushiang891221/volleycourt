@@ -37,6 +37,9 @@ assert(edge <= 8, '只有站在最旁邊、又瞄同一邊角落的才換不到�
   const g = run({ act: (S, A, log) => { if (S?.ph !== 'turn') return; const k = log.held; if (k < 160) { if (k % 20 === 5) A.down('spike'); if (k % 20 === 9) A.up(); if (k % 20 === 12) A.click(); if (k % 20 === 15) A.down('bump'); } else if (k === 160) { assert(!A.hits.length && !S.s.pend, '沒換過不能打出去'); S.auto = true; } } });
   yes(g.log.held > 160 && g.seen[1] === 'hit!', '幫他移過去以後接著走 ' + g.seen);
 }
+{ // 往比較短的那一側滑到底（格子沒換）：有滑超過 0.8 公尺也算，不會卡住
+  let got = 0; for (const lz of [-2, 2]) for (const face of ['L', 'mid', 'R']) { const g = run({ phone: false, lz, face, act: (S, A) => { if (S?.ph === 'turn') { const T = S.s.tn; if (T && T.R && (S.dir() > 0 ? -T.lo : T.hi) > 0.95) got++; if (T && (S.dir() > 0 ? -T.lo : T.hi) > 0.95) A.move(-14 * go(S)); else S.auto = true; } else if (S?.ph === 'hit') A.click(); } }); yes(g.r.hit, '短的那側滑到底也要走得下去 ' + lz + face); } yes(got > 0, '要真的有測到短的那側');
+}
 { // 換好就放開（球還沒亮）：掉到手邊自己打出去，不再停第二次
   let x = 700; const g = run({ act: (S, A) => { if (S?.ph === 'turn') { if (!S.fing) A.down('spike'); A.slide((x += 4 * go(S))); } else if (S?.ph === 'fall' && S.fing) A.up(); } }); assert.deepEqual(g.seen, ['turn!']); yes(g.r.hit, '早放也打得到');
 }

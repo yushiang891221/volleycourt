@@ -32482,7 +32482,7 @@ function srvtStart(s, o) {
 }
 function srvtStop() { const S = SRVT; if (!S) return; srvtUi(''); srvtDrop(); SRVT = null; S.s.wait = false; S.clock.go(); }
 function srvtDid(S) {
-  const T = S.s.tn; if (!T) return false; const a = S.s.aim, max = Math.max(-T.lo, T.hi);
+  const T = S.s.tn; if (!T) return false; const a = S.s.aim, max = T.at < 0 ? -T.lo : T.hi;   // 往哪邊滑就看那邊的底
   return S.goal ? S.goal(a) : Math.abs(T.at) > 0.8 && (srvtCell(a) !== S.cell || Math.abs(T.at) >= max * SRVT_C.far);
 }
 // ---- 每格一次；回傳 true＝停住
