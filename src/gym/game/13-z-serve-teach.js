@@ -3,7 +3,8 @@
 //   轉線本身就是比賽那一套（06-z-serve-turn.js），這裡只管停、說、等他做到。第一場（13-z-trial-teach.js）和大廳發球課第 2 步（下面的 srvtLobby）共用
 //   手機的手指自己記（跟攔網教學一樣）：停住時時鐘不走、iPhone 又常收走手指追蹤，遊戲的按鍵那邊補不到
 var SRVT = null;
-const SRVT_C = { far: 0.9, goal: 0.6, step: 2.4 };   // far 滑到範圍的幾成也算（邊邊沒格子可換）；goal 圓點離藍圈中心幾成半徑內；step 藍圈往旁邊移多遠
+const SRVT_C = { far: 0.9, goal: 0.6, step: 2.4, help: 12, cap: 15 };   // help／cap：停了真的幾秒＝幫他移／一定往下走（保底：不管有沒有換成、不管多慢）
+//   far 滑到範圍的幾成也算（邊邊沒格子可換）；goal 圓點離藍圈中心幾成半徑內；step 藍圈往旁邊移多遠
 const srvtCell = (a) => clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2);
 // o：{ stage 0＝會停、1＝不停, el 字卡, say(哪一句, 停住嗎), goal(落點)＝做到了沒（沒給＝換到別格） }
 function srvtStart(s, o) {
@@ -20,9 +21,9 @@ function srvtTick() {
   const S = SRVT; if (!S) return false; const s = S.s, K = S.clock;
   if (!walk.on || walk.jserve !== s || s.hit || s.swung) { srvtStop(); return false; }
   if (K.held) {
-    walk.yaw = S.yaw; walk.pitch = S.pitch; const n = K.real(), dt = clamp((n - S.w) / 1000, 0, 0.25); S.w = n;   // 很慢的電腦一格好幾百毫秒：照真的時間走，格子才不會慢慢爬
-    if (S.ph === 'hit') { if (s.pend) { K.go(); return false; } srvtUi(S.fing?.btn ? 'rel' : 'hit', true); return true; }
-    if (!srtNow()) { srvtNext(S); return false; }
+    walk.yaw = S.yaw; walk.pitch = S.pitch; const n = K.real(), dt = clamp((n - S.w) / 1000, 0, 0.25); S.hold += clamp((n - S.w) / 1000, 0, 2); S.w = n;   // 很慢的電腦一格好幾百毫秒：照真的時間走，格子才不會慢慢爬
+    if (S.ph === 'hit') { if (!s.pend && S.hold > SRVT_C.cap) srvtHit(); if (walk.jserve !== s || s.hit || s.swung) { srvtStop(); return false; } if (s.pend) { K.go(); return false; } srvtUi(S.fing?.btn ? 'rel' : 'hit', true); return true; }
+    if (!srtNow() || S.hold > SRVT_C.cap) { srvtNext(S); return false; } if (S.hold > SRVT_C.help) S.auto = true;
     if (S.auto) { const T = s.tn, d = S.dir(); T.want = clamp(T.want + d * 3 * dt, T.lo, T.hi); }   // 停太久：幫他移過去（13-z-teach-stuck.js）
     srtStep(dt); srvGrid(s.aim); if (srvtDid(S)) { srtKnow(); srvtNext(S); return false; }
     return true;
@@ -34,7 +35,7 @@ function srvtTick() {
   return false;
 }
 function srvtHold(ph) {
-  const S = SRVT; S.ph = ph; S.yaw = walk.yaw; S.pitch = walk.pitch; S.clock.hold(); S.w = S.clock.real(); if (ph === 'turn') srvtUi('turn', true); else srvtUi(S.fing?.btn ? 'rel' : 'hit', true);
+  const S = SRVT; S.ph = ph; S.yaw = walk.yaw; S.pitch = walk.pitch; S.clock.hold(); S.w = S.clock.real(); S.hold = 0; if (ph === 'turn') srvtUi('turn', true); else srvtUi(S.fing?.btn ? 'rel' : 'hit', true);
 }
 function srvtNext(S) { S.s.wait = false; S.ph = 'fall'; S.auto = false; srvtUi(''); S.clock.go(); }
 // ---- 畫面：一句短話。第一場由 teachUi 畫，大廳課自己畫；字兩邊同一份

@@ -4720,7 +4720,7 @@ export function createGameCore(S = {}) {
   function selfInfo(...a) { return S.selfInfo ? S.selfInfo(...a) : undefined; }
   function selfStop(...a) { return S.selfStop ? S.selfStop(...a) : undefined; }
   var SRVT = null;
-  const SRVT_C = { far: 0.9, goal: 0.6, step: 2.4 };
+  const SRVT_C = { far: 0.9, goal: 0.6, step: 2.4, help: 12, cap: 15 };
   const srvtCell = (a) => clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2);
   function srvtStart(s, o) {
     srvtStop(); SRVT = { s, ...o, clock: teachClock(), ph: 'up', cell: s.aim?.court ? srvtCell(s.aim) : 0, fing: null, w: 0, yaw: 0, pitch: 0, ui: '', dir: () => { const T = s.tn; return !T || T.hi >= -T.lo ? 1 : -1; } };   // dir＝往哪邊還有得滑（球場的左右）

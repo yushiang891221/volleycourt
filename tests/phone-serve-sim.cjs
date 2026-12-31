@@ -21,7 +21,7 @@ function phoneServe(o) {
   }
   const from = c.toLocalOf(court, W.x, W.z)[0] * sg - LINE, run = [];
   c.tossServe(o.chg); const s = W.jserve, v0 = [s.v0.x, s.v0.y, s.v0.z]; let held = false, done = false, airT = 0, take = null, maxV = 0, land = null, py = null, step = 0;
-  for (let i = 0; i < 6 / dt && W.jserve && !s.swung; i++) {
+  for (let i = 0; i < (o.tick ? 60 : 6) / dt && W.jserve && !s.swung; i++) {
     if (o.tick && o.tick(c, s, dt, hits)) continue;   // 教學停住（verify-serve-teach.cjs）
     f.setTime(c.performance.now() + dt * 1000); const x0 = W.x, z0 = W.z;
     if (o.srt) o.srt(c, s, c.performance.now(), hits.length > 0); c.updateJumpServe(dt); if (o.seen) o.seen(c, s);

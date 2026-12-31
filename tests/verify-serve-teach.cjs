@@ -5,7 +5,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const rd = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game', f), 'utf8');
 let n = 0, moved = 0, edge = 0; const yes = (v, m) => { n++; assert(v, m); };
 // o：phone、stage、act(S, api, 停了幾格)＝這一格做什麼
-function run(o) {
+function run(o) {   // slow＝教學停住時一格真的幾秒；frozen＝轉線壞掉（落點怎樣都不動）
   let wall = 1000, api = null; const seen = [], log = { held: 0, words: [] };
   const r = phoneServe({ face: 'mid', back: 1.5, chg: 0.05, fps: 60, match: false, srt() {}, ...o, tick: (c, s, dt, hits) => {
     if (!api) {
@@ -17,7 +17,7 @@ function run(o) {
       api = { c, s, clock, down: (act, x = 700, id = 5) => c.srvtInput(E('pointerdown', { pointerType: 'touch', pointerId: id, clientX: x, clientY: 300, target: tg(act) })), up: (id = 5) => c.srvtInput(E('pointerup', { pointerType: 'touch', pointerId: id })), slide: (x) => c.SRVT?.fing && c.srvtSlide(x),
         click: () => c.srvtInput(E('pointerdown', { pointerType: 'mouse', button: 0, target: tg('') })), move: (px) => vm.runInContext(`srtRad(${-px * 0.0022})`, c), cell: () => vm.runInContext('SRVT ? srvtCell(SRVT.s.aim) : -1', c), hits };
     }
-    wall += dt * 1000; const h = c.SRVT ? c.srvtTick() : false; if (h) log.held++; o.act?.(c.SRVT, api, log); return h;
+    if (o.frozen) c.srtStep = () => {}; wall += (o.slow && api.clock.held ? o.slow : dt) * 1000; if (api.clock.held) log.wait = (log.wait || 0) + (o.slow || dt); const h = c.SRVT ? c.srvtTick() : false; if (h) log.held++; o.act?.(c.SRVT, api, log); return h;
   } });
   return { r, seen, log, api };
 }
@@ -39,6 +39,9 @@ assert(edge <= 8, '只有站在最旁邊、又瞄同一邊角落的才換不到�
 }
 { // 往比較短的那一側滑到底（格子沒換）：有滑超過 0.8 公尺也算，不會卡住
   let got = 0; for (const lz of [-2, 2]) for (const face of ['L', 'mid', 'R']) { const g = run({ phone: false, lz, face, act: (S, A) => { if (S?.ph === 'turn') { const T = S.s.tn; if (T && T.R && (S.dir() > 0 ? -T.lo : T.hi) > 0.95) got++; if (T && (S.dir() > 0 ? -T.lo : T.hi) > 0.95) A.move(-14 * go(S)); else S.auto = true; } else if (S?.ph === 'hit') A.click(); } }); yes(g.r.hit, '短的那側滑到底也要走得下去 ' + lz + face); } yes(got > 0, '要真的有測到短的那側');
+}
+{ // 保底（總機 12-31）：完全沒動、落點怎樣都不動、一格一秒半這麼慢，每一停最多 15 秒左右就一定往下走，球也會發出去
+  for (const team of [0, 1]) for (const frozen of [false, true]) for (const slow of [0, 0.4, 1.5]) { const g = run({ team, frozen, slow, act() {} }), say = JSON.stringify({ team, frozen, slow, seen: g.seen, wait: g.log.wait }); yes(g.r.hit, '停太久要自己往下走 ' + say); yes(g.log.wait < 2 * (15 + 2 * (slow || 0.1)), '兩停加起來不能太久 ' + say); assert.deepEqual(g.seen, ['turn!', 'hit!'], say); }
 }
 { // 換好就放開（球還沒亮）：掉到手邊自己打出去，不再停第二次
   let x = 700; const g = run({ act: (S, A) => { if (S?.ph === 'turn') { if (!S.fing) A.down('spike'); A.slide((x += 4 * go(S))); } else if (S?.ph === 'fall' && S.fing) A.up(); } }); assert.deepEqual(g.seen, ['turn!']); yes(g.r.hit, '早放也打得到');
