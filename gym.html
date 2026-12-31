@@ -25348,10 +25348,12 @@ function vbManualSetSteep(p, shot, recv) {
 //   沒有人跳快攻、按住再放：跟以前一樣。2～5 人的場沒有中間手 → 前面跳起來的隊友都算
 // 12-29 使用者「點一下就是給A快 長按一下下給B快 然後其他就是去拉高度跟方向」：按住一下下、沒拉（walk.setAim.qb）＝B 快，中間手跑到離我約 2 m（engine/ai.js QUICK_B），球更平的送到他手上。只有 6 對 6、前排有中間手時
 function vbQuickBOk() { return VM.on && VM.six && VM.phase === 'rally' && !vmSmallCount() && !vmRotSet() && vmSecond() && VM.team[vmTeamOf(vmMe())].some((id) => id !== vmMe() && VM.role[id] === 'MB' && vm6Front(id)); }
-function vbManualSetTap(p, qb = false) {
+// rt＝手指往右滑（2027-01-01 使用者「手機版舉球好難舉右邊的球喔」「無論是關還是半輔助還是全輔助都是吧」）：只給在我右邊跳起來的人，不會又舉回左邊
+function vbManualSetTap(p, qb = false, rt = false) {
   const ct = vbCourt(); if (!ct || !VM.on) return null; const lo = qb ? 30 : 40, T0 = qb ? 0.36 : 0.28; let best = null;
   for (const s of vbManualSetJumpers(ct)) {
     if (VM.six && !vmSmallCount() && VM.role[s.id] !== 'MB') continue;
+    if (rt && !setRtSide(p, s)) continue;
     const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), h = s.y - p.y; if (d > 3.5) continue;
     for (let a = lo; a <= 78; a += 2) { const n = vbManualSetNeed(d, h, a * Math.PI / 180); if (!n || !n.rising || n.speed > 11) continue; const c = Math.abs(n.T - T0) + d * 0.1; if (!best || c < best.c) best = { c, s, a: a * Math.PI / 180, speed: n.speed, yaw: Math.atan2(-dx, -dz) }; }   // 又低又快：0.28 秒送到他手上，正好在最高點
     if (!best) { const vh = d / T0, vy = h / T0 + 4.9 * T0; best = { c: 1 + d, s, a: Math.atan2(vy, vh), speed: Math.hypot(vh, vy), yaw: Math.atan2(-dx, -dz) }; }   // 自己也跳起來舉（貼網、球高會自動跳）：手已經很高，往上舉的角度都不行 → 平平的推過去，一樣 0.28 秒到
@@ -25360,11 +25362,12 @@ function vbManualSetTap(p, qb = false) {
 }
 // 找最接近的球路，回傳修正後的方向和球速（角度不動；抬頭看很高時舉得更直，見 vbManualSetSteep）。hit＝修正後真的會經過那個點；bands＝這個方向上每個點需要的力道（畫在力道條上）
 function vbManualSetAssist(p, shot, recv = false) {
-  if (shot.tap && !recv) { const Q = vbManualSetTap(p, shot.qb); if (Q) return Q; }
+  if (shot.tap && !recv) { const Q = vbManualSetTap(p, shot.qb, shot.rt || shot.qw === 'C') || (shot.rt && !shot.hold ? setRtTap(p) : null); if (Q) return Q; }
   if (shot.hold && !recv) return setHoldFix(p, shot);
   if (typeof setRawOn === 'function' && setRawOn()) return setRawFix(p, shot, recv);
   const top = 75 * Math.PI / 180, high = shot.angle > top + 1e-6, S = high || (!recv && shot.angle > Math.PI / 3) ? vbManualSetSteep(p, shot, recv) : null;
   const fix = vbManualSetAim(p, high ? { ...shot, angle: top } : shot, recv); fix.angle = shot.angle;
+  if (shot.rt && !recv && fix.hit && !high && typeof setRtHigh === 'function') setRtHigh(p, fix);   // 往右：飛久一點，等右邊的隊友跑到
   if (fix.hit && high) fix.angle = top;
   if (S && !high && !fix.hit) fix.up = S.s.name;   // 近的點力道太大：提示再抬高一點就能舉直的
   // 12-16 使用者（電腦）「現在舉球很難舉到前排」：電腦上看著頭上的球按舉常常抬頭超過 58 度，以前一律改成直直舉給近的點 → 4 號位舉不出去。
@@ -25512,7 +25515,7 @@ function vbManualSetRelease() {
   else if (near.t < 0 && near.dist > R) miss = `太晚了（晚 ${(-near.t).toFixed(2)} 秒）：球已經掉下去了`;
   else if (near.t < 0 && vbManualSetIsRecv(near.b) && near.b.v.y < 0 && near.b.m.position.y < vbManualSetHand().y - 0.2) miss = '球已經掉下來了，上手接不到';   /* 12-11 使用者：接球時球已經掉過手的高度就不能上手（漏接） */
   if (miss) { vbManualSetMiss(a.back, miss); return true; }
-  manual.err = manual.still ? SH_C.still : -near.t; a.shot = true; if (vbSetPhone() && !manual.hold && !a.back && manual.seconds < 0.22 && typeof pfCam === 'function' && pfCam()) manual.tap = true;   // 點一下：見 vbManualSetTap
+  manual.err = manual.still ? SH_C.still : -near.t; if (a.rt && !manual.hold) manual.rt = true; a.shot = true; if (vbSetPhone() && !manual.hold && !a.back && manual.seconds < 0.22 && typeof pfCam === 'function' && pfCam()) manual.tap = true;   // 點一下：見 vbManualSetTap
   if (a.qb && !a.back && vbQuickBOk()) manual.tap = manual.qb = true;   // B 快
   walk.setQ = { n: a.back ? 3 : 1, v: 'manual', manual, t0: performance.now(), b: near.b, vel: near.b.v.clone(), wait: early ? (near.t + 0.3) * 1000 : 0 };
   vbManualSetHud();
@@ -25536,7 +25539,7 @@ function vbManualSetStep() {
   if (s.wait && !shot.hold && typeof vbSetRun4 === 'function') vbSetRun4(shot, (d) => { shot.yaw += d; walk.yaw += d; });   // 提早放開、還在跑過去
   if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || (s.ms = (s.ms || 0) + (VB.dt || 1 / 60) * 1000 /* 照遊戲的時間數，不看時鐘：很卡時球飛得比時鐘慢，照時鐘會球還沒到就算沒碰到（12-29 手機提早放開、12-30 全部：一格卡超過半秒，放得準也被算太晚） */) > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
-  if (shot.tap && !shot.hold && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H, shot.qb); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
+  if (shot.tap && !shot.hold && !walk.air && vbManualSetPhase(b) === 'set') { const Q = vbManualSetTap(H, shot.qb, shot.rt); if (Q) walk.yaw += Math.atan2(Math.sin(Q.yaw - walk.yaw), Math.cos(Q.yaw - walk.yaw)) * (1 - Math.exp(-14 * (VB.dt || 1 / 60))); }   // 身體跟著轉向中間手（新版的畫面不會跟著轉）
   if (s.wait) { const pr = vbPredict(b.m.position, b.v, H.y); if (pr && pr.t > (VB.dt || 1 / 60) * 0.5) return; }   // 手機提早放開記著的：球掉到手的高度前先不碰（可能還在跑過去）
   if (near.t > (VB.dt || 1 / 60) * VB.ts * 0.5) return;   // 還沒到最靠近的那一刻
   if (Math.min(b.m.position.distanceTo(H), near.t > -(VB.dt || 1 / 60) * VB.ts ? near.dmin : Infinity) > R) { vbManualSetMiss(shot.back, '手碰不到球：再靠近一點'); return; }   /* 12-16 低幀率：一格球走比較遠，用兩格之間最靠近的距離（以前 20 FPS 手的範圍少約 10 cm） */
@@ -27522,11 +27525,12 @@ function setHoldDir(h, H) {   // 手指拉的方向換成場上的方向：[離�
 }
 function setHoldQw(h, H) {   // 點一下、按一下下是哪一種快攻：A 前面、B 往 4 號位再遠一點、C 背後；''＝不是快攻（按得久、往下滑給後排）。中間手（engine/ai.js）看這個決定往哪跑
   if (h.k >= 2) return ''; if (!h.on) return h.k ? 'B' : 'A';
-  const [l, w] = setHoldDir(h, H); return l > Math.abs(w) ? '' : w > Math.abs(l) * 0.6 ? 'B' : w < -Math.abs(l) * 0.6 ? 'C' : h.k ? 'B' : 'A';
+  const [l, w] = setHoldDir(h, H); return l > Math.abs(w) ? '' : w > Math.abs(l) * 0.6 ? 'B' : w < -Math.abs(l) * 0.6 ? (typeof vbQuickBOk === 'function' && vbQuickBOk() ? 'C' : '') /* 背後的快攻要有中間手：2～5 個人的場叫隊友來跳，他提早跳完、2 號位的球就沒人打（2027-01-01 量過 4 對 4 十球打到兩球）→ 直接舉到 2 號位 */ : h.k ? 'B' : 'A';
 }
 const SH_AT = { A: 1.1, B: 2.1, C: -1.2 };   // 快攻點離舉球的人往 4 號位那邊幾公尺
 function setHoldLow(H, qw) {   // 沒有人跳起來：低球給跑得到的前排隊友。先挑離快攻點最近的（中間手優先），他跑不到那裡就給他跑得到的地方
-  const P = qw !== 'C' && setHoldPep(qw === 'B' ? 1 : 0); if (P) return P;
+  if (qw === 'C') return setHoldPt(...setRtAt(), 2, setRtT());   // 往右滑、右邊沒有人跳起來：平平的舉到 2 號位，等右邊的隊友跑到（2027-01-01；以前給最近的隊友，常常又舉回左邊）
+  const P = setHoldPep(qw === 'B' ? 1 : 0); if (P) return P;
   const me = vmMe(), [hl, hw] = setHoldL(H.x, H.z), dl = clamp(hl - 0.3, 0.95, 1.6), dw = clamp(hw + SH_AT[qw], -3.6, 3.6); let best = null;
   for (const id of SH_MATES()) {
     if (!id || id === me || (VM.six && !vm6Front(id))) continue; const p = vmPos(id); if (!p) continue;
@@ -27548,6 +27552,7 @@ function setHoldTo0(h, H) {   // 這一下要舉到哪裡
   if (h.on) {   // 畫面的方向 → 場上的方向；沿著前排、後排兩條線找最接近那個方向的點，哪裡都停得住
     const [el, ew] = setHoldDir(h, H), want = Math.atan2(ew, el); let best = null;
     for (const [l, m, c] of [[1, 3.3, 0], [3, 3, 0.45]]) for (let w = -m; w <= m + 1e-6; w += 0.05) { const dl = l - hl, dw = w - hw; if (Math.hypot(dl, dw) < (k < 3 ? 0.8 : 0.3)) continue; const s = Math.abs(okAng(Math.atan2(dw, dl) - want)) + c; if (!best || s < best.s) best = { s, l, w }; }
+    if (best.l <= 2 && best.w < -1.65) return setHoldPt(...(setRtBack() ? setRtAt() : [best.l, best.w]), k < 3 ? 2 : 3, k < 3 ? setRtT() : 0);   // 往右：等右邊的隊友跑到；點一下、按一下下也一樣
     return setHoldPt(best.l, best.w, k < 3 ? 2 : 3, k === 2 ? setHoldLate(best.l, best.w) : 0);
   }
   const P = setHoldPep(k); if (P) return P;
@@ -27569,7 +27574,7 @@ const setHoldTurn = (yaw, dt) => { if (setHoldFp()) return; walk.yaw += okAng(ya
 function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < (typeof phTop === 'function' ? phTop() : RCV_RUN) * L.t; }
 function setHoldStep(dt) {   // 每格（vbSetStep）、按下那一刻、放開那一刻
   const a = walk.setAim, q = walk.setQ && walk.setQ.manual;
-  if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
+  if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb, q.qw === 'C'), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
   if (!a || a.shot) return;
   const n = vbManualSetBall(), kind = vbManualSetPhase(n && n.b);
   if (!setHoldUse(kind, a.back)) { if (a.hold) { a.hold = null; a.qb = false; a.qw = ''; if (kind === 'over' && !setHoldFp()) a.snap = okAng(PF.net - walk.yaw); } return; }   // 有人先碰了、變成第三下：轉回網子送過去
@@ -27592,7 +27597,7 @@ function setHoldSwipe(x, y) {   // 放開以後手指在畫面上再滑：換方
 function setHoldNow() { const q = walk.setQ && walk.setQ.manual, a = walk.setAim, h = q && q.hold ? q : a && !a.shot && !a.back && a.hold; return h && h.to ? setHoldName(h) : ''; }   // 舉球鍵上寫哪一種；放開後留到球出手
 function setHoldHud(a, sec) {   // 畫面上的點和線：快攻還沒有人跳起來時，先標在中間手會跳的地方
   const s = walk.setQ && walk.setQ.manual ? walk.setQ.manual.hold && walk.setQ.manual : setHoldShot(a, sec); if (!s) return null;
-  const H = vbManualSetHand(); if (!s.tap || vbManualSetTap(H, s.qb) || typeof vbQuickBOk !== 'function' || !vbQuickBOk()) return s;
+  const H = vbManualSetHand(); if (!s.tap || vbManualSetTap(H, s.qb, s.qw === 'C') || typeof vbQuickBOk !== 'function' || !vbQuickBOk()) return s;
   const [l, w] = setHoldL(H.x, H.z); return { ...s, tap: false, seconds: 1 /* 剛按就畫線 */, to: { ...setHoldPt(Math.max(0.95, l - 0.1), clamp(w + { A: 0.9, B: 2, C: -1 }[s.qw], -3.3, 2.3), 2, 0), y: 3.05, quick: s.qw === 'B' ? 0.36 : 0.28 } };
 }
 function setHoldPull(p, e) {   // 手指拉：從按下去的地方算；拉超過 max 起點跟著走，要換方向不用拉回來
@@ -27623,16 +27628,40 @@ function setRawFace() {
 // 2027-01-01 使用者「手機版舉球好難舉右邊的球喔」：「半」「關」按下去先面向 4 號位，到 2 號位要轉將近半圈，以前手指 1 像素轉 0.57 度，滑到螢幕邊也不夠
 //   手指往右滑 x 像素＝身體往右轉幾度（弧度）：4、3、2 號位附近照原本的速度（好停），中間走快一點；到了 2 號位再往右幾乎不動（滑過頭也還是 2 號位，不會變成後排）。右邊空間小（小手機、鍵移到很右邊）就整段等比例縮短
 //   只管第二下舉球、身體和畫面分開的鏡頭；算不出來回傳 null＝照原本。往左、上下、轉手機、按多久都不經過這裡
-const SET_SL = { four: 30, mid: [50, 80], two: 110, stay: 40, edge: 14, soft: 0.13 };
+const SET_SL = { four: 16, mid: [28, 60], two: 78, edge: 14, soft: 0.08 };
 function setSlide(x, room, kx) {
   if (!(typeof pfCam === 'function' && pfCam()) || typeof vbManualSetLanding !== 'function') return null; const n = vbManualSetBall(); if (vbManualSetPhase(n && n.b) !== 'set') return null;
   const p = vbManualSetLanding() || vbManualSetHand(), S = vbManualSetSpots(false), dir = (k, far = 0.6) => { const s = S.find((q) => q.name === k); return s && Math.hypot(s.x - p.x, s.z - p.z) >= far ? Math.atan2(p.x - s.x, p.z - s.z) : null; };
-  const R = setRawOn() ? setRawFace() : null, y0 = R ? R.yaw : dir('4 號位'), y2 = dir('2 號位'), y3 = dir('3 號位', 0.3); if (y0 == null || y2 == null) return null;
+  const R = setRawOn() ? setRawFace() : null, y0 = R ? R.yaw : dir('4 號位'), y2 = dir(setRtName()), y3 = dir('3 號位', 0.3); if (y0 == null || y2 == null) return null;
   const cw = (y) => { const d = (y0 - y) % (Math.PI * 2); return d < 0 ? d + Math.PI * 2 : d; }, C = SET_SL, k0 = 0.01, a = cw(y2), m = y3 == null ? 0 : cw(y3), fit = Math.min(1, Math.max(0.2, (room - C.edge) / C.two)), a4 = k0 * C.four * fit;   // fit＝右邊不夠寬時縮成幾倍；剛開始滑永遠是原本的速度，手指抖一下不會偏掉
   if (a < k0 * C.two || a > 4) return null;   // 本來就滑得到、或 2 號位不在右邊
-  const P = [[0, 0], [C.four, a4]]; if (m - C.soft > a4 + 0.15 && m + C.soft < a - 0.15) P.push([C.mid[0], m - C.soft], [C.mid[1], m + C.soft]); P.push([C.two, a], [C.two + C.stay, a + 0.05]);
+  const P = [[0, 0], [C.four, a4]]; const s3 = S.find((q) => q.name === '3 號位'), mid = m - C.soft > a4 + 0.15 && m + C.soft < a - 0.15 && (setRawOn() || Math.hypot(s3.x - p.x, s3.z - p.z) > 1.25);   // 「半」站在 3 號位旁邊：那個方向舉不到人、球會過網 → 不停在中間，直接到右邊
+  if (mid) P.push([C.mid[0], m - C.soft], [C.mid[1], m + C.soft]); else if (!setRawOn()) P.push([C.four + 5, a4 + 0.08], [C.four + 10, a - 0.35]); P.push([mid ? C.two : C.mid[1], a]);
   const u = x * Math.max(1, kx / k0) / fit; for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const [q, w] = P[i - 1]; return w + (P[i][1] - w) * (u - q) / (P[i][0] - q); }
-  return a + 0.05;
+  return a;
+}
+// 往右舉（全、半、關共用）。右邊的隊友要從後面跑上來：從他現在的位置算球要飛多久他才打得到，最多跟高球一樣久
+const setRtSide = (p, s) => { const ct = vbCourt(), sg = Math.sign(ct && ct.lx) || 1; return !!ct && (toLocalOf(ct.c, s.x, s.z)[1] - toLocalOf(ct.c, p.x, p.z)[1]) * sg < -0.2; };   // s 在 p 的右邊（2 號位那邊）
+// 往右是給誰：右攻在前排（和其他人數的場）＝2 號位；6 對 6 他輪到後排、前排右邊沒有人＝右後方給他打後排（量過：舉到 2 號位 18 球只打到 1 球，舉到右後方 19 球全中）
+function setRtBack() {
+  if (!VM.on || !VM.six || vmSmallCount() || (typeof vmRotSet === 'function' && vmRotSet())) return false; const me = vmMe(), o = (VM.team[vmTeamOf(me)] || []).find((id) => id && id !== me && VM.role[id] === 'OPP'); return !!o && !vm6Front(o);
+}
+const setRtName = () => (setRtBack() ? '後排 1 號位' : '2 號位'), setRtAt = () => (setRtBack() ? [3, -3] : [1, -3.3]);   // 名字、[離網, 往 4 號位那邊]
+function setRtT() {
+  if (setRtBack()) return 1.35;   // 從後排助跑：跟高球一樣久
+  const ct = vbCourt(), T = VM.on && ct && VM.team[vmTeamOf(vmMe())]; if (!T) return 0; const sg = Math.sign(ct.lx) || 1; let d = 9;
+  for (const id of T) { if (!id || id === vmMe() || (VM.six && !vm6Front(id))) continue; const q = vmPos(id); if (!q) continue; const [x, z] = vmW(q.x, q.z), [l, w] = toLocalOf(ct.c, x, z); d = Math.min(d, Math.hypot(l * sg - 1.4, w * sg + 3.3)); }
+  return d > 8 ? 0 : Math.min(1.35, SET_RT + d / 3.6);
+}
+const SET_RT = 0.7;
+function setRtHigh(p, fix) {   // 「半」：角度太平、右邊的隊友跑不到 → 舉高一點，落點不變
+  const s = fix.spot; if (!s || s.name !== setRtName()) return; const T = setRtT(), d = Math.hypot(s.x - p.x, s.z - p.z), deg = Math.PI / 180;
+  for (let a = fix.angle; a <= 80 * deg; a += deg) { const n = vbManualSetNeed(d, s.y - p.y, a); if (!n || n.rising) continue; if (n.T >= T || a + deg > 80 * deg) { if (a > fix.angle) { fix.angle = a; fix.speed = n.speed; } return; } }
+}
+// 「半」「關」點一下往右滑、右邊沒有人跳起來：點一下沒有力道可以說，照「全」那樣舉到 2 號位（以前會舉給左邊跳起來的人；照力道飛只有 1 公尺，沒人打得到）
+function setRtTap(p) {
+  const s = vbManualSetSpots(false).find((q) => q.name === setRtName()), d = s ? Math.hypot(s.x - p.x, s.z - p.z) : 0, angle = 57 * Math.PI / 180, n = s && vbManualSetNeed(d, s.y - p.y, angle); if (!n) return null;
+  const f = { yaw: Math.atan2(p.x - s.x, p.z - s.z), speed: n.speed, angle, spot: s, dy: 0, dv: 0, low: false, lv: 0.25, hit: true, bands: [{ name: s.name, speed: n.speed }] }; setRtHigh(p, f); return f;
 }
 const setRawBody = () => (typeof pfCam === 'function' && pfCam()) || (typeof okCam === 'function' && okCam());   // 身體和畫面分開的鏡頭：轉身體，畫面不動
 // 按下「舉」：從左邊開始。身體和畫面分開＝馬上到位（人的動作自己會順順轉過去）；第一人稱已經轉好了＝不動，還沒＝0.15 秒內轉完，手指拖的照樣加上去
@@ -34532,6 +34561,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
           if (!walk.setAim || walk.setAim.shot || (typeof setHoldPull === 'function' && setHoldPull(p, e))) return;
           const k = 0.005 * VBSettings.values.sensitivity, kf = typeof pfCam === 'function' && pfCam(), kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k;   /* 12-27 使用者「舉球…靈敏度要高一點點」：左右 1.6→2、上下 1→1.25 倍，轉手機 1.25 倍 */
           const xr = e.clientX - p.x, sl = kf && !walk.setAim.back && (xr > 0 || p.sr) ? setSlide(Math.max(0, xr), innerWidth - p.x, kx) : null;   /* 往右滑＝往 2 號位（11-y-z-set-raw.js）；往左照舊 */
+          walk.setAim.rt = sl != null && xr >= 13;   // 真的往右滑了（跟「全」一樣 13 像素）：點一下也不會舉給左邊跳起來的人
           if (sl != null) { walk.yaw -= sl - p.sr + (Math.min(0, xr) - Math.min(0, p.mx - p.x)) * kx; p.sr = sl; } else walk.yaw -= (e.clientX - p.mx) * kx;
           walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
           p.mx = e.clientX; p.my = e.clientY;

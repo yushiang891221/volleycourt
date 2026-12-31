@@ -328,6 +328,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
           if (!walk.setAim || walk.setAim.shot || (typeof setHoldPull === 'function' && setHoldPull(p, e))) return;
           const k = 0.005 * VBSettings.values.sensitivity, kf = typeof pfCam === 'function' && pfCam(), kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k;   /* 12-27 使用者「舉球…靈敏度要高一點點」：左右 1.6→2、上下 1→1.25 倍，轉手機 1.25 倍 */
           const xr = e.clientX - p.x, sl = kf && !walk.setAim.back && (xr > 0 || p.sr) ? setSlide(Math.max(0, xr), innerWidth - p.x, kx) : null;   /* 往右滑＝往 2 號位（11-y-z-set-raw.js）；往左照舊 */
+          walk.setAim.rt = sl != null && xr >= 13;   // 真的往右滑了（跟「全」一樣 13 像素）：點一下也不會舉給左邊跳起來的人
           if (sl != null) { walk.yaw -= sl - p.sr + (Math.min(0, xr) - Math.min(0, p.mx - p.x)) * kx; p.sr = sl; } else walk.yaw -= (e.clientX - p.mx) * kx;
           walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
           p.mx = e.clientX; p.my = e.clientY;

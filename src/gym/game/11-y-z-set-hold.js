@@ -39,11 +39,12 @@ function setHoldDir(h, H) {   // 手指拉的方向換成場上的方向：[離�
 }
 function setHoldQw(h, H) {   // 點一下、按一下下是哪一種快攻：A 前面、B 往 4 號位再遠一點、C 背後；''＝不是快攻（按得久、往下滑給後排）。中間手（engine/ai.js）看這個決定往哪跑
   if (h.k >= 2) return ''; if (!h.on) return h.k ? 'B' : 'A';
-  const [l, w] = setHoldDir(h, H); return l > Math.abs(w) ? '' : w > Math.abs(l) * 0.6 ? 'B' : w < -Math.abs(l) * 0.6 ? 'C' : h.k ? 'B' : 'A';
+  const [l, w] = setHoldDir(h, H); return l > Math.abs(w) ? '' : w > Math.abs(l) * 0.6 ? 'B' : w < -Math.abs(l) * 0.6 ? (typeof vbQuickBOk === 'function' && vbQuickBOk() ? 'C' : '') /* 背後的快攻要有中間手：2～5 個人的場叫隊友來跳，他提早跳完、2 號位的球就沒人打（2027-01-01 量過 4 對 4 十球打到兩球）→ 直接舉到 2 號位 */ : h.k ? 'B' : 'A';
 }
 const SH_AT = { A: 1.1, B: 2.1, C: -1.2 };   // 快攻點離舉球的人往 4 號位那邊幾公尺
 function setHoldLow(H, qw) {   // 沒有人跳起來：低球給跑得到的前排隊友。先挑離快攻點最近的（中間手優先），他跑不到那裡就給他跑得到的地方
-  const P = qw !== 'C' && setHoldPep(qw === 'B' ? 1 : 0); if (P) return P;
+  if (qw === 'C') return setHoldPt(...setRtAt(), 2, setRtT());   // 往右滑、右邊沒有人跳起來：平平的舉到 2 號位，等右邊的隊友跑到（2027-01-01；以前給最近的隊友，常常又舉回左邊）
+  const P = setHoldPep(qw === 'B' ? 1 : 0); if (P) return P;
   const me = vmMe(), [hl, hw] = setHoldL(H.x, H.z), dl = clamp(hl - 0.3, 0.95, 1.6), dw = clamp(hw + SH_AT[qw], -3.6, 3.6); let best = null;
   for (const id of SH_MATES()) {
     if (!id || id === me || (VM.six && !vm6Front(id))) continue; const p = vmPos(id); if (!p) continue;
@@ -65,6 +66,7 @@ function setHoldTo0(h, H) {   // 這一下要舉到哪裡
   if (h.on) {   // 畫面的方向 → 場上的方向；沿著前排、後排兩條線找最接近那個方向的點，哪裡都停得住
     const [el, ew] = setHoldDir(h, H), want = Math.atan2(ew, el); let best = null;
     for (const [l, m, c] of [[1, 3.3, 0], [3, 3, 0.45]]) for (let w = -m; w <= m + 1e-6; w += 0.05) { const dl = l - hl, dw = w - hw; if (Math.hypot(dl, dw) < (k < 3 ? 0.8 : 0.3)) continue; const s = Math.abs(okAng(Math.atan2(dw, dl) - want)) + c; if (!best || s < best.s) best = { s, l, w }; }
+    if (best.l <= 2 && best.w < -1.65) return setHoldPt(...(setRtBack() ? setRtAt() : [best.l, best.w]), k < 3 ? 2 : 3, k < 3 ? setRtT() : 0);   // 往右：等右邊的隊友跑到；點一下、按一下下也一樣
     return setHoldPt(best.l, best.w, k < 3 ? 2 : 3, k === 2 ? setHoldLate(best.l, best.w) : 0);
   }
   const P = setHoldPep(k); if (P) return P;
@@ -86,7 +88,7 @@ const setHoldTurn = (yaw, dt) => { if (setHoldFp()) return; walk.yaw += okAng(ya
 function setHoldRise(b) { const L = b && b.v.y > 1 ? vbManualSetLanding() : null; return !!L && L.b === b && L.t > 0.45 && L.d < (typeof phTop === 'function' ? phTop() : RCV_RUN) * L.t; }
 function setHoldStep(dt) {   // 每格（vbSetStep）、按下那一刻、放開那一刻
   const a = walk.setAim, q = walk.setQ && walk.setQ.manual;
-  if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
+  if (q) { if (q.hold) { const H = vbManualSetHand(), Q = q.tap && vbManualSetTap(H, q.qb, q.qw === 'C'), f = setHoldFace(Q ? Q.spot : q.tap ? (q.to = setHoldLow(H, q.qw)) : q.to, H); q.back = f[1]; setHoldTurn(f[0], dt); } return; }
   if (!a || a.shot) return;
   const n = vbManualSetBall(), kind = vbManualSetPhase(n && n.b);
   if (!setHoldUse(kind, a.back)) { if (a.hold) { a.hold = null; a.qb = false; a.qw = ''; if (kind === 'over' && !setHoldFp()) a.snap = okAng(PF.net - walk.yaw); } return; }   // 有人先碰了、變成第三下：轉回網子送過去
@@ -109,7 +111,7 @@ function setHoldSwipe(x, y) {   // 放開以後手指在畫面上再滑：換方
 function setHoldNow() { const q = walk.setQ && walk.setQ.manual, a = walk.setAim, h = q && q.hold ? q : a && !a.shot && !a.back && a.hold; return h && h.to ? setHoldName(h) : ''; }   // 舉球鍵上寫哪一種；放開後留到球出手
 function setHoldHud(a, sec) {   // 畫面上的點和線：快攻還沒有人跳起來時，先標在中間手會跳的地方
   const s = walk.setQ && walk.setQ.manual ? walk.setQ.manual.hold && walk.setQ.manual : setHoldShot(a, sec); if (!s) return null;
-  const H = vbManualSetHand(); if (!s.tap || vbManualSetTap(H, s.qb) || typeof vbQuickBOk !== 'function' || !vbQuickBOk()) return s;
+  const H = vbManualSetHand(); if (!s.tap || vbManualSetTap(H, s.qb, s.qw === 'C') || typeof vbQuickBOk !== 'function' || !vbQuickBOk()) return s;
   const [l, w] = setHoldL(H.x, H.z); return { ...s, tap: false, seconds: 1 /* 剛按就畫線 */, to: { ...setHoldPt(Math.max(0.95, l - 0.1), clamp(w + { A: 0.9, B: 2, C: -1 }[s.qw], -3.3, 2.3), 2, 0), y: 3.05, quick: s.qw === 'B' ? 0.36 : 0.28 } };
 }
 function setHoldPull(p, e) {   // 手指拉：從按下去的地方算；拉超過 max 起點跟著走，要換方向不用拉回來

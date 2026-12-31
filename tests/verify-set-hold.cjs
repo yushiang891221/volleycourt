@@ -3,7 +3,7 @@
 //   按多久＝哪種球、拉哪裡球就到哪裡、放開就記住、壓到底自動舉、其他模式不受影響
 const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const { engine, source, constSource } = require('./tutorial-engine.cjs');
-const SRC = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8'), G = 9.8;
+const SRC = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-y-z-set-hold.js'), 'utf8'), G = 9.8, RAW = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-y-z-set-raw.js'), 'utf8'), RT = RAW.slice(RAW.indexOf('const setRtSide ='), RAW.indexOf('function setRtHigh('));
 const at = (host, search) => vm.runInNewContext(`${SRC.match(/^const SH_LIVE.*$/m)[0]}\n${SRC.match(/^const SH_ON.*$/m)[0]}; SH_ON`, { location: { hostname: host, search } });
 assert.equal(at('playone.fyi', ''), true, '12-29 正式站也開'); assert.equal(at('playone.fyi', '?sethold=0'), true, '正式站加網址不會變'); assert.equal(at('private-test.volleycourt-static.pages.dev', ''), true); assert.equal(at('private-test.volleycourt-static.pages.dev', '?sethold=0'), false, '測試站可以看舊的');
 function game({ sg = 1, x = 1.8, z = 0, six = true, mb = true, mates = { a: [3, 3, 'OH'], b: [2.5, 0, 'MB'], c: [3, -3, 'OPP'] }, second = true, cam = true, feel = true, phone = true, on = true, teach = null, third = false } = {}) {
@@ -14,7 +14,7 @@ function game({ sg = 1, x = 1.8, z = 0, six = true, mb = true, mates = { a: [3, 
   Object.assign(c.VM, { on, six, phase: 'rally', c: court, team: [['me', ...Object.keys(mates)], []], role: six ? { me: 'S', ...Object.fromEntries(Object.entries(mates).map(([k, v]) => [k, v[2]])) } : {}, ai: new Map() });
   [W.x, W.z] = put(x, z); c.camera.position.set(W.x, 1.6, W.z); const [nx, nz] = put(0, z), net = Math.atan2(W.x - nx, W.z - nz); W.yaw = net; c.PF = { on: feel, yaw: net, net }; c.pfMatch = () => true;
   let J = null, n = { b: { v: { y: -1 } }, t: 0.9, dmin: 0.1, dist: 1 }, rel = 0; c.vbManualSetBall = () => n; c.vbManualSetTap = () => J; c.vbManualSetRelease = () => { rel++; }; c.vbSetReach = () => 0.9; c.vbManualSetHand = () => new c.THREE.Vector3(W.x, 1.9, W.z);
-  vm.runInContext(source('vbManualSetPhase'), c); vm.runInContext(SRC, c);
+  vm.runInContext(source('vbManualSetPhase'), c); vm.runInContext(SRC, c); vm.runInContext(RT, c);
   const a = W.setAim = { back: false, chargingAt: now, shot: false, snap: 0 }, step = (dt = 1 / 60) => { f.setTime(now += dt * 1000); c.setHoldStep(dt); }, C = vm.runInContext('SH_C', c), p = { x: 100, y: 100 };
   c.setHoldStep(0);   // 按下那一刻（vbManualSetPrepare 會叫）
   return { c, W, a, C, net, put, step, sec: (s) => { while (now - a.chargingAt < s * 1000 - 1) step(); }, pull: (dx, dy) => c.setHoldPull(p, { clientX: 100 + dx, clientY: 100 + dy }), shot: () => c.setHoldShot(a, (now - a.chargingAt) / 1000), L: (t) => { const [lx, lz] = c.toLocalOf(court, t.x, t.z); return [lx * sg, lz * sg]; }, jump: (q) => { J = q; }, ball: (o) => { n = o; }, rel: () => rel, mates, release: () => { W.setQ = { manual: c.setHoldShot(a, (now - a.chargingAt) / 1000) }; a.shot = true; } };
@@ -39,10 +39,15 @@ for (const sg of [1, -1]) {
 }
 // 12-29 使用者「我只點一下而已還是沒有舉出A B 直接是高球」：點一下、按一下下，不管幾個人、隊友在哪、有沒有跳，球都不能超過 3.6 公尺、1 秒內到，而且落在隊友跑得到的地方
 const TEAM = { 6: { six: true, mb: true }, 4: { six: true, mb: false }, 2: { six: false, mb: false } }; let n = 0;
-for (const k in TEAM) for (const sg of [1, -1]) for (const [x, z] of [[1.8, 0], [1.2, 2.6], [3.4, -2.5]]) for (const [l, w] of [[2.5, 0], [4, -2], [6, 3], [5, -3.4], [1.5, 0.2]]) for (const s of [0.05, 0.15, 0.33]) for (const [dx, dy, qw] of [[0, 0, s < 0.2 ? 'A' : 'B'], [-16, 0, 'B'], [16, 0, 'C'], [2, -16, s < 0.2 ? 'A' : 'B']]) {
+for (const k in TEAM) for (const sg of [1, -1]) for (const [x, z] of [[1.8, 0], [1.2, 2.6], [3.4, -2.5]]) for (const [l, w] of [[2.5, 0], [4, -2], [6, 3], [5, -3.4], [1.5, 0.2]]) for (const s of [0.05, 0.15, 0.33]) for (const [dx, dy, qw] of [[0, 0, s < 0.2 ? 'A' : 'B'], [-16, 0, 'B'], [2, -16, s < 0.2 ? 'A' : 'B']]) {
   const g = game({ sg, x, z, ...TEAM[k], mates: k === '6' ? { b: [l, w, 'MB'], a: [3, 3.3, 'OH'], c: [3, -3.3, 'OPP'] } : k === '4' ? { a: [l, w, 'OH'] } : { a: [l, w] } }), say = JSON.stringify({ k, sg, x, z, l, w, s, dx, dy });
   g.pull(dx, dy); g.sec(s); const t = g.shot(); assert(t.tap && t.qw === qw && g.a.qw === qw, '要是快攻 ' + qw + ' ' + say); const H = g.c.vbManualSetHand(), F = g.c.setHoldFix(H, t), top = H.y + (F.speed * Math.sin(F.angle)) ** 2 / 19.6, q = land(g, t); n++;
   assert(top <= 3.31, `不能變高球 ${top.toFixed(2)} ` + say); assert(q.t <= 1, '太慢 ' + say); assert(F.speed < 11.5 && F.spot.id, '要送給隊友 ' + say); const m = g.L({ x: g.c.toWorldOf(g.c.state.items[0], sg * (g.mates[F.spot.id][0] - 0.5), sg * g.mates[F.spot.id][1])[0], z: g.c.toWorldOf(g.c.state.items[0], sg * (g.mates[F.spot.id][0] - 0.5), sg * g.mates[F.spot.id][1])[1] }); assert(Math.hypot(q.L[0] - m[0], q.L[1] - m[1]) < 2.2, '隊友跑不到 ' + say);
+}
+// 2027-01-01 使用者「手機版舉球好難舉右邊的球喔」「無論是關還是半輔助還是全輔助都是吧」：往右滑，點一下、按一下下、按久一點、幾個人、隊友在哪，球都要到右邊（以前點一下會給最近的隊友，量過 6 成又舉回左邊）
+for (const k in TEAM) for (const sg of [1, -1]) for (const [x, z] of [[1.8, 0], [1.6, -2], [1.2, 2.2]]) for (const [l, w] of [[2.5, 0], [6, 3], [5, -3.4], [3, 3]]) for (const back of k === '6' ? [false, true] : [false]) for (const s of [0.05, 0.33, 0.6, 0.95]) {
+  const g = game({ sg, x, z, ...TEAM[k], mates: k === '6' ? { b: [l, w, 'MB'], a: [3, 3.3, 'OH'], c: [back ? 6 : 3, -3.3, 'OPP'] } : k === '4' ? { a: [l, w, 'OH'] } : { a: [l, w] } }), say = JSON.stringify({ k, sg, x, z, l, w, s, back }); if (back) g.c.vm6Front = (id) => id !== 'c';
+  g.pull(16, 0); g.sec(s); const t = g.shot(), q = land(g, t), at = back && s < 0.9 ? [3, -3] : [1, -3.3]; assert(q.L[1] < -1.7, `往右滑要到右邊 ${q.L} ` + say); if (s < 0.9) assert(Math.hypot(q.L[0] - at[0], q.L[1] - at[1]) < 0.6, `右攻在${back ? '後排：右後方' : '前排：2 號位'} ${q.L} ` + say); assert(q.t <= 1.75, '太慢 ' + say); n++;
 }
 { const g = game({}); g.pull(7, 4); g.sec(0.1); assert.equal(g.a.qw, 'A', '點的時候手指抖 8 點以內不算滑'); }
 { const g = game({}); g.sec(0.1); g.release(); const q = g.W.setQ.manual; assert.equal(g.c.setHoldNow(), 'A 快'); assert(!g.c.setHoldSwipe(6, 0)); assert(g.c.setHoldSwipe(20, 0)); g.step(); assert(q.qw === 'C' && q.back && g.c.setHoldNow() === '背快', '放開後再往右滑＝背後'); g.c.setHoldSwipe(-20, 0); g.step(); assert(q.qw === 'B' && q.qb && !q.back && g.c.setHoldNow() === 'B 快' && g.c.setHoldSeg() === 1, '再往左滑＝換過去'); }
