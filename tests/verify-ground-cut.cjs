@@ -3,13 +3,15 @@
 //   真的打開遊戲，沙灘、雪地、稻田（和室內對照）各畫幾張，數畫面上的點：
 //   1. 三種落點圈都看得到，而且跟旁邊的地夠分明  2. 沙、雪、水面以下：球和光圈一個點都沒有；上面的照樣有
 //   3. 人擋住球時光圈照舊透出來（只有地面以上）  4. 球落地壓扁時光圈跟著球的中心  （室內也要：總機 12-31）  5. 稻田的人水面以下看不到腿  6. 室內光圈照舊整圈、圈底下沒有墊深色
-// 用法：node tests/verify-ground-cut.cjs   （會開無畫面瀏覽器約 1～3 分鐘，本機跑要先拿鎖、加 GPU=1；HTML=舊版 gym.html 可以確認這支真的抓得到）
+// 用法：node tests/verify-ground-cut.cjs   （會開無畫面瀏覽器約 1～3 分鐘，本機跑要先拿鎖、加 GPU=1；HTML=舊版 gym.html 可以確認這支真的抓得到；
+//   SLOW=8000 讓人物「先編譯、送貼圖」那步多花 8 秒，照出慢的機器上人還沒準備好、先藏著那段）
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(root, 'gym.html'), sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const exe = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && fs.existsSync(p));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const SLOW = +process.env.SLOW || 0, slowPrep = (s) => { if (!SLOW) return s; const k = 'setRealPace(5, realPrep)'; assert(s.includes(k), '找不到人物準備那一步'); return s.replace(k, `setRealPace(5, async (o) => { await new Promise((r) => setTimeout(r, ${SLOW})); return realPrep(o); })`); };
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u === '/gym.html' ? HTML : path.join(root, path.normalize(u)); if (u !== '/gym.html' && !f.startsWith(path.resolve(root))) { r.writeHead(403); r.end(); return; }
-  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } if (u === '/gym.html') { const k = 'window.__gym = { THREE,', s = d.toString('utf8'); assert(s.includes(k), '找不到測試入口'); d = Buffer.from(s.replace(k, 'window.__gym = { ev: (s) => eval(s), THREE,')); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); }); });
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } if (u === '/gym.html') { const k = 'window.__gym = { THREE,', s = slowPrep(d.toString('utf8')); assert(s.includes(k), '找不到測試入口'); d = Buffer.from(s.replace(k, 'window.__gym = { ev: (s) => eval(s), THREE,')); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); }); });
 // 在遊戲裡跑（看得到遊戲自己的變數）
 const PAGE = String.raw`(async () => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms)), gl = renderer.getContext(), W = renderer.domElement.width, H = renderer.domElement.height, V = THREE.Vector3, soft = mapSoft();
@@ -60,9 +62,12 @@ const PAGE = String.raw`(async () => {
     ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') { const t = d.params.args.map((a) => a.value ?? a.description ?? '').join(' '); if (/WebGL|shader|著色/i.test(t)) errs.push(t.slice(0, 300)); } };
     const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); }), ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
     await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 0.75, mobile: false });
-    for (const k of ['beach', 'snow', 'paddy', 'gym']) { await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug${k === 'gym' ? '' : '&map=' + k}` }); await sl(1000); let ok = false;
-      for (const t0 = Date.now(); !ok && Date.now() - t0 < 180000;) { await sl(500); ok = await ev(`!!(window.__gym && __gym.ev && __gym.walk && __gym.walk.on && __gym.TP && __gym.TP.av && __gym.TP.av.real && (${k === 'gym'} || __gym.ev('MAPX.kind') === '${k}' && __gym.ev('!!MAPX.g')))`).catch(() => false); }
-      assert(ok, `${k} 沒載好`); await sl(2500); res[k] = await ev(`__gym.ev(${JSON.stringify(PAGE)})`); console.log(k, JSON.stringify(res[k])); }
+    for (const k of ['beach', 'snow', 'paddy', 'gym']) { await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug${k === 'gym' ? '' : '&map=' + k}` }); const t0 = Date.now(); await sl(1000); let ok = false;
+      for (; !ok && Date.now() - t0 < 180000;) { await sl(500); ok = await ev(`!!(window.__gym && __gym.ev && __gym.walk && __gym.walk.on && __gym.TP && __gym.TP.av && __gym.TP.av.real && (${k === 'gym'} || __gym.ev('MAPX.kind') === '${k}' && __gym.ev('!!MAPX.g')))`).catch(() => false); }
+      assert(ok, `${k} 沒載好`); const t1 = Date.now();
+      // 稻田、室內要量人：遊戲等臉和頭髮下載、編譯好才讓人出現（avatar-real.js root.visible），PAGE 會把時間停住，所以要先等他真的出現（稻田再等倒影也畫了）。12-31 GitHub 上沒等，人那段全部是 0
+      if (k === 'paddy' || k === 'gym') { for (ok = false; !ok && Date.now() - t1 < 90000;) { ok = await ev(`__gym.TP.av.g.visible && __gym.TP.av.real.root.visible${k === 'paddy' ? " && __gym.ev('PADDY.rf.count') > 0" : ''}`); if (!ok) await sl(250); } assert(ok, `${k}：等了 90 秒，人一直沒有出現在畫面上`); }
+      await sl(Math.max(300, 2500 - (Date.now() - t1))); const t2 = Date.now(); res[k] = await ev(`__gym.ev(${JSON.stringify(PAGE)})`); console.log(k, `載入 ${((t1 - t0) / 1000).toFixed(1)} 秒、等人 ${((t2 - t1) / 1000).toFixed(1)} 秒、量 ${((Date.now() - t2) / 1000).toFixed(1)} 秒`, JSON.stringify(res[k])); }
   } finally { try { ws.close(); } catch (_) { /* 沒開 */ } if (br) kill(br); server.close(); setTimeout(() => { for (const d of profs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* 晚點系統清 */ } }, 500); }
   const bad = [], need = (ok, t) => { if (!ok) bad.push(t); };
   for (const [k, nm] of [['beach', '沙灘'], ['snow', '雪地'], ['paddy', '稻田']]) { const r = res[k], P = r.px / 518400;   // 門檻照 960×540 訂
