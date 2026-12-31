@@ -32490,7 +32490,7 @@ function srvtTick() {
   const S = SRVT; if (!S) return false; const s = S.s, K = S.clock;
   if (!walk.on || walk.jserve !== s || s.hit || s.swung) { srvtStop(); return false; }
   if (K.held) {
-    walk.yaw = S.yaw; walk.pitch = S.pitch; const n = K.real(), dt = clamp((n - S.w) / 1000, 0, 0.05); S.w = n;
+    walk.yaw = S.yaw; walk.pitch = S.pitch; const n = K.real(), dt = clamp((n - S.w) / 1000, 0, 0.25); S.w = n;   // 很慢的電腦一格好幾百毫秒：照真的時間走，格子才不會慢慢爬
     if (S.ph === 'hit') { if (s.pend) { K.go(); return false; } srvtUi(S.fing?.btn ? 'rel' : 'hit', true); return true; }
     if (!srtNow()) { srvtNext(S); return false; }
     if (S.auto) { const T = s.tn, d = S.dir(); T.want = clamp(T.want + d * 3 * dt, T.lo, T.hi); }   // 停太久：幫他移過去（13-z-teach-stuck.js）

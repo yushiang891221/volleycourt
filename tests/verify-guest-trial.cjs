@@ -146,7 +146,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       const v = () => ev(`__gym.srvtS()`), a = await v(); await sl(200); if (!MOBILE) await press('serve'); await press('recv'); assert((await st()).held, '還沒換格子要一直停著'); assert.equal((await v()).cell, a.cell0, '沒滑不能動'); await shot('教-發球-換線');
       if (MOBILE) { const [x, y] = await center('#vpad button[data-act="spike"]'); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 4 }] }); for (let k = 1; k <= 8; k++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + a.go * k * 7, y, id: 4 }] }); if (k === 4) await shot('教-發球-換到一半'); } }
       else for (let k = 0; k < 40 && await ev(`__gym.srvtS()?.ph === 'turn'`); k++) { await ev(`document.querySelector('canvas').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', movementX: ${a.go * 14}, bubbles: true }))`); if (k === 6) await shot('教-發球-換到一半'); await sl(20); }
-      await until('換了格子就接著走', `!__gym.srvtS() || __gym.srvtS().ph !== 'turn'`, 8000); assert.notEqual((await v())?.cell ?? -1, a.cell0, '亮的格子要真的換了'); turned++;
+      await until('換了格子就接著走', `!__gym.srvtS() || __gym.srvtS().ph !== 'turn'`, 30000); assert.notEqual((await v())?.cell ?? -1, a.cell0, '亮的格子要真的換了'); turned++;
     };
     const spk = { seen: [], at: null, joy: null }, mouse = async (type) => { const [x, y] = await ev(`[innerWidth * .6, innerHeight * .55]`); await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
     const spikeStop = async (p) => {
