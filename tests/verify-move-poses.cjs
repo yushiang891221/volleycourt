@@ -41,6 +41,11 @@ const PAGE = String.raw`(async () => {
   const ready = () => window.__gym && window.__gym.TP && window.__gym.TP.av && window.__gym.TP.av.real && window.__gym.TP.av.real.B && window.__gym.walk && window.__gym.walk.on;
   for (let i = 0; i < 240 && !ready(); i++) await sl(500);
   if (!ready()) return { err: '120 秒內練習模式的角色沒載好（__gym.TP.av.real）' };
+  // 12-31 GitHub e139e297a 沒過（自己的人只更新 325/1382 格）：人站好以後載入畫面還會蓋 2.5 秒，蓋著時遊戲每 0.12 秒才畫一張、手腳也才算一次（14-loop.js entryCovered，玩家看不到）。
+  //   以前固定等 2 秒就換假時鐘，之後整段量完載入畫面都收不掉 → 量到的是蓋著的樣子。改成等載入畫面真的收掉（玩家開始玩的那一刻）才量
+  const covered = () => { const L = document.getElementById('game-loading'); return !!L && !L.hidden; };
+  for (let i = 0; i < 240 && covered(); i++) await sl(250);
+  if (covered()) return { err: '人站好以後 60 秒，載入畫面都沒有收掉（量不到；玩家也會卡在載入畫面）' };
   await sl(2000);
   const g = window.__gym, walk = g.walk, F = { q: [], t: performance.now() };
   performance.now = () => F.t; if (window.__gym?.GPUQ) { __gym.GPUQ.on = false; __gym.GPUQ.q.length = 0; } /* 假時鐘快轉，真的顯示卡跟不上：『落後先不畫』（11-z-gpu-queue.js）會一直以為落後 */ window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
@@ -82,7 +87,7 @@ const PAGE = String.raw`(async () => {
     walk.x = x0; walk.z = z0; walk.yaw = yaw0; walk.vel = [0, 0]; walk.target = null; step(45);
     rec = []; key(code); step(80, () => rec.push([walk.air ? 1 : 0, +hipY().toFixed(4)]), 60); key(code, false); step(15); out.smooth[k] = rec;
   }
-  out.diag = { ...D, same: g.TP.av === av, lost: g.renderer.getContext().isContextLost() };
+  out.diag = { ...D, cover: covered(), same: g.TP.av === av, lost: g.renderer.getContext().isContextLost() };
   return out;
 })()`;
 
@@ -145,7 +150,7 @@ const PAGE = String.raw`(async () => {
 
   // 失敗時第一行先印這個（GitHub 不登入只看得到前面幾行）：分得出是檢查沒接上、3D 畫面被收回、人被換掉，還是動作真的沒做
   const dg = res.diag, camLow = Math.min(...res.fp_dive.rec.map((s) => s[4]));
-  const diag = `主迴圈等 ${dg.late} ms 接上、跑了 ${dg.main}/${dg.step} 格、自己的人更新 ${dg.drive} 格、${dg.same ? '人沒換過' : '量到一半人被換掉'}、3D 畫面${dg.lost ? '被收回' : '正常'}、第一人稱撲救鏡頭最低 ${camLow.toFixed(2)} m`;
+  const diag = `主迴圈等 ${dg.late} ms 接上、跑了 ${dg.main}/${dg.step} 格、自己的人更新 ${dg.drive} 格、${dg.same ? '人沒換過' : '量到一半人被換掉'}、3D 畫面${dg.lost ? '被收回' : '正常'}、載入畫面${dg.cover ? '還蓋著' : '收了'}、第一人稱撲救鏡頭最低 ${camLow.toFixed(2)} m`;
 
   // ---- 判斷（每格 [頭, 左手, 右手, 兩手距離, 鏡頭] 的高度，公尺）
   const fails = [], f2 = (x) => x.toFixed(2);

@@ -48,6 +48,11 @@ const PAGE = String.raw`(async () => {
   const ready = () => window.__gym && window.__gym.TP && window.__gym.TP.av && window.__gym.TP.av.real && window.__gym.TP.av.real.B && window.__gym.walk && window.__gym.walk.on;
   for (let i = 0; i < 240 && !ready(); i++) await sl(500);
   if (!ready()) return { err: '120 秒內練習模式的角色沒載好（__gym.TP.av.real）' };
+  // 12-31 跟 verify-move-poses 同一個問題：人站好以後載入畫面還會蓋 2.5 秒，蓋著時遊戲每 0.12 秒才畫一張、手腳也才算一次（14-loop.js entryCovered，玩家看不到）。
+  //   以前固定等 2 秒就換假時鐘，之後整段量完載入畫面都收不掉 → 量到的是蓋著的樣子。改成等載入畫面真的收掉（玩家開始玩的那一刻）才量
+  const covered = () => { const L = document.getElementById('game-loading'); return !!L && !L.hidden; };
+  for (let i = 0; i < 240 && covered(); i++) await sl(250);
+  if (covered()) return { err: '人站好以後 60 秒，載入畫面都沒有收掉（量不到；玩家也會卡在載入畫面）' };
   if (!window.__fpb || !window.__fpb.C || !window.__fpb.C.dbg) return { err: '遊戲沒有第一人稱分色開關（__fpb.C.dbg）：這個版本不能量' };
   for (let i = 0; i < 20; i++) { const b = [...document.querySelectorAll('button')].find((x) => ['free', 'freeMenu'].includes(x.dataset.action) || x.textContent.includes('開始自由練習')); if (b) { b.click(); document.querySelector('[data-action=beginFree]')?.click(); break; } await sl(250); }   // 先關練習選單，跟真的玩一樣
   await sl(2000);
