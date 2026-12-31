@@ -452,7 +452,7 @@ html.m-touch #cup-panel .cph-about { -webkit-line-clamp:1; font-size:12px; }
 #cup-panel .cph-chips { position:relative; display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 14px; }
 #cup-panel .cph-chips span { padding:5px 12px; background:rgba(255,244,223,.1); border-left:3px solid var(--sun); font-weight:800; font-size:14px; }
 #cup-panel .cph-prize { position:relative; display:flex; align-items:center; gap:8px; margin-bottom:18px; color:#F2C14E; font-weight:900; font-size:16px; }
-#cup-panel .cph-gift { margin-top:-8px; } #cup-panel .cph-gift img { height:58px; width:auto; } html.m-touch #cup-panel .cph-gift { margin-top:-4px; } html.m-touch #cup-panel .cph-gift img { height:34px; }
+#cup-panel .cph-gift { margin-top:-8px; } #cup-panel .cph-gift img { height:104px; width:auto; } html.m-touch #cup-panel .cph-gift { margin-top:-4px; } html.m-touch #cup-panel .cph-gift img { height:66px; }
 #cup-panel .cph-go { position:relative; padding:13px 34px; background:var(--sun); color:var(--ink); font-weight:900; font-size:19px; letter-spacing:.08em; clip-path:polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%); box-shadow:0 0 30px rgba(255,184,28,.45); }
 #cup-panel .cpl-side { min-height:0; overflow-y:auto; scrollbar-width:thin; padding-right:4px; }
 #cup-panel .cpl-side .cl-top { margin-bottom:12px; }
