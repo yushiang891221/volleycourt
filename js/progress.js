@@ -182,8 +182,6 @@ export const wheelInfo = (k) => { const s = sprayOfWheel(k); return s ? { name: 
 export const wheelOk = (k, p) => { const s = sprayOfWheel(k); return s ? ownedSprays().includes(s) : !!EMOTES[k] && emoteUnlocked(k, p); };
 // 測試站（跟正式站同一個帳號）：輪盤只存在這台電腦，不寫進正式帳號
 const WHEEL_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname), WHEEL_TEST_KEY = 'vb.wheel.test';
-const LIE_LIVE = false;   // 12-30 使用者「全部上正式除了一個躺下來…應該先做起來再站起來」：起身改好、他看過再改 true；測試站照樣有
-if (!LIE_LIVE && !WHEEL_TEST) delete EMOTES.lie;
 // 輪盤整理：第 0～3 個＝第一頁、4～7＝第二頁；空格是 null（存進資料庫是空字串，supabase/077）、同一招只留第一個、最後面的空格不留
 function wheelFix(list, p) {
   const seen = new Set(), w = (Array.isArray(list) ? list : []).slice(0, WHEEL_MAX).map((k) => (wheelOk(k, p) && !seen.has(k) ? (seen.add(k), k) : null));
