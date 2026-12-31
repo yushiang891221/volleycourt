@@ -59,6 +59,25 @@ const land = (p, v, y = 0.105) => { const t = (v.y + Math.sqrt(v.y * v.y + 19.6 
   { const g = game(true, { x: 1.4, z: 3 }); ball(g, 1, 1.4, 3); const F = g.c.setRawFace(); assert(Math.abs(ang(F.yaw - at4(g, 1, 1.4, 3, 1, 0))) < 0.02, '本來就在 4 號位旁邊：改面向中間'); }
   { const g = game(false); g.c.okCam = g.c.pfCam = () => false; assert.equal(g.c.setRawFace(), null, '另外兩種不動'); assert.equal(g.c.setRawStart(), false); assert.equal(g.c.setRawTurn(0.016), false); const q = game(true); q.c.vmThird = () => true; q.c.vmSecond = () => false; assert.equal(q.c.setRawFace(), null, '第三下照舊朝對面'); }
 }
+{ // 2027-01-01 使用者「手機版舉球好難舉右邊的球喔」：「半」「關」按住往右滑，不用到螢幕邊就到 2 號位；滑過頭還是 2 號位；中間停得住；往左照舊
+  const tc = file('src/gym/game/17-touch.js').replace(/\r\n/g, '\n'), code = 'var SETK = ({' + tc.slice(tc.indexOf('\n    set: {\n') + 5, tc.indexOf('\n    pass: { down()')).replace(/,\s*$/, '') + '}).set;';
+  const go = (raw, x, z, room, dx, o = {}) => {   // 真的按鍵程式：按下去、分 8 段滑
+    const g = game(raw, { x, z }), { c, W, b } = g; c.pfCam = () => o.cam !== false; c.okCam = () => false; c.innerWidth = 667; c.TOUCH = {}; c.touchHighBall = () => false; c.VBSettings.values = { ...c.VBSettings.values, sensitivity: o.sens || 1 };
+    const [bx, bz] = g.put(x + 3, z + 1), H = [W.x, c.camera.position.y + 0.3, W.z], T = 0.8; b.m.position.set(bx, 1.5, bz); b.v.set((H[0] - bx) / T, (H[1] - 1.5) / T + 4.9 * T, (H[2] - bz) / T);
+    const yaw = (n) => { const s = c.vbManualSetSpots(false).find((q) => q.name === n); return Math.atan2(W.x - s.x, W.z - s.z); }, off = (n) => Math.abs(Math.atan2(Math.sin(W.yaw - yaw(n)), Math.cos(W.yaw - yaw(n)))) * D;
+    if (o.third) { c.vbManualSetPhase = () => 'over'; } c.vbManualSetPrepare = () => { W.yaw = yaw('4 號位'); W.setAim = { back: !!o.back, shot: false }; }; vm.runInContext(code, c); const p = { id: 1, x: 667 - room, y: 200 }; c.SETK.down(p); const y0 = W.yaw;
+    for (const to of [dx, ...(o.then != null ? [o.then] : [])]) { const from = p.mx - p.x; for (let i = 1; i <= 8; i++) { const X = p.x + from + (to - from) * i / 8; c.SETK.move(p, X - p.x, 0, { clientX: X, clientY: 200 }); } } return { off, turn: y0 - W.yaw }; };
+  for (const raw of [false, true]) { const nm = raw ? '關' : '半';
+    for (const [x, z] of [[1.5, 0], [2, -0.5], [2, 1], [3, 0], [1.2, -1.2]]) {
+      for (const [room, at] of [[205, 112], [244, 112], [130, 112], [60, 47]]) for (const dx of [at, room - 4]) { const r = go(raw, x, z, room, dx); assert(r.off('2 號位') < 8, `${nm}：站 ${x}/${z}、離螢幕邊 ${room}，往右滑 ${dx} 像素還差 ${r.off('2 號位').toFixed(0)} 度才到 2 號位`); }
+      for (const dx of [-15, -60, -150]) assert(Math.abs(go(raw, x, z, 205, dx).turn - dx * 0.01) < 1e-9, `${nm}：往左要照舊`);
+      assert(Math.abs(go(raw, x, z, 60, 8).turn - 0.08) < 1e-6, `${nm}：鍵在最右邊，手指抖一下不能偏掉`); assert(Math.abs(go(raw, x, z, 205, 120, { then: 0 }).turn) < 1e-6, `${nm}：滑回來要回到原點`); assert(Math.abs(go(raw, x, z, 205, 60, { then: -40 }).turn + 0.4) < 1e-6, `${nm}：滑過去再往左＝往左`);
+      assert(go(raw, x, z, 205, 112, { sens: 0.4 }).off('2 號位') < 8, `${nm}：靈敏度調低的人也要滑得到`);
+    }
+    for (const dx of [52, 65, 78]) assert(go(raw, 2, 1, 205, dx).off('3 號位') < 12, `${nm}：中間停得住（${dx}）`);
+    for (const [o, w] of [[{ third: true }, '第三下'], [{ back: true }, '已經換背舉'], [{ cam: false }, '第一人稱']]) assert(Math.abs(go(raw, 2, 0, 205, 100, o).turn - (o.cam === false ? 0.5 : 1)) < 1e-6, `${nm}：${w}照舊`);
+  }
+}
 const pf = file('src/gym/game/11-y-phone-feel.js'), v = file('src/gym/game/11-volley-control.js'); assert.match(pf, /function pfSetStart\(\) \{ if \(typeof setRawStart === 'function' && setRawStart\(\)\) return;/, '按下去從左邊開始'); assert.match(pf, /R\.d < SET_RAW\.near\) return ease\(R\.yaw/, '跑到了身體先轉'); assert.match(v, /setRawTurn\(dt\)\) return;/); assert.match(v, /L\.raw \? 0\.95/, '落點畫清楚');
 for (const n of ['05-walk.js', '11-volley-control.js']) assert.doesNotMatch(file('src/gym/game/' + n), /backLook|BackLook|tpBackStep|TP\.bk|setLook/, '背舉鏡頭：12-30 使用者「完全不要這個」，兩段都不能再出現');
-console.log('PASS 舉球輔助三段：沒選過＝半、舊存檔和跟著存進去的 off 也是半、自己選過的重開還記得、每個站一樣、電腦沒有；關＝畫的落點就是真的落點、不修、不帶跑、跑到了先面向左邊、按著不再轉；背舉鏡頭拿掉了');
+console.log('PASS 舉球輔助三段：沒選過＝半、舊存檔和跟著存進去的 off 也是半、自己選過的重開還記得、每個站一樣、電腦沒有；關＝畫的落點就是真的落點、不修、不帶跑、跑到了先面向左邊、按著不再轉；背舉鏡頭拿掉了；往右滑到 2 號位、滑過頭不變後排、往左照舊');

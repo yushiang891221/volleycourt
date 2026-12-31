@@ -13,6 +13,20 @@ function setRawFace() {
   if (Math.hypot(s.x - p.x, s.z - p.z) < SET_RAW.side) s = at('3 號位') || s;
   return { b: L ? L.b : null, x: p.x, z: p.z, d: L ? L.d : 99, yaw: Math.atan2(p.x - s.x, p.z - s.z) };
 }
+// 2027-01-01 使用者「手機版舉球好難舉右邊的球喔」：「半」「關」按下去先面向 4 號位，到 2 號位要轉將近半圈，以前手指 1 像素轉 0.57 度，滑到螢幕邊也不夠
+//   手指往右滑 x 像素＝身體往右轉幾度（弧度）：4、3、2 號位附近照原本的速度（好停），中間走快一點；到了 2 號位再往右幾乎不動（滑過頭也還是 2 號位，不會變成後排）。右邊空間小（小手機、鍵移到很右邊）就整段等比例縮短
+//   只管第二下舉球、身體和畫面分開的鏡頭；算不出來回傳 null＝照原本。往左、上下、轉手機、按多久都不經過這裡
+const SET_SL = { four: 30, mid: [50, 80], two: 110, stay: 40, edge: 14, soft: 0.13 };
+function setSlide(x, room, kx) {
+  if (!(typeof pfCam === 'function' && pfCam()) || typeof vbManualSetLanding !== 'function') return null; const n = vbManualSetBall(); if (vbManualSetPhase(n && n.b) !== 'set') return null;
+  const p = vbManualSetLanding() || vbManualSetHand(), S = vbManualSetSpots(false), dir = (k, far = 0.6) => { const s = S.find((q) => q.name === k); return s && Math.hypot(s.x - p.x, s.z - p.z) >= far ? Math.atan2(p.x - s.x, p.z - s.z) : null; };
+  const R = setRawOn() ? setRawFace() : null, y0 = R ? R.yaw : dir('4 號位'), y2 = dir('2 號位'), y3 = dir('3 號位', 0.3); if (y0 == null || y2 == null) return null;
+  const cw = (y) => { const d = (y0 - y) % (Math.PI * 2); return d < 0 ? d + Math.PI * 2 : d; }, C = SET_SL, k0 = 0.01, a = cw(y2), m = y3 == null ? 0 : cw(y3), fit = Math.min(1, Math.max(0.2, (room - C.edge) / C.two)), a4 = k0 * C.four * fit;   // fit＝右邊不夠寬時縮成幾倍；剛開始滑永遠是原本的速度，手指抖一下不會偏掉
+  if (a < k0 * C.two || a > 4) return null;   // 本來就滑得到、或 2 號位不在右邊
+  const P = [[0, 0], [C.four, a4]]; if (m - C.soft > a4 + 0.15 && m + C.soft < a - 0.15) P.push([C.mid[0], m - C.soft], [C.mid[1], m + C.soft]); P.push([C.two, a], [C.two + C.stay, a + 0.05]);
+  const u = x * Math.max(1, kx / k0) / fit; for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const [q, w] = P[i - 1]; return w + (P[i][1] - w) * (u - q) / (P[i][0] - q); }
+  return a + 0.05;
+}
 const setRawBody = () => (typeof pfCam === 'function' && pfCam()) || (typeof okCam === 'function' && okCam());   // 身體和畫面分開的鏡頭：轉身體，畫面不動
 // 按下「舉」：從左邊開始。身體和畫面分開＝馬上到位（人的動作自己會順順轉過去）；第一人稱已經轉好了＝不動，還沒＝0.15 秒內轉完，手指拖的照樣加上去
 function setRawStart() {
