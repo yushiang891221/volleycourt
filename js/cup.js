@@ -1280,7 +1280,7 @@ async function runAct(op, el) {
     let v = null, say = '';
     if (op === 'notice') { v = await api('plan', c.id, { notice: val('notice').trim() }); say = '公告發布了'; }
     else if (op === 'plansave') {
-      const br = brOf(c), rows = FX.rowsOf(c, br), plan = { ...(c.plan || {}) };
+      const br = brOf(c), rows = FX.rowsOf(c, br), plan = Object.fromEntries(Object.entries(c.plan || {}).filter(([k]) => rows.some((x) => x[0] === k)));   // 12-31 隊伍比預期少、沒有那一輪：那格的時間拿掉（16 隊的「複賽 18:00」留著，只來 8 隊時準決賽改 18:00 會被當成時間重複、存不進去）
       for (const [k] of rows) { const i2 = dlg.querySelector(`.cup-side [name="plan_${k}"]`); if (!i2 || i2.disabled) continue; if (!i2.value) delete plan[k]; else if (!plan[k] || i2.value !== FX.localDt(Date.parse(plan[k]))) plan[k] = new Date(i2.value).toISOString(); }
       const e1 = FX.planError(rows, plan, t(c, 'starts_at')); if (e1) throw new Error(e1);
       v = await api('plan', c.id, { rest_min: +val('rest_min'), courts: +val('courts'), wait_min: +val('wait_min'), plan }); say = '時間存好了';
