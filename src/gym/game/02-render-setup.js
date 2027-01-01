@@ -341,7 +341,7 @@ function applyGameLite() {
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
 }
-// 12-18 使用者「測試的那些按鈕是不是可以收起來」：測試站左邊那排切換鍵（停頓、特效、簡化、測效能、手）收進一顆「測試」，點了才展開；比賽、練習打的時候整顆藏起來
+// 12-18 使用者「測試的那些按鈕是不是可以收起來」：測試站左邊那排切換鍵（停頓、特效、簡化、手）收進一顆「測試」，點了才展開；比賽、練習打的時候整顆藏起來
 function testDock(el) {
   let d = document.getElementById('po-testdock');
   if (!d) {
