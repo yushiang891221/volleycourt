@@ -30,6 +30,13 @@ const busy = (l) => l.phase === 'rally' || (l.phase === 'serve' && !l.white), sh
 { const { log } = play(60, () => 0.0334); ok(log.length && !log.some(busy), `手機自己鎖 30 張：${show(log)}`); }
 { const { log } = play(8, () => 0.045); ok(log.length && log[0].phase === 'rally', `真的很卡（一格 45 毫秒）：馬上換（${show(log)}）`); }
 { const { log } = play(30, (n, t) => (t > 2 && t < 4.5 ? 0.024 : 1 / 60)); ok(!log.length, '打球中慢了兩秒就好了：死球時不降清晰度'); }
+// 27-01-01 審查：來回重、等發球輕的手機，成效不能在等發球時量，不然一球順一球卡輪流。w＝[來回每階毫秒, 死球和等發球每階毫秒]；連線的人整段等發球都算打球中（whT＝0）
+for (const [name, w, max, want] of [['清楚 50 張、降一階 60', [[20, 16.6, 16.6, 16.6], [16.6, 16.6, 16.6, 16.6]], 15, 1], ['來回 25 毫秒、等發球 20 毫秒', [[25, 22, 19.5, 18], [20, 18, 16.6, 16.6]], 5, 3], ['第一階 18 毫秒、等發球很順', [[21, 18, 16.6, 16.6], [16.6, 16.6, 16.6, 16.6]], 3, 1]])
+  for (const guest of [false, true]) {
+    const { x, S } = world(), t0 = S.now; let base = t0, all = 0, top = 0, k = 0, len = 7;
+    while (S.now - t0 < 600e3) { const t = (S.now - base) / 1000, p = t < len ? 'rally' : t < len + 3 ? 'dead' : 'serve'; if (t >= len + 7) { base = S.now; len = [3, 11, 6, 2, 9][k++ % 5]; continue; } if (p === 'serve' && x.VM.phase !== 'serve') x.VM.whT = guest ? 0 : S.now + 1000; x.VM.phase = p; const ms = w[p === 'rally' ? 0 : 1][x.gameLite]; if (p === 'rally') { all += ms; if (x.gameLite >= want) top += ms; } x.step(ms / 1000); }
+    ok(S.log.length <= max && top / all > 0.75 && !S.log.some((l) => l.phase === 'rally'), `${name}（${guest ? '連線' : '跟電腦打'}）10 分鐘：換 ${S.log.length} 次（最多 ${max}），來回時 ${Math.round(top / all * 100)}% 停在順的那階`);
+  }
 { const { x, S } = world(); x.VM.on = false; for (let i = 0; i < 400; i++) x.step(0.026); ok(S.log.length > 0, '沒有比賽（練習）：照舊馬上換'); }
 { const { x, S } = world(); S.sets = 0; x.resize(); x.applyGameLite(); ok(S.sets === 0, '大小、清晰度都沒變：畫布不重設'); x.host.clientWidth = 700; x.resize(); ok(S.sets === 1 && x.renderer.domElement.width === 1225, '視窗大小變了：照舊重設一次'); }
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); }
