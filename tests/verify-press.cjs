@@ -73,4 +73,8 @@ for (const b of ['gbtn', 'vbtn', 'ebtn', "$('tfeel')", "$('tlay')", "$('rp-skip'
   assert(K.knobEnd(k) >= 140); assert(b.els.every((e) => e.style.transform === '' && e.style.transition === ''), '放開彈回中間'); assert.equal(run(T, '', true).knobNew(key(), at(0, 0), 74), null, '簡單操作照舊');
   for (const x of ['p.kn = knobNew(b, e, q.width)', 'knobMove(b, p.kn, e)', 'Math.max(knobEnd(q.kn), 140']) assert(touch.includes(x), '沒接上 ' + x);
 }
+{ // 1/2 按鍵計數：只數來回中；按了幾次、沒反應時在做什麼；送出去以後歸零；不記是誰
+  const g = game(), N = () => JSON.parse(JSON.stringify(vm.runInContext('KS.n', g.c))); g.press('v'); g.W.recv = null; g.wait(400); g.W.air = air(true); g.press('sf'); g.wait(400); g.W.keys.add('shift'); g.press('v'); assert.deepEqual(N(), { p_rc: 1, p_st: 1, x_st_b: 1, p_dv: 1 }, JSON.stringify(N()));
+  g.c.VM.phase = 'serve'; g.press('b'); assert.equal(N().p_bl, undefined, '發球前不數'); vm.runInContext("keyStat('r_bump', true)", g.c); assert.equal(N().r_bump, 1); const take = vm.runInContext('globalThis.vbKeyTake()', g.c); assert.equal(take.p_st, 1); assert.equal(vm.runInContext('globalThis.vbKeyTake()', g.c), null, '拿走就歸零');
+  assert(touch.includes('keyPress(k);') && /\.\.\.\(ky \? \{ ky \} : \{\}\)/.test(read('src/gym/game/14-loop.js')), '手機也要數、要跟著順暢度送出去'); const V = read('src/gym/game/11-volley-control.js'); for (const k of ['m_sp_g', 'm_rc', 'm_st_0', 'w_s', 'v_s']) assert(V.includes(k), '少數了 ' + k); console.log('過：按鍵計數只數來回中、送完歸零'); }
 console.log('過：手機每顆動作鍵都走同一個檢查；設定裡每顆鍵都有登記');

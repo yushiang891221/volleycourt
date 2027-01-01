@@ -1317,7 +1317,8 @@ async function attachHead(R, L) {
   R.headF = gf; R.headH = gh;
   if (L.eq && L.eq.band && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, L.eq.band); }   // 12-15 頭帶（戴帽子就不戴）
   if (L.eq && L.eq.deco && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addDeco(gf, [...groups.values()], Df, L.eq.deco); }   // 12-25 頭飾
-  const hat = headAcc(L, Df, gf);
+  if (L.eq && L.eq.glasses) { await realBreath(); if (R.dead) return; }   // 鏡腳要量臉側和鬢角，跟前面的分開做
+  const hat = headAcc(L, Df, gf, [...groups.values()]);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
   hairSwayInit(R, [...groups.values()].map(g => ({ g, box: g.userData.box })), tailS, gf.userData.santa);   // 甩動（12-13）：戴帽子改完形狀之後才算；聖誕帽尾巴也一起甩（12-22）
@@ -1538,10 +1539,46 @@ function bodyAcc(R, eq) {
   if (eq.wrist) for (const s of ['l', 'r']) { const W = A.wrist[s], m = new THREE.Mesh(W.geo, accM(eq.wrist === 2 ? 0x22252B : 0xF4F4F0, { side: THREE.DoubleSide })); W.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; R.B['lowerarm_' + s].add(m); }
 }
 const TAG_GEO = new THREE.CylinderGeometry(0.012, 0.012, 0.0035, 20);
+// 27-01-02 鏡腳戳到耳朵外面、戳進臉裡：以前是一根直的棍子，寬度只看一個地方 → 照這張臉在那個高度的側面一路貼過去，到耳朵根部就沒進去，不疊在耳朵上
+//   高度在 y0～y1 之間的三角形先挑出來，回傳「這一側、高度 y、前後位置 z 的地方，最外面離中間多遠」（那裡沒有東西＝0）。list：[[形狀, 換到臉的座標（沒有＝本來就是）]]
+function sideOf(list, y0, y1) {
+  const T = [], v = new THREE.Vector3();
+  for (const [geo, M] of list) {
+    const P = geo.attributes.position, I = geo.index ? geo.index.array : null, X = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (M) v.applyMatrix4(M); v.toArray(X, i * 3); }
+    for (let i = 0, n = I ? I.length : P.count; i < n; i += 3) { const a = (I ? I[i] : i) * 3, b = (I ? I[i + 1] : i + 1) * 3, c = (I ? I[i + 2] : i + 2) * 3, ya = X[a + 1], yb = X[b + 1], yc = X[c + 1]; if (Math.min(ya, yb, yc) > y1 || Math.max(ya, yb, yc) < y0) continue; T.push([X[a], ya, X[a + 2], X[b], yb, X[b + 2], X[c], yc, X[c + 2]]); }
+  }
+  return (s, y, z) => { let m = 0; for (const [xa, ya, za, xb, yb, zb, xc, yc, zc] of T) {
+    if ((za > z && zb > z && zc > z) || (za < z && zb < z && zc < z)) continue;
+    const d = (yb - ya) * (zc - za) - (yc - ya) * (zb - za); if (Math.abs(d) < 1e-14) continue;
+    const u = ((y - ya) * (zc - za) - (yc - ya) * (z - za)) / d, w = ((yb - ya) * (z - za) - (y - ya) * (zb - za)) / d; if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) continue;
+    m = Math.max(m, s * (xa + u * (xb - xa) + w * (xc - xa))); } return m; };
+}
+// 眼鏡的零件收集起來，同一種材質最後合成一塊畫（鏡框＋鏡腳一塊、鏡片一塊）。skin、hair：臉皮、頭髮的 sideOf；ef 耳朵前緣、eb 後緣、et 鏡腳最高只能架在耳朵的這個高度
+function glassKit(skin, hair, th, ef, eb, et) {
+  const L = new Map(), add = (q, mat, x, y, zz, ro = 0) => { q.translate(x, y, zz); if (!L.has(mat)) L.set(mat, { ro, list: [] }); L.get(mat).list.push(q); };
+  const arm = (s, ox, oz, y, mat) => {
+    const a0 = s * ox, hx = th * 0.7, N = 14, P = [[oz, a0]], yE = Math.min(y, et), yAt = (z) => y + (yE - y) * Math.min(1, (z - oz) / (ef - oz)); let zs = ef;
+    const W = (z) => { let m = 0; for (const k of [-0.8, 0, 0.8]) m = Math.max(m, skin(s, yAt(z) + k * th, z)); return m; };
+    for (let z = ef - 0.018; z < eb; z += 0.001) { const w = W(z); if (w && W(z + 0.002) - w > 0.0011) { zs = z; break; } }   // 臉側開始往外翹的地方＝耳朵前緣
+    for (let i = 1; i <= N; i++) { const z = oz + (zs - oz) * i / N, w = W(z), h = hair(s, yAt(z), z); P.push([z, w ? (h > w && h < w + 0.006 ? h + hx * 0.4 : w) + hx * 1.25 : 0]); }   // 貼著頭皮的短鬢角：架在上面；蓬的頭髮：從底下過
+    // 只留最外面撐著的那幾點：鏡腳是硬的，從鏡框直直連到臉最寬的地方、再到耳朵
+    const H = []; for (const p of P) { if (!p[1]) continue; while (H.length > 1) { const a = H[H.length - 2], b = H[H.length - 1]; if ((b[1] - a[1]) * (p[0] - a[0]) <= (p[1] - a[1]) * (b[0] - a[0])) H.pop(); else break; } H.push(p); }
+    const w0 = W(zs) || H[H.length - 1][1] - hx; let ze = zs; while (ze < zs + 0.008 && W(ze) && W(ze) < w0 + hx * 1.5) ze += 0.0005;   // 沒進耳朵根部，不疊在耳朵上面
+    H.push([ze + 0.0005, w0 + hx * 0.3]);
+    const pos = [], ix = [], hy = th * 0.8;
+    H.forEach(([z, x], i) => { const q = i === H.length - 1 ? 0.6 : 1; for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pos.push(s * (x + dx * hx * q), yAt(z) + dy * hy * q, z); if (i) for (let k = 0; k < 4; k++) { const a = i * 4 - 4 + k, b = i * 4 - 4 + (k + 1) % 4; if (s > 0) ix.push(a, a + 4, b, b, a + 4, b + 4); else ix.push(a, b, a + 4, b, b + 4, a + 4); } });
+    const e = H.length * 4 - 4; if (s > 0) ix.push(e, e + 3, e + 1, e + 1, e + 3, e + 2); else ix.push(e, e + 1, e + 3, e + 1, e + 2, e + 3);
+    let q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); q.setIndex(ix); q = q.toNonIndexed(); q.computeVertexNormals(); add(q, mat, 0, 0, 0);
+  };
+  const done = (g) => { for (const [mat, { ro, list }] of L) {
+    const geo = new THREE.BufferGeometry(), n = list.reduce((a, q) => a + q.attributes.position.count, 0), I = [];
+    for (const [name, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = new Float32Array(n * w); let o = 0; for (const q of list) { A.set(q.attributes[name].array, o); o += q.attributes[name].array.length; } geo.setAttribute(name, new THREE.BufferAttribute(A, w)); }
+    let o = 0; for (const q of list) { const c = q.attributes.position.count; if (q.index) for (const k of q.index.array) I.push(k + o); else for (let k = 0; k < c; k++) I.push(k + o); o += c; }
+    geo.setIndex(I); const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.frustumCulled = false; g.add(m); } };
+  return { add, arm, done };
+}
 // 第 3 批眼鏡（12-28）：8 愛心、9 星星、10 像素、11 夕陽風鏡（一整片）
-function glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }) {
-  const L = new Map(), add = (geo, mat, x, y, zz, ro = 0, ry = 0) => { const m = geo.index ? geo.toNonIndexed() : geo.clone(); if (ry) m.rotateY(ry); m.translate(x, y, zz); if (!L.has(mat)) L.set(mat, { ro, list: [] }); L.get(mat).list.push(m); };   // 同一種材質最後合成一塊畫
-  const arm = (s, ox, oz, y, mat) => { const ax = s * ax0; add(new THREE.BoxGeometry(th * 1.4, th * 1.6, Math.hypot(ax - ox, az - oz)), mat, (ox + ax) / 2, y, (oz + az) / 2, 0, Math.atan2(ax - ox, az - oz)); };
+function glassesMore(kind, { add, arm }, { Le, Re, eyeD, ey, r, th, z, hw }) {
   const tint = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
   if (kind < 10) {
     const k = r * (kind === 8 ? 1.3 : 1.55), shape = (q, S = new THREE.Shape()) => {
@@ -1549,7 +1586,7 @@ function glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }) {
       else for (let i = 0; i <= 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, R = i % 2 ? q * 0.6 : q; if (i) S.lineTo(Math.cos(a) * R, Math.sin(a) * R); else S.moveTo(Math.cos(a) * R, Math.sin(a) * R); }
       return S; };
     const F = shape(k); F.holes.push(shape(k * (kind === 8 ? 0.78 : 0.74), new THREE.Path())); const fm = accM(kind === 8 ? 0xE0153F : 0xFFBE0A), fg = new THREE.ExtrudeGeometry(F, { depth: th * 1.2, bevelEnabled: true, bevelThickness: th * 0.35, bevelSize: th * 0.35, bevelSegments: 2, curveSegments: 14 }), lg = new THREE.ShapeGeometry(shape(k * 0.82), 14), lm = kind === 8 ? tint(0xFF4F7E, 0.78) : tint(0x2B1D3A, 0.86);
-    for (const c of [Le, Re]) { const s = Math.sign(c.x), x = c.x + s * r * 0.06; add(fg, fm, x, c.y, z - th); add(lg, lm, x, c.y, z, 20); arm(s, x + s * k * 0.93, z, c.y + k * 0.3, fm); }
+    for (const c of [Le, Re]) { const s = Math.sign(c.x), x = c.x + s * r * 0.06; add(fg.clone(), fm, x, c.y, z - th); add(lg.clone(), lm, x, c.y, z, 20); arm(s, x + s * k * 0.93, z, c.y + k * 0.3, fm); }
     add(new THREE.BoxGeometry(eyeD - k * (kind === 8 ? 1.55 : 1.3), th * 1.5, th * 1.5), fm, (Le.x + Re.x) / 2, ey + k * 0.3, z);
   } else if (kind === 10) {   // 像素：一格一格的黑墨鏡，每片兩格反光
     const p = eyeD * 0.135, bk = accM(0x15161B), wt = new THREE.MeshBasicMaterial({ color: 0xFFFFFF }), y0 = ey + p * 1.6, box = (x0, x1, row, m, d = 0.7, dz = 0) => add(new THREE.BoxGeometry((x1 - x0) * p, p, p * d), m, (x0 + x1) / 2 * p, y0 - row * p, z - p * 0.2 - dz);
@@ -1560,10 +1597,9 @@ function glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }) {
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); lg.setIndex(I); lg.computeVertexNormals(); add(lg, mirrorLens(11), 0, 0, 0, 20);
     const pt = []; for (let i = 0; i <= N; i += 2) pt.push(V(P[i * 6], P[i * 6 + 1], P[i * 6 + 2])); const fm = accM(0xF6F6F2); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pt), 40, th * 0.95, 8), fm, 0, 0, 0); for (const s of [-1, 1]) arm(s, s * Math.sin(half) * R, cz - Math.cos(half) * R, ey + H * 0.38, fm);
   }
-  for (const [mat, { ro, list }] of L) { const n = list.reduce((a, q) => a + q.attributes.position.count, 0), geo = new THREE.BufferGeometry(); for (const [name, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = new Float32Array(n * w); let o = 0; for (const q of list) { A.set(q.attributes[name].array, o); o += q.attributes[name].array.length; } geo.setAttribute(name, new THREE.BufferAttribute(A, w)); } const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; g.add(m); }
 }
 // 眼鏡、帽子都照臉那顆頭的大小（VRoid 自己的座標：朝 -Z）
-function headAcc(L, Df, gf) {
+function headAcc(L, Df, gf, groups) {
   const eq = L.eq || {}, v = new THREE.Vector3();
   const iris = Df.face.find(f => f.kind === 'iris'), skin = Df.face.find(f => f.kind === 'skin'); if (!iris || !skin) return;
   const p = iris.geo.attributes.position, Le = V(0, 0, 0), Re = V(0, 0, 0); let nl = 0, nr = 0;
@@ -1575,17 +1611,16 @@ function headAcc(L, Df, gf) {
     const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.07 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
     const frameM = accM(kind === 2 ? 0xB98A2E : kind === 7 ? 0xF4F4F0 : 0x1C1C20), lensM = LENS_C[kind] ? mirrorLens(kind) : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
     const sx = kind > 2 ? 1.15 : 1.05, sy = kind > 2 ? 0.72 : 0.8;
-    // 鏡腳（12-24 使用者看照片：戳到耳朵外面）：停在耳朵前緣裡面一點，寬度貼著那裡的頭側，不照整顆頭最寬的地方
-    const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), yA = ey + r * 0.2; let az = z + hw * 1.3, ax0 = hw * 1.02;
-    if (ear) { const a = skin.geo.attributes.position, ef = ear.z - ear.d / 2; let sw = 0; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - yA) < 0.014 && v.z > ef - 0.03 && v.z < ef - 0.004) sw = Math.max(sw, Math.abs(v.x)); } if (sw) { ax0 = sw + th * 0.9; az = ef + ear.d * 0.12; } }
-    if (kind > 7) glassesMore(kind, g, { Le, Re, eyeD, ey, r, th, z, ax0, az, hw }); else for (const c of [Le, Re]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, th, 8, 32), frameM); ring.scale.set(sx, sy, 1); ring.position.set(c.x, c.y, z); g.add(ring);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 32), lensM); lens.scale.set(sx, sy, 1); lens.position.set(c.x, c.y, z); lens.renderOrder = 20; g.add(lens);
-      const s = Math.sign(c.x), ox = c.x + s * r * sx, ax = s * ax0, ln = Math.hypot(ax - ox, az - z);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(th * 1.4, th * 1.6, ln), frameM); arm.position.set((ox + ax) / 2, c.y + r * 0.2, (z + az) / 2); arm.rotation.y = Math.atan2(ax - ox, az - z); g.add(arm);
+    // 鏡腳從鏡框貼著臉側走到耳朵根部（glassKit）
+    const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), ef = ear ? ear.z - ear.d / 2 : z + hw * 1.2, eb = ear ? ear.z + ear.d / 2 : ef;
+    const et = ear ? ear.y + ear.h * 0.28 : ey, y0 = Math.min(ey, et) - r, y1 = ey + eyeD * 0.6, Mi = gf.matrix.clone().invert(), hs = [];
+    for (const q of groups) for (const o of q.children) if (o.userData.hair && !o.userData.of && !o.userData.tail && !o.userData.still) hs.push([o.geometry, q === gf ? null : Mi.clone().multiply(q.matrix)]);
+    const kit = glassKit(sideOf([[(gf.children.find(o => o.userData.kind === 'skin') || { geometry: skin.geo }).geometry]], y0, y1), sideOf(hs, y0, y1), th, ef, eb, et);
+    if (kind > 7) glassesMore(kind, kit, { Le, Re, eyeD, ey, r, th, z, hw }); else {
+      for (const c of [Le, Re]) { const s = Math.sign(c.x); kit.add(new THREE.TorusGeometry(r, th, 8, 32).scale(sx, sy, 1), frameM, c.x, c.y, z); kit.add(new THREE.CircleGeometry(r, 32).scale(sx, sy, 1), lensM, c.x, c.y, z, 20); kit.arm(s, c.x + s * r * sx, z, c.y + r * 0.2, frameM); }
+      kit.add(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM, (Le.x + Re.x) / 2, ey + r * 0.1, z);
     }
-    if (kind < 8) { const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br); }
-    g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
+    kit.done(g); gf.add(g);
   }
   if (eq.phones && !WINTER) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat);   // 戴帽子的話頭帶跨在帽子外面；雪地戴聖誕帽就不戴耳機（12-22 使用者「耳機穿模了」：聖誕帽又大又尖，頭帶、耳罩都插進帽子裡；裝備本來就是耳機、帽子只能戴一樣）
   if (WINTER) return addSanta(gf, Df);   // 雪地：聖誕帽（取代自己的帽子）

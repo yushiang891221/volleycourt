@@ -975,8 +975,8 @@ function vbAirStep(dt) {
   a.t += dt; { const n = Math.ceil(dt * 60 - 1e-6), h = dt / (n || 1); for (let i = 0; i < n; i++) { a.vy -= (a.g || JUMP_G) * h; a.y += a.vy * h; } }   /* 12-16 電腦卡（低幀率）也跳一樣高：照 1/60 秒切小步算（60 FPS 跟以前完全一樣；以前 20 FPS 最高點矮 6 cm） */
   // 攔網貼著網子起跳：身體在剛離地這 0.25 秒往後退到離網 32 cm（真人也不會貼網攔；貼太近手只能往上收、畫面看不到手）（2026-11-24）
   if (a.block && a.t < 0.25) { const ct = vbCourt(); if (ct && Math.abs(ct.lx) < 0.32) { const r = (ct.c.rot * Math.PI) / 180, sg = Math.sign(ct.lx) || 1, m = Math.min(0.32 - Math.abs(ct.lx), 1.6 * dt); walk.x += sg * Math.cos(r) * m; walk.z -= sg * Math.sin(r) * m; } }
-  if (a.arms) { if (walk.charge || walk.swing || walk.hold || vbAirSet()) a.arms = false; else pose = a.t < 0.2 ? 'jumpUp' : 'cock'; }   // 往上甩 0.2 秒 → 空中拉弓（左手指球、右手肘往後上方拉開），等你按左鍵揮下去
-  if (a.y <= 0) { if (a.arms && !walk.swing && !walk.charge && !walk.hold) { pose = 'hold'; if (!(walk.flash > 0)) hands.visible = false; } vbClearAir(); walk.landT = performance.now(); if (staGame()) sfx('land', 0.6); if (a.block && !walk.hold && !walk.swing) { hands.visible = false; pose = 'hold'; } return 0; }
+  if (a.arms) { if (walk.charge || walk.swing || walk.hold || vbAirSet() || (walk.recv && walk.recv.hold) /* 1/2 空中改按接球：手要併起來，不是一直拉弓 */) a.arms = false; else pose = a.t < 0.2 ? 'jumpUp' : 'cock'; }   // 往上甩 0.2 秒 → 空中拉弓（左手指球、右手肘往後上方拉開），等你按左鍵揮下去
+  if (a.y <= 0) { if (a.arms && !walk.swing && !walk.charge && !walk.hold) { pose = 'hold'; if (!(walk.flash > 0)) hands.visible = false; } vbClearAir(); walk.landT = performance.now(); if (staGame()) sfx('land', 0.6); if (a.block && !walk.hold && !walk.swing) { const r = walk.recv && walk.recv.hold; hands.visible = !!r; pose = r ? 'bump' : 'hold'; /* 1/2 攔網時就按住接：落地手還在（以前看不到手，其實還在接） */ } return 0; }
   const off = walk.swing || walk.charge || performance.now() < (walk.contactUntil || 0) ? (a.camOff || 0) : !a.block && !a.serve && a.camK && VBSettings.values.cameraAssist ? -CAM_SPIKE_MAX * a.camK * Math.sin(Math.PI * Math.min(1, a.t / a.camT)) : 0;
   vbSpikeCamOffset(a, off);
   return a.y;
@@ -1048,7 +1048,7 @@ function vbChargeRelease() {
 }
 function vbChargeStep(dt) {
   const c = walk.charge; if (!c) return;
-  if (!walk.air || !walk.on || walk.paused) { walk.charge = null; if (!walk.swing) { pose = 'hold'; hands.visible = !!walk.hold; } if (walk.on && !walk.paused) toast('蓄太久了：已經落地，沒打到', 1300); }
+  if (!walk.air || !walk.on || walk.paused) { walk.charge = null; if (!walk.swing) { pose = 'hold'; hands.visible = !!walk.hold; } if (walk.on && !walk.paused) { globalThis.vbKeyStat?.('m_sp_g'); toast('蓄太久了：已經落地，沒打到', 1300); } }
   else {   /* 12-16 電腦卡（低幀率）：20 FPS 一格 0.05 秒，紫色只有 0.034 秒寬，約 3 成的球整段跳過（大砲怎麼按都打不到紫色）→ 這一格會從前面直接跳過去時，停在那一段中間（至少亮一格）；金色 0.067 秒、60 FPS 都跳不過去，跟以前一樣 */
     const sup = !walk.jserve && c.kind === 'jump' ? ROLE_SUPER[vbMyRole()] : null, t1 = c.t + dt;
     let to = t1; for (const z of sup ? [sup, { lo: CHG.sw0, hi: CHG.sw1 }] : [{ lo: CHG.sw0, hi: CHG.sw1 }]) { const a = z.lo * CHG.full, b = z.hi * CHG.full; if (c.t < a && t1 > b) { to = (a + b) / 2; break; } }
@@ -1092,7 +1092,7 @@ function vbSwingStep(dt) {
     // 提早按也可以：0.6 秒內球進到手邊，在離手最近的那一下揮（下一格就會變遠＝現在打，不會讓球跑過手再拉回來）
     if (best && ((s.prev != null && best.d > s.prev + 1e-3) || best.dn >= best.d - 1e-4 || s.t > 0.6)) { vbHitAttack(best.b, best.d, s.tip, s.chg); s.done = true; s.doneT = s.t; pose = 'swing'; }
     else if (best) s.prev = best.d;
-    else if (s.t > 0.62) { tutEv('whiff', {}); s.done = true; s.doneT = s.t; pose = 'swing'; if (s.when) vbPop(`<span style="color:${VB_GRADE[2][1]}">${s.when}</span>`, '', H.clone()); if (balls.some((b) => b.m.position.distanceTo(H) < 2.4)) toast('揮空了：等「攻擊！」出現（球會發亮）再按左鍵', 1500); }
+    else if (s.t > 0.62) { tutEv('whiff', {}); if (s.air) globalThis.vbKeyStat?.('m_sp_' + (s.when === '揮太早' ? 'e' : s.when === '揮太晚' ? 'l' : 'n')); s.done = true; s.doneT = s.t; pose = 'swing'; if (s.when) vbPop(`<span style="color:${VB_GRADE[2][1]}">${s.when}</span>`, '', H.clone()); if (balls.some((b) => b.m.position.distanceTo(H) < 2.4)) toast('揮空了：等「攻擊！」出現（球會發亮）再按左鍵', 1500); }
   }
   if (s.done && s.t > s.doneT + 0.3) { walk.swing = null; if (walk.air) walk.air.swung = true;   /* 這一跳已經揮過：落地前維持收手，不再擺拉弓（2026-11-30 使用者：扣完球又拉弓一次） */ pose = walk.air && walk.air.block ? 'block' : 'hold'; hands.visible = !!walk.hold || !!(walk.air && walk.air.block); }
 }
@@ -1395,6 +1395,7 @@ function vbRecvArmDeg(r = walk.recv, now = performance.now()) { if (!r || r.dive
 // 數字直接寫在用到的地方（檢查程式會把單一函式抽出來跑）：平台最多轉 0.8 弧度（約 45 度）；轉到底平台往旁邊移 0.36 m、往前少 0.1 m（2026-11-30 照畫面上手的實際位置，跟轉的角度等比例）；球彈出去的方向跟著平台轉 0.55 倍
 function vbReceiveEnd() {
   const r = walk.recv; if (!r || !r.hold) return;
+  if (globalThis.vbKeyStat && VM.on) for (const b of balls) { const q = b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || b.floorHit || !vbOwnSide(b) ? null : vbPredict(b.m.position, b.v, vbRecvHy(), b); if (q && q.t < 0.35 && Math.hypot(q.x - walk.x, q.z - walk.z) < 1.3) { vbKeyStat('m_rc'); break; } }
   walk.recv = null; walk.recvTilt = walk.recvAim = 0;
   if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; }
 }
@@ -1465,7 +1466,7 @@ function vbRecvStep() {
   // 撲救：手伸出去的位置（身體前方 0.55 m）0.85 m 內、撲出去 0.12 秒後（身體已經伸直）才碰得到
   // 按住 V：碰球的地方是手臂平台（身體正前方），範圍很小——球在兩側要移動過去
   const dv = walk.dive, { cx, cz, R, top, low, hy } = vbRecvZone(r); let best = null;
-  if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } } return; }   // 12-07：撲完沒碰到球也要把手收回（以前一直擺著）
+  if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); globalThis.vbKeyStat?.(walk.diveFish ? 'w_f' : 'w_s'); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } } return; }   // 12-07：撲完沒碰到球也要把手收回（以前一直擺著）
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
   for (const b of balls) {
     if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || (VM.on && (b.floorHit || (b.wireDown && vmWireNow() - b.wireDown > 5) || !vbOwnSide(b)))) continue;   // 比賽中落地過的球（1/1 裁判的落地消息還沒到、自己畫面上已經落地也算）、還在對面的球都碰不到
@@ -1476,7 +1477,7 @@ function vbRecvStep() {
   if ((r.prev != null && best.cost > r.prev + 1e-3) || best.cn == null || best.cn >= best.cost - 1e-4 || best.b.m.position.y < (r.dive ? 0.12 : 0.3)) {
     const armDeg = r.dive ? null : (typeof okRecvArm === 'function' ? okRecvArm() : null) ?? vbRecvArmDeg(r);   // 碰球那一刻手臂的角度（決定球路）
     walk.recv = r.hold ? { t0: performance.now(), up: r.up, prev: null, hold: true } : null;   // 按住 V：接完手還擺著（手臂停在原本抬到的地方，想再接要重按 V）
-    vbDoReceive(best, r.dive, armDeg);
+    if (r.dive) globalThis.vbKeyStat?.(walk.diveFish ? 'v_f' : 'v_s', true); vbDoReceive(best, r.dive, armDeg);
   }
   else r.prev = best.cost;
 }
@@ -2156,7 +2157,7 @@ function vbManualSetRelease() {
   if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
   if (typeof setHoldStep === 'function') setHoldStep(0);
   const secs = (performance.now() - a.chargingAt) / 1000, manual = (typeof setHoldShot === 'function' && setHoldShot(a, secs)) || vbManualSetShot(a.back, secs), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1 || (manual.hold && (setHoldRise(near0.b) || (near0.t < 0 ? near0.dist : near0.dmin) > vbSetReach(near0.b))) /* 12-29 手機新舉球：還差一步沒跑到、隊友就在旁邊接起來（球剛從身邊飛走）→ 記著，跑到再舉（以前直接算碰不到、太晚） */) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
-  if (!near || near.t > (manual.hold ? SH_C.wait : qb ? 2 : 1)) { vbManualSetCancel(); return true; }
+  if (!near || near.t > (manual.hold ? SH_C.wait : qb ? 2 : 1)) { globalThis.vbKeyStat?.('m_st_0'); vbManualSetCancel(); return true; }
   let miss = '';
   const early = vbSetPhone() && near.t > 0.45;   /* 12-22 使用者「先做a,b 只給手機」B：手機提早放開不算失敗，記著等球到手上自動推出去（品質照早多少扣一點，vbManualSetQuality）；還在跑過去的球 2 秒內、其他 1 秒內，再早照舊只是收手 */
   if (near.t > (vbSetPhone() ? 0.45 : 0.3) && !early) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
@@ -2178,6 +2179,7 @@ function vbSetQueueBall() {
   return { b: L.b, t: L.t, dmin: 0, dist: 0, q: true };
 }
 function vbManualSetMiss(back, note) {
+  globalThis.vbKeyStat?.('m_st_' + (/^太早/.test(note) ? 'e' : /^太晚|掉下來/.test(note) ? 'l' : /^手碰不到/.test(note) ? 'f' : 'n'));
   pose = back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = 0.35;
   vbManualSetCancel(); toast(note, 1800);
 }
