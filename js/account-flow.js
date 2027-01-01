@@ -77,24 +77,25 @@ function nicknameScreen() {
 
 // ---- 改名字：每個帳號免費一次（2027-01-01 使用者「免費給一次改的機會」；次數由資料庫 supabase/102 擋） ----
 let nameLeft = null;   // 這一頁問過就記著
-// 還有機會才長出按鈕：box＝放進哪裡；row＝設定裡的一列。只在大廳（比賽頁沒有 VBPartyBridge）
+// 還有機會才長出按鈕：box＝放在哪裡（個人檔案＝加好友那顆、設定＝帳號區）；row＝設定裡的一列。只在大廳（比賽頁沒有 VBPartyBridge）
 export async function offerRename(box, row) {
   if (!window.VBPartyBridge || !service || !profile?.nickname) return;
   try { nameLeft ??= (await service.rename()).left; } catch (e) { if (e?.notReady) nameLeft = 0; }
-  if (!nameLeft || box.querySelector('[data-rename]')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = '改名字（剩 1 次）'; b.onclick = renameScreen;
+  if (!nameLeft || (row ? box : box.parentNode).querySelector('[data-rename]')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = row || !document.documentElement.classList.contains('m-touch') ? '改名字（剩 1 次）' : '改名字'; b.onclick = renameScreen;
   let add = b; if (row) { const n = document.createElement('span'); n.dataset.raw = ''; n.textContent = profile.nickname; add = document.createElement('div'); add.className = 'settings-row'; add.append(n, b); }
-  add.dataset.rename = ''; if (row) box.querySelector('h3').after(add); else box.append(add);
+  add.dataset.rename = ''; if (row) box.querySelector('h3').after(add); else { b.dataset.action = ''; box.before(b); }   // 個人檔案：排在「加好友」那顆旁邊（自己的檔案它是藏著的）；大廳會把它搬到新的標題列，所以跟著它走
 }
 function renameScreen() {
-  const top = [...document.querySelectorAll('dialog[open]')].pop(); if (window.VBSettings?.isOpen) window.VBSettings.close(); else top?.close();   // 大視窗會蓋住
+  const S = window.VBSettings, set = S?.isOpen; if (set) S.close(); else [...document.querySelectorAll('dialog[open]')].pop()?.close();   // 大視窗會蓋住，先關；改完、取消再回到那一頁
+  const back = () => { el.remove(); if (set) S.open(); else import('./public-profile.js').then((m) => m.openPublicProfile(profile.nickname)); };
   const el = panel(`<h2>改名字</h2><p></p><form><input maxlength="8" autocomplete="off" placeholder="新名字"><button class="acct-orange"></button></form><button type="button" class="acct-skip"></button><div class="acct-err" role="status"></div>`);
   const input = el.querySelector('input'), [ok, no] = el.querySelectorAll('button'), say = el.querySelector('p'), err = el.querySelector('.acct-err'); let want = '';
   const step = (name) => {   // 先打名字，再確認一次
     want = name; input.hidden = !!name; say.textContent = name ? '改了就不能再改' : '2～8 個字，只能改這一次。'; ok.textContent = name ? '確定改名' : '下一步'; no.textContent = name ? '上一步' : '取消';
     el.querySelector('h2').textContent = name || '改名字'; el.querySelector('h2').toggleAttribute('data-raw', !!name); if (!name) input.focus();
   };
-  no.onclick = () => { err.textContent = ''; if (want) step(''); else el.remove(); };
+  no.onclick = () => { err.textContent = ''; if (want) step(''); else back(); };
   el.querySelector('form').onsubmit = async (e) => {
     e.preventDefault(); err.textContent = '';
     try {
@@ -103,7 +104,7 @@ function renameScreen() {
       profile = { ...profile, nickname: r.nickname }; nameLeft = r.left; cacheNickname(r.nickname); rememberSync(); clearTeamCache();   // 大廳名條、在線名單跟著換
       window.VBPartyBridge?.send({ k: 'party-sync' });   // 隊友看到的也換
       if (!nameLeft) document.querySelectorAll('[data-rename]').forEach((x) => x.remove());
-      el.remove(); window.VBPartyBridge?.notify('名字改好了');
+      back(); window.VBPartyBridge?.notify('名字改好了');
     } catch (x) { if (want) step(''); err.textContent = x?.message || '儲存失敗，請重試。'; ok.disabled = no.disabled = false; }
   };
   step('');
