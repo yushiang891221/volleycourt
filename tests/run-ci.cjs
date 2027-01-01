@@ -89,6 +89,7 @@ const LIST = [
   'verify-ai-set-hold',   // 12-25 電腦舉球：手先舉好、球在手上停一下、推完手留著
   'verify-ai-set-face',   // 12-25 電腦舉球面向要舉的方向
   'verify-ai-dive-miss',   // 1/2 對面的重球跑不到也要撲，不要站著看球落地
+  'verify-ai-walk',   // 1/2 發球點被真人佔住也會發、準備發球不撞不瞬移、飄球不一直換人接
   'verify-ai-odd',   // 1/2 電腦不亂撞、不亂抖、球死了用走的、不對著網子原地跑
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-serve-room',   // 12-27 對方發球：真人站好要接，電腦不搶、去網前會繞開
@@ -206,7 +207,7 @@ const COST = {
   'verify-enter-gym': 32, 'verify-lobby-top': 32, 'verify-guest-abuse': 29, 'verify-ai-human-mates': 28, 'verify-ai-touch-together': 26, 'verify-move-poses': 26, 'verify-lobby-open-page': 25,
   'verify-ui-sound': 25, 'verify-guest-wait': 24, 'verify-ai-serve-hand-net': 16, 'verify-ai-serve-net': 12, 'verify-set-owner': 11, 'verify-daily-panel': 9, 'verify-third-over': 9, 'verify-ai-mind': 8,
   'verify-controls-ui': 7, 'verify-issues-db': 7, 'verify-web020': 7, 'verify-ext-save': 6, 'verify-ai-quick-set': 5, 'verify-issues-api': 5, 'verify-self-rally': 5, 'verify-sim-touch': 5,
-  'verify-ai-attack-routing': 4, 'verify-ai-yield': 4, 'verify-ai-dive-miss': 30, 'verify-ai-odd': 30, 'verify-block-landing': 4, 'verify-chat-week': 4, 'verify-entry-not-ours': 4, 'verify-i18n': 4, 'verify-label-layer': 4, 'verify-motion-1225': 4,
+  'verify-ai-attack-routing': 4, 'verify-ai-yield': 4, 'verify-ai-dive-miss': 30, 'verify-ai-odd': 30, 'verify-ai-walk': 30, 'verify-block-landing': 4, 'verify-chat-week': 4, 'verify-entry-not-ours': 4, 'verify-i18n': 4, 'verify-label-layer': 4, 'verify-motion-1225': 4,
   'verify-press': 4, 'verify-recv-grade': 4, 'verify-touch-dive-spike': 4 }, COST_DEF = 2;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
