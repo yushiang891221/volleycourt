@@ -2982,7 +2982,6 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "不限":"No limit",
 "1 場":"1 match",
 "{n} 場":"{0} matches",
-"開房後等人":"Wait for players",
 "對戰排法":"Seeding",
 "抽籤":"Random draw",
 "照隊伍順序":"Team order",

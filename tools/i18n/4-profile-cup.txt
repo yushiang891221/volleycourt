@@ -645,7 +645,6 @@ Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
 不限 | No limit | 制限なし
 1 場 | 1 match | 1試合
 {n} 場 | {0} matches | {0}試合
-開房後等人 | Wait for players | 集合の待ち時間
 對戰排法 | Seeding | 組み合わせ
 抽籤 | Random draw | 抽選
 照隊伍順序 | Team order | チーム順

@@ -183,20 +183,20 @@ assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], 
   { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 0]] }));   // A 隊在 1 個、B 隊（1 個真人）不在
     clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
     const fm = S.cur()[0].bracket.rounds[0][0], code = fm.room, [aT, bT] = [fm.a, fm.b];
-    clock = T0 + 9 * MIN; await S.cups.tick(true); assert.equal(closed.length, 0, '9 分鐘還在等');
-    clock = T0 + 11 * MIN; await S.cups.tick(true);
+    clock = T0 + 30e3; await S.cups.tick(true); assert.equal(closed.length, 0, '半分鐘還在等');
+    clock = T0 + 2 * MIN; await S.cups.tick(true); assert.equal(closed.length, 0, '時間到：等他們的網頁開打，不馬上判'); clock += 3 * MIN; await S.cups.tick(true);   // 沒有主辦的比賽：一直開不成才判棄賽
     const f = S.calls.find(([fn]) => fn === 'cup_finish')?.[1].p_bracket.rounds[0][0];
     const absentTeam = aT === 0 ? bT : aT;   // 隊伍 1（B）不在
     assert.ok(f && f.ff === 1 && f.w === 0 && absentTeam === 1, '沒進場的隊棄賽、另一隊晉級');
     assert.equal(closed[0][0], code); assert.match(closed[0][1], /B 隊沒有進場，棄賽/); assert.match(closed[0][1], /獲勝$/, '決賽、季軍戰棄賽寫獲勝，不寫晉級'); }
   { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 0]] }));   // 12-21 主辦按了「不等了」（roomGo）：不用等滿 10 分鐘就判
-    let go = false; S.deps.roomGo = () => go;
+    let go = ''; S.deps.roomGo = () => go;
     clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
     clock = T0 + 3 * MIN; await S.cups.tick(true); assert.equal(closed.length, 0, '沒按：3 分鐘還在等');
-    go = true; clock = T0 + 3 * MIN + 15e3; await S.cups.tick(true);
+    go = 'ff'; clock = T0 + 3 * MIN + 15e3; await S.cups.tick(true);
     assert.equal(closed.length, 1, '主辦按了不等了：沒來的隊馬上棄賽'); assert.match(closed[0][1], /B 隊沒有進場，棄賽/); }
   { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 1]] }));   // 按了不等了、兩隊都有人：不判，等比賽頁開打
-    S.deps.roomGo = () => true;
+    S.deps.roomGo = () => 'ff';
     clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true); clock = T0 + 2 * MIN; await S.cups.tick(true);
     assert.equal(closed.length, 0); assert.equal(S.cur()[0].bracket.rounds[0][0].st, 'play'); }
   { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 1]] }));   // 兩隊都有人：不判
@@ -256,31 +256,35 @@ assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], 
   const two = [...[0, 1, 2].map((i) => entry(i, 0)), ...[3, 4, 5].map((i) => entry(i, 1))];
   const room = async () => { const S = mk(two); S.pr = { started: false, side: [[3, 2], [3, 0]] }; S.go = ''; S.closed = []; S.started = [];
     S.deps.roomPresence = () => S.pr; S.deps.roomGo = () => S.go; S.deps.closeRoom = (c, w) => S.closed.push(w); S.deps.roomStart = (c) => { S.started.push(c); S.go = 'go'; return ''; };
-    clock = T0 - 4 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true); S.m = () => S.cups.bracketOf(30)?.rounds[0][0]; return S; };
-  { const S = await room(); clock = T0 + 9 * MIN; await S.cups.tick(true); assert.ok(!S.m().ask); clock = T0 + 11 * MIN; await S.cups.tick(true); await S.cups.tick(true);
+    clock = T0 - 4 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true); S.m = () => S.cups.bracketOf(30)?.rounds[0][0]; S.slow = async () => { clock = T0 + 11 * MIN; await S.cups.tick(true); clock += 3 * MIN; await S.cups.tick(true); }; return S; };   // slow：有一隊在等、可是 3 分鐘都沒開成 → 才問主辦
+  // 2027-01-01 使用者「強制之後就是改1分鐘」、選「直接開打，整隊由電腦補」：資料庫寫 10 分鐘也只等 1 分鐘；一隊整隊沒來不問主辦、不判棄賽
+  { const S = await room(); assert.equal([...S.rooms.values()][0].m.wait, MIN, '固定 1 分鐘，不看 wait_min'); clock = T0 + 2 * MIN; for (let k = 0; k < 3; k++) { await S.cups.tick(true); clock += 50e3; } assert.ok(S.m().st === 'play' && !S.m().ask && !S.m().ff); assert.deepEqual([S.asks().length, S.closed.length, S.cancelled().length], [0, 0, 0], '不問、不判');
+    S.pr = { started: true, side: [[3, 2], [3, 0]] }; clock += 20 * MIN; await S.cups.tick(true); assert.ok(!S.m().ask, '開打了：整隊電腦照打'); }
+  { const S = await room(); S.pr = { started: false, side: [[3, 0], [3, 0]] }; clock = T0 + 2 * MIN; await S.cups.tick(true); assert.equal(S.m().ask, 3, '兩隊都沒有人：沒有人能開打，照舊問主辦'); S.pr = { started: false, side: [[3, 1], [3, 0]] }; clock += MIN; await S.cups.tick(true); assert.ok(!S.m().ask, '有一個人進來就不用問，直接開打'); }
+  { const S = await room(); S.pr = { started: false, side: [[3, 0], [0, 0]] }; clock = T0 + 2 * MIN; await S.cups.tick(true); assert.equal(S.m().ask, 1, '對整隊電腦、自己也沒人來：問主辦'); }
+  { const S = await room(); await S.slow(); await S.cups.tick(true);
     assert.equal(S.m().st, 'play', '不自動判棄賽'); assert.equal(S.m().ask, 2); assert.equal(S.closed.length, 0); assert.deepEqual(S.asks().map((m) => [m.r, m.i, m.n]), [[0, 0, clock], [0, 0, clock]], '每次檢查都送、n 一樣'); assert.equal(S.cur()[0].bracket.rounds[0][0].ask, 2, '網頁看得到是右邊那隊沒來');
     S.pr = { started: false, side: [[3, 2], [3, 1]] }; await S.cups.tick(true); assert.ok(!S.m().ask, '有人來了就不用決定'); }
-  { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); assert.deepEqual(await S.cups.run(30, 'start', { r: 0, i: 0 }), { ok: 1 }); assert.equal(S.started.length, 1); await S.cups.tick(true); assert.ok(S.m().st === 'play' && !S.m().ask, '按了直接開打：不判、不再問'); }
+  { const S = await room(); await S.slow(); assert.deepEqual(await S.cups.run(30, 'start', { r: 0, i: 0 }), { ok: 1 }); assert.equal(S.started.length, 1); await S.cups.tick(true); assert.ok(S.m().st === 'play' && !S.m().ask, '按了直接開打：不判、不再問'); }
   { const S = await room(); clock = T0 + 3 * MIN; S.go = 'ff'; const a = S.m().a, m = S.m(); await S.cups.tick(true); assert.equal(m.ff, 1, '主辦判棄賽'); assert.equal(m.w, a); assert.match(S.closed[0], /沒有進場，棄賽/); }
   { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); assert.deepEqual(await S.cups.run(30, 'redo', { r: 0, i: 0 }), { ok: 1 }); assert.ok(S.rooms.size === 2 && !S.m().ask && S.m().at === clock, '再等一次：重開房間重新等'); }
   { const S = await room(); S.pr = { started: false, side: [[3, 0], [3, 0]] }; clock = T0 + 11 * MIN; await S.cups.tick(true); assert.equal(S.m().st, 'play', '兩隊都沒來也等主辦'); assert.equal(S.m().ask, 3); }
   { const S = mk(E1); S.deps.push = ((p) => (u, m) => { p(u, m); return u === U(99) ? S.on : 1; })(S.deps.push); S.on = 0; clock = T0 - 4 * MIN; await S.cups.tick(true); await S.cups.tick(true); assert.equal(S.asks().length, 2, '主辦不在線：下次再送'); S.on = 1; await S.cups.tick(true); await S.cups.tick(true); assert.equal(S.asks().length, 4, '主辦不在線、回來都收得到');
     const n = createCups(S.deps); await n.tick(true); assert.equal(S.cur()[0].status, 'open'); assert.equal(S.asks().length, 5, '台北重開：照樣等主辦、再通知'); assert.deepEqual(await n.run(30, 'draw', { t: 1 }), { ok: 1 }); }
-  { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); assert.equal(S.m().ask, 2); S.rooms.clear(); const n = createCups(S.deps); clock += MIN; await n.tick(true); let m = n.bracketOf(30).rounds[0][0]; assert.ok(m.st === 'play' && !m.ask && m.at === clock && S.rooms.size === 1, '等主辦時台北重開：房間重開、大家再進場');
-    clock += 11 * MIN; await n.tick(true); m = n.bracketOf(30).rounds[0][0]; assert.equal(m.ask, 2, '還是沒來就再等主辦');
+  { const S = await room(); await S.slow(); assert.equal(S.m().ask, 2); S.rooms.clear(); const n = createCups(S.deps); clock += MIN; await n.tick(true); let m = n.bracketOf(30).rounds[0][0]; assert.ok(m.st === 'play' && !m.ask && m.at === clock && S.rooms.size === 1, '等主辦時台北重開：房間重開、大家再進場');
+    clock += 11 * MIN; await n.tick(true); clock += 3 * MIN; await n.tick(true); m = n.bracketOf(30).rounds[0][0]; assert.equal(m.ask, 2, '還是開不成就再等主辦');
     clock += 58 * MIN; await n.tick(true); assert.deepEqual(S.cancelled(), []); clock += 3 * MIN; await n.tick(true); assert.deepEqual(S.cancelled(), ['主辦沒有處理'], '等主辦滿 1 小時沒人按才取消退費'); }
   // 12-25 審查補的：按了直接開打人又走光、滿 1 小時前一刻有人處理、季軍戰沒人來不拖累冠軍
   { const S = await room(); S.reset = 0; S.deps.roomReset = () => { S.reset++; S.go = ''; }; clock = T0 + 3 * MIN; S.go = 'go'; S.pr = { started: false, goAt: clock, side: [[3, 0], [3, 0]] };
-    clock += 30e3; await S.cups.tick(true); assert.equal(S.reset, 0, '剛按的一分鐘內不動'); clock += 40e3; await S.cups.tick(true); assert.equal(S.reset, 1, '按了直接開打，人又全走光：當作沒按過'); assert.ok(!S.m().ask, '等人時間還沒到：繼續等');
-    clock = T0 + 11 * MIN; await S.cups.tick(true); assert.equal(S.m().ask, 3, '時間到再問主辦'); }
-  { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); S.pr = { started: true, side: [[3, 2], [3, 0]] }; clock += 61 * MIN; await S.cups.tick(true); assert.deepEqual(S.cancelled(), [], '滿 1 小時前一刻開打了：不取消'); assert.ok(!S.m().ask); }
-  { const S = await room(); clock = T0 + 11 * MIN; await S.cups.tick(true); assert.deepEqual(await S.cups.run(30, 'hold', {}), { ok: 1 }); clock += 61 * MIN; assert.deepEqual(await S.cups.run(30, 'resume', {}), { ok: 1 }); await S.cups.tick(true); assert.deepEqual(S.cancelled(), [], '按繼續比賽：1 小時重新算'); clock += 61 * MIN; await S.cups.tick(true); assert.deepEqual(S.cancelled(), ['主辦沒有處理']); }
+    clock += 30e3; await S.cups.tick(true); assert.equal(S.reset, 0, '剛按的一分鐘內不動'); clock += 40e3; await S.cups.tick(true); assert.equal(S.reset, 1, '按了直接開打，人又全走光：當作沒按過'); assert.equal(S.m().ask, 3, '1 分鐘早就到了：馬上問主辦'); }
+  { const S = await room(); await S.slow(); assert.equal(S.m().ask, 2); S.pr = { started: true, side: [[3, 2], [3, 0]] }; clock += 61 * MIN; await S.cups.tick(true); assert.deepEqual(S.cancelled(), [], '滿 1 小時前一刻開打了：不取消'); assert.ok(!S.m().ask); }
+  { const S = await room(); await S.slow(); assert.deepEqual(await S.cups.run(30, 'hold', {}), { ok: 1 }); clock += 61 * MIN; assert.deepEqual(await S.cups.run(30, 'resume', {}), { ok: 1 }); await S.cups.tick(true); assert.deepEqual(S.cancelled(), [], '按繼續比賽：1 小時重新算'); clock += 61 * MIN; await S.cups.tick(true); assert.deepEqual(S.cancelled(), ['主辦沒有處理']); }
   for (const none of [false, true]) {   // 季軍戰一隊沒來／兩隊都沒來：決賽打完就照舊自動判，冠軍照樣拿獎
     const S = mk([0, 1, 2, 3].flatMap((k) => [0, 1, 2].map((i) => entry(k * 3 + i, k)))), closed = []; let thirdRoom = '';
     S.deps.roomPresence = (c) => (c === thirdRoom ? { started: false, side: [[3, none ? 0 : 3], [3, 0]] } : { started: true, side: [[3, 3], [3, 3]] }); S.deps.closeRoom = (c, w) => closed.push(w);
     clock = T0 - 4 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true); for (const c of [...S.rooms.keys()]) await S.cups.finish(...rkOf(S, c, 0));
     clock += 2 * MIN; await S.cups.tick(true); await S.cups.tick(true); const br = S.cups.bracketOf(30); assert.equal(br.third.st, 'play'); thirdRoom = br.third.room; const fin = br.rounds[1][0].room;
-    clock += 11 * MIN; await S.cups.tick(true); assert.equal(br.third.ask, none ? 3 : 2, '決賽還在打：季軍戰先等主辦');
+    clock += 11 * MIN; await S.cups.tick(true); assert.equal(br.third.ask, none ? 3 : undefined, '決賽還在打：兩隊都沒來先等主辦，一隊沒來等他們開打');
     clock += 5 * MIN; await S.cups.finish(...rkOf(S, fin, 0)); await S.cups.tick(true); const f = S.calls.find(([fn]) => fn === 'cup_finish')?.[1]; assert.ok(f, '決賽打完：季軍戰自動判，整場正常結束'); assert.deepEqual([...f.p_first].sort(), [0, 1, 2].map((i) => U(br.rounds[1][0].w * 3 + i)), '冠軍拿得到獎'); assert.deepEqual(S.cancelled(), []); assert.ok(br.third.st === 'done' && br.third.ff && !br.third.ask); assert.equal(closed.length, 1); }
   console.log('PASS 盃賽等主辦決定：報到不夠、比賽房等不到人都不自動取消、不自動判棄賽');
 }
@@ -497,7 +501,7 @@ for (const first of ['決賽', '季軍戰']) {   // 12-25 使用者「季軍戰�
   for (const rest of [1, undefined]) { const S = await begin(4, { rest_min: rest, host: U(0) }); S.rooms.clear(); clock += 100 * MIN; await S.cups.tick(true); const br = S.cups.bracketOf(7), stop = S.calls.filter(([fn]) => fn === 'cup_cancel'); assert.equal(S.rooms.size, 0); if (rest) { assert.ok(br.hold); assert.equal(stop.length, 0); } else { assert.equal(br, undefined); assert.equal(stop.length, 1); assert.equal(stop[0][1].p_why, '比賽中斷'); } }
 }
 { // 還沒貼 081：清單沒有新欄位 → 跟以前一樣（單淘汰、休息 1 分鐘、等 10 分鐘、不會把不在清單上的當取消）
-  const S = await begin(4, { rest_min: undefined, host: undefined }); assert.equal(S.rooms.values().next().value.m.wait, 10 * MIN); for (const x of playing(S)) await win(S, x); clock += 61e3; await S.cups.tick(true); assert.equal(playing(S).length, 1); assert.equal(RU.podiumOf(S.cups.bracketOf(7)).length, 0);
+  const S = await begin(4, { rest_min: undefined, host: undefined }); assert.equal(S.rooms.values().next().value.m.wait, MIN); for (const x of playing(S)) await win(S, x); clock += 61e3; await S.cups.tick(true); assert.equal(playing(S).length, 1); assert.equal(RU.podiumOf(S.cups.bracketOf(7)).length, 0);
 }
 { // 12-28 隊長幫隊員報名：送一次盃賽編號 → 只叫名單有變的人重讀；換掉的人也叫（收掉舊通知）；沒變、個人賽、抽籤後都不叫；剛辦的盃賽先讀清單；連按只讀一次
   let mode = 'team', status = 'open', ents = [entry(1, 0, false), entry(2, 0, false)], on = false;

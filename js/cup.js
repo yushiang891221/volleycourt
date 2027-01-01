@@ -1296,7 +1296,7 @@ async function runAct(op, el) {
       const br = brOf(c), rows = FX.rowsOf(c, br), plan = Object.fromEntries(Object.entries(c.plan || {}).filter(([k]) => rows.some((x) => x[0] === k)));   // 12-31 隊伍比預期少、沒有那一輪：那格的時間拿掉（16 隊的「複賽 18:00」留著，只來 8 隊時準決賽改 18:00 會被當成時間重複、存不進去）
       for (const [k] of rows) { const i2 = dlg.querySelector(`.cup-side [name="plan_${k}"]`); if (!i2 || i2.disabled) continue; if (!i2.value) delete plan[k]; else if (!plan[k] || i2.value !== FX.localDt(Date.parse(plan[k]))) plan[k] = new Date(i2.value).toISOString(); }
       const e1 = FX.planError(rows, plan, t(c, 'starts_at')); if (e1) throw new Error(e1);
-      v = await api('plan', c.id, { rest_min: +val('rest_min'), courts: +val('courts'), wait_min: +val('wait_min'), plan }); say = '時間存好了';
+      v = await api('plan', c.id, { rest_min: +val('rest_min'), courts: +val('courts'), plan }); say = '時間存好了';
     } else if (op === 'stop') { v = await api('stop', c.id, val('stop_why').trim()); say = '比賽取消了，報名費都退了'; }
     else if (op === 'put' || op === 'putout') { v = await api('put', c.id, { name: val('put_who'), t: op === 'put' ? Number(val('put_to')) : null }); if (isTeamCup(c)) tellTeam(c.id); say = op === 'put' ? '移過去了' : '請出去了'; }
     else if (op === 'drop') { v = await api('drop', c.id, T); if (isTeamCup(c)) tellTeam(c.id); say = '整隊退出了'; roster = null; }
