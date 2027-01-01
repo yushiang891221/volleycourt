@@ -1581,8 +1581,8 @@ export function createGameCore(S = {}) {
       const peer = NET.peers.get(from)?.last;
       valid = valid && !!peer && (mg ? Math.hypot(peer.x - mg[0], peer.z - mg[2]) < 9.5 && Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 2.5 : Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 4.5);
       if (valid && mg) { VM.magAt.delete(from); VM.magClaim = true; }
-      /* 1/1 使用者「球已經落地了又跑起來繼續打」：落地前就碰到、只是消息晚到的才算；落地後才碰的不算（40 毫秒＝兩台時間差的誤差）。過網犯規待判中也一樣，而且只收送球那一隊的 */
-      if (valid && VM.ball?.floorHit && d.at > VM.ball.floorT + 40) valid = false;
+      /* 1/1 使用者「球已經落地了又跑起來繼續打」：落地前就碰到、只是消息晚到的才算；落地後才碰的不算（25 毫秒＝一格多一點、兩台時間差的誤差）。過網犯規待判中也一樣，而且只收送球那一隊的 */
+      if (valid && VM.ball?.floorHit && d.at > VM.ball.floorT + 25) valid = false;
       if (valid && VM.foul && (d.at > VM.foul.at || vmTeamOf(from) !== VM.foul.loser)) valid = false;
     } else valid = false;
     const accepted = !!(valid && w.order.claim(d)), magTouch = !!VM.magClaim; VM.magClaim = false;   /* 磁鐵吸到手上那一下：vmOnTouch 不算隊友一起碰（12-match vmSimMate） */
@@ -1623,10 +1623,11 @@ export function createGameCore(S = {}) {
     if (Math.abs(z0 + (z1 - z0) * k) > 5 || N.p[1] > H + BALL_R || N.p[1] < H - 1 - BALL_R) return F;
     const g = 9.8 - (ball.a ? ball.a[1] : 0), t = (age - 0.35) * (1 - k) * VB.ts; return { ...N, p: [N.p[0], Math.max(BALL_R, N.p[1] - g * t * t / 2), N.p[2]], v: [0, -g * t, 0] };
   }
+  const vmWireLow = (h) => 0.25 * (1 - Math.exp(-Math.max(0, h) * 0.35 / 0.25));
   function vmWireSkid(ball, t, F) {
     let D = ball.dn != null ? { t: -ball.dn * VB.ts, v: ball.v } : ball.skid; if (!D) { let a = 0, b = Math.max(t, 0.001); for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (VBMatchSync.sample(ball, m, BALL_R, 0, WIRE_MAX).p[1] > BALL_R + 1e-5) a = m; else b = m; } const v = VBMatchSync.sample(ball, a, BALL_R, 0, WIRE_MAX).v; D = { t: b, v: v[1] < 0 ? v : ball.v }; Object.defineProperty(ball, 'skid', { value: D }); }
-    const u = clamp(t - D.t, 0, 0.45), y = Math.max(0, -D.v[1] * 0.62 * u - 4.9 * u * u) * 0.35;
-    return { p: [F.p[0] + D.v[0] * 0.88 * u, BALL_R + 0.25 * (1 - Math.exp(-y / 0.25)), F.p[2] + D.v[2] * 0.88 * u], v: [0, 0, 0], down: (t - D.t) / VB.ts };
+    const u = clamp(t - D.t, 0, 0.45), y = -D.v[1] * 0.62 * u - 4.9 * u * u;
+    return { p: [F.p[0] + D.v[0] * 0.88 * u, BALL_R + vmWireLow(y), F.p[2] + D.v[2] * 0.88 * u], v: [0, 0, 0], down: (t - D.t) / VB.ts };
   }
   function vmWireKey(d) { return `${d.round}:${d.seq}:${d.event?.seq}:${d.event?.n || 0}`; }
   function vmWireAt(b, now) {
@@ -1643,7 +1644,7 @@ export function createGameCore(S = {}) {
   function vmWireNow() { const t = performance.now(); return typeof frameT === 'number' && Math.abs(t - frameT) < 100 ? frameT : t; }
   function vmWireShown(b, p) {
     if (!(VM.on && VM.wire && !VM.host && b === VM.ball)) return p;
-    if (b.floorLow) { if (b.v.y > b.floorLow.v + 0.3) b.floorLow = null; else { b.floorLow.v = b.v.y; p.y = BALL_R + Math.max(0, p.y - BALL_R) * 0.35; } }   /* 球再碰地（或有人踢它）就照真的高度：第二彈本來就只有第一彈的四成高，剛好接得上 */
+    if (b.floorLow) { if (b.v.y > b.floorLow.v + 0.3) b.floorLow = null; else { b.floorLow.v = b.v.y; p.y = BALL_R + vmWireLow(p.y - BALL_R); } }   /* 球再碰地（或有人踢它）就照真的高度：第二彈本來就只有第一彈的四成高，剛好接得上 */
     if (b.floorEase) { const k = Math.exp(-(performance.now() - b.floorEase.t0) / 80); return k < 0.02 ? p : p.addScaledVector(b.floorEase.e, k); }
     return b.wireVisualError ? p.add(b.wireVisualError) : p;
   }
@@ -1740,7 +1741,7 @@ export function createGameCore(S = {}) {
     const t0 = prediction ? prediction.at : frame.t0 ?? frame.at - (w.offset || 0), age = vmWireAge(now - t0);
     b.wirePath = { ball, t0, k: prediction ? 'p' + w.pending.request.id : vmWireKey(frame) };   /* k：這條球路是哪一下碰球打出來的（認碰網用，03-venue-net-sway.js） */
     const flight = vmWireFlight(ball, age);
-    if (!ball.floor) b.wireDown = flight.down > 0 || (BALL_OPEN.sand && flight.p[1] <= BALL_R + 1e-5) ? b.wireDown ?? now : null;   /* 自己畫面上球已經落地：從這一刻起不能再打（11-volley-control.js vbRecvStep） */
+    if (!ball.floor) b.wireDown = flight.down > 0 || (BALL_OPEN.sand && flight.p[1] <= BALL_R + 1e-5) ? b.wireDown ?? now - (flight.down || 0) * 1000 : null;   /* 自己畫面上球已經落地：從這一刻起不能再打（11-volley-control.js vbRecvStep） */
     if (b.wireDown && !prediction && now - b.wireDown > 30 && w.downK !== b.wirePath.k && VM.hostId === 'srv' && vmTeamOf(vmMe()) >= 0) {   /* 1/1 我這邊球落地了、我沒碰到 → 跟裁判說一聲。同一條連線照順序到，裁判收到這句時，我之前的碰球一定已經到了，不用再傻等 0.6 秒 */
       w.downK = b.wirePath.k; NET.tx?.publish('match-frame-ack', { session: w.session, frame: frame.frame, down: w.downK });
     }
@@ -1807,7 +1808,7 @@ export function createGameCore(S = {}) {
     b.blkEase = now; const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < WIRE_FAR ? e : null;   // 畫面上的球從現在的地方很快滑到攔下來的球路
   }
   function vmWireLand(b, dt) {
-    const e = b.floorHeld.clone().sub(b.m.position); if (b.floorLow) e.y = b.floorHeld.y - BALL_R - (b.m.position.y - BALL_R) * 0.35; e.x += b.v.x * dt * VB.ts; e.z += b.v.z * dt * VB.ts; b.floorHeld = null;   /* floorHeld 是上一格的位置：加上這一格走的，不然球會頓一格 */
+    const e = b.floorHeld.clone().sub(b.m.position); if (b.floorLow) e.y = b.floorHeld.y - BALL_R - vmWireLow(b.m.position.y - BALL_R); e.x += b.v.x * dt * VB.ts; e.z += b.v.z * dt * VB.ts; b.floorHeld = null;   /* floorHeld 是上一格的位置：加上這一格走的，不然球會頓一格 */
     if (e.length() < 4) b.floorEase = { e, t0: performance.now() };
   }
   function vmWireBallOut(b, now) {
