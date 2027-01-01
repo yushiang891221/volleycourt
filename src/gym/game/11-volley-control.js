@@ -627,7 +627,6 @@ function sfxResume(ac) { try { const p = ac.resume(); if (p && p.catch) p.catch(
 function sfxGesture() { const ac = SFX.ctx; if (ac && ac.state !== 'running' && ac.state !== 'closed') sfxResume(ac); }
 const SFX_TOUCH = new Set(['spike', 'serve', 'hit', 'tip', 'block', 'bump', 'set']);   // 碰到球的聲音
 SFX.on = !VBSettings.values.mute;
-function sfxNoise(ac, dur, shape = 3) { const len = Math.max(1, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (fxRandom() * 2 - 1) * Math.pow(1 - i / len, shape); return buf; }
 // 球館殘響：前 50 ms 幾個早期反射，之後指數衰減的雜訊，高頻比低頻衰減快（越後面越悶）
 function sfxIR(ac, rt) {
   const sr = ac.sampleRate, len = Math.floor(sr * rt), b = ac.createBuffer(2, len, sr);
@@ -2695,7 +2694,7 @@ function vbCamAssist(dt) {
   if (typeof setRawTurn === 'function' && setRawTurn(dt)) return;   // 沒有輔助那一種：跑到了先面向左邊（11-y-z-set-raw.js）
   if (SETM.m || walk.setAim || walk.setQ?.manual) return;
   if (!VBSettings.values.cameraAssist) return;
-  if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || performance.now() < (walk.contactUntil || 0)) return;
+  if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || walk.srvC || performance.now() < (walk.contactUntil || 0)) return;
   if (balls.some(b => b.rest < 0.3 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.5)) return;
   let p = null, yawOk = true;
   const setting = walk.setQ || (VM.on && vmMySet());

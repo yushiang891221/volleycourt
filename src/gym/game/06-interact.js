@@ -1287,9 +1287,9 @@ function srvCamAfter(s, dt) {   // 打出去以後：以前視線停在打到那
   if (s.camT == null) s.camT = performance.now(); if (walk.lookT > s.camT) s.camMe = true;
   srvTurnCam(s, s.camMe ? walk.pitch + (s.pv || 0) / 14 : 0.12, s.camMe ? 14 : 8, dt);
 }
-function srvCamEnd(dt) {   // 球已經不在手上了（沒打到掉地上、落地太快）視線還沒轉完：接著轉完，最多 1 秒；開始做別的動作就不管
+function srvCamEnd(dt) {   // 沒打到、球掉地上：視線接著順順轉回前方 1 秒，這時不自動跟球（11-volley-control.js），不然會一格往下拉；開始做別的動作就不管
   const s = walk.srvC; s.camE = (s.camE || 0) + dt;
-  if (s.camE > 1 || walk.hold || walk.recv || walk.setAim || walk.setQ || walk.dive || walk.air || walk.sit) walk.srvC = null; else srvCamAfter(s, dt);
+  if (s.hit || s.camE > 1 || walk.hold || walk.recv || walk.setAim || walk.setQ || walk.dive || walk.air) walk.srvC = null; else srvCamAfter(s, dt);
 }
 function updateJumpServe(dt) {
   const s = walk.srvC = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */

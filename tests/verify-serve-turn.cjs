@@ -76,4 +76,12 @@ assert(!/NET\.|publish/.test(rd('06-z-serve-turn.js')), '格子不送給別人')
     near(g.gd.position.y, (m.p[0][1] + m.p[2][1]) / 2, 0.12, '圓點在黃條上'); yes(g.see.visible === !C.tp, '只有第一人稱跳起來時透過自己的手'); if (g.see.visible) yes(g.see.geometry.r[0] + g.see.geometry.r[1] === N * 6 && g.see.geometry.r[1] === 36, '透出來的只有黃條');
   }
 }
+{ // 1-1 揮空：視線還在順順轉回前方時，自動跟球要先等，不然球一落地畫面一格往下拉；轉完（或手上又有球、起跳…）要放掉，不然自動跟球一直不動
+  const src = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game', f), 'utf8'), end = /function srvCamEnd\(dt\) \{[\s\S]*?\n\}/.exec(src('06-interact.js'))[0];
+  yes(/walk\.charge \|\| walk\.srvC \|\| performance\.now\(\)/.test(src('11-volley-control.js')), '視線還在轉時不自動跟球');
+  const run = (o, hit) => { let calls = 0; const walk = { srvC: { hit }, ...o }; const f = new Function('walk', 'srvCamAfter', end + '; return srvCamEnd;')(walk, () => { calls++; }); let i = 0; while (walk.srvC && i < 600) { f(1 / 60); i++; } return [walk.srvC, calls]; };
+  const [left, k] = run({}, false); yes(left === null && k >= 55 && k <= 65, `揮空後順順轉 1 秒就放掉 ${k}`);
+  for (const o of [{ hold: {} }, { recv: {} }, { air: {} }, { dive: {} }]) { const [l, c] = run(o, false); yes(l === null && c === 0, '開始做別的動作就馬上放掉'); }
+  yes(run({}, true)[0] === null, '打到的也要放掉');
+}
 console.log(`發球轉線檢查通過：${n} 項`);

@@ -14,6 +14,7 @@ const SRT = {
   mouse: 0.5, deg: 0.25, slow: 4,        // 滑鼠：拿著球轉頭的一半（範圍小，照原本的會一碰就到底）；轉手機：1 度＝0.25 公尺，每秒 4 度以下是手抖不算
   skip: 0.3,                             // 滑鼠、轉手機、拖畫面：拋出後先動 0.3 公尺以上才算（抬頭看球時不小心碰到不算）
   low: 0.35, lowT: 0.3,                  // 鏡頭：算數的滑動累積超過 0.35 公尺（滑鼠連同上面那段約 40 像素）才放低看黃條，用 0.3 秒放下去
+  up: 0, uv: 0,                          // 鏡頭現在多抬高幾成、變多快
   still: 0.07, shake: 0.4,               // 放開前 0.07 秒內只動了 0.4 公尺以下＝手指放開的晃動，用晃之前的位置
 };
 const srtReach = (v) => SRT.min + (SRT.max - SRT.min) * Math.pow(clamp((SRT.v1 - v) / (SRT.v1 - SRT.v0), 0, 1), SRT.pow);
@@ -85,15 +86,15 @@ function srtTip() {
 // 放低多少 0～1（起步、停下都平順）
 function srtLow(s, dt = 0) { if (!s || !s.low) return 0; s.lowK = Math.min(1, (s.lowK || 0) + dt / SRT.lowT); return s.lowK * s.lowK * (3 - 2 * s.lowK); }
 // 看球抬頭最多抬多高：沒滑＝照以前（60 度）；滑了＝對面場地留在畫面下面
-function srtLook(s, dt) { const k = s.aim && s.aim.court ? srtLow(s, dt) : 0, a = 1.05; return k ? a + (Math.max(0.2, camera.fov * Math.PI / 360 - (tpActive() ? 0.34 : 0.46)) - a) * k : a; }
+function srtLook(s, dt) { const k = s.aim?.court ? srtLow(s, dt) : 0, a = 1.05; return k ? a + (Math.max(0.2, camera.fov * Math.PI / 360 - (tpActive() ? 0.34 : 0.46)) - a) * k : a; }
 // 電腦第三人稱：抬頭時鏡頭會沉到背後，自己的身體剛好擋住對面的落點 → 放低看黃條時鏡頭不沉下去，看的方向不變。打出去後慢慢回來
 function srtCam(dt, pos, to) {
-  const s = walk.jserve, on = s && !s.hit && s.aim && s.aim.court ? srtLow(s) : 0, w = on ? 12 : 7; [SRT.up, SRT.uv] = fpbSpring(SRT.up || 0, SRT.uv || 0, on, w, dt); if (!on && SRT.up < 0.002) { SRT.up = SRT.uv = 0; return; }   // 有起步有減速
+  const s = walk.jserve, on = s && !s.hit && s.aim?.court ? srtLow(s) : 0, w = on ? 12 : 7; [SRT.up, SRT.uv] = fpbSpring(SRT.up, SRT.uv, on, w, dt); if (SRT.up < 0.002 && !on) return;   // 有起步有減速
   const h = SRT.up * (3 * Math.max(0, Math.sin(walk.pitch)) + 0.35); pos.y = Math.min(pos.y + h, state.building.H - 0.3); to.y += h;
 }
 // 力道條不要蓋住對面場地：會蓋到就移到場地外側（右撇子往右、左撇子往左）
 function srtClear(x, y, el, R) {
-  const s = walk.jserve, a = s && !s.hit && s.aim; if (!a || !a.court || !s.low && !(typeof pfCam === 'function' && pfCam())) return x;   // 沒滑：力道條也在以前的位置（手機第三人稱的鏡頭本來就看得到對面場地，照樣讓開）
+  const s = walk.jserve, a = s && !s.hit && s.aim; if (!a?.court || !s.low && !(typeof pfCam === 'function' && pfCam())) return x;   // 沒滑：力道條也在以前的位置（手機第三人稱的鏡頭本來就看得到對面場地，照樣讓開）
   const w = el.offsetWidth || 32, h = el.offsetHeight || 178, left = myLeft(); y = clamp(y, 40, R.height - h - 14); let e = left ? 9e9 : -9e9, t = 9e9, b = -9e9;
   for (const d of [3, 9]) for (const z of [-4.5, 4.5]) {
     const [X, Z] = toWorldOf(a.court, -a.sg * d, z), v = new THREE.Vector3(X, 0, Z).project(camera); lensNdc(v); if (v.z > 1) return x;
