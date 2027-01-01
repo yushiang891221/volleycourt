@@ -627,7 +627,6 @@ function sfxResume(ac) { try { const p = ac.resume(); if (p && p.catch) p.catch(
 function sfxGesture() { const ac = SFX.ctx; if (ac && ac.state !== 'running' && ac.state !== 'closed') sfxResume(ac); }
 const SFX_TOUCH = new Set(['spike', 'serve', 'hit', 'tip', 'block', 'bump', 'set']);   // 碰到球的聲音
 SFX.on = !VBSettings.values.mute;
-function sfxNoise(ac, dur, shape = 3) { const len = Math.max(1, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (fxRandom() * 2 - 1) * Math.pow(1 - i / len, shape); return buf; }
 // 球館殘響：前 50 ms 幾個早期反射，之後指數衰減的雜訊，高頻比低頻衰減快（越後面越悶）
 function sfxIR(ac, rt) {
   const sr = ac.sampleRate, len = Math.floor(sr * rt), b = ac.createBuffer(2, len, sr);
