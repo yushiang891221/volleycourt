@@ -254,6 +254,26 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
     }
     return false;
   };
+  /* 1-2 使用者「球舉的比較矮的時候 沒辦法把球用右鍵打過去」：手機在地上按「扣」一定會起跳，電腦可以站著打。按下去那一刻決定跳不跳：
+     最高點沒比網子高多少的球（2.65 公尺以下，離網 2 公尺以上算 2.75）不管多早按，跳起來扣都過不去（量過，0%）→ 不跳、站著打。最高 2.9 公尺以下的，要已經掉到網子以下、跳起來也來不及才算。
+     其他一律照舊起跳：手邊碰不到、教練還沒拋好、隊友可能要先碰（快攻手比舉球員先跳）、舉球員第二下（站著推容易掛網） */
+  const touchLowBall = () => {
+    if (walk.jumpPrep || walk.hold || walk.emote || walk.dive || walk.down > 0 || walk.sit || (VM.on && (VM.phase !== 'rally' || (vmSecond() && vbIsSetter())))) return false;
+    const H = vbHand(), top = NETS[state.net].h + BALL_R, vel = walk.vel || [0, 0], R = VB_REACH.atk * (VB.assist ? 1.12 : 1);
+    for (const b of balls) {
+      const q = b.m.position, v = b.v; if (b.rest > 0.3 || b.floorHit || b.next || b.float || b.held || v.lengthSq() < 0.5 || (b.mine && performance.now() - b.mineT < 250) || Math.hypot(q.x - H.x, q.z - H.z) > 6 || !vbOwnSide(b)) continue;
+      const up = Math.min(0, -9.8 + (b.acc ? b.acc.y : 0)) || -9.8, peak = q.y + v.y * v.y / (-2 * up), at = (t) => q.y + v.y * t + 0.5 * up * t * t, k = 0.12 * VB.ts;   // k＝按下去到離地，最快也要 0.1 秒多
+      if (peak >= top + (Math.abs(vbCourt()?.lx || 0) > 2 ? 0.22 : 0.12) && !(peak < top + 0.37 && v.y + up * k < 0 && at(k) < top)) continue;
+      let d = 9, T = 0; for (let t = 0; t <= 0.9; t += 0.02) { const g = t * VB.ts, e = Math.hypot(q.x + v.x * g - H.x - vel[0] * t, at(g) - H.y, q.z + v.z * g - H.z - vel[1] * t); if (e < d) { d = e; T = t; } }
+      if (d > R - 0.07) continue;
+      if (VM.on && vmTouchNow().n !== 2) {   // 還沒舉：隊友離那裡比我近（或差不多）＝可能是他的球，照舊起跳
+        const g = T * VB.ts, [x, z] = vmL(q.x + v.x * g, q.z + v.z * g), me = vmPosNow(vmMe()), my = Math.hypot(me.x - x, me.z - z);
+        if ((VM.team[vmTeamOf(vmMe())] || []).some((id) => { const p = id === vmMe() ? null : vmPosNow(id); return p && Math.hypot(p.x - x, p.z - z) < Math.max(1.5, my + 0.8); })) continue;
+      }
+      return true;
+    }
+    return false;
+  };
   // 撲的方向＝搖桿推的方向（換成場上的方向，跟走路用同一個算法）；幾乎沒推＝null
   const touchDiveDir = () => (Math.hypot(walk.joy.x, walk.joy.y) < 0.15 ? null : vbDivePush());
   // 12-29 使用者「要」：滑「撲救」鍵也能選撲的方向。按下去照舊馬上撲（看搖桿），手指滑 14 點以上＝人在途中轉過去；滑的方向再差 20 度以上才再轉一次
@@ -270,10 +290,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
         if (p.hold) { if (vbAtServeLine()) vbTossStart('touch'); return; }   // 拿著球：按住蓄力拋球（可以同時拖曳瞄準），放開才拋
         p.pf = typeof pfCam === 'function' && pfCam();   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */
         TOUCH.aim = p.gyro || p.pf ? { view: true } : touchAimOf(0, 0);
-        const ground = !walk.air && !walk.jserve; p.gnd = ground && !walk.jumpPrep;
+        const ground = !walk.air && !walk.jserve; p.low = ground && touchLowBall(); p.gnd = ground && !walk.jumpPrep && !p.low;
         if (walk.swing?.tap && !walk.swing.done && (p.ts ?? performance.now()) - walk.swing.tap > TAP_GAP) walk.swing = null;   // 12-26 剛剛在地上點一下起跳、還沒碰到球：空中再按＝重新來（點＝吊球、按住＝蓄力）；沒再按就跟以前一樣自己揮
         vbPrimaryDown(false);   // 空中＝開始蓄力；地上＝準備（起跳那一刻開始蓄力）
-        if (ground && walk.chargeArmGround) vbJump('attack');
+        if (ground && !p.low && walk.chargeArmGround) vbJump('attack');   // 矮球（p.low）站著：點一下＝吊過去（電腦右鍵）、按住再放＝打過去（電腦左鍵）
       },
       move(p, dx, dy, e) {
         // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
@@ -292,9 +312,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
         if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
           walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); tapped(); return;
         }
+        if (p.low && !walk.air && (p.held ?? dur) < 160 && Math.hypot(dx, dy) < 14) { walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); if (walk.swing) walk.swing.low = true; return; }
         if (aim && !aim.view && !walk.jserve) {   /* 轉手機瞄準＝直接用現在的視角（跟電腦一樣），不用另外給偏移 */ const ta = { dyaw: aim.dyaw, pitch: aim.pitch }; walk.touchAim = ta; setTimeout(() => { if (walk.touchAim === ta) walk.touchAim = null; }, 1200); }   // 揮臂後 0.6 秒內碰到球才用得到
         const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false;   // 跟電腦放開左鍵一樣
-        if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false);
+        if (walk.charge) vbChargeRelease(); else if (g) { vbAttack(false); if (p.low && walk.swing) walk.swing.low = true; }
         tapped();
       },
     },
@@ -365,6 +386,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
   const knobNew = (b, e, w) => (KNOB_ON && !okOn() && w && b.offsetWidth ? { x: e.clientX, y: e.clientY, sc: w / b.offsetWidth, r: w * 0.62, els: b.querySelectorAll('.tic, .tt'), on: false } : null);   // w＝按下去縮小後的寬
   const knobMove = (b, k, e) => { if (!k) return; const dx = e.clientX - k.x, dy = e.clientY - k.y, d = Math.hypot(dx, dy); if (!k.on) { if (d < 4) return; k.on = true; b.classList.add('drag'); } const m = Math.min(1, k.r / (d || 1)) / k.sc; knobSet(k, `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px)`, 'none'); };
   const knobEnd = (k) => { if (k && k.on) knobSet(k, '', ''); return k && k.on ? 150 : 0; };   // 彈回去要看得到：按下去的樣子多留 0.15 秒
+  let lastPR = null;   // 「接」「舉」最後按的是哪一下：兩顆都按著時，落地、站起來只接後按的那顆
   const DROP = [];   // 每顆動作鍵：現在按著的當放開（rpPad 用）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     let A = ACT[b.dataset.act], p = null, w = null;   // w＝暫停時先按住的手指（只有「接」「舉」這種按住型的）
@@ -379,7 +401,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
       if (!ok()) { if (walk.on && !window.__rkOn) pressNo(RP.on ? pressSkip() : b, b.dataset.act); tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && walk.paused && !RP.on /* 重播中鍵是藏起來的：按到不記，播完不會自己動 */) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); keyPress(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
-      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, ox: e.clientX, oy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, ox: e.clientX, oy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act; if (can) { if (lastPR && lastPR !== p) lastPR.wait = false; lastPR = p; }
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       clearTimeout(b._rel); b._dn = performance.now(); b.classList.add('on'); b.classList.remove('rel', 'drag'); buzz();
       const PA = pressNow(), PQ = typeof EARLY !== 'undefined' ? EARLY.q : null, PS = pressStuck();   // 12-29 按了沒反應＝這顆鍵抖一下（08-z-press.js）
@@ -422,7 +444,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
     RESUME.push(() => {
       if (w && ok()) { const f = fake(w); w = null; tbAdd('join'); down(f); return; }
       if (!p || !can || A !== ACT[b.dataset.act]) return;
-      if (walk.paused) { p.wait = true; return; }
+      if (walk.paused) { p.wait = lastPR === p; return; }
       if (!p.wait || !ok() || walk.dive || walk.down > 0 || (walk.air && walk.air.block)) return; p.wait = false;
       if (A === ACT.bump ? walk.recv || walk.hold || skill.mode : walk.setAim || SETM.m || walk.hold) return;
       tbAdd('join'); p.x = p.cx; p.y = p.cy; p.t = performance.now();

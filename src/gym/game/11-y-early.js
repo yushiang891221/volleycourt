@@ -44,7 +44,7 @@ function earlyStep() {   // 05-walk.js 每格：身體更新完之後
   if (E && (walk.recv !== E.r || now >= E.at)) { EARLY.end = null; if (walk.recv === E.r) vbReceiveEnd(); }
   const free = !walk.air && !walk.dive && !(walk.down > 0) && !walk.jumpPrep;
   if ((EARLY.wait || EARLY.set) && (walk.paused || RP.on || (VM.on && VM.phase !== 'rally'))) { EARLY.wait = false; EARLY.set = null; }
-  if (EARLY.set && free) { const S = EARLY.set; EARLY.set = EARLY.q = null; if (!walk.recv && !walk.setAim && !walk.hold) { vbManualSetPrepare(S.back); return; } }
+  if (EARLY.set && free) { const S = EARLY.set; EARLY.set = EARLY.q = null; if (!walk.setAim && !walk.hold) /* 還按著 V 也照樣抬手：聽後按的 */ { vbManualSetPrepare(S.back); return; } }
   if (EARLY.wait && free) { EARLY.wait = false; EARLY.q = null; if (!walk.recv && !walk.setAim && !walk.hold) earlyRecv(); return; }   // 電腦：倒地時按住 V，站起來就接（手機本來就會）
   const q = EARLY.q; if (!q) return;
   if (earlyBad(q) || now - q.t > EARLY.win * 1000 + 80) { EARLY.q = null; if (q.rel && q.r && walk.recv === q.r) vbReceiveEnd(); return; }
