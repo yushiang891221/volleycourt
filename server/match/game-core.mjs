@@ -4724,7 +4724,6 @@ export function createGameCore(S = {}) {
   const srvtCell = (a) => clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2);
   function srvtStart(s, o) {
     srvtStop(); SRVT = { s, ...o, clock: teachClock(), ph: 'up', cell: s.aim?.court ? srvtCell(s.aim) : 0, fing: null, w: 0, yaw: 0, pitch: 0, ui: '', dir: () => { const T = s.tn; return !T || T.hi >= -T.lo ? 1 : -1; } };   // dir＝往哪邊還有得滑（球場的左右）
-    if (!o.stage) s.low = true;   // 這一球會停住教換線：鏡頭先放低，黃條要看得到
     s.wait = !o.stage;   // 還沒轉過以前打不出去（06-interact.js jumpServeHit）
   }
   function srvtStop() { const S = SRVT; if (!S) return; srvtUi(''); srvtDrop(); SRVT = null; S.s.wait = false; S.clock.go(); }
@@ -4747,7 +4746,7 @@ export function createGameCore(S = {}) {
     const s = walk.jserve; if (!s || s.hit || s.tch || C.index !== 1 || !s.aim?.court) return; s.tch = true;
     const a = s.aim, z = clamp(a.tlz, -4.2, 4.2), to = z - (Math.sign(z) || 1) * SRVT_C.step, [x, w] = toWorldOf(a.court, -a.sg * a.depth, to); C.zone = { p: new THREE.Vector3(x, 0, w), r: 2 };
     if (C.zoneMesh) { C.zoneMesh.scale.set(C.zone.r / 0.8, C.zone.r / 0.8, 1); C.zoneMesh.position.set(x, 0.045, w); }
-    srvtStart(s, { stage: 0, tut: true, el: spkEl(), goal: (q) => Math.hypot(q.tx - x, q.tz - w) <= C.zone.r * SRVT_C.goal }); SRVT.dir = () => Math.sign(to - s.aim.tlz) || 1;
+    srvtStart(s, { stage: 0, tut: true, zone: [to - C.zone.r * SRVT_C.goal, to + C.zone.r * SRVT_C.goal] /* 鏡頭看著球、地上的藍圈看不到：空中的線上也畫藍色那段 */, el: spkEl(), goal: (q) => Math.hypot(q.tx - x, q.tz - w) <= C.zone.r * SRVT_C.goal }); SRVT.dir = () => Math.sign(to - s.aim.tlz) || 1;
   }
   const BRK_SEC = 30;
   const TO_SEC = 15, TO_MAX = 2;
