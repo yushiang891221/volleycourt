@@ -11757,7 +11757,17 @@ function updateSpike(dt) {
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
 function startJump() {
   if (walk.emote?.keyframes) return; if (walk.jump || walk.spike || walk.sit || walk.serve || walk.paused) return; walk.jump = { t: 0 }; }
-function jumpY(dt) { return vbAirStep(dt); }
+function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
+// 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
+//   蹲到底（0.07 秒）就開始越推越快，一路推到離地那一格（中間不停，不然會變成頓一下），剩下的在離地後 0.3 秒內補完（補太快會超過起跳本來的速度，又變成跳一下）
+const JV = { jp: null, t: 9, from: 0 };
+const jumpPush = (t) => Math.min(0.06, 24 * Math.max(0, t - 0.07) ** 2);
+function jumpEase(dt, y) {
+  const jp = walk.jumpPrep;
+  if (jp) { JV.jp = jp; walk.jv = jumpPush(jp.t); JV.from = y + walk.jv; return; }
+  if (JV.jp) { if (walk.air) JV.from = jumpPush(JV.jp.t) - 0.13; JV.jp = null; JV.t = 0; } else if (JV.t < 0.3) JV.t += dt;   // 剛離地（或起跳前被打斷）：從畫面現在的高度接著走
+  const u = Math.min(1, JV.t / 0.3); walk.jv = u < 1 ? JV.from * (1 - u * u * (3 - 2 * u)) : 0;
+}
 // ---- 伸手：右手（洗手是兩手）伸向看著的地方，手上可以拿著東西；手到了才觸發效果
 let reachState = null;
 const OFF_L = { e: [-0.3, -0.9, 0.05], w: [-0.25, -0.95, -0.1], f: [0, 0, -1], n: [0, 1, 0], c: 0.5 };
@@ -26617,7 +26627,8 @@ function tpBegin(dt) {
   if (!tp) { camera.updateMatrixWorld(true); return true; }   // 第一人稱畫自己的身體：鏡頭不動
   // 鏡頭：在你右肩後上方（人不會擋住畫面中間），看你前方；不跑出建物
   const cp = Math.cos(walk.pitch), f = new THREE.Vector3(-Math.sin(walk.yaw) * cp, Math.sin(walk.pitch), -Math.cos(walk.yaw) * cp);
-  const pos = E.clone().addScaledVector(f, -3.0); pos.y += 0.85; pos.x += Math.cos(walk.yaw) * 0.6; pos.z -= Math.sin(walk.yaw) * 0.6;
+  const V = E.clone(); V.y += walk.jv || 0;   /* 起跳那一下補順的高度，只有畫面（06-interact.js jumpEase） */
+  const pos = V.clone().addScaledVector(f, -3.0); pos.y += 0.85; pos.x += Math.cos(walk.yaw) * 0.6; pos.z -= Math.sin(walk.yaw) * 0.6;
   const cb = mapCamBox(), P = cb ? [[-cb[0], cb[1]], [cb[0], cb[2]]] : outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);   /* 大型體育館：鏡頭到場邊擋板為止；沙灘、雪地、稻田：比人走得到的地方再外面一點（03-z-map-scene.js mapCamBox） */
   const inX = (x) => clamp(x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3), inZ = (z) => clamp(z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
   // 坐著、背後就是牆（靠牆的沙發）：鏡頭擺到前面看著自己，不然會卡在牆裡什麼都看不到（2026-11-25 使用者回報）
@@ -26632,7 +26643,7 @@ function tpBegin(dt) {
     const c = okCamPlace(dt); camera.position.set(inX(c.x), Math.min(c.y, state.building.H - 0.3), inZ(c.z)); camera.lookAt(c.lx, c.ly, c.lz); camera.updateMatrixWorld(true); return true;
   }
   pos.x = inX(pos.x); pos.z = inZ(pos.z); { const lo = mapCamLow(pos.x, pos.z); if (walk.jserve) pos.y = lo + Math.log1p(Math.exp(4 * (pos.y - lo))) / 4; /* 發球抬頭：鏡頭沉到最低時慢慢停，不是撞到底 */ pos.y = clamp(pos.y, lo, state.building.H - 0.3); }
-  const to = E.clone().addScaledVector(f, 2.5); camera.position.copy(pos); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
+  const to = V.clone().addScaledVector(f, 2.5); camera.position.copy(pos); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
   if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt); camera.updateMatrixWorld(true);
   return true;
 }
@@ -28062,6 +28073,7 @@ function fpbAfter(av) {
   if (!FPBODY.act) { walk.ekA = 0; FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPB_SF.ts = FPB_SF.tv = FPB_SF.hold = FPB_SF.d = FPB_SF.dv = 0; FPB_SF.y = null; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
+  const jv = walk.jv || 0; cam0.y += jv;   // 起跳那一下補順的高度，只有畫面（06-interact.js jumpEase）
   if (walk.blApp) cam0.sub(walk.blApp);   // 接球、舉球前傾那一下：新的手改由身體自己前傾，不另外移鏡頭
   E.setFromMatrixPosition(B.head.matrixWorld);   // 頭的骨頭：+Y 往頭頂、+Z 往臉的方向（抬頭、低頭時眼睛跟著轉）
   E.addScaledVector(FPBODY.up.setFromMatrixColumn(B.head.matrixWorld, 1).normalize(), 0.075).addScaledVector(FPBODY.r.setFromMatrixColumn(B.head.matrixWorld, 2).normalize(), 0.085);
@@ -28100,7 +28112,7 @@ function fpbAfter(av) {
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   if (walk.ekA && !(walk.emote && walk.emote.k === 'lie') && !(av._ff === 'lie' && av._lieT != null)) { walk.ekA *= Math.exp(-9 * dt); if (walk.ekA < 0.004) walk.ekA = 0; }   // 躺到一半被打斷（輪到自己發球）：慢慢放掉，不然鏡頭一格往後彈 34 公分
   if (walk.ekA) { const d = walk.ekA + (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (d > 0) { app.x += d * ffx; app.z += d * ffz; } app.y = Math.max(app.y, 0.5 * Math.min(1, walk.ekA / 0.25) - cam0.y); }   // 12-30 躺平：鏡頭在下巴前面、離地至少 50 公分（不然掉進胸口裡）（07-net.js emoKeyWalk），照這一格頭真正的位置算，起身時才不會落到脖子裡
-  camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
+  camera.position.copy(cam0).add(app); app.y += jv; walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position, walk.yaw, FPBODY.dn || 0, av.left ? 'l' : 'r', av.real.skW || 0, FPBODY.tilt || 0);
   if (typeof fptAfter === 'function') fptAfter(av, B);   // 扣球停那一下，球和手跟著視線（11-z-fp-touch.js）   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
