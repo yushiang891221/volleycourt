@@ -2375,6 +2375,8 @@ export function createGameCore(S = {}) {
   }
   function vbPredictFx(p, v, y, b) {
     if (!b.float) { const A = b.acc, a = 0.5 * (A.y - 9.8), d = v.y * v.y - 4 * a * (p.y - y); if (d < 0 || a >= 0) return null; const t = (-v.y - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t + 0.5 * A.x * t * t, z: p.z + v.z * t + 0.5 * A.z * t * t } : null; }
+    /* 1/2 連線剛收到新的一筆：球的位置已經往前推了，飄到哪一拍還停在送出那一刻，這一張算出來的落點就差 10～20 公分，圈和自動帶你跑的目標都會抖一下 → 先補到同一刻 */
+    const L = b.wirePath, w = L && L.ball && L.ball.f && b.float.t === L.ball.f[0] && VM.wire; if (w && w.rxAt) b.float.t += vmWireAge(w.rxAt - L.t0) * VB.ts;
     const S = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, T: b.float.t }, h = 1 / 120;
     for (let i = 0; i < 480; i++) {
       const x0 = S.x, y0 = S.y, z0 = S.z; vbFloatStep(S, b, h); if (S.y > y || S.y >= y0) continue;
