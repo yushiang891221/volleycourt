@@ -47,6 +47,21 @@ const line = (s, a) => cut(s, a, '\n');
       av._spk = null; av._fpv = true; R.B.calf_r.quaternion.copy(q2); c.f(av, R, 1 / 60); assert(R.B.calf_r.quaternion.equals(q2), '第一人稱不動'); av._fpv = false; c.f(av, R, 1 / 60); av._capT = 1 / 60; { const p = R.B.foot_l.quaternion.clone(); R.B.foot_l.quaternion.copy(q2); c.f(av, R, 1 / 30); assert(p.angleTo(R.B.foot_l.quaternion) * deg < 38, '剛切進隔格：只走一格的量'); } av._capT = undefined; av.g.position.x = 5; R.B.foot_r.quaternion.copy(q2); c.f(av, R, 1 / 60); assert(R.B.foot_r.quaternion.equals(q2), '瞬間換位置不補'); }
     pass('安全網：一格最多轉約 37 度，155 度 0.1 秒內轉完');
   }
+  { // 分享圖：時鐘停住、一瞬間連跑 10 次，腿和軀幹也要轉到位（27-01-02 上線前審查抓到：上限變成 0，照片裡的人直直站著扣球）；平常時鐘停住還是不能動
+    const src = cut(real, 'const CAP = ', 'export const JOINT_CAP') + cut(real, 'function jointCap(', '\n}\n') + '\n}\n', share = fs.readFileSync(path.join(__dirname, '..', 'src/gym/game/09-z-share.js'), 'utf8'), fd = cut(net, 'const fdt = ', '   /*'), dd = cut(net, 'const dt = Math.max(0, Math.min(0.1, (clk - (av._rt', ' rsTrue('), cp = cut(net, 'av._capT = ', ';   /*') + ';';
+    const sets = share.match(/\b\w+\._rt = [^;]*;/g); assert.equal(sets.length, 3, '分享圖撥時間的地方變了，這裡要跟著看');
+    const go = (set, clock) => { const c = vm.createContext({ THREE, Math, Array }); vm.runInContext(src + `let k = 0, SHARE_CLK = ${clock}; const vmWireNow = () => 5000, rpDiveK = () => 1, mid = false; this.go = (av, R, T) => { const a2 = av, dt0 = 0.033; for (let i = 0; i < 11; i++) { if (i) for (const n of ['thigh_l', 'thigh_r', 'spine_02']) if (R.B[n]) R.B[n].quaternion.copy(T); { const dt = dt0; ${set} } const clk = vmWireNow(); ${fd} ${dd} ${cp} jointCap(av, R, dt); } return R.B; }; this.CAP = CAP;`, c);
+      const B = {}; for (const n of [...c.CAP.arm, ...c.CAP.all]) B[n] = { quaternion: new THREE.Quaternion() }; assert(B.thigh_l && B.spine_02); const T = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 1.8); c.go({ g: { position: { x: 0, z: 0 } }, _rsFt: 5000 }, { B, root: { updateMatrixWorld() {} } }, T); return Math.max(B.thigh_l.quaternion.angleTo(T), B.spine_02.quaternion.angleTo(T)) * 180 / Math.PI; };
+    sets.forEach((q, i) => { const left = go(q, i < 2 ? 4000 : 'null'); assert(left < 1, `分享圖第 ${i + 1} 處：還差 ${left.toFixed(0)} 度沒轉到`); });
+    assert(go('av._rt = vmWireNow() - 33;', 'null') > 100, '（證明檢查有用）比賽中沒過時間就不能轉'); pass('分享圖：一瞬間連跑，腿和軀幹照樣擺到位');
+  }
+  { // 分享圖：接球的蹲低和手臂、撲救趴出去，是照過了多久慢慢到位的 → 一瞬間連跑時也要照錄影的間隔算（27-01-02 接球圖站直、手垂著）
+    const share = fs.readFileSync(path.join(__dirname, '..', 'src/gym/game/09-z-share.js'), 'utf8'), sets = share.match(/\bav\._t = vmWireNow\(\) - [^;]*;/g) || []; assert.equal(sets.length, 3, '分享圖每個擺姿勢的地方都要撥 av._t');
+    const td = cut(net, 'const now = vmWireNow(), dt = Math.max(0.001', ' av._t = now;') + ' av._t = now;', Sf = cut(net, 'const S = (x, y, j) => {', ' return x; };') + ' return x; };', fa = cut(net, 'av._fa = (av._fa || 0) + (fT', '\n');
+    const go = new Function('set', 'n', `const av = { _t: 5000 }, vmWireNow = () => 5000, rpDiveK = () => 1, P = { touch: 'bump' }, SV = new Float32Array(16), fT = 1; let x = 0; for (let i = 0; i < n; i++) { const dt0 = 1 / 30; { const dt = dt0; eval(set); } ${td} ${Sf} x = S(x, 1, 0); ${fa} } return [x, av._fa];`);
+    for (const q of sets) { const [x, f] = go(q, 10); assert(x > 0.9 && x < 1.1, `接球姿勢只走了 ${(x * 100).toFixed(0)}%`); assert(f > 0.9, `撲救只趴了 ${(f * 100).toFixed(0)}%`); }
+    assert(go('', 10)[0] < 0.1, '（證明檢查有用）沒撥時間就幾乎不動'); pass('分享圖：接球蹲得下去、撲救趴得出去');
+  }
   { // 扣完落地：快到地面時膝蓋先伸直；空中姿勢晚收掉時腿先照站著踩
     const L = cut(net, '  { const y = Math.max(0, av.body.position.y), vy', '\n  B.ankle'), f = new Function('av', 'B', 'air', 'F', 'DK', 'dt', 'clamp', L), cl = (v, a, b) => Math.max(a, Math.min(b, v));
     for (const fps of [30, 60, 120]) { const av = { body: { position: { y: 0 } } }, B = { kn: [1.83, 1.83], hip: [-0.66, -0.66] }; let t = 0.45, v0 = 4.4, y = 1, p = 1.83; for (; y > 0.05; t += 1 / fps) { y = v0 * t - 4.9 * t * t; av.body.position.y = Math.max(0, y); f(av, B, y > 0.05, null, null, 1 / fps, cl); assert(p - B.kn[0] < 0.8, '伸腿也不能一格甩'); p = B.kn[0]; } assert(B.kn[0] < 0.75, `${fps} 張：碰地時膝蓋還彎 ${(B.kn[0] * 57.3).toFixed(0)} 度`); }
