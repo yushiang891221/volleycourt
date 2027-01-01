@@ -34,6 +34,20 @@ function world(sample = true) {
 { const w = world(); w.walk.down = 1; w.ev('keydown', 'oh'); w.step(1100); assert.deepEqual(w.W.did, ['背舉']); ok('倒地時按住 E：站起來抬手，照樣是背舉'); }
 { const w = world(); w.fall(0.5); w.ev('keydown', 'sf'); w.step(100); w.ev('keyup', 'sf'); w.step(800); assert.deepEqual(w.W.did, []); ok('落地前放開 Q：不抬手'); }
 { const w = world(); w.fall(0.5); w.ev('keydown', 'sf'); w.step(100); w.ev('keydown', 'v'); w.step(800); assert(!w.W.did.includes('舉')); ok('按住 Q 又改按 V：聽最後一下'); }
+{ const w = world(); w.fall(0.5); w.walk.recv = { hold: true }; w.ev('keydown', 'sf'); w.step(800); assert.deepEqual(w.W.did, ['舉']); ok('攔網空中按住 V 又改按 Q：落地抬手'); }
+{ const w = world(); w.walk.down = 1; w.ev('keydown', 'v'); w.step(200); w.ev('keydown', 'oh'); w.step(1100); assert.deepEqual(w.W.did, ['背舉']); ok('倒地時按住 V 又改按 E：站起來只做背舉'); }
+{ // 手機：真的事件跑一遍。「接」「舉」都按著，只接後按的那顆
+  const t = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8').replaceAll('\r\n', '\n'), cut = (a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i); assert(i >= 0 && j > i, a); return t.slice(i, j); };
+  const run = (st, order, rel) => { const did = [], walk = { on: true, air: null, dive: null, down: 0, ...st }, B = ['bump', 'set'].map((act) => ({ dataset: { act }, L: {}, offsetWidth: 90, classList: { add() {}, remove() {} }, style: {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false, setPointerCapture() {}, getBoundingClientRect: () => ({ width: 74 }), addEventListener(k, f) { this.L[k] = f; } })), RESUME = [], any = () => {};
+    const ACT = { bump: { down() { did.push('接'); walk.recv = { hold: true }; walk.setAim = null; }, up() { walk.recv = null; } }, set: { down() { did.push('舉'); walk.setAim = {}; walk.recv = null; }, up() { walk.setAim = null; } }, spike: {} };
+    new Function('pad', 'ACT', 'walk', 'RESUME', 'PRESS', 'TOUCH', 'performance', 'clearTimeout', 'setTimeout', 'ok', 'actOf', 'any', `const FOLLOW = [], MOVES = [], SYNC = [], RELEASE = [], RP = {}, SETM = {}, skill = {}, VM = {}, window = {}, jid = null, EARLY = { on: false, q: null }, earlyAct = {};
+      const tbAdd = any, tbLate = any, keyPress = any, buzz = any, pressNo = any, pressNow = any, pressStuck = any, pressSkip = any, earlyUp = any, setMenuClose = any, knobNew = any, knobMove = any, knobEnd = () => 0, earlyPad = () => false, pressDid = () => true, fake = (x) => x;
+      ${cut('  let lastPR = null;', "    b.addEventListener('contextmenu'")} }`)({ querySelectorAll: () => B }, ACT, walk, RESUME, new Map(), {}, { now: () => 1000 }, any, any, () => true, (k) => ACT[k], any);
+    const ev = (i, k) => B[i].L[k]({ pointerId: i + 1, type: k, pointerType: 'touch', clientX: 0, clientY: 0, timeStamp: 1, target: B[i], preventDefault() {}, stopPropagation() {} });
+    for (const i of order) ev(i, 'pointerdown'); if (rel != null) ev(rel, 'pointerup'); for (const f of RESUME) f(); walk.air = null; walk.down = 0; for (let n = 0; n < 3; n++) for (const f of RESUME) f(); return [did.join(''), walk.recv ? '接' : walk.setAim ? '舉' : '無']; };
+  const A = { air: { block: true } }, D = { down: 1 };
+  assert.deepEqual(run(A, [1]), ['舉', '舉']); assert.deepEqual(run(A, [1, 0]), ['接', '接'], '先舉後接：不能被舉搶走'); assert.deepEqual(run(A, [0, 1]), ['接舉', '舉'], '先接後舉'); assert.deepEqual(run(D, [1, 0]), ['接', '接']); assert.deepEqual(run(D, [0, 1]), ['舉', '舉']); assert.deepEqual(run(D, [0]), ['接', '接']); assert.deepEqual(run(A, [1], 1), ['', '無'], '落地前放開不做');
+  ok('手機「接」「舉」都按著：攔網落地、站起來都只接後按的那顆'); }
 { const w = world(); w.fall(0.5); w.ev('keydown', 'sf'); w.step(100); w.VM.phase = 'dead'; w.step(800); assert.deepEqual(w.W.did, []); ok('死球：不抬手'); }
 { const w = world(); w.fall(0.5, false); w.ev('keydown', 'sf'); w.step(800); assert(!w.E.EARLY.set); ok('扣球跳的空中按 Q：本來就會跳舉，不另外記'); }
 { const t = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8'); assert(t.includes('(A === ACT.set && walk.air && walk.air.block)) p.wait = true;') && t.includes('walk.down > 0 || (walk.air && walk.air.block)) return; p.wait = false;')); ok('手機攔網跳著按住「舉」：落地接上'); }
