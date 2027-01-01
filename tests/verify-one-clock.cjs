@@ -1,0 +1,28 @@
+'use strict';
+// 27-01-01 同一張畫面只用一個時鐘：人、鏡頭、別人、電腦、球都照「螢幕換這一張的時間」走（smooth-1）。以前人照「程式跑到這行的時間」走，每格忽長忽短，球和人互相抖
+//   把 14-loop.js 的 tick、drawFrame 開頭和 07-net.js 的 vmWireNow 原樣抽出來，用假時鐘跑（程式每格晚 0～8 毫秒才跑到）；不開瀏覽器
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const DIR = process.env.GYM_SRC || path.join(__dirname, '..', 'src/gym/game'), rd = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
+const loop = rd('14-loop.js'), net = rd('07-net.js'), ai = rd('13-match-6v6.js');
+let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok' : 'FAIL', m); };
+const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) { console.log('FAIL 找不到', a); process.exit(1); } return s.slice(i, j); };
+const vars = cut(loop, "let renderUntil = 0, lastCamKey", '\n'), pace = cut(loop, 'if (PHONE_VIEW) { if (now < PHONE_PACE.next', '\n'), go = cut(loop, 'frameT = now; drawFrame(false);', 'drawFrame(false)');
+const head = cut(loop, 'function drawFrame(force) {', "  if (mode === 'plan'"), useClk = /netTick\(dt, clk\)/.test(loop);
+const code = `${vars}\nconst PHONE_PACE = { next: 0 };\n${head}\n ${useClk ? '' : 'const clk = now;'} out.push({ rawDt, dt, at: clk, force, ball: vmWireNow(), T: frameT }); }\n${cut(net, 'function vmWireNow()', '\n')}
+globalThis.one = (now) => { ${pace}\n ${go} drawFrame(false); }; globalThis.force = () => drawFrame(true); globalThis.step = (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); };`;
+function world(o = {}) { const S = { now: 50000, out: [] }, x = { performance: { now: () => S.now }, PHONE_VIEW: !!o.phone, CREATOR_SHOT: false, out: S.out, phoneCalm: () => !!S.calm, Math }; x.globalThis = x; vm.createContext(x); vm.runInContext(code, x); return { x, S }; }
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+// 跑 n 格：螢幕第 i 張在 t0＋i×間隔，程式晚 late() 毫秒才跑到
+const run = (w, n, hz, late = () => rnd() * 8) => { const t0 = w.S.t = Math.max(w.S.t || 50000, 50000); for (let i = 1; i <= n; i++) { w.S.t = t0 + i * 1000 / hz; w.S.now = Math.max(w.S.now, w.S.t + late()); w.x.one(w.S.t); } };
+const tail = (a) => a.slice(5), worst = (a, f) => Math.max(...a.map(f).map(Math.abs));
+for (const [name, phone, hz, want] of [['電腦 60 Hz', 0, 60, 1000 / 60], ['電腦 144 Hz', 0, 144, 1000 / 144], ['手機 60 Hz', 1, 60, 1000 / 60], ['手機 120 Hz', 1, 120, 1000 / 60]]) {
+  const w = world({ phone }); run(w, 600, hz); const d = tail(w.S.out); ok(worst(d, (r) => r.rawDt * 1000 - want) < 0.01, `${name}：程式早晚跑差到 8 毫秒，人每格走的時間差 ${worst(d, (r) => r.rawDt * 1000 - want).toFixed(2)} 毫秒`);
+  ok(worst(d, (r) => r.at - r.ball) < 1e-6, `${name}：人和球同一個時間（差 ${worst(d, (r) => r.at - r.ball).toFixed(2)} 毫秒）`); }
+{ const w = world({ phone: 1 }); run(w, 120, 60); const a = w.S.out.length; w.S.calm = true; run(w, 120, 60); w.S.calm = false; const b = w.S.out.length; run(w, 120, 60); const pause = w.S.out.slice(a + 3, b); ok(worst(pause, (r) => r.rawDt * 1000 - 100 / 3) < 0.01, '暫停、選單每秒 30 張：每格 33.3 毫秒'); ok(Math.max(...w.S.out.slice(b).map((r) => r.rawDt)) < 0.04, '回到比賽：沒有一格跳一大步'); }
+{ const w = world(); run(w, 60, 60); w.S.t += 30000; w.S.now = w.S.t; run(w, 60, 60); const big = w.S.out.filter((r) => r.rawDt > 1); ok(big.length === 1 && big[0].dt === 0.05, '切到背景 30 秒再回來：只有一格，動作最多走 0.05 秒'); ok(worst(w.S.out.slice(-50), (r) => r.rawDt * 1000 - 1000 / 60) < 0.01, '回來以後馬上正常'); }
+{ const w = world(); run(w, 60, 60); const n = w.S.out.length; run(w, 1, 60, () => 250); run(w, 20, 60, () => 0); const d = w.S.out.slice(n), sum = d.reduce((s, r) => s + r.rawDt, 0) * 1000; ok(d.every((r) => r.rawDt > 0), '程式卡 0.25 秒：時間不會倒退或變 0'); ok(sum < 21 * 1000 / 60 + 260, '卡完以後時間沒有多算'); }
+{ const w = world(); run(w, 30, 60); w.S.now += 7; w.x.force(); const f = w.S.out.at(-1); ok(f.at === w.S.now && f.ball === w.S.now, '指定畫一張：人和球同一個時間（現在）'); w.S.t += 1000 / 60; w.S.now = w.S.t + 1; w.x.one(w.S.t); ok(w.S.out.at(-1).rawDt >= 0.001, '接著的一格不會是 0 或負的（拿去除會壞）'); }
+{ const w = world(); run(w, 30, 60); let good = true; for (let i = 0; i < 30; i++) { w.x.step(1 / 60); const r = w.S.out.at(-1); if (Math.abs(r.rawDt - 1 / 60) > 1e-9) good = false; } ok(good, '檢查用的「指定走 1/60 秒」：時鐘不動也照走'); w.S.now += 500; w.x.step(0.02); ok(Math.abs(w.S.out.at(-1).rawDt - 0.02) < 1e-9, '教學、自動檢查的假時鐘：指定多久就走多久'); }
+ok(useClk, '別人的位置用同一個時間'); ok(/vmAiPlayback\(a, dt, vmWireNow\(\)/.test(ai), '電腦的位置用同一個時間'); ok(/now = vmWireNow\(\), dt = Math\.max\(0\.001/.test(cut(net, 'function avDrive(', 'function avKickApply')), '手腳動作用同一個時間');
+ok(/publish\('ping', \{ t: performance\.now\(\) \}\)/.test(net), '量延遲照舊用真的現在');
+if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); } console.log('PASS 整張畫面用同一個時鐘');

@@ -11,6 +11,7 @@ const SUB_MS = 5000;   // 2026-12-10 使用者：積分賽有人斷線（沒回�
 // 12-22 使用者「伺服器斷線才自動暫停 某個人自己斷線不暫停」：只有幾個人沒回畫格 → 比賽照打、5 秒換電腦（盃賽先換替補）；
 //   全部真人同時沒回（伺服器那邊斷線）才暫停：有人回來後最多再等其他人 10 秒、全部都沒回來最多等 60 秒，還沒回來的換電腦接手
 const PART_MS = 10000, ALL_MS = 60000;
+const BACK_WAIT = 12000;   // 來回打到一半不換人，最多等 12 秒（一球很少打這麼久）
 const BACK_GRACE = 5000;   // 換回來後多給 5 秒載入（網頁還沒開好、還沒回畫格不會馬上又被電腦接手）
 // 道具模式統計（2026-12-08 使用者：記錄每種道具用了幾次、有沒有真的影響得分，累積幾天真人資料再調強弱）：每場一行 JSON
 const FUN_LOG = new URL('../../logs/fun-items.jsonl', import.meta.url);
@@ -83,7 +84,7 @@ export class MatchHost {
     if (d.rules) { g.VB.ts = 0.7;   /* 12-16 全部模式（含道具）統一 70%（12-16 晚使用者「固定都70%就好」），跟網頁一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
-    this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set(); this.subInfo = new Map(); this.forfeitBy = null;
+    this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set(); this.subInfo = new Map(); this.wantBack = null; this.forfeitBy = null;
     this.away = new Map(); this.tells = new Set();   // 12-24 away：網頁說「我切走了」的人（id → hid 頁面藏起來／blur 點到別的視窗）；tells：網頁會說自己切走的人（沒說＝真的沒回應）
     this.itStat = this.fun === 'items' ? { at: Date.now(), six: !!d.six, k: {}, pend: [], last: null, done: false } : null;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
@@ -167,6 +168,11 @@ export class MatchHost {
       }
     }
     if (this.itStat) this.itTrack();
+    if (this.wantBack?.size) for (const [id, w] of [...this.wantBack]) {   // 等死球要回來的人：一死球就換回（等太久也換）
+      if (this.g.VM.phase === 'rally' && now - w.t0 < BACK_WAIT) continue;
+      if (!this.subbed.has(id) || (!w.fresh && now - w.at > 5000)) { this.wantBack.delete(id); continue; }   // 網頁每 4 秒問一次；沒再問＝又離開了
+      this.receive('room-match-sync', { fresh: w.fresh }, id); if (this.subbed.has(id)) this.wantBack.delete(id);
+    }
     const t0 = performance.now();
     const sg0 = this.g.VM.sg;
     try { this.g.hostStep(dt, this.soft); } catch (e) { this.fail(e); }   // 比賽途中出錯
@@ -222,6 +228,7 @@ export class MatchHost {
     if (t === 'match-frame-ack') {
       if (d?.away) { if (this.frameAcks?.has(from)) this.away.set(from, d.away === 'hid' ? 'hid' : 'blur'); return; }   // 切走了：不算有回報
       this.away.delete(from); if (d?.w) this.tells.add(from);
+      { const w = this.g.VM.wire; if (w && typeof d?.down === 'string' && d.down.length < 80 && d.session === w.session) (w.downs ||= new Map()).set(from, d.down); }   // 他畫面上球落地了、沒碰到（12-match vmJudge 不用再等他）
       const sent = this.frameTimes.get(d?.frame), now = performance.now();
       if (this.frameAcks?.has(from) && d?.session === this.g.VM.wire?.session && sent != null && now - sent < 2500) this.frameAcks.set(from, now);
       return;
@@ -280,7 +287,7 @@ export class MatchHost {
     const hist = w ? w.history.filter(h => h.seq === d.base && Math.abs(h.at - at) < 150 && !h.floor) : [];
     const near = hist.length ? Math.min(...hist.map(h => Math.hypot(...h.p.map((n, i) => n - d.ball.p[i])))) : null;
     this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1,
-      ...(ev && w.order.seq !== d.base ? { first: [ev.actor === from ? '自己' : ev.actor, ev.kind] } : {}), ...(end ? { end } : {}) }));   // 12-26 first＝誰先碰到了；end＝這分怎麼結束的（不含名字）
+      ...(ev && w.order.seq !== d.base ? { first: [ev.actor === from ? '自己' : ev.actor, ev.kind], gap: w.hitAt ? Math.round(d.at - w.hitAt) : null } : {}), ...(end ? { end } : {}) }));   // 12-26 first＝誰先碰到了；gap＝他比那一下晚幾毫秒（負的＝其實他先碰到）；end＝這分怎麼結束的（不含名字）
   }
   // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 記下每個真人最後的外觀（角色代碼、球衣），電腦代打時大家的畫面用他自己的角色
   noteLook(id, d) {
@@ -319,10 +326,13 @@ export class MatchHost {
     // 網頁開著但一直回不了畫格（卡住）：換回去又被接手會一直來回、大家每次停 2 秒 → 第 2 次起要被代打夠久才換回（5、10、20、最多 30 秒）
     const n = (this.backs ||= new Map()).get(id) || 0, wait = n ? Math.min(30000, 5000 * 2 ** (n - 1)) : 0;
     if (!fresh && info && Date.now() - info.at < wait) return false;
+    // 1/1 來回中不換：他的網頁還在載入，位置會空著，球直接掉。先記著，死球馬上換回（tick）
+    if (VM.phase === 'rally') { const W = this.wantBack ||= new Map(), o = W.get(id), at = performance.now(); if (!o || at - o.t0 < BACK_WAIT) { W.set(id, { fresh: fresh || !!o?.fresh, t0: o?.t0 ?? at, at }); return false; } }
+    this.wantBack?.delete(id);
     this.backs.set(id, n + 1);
     VM.ai.delete(id); this.subbed.delete(id); this.subInfo.delete(id);
     const name = info?.name || String(VM.names[id] || '球友').replace(/（電腦）$/, ''); VM.names[id] = name;
-    if (info?.peer) { const [x, z] = g.vmW ? g.vmW(a.x, a.z) : [info.peer.x, info.peer.z]; Object.assign(info.peer, { x, z, vx: 0, vz: 0, buf: [] }); g.NET.peers.set(id, info.peer); }
+    if (info?.peer) { const [x, z] = g.vmW ? g.vmW(a.x, a.z) : [info.peer.x, info.peer.z]; Object.assign(info.peer, { x, z, vx: 0, vz: 0, buf: [] }); if (info.peer.last) Object.assign(info.peer.last, { x, z, y: 0 });   /* 位置、越線都看 last：不更新會用斷線前的舊位置（換過場就被判越線） */ g.NET.peers.set(id, info.peer); }
     if (VM.startData?.subs) { delete VM.startData.subs[id]; if (!Object.keys(VM.startData.subs).length) delete VM.startData.subs; }
     if (VM.startData?.subLooks) { delete VM.startData.subLooks[id]; if (!Object.keys(VM.startData.subLooks).length) delete VM.startData.subLooks; }
     this.frameAcks?.set(id, performance.now() + BACK_GRACE); this.missAt.delete(id);

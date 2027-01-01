@@ -913,7 +913,17 @@ function updateSpike(dt) {
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
 function startJump() {
   if (walk.emote?.keyframes) return; if (walk.jump || walk.spike || walk.sit || walk.serve || walk.paused) return; walk.jump = { t: 0 }; }
-function jumpY(dt) { return vbAirStep(dt); }
+function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
+// 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
+//   蹲到底（0.07 秒）就開始越推越快，一路推到離地那一格（中間不停，不然會變成頓一下），剩下的在離地後 0.3 秒內補完（補太快會超過起跳本來的速度，又變成跳一下）
+const JV = { jp: null, t: 9, from: 0 };
+const jumpPush = (t) => Math.min(0.06, 24 * Math.max(0, t - 0.07) ** 2);
+function jumpEase(dt, y) {
+  const jp = walk.jumpPrep;
+  if (jp) { JV.jp = jp; walk.jv = jumpPush(jp.t); JV.from = y + walk.jv; return; }
+  if (JV.jp) { if (walk.air) JV.from = jumpPush(JV.jp.t) - 0.13; JV.jp = null; JV.t = 0; } else if (JV.t < 0.3) JV.t += dt;   // 剛離地（或起跳前被打斷）：從畫面現在的高度接著走
+  const u = Math.min(1, JV.t / 0.3); walk.jv = u < 1 ? JV.from * (1 - u * u * (3 - 2 * u)) : 0;
+}
 // ---- 伸手：右手（洗手是兩手）伸向看著的地方，手上可以拿著東西；手到了才觸發效果
 let reachState = null;
 const OFF_L = { e: [-0.3, -0.9, 0.05], w: [-0.25, -0.95, -0.1], f: [0, 0, -1], n: [0, 1, 0], c: 0.5 };
@@ -1491,7 +1501,12 @@ function vmCrossCheck(b, c, from, yc, lz, top, bot) {
   if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
   const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
   const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
-  if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return; }
+  if (r.fault) {
+    /* 1/1 落地會等晚到的救球，過網犯規以前當場就判：網前快過線時救到的球一律來不及算 → 附近有送球那隊的真人，先等 0.2 秒（vmWireClaim 收到就取消）；沒有就照舊當場判 */
+    if (VM.foul) return; const [fx, fz] = [b.m.position.x, b.m.position.z];
+    if (NET.on && r.fault !== 'extBack' && VM.team[team].some((id) => { const q = id && id !== vmMe() && !VM.ai.has(id) && NET.peers.get(id); return q && Math.hypot(q.x - fx, q.z - fz) < 2.5; })) { VM.foul = { at: performance.now(), loser: r.loser, why: CROSS_TEXT[r.fault] }; return; }
+    vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return;
+  }
   if (r.ext) vmExtSay(VM.ext);
   if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
 }
@@ -1536,6 +1551,7 @@ const BALL_HOOKS = {
   after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },
 };
 function updateBalls(dt) {
+  if (VM.on && VM.host && VM.wire) VM.wire.tickAt = performance.now();   /* 這一格算到什麼時候（vmWireClaim 補時間用） */
   updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt); mapStep(dt);
   ballShadowSync();
   if (!balls.length || !dt) return;
@@ -1552,7 +1568,7 @@ function updateBalls(dt) {
     // 每一小步最多走 4 cm：快的扣球也不會一步跨過網子或牆
     const catchup = Math.min(b.wireCatchup || 0, .35); b.wireCatchup = 0;
     let own = dt; if (VM.on && VM.wire && !VM.host && b.wireLocal) { const t = vmWireNow(); if (b.frT && t > b.frT) own = Math.min(.05, (t - b.frT) / 1000); b.frT = t; }   /* 12-26 落地後本機算彈跳：跟落地前一樣照螢幕換張的時間走，每格才一樣遠 */
-    const flightDt = own + catchup;
+    const flightDt = Math.max(0, own + catchup);
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
     BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
     BALL_WORLD.wet = BALL_OPEN.wet; BALL_WORLD.sand = BALL_OPEN.sand && !BALL_OPEN.wet;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */

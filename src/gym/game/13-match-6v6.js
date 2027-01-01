@@ -235,7 +235,7 @@ function vmAiSnapshot(a, row, now) {
   const t = stamp == null ? now : stamp * 1000 + a.netOffset;
   buf.push({ t, arrival: now, stamp, x, z, y, pose, sta, bs });
   while (buf.length > 2 && buf[1].t < t - 1000) buf.shift();
-  a.netY = y; a.wx = x; a.wz = z;
+  a.netY = y; a.wx = x; a.wz = z; a.wfNet = row[9] === 1; if (a.wfNet && VM.ball?.dvHold?.id === id) VM.ball.dvHold = null;   // 撲空：球別停在他手邊
   const toss = pose === 25 || pose === 26;
   if (stamp != null) { const L = a.netLates || (a.netLates = []); L.push(now - stamp * 1000); if (L.length > 12) L.shift(); if (toss) a.srvD = L.slice().sort((p, q) => p - q)[L.length >> 1]; }   // srvD＝這陣子的消息平常什麼時候到（中間值）：發球照這個時間畫，見 vmTossE
   if (toss && (!last || last.pose !== pose)) { a._tossP0 = null; a.tossE = null; }   // 新的一次拋球：不能沿用上一次的起點
@@ -512,7 +512,7 @@ function vmRenderAi(dt) {
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
-    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
+    else [x, z] = vmAiPlayback(a, dt, vmWireNow(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
     const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
     if (typeof dvlStep === 'function') [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
@@ -605,7 +605,7 @@ function vmStaRings() {
 function vmStatePayload() {
   const matchBall = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find(b => b.room);
   const watch = { t: VM.t, ball: matchBall ? matchBall.m.position.toArray() : null, rally: VM.srvSeq };
-  const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t]; });
+  const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t, ...(a.wf > VM.t ? [1] : [])]; });   /* 最後那個 1＝這次撲空（舊網頁看不到就照舊） */
   return { watch, lz: [VM.langziMatch, VM.srvSeq], sc: VM.sc, ph: VM.phase, srv: vmServer(), ai, sg: VM.sg, six: VM.six ? { rot: VM.rot, sets: VM.sets, setNo: VM.setNo, rn: VM.rotN, tactics: VM.tactics } : undefined, s2: !VM.six && VM.bestOf > 1 ? [VM.sets[0], VM.sets[1], VM.setNo, VM.bestOf] : undefined,   /* 2 對 2 多局：局數、第幾局、幾戰幾勝 */ tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : undefined, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined, setter: VM.poss?.map(p=>p?.setter||null), gr: VM.grade ? [VM.grade.s, VM.grade.team, VM.grade.g, VM.grade.why] : undefined };
 }
 function vmWatchSnapshot(frame) {

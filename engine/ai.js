@@ -858,6 +858,7 @@ export function createAi(G) {
       if (third) go = () => vmAiTouch(a, -sd * (3 + r1 * 3.5), a.z + (r2 - 0.5) * 4, G.BALL_R, 1.55, L.passErr * 2 + 0.5, 'bump', pose, true, false, true);   // 第三球：撲到就高高撈過網（12-23 起背對網也是；以前只救起來）
       else go = () => vmAiTouch(a, sd * G.clamp(a.x * sd * 0.6, 1.5, 6), a.z * 0.6 + (r2 - 0.5), 2.3, 1.2, L.passErr * 2.5 + 0.6, 'bump', pose, true);   // 往上彈，給隊友修
       const whiff = G.gameRandom() < G.clamp(0.15 + 1.2 * L.passErr + (bsp > 8 ? 0.1 : 0) + 0.3 * (dl - 1) / (reach - 1), 0, 0.92);   // 撲了沒撲到：程度越低、越遠、球越重越常撲空
+      a.wf = whiff ? G.VM.t + 1.2 : 0;   // 1/1 這次是撲空：跟著位置一起送，別人的畫面才不會把球停在他手邊（07-z-dive-lead.js）
       aiDiveWait(a, B, whiff ? () => { a.down = 0.9; a.downPose = pose; } : go, pose, true, land.t); return true;   // 撲空：趴在地上 0.9 秒（以前撲空後人就在球旁邊，下一格又用一般接球接起來）
     }
     if (back && dh < 1.0 && B.y < 1.55 && B.y > 0.3) {   // 球在身後、太低不能背舉：往上撈（不往網前丟）
@@ -1063,6 +1064,7 @@ export function createAi(G) {
   //   房主那台會在球過網到自己這邊時先替電腦收掉鍋子（07-z-fun-items4），這裡是來不及收時的保險
   function aiPanBusy(a) { if (!(a.panT > G.VM.t) || (a.panSeq != null && a.panSeq !== G.VM.srvSeq)) return false; a.panT = 0; return true; }
   function vmAiTouch(a, tlx, tlz, ty, T, err, kind, pose, free = false, backSet = false, over = false) {
+    if (G.VM.ball?.floorHit || G.VM.foul) return;   // 1/1 使用者「球已經落地了又跑起來繼續打」：裁判在等真人的救球消息時，電腦不能再碰已經落地（或已經過網犯規）的球
     if (!vmAiOwnSide(a) || aiPanBusy(a)) return;
     if (aiSmall(a)) err = err * 1.7 + 0.25;   // 縮小了：碰球歪掉比較多
     if (kind === 'set') T = setArcT(T);
@@ -1098,6 +1100,7 @@ export function createAi(G) {
     return best;
   }
   function vmAiSpike(a, sd) {
+    if (G.VM.ball?.floorHit || G.VM.foul) return;   // 同上
     if (!vmAiOwnSide(a) || aiPanBusy(a)) return;
     const b = G.VM.ball, r = G.gameRandom(), L = aiLv(a), [ax0, az0] = G.vmW(a.x - sd * 0.25, a.z), p = b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + 2.45, az0), 0.7);
     { const p0 = b.m.position; if (p.distanceTo(p0) > 0.06) p.copy(p0.clone().add(p.clone().sub(p0).setLength(0.06))); }   /* 出手點跟 G.vbLaunch 一樣（球最多被拉 6 cm）：以前用手的位置算過網高度，比實際高了快 10 cm，以為過得去其實掛網 */

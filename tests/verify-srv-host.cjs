@@ -122,7 +122,7 @@ const warns = [], warn0 = console.warn; console.warn = (...a) => { warns.push(St
   assert(fs.readFileSync(path.join(root, 'server/rt/deploy.sh'), 'utf8').includes('js/court-formations.js'), '部署要帶站位程式');
   // 擊球審核（放寬過的門檻）與被拒絕時的記錄
   const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
-  for (const s of ['d.at >= now - 900', 'Math.abs(h.at - at) < 150', '< 1.3);', 'd.ball.p[2]) < 4.5', "now - 1100"]) assert(net.includes(s), '審核門檻：' + s);
+  for (const s of ["d.at >= now - (d.kind === 'serve' ? 3000 : 900)", 'Math.abs(h.at - at) < 150', '< 1.3);', 'd.ball.p[2]) < 4.5', "now - 1100"]) assert(net.includes(s), '審核門檻：' + s);
   assert(hostSrc.includes("this.log('claim rejected')"), '擊球被拒絕要記原因');
   assert.deepEqual(warns.filter(w => w.startsWith('[比賽]')), [], '伺服器裁判不能有任何出錯（含略過的小錯）');
 })().catch(e => { console.error(e); process.exit(1); });

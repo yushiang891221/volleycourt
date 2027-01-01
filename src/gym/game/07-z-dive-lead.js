@@ -53,7 +53,7 @@ function dvlStep(a, av, x, z, dt) {   // 回傳 [x, z]：畫面上的人要站�
 //   → 照同一套規則自己先算：該撲就先撲出去；算好碰到的那一刻，球先貼在手上等，消息一到就從手上飛走（等不到就放開照常飛）。只動畫面，球的真正位置、判定都不變
 function dvlEarly(a, P, dv, dt) {
   const now = performance.now(), b = VM.ball; if (!dv && P[0] - P[8] <= dt * 1.2 && dvlSure(a, b)) a._pre = { pose: P[7] >= 0.5 && P[6] ? (P[6] > 0 ? 12 : 11) : 10, t: now }, a._cp = { P, at: now + P[0] * 1000, k: b.wirePath && b.wirePath.k };
-  const k = b.wirePath && b.wirePath.k; if (P[0] <= dt * 1.2 && (dv || a._pre) && k && b.dvHoldK !== k) { b.dvHoldK = k; b.dvHold = { p: new THREE.Vector3(P[1], P[2], P[3]), t: now, ms: clamp(netLat('srv') * 1000 + 70, 80, 170), k, id: a.id }; }
+  const k = b.wirePath && b.wirePath.k; if (P[0] <= dt * 1.2 && (dv || a._pre) && !a.wfNet && k && b.dvHoldK !== k) { b.dvHoldK = k; b.dvHold = { p: new THREE.Vector3(P[1], P[2], P[3]), t: now, ms: clamp(netLat('srv') * 1000 + 70, 80, 170), k, id: a.id }; }
 }
 // 先撲的時候就算好的碰球點：電腦在這台的位置比伺服器慢一趟網路（跑著撲會差 1 公尺多），之後都照這一點，不再用慢半拍的位置重算
 function dvlKeep(a) {
