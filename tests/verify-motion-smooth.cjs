@@ -37,4 +37,20 @@ const line = (s, a) => cut(s, a, '\n');
     assert(/S\.gw = cl\(\(S\.gw \?\? \(air \? 0 : 1\)\) \+ \(air \? -8 : 8\) \* dt, 0, 1\)/.test(real) && /H\.multiplyScalar\(S\.gw\)/.test(real));
     const b = cut(real, 'function bumpOnBall(', '\n}\n'); assert.equal((b.match(/drop\(axis\); return;/g) || []).length, 4, '漏接的每條路都要慢慢放手'); pass('跳舉落地、漏接放手');
   }
+  { // 安全網：關節一格轉太多就分幾格轉完；平常的動作一點都不改；碰球前後手臂不限；第一人稱看自己不動
+    const src = cut(real, 'const CAP = ', 'export const JOINT_CAP') + cut(real, 'function jointCap(', '\n}\n') + '\n}\n', c = vm.createContext({ THREE, Math, Array }); vm.runInContext(src + 'this.f = jointCap; this.CAP = CAP;', c);
+    const mk = () => { const B = {}; for (const n of [...c.CAP.arm, ...c.CAP.all]) B[n] = { quaternion: new THREE.Quaternion() }; return { B, root: { updateMatrixWorld() {} } }; }, AX = new THREE.Vector3(1, 0, 0), deg = 180 / Math.PI;
+    for (const fps of [30, 60, 120]) { const av = { g: { position: { x: 0, z: 0 } } }, R = mk(), dt = 1 / fps, b = R.B.calf_l, T = new THREE.Quaternion().setFromAxisAngle(AX, 2.7); c.f(av, R, dt); let p = b.quaternion.clone(), n = 0;
+      for (; n < 60 && p.angleTo(T) > 1e-3; n++) { b.quaternion.copy(T); c.f(av, R, dt); assert(p.angleTo(b.quaternion) * deg < 2201 / fps, '一格轉太多'); p = b.quaternion.clone(); } assert(n * dt < 0.11, `155 度要 0.1 秒內轉完，實際 ${(n * dt).toFixed(3)}`); }
+    { const av = { g: { position: { x: 0, z: 0 } } }, R = mk(); c.f(av, R, 1 / 60); const q = new THREE.Quaternion().setFromAxisAngle(AX, 0.6); R.B.upperarm_r.quaternion.copy(q); c.f(av, R, 1 / 60); assert(R.B.upperarm_r.quaternion.equals(q), '34 度以內不動');
+      const q2 = new THREE.Quaternion().setFromAxisAngle(AX, 2.5); av._spk = { on: true, t: 0.02 }; R.B.upperarm_r.quaternion.copy(q2); c.f(av, R, 1 / 60); assert(R.B.upperarm_r.quaternion.equals(q2), '碰球前後手臂不限');
+      av._spk = null; av._fpv = true; R.B.calf_r.quaternion.copy(q2); c.f(av, R, 1 / 60); assert(R.B.calf_r.quaternion.equals(q2), '第一人稱不動'); av._fpv = false; c.f(av, R, 1 / 60); av._capT = 1 / 60; { const p = R.B.foot_l.quaternion.clone(); R.B.foot_l.quaternion.copy(q2); c.f(av, R, 1 / 30); assert(p.angleTo(R.B.foot_l.quaternion) * deg < 38, '剛切進隔格：只走一格的量'); } av._capT = undefined; av.g.position.x = 5; R.B.foot_r.quaternion.copy(q2); c.f(av, R, 1 / 60); assert(R.B.foot_r.quaternion.equals(q2), '瞬間換位置不補'); }
+    pass('安全網：一格最多轉約 37 度，155 度 0.1 秒內轉完');
+  }
+  { // 扣完落地：快到地面時膝蓋先伸直；空中姿勢晚收掉時腿先照站著踩
+    const L = cut(net, '  { const y = Math.max(0, av.body.position.y), vy', '\n  B.ankle'), f = new Function('av', 'B', 'air', 'F', 'DK', 'dt', 'clamp', L), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    for (const fps of [30, 60, 120]) { const av = { body: { position: { y: 0 } } }, B = { kn: [1.83, 1.83], hip: [-0.66, -0.66] }; let t = 0.45, v0 = 4.4, y = 1, p = 1.83; for (; y > 0.05; t += 1 / fps) { y = v0 * t - 4.9 * t * t; av.body.position.y = Math.max(0, y); f(av, B, y > 0.05, null, null, 1 / fps, cl); assert(p - B.kn[0] < 0.8, '伸腿也不能一格甩'); p = B.kn[0]; } assert(B.kn[0] < 0.75, `${fps} 張：碰地時膝蓋還彎 ${(B.kn[0] * 57.3).toFixed(0)} 度`); }
+    { const av = { body: { position: { y: 1 } } }, B = { kn: [1.83, 1.83], hip: [-0.66, -0.66] }; for (let i = 0; i < 10; i++) { av.body.position.y = 0.5 + i * 0.05; f(av, B, true, null, null, 1 / 60, cl); } assert.equal(B.kn[0], 1.83, '往上跳的時候照舊勾著'); }
+    assert(/now - av\._airAt < 350 && \(P\.gait \?\? 1\) < 0\.3/.test(net)); pass('扣完落地：腿先伸下去，不會跪一格');
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

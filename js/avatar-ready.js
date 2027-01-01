@@ -70,7 +70,7 @@ export function readyStep(av, R, dt) {
   if (st.n !== X.n) { st.n = X.n; st.lt = 0; st.lk = X.k; } else st.lt += d;
   const busy = av._tk || av._db || av._emo || av._ges || R.bumpW > 0.05, go = av._step && !busy;
   const tw = go ? X.w : 0; st.w += (tw - st.w) * Math.min(1, dt * (tw > st.w ? 7 : 18)); if (Math.abs(tw - st.w) < 0.002) st.w = tw;
-  const tl = av._step ? (X.sp > 1.2 ? 0.45 : 1) : 0; st.lw += (tl - st.lw) * Math.min(1, dt * (tl > st.lw ? 40 : 12)); if (st.lt === 0) st.lw = tl;   // 一落地就跑：沉少一點；又跳起來：馬上放掉
+  const tl = av._step ? (X.sp > 1.2 ? 0.45 : 1) : 0; st.lw += (tl - st.lw) * Math.min(1, dt * (tl > st.lw ? st.lt < 0.06 ? 40 : 8 : 12)); if (st.lt === 0) st.lw = tl;   // 27-01-01 別人的空中姿勢比高度晚收到，落地 0.15 秒後才輪到沉：以前一格直接掉到最低（31 公分）→ 慢慢沉　// 一落地就跑：沉少一點；又跳起來：馬上放掉
   // 頭要看哪（身體座標的左右、上下）：慢慢轉過去；球在正後面就不硬轉
   const e = g.matrixWorld.elements, gy = e[13]; let hw = 0;
   g.getWorldQuaternion(GQ);

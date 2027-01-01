@@ -154,6 +154,7 @@ const LIST = [
   'verify-phone-layer',   // 12-25 手機的黃字、局間面板不能被球場蓋住
   'verify-edge-cue',   // 12-26 越打越緊張的四周變暗、球在畫面外的弧形光
   'verify-heart-sound',   // 12-28 越打越緊張的心跳聲、背景變悶
+  'verify-motion-smooth',   // 27-01-01 動作被打斷、換姿勢、落地：手腳不會一格跳
   'verify-one-clock',   // 27-01-01 球、人、鏡頭同一個時鐘，不互相抖
   'verify-wire-late',   // 27-01-01 使用者「球亂飛軌跡亂飛」：消息晚到、停一下時，球照樣往前飛、用滑的接回去
   'verify-block-late',   // 27-01-01 收到球路時球已經過了手：攔網照樣攔得到

@@ -2463,11 +2463,26 @@ function driveReal0(av, dt) {
   if (CONTACT_ON() && av._tk === 'spike') spikeOnBall(av, R, 0, ds, gs, jy, true);   // 身體靠過去之後，手再對準一次
   if (powerStep) powerStep.feet(av, R, ds, jy, CC_K);   // 12-29 站著發球：腳留在地上
   if (powerStep) powerStep.clear(av, R, dt, ds, CC_K);   // 12-30 扣球、發球揮完：打球的手從肚子前面收過去，不穿過身體
+  jointCap(av, R, dt);   // 27-01-01 安全網：關節一格轉太多就分幾格轉完
   bonkedHead(av, R);   // 被打到：頭甩過去、身體歪一下
   if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothMove(R, dt, g.getWorldPosition(V1).y); neckStep(R, dt); hairSwayStep(R, dt);
+}
+// 27-01-01 使用者「人物動作、身體、腳、手，在各種操作下常常會有不規則或是扭曲的情況」：換姿勢、被打斷、連線晚到時，偶爾有關節一格轉 50～180 度
+//   → 每個關節每秒最多轉 2200 度（60 張時一格約 37 度，真人揮臂最快約每秒 2000 度），超過的接下來兩三格補完；平常的動作都在裡面，完全不變
+//   碰球前後 0.06 秒打球、舉球、接球的手臂不限（手要貼著球）；第一人稱看自己、隔太久沒算、瞬間換位置都重新開始記
+const CAP = { rate: 38.4, arm: ['clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'], all: ['hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'], on: true };
+export const JOINT_CAP = CAP;
+function jointCap(av, R, dt) {
+  const B = R.B, N = CAP.names || (CAP.names = [...CAP.arm, ...CAP.all]), g = av.g.position, C = R.cap || (R.cap = { q: N.map(() => new THREE.Quaternion()), x: 1e9, z: 0, ok: false });
+  const far = Math.abs(g.x - C.x) + Math.abs(g.z - C.z) > 1.2; C.x = g.x; C.z = g.z;
+  if (!CAP.on || av._fpv || far || dt > 0.099 || !C.ok) { C.ok = CAP.on && !av._fpv; N.forEach((n, i) => { if (B[n]) C.q[i].copy(B[n].quaternion); }); return; }
+  if (dt <= 0) return;
+  const near = (A) => A && (A.on ? A.t < 0.06 : A.push >= 0 && A.push < 0.06), hit = near(av._spk) || near(av._snd) || near(av._blk) || (R.bbK || 0) > 0.05 || !!(av._db && av._dbw > 0.05) || !!av._srvBall, m = CAP.rate * Math.min(dt, av._capT ?? dt); let ch = false;
+  for (let i = 0; i < N.length; i++) { const b = B[N[i]]; if (!b) continue; const q = C.q[i]; if (!(hit && i < CAP.arm.length)) { const c = Math.min(1, Math.abs(q.dot(b.quaternion))), a = 2 * Math.acos(c); if (a > m) { b.quaternion.copy(q.slerp(b.quaternion, m / a)); ch = true; } } q.copy(b.quaternion); }
+  if (ch) R.root.updateMatrixWorld(true);
 }
 // 12-10 使用者「接球要確實打在前臂平台上、不穿模」（撲救也是）：墊球／撲救手型擺好之後，身邊有球（av._bball＝07-net.js realSync 找的、畫面上的球心；av._bballR＝畫面上的球半徑）
 //   就把兩隻手（整個平台）繞兩肩連線轉，讓球的表皮剛好貼在前臂上面（球心在前臂中心線上方「球半徑＋前臂半徑」）。球越近越貼（0.95 m 外不管）。只動畫面

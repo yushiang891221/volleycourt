@@ -95,7 +95,7 @@ export function powerStep(av, R, dt, ds, jy, K) {
   const sh = act !== 'set' && jy > 0.05 && !(act === 'block' && S.dip) ? B['upperarm_' + (av.left ? 'l' : 'r')] : null, s0 = sh && K.wpos(sh), pv = jy > 0.05 ? S.pv : 0, lean = a + (S.dip && act !== 'serve' ? 0.5 * S.dip : 0);
   if (Math.abs(pv) > 0.002) turn(B.pelvis, UP, pv);   // 站在地上不轉髖，腳才不會滑
   if (Math.abs(lean) > 0.002 || Math.abs(S.y - pv) > 0.002) { ['spine_01', 'spine_02', 'spine_03'].forEach((n, i) => turn(B[n], L, lean * SP[i], S.y - pv, SP[i])); turn(B.neck_01, L, -lean * 0.75, -S.y); }   // 頭留在原來的方向看球
-  if (jy > 0.05 && (S.th || S.kn)) for (const x of ['l', 'r']) { const f = (x === 'l') === !!av.left ? 1 : 0.75; turn(B['thigh_' + x], L, S.th * f); turn(B['calf_' + x], L, S.kn * f); }
+  if (jy > 0.05 && (S.th || S.kn)) for (const x of ['l', 'r']) { const f = ((x === 'l') === !!av.left ? 1 : 0.75) * (1 - (av._ldw || 0)) /* 27-01-01 快落地了腿先伸下去，不要一碰地才一格拿掉 */; turn(B['thigh_' + x], L, S.th * f); turn(B['calf_' + x], L, S.kn * f); }
   if (sh) { fresh(sh, B.pelvis); R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(V()).add(s0.sub(at(sh.name))))); }   // 空中：揮臂的肩膀留在原位，換成髖往前送（拉弓的樣子），手到得了的地方不變
   R.root.updateMatrixWorld(true);
 }
