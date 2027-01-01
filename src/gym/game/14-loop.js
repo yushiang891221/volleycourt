@@ -24,11 +24,13 @@ function lensLabels() {
     o.element.style.transform = `translate(${-100 * o.center.x}%,${-100 * o.center.y}%)translate(${_lensV.x * w + w}px,${-_lensV.y * h + h}px)`;
   });
 }
-const GLC = renderer.getContext();
+const GLC = renderer.getContext(), RSZ = new THREE.Vector2();
 function resize() {
   HOST_BOX.w = host.clientWidth; HOST_BOX.h = host.clientHeight; HOST_BOX.cv = null;
   const w = CREATOR_SHOT ? innerWidth : host.clientWidth || 1, h = CREATOR_SHOT ? innerHeight : host.clientHeight || 1;
-  renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+  const cv = renderer.domElement, sz = renderer.getSize(RSZ), pr = renderer.getPixelRatio();
+  if (sz.x !== w || sz.y !== h || cv.width !== Math.floor(w * pr) || cv.height !== Math.floor(h * pr)) renderer.setSize(w, h, false);   /* 27-01-01 一樣大就不要再設：設一次整張畫布就重新配置一次（換清晰度時 setPixelRatio 已經設過） */
+  renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   labelRenderer.setSize(w, h);
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
   if (!gtao.enabled) gtao.setSize(1, 1);   /* 12-10 手機常被收回 WebGL：角落陰影（GTAO）關著時它的三張全畫面暫存圖也放掉（開回來 applyQuality 會再 resize） */

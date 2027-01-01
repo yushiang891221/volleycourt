@@ -2825,7 +2825,7 @@ function syncGameFast() {
   if (want === gameFast) return;
   gameFast = want;
   perf.n = 0; perf.sum = 0;
-  perf.hitch = 0; perf.try = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
+  perf.hitch = 0; perf.try = null; perf.want = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
   if (want) { gtao.enabled = false; if (!gameLite) hallSlow(false);   /* 上一場變慢過、後來順了：新的一場換回好看的 */ applyGameLite(); }
   else applyQuality(false);
 }
@@ -2841,7 +2841,7 @@ function applyGameLite() {
   /* 12-17 使用者「怎麼讓手機更不燙」選「手機畫面清晰度稍微降一點」：比賽中手機第 0 階 省電 1.6 → 1.4、高 2 → 1.75（點的像素少約 1/4，小螢幕幾乎看不出來），一路降到最低一樣 1.2 */
   if (gameLite >= 1) hallSlow(true);   /* 12-26 變慢（12-28 起第 1 階就做，清晰度留到後面才降）：人、球改用省的畫法（07-z-foot-shadow.js）。變順升回清楚也不換回來，免得打到一半樣子跳來跳去；降了沒用才一起退回 */
   const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), PHONE_PR[quality === 'high' ? 'high' : 'low'][gameLite]) : gameLite >= 3 ? (PHONE_DIRECT ? 1 : 0.8) :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(gameLowRes ? GL_LOW_PR : 1, prFor(quality)) : prFor(quality);
-  renderer.setPixelRatio(pr);
+  if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);   /* 一樣就不設：設一次整張畫布就重新配置一次 */
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
@@ -2895,41 +2895,46 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
+    if (perf.want && !liteBusy()) { const w = perf.want; perf.want = null; perf.n = 0; perf.sum = 0; perf.hitch = 0; w.go(); return; }   /* 死球了：換 */
     if (typeof phoneCalm === 'function' && phoneCalm()) return;   /* 暫停、結算、選單本來就每秒 30 張，不算進「變慢」 */
     if (dt > 0.05 && VM.on && VM.phase !== 'rally') return;   /* 12-23 死球、等發球改回 60 張後要算進流暢度；但遊戲會趁這時載重播角色（rpPoolWarm），偶爾頓一格不是手機變慢，不能因此降畫質 */
     /* 最低那一階也要繼續看：沒用就退回、順了就升回（12-17 以前到最低就不看了） */
     if (performance.now() < (perf.skipUntil || 0)) return;
+    if ((perf.try || perf.up) && VM.on && (VM.phase === 'dead' || VM.phase === 'serve') && !liteBusy()) return;   /* 換完要比有沒有變快：等下一球開打才算，死球比較輕，拿來比會比錯 */
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
     /* 12-16 錯誤紀錄：4 GB 手機開局每秒 4～13 格，以前要數滿 90 格（約 15 秒）才判斷一次，前 45 秒都沒降 → 90 格或滿 2 秒（至少 12 格）就判斷 */
     if (perf.n >= 90 || perf.sum >= 2 && perf.n >= 12) {
       const avg = perf.sum / perf.n, hitch = perf.hitch || 0; perf.n = 0; perf.sum = 0; perf.hitch = 0;
       /* 12-17 使用者「流暢又不要太模糊」：正式站卡到最低畫質的 iPhone 剛好都是每秒 30 張＝多半是手機自己鎖 30（低電量模式、太燙），降解析度沒用、只會變糊 →
            降了一階之後，下一段還是一樣慢（快不到 1 成）就退回原本的畫質，而且先不再降；之後明顯更慢（多 25%）才再試 */
-      const now = performance.now(), SLOW = 0.019, FAST = 0.0175;
+      const now = performance.now(), SLOW = 0.019, FAST = 0.0175, smooth = avg < FAST && hitch < 3, w = perf.want;
+      if (w) { if (w.kind === 'down' && smooth || w.kind === 'up' && !smooth) perf.want = null; else liteDo(w.kind, avg, w.go); return; }   /* 已經決定要換、在等死球：不再決定別的 */
       if (perf.up) {   // 剛升回清楚一階：下一段又變慢 → 退回，而且等久一點才再試升（20 秒起、每次加倍、最多 2 分鐘）
         const U = perf.up; perf.up = null;
-        if (avg > SLOW || hitch >= 6) { gameLite = U.from; perf.upWait = Math.min(120000, (perf.upWait || 10000) * 2); perf.upAt = now + perf.upWait; perf.good = 0; applyGameLite(); perf.skipUntil = now + 1000; return; }
+        if (avg > SLOW || hitch >= 6) { perf.upWait = Math.min(120000, (perf.upWait || 10000) * 2); perf.good = 0; liteDo('undo', avg, () => { const t = performance.now(); gameLite = U.from; perf.upAt = t + perf.upWait; applyGameLite(); perf.skipUntil = t + 1000; }); return; }
         perf.upWait = 0;
       }
       if (perf.try) {
         const T = perf.try; perf.try = null;
-        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ gameLite = T.from; if (gameLite < 1) hallSlow(false); perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
+        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ perf.stuck = T.avg; liteDo('undo', avg, () => { gameLite = T.from; if (gameLite < 1) hallSlow(false); perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; }); return; }
       }
-      if (gameLite > 0 && avg < FAST && hitch < 3) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
+      if (gameLite > 0 && smooth) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
         perf.good = (perf.good || 0) + 1;
-        if (perf.good >= 3 && now >= (perf.upAt || 0)) { perf.good = 0; perf.up = { from: gameLite }; perf.stuck = 0; gameLite--; applyGameLite(); perf.skipUntil = now + 1000; }
+        if (perf.good >= 3 && now >= (perf.upAt || 0)) { perf.good = 0; perf.stuck = 0; liteDo('up', avg, () => { perf.up = { from: gameLite }; gameLite--; applyGameLite(); perf.skipUntil = performance.now() + 1000; }); }
         return;
       }
       perf.good = 0;
       if (gameLite >= LITE_MAX()) return;   /* 12-17 修正：最低一階看完（沒退回）就停在這裡；以前少了這行會降到第 4 階 → 解析度變 NaN、整個畫面全黑（測試站 5144d9b3 錄影） */
       if (perf.stuck && avg <= perf.stuck * 1.25 && hitch < 6) return;
       if (avg > SLOW || hitch >= 6) {
-        perf.try = { from: gameLite, avg, why: avg > SLOW ? 'avg' : 'hitch' }; perf.stuck = 0;
-        gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
+        liteDo('down', avg, () => {
+        perf.try = { from: gameLite, avg, why: avg > SLOW ? 'avg' : 'hitch' };
+        perf.stuck = 0; gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
         if (avg > 0.066 && gameLite < LITE_MAX()) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
         gameLite = Math.min(gameLite, LITE_MAX());
         applyGameLite(); perf.skipUntil = performance.now() + 1000;   /* 換完解析度、陰影圖的那 1 秒不算（以前 60 格） */
         if (!perf.told) { perf.told = true; toast('畫面有點卡，比賽中先降低畫質', 2400); }
+        });
       }
     }
     return;
@@ -2939,6 +2944,11 @@ function watchPerf(dt) {
   perf.n++; perf.sum += dt;
   if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { quality = 'low'; applyQuality(false); VBSettings.update({ quality }); toast('畫面有點卡，已自動切到省電畫質（可在設定切回來）'); } }
 }
+
+/* 27-01-01 打到一半換清晰度會頓一下（整張畫布重新配置）：升、降、退回都先記著（perf.want），等死球才真的換。沒有比賽、練習照舊馬上換。
+     真的很卡（平均一格超過 36 毫秒；手機自己鎖 30 張是 33.3，不算）要降的才馬上換，不然要卡到這球打完。等的時候變順了就不用降、變慢了就不升 */
+function liteBusy() { return VM.on && (VM.phase === 'rally' || (VM.phase === 'serve' && performance.now() >= (VM.whT || 0))); }   // 吹哨以後隨時會發球，也算打球中
+function liteDo(kind, avg, go) { if (!liteBusy() || (kind === 'down' && avg > 0.036)) { perf.want = null; go(); } else perf.want = { kind, go }; }
 
 const buildingGroup = new THREE.Group();
 const zonesGroup = new THREE.Group();
@@ -33579,11 +33589,13 @@ function lensLabels() {
     o.element.style.transform = `translate(${-100 * o.center.x}%,${-100 * o.center.y}%)translate(${_lensV.x * w + w}px,${-_lensV.y * h + h}px)`;
   });
 }
-const GLC = renderer.getContext();
+const GLC = renderer.getContext(), RSZ = new THREE.Vector2();
 function resize() {
   HOST_BOX.w = host.clientWidth; HOST_BOX.h = host.clientHeight; HOST_BOX.cv = null;
   const w = CREATOR_SHOT ? innerWidth : host.clientWidth || 1, h = CREATOR_SHOT ? innerHeight : host.clientHeight || 1;
-  renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+  const cv = renderer.domElement, sz = renderer.getSize(RSZ), pr = renderer.getPixelRatio();
+  if (sz.x !== w || sz.y !== h || cv.width !== Math.floor(w * pr) || cv.height !== Math.floor(h * pr)) renderer.setSize(w, h, false);   /* 27-01-01 一樣大就不要再設：設一次整張畫布就重新配置一次（換清晰度時 setPixelRatio 已經設過） */
+  renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   labelRenderer.setSize(w, h);
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
   if (!gtao.enabled) gtao.setSize(1, 1);   /* 12-10 手機常被收回 WebGL：角落陰影（GTAO）關著時它的三張全畫面暫存圖也放掉（開回來 applyQuality 會再 resize） */

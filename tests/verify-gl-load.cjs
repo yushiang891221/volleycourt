@@ -12,7 +12,7 @@ ok(/lost = false; lostAt = Date\.now\(\);/.test(rs), '還回來也重算 10 秒'
 ok(/renderer\.setPixelRatio\(GL_LOW \? Math\.min\(window\.devicePixelRatio \|\| 1, GL_LOW_PR\) :/.test(rs) && /let gameLowRes = GL_LOW;/.test(rs) && /setPixelRatio\(gameLowRes \? Math\.min\(GL_LOW_PR, prFor\(quality\)\) : prFor\(quality\)\)/.test(rs), '被收回過：一開始、比賽外、比賽中都用低的');
 // 12-28 使用者「畫面好糊」：真的跑一次這幾行，看每一種手機、每一階畫幾倍
 { const cut = (a, b) => { const i = rs.indexOf(a), j = rs.indexOf(b, i); if (i < 0 || j < 0) throw new Error('找不到 ' + a); return rs.slice(i, j); };
-  const src = cut('const GL_LOW = (', '\nrenderer.setPixelRatio(') + '\n' + cut('const PHONE_PR = ', '\n/* 12-24 使用者') + '\nlet gameLowRes = GL_LOW;\n' + cut('  const pr = PHONE_VIEW && !BIG_TOUCH', '\n  renderer.setPixelRatio(pr);') + '\nreturn pr;';
+  const src = cut('const GL_LOW = (', '\nrenderer.setPixelRatio(') + '\n' + cut('const PHONE_PR = ', '\n/* 12-24 使用者') + '\nlet gameLowRes = GL_LOW;\n' + cut('  const pr = PHONE_VIEW && !BIG_TOUCH', '\n  if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);') + '\nreturn pr;';
   const run = (o) => new Function('window', 'sessionStorage', 'PHONE_DIRECT', 'PHONE_VIEW', 'BIG_TOUCH', 'quality', 'gameLite', src)({ devicePixelRatio: o.dpr || 3 }, { getItem: (k) => (k === 'vb.glLow' ? o.low : o.crash) ?? null }, o.phone, o.phone || !!o.pad, !!o.pad, o.q || 'low', o.l || 0);
   const steps = (o) => [0, 1, 2, 3].map((l) => run({ ...o, l })).join();
   ok(steps({ phone: true }) === '1.75,1.6,1.4,1.2' && steps({ phone: true, q: 'high' }) === '2,1.8,1.5,1.2', '手機：省電 1.75 起、高 2 起，最低 1.2');

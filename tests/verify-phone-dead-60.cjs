@@ -41,14 +41,14 @@ for (const hz of [60, 60.05, 60.2, 60.5, 61, 120, 120.5]) {
   const long = at.filter((t, i) => i > 2 && t - at[i - 1] > 24).length; ok(long === 0 && at.length / 30 <= 61.1, `${hz} Hz 螢幕 30 秒漏畫 ${long} 次、每秒 ${(at.length / 30).toFixed(1)} 張`);
 }
 // 二、自動降畫質：dts 依序餵給 watchPerf，回最後降到第幾階
-function lite(phase, sec, dtAt) { const { x, S } = world({ VM: { phase } }); let max = 0; for (let t = 0, i = 0; t < sec; i++) { const dt = dtAt(i); t += dt; S.now += dt * 1000; x.watchPerf(dt); max = Math.max(max, x.gameLite); } return max; }
+function lite(phase, sec, dtAt) { const { x, S } = world({ VM: { phase, whT: phase === 'serve' ? 1e9 : 0 } });   /* 27-01-01 起只在死球、吹哨前才換（打球中先記著，見 verify-lite-dead-switch） */ let max = 0; for (let t = 0, i = 0; t < sec; i++) { const dt = dtAt(i); t += dt; S.now += dt * 1000; x.watchPerf(dt); max = Math.max(max, x.gameLite); } return max; }
 const N = 1 / 60;
 for (const p of ['dead', 'serve']) {
   ok(lite(p, 20, () => N) === 0, `${p}：順的時候不降`);
   ok(lite(p, 20, (i) => (i % 12 === 5 ? 0.12 : N)) === 0, `${p}：趁空檔載東西、偶爾頓 0.12 秒，不降`);
   ok(lite(p, 20, () => 0.03) >= 1, `${p}：真的每格都慢（30 ms），會降（死球有算進流暢度）`);
 }
-ok(lite('rally', 20, (i) => (i % 12 === 5 ? 0.12 : N)) >= 1, '來回中一直頓，照舊會降');
+ok(lite('rally', 20, (i) => (i % 12 === 5 ? 0.12 : N)) === 0, '來回中一直頓：先記著，不在打球中換');
 ok(lite('over', 20, () => 0.0333) === 0, '結算本來就 30 張，不算變慢');
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); }
 console.log('PASS 手機死球、等發球、拋球、得分重播、錄影片 60 張；選單、結算 30 張；載東西頓一下不會降畫質');
