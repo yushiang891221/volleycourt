@@ -34,6 +34,6 @@ function world() {
   { const { c, M, log, at } = world(); M.hlWipe(() => at('換'), 'REPLAY'); M.hlShot(); await sl(5); c.HL.tr.el.remove(); c.HL.tr = null; await sl(900); assert(!log.some((q) => q[0] === '換'), '中途收掉就不再換畫面'); assert(!M.hlCovered()); }
   { const { c, M, log } = world(); M.hlWipe(() => { }, 'REPLAY'); c.HL.tr = null; M.hlShot(); await sl(200); assert(!log.length, '還沒剪就收掉：什麼都不做'); }
   { const { c, M } = world(); c.console = { ...console, error() { } }; M.hlWipe(() => { throw new Error('壞'); }, 'LIVE'); M.hlShot(); await sl(1900); assert(!c.HL.tr && !M.hlCovered(), '出錯也會掀開，畫面不會一直蓋著'); }
-  const lp = rd('14-loop.js'); assert(/!hlCovered\(\)/.test(lp) && lp.indexOf('hlShot()') > lp.indexOf('PROBE.pre(); renderScene()'), '主迴圈畫完 3D 才剪');
+  const lp = rd('14-loop.js'); assert(/!hlCovered\(\)/.test(lp) && lp.indexOf('hlShot()') > lp.indexOf('tmapSnap(); renderScene()'), '主迴圈畫完 3D 才剪');
   console.log('PASS 精華轉場（彩帶切開）：只動位置、全程不定格、不多畫 3D、甩進來時 3D 休息、中途收掉和出錯都掀得開');
 })().catch((e) => { console.error('FAIL', e.stack); process.exit(1); });

@@ -229,59 +229,7 @@ function tick(now) {
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(Math.min(PHONE_PACE.next, now) + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }   /* 12-28 Math.min＝早到一點點（2 ms 內）就算準時：以前螢幕只要比 60 快一點（60.2 Hz）會越積越早，每幾秒固定漏畫一張 */
   const w0 = performance.now(); fpsTick(now); frameT = now; drawFrame(false); PERF_WK = performance.now() - w0; if (START_PERF.on) perfPost();
   if (MATCH_PERF.on) { const M = MATCH_PERF, g = now - M.dl; M.dl = now; M.wk += PERF_WK; M.wn++; if (g < 1000 && walk.on && !RP.on && !phoneCalm()) { M.dn++; M.dms += g; if (g > 20) M.d20++; } }   /* 12-28 真的畫了幾張（fps 數的是螢幕更新次數，120 Hz 的手機會記成 75～120） */
-  if (PROBE.k) PROBE.step(now);
 }
-/* 12-17 使用者「讓手機在不燙、不影響畫面、不影響手感的情況下達到 fps 穩定 50～60」：
-   電腦上量不出手機顯示卡的瓶頸（降解析度 1.6→1.2 只快 2 ms，不像是卡在畫素）→ 測試站手機加「測效能」鍵：打球中按一下，約 30 秒輪流
-   A 正常／B 不畫人物／C 不畫場地／D 解析度一半／E 完全不畫 3D／F 藏所有按鍵介面／A 再一次，每段 4 秒量平均每格、遊戲自己花的 ms，
-   結果顯示在畫面上，也送一筆錯誤紀錄（遊戲異常／效能分段）→ 看哪一塊最貴就只砍那一塊。只在測試站出現，正式站沒有這個鍵 */
-const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [], hid: [], pr: 0, css: null, seq: ['A', 'B', 'C', 'D', 'E', 'F', 'A'],
-  NAME: { A: '正常', B: '不畫人物', C: '不畫場地', D: '解析度一半', E: '不畫3D', F: '藏介面' },
-  start(now) { if (this.k) return; this.res = []; this.i = 0; this.begin(now); },
-  begin(now) {
-    const k = this.k = this.seq[this.i]; Object.assign(this, { t0: now, last: now, n: 0, ms: 0, wk: 0, slow: 0 });
-    if (k === 'D') { this.pr = renderer.getPixelRatio(); renderer.setPixelRatio(this.pr / 2); }
-    if (k === 'F') { this.css = document.createElement('style'); this.css.textContent = 'body *:not(canvas){visibility:hidden!important} canvas{visibility:visible!important}'; document.head.appendChild(this.css); }
-  },
-  finish(now) {
-    const k = this.k; this.res.push([k, +(this.ms / Math.max(1, this.n)).toFixed(1), +(this.wk / Math.max(1, this.n)).toFixed(1), Math.round(100 * this.slow / Math.max(1, this.n))]);
-    if (k === 'D') renderer.setPixelRatio(this.pr);
-    if (k === 'F' && this.css) { this.css.remove(); this.css = null; }
-    if (++this.i < this.seq.length) { this.begin(now); return; }
-    this.k = '';
-    const txt = this.res.map(([k, f, w, s]) => `${this.NAME[k]} ${Math.round(1000 / f)} 格（每格 ${f} ms、遊戲 ${w}、卡 ${s}%）`).join('\n');
-    toast('效能分段：\n' + txt, 20000); try { $('toast').style.whiteSpace = 'pre-line'; } catch (e) { /* ignore */ }
-    const info = { r: this.res, lod: typeof realLodMode === 'function' ? realLodMode() : -1, n: VM.on ? (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0) : 0, map: typeof MAPX !== 'undefined' ? MAPX.kind || '' : '', q: typeof quality === 'string' ? quality : '', lite: gameLite, pr: +renderer.getPixelRatio().toFixed(2), w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent.replace(/^.*?\(/, '').slice(0, 90) };
-    /* 12-17 測試站自己的 /api/log 沒有資料庫金鑰（測試站的回報從來沒存進去）→ 測試站直接送到正式站的回報接口（接口本來就收 pages.dev 來的、env 記成 test） */
-    if (/\.pages\.dev$/.test(location.hostname)) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-probe', dev: BIG_TOUCH ? 'pad' : 'phone', env: 'test', items: [{ kind: 'game', msg: '效能分段', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
-    else try { globalThis.errReport?.note('game', '效能分段', info); } catch (e) { /* ignore */ }
-  },
-  step(now) {
-    const dt = now - this.last; this.last = now;
-    if (now - this.t0 > 600 && dt < 500 && !RP.on && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些不是在打球的不算 */
-    if (this.ms >= 4000 || now - this.t0 > 15000) this.finish(now);
-  },
-  pre() {
-    const k = this.k; if (k !== 'B' && k !== 'C') return; this.hid.length = 0;
-    const isAv = (o) => o.children.some((c) => c.name === 'Humanrig');
-    if (k === 'B') scene.traverseVisible((o) => { if (isAv(o)) this.hid.push(o); });
-    else for (const o of scene.children) { let av = false; o.traverse((c) => { if (!av && (c.name === 'Humanrig' || (typeof balls !== 'undefined' && balls.some((b) => b.m === c)))) av = true; }); if (o.visible && !av && !o.isCamera && !o.isLight) this.hid.push(o); }
-    for (const o of this.hid) o.visible = false;
-  },
-  post() { for (const o of this.hid) o.visible = true; this.hid.length = 0; },
-};
-(function probeBtnInit() {
-  let test = false; try { test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname); } catch (e) { /* ignore */ }
-  if (!test || !(PHONE_VIEW || BIG_TOUCH) || typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
-  const make = () => {
-    const el = document.createElement('button'); el.type = 'button'; el.textContent = '測效能';
-    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 112px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif';
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (PROBE.k) return; toast('測效能中，約 30 秒，畫面會閃，先別動', 3000); PROBE.start(performance.now()); });
-    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
-  };
-  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
-})();
 // 12-23 訪客試玩最後一步（js/trial-steps.js）：登入後第一次自己上場打真的比賽。自訂房間、只跟電腦打也算；練習（含新手教學）、體驗場、旁觀不算
 let realTold = false;
 function realStep() {
@@ -335,7 +283,7 @@ function drawFrame(force) {
     if (PHONE_VIEW) { /* 12-17 手機不算陰影（02-render-setup） */ } else if (gameFast && gameLite >= 2) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;   /* 電腦比賽中自動降畫質第 2 階也隔一張（02-render-setup watchPerf） */
     vmWireRender(true); netPocketDraw(true);
     lensUpdate();
-    if (PROBE.k !== 'E') { if (TMAP.want.length) tmapSnap(); PROBE.pre(); renderScene(); PROBE.post(); }
+    if (TMAP.want.length) tmapSnap(); renderScene();
     gpuMark(now);
     netPocketDraw(false); vmWireRender(false);
     hlShot();   /* 12-26 精華轉場：拿剛畫好的這一張來剪（09-y-hl-wipe.js） */
