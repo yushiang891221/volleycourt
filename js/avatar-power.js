@@ -78,7 +78,7 @@ export function powerStep(av, R, dt, ds, jy, K) {
     const hi = ease((jy - 0.45) / 0.3), ball = A.on ? ease(1 - (A.t - 0.05) / P.lead) : A.push >= 0 ? 1 - ease((A.push - P.hold) / 0.22) : 0, idle = !A.on && A.push < 0 ? ease((jy - 0.8) / 0.18) * 0.75 : 0;   // 沒有球來：到最高點也往前壓一下
     const p = Math.max(ball, idle) * hi, rise = Math.sin(Math.PI * c01((S.bt - 0.1) / 0.45)) * (1 - p), dn = S.dn ? ease((0.75 - jy) / 0.5) : 0;
     if (A.on || A.push >= 0) rate = 40; T.a = P.press * p + (A.push >= P.hold ? P.back * Math.sin(Math.PI * c01((A.push - P.hold) / 0.4)) : 0); T.th = P.trail * rise + P.kick * p - 0.1 * dn; T.kn = P.knee * rise + 0.06 * p + 0.12 * dn;
-    dip = P.dip * ds * Math.sin(Math.PI * c01((S.bt + 0.02) / (P.push + 0.02))) * (A.on ? c01((A.t - 0.04) / 0.1) : A.push >= 0 ? 0 : 1);
+    dip = Math.min(S.dip + 3.7 * ds * D /* 27-01-02 每秒最多蹲 3.7 公尺：以前起跳第一格就蹲 9～12 公分，整個人先掉下去再上來；現在跟離地的速度差不多，髖平平地往上走 */, P.dip * ds * Math.sin(Math.PI * c01((S.bt + 0.02) / (P.push + 0.02))) * (A.on ? c01((A.t - 0.04) / 0.1) : A.push >= 0 ? 0 : 1));
   } else { S.on = null; S.q = 9; }
   if (!act && !S.live) return;
   // 換姿勢那一格軀幹會突然彎過去：多出來的先扣住，分幾格補完

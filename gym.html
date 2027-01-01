@@ -13655,6 +13655,7 @@ function blkPose(av, P, air) {
     let Q = t < T1 && u <= 0 ? avMix(S, AVP.blkRise, blkEase(t / T1)) : avMix(AVP.blkRise, P, u);
     const down = y < A.y - 1e-4 || (y === A.y && A.dw); A.dw = down; A.y = y;
     if (down && y < 0.5 && !A.on && now - A.hit > 250) Q = avMix(Q, AVP.blkDown, blkEase((0.5 - y) / 0.4));   // 往下掉、沒有球要來：手收回臉前
+    if (air && S && S.kn && P.kn && t < 0.15) { const e = blkEase(t / 0.15); Q = { ...Q, hip: [0, 1].map((i) => S.hip[i] + (P.hip[i] - S.hip[i]) * e), kn: [0, 1].map((i) => S.kn[i] + (P.kn[i] - S.kn[i]) * e) }; }   // 27-01-02 人已經離地了：腿從現在的樣子直接伸直，不要先一格蹲下去再彈起來（整個人掉 13 公分）；手照舊
     return { ...Q, bk: 1, kf: 1, touch: 'block' };
   }
   if (A.st === 2) {
@@ -13761,12 +13762,12 @@ function realSync() {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
-    const fdt = Math.max(0, Math.min(0.1, (clk - (av._rsFt || clk)) / 1000)); av._rsFt = clk; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
+    const fdt = Math.max(0, Math.min(0.1, (clk - (av._rsFt || clk)) / 1000)); av._rsFt = clk; k++; if (av.body.position.y > 0.03) av._skyT = now;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
     let mid = false, calm = 0;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
       let nearB = false; for (let i = 0; i < nb; i++) if (RS_BP[i].distanceToSquared(RS_S.center) < 25) { nearB = true; break; }   /* 離球 5 m 內不降級 */
-      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av /* 27-01-01 幾張都補中間：以前 50 張以上不補，沒算的那格人往前走、腳跟著平移，下一格又彈回原地 */, 2) : 1;
+      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && !(now - av._skyT < 350) /* 27-01-02 空中到落地 0.35 秒內每格算：剛落地就切進隔格，會停一格再一次掉兩格 */ && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av /* 27-01-01 幾張都補中間：以前 50 張以上不補，沒算的那格人往前走、腳跟著平移，下一格又彈回原地 */, 2) : 1;
       if (step > 1 && (rsN + k) % step !== 0) { if (calm) rsNext(av.real); else { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); } footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.max(0, Math.min(0.1, (clk - (av._rt || clk)) / 1000)) * rpDiveK(av); av._rt = clk; rsTrue(av.real);
@@ -14122,6 +14123,8 @@ const diveT = (t) => (t < 0.2 ? t + 0.04 * (1 - (t / 0.2) ** 2) : t), diveTF = (
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
   gesStep(av, P, sp);
+  if (air && !av._air0 && av._b && av.real && ((av.real.step && av.real.step.W > 0.5) || (av.real.moc && av.real.moc.w > 0.5))) for (let i = 0; i < 2; i++) { av._b.kn[i] = Math.min(av._b.kn[i], 0.3); av._b.hip[i] = clamp(av._b.hip[i], -0.1, 0.15); }   // 27-01-02 站著、跑著的腿是腳步在擺，底下藏著的蹲姿看不到；一離地腳步放手就露出來，整個人先掉 12 公分再起跳 → 離地那一刻先拿掉
+  av._air0 = air;
   P = spkPose(av, P, air); if (P.bow && !av._fpv) P = avBow(P); P = blkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   av._lowK = air ? 0 : P.low || 0;   // 蹲著舉球：真人模型不要為了搆球把人往上抬（js/avatar-real.js）

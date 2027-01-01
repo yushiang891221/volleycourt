@@ -12,7 +12,7 @@ export function loadReady() {
   }).catch(e => { console.warn('[ready] 預備動作載入失敗，照舊', e); return null; });
   return LOADING;
 }
-export const READY = { sink: 0.3, land: [[0, 0.1], [0.07, 0.6], [0.15, 1], [0.24, 0.9], [0.42, 0.4], [0.62, 0]] };   // sink：落地最低時髖降多少（站直髖高的幾成）；land：落地後幾秒、沉到幾成
+export const READY = { fall: 2.5,   /* 27-01-02 落地往下沉每秒最多幾公尺：跳舉落地時手還撐得高高的，以前一格就把整個人拉低 21 公分 */ sink: 0.3, land: [[0, 0.1], [0.07, 0.6], [0.15, 1], [0.24, 0.9], [0.42, 0.4], [0.62, 0]] };   // sink：落地最低時髖降多少（站直髖高的幾成）；land：落地後幾秒、沉到幾成
 const NB = 11, clamp01 = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => x * x * (3 - 2 * x);
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), Q5 = new THREE.Quaternion(), GQ = new THREE.Quaternion(), PQ = new THREE.Quaternion(), V3 = new THREE.Vector3(), LAT = new THREE.Vector3();
 const [A0, H0, K0, T0, N0, U0, W0] = Array.from({ length: 7 }, () => new THREE.Vector3()), HP = [0, 0];
@@ -67,7 +67,7 @@ export function readyStep(av, R, dt) {
   const B = R.B, C = R.T.C, g = av.g, root = R.root, ds = R.ds || 1, d = dt * X.s;
   const st = R.rdy || (R.rdy = { w: 0, hw: 0, lt: 9, lk: 0, lw: 0, n: X.n, t: X.r * 9, acc: new Float32Array(NB * 4), cur: Array.from({ length: NB }, () => new THREE.Quaternion()), nw: Array.from({ length: NB }, () => new THREE.Quaternion()), y: 0, p: 0, i: -9, a: new Float64Array(NB * 4), a0: new Float64Array(NB * 4), a1: new Float64Array(NB * 4), h0: [0, 0], h1: [0, 0] });
   st.t += d * (0.85 + 0.3 * X.r);   // 每個人快慢、起點不一樣
-  if (st.n !== X.n) { st.n = X.n; st.lt = 0; st.lk = X.k; } else st.lt += d;
+  if (st.n !== X.n) { st.n = X.n; st.lt = 0; st.sink = 0; st.lk = X.k; } else st.lt += d;
   const busy = av._tk || av._db || av._emo || av._ges || R.bumpW > 0.05, go = av._step && !busy;
   const tw = go ? X.w : 0; st.w += (tw - st.w) * Math.min(1, dt * (tw > st.w ? 7 : 18)); if (Math.abs(tw - st.w) < 0.002) st.w = tw;
   const tl = av._step ? (X.sp > 1.2 ? 0.45 : 1) : 0; st.lw += (tl - st.lw) * Math.min(1, dt * (tl > st.lw ? st.lt < 0.06 ? 40 : 8 : 12)); if (st.lt === 0) st.lw = tl;   // 27-01-01 別人的空中姿勢比高度晚收到，落地 0.15 秒後才輪到沉：以前一格直接掉到最低（31 公分）→ 慢慢沉　// 一落地就跑：沉少一點；又跳起來：馬上放掉
@@ -110,7 +110,7 @@ export function readyStep(av, R, dt) {
   // 髖：等球時跟著動捕左右換重心、微微起伏；落地往下沉（只往下、不往上抬）
   if (av._step) {
     const H = R.T.hip0 * ds, hip = (B.thigh_l.matrixWorld.elements[13] + B.thigh_r.matrixWorld.elements[13]) / 2 - gy;
-    const still = clamp01(1 - (X.sp - 0.3) / 0.5), sink = land > 0.001 ? Math.max(0, hip - H * (1 - READY.sink * land)) : 0, dy = hy * H * still - sink, dx = hx * H * still; st.sink = sink;
+    const still = clamp01(1 - (X.sp - 0.3) / 0.5), sink = land > 0.001 ? Math.min((st.sink || 0) + READY.fall * d, Math.max(0, hip - H * (1 - READY.sink * land))) : 0, dy = hy * H * still - sink, dx = hx * H * still; st.sink = sink;
     if (Math.abs(dy) > 0.002 || Math.abs(dx) > 0.002) {
       LAT.set(1, 0, 0).applyQuaternion(GQ); DV.copy(LAT).multiplyScalar(dx); DV.y += dy;
       for (const s of ['l', 'r']) {   // 落地時腳還抬在後面：放下來讓腳尖踩到地
