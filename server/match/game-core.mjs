@@ -1672,7 +1672,7 @@ export function createGameCore(S = {}) {
       ai.netOffset = d.at - d.time * 1000 - w.offset;
       vmAiSnapshot(ai, row, now);
     }
-    w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+    w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; VM.rp = d.rp; if (d.x || VM.ext) vmExtSync(d.x);
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
     if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) { globalThis.NETLAG?.add(globalThis.NETLAG.ack, performance.now() - w.pending.since); w.pending = null; }
     if (d.round !== previousRound) w.mySrv = null;
@@ -1829,6 +1829,9 @@ export function createGameCore(S = {}) {
     const d = vmWireBall(b); if (!b.floorHit || VM.phase !== 'rally' || !b.floorV) return d;
     return { ...d, dn: +Math.max(0, (now - b.floorT) / 1000).toFixed(3), lv: b.floorV.map((n) => +n.toFixed(3)) };
   }
+  function vmRecvWho() {
+    if (VM.phase !== 'rally') return; const T = VM.touch, t = [0, 1].find((t) => VM.poss[t]?.stage === 0 && (T.team !== t || T.blk)); return t == null ? null : VM.poss[t].passer;
+  }
   function vmWireTick() {
     if (!VM.on || !VM.wire || !NET.on) return;
     const w = VM.wire, now = performance.now();
@@ -1844,7 +1847,7 @@ export function createGameCore(S = {}) {
     while (w.history.length && w.history[0].at < now - 1100) w.history.shift();   /* 要涵蓋審核時往回找的 0.9 秒 */
     if (!w.dirty && now - w.sent < (VM.phase === 'rally' ? (typeof netFast === 'function' && netFast() ? 66 : 100) : (typeof netFast === 'function' && netFast() ? 200 : 400))) return;
     w.sent = now; w.dirty = false;
-    NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
+    NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, rp: vmRecvWho(), x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
   }
   function vmJudgePenetration() {
     if (!VM.host || VM.phase !== 'rally') return;
