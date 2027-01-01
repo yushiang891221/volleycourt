@@ -26830,7 +26830,7 @@ function earlyStep() {   // 05-walk.js 每格：身體更新完之後
   if (E && (walk.recv !== E.r || now >= E.at)) { EARLY.end = null; if (walk.recv === E.r) vbReceiveEnd(); }
   const free = !walk.air && !walk.dive && !(walk.down > 0) && !walk.jumpPrep;
   if ((EARLY.wait || EARLY.set) && (walk.paused || RP.on || (VM.on && VM.phase !== 'rally'))) { EARLY.wait = false; EARLY.set = null; }
-  if (EARLY.set && free) { const S = EARLY.set; EARLY.set = EARLY.q = null; if (!walk.recv && !walk.setAim && !walk.hold) { vbManualSetPrepare(S.back); return; } }
+  if (EARLY.set && free) { const S = EARLY.set; EARLY.set = EARLY.q = null; if (!walk.setAim && !walk.hold) /* 還按著 V 也照樣抬手：聽後按的 */ { vbManualSetPrepare(S.back); return; } }
   if (EARLY.wait && free) { EARLY.wait = false; EARLY.q = null; if (!walk.recv && !walk.setAim && !walk.hold) earlyRecv(); return; }   // 電腦：倒地時按住 V，站起來就接（手機本來就會）
   const q = EARLY.q; if (!q) return;
   if (earlyBad(q) || now - q.t > EARLY.win * 1000 + 80) { EARLY.q = null; if (q.rel && q.r && walk.recv === q.r) vbReceiveEnd(); return; }
@@ -34574,6 +34574,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
   const knobNew = (b, e, w) => (KNOB_ON && !okOn() && w && b.offsetWidth ? { x: e.clientX, y: e.clientY, sc: w / b.offsetWidth, r: w * 0.62, els: b.querySelectorAll('.tic, .tt'), on: false } : null);   // w＝按下去縮小後的寬
   const knobMove = (b, k, e) => { if (!k) return; const dx = e.clientX - k.x, dy = e.clientY - k.y, d = Math.hypot(dx, dy); if (!k.on) { if (d < 4) return; k.on = true; b.classList.add('drag'); } const m = Math.min(1, k.r / (d || 1)) / k.sc; knobSet(k, `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px)`, 'none'); };
   const knobEnd = (k) => { if (k && k.on) knobSet(k, '', ''); return k && k.on ? 150 : 0; };   // 彈回去要看得到：按下去的樣子多留 0.15 秒
+  let lastPR = null;   // 「接」「舉」最後按的是哪一下：兩顆都按著時，落地、站起來只接後按的那顆
   const DROP = [];   // 每顆動作鍵：現在按著的當放開（rpPad 用）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     let A = ACT[b.dataset.act], p = null, w = null;   // w＝暫停時先按住的手指（只有「接」「舉」這種按住型的）
@@ -34588,7 +34589,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
       const src = e.src !== undefined ? e.src : e.pointerType === 'touch' ? e.target : null; w = null;
       if (!ok()) { if (walk.on && !window.__rkOn) pressNo(RP.on ? pressSkip() : b, b.dataset.act); tbAdd('off'); if (RP.on) tbAdd('offR'); else if (walk.paused) tbAdd('offP'); if (can && walk.on && walk.paused && !RP.on /* 重播中鍵是藏起來的：按到不記，播完不會自己動 */) w = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, src }; return; }
       { const k = b.dataset.act; tbAdd(k); keyPress(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if (k === 'block' && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
-      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, ox: e.clientX, oy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, ox: e.clientX, oy: e.clientY, src, t: performance.now(), ts: e.timeStamp || performance.now() }; TOUCH.press = b.dataset.act; if (can) { if (lastPR && lastPR !== p) lastPR.wait = false; lastPR = p; }
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       clearTimeout(b._rel); b._dn = performance.now(); b.classList.add('on'); b.classList.remove('rel', 'drag'); buzz();
       const PA = pressNow(), PQ = typeof EARLY !== 'undefined' ? EARLY.q : null, PS = pressStuck();   // 12-29 按了沒反應＝這顆鍵抖一下（08-z-press.js）
@@ -34631,7 +34632,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
     RESUME.push(() => {
       if (w && ok()) { const f = fake(w); w = null; tbAdd('join'); down(f); return; }
       if (!p || !can || A !== ACT[b.dataset.act]) return;
-      if (walk.paused) { p.wait = true; return; }
+      if (walk.paused) { p.wait = lastPR === p; return; }
       if (!p.wait || !ok() || walk.dive || walk.down > 0 || (walk.air && walk.air.block)) return; p.wait = false;
       if (A === ACT.bump ? walk.recv || walk.hold || skill.mode : walk.setAim || SETM.m || walk.hold) return;
       tbAdd('join'); p.x = p.cx; p.y = p.cy; p.t = performance.now();
