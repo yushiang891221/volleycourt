@@ -2547,9 +2547,17 @@ function vbSentOver(b, pr) {
   return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 1.2 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
 }
 /* 1/2 送過來的球什麼時候才算「要你接」：對面已經是第三下（一定要送過來），或球已經到我們這邊。
-   6 對 6 對面第二下舉快攻又低又平，照球路算也會飛過網，但馬上有人要扣：這時只畫圈，接球鍵不亮、按住接球不帶人跑 */
+   6 對 6 對面第二下舉快攻又低又平，照球路算也會飛過網，但馬上有人要扣：這時只畫圈，接球鍵不亮、按住接球不帶人跑。
+   真人第一、二下就送深的（照球路落在離網 5 公尺以後；電腦快攻最深 2.9 公尺）也直接能接。真人離網遠舉的快攻也會算得很深，所以對面網前有人跳起來要扣、或剛出手 0.15 秒內（他正要跳）先不算 */
 function vbSentNow(b, c, sg) {
-  const T = vmTouchNow() || {}, p = vbTruePos(b); return T.team === 1 - vmTeamOf(vmMe()) && T.n >= 3 && !T.serve || Math.sign(toLocalOf(c, p.x, p.z)[0]) === sg;
+  const T = vmTouchNow() || {}, p = vbTruePos(b), foe = 1 - vmTeamOf(vmMe()); if (T.team === foe && T.n >= 3 && !T.serve || Math.sign(toLocalOf(c, p.x, p.z)[0]) === sg) return true;
+  const f = performance.now() - b.setT > 150 && vbPredict(p, b.v, BALL_R); return !!f && toLocalOf(c, f.x, f.z)[0] * sg > 5 && !vbFoeUp(foe, T.last);
+}
+function vbFoeUp(team, setter) {   // 對面有人在網前跳起來要扣（攔網、舉球的人自己跳不算）
+  return (VM.team[team] || []).some((id) => {
+    if (id === setter) return false; const a = VM.ai.get(id), p = a ? null : NET.peers.get(id), q = a || p ? vmPosNow(id) : null;
+    return !!q && Math.abs(q.x) < 3.5 && (a ? !a.blk && a.pose !== 9 && (a.y > 0.02 || a.vy > 0) : p.pose !== 9 && (p.y || 0) > 0.1);
+  });
 }
 // ---- 攔網（B 起跳）：手在網子上方往前伸，球穿過手的位置就攔下來；只擦到邊＝撐球，球留在自己這邊
 // 攔網的雙手跟著滑鼠往左右移，但有速度上限（每秒 1.6 m）：一次跳起來大概只來得及往一邊移一次，不能左右來回掃
