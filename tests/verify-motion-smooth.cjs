@@ -53,4 +53,10 @@ const line = (s, a) => cut(s, a, '\n');
     { const av = { body: { position: { y: 1 } } }, B = { kn: [1.83, 1.83], hip: [-0.66, -0.66] }; for (let i = 0; i < 10; i++) { av.body.position.y = 0.5 + i * 0.05; f(av, B, true, null, null, 1 / 60, cl); } assert.equal(B.kn[0], 1.83, '往上跳的時候照舊勾著'); }
     assert(/now - av\._airAt < 350 && \(P\.gait \?\? 1\) < 0\.3/.test(net)); pass('扣完落地：腿先伸下去，不會跪一格');
   }
+  { // 手從網子上面落下來：人慢慢被推開，不會一格彈開；低過 15 公分以後照舊完全不穿網
+    const src = cut(real, 'const NET_PTS = ', '\n') + '\n' + cut(real, 'const NET_RAMP', '\nfunction neckStep('), c = vm.createContext({ THREE, Math, V1: new THREE.Vector3(), V2: new THREE.Vector3(), V3N: new THREE.Vector3(), wpos: (o, v = new THREE.Vector3()) => o.getWorldPosition(v), OBST: () => [[-4.5, 0, 4.5, 0, 2.43]] }); vm.runInContext(src + ';this.f = netPush;', c);
+    const g = new THREE.Group(); g.position.set(0, 0, 0.4); const root = new THREE.Group(), pelvis = new THREE.Object3D(), hand = new THREE.Object3D(); g.add(root); root.add(pelvis, hand); let p0 = 0, big = 0, last = 0;
+    for (let y = 2.6; y > 2.0; y -= 0.07) { root.position.set(0, 0, 0); pelvis.position.set(0, 1.2, 0); hand.position.set(0, y, -0.38); g.updateMatrixWorld(true); c.f({ B: { pelvis, hand_r: hand }, root }, g, 1); big = Math.max(big, Math.abs(root.position.z - p0)); p0 = last = root.position.z; }
+    assert(big < 0.045 && last > 0.075, `一格推 ${(big * 100).toFixed(1)} 公分、最後推 ${(last * 100).toFixed(1)}`); pass('攔網落下：慢慢離開網子，不會一格彈開');
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

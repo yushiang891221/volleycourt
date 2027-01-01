@@ -2954,6 +2954,8 @@ const NET_PTS = [['head', 0.14], ['neck_01', 0.08], ['spine_03', 0.14], ['spine_
 //   12-15 使用者「舉太貼、舉到對面，電腦會穿過網子」：以前照骨盆在網子哪邊決定往哪推——身體往球跨把骨盆帶過網，就被當成對面的人、整個推到對面去。
 //   改成照站的那一點（av.g，遊戲判定的位置，不會過網）決定哪邊是自己那側；站的那一點剛好貼在網面上才看上次記住的那側、再不行才看骨盆。
 //   driveReal 最後（扣球伸手、撲救、墊球都擺好之後）再推一次：以前推完網子才伸手，又被帶過網
+// 27-01-02 攔網、扣球落下時手剛低於網子上緣，整個人一格被推開 5～8 公分（電腦對打一分鐘約 5 次）→ 手在上緣下面 15 公分以內慢慢推，再低就照舊推滿
+const NET_RAMP = 0.15;
 function netPush(R, g, ds) {
   let segs; try { segs = OBST(); } catch (_) { return; } if (!segs || !segs.length) return;
   const B = R.B, pel = wpos(B.pelvis), gp = g.getWorldPosition(V3N), side = R.netSide || (R.netSide = []);
@@ -2963,7 +2965,7 @@ function netPush(R, g, ds) {
     const sp = (pel.x - x1) * nx + (pel.z - z1) * nz; if (Math.abs(sp) > 1.8) continue;
     const spG = (gp.x - x1) * nx + (gp.z - z1) * nz; if (Math.abs(spG) > 0.05) side[i] = Math.sign(spG);
     const sg = side[i] || Math.sign(sp) || 1; let need = 0;
-    for (const [n, r] of NET_PTS) { const b = B[n]; if (!b) continue; const p = wpos(b, V2); if (p.y - r * ds > top) continue; const sd = ((p.x - x1) * nx + (p.z - z1) * nz) * sg; need = Math.max(need, 0.06 + r * ds - sd); }
+    for (const [n, r] of NET_PTS) { const b = B[n]; if (!b) continue; const p = wpos(b, V2); if (p.y - r * ds > top) continue; const sd = ((p.x - x1) * nx + (p.z - z1) * nz) * sg; need = Math.max(need, (0.06 + r * ds - sd) * Math.min(1, (top - p.y + r * ds) / NET_RAMP)); }
     if (need <= 0) continue;
     const a = g.worldToLocal(pel.clone()), b2 = g.worldToLocal(pel.clone().add(V1.set(nx * sg * need, 0, nz * sg * need)));
     R.root.position.add(b2.sub(a)); R.root.updateMatrixWorld(true);
