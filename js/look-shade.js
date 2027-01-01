@@ -25,13 +25,15 @@ export function olMat(m) { m.transparent = true; m.color.setHex(G.uLk.value ? OL
 // 12-31 使用者看圖說「修」：稻田的水面不透明，但黑邊算半透明、排在水面之後才畫 → 泡在水裡的小腿透出一圈黑線。水面以下的黑邊不畫；水面多高寫在那個場景的 userData.olCut（沒寫＝整圈照舊）
 const OL_CUT = { value: -99 };
 export const OL_CULL = 130, OL_VP = new THREE.Vector4(), olSee = (r, s) => { G.uOlH.value = r.getCurrentViewport(OL_VP).w; OL_CUT.value = s?.userData.olCut ?? -99; };   // 每次畫之前看現在畫多高（大廳、縮圖、重播的大小都不一樣）
+//   深度往後一點：貼在一起的髮片、布料之間不會冒出小點，只留外圈的線
+//   第二個＝比水面高幾公尺
 export function olShader(sh, w, n, back = 0.003) {   // back＝深度往後幾公尺
   sh.uniforms.uOl = { value: w }; sh.uniforms.uOlB = { value: back }; sh.uniforms.uOlK = G.uOlK; sh.uniforms.uOlH = G.uOlH; sh.uniforms.uOlCut = OL_CUT;
   sh.vertexShader = 'uniform float uOl, uOlK, uOlH, uOlB, uOlCut;\nvarying vec2 vOlA;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   float olS = projectionMatrix[1][1] * uOlH * 0.5 / max(0.05, -mvPosition.z), olT = max(1.25, uOlH * 0.0012) * (uOl < 0.001 ? 0.8 : 1.0);
   mvPosition.xyz += normalize(normalMatrix * (${n})) * max(uOl * uOlK * length(modelViewMatrix[0].xyz), olT / olS);
-  gl_Position = projectionMatrix * mvPosition; vec4 olB = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - uOlB, 1.0); gl_Position.z = olB.z / olB.w * gl_Position.w;   /* 深度往後一點：貼在一起的髮片、布料之間不會冒出小點，只留外圈的線 */
-  vOlA = vec2(smoothstep(${OL_CULL.toFixed(1)}, ${(OL_CULL * 1.9).toFixed(1)}, olS), dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz) - uOlCut);   /* 第二個＝比水面高幾公尺 */`);
+  gl_Position = projectionMatrix * mvPosition; vec4 olB = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - uOlB, 1.0); gl_Position.z = olB.z / olB.w * gl_Position.w;
+  vOlA = vec2(smoothstep(${OL_CULL.toFixed(1)}, ${(OL_CULL * 1.9).toFixed(1)}, olS), dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz) - uOlCut);`);
   sh.fragmentShader = 'varying vec2 vOlA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vOlA.x * smoothstep(0.0, 0.01, vOlA.y);');
 }
 // 各種材質：t＝暗面的顏色、b＝明暗交界多一點的顏色、s＝光澤（強度、集中、頭髮 1）、r＝光邊
