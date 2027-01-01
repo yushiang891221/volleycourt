@@ -856,7 +856,7 @@ export function createGameCore(S = {}) {
   function makeAvatar(...a) { return S.makeAvatar ? S.makeAvatar(...a) : ({ g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null }); }
   const RB_P = new THREE.Vector3();
   const AIM_WIN = 80;
-  function aimClock() { return !VM.on || VM.host || RP.on || !frameT || lastT - frameT > 100 ? lastT : frameT; }
+  function aimClock() { return stepT; }
   function aimVel(U, p) {
     const T = aimClock(), H = U.ha || (U.ha = []), k = VB.ts || 1, G = 9.8 * k * k, L = H[H.length - 1];
     if (L && T - L.t < 0.5) return;
@@ -1059,11 +1059,11 @@ export function createGameCore(S = {}) {
   const TCH_KIND = { spike: 'spike', hit: 'spike', tip: 'spike', serve: 'spike', set: 'set', bump: 'bump', block: 'block' };
   function touchEvent(m, kind) { if (m && m.userData) m.userData.tev = { t: performance.now(), kind: TCH_KIND[kind] || 'reach' }; }
   function touchPass() {
-    const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now;
+    const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now; const clk = vmWireNow();   /* clk＝球畫在哪裡照的時間：球速＝位移 ÷ 它的差 */
     for (const m of LIVE_BALLS) {
       const U = m.userData;
       if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = U.av = null; U.ha = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
-      const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0; aimVel(U, p);
+      const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (clk - U.ht) / 1000 : 0; aimVel(U, p);
       if (U.tev) {   // A1：遊戲剛擊球——擊球點＝上一格畫面上的球，找離它最近、正在做那個動作的人
         const E = U.tev; U.tev = null;
         if (now - E.t < 150 && U.hp && !window.__tchEvOff) {
@@ -1078,7 +1078,7 @@ export function createGameCore(S = {}) {
       }
       if (U.hp && dtm > 0.004 && dtm < 0.25) {
         const v = TCH.Bb.copy(p).sub(U.hp).divideScalar(dtm);
-        if (v.lengthSq() > 45 * 45) { U.hv = U.av = null; U.ha = null; U.hp.copy(p); U.ht = now; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
+        if (v.lengthSq() > 45 * 45) { U.hv = U.av = null; U.ha = null; U.hp.copy(p); U.ht = clk; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
         if (U.hv && U.hv.lengthSq() > 4 && v.lengthSq() > 4 && U.hv.angleTo(v) > 0.45 && U.hp.y > 0.4 && p.y > 0.4 && !(U.lock && now - U.lock.t0 < 120)) {
           const Rv = BALL_R * BALL_VIS, sp = v.length(); let who = null, wd = Infinity;
           for (const av of LIVE_AVS) {
@@ -1090,7 +1090,7 @@ export function createGameCore(S = {}) {
         }
         U.hv = (U.hv || new THREE.Vector3()).copy(v);
       }
-      U.hp = (U.hp || new THREE.Vector3()).copy(p); U.ht = now;
+      U.hp = (U.hp || new THREE.Vector3()).copy(p); U.ht = clk;
       // 12-30 撲救：碰到的前後一兩格，球也不能陷進手和前臂裡（判定常比手晚一格，球一格飛 15～30 公分）→ 陷進去多少就往外推多少
       let dvA = null; for (const av of LIVE_AVS) if ((av._fa || 0) > 0.1 && av.fall && av.real && now - av._drv < 150 && av.g.parent && ballShown(av.g) && Math.hypot(av.g.position.x - p.x, av.g.position.z - p.z) < 1.9) { dvA = av; break; }
       const keep = (o) => { if (!dvA) return o; const e = diveBallOff(dvA, TCH.Bb.copy(p).add(o), true); return o.add(e); };
@@ -3485,7 +3485,7 @@ export function createGameCore(S = {}) {
   function vmWatchBallFrame(ball) {
     const frames = VM.watchFrames;
     if (!frames?.length) { ball.m.visible = false; return; }
-    const time = (performance.now() - VM.watchOffset - 225) / 1000;
+    const time = (vmWireNow() - VM.watchOffset - 225) / 1000;   /* 跟觀戰的人（vmAiPlayback）同一個時間 */
     let left = frames[0], right = left;
     for (const frame of frames) { if (frame.t <= time) left = frame; right = frame; if (frame.t >= time) break; }
     ball.m.visible = !!left.ball;
@@ -5011,7 +5011,7 @@ export function createGameCore(S = {}) {
   };
   let AI_ENGINE = null;
   function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi({ gameRandom, BALL_R, JUMP_G, NET, NETS, ROLE_SUPER, THREE, V6_BASE, V6_NAME, VM, VM_LEVELS, balls, ballsGroup, clamp, netBallHit, newBallMesh, rkGauss, serveVel, sfx, staCfg, staCost, get state() { return state; }, toast, vbClearAir, vbHardDefl, vbImpact, vbLaunch, vbMarkSet, vbNetArc, vbShotVel, vm6Front, vm6Idx, vm6P, vmBallL, vmClaim, vmL, vmLv, vmMe, vmOnTouch, vmOppPos, vmPos, vmPositionSetters, vmPredL, vmPro, vmProLv, vmRoomClamp, vmServer, vmSide, vmSmallCount, vmSmallLabel, vmTeamOf, vmW, walk })); }
-  let frameNo = 0, lastT = performance.now(), frameT = 0;
+  let frameNo = 0, lastT = performance.now(), frameT = 0, stepT = lastT;
   function vmSmallCount() { const n = VM.six && VM.team?.[0]?.length; return n === 1 || n === 3 || n === 4 || n === 5 ? n : 0; }
   function vmPositionSetters(team) {
     const rot = VM.rot[team], n = vmSmallCount();

@@ -11,7 +11,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   const DECAY = +net.match(/b\.srvEase \? (\.\d+) :/)[1], REL = +inter.match(/JS_REL = ([.\d]+)/)[1];
   let now = 0, lat = 0.05; const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const mesh = () => Object.assign(new THREE.Object3D(), { visible: false });
-  const ctx = { THREE, Math, Number, Array, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), netLat: () => lat, performance: { now: () => now }, JS_REL: REL, EYE: 1.62, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105,
+  const ctx = { THREE, Math, Number, Array, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), netLat: () => lat, performance: { now: () => now }, vmWireNow: () => now, SHARE_CLK: null, JS_REL: REL, EYE: 1.62, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105,
     balls: [], NET: { me: 'me', peers: new Map() }, VM: { on: true, host: false, hostId: 'srv', phase: 'serve', ball: null, ai: new Map(), vmW: 0 }, avTossHand: () => {}, newBallMesh: mesh, scene: new THREE.Object3D(), vmSide: () => 1, vmW: (x, z) => [x, z], vmL: (x, z) => [x, z] };
   vm.createContext(ctx);
   vm.runInContext('"use strict";' + cut(inter, 'function tossCarry(', 'function updateJumpServe(') + cut(six, 'const AI_TO = {', '\n') + '\n' + cut(six, 'const AI_TOSS_T = [', 'function vmRenderAi(') + '\nObject.assign(globalThis, { sync: peerTossSync, draw: peerTossDraw, hand: tossHandoff, carry: tossCarry, aiE: vmTossE, aiBall: vmTossBall, AI_REL: AI_TOSS_REL });', ctx);

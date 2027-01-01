@@ -583,7 +583,7 @@ function vbBodyPush(dt = 0, vx = 0, vz = 0) {
   const others = [], ids = new Map(); if (VM.on) for (const a of VM.ai.values()) others.push(a.av.g.position);
   for (const [id, p2] of NET.peers) if (p2.av && p2.av.g.visible !== false) { others.push(p2.av.g.position); ids.set(p2.av.g.position, id); }
   if (VB.npc) others.push(VB.npc.av.g.position);
-  const t = performance.now();
+  const t = vmWireNow();   // 對方的位置照螢幕時間走，量他多快也要
   for (const o of others) {
     const pv = BODY_PREV.get(o), h = pv ? (t - pv.t) / 1000 : 0; let ovx = 0, ovz = 0;
     if (pv && h > 1e-3 && h < 0.3) { ovx = (o.x - pv.x) / h; ovz = (o.z - pv.z) / h; if (Math.hypot(ovx, ovz) > 7) ovx = ovz = 0; }   // 對方的速度：上一格到這一格的位置差（瞬移不算）

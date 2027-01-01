@@ -814,7 +814,7 @@ function rcvFix(A, now) { for (const k of ['at', 'hit', 'tk']) if (A[k] > now) A
 //   1. 球速用最近 80 毫秒的路線算（aimVel → U.av），時間用球真正走的那個時鐘；球一轉向就重新算
 //   2. 找碰球點不再一格一格 15 毫秒跳（aimScan 找到後再細分）  3. 猜的點和時間平滑過（aimSoft），越接近碰球跟得越緊
 const AIM_WIN = 80, ballAimV = (U) => U.av || U.hv;
-function aimClock() { return !VM.on || VM.host || RP.on || !frameT || lastT - frameT > 100 ? lastT : frameT; }   // 球畫在哪裡是照這個時鐘；不能用 performance.now()，每格會差一兩毫秒
+function aimClock() { return stepT; }   // 球畫在哪裡是照這個時鐘；不能用 performance.now()，每格會差一兩毫秒。27-01-01 球和人都照 stepT 走（14-loop.js drawFrame），不分連線、跟電腦打、重播
 function aimVel(U, p) {
   const T = aimClock(), H = U.ha || (U.ha = []), k = VB.ts || 1, G = 9.8 * k * k, L = H[H.length - 1];
   if (L && T - L.t < 0.5) return;
@@ -911,8 +911,8 @@ function realHitAim(av) {
   for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || av._tk !== 'spike') continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
   if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); return A; }
   const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y, smp = typeof VBSettings !== 'undefined' && !!VBSettings.sample; A.pre = false;
-  const wa = own && walk.air, yb = av.g.position.y + y0, dY = (now - (A.yt ?? -1e9)) / 1000;   // 人現在往上、往下多快（別人的看上一格差多少）
-  A.vy = !smp || y0 < 0.05 ? 0 : wa ? wa.vy : dY > 0.001 && dY < 0.1 ? clamp((yb - A.yb) / dY, -6, 6) : dY > 0 && dY <= 0.001 ? A.vy || 0 : 0; if (!(dY > 0 && dY <= 0.001)) { A.yt = now; A.yb = yb; }
+  const wa = own && walk.air, yb = av.g.position.y + y0, yc = RP.on || SHARE_CLK != null ? now : vmWireNow() /* 人走的距離照螢幕時間，除的也要 */, dY = (yc - (A.yt ?? -1e9)) / 1000, sm = (dY > 0 || dY === 0 && !RP.on) && dY <= 0.001 /* 同一格又問一次：照剛剛算的 */;   // 人現在往上、往下多快（別人的看上一格差多少）
+  A.vy = !smp || y0 < 0.05 ? 0 : wa ? wa.vy : dY > 0.001 && dY < 0.1 ? clamp((yb - A.yb) / dY, -6, 6) : sm ? A.vy || 0 : 0; if (!sm) { A.yt = yc; A.yb = yb; }
   //   12-29 樣板一球：站著打也先算好碰球點；蓄力等放開時（A.pre）身體先靠過去（js/avatar-contact.js），手照舊等放開才揮
   const wait = smp && own && !!(walk.charge || walk.chargeArm && !walk.air) && !walk.swing && !av._srvBall; if (!wait && (av._tk !== 'spike' || (y0 < 0.05 && !smp) || (own && !(walk.swing && !walk.swing.done && !walk.swing.dump)))) return A;
   const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; } return A; };
@@ -1075,7 +1075,7 @@ function realSync() {
     footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
   }
   if (typeof RPZ !== 'undefined') rpzEnd();
-  footShDone(); moveFxTrails(Math.min(0.1, (now - (MFX2.last || now)) / 1000)); MFX2.last = now;
+  footShDone(); moveFxTrails(Math.max(0, Math.min(0.1, (clk - (MFX2.last || clk)) / 1000))); MFX2.last = clk;
 }
 function refreshPeerAppearance(p2) {
   if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
@@ -1642,11 +1642,11 @@ const TCH_KIND = { spike: 'spike', hit: 'spike', tip: 'spike', serve: 'spike', s
 function touchEvent(m, kind) { if (m && m.userData) m.userData.tev = { t: performance.now(), kind: TCH_KIND[kind] || 'reach' }; }
 // 2. 擊球瞬間：每一格畫之前看每顆球有沒有突然轉向（＝被打到），有就鎖定碰球的人，手伸向擊球點、球先貼在手上再飛走
 function touchPass() {
-  const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now;
+  const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now; const clk = vmWireNow();   /* clk＝球畫在哪裡照的時間：球速＝位移 ÷ 它的差 */
   for (const m of LIVE_BALLS) {
     const U = m.userData;
     if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = U.av = null; U.ha = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
-    const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0; aimVel(U, p);
+    const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (clk - U.ht) / 1000 : 0; aimVel(U, p);
     if (U.tev) {   // A1：遊戲剛擊球——擊球點＝上一格畫面上的球，找離它最近、正在做那個動作的人
       const E = U.tev; U.tev = null;
       if (now - E.t < 150 && U.hp && !window.__tchEvOff) {
@@ -1661,7 +1661,7 @@ function touchPass() {
     }
     if (U.hp && dtm > 0.004 && dtm < 0.25) {
       const v = TCH.Bb.copy(p).sub(U.hp).divideScalar(dtm);
-      if (v.lengthSq() > 45 * 45) { U.hv = U.av = null; U.ha = null; U.hp.copy(p); U.ht = now; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
+      if (v.lengthSq() > 45 * 45) { U.hv = U.av = null; U.ha = null; U.hp.copy(p); U.ht = clk; U.lock = null; continue; }   // 球被瞬間移走（重新發球、換場）不算擊球
       if (U.hv && U.hv.lengthSq() > 4 && v.lengthSq() > 4 && U.hv.angleTo(v) > 0.45 && U.hp.y > 0.4 && p.y > 0.4 && !(U.lock && now - U.lock.t0 < 120)) {
         const Rv = BALL_R * BALL_VIS, sp = v.length(); let who = null, wd = Infinity;
         for (const av of LIVE_AVS) {
@@ -1673,7 +1673,7 @@ function touchPass() {
       }
       U.hv = (U.hv || new THREE.Vector3()).copy(v);
     }
-    U.hp = (U.hp || new THREE.Vector3()).copy(p); U.ht = now;
+    U.hp = (U.hp || new THREE.Vector3()).copy(p); U.ht = clk;
     // 12-30 撲救：碰到的前後一兩格，球也不能陷進手和前臂裡（判定常比手晚一格，球一格飛 15～30 公分）→ 陷進去多少就往外推多少
     let dvA = null; for (const av of LIVE_AVS) if ((av._fa || 0) > 0.1 && av.fall && av.real && now - av._drv < 150 && av.g.parent && ballShown(av.g) && Math.hypot(av.g.position.x - p.x, av.g.position.z - p.z) < 1.9) { dvA = av; break; }
     const keep = (o) => { if (!dvA) return o; const e = diveBallOff(dvA, TCH.Bb.copy(p).add(o), true); return o.add(e); };
