@@ -92,6 +92,7 @@ function srtBar() {
   if (!T) { if (el) el.hidden = true; return; }
   if (!el) {
     el = VB.srtBar = document.createElement('div'); el.className = 'srt-bar'; el.innerHTML = '<i></i><u></u><b></b>'; $('walk-ui').appendChild(el); }
+  if (!s.call) { s.call = true; $('vm-call').hidden = true; }   // 球一離手就收掉「輪到你發球」大字，不然會蓋住球
   const p = vbScreen(s.ball.position), { ui } = viewBox(); if (p) el._p = p; const q = p || el._p; if (!q) { el.hidden = true; return; }
   const k = Math.min(ui.width * 0.28, 420) / (SRT.max * 2), g = T.side, [bar, zone, dot] = el.children, z = typeof SRVT !== 'undefined' && SRVT && SRVT.zone, at = (v) => (v * g * k).toFixed(1), put = (o, a, b) => { o.style.left = Math.min(a * g * k, b * g * k).toFixed(1) + 'px'; o.style.width = (Math.abs(b - a) * k).toFixed(1) + 'px'; };
   el.hidden = false; el.classList.toggle('off', !s.aim.inside); el.classList.toggle('dim', !(z && SRVT.ph === 'turn') && (!!s.swung || s.ball.position.y - vbHand(true).y < 0.14 * (9.8 * (s.t - JS_REL - (s.z || 0)) - s.v0.y)));   // 再 0.14 秒到手：變淡，不擋手和球（停住教換線時要清楚）
