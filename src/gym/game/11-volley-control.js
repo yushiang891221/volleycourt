@@ -1468,7 +1468,7 @@ function vbRecvStep() {
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } } return; }   // 12-07：撲完沒碰到球也要把手收回（以前一直擺著）
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
   for (const b of balls) {
-    if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || (VM.on && (b.floorHit || !vbOwnSide(b)))) continue;   // 比賽中落地過的球、還在對面的球都碰不到
+    if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || (VM.on && (b.floorHit || (b.wireDown && performance.now() - b.wireDown > 30) || !vbOwnSide(b)))) continue;   // 比賽中落地過的球（1/1 裁判的落地消息還沒到、自己畫面上已經落地也算）、還在對面的球都碰不到
     const p = b.m.position, cost = costOf(p); if (cost == null) continue;
     if (!best || cost < best.cost) { const cn = costOf(vbNext(b)); best = { b, dx: p.x - walk.x, dz: p.z - walk.z, pcx: cx, pcz: cz, cost, cn }; }
   }

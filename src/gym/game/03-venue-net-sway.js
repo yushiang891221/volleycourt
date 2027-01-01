@@ -119,7 +119,7 @@ function netWatch() {
   // 本機比賽（球自己算）由 BALL_HOOKS.netTouch 負責，這裡不管；重播、暫停、剛進場、重新連線都從頭開始看，不拿舊的球路比
   const b = VM.on && VM.wire && !VM.host && !VM.netPaused && VM.c && !RP.on ? VM.ball : null, L = b && !b.wireLocal && b.wirePath;
   if (!L || L.ball.floor || NETW.w !== VM.wire) { NETW.p = null; NETW.ball = null; NETW.w = VM.wire; if (!L || L.ball.floor) return; }
-  const now = vmWireNow(), ts = VB.ts || 1, age = clamp((now - L.t0) / 1000, 0, 0.35), F = VBMatchSync.sample(L.ball, age * ts, BALL_R, 0), c = VM.c, H = NETS[state.net].h;
+  const now = vmWireNow(), F = vmWireFlight(L.ball, vmWireAge(now - L.t0)), c = VM.c, H = NETS[state.net].h;
   const [lx, lz] = toLocalOf(c, F.p[0], F.p[2]), key = L.k || `${VM.wire.order.round}:${NET.hitN}:${VM.wire.eventSeen}` /* 12-29 使用者「蠻容易有籃網打到網子」：要看這條球路自己是哪一下打出來的。以前看「剛收到誰碰球」，比球路早一格換，別人攔死每一球都被當成打到網子（網子晃、碰網聲） */ /* eventSeen＝真人、電腦每碰一下都會變（電腦碰球不動 hitN）：有人在網邊碰球不算碰網 */, same = NETW.k === key, cur = { lx, lz, y: F.p[1], spd: Math.hypot(...F.v) };
   const kindAt = (y, z) => (Math.abs(Math.abs(z) - 4.5) < BALL_R + 0.012 && y > H - 0.02 && y < H + 0.82 ? 'antenna' : Math.abs(z) < 5.3 && y < H + BALL_R && y > H - 1.15 ? (y > H - 0.06 ? 'tape' : 'net') : null);
   const P = NETW.p, dirN = (d) => { const r = (c.rot * Math.PI) / 180; return d[0] * Math.cos(r) - d[2] * Math.sin(r); };
@@ -127,7 +127,7 @@ function netWatch() {
     const k = P.lx / (P.lx - lx), y = P.y + (cur.y - P.y) * k, z = P.lz + (lz - P.lz) * k, kind = kindAt(y, z);
     if (kind) netWatchHit(c, z, -Math.sign(P.lx), P.spd, kind, F.p[0], y, F.p[2]);
   } else if (same && NETW.ball && NETW.ball !== L.ball && !b.wirePrediction && !NETW.pred /* 自己搶打被裁判退回：球路跳回去不是碰網 */ && Math.abs(L.t0 - NETW.t0) < 400) {
-    const [x1, z1] = toLocalOf(c, L.ball.p[0], L.ball.p[2]), old = VBMatchSync.sample(NETW.ball, clamp((L.t0 - NETW.t0) / 1000, 0, 0.35) * ts, BALL_R, 0), v0 = dirN(old.v), v1 = dirN(L.ball.v);
+    const [x1, z1] = toLocalOf(c, L.ball.p[0], L.ball.p[2]), old = vmWireFlight(NETW.ball, vmWireAge(L.t0 - NETW.t0)), v0 = dirN(old.v), v1 = dirN(L.ball.v);
     if (Math.abs(x1) < 0.75 && Math.abs(v0) > 0.6 && (v1 * Math.sign(v0) < Math.abs(v0) * 0.45)) {
       const y = clamp(L.ball.p[1], H - 1.1, H + 0.8), up = L.ball.v[1] > 0.25, kind = kindAt(up ? Math.max(y, H) : Math.min(y, H - 0.07), z1);
       if (kind) netWatchHit(c, z1, Math.sign(v0), Math.hypot(...old.v), kind, L.ball.p[0], y, L.ball.p[2]);
