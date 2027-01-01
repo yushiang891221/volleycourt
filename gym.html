@@ -12345,7 +12345,12 @@ function vmCrossCheck(b, c, from, yc, lz, top, bot) {
   if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
   const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
   const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
-  if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return; }
+  if (r.fault) {
+    /* 1/1 落地會等晚到的救球，過網犯規以前當場就判：網前快過線時救到的球一律來不及算 → 附近有送球那隊的真人，先等 0.2 秒（vmWireClaim 收到就取消）；沒有就照舊當場判 */
+    if (VM.foul) return; const [fx, fz] = [b.m.position.x, b.m.position.z];
+    if (NET.on && r.fault !== 'extBack' && VM.team[team].some((id) => { const q = id && id !== vmMe() && !VM.ai.has(id) && NET.peers.get(id); return q && Math.hypot(q.x - fx, q.z - fz) < 2.5; })) { VM.foul = { at: performance.now(), loser: r.loser, why: CROSS_TEXT[r.fault] }; return; }
+    vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return;
+  }
   if (r.ext) vmExtSay(VM.ext);
   if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
 }
@@ -12390,6 +12395,7 @@ const BALL_HOOKS = {
   after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },
 };
 function updateBalls(dt) {
+  if (VM.on && VM.host && VM.wire) VM.wire.tickAt = performance.now();   /* 這一格算到什麼時候（vmWireClaim 補時間用） */
   updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt); mapStep(dt);
   ballShadowSync();
   if (!balls.length || !dt) return;
@@ -12406,7 +12412,7 @@ function updateBalls(dt) {
     // 每一小步最多走 4 cm：快的扣球也不會一步跨過網子或牆
     const catchup = Math.min(b.wireCatchup || 0, .35); b.wireCatchup = 0;
     let own = dt; if (VM.on && VM.wire && !VM.host && b.wireLocal) { const t = vmWireNow(); if (b.frT && t > b.frT) own = Math.min(.05, (t - b.frT) / 1000); b.frT = t; }   /* 12-26 落地後本機算彈跳：跟落地前一樣照螢幕換張的時間走，每格才一樣遠 */
-    const flightDt = own + catchup;
+    const flightDt = Math.max(0, own + catchup);
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
     BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
     BALL_WORLD.wet = BALL_OPEN.wet; BALL_WORLD.sand = BALL_OPEN.sand && !BALL_OPEN.wet;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
@@ -15362,7 +15368,8 @@ function vmWireClaim(d, from) {
   const key = `${from}:${d.id}`;
   if (w.seen.has(key)) { NET.tx.publish('match-ack', { session: w.session, to: from, id: d.id, accepted: w.seen.get(key) }); w.dirty = true; return; }
   /* 審核放寬（2026-11-16 玩家回報擊球常被判不成立）：時間差 150 ms 內、離裁判那邊的球 1.3 m 內、人離球 4.5 m 內都算；網路慢到 0.9 秒內的請求也收 */
-  let valid = VBMatchSync.validBall(d.ball) && Number.isFinite(d.at) && d.at <= now + 150 && d.at >= now - 900;
+  /* 1/1 發球給 3 秒：發球階段只有他能打，晚到也不會搶到別人的球（以前網路停 0.9 秒就整個重發） */
+  let valid = VBMatchSync.validBall(d.ball) && Number.isFinite(d.at) && d.at <= now + 150 && d.at >= now - (d.kind === 'serve' ? 3000 : 900);
   if (valid && VM.phase === 'serve') valid = d.kind === 'serve' && from === vmServer();
   else if (valid && VM.phase === 'rally' && d.kind !== 'serve') {
     const at = clamp(d.at, now - 900, now);
@@ -15374,20 +15381,23 @@ function vmWireClaim(d, from) {
     const peer = NET.peers.get(from)?.last;
     valid = valid && !!peer && (mg ? Math.hypot(peer.x - mg[0], peer.z - mg[2]) < 9.5 && Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 2.5 : Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 4.5);
     if (valid && mg) { VM.magAt.delete(from); VM.magClaim = true; }
+    /* 1/1 使用者「球已經落地了又跑起來繼續打」：落地前就碰到、只是消息晚到的才算；落地後才碰的不算（40 毫秒＝兩台時間差的誤差）。過網犯規待判中也一樣，而且只收送球那一隊的 */
+    if (valid && VM.ball?.floorHit && d.at > VM.ball.floorT + 40) valid = false;
+    if (valid && VM.foul && (d.at > VM.foul.at || vmTeamOf(from) !== VM.foul.loser)) valid = false;
   } else valid = false;
   const accepted = !!(valid && w.order.claim(d)), magTouch = !!VM.magClaim; VM.magClaim = false;   /* 磁鐵吸到手上那一下：vmOnTouch 不算隊友一起碰（12-match vmSimMate） */
   w.seen.set(key, accepted); if (w.seen.size > 128) w.seen.delete(w.seen.keys().next().value);
   NET.tx.publish('match-ack', { session: w.session, to: from, id: d.id, accepted });
   if (!accepted) { w.dirty = true; return; }
-  const b = vmWireGetBall(); vmWireApply(b, d.ball); b.hh = Number.isFinite(d.ball.hh) ? d.ball.hh : null; b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
+  VM.foul = null; const b = vmWireGetBall(); vmWireApply(b, d.ball); b.hh = Number.isFinite(d.ball.hh) ? d.ball.hh : null; b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
   NET.hitN = w.order.seq; NET.hitBy = NET.me; NET.ownBall = true;
   w.event = { seq: w.order.seq, actor: from, kind: d.kind, quality: clamp(Number(d.quality) || 1, 0, 1.5), p: d.ball.p, id: d.id };
-  VM.magNoSim = magTouch; try { vmOnTouch(b, from, d.kind); } finally { VM.magNoSim = false; } vbImpact(b, d.kind, w.event.quality);
+  VM.magNoSim = magTouch; try { vmOnTouch(b, from, d.kind); } finally { VM.magNoSim = false; } w.hitAt = d.at; vbImpact(b, d.kind, w.event.quality);
   // Advance only the accepted outgoing flight, using elapsed host time.
   if (VM.phase === 'rally') {
     const age = clamp((now - d.at) / 1000, 0, .35);
     // Let normal swept collision steps handle the network catch-up, not a position teleport.
-    b.wireCatchup = age;
+    b.wireCatchup = age - clamp((now - (w.tickAt ?? now)) / 1000, 0, .05);   /* 1/1 下一格會從上一格算起、整格都走：上一格到現在這一小段別算兩次（扣球每次往前多頂 10～20 公分） */
   }
   w.dirty = true;
 }
@@ -15424,8 +15434,8 @@ function vmWireFlight(ball, age) {
 // 球照時間已經碰地、裁判的落地消息還在路上（約一趟網路）：以前釘在落點不動，消息到了才突然往前衝（12-12 使用者「球落地都會頓一下」）
 //   → 照彈跳往前走，但只低低彈（網路好時 10 公分左右，最多 25）、不放落地效果：如果其實有人在落地前救到，看起來是從地板邊撈起來（12-11「看到落地了，下一秒球還繼續打」）
 function vmWireSkid(ball, t, F) {
-  let D = ball.skid; if (!D) { let a = 0, b = Math.max(t, 0.001); for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (VBMatchSync.sample(ball, m, BALL_R, 0, WIRE_MAX).p[1] > BALL_R + 1e-5) a = m; else b = m; } const v = VBMatchSync.sample(ball, a, BALL_R, 0, WIRE_MAX).v; D = { t: b, v: v[1] < 0 ? v : ball.v }; Object.defineProperty(ball, 'skid', { value: D }); }
-  const u = clamp(t - D.t, 0, 0.3), y = Math.max(0, -D.v[1] * 0.62 * u - 4.9 * u * u) * 0.35;
+  let D = ball.dn != null ? { t: -ball.dn * VB.ts, v: ball.v } : ball.skid; if (!D) { let a = 0, b = Math.max(t, 0.001); for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (VBMatchSync.sample(ball, m, BALL_R, 0, WIRE_MAX).p[1] > BALL_R + 1e-5) a = m; else b = m; } const v = VBMatchSync.sample(ball, a, BALL_R, 0, WIRE_MAX).v; D = { t: b, v: v[1] < 0 ? v : ball.v }; Object.defineProperty(ball, 'skid', { value: D }); }
+  const u = clamp(t - D.t, 0, 0.45), y = Math.max(0, -D.v[1] * 0.62 * u - 4.9 * u * u) * 0.35;
   return { p: [F.p[0] + D.v[0] * 0.88 * u, BALL_R + 0.25 * (1 - Math.exp(-y / 0.25)), F.p[2] + D.v[2] * 0.88 * u], v: [0, 0, 0], down: (t - D.t) / VB.ts };
 }
 // 這一筆畫格是哪一下碰球打出來的球路（認碰網、換球路用）
@@ -15544,7 +15554,7 @@ function vmSrvLate(why) {
 }
 function vmSrvLost(d) {
   if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
-  if (d.phase === 'serve' && d.server === NET.me && !walk.hold && !walk.jserve && !walk.serve) { VM.grabOK = true; grabBall(); VM.grabOK = false; toast('發球沒傳到裁判，再發一次', 2200); }
+  if (d.phase === 'serve' && d.server === NET.me && !walk.hold && !walk.jserve && !walk.serve) { VM.grabOK = true; grabBall(); VM.grabOK = false; VM.srvDl = Math.max(VM.srvDl || 0, performance.now() + 4000); toast('發球沒傳到裁判，再發一次', 2200); }
   else toast('發球沒傳到裁判', 1800);
 }
 function vmWireRemoteStep(b, dt) {
@@ -15556,6 +15566,9 @@ function vmWireRemoteStep(b, dt) {
   b.wirePath = { ball, t0, k: prediction ? 'p' + w.pending.request.id : vmWireKey(frame) };   /* k：這條球路是哪一下碰球打出來的（認碰網用，03-venue-net-sway.js） */
   const flight = vmWireFlight(ball, age);
   if (!ball.floor) b.wireDown = flight.down > 0 || (BALL_OPEN.sand && flight.p[1] <= BALL_R + 1e-5) ? b.wireDown ?? now : null;   /* 自己畫面上球已經落地：從這一刻起不能再打（11-volley-control.js vbRecvStep） */
+  if (b.wireDown && !prediction && now - b.wireDown > 30 && w.downK !== b.wirePath.k && VM.hostId === 'srv' && vmTeamOf(vmMe()) >= 0) {   /* 1/1 我這邊球落地了、我沒碰到 → 跟裁判說一聲。同一條連線照順序到，裁判收到這句時，我之前的碰球一定已經到了，不用再傻等 0.6 秒 */
+    w.downK = b.wirePath.k; NET.tx?.publish('match-frame-ack', { session: w.session, frame: frame.frame, down: w.downK });
+  }
   b.m.position.set(...flight.p); b.v.set(...flight.v); if (b.float && ball.f) b.float.t = ball.f[0] + age * VB.ts;   /* 飄球飄到哪一拍：落點圈要用 */
   if (BALL_OPEN.sand && !BALL_OPEN.wet) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
     if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
@@ -15633,13 +15646,18 @@ function vmWireRender(begin) {
   if (begin && (b.floorEase || b.floorLow || b.wireVisualError)) { b.wireRenderPosition = b.m.position.clone(); vmWireShown(b, b.m.position); }
   else if (!begin && b.wireRenderPosition) { b.m.position.copy(b.wireRenderPosition); b.wireRenderPosition = null; }
 }
+// 1/1 球落地了、還在等附近真人的消息：先不說「落地」，只送落點、落地前的速度、落地多久了（dn 秒）→ 大家畫面上低低彈著往前；判了分才說落地。有人在落地前救到＝從地板邊撈起來
+function vmWireBallOut(b, now) {
+  const d = vmWireBall(b); if (!b.floorHit || VM.phase !== 'rally' || !b.floorV) return d;
+  return { ...d, p: [b.floorHit[0], BALL_R, b.floorHit[1]], v: b.floorV.slice(), a: undefined, f: undefined, floor: undefined, dn: +Math.max(0, (now - b.floorT) / 1000).toFixed(3) };
+}
 function vmWireTick() {
   if (!VM.on || !VM.wire || !NET.on) return;
   const w = VM.wire, now = performance.now();
   if (!VM.host) {
     if (VM.hostId === 'srv' && !VM.srvDone && VM.phase !== 'over' && now - (w.rxAt || w.startAt || (w.startAt = now)) > 3000) { srvJudgeFailed('超過 3 秒沒收到伺服器的比賽資料'); return; }   /* 2026-11-20：打完以後伺服器本來就不再送，不能當成斷線（以前會在背景自動開一局） */
     const p = w.pending;
-    if (p && now - p.since > 1000) { if (globalThis.NETLAG) globalThis.NETLAG.abandon++; vmWireDropPred(w); }
+    if (p && now - p.since > (p.request.kind === 'serve' ? 3000 : 1000)) { if (globalThis.NETLAG) globalThis.NETLAG.abandon++; vmWireDropPred(w); }
     else if (p && now - p.sent > 200) { p.sent = now; NET.tx.publish('match-claim', p.request); }
     return;
   }
@@ -15648,7 +15666,7 @@ function vmWireTick() {
   while (w.history.length && w.history[0].at < now - 1100) w.history.shift();   /* 要涵蓋審核時往回找的 0.9 秒 */
   if (!w.dirty && now - w.sent < (VM.phase === 'rally' ? (typeof netFast === 'function' && netFast() ? 66 : 100) : (typeof netFast === 'function' && netFast() ? 200 : 400))) return;
   w.sent = now; w.dirty = false;
-  NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBall(b) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
+  NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
 }
 function vmJudgePenetration() {
   if (!VM.host || VM.phase !== 'rally') return;
@@ -16636,7 +16654,7 @@ function dvlStep(a, av, x, z, dt) {   // 回傳 [x, z]：畫面上的人要站�
 //   → 照同一套規則自己先算：該撲就先撲出去；算好碰到的那一刻，球先貼在手上等，消息一到就從手上飛走（等不到就放開照常飛）。只動畫面，球的真正位置、判定都不變
 function dvlEarly(a, P, dv, dt) {
   const now = performance.now(), b = VM.ball; if (!dv && P[0] - P[8] <= dt * 1.2 && dvlSure(a, b)) a._pre = { pose: P[7] >= 0.5 && P[6] ? (P[6] > 0 ? 12 : 11) : 10, t: now }, a._cp = { P, at: now + P[0] * 1000, k: b.wirePath && b.wirePath.k };
-  const k = b.wirePath && b.wirePath.k; if (P[0] <= dt * 1.2 && (dv || a._pre) && k && b.dvHoldK !== k) { b.dvHoldK = k; b.dvHold = { p: new THREE.Vector3(P[1], P[2], P[3]), t: now, ms: clamp(netLat('srv') * 1000 + 70, 80, 170), k, id: a.id }; }
+  const k = b.wirePath && b.wirePath.k; if (P[0] <= dt * 1.2 && (dv || a._pre) && !a.wfNet && k && b.dvHoldK !== k) { b.dvHoldK = k; b.dvHold = { p: new THREE.Vector3(P[1], P[2], P[3]), t: now, ms: clamp(netLat('srv') * 1000 + 70, 80, 170), k, id: a.id }; }
 }
 // 先撲的時候就算好的碰球點：電腦在這台的位置比伺服器慢一趟網路（跑著撲會差 1 公尺多），之後都照這一點，不再用慢半拍的位置重算
 function dvlKeep(a) {
@@ -28862,7 +28880,7 @@ function vmStop(silent) {
 // ---- 發球：贏球的那一隊發；同一隊兩個人輪流（每次拿回發球權換人）
 function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
 function vmSetupServe() {
-  VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++; VM.tossOv = null;
+  VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.foul = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++; VM.tossOv = null;
   if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
   const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
   vmNoviceEase(); vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
@@ -28987,7 +29005,7 @@ function vmOnTouch(b, id, kind) {
   VM.steer?.(b, id, kind);   // 體驗場教學：電腦這一下的球改送到要教的地方
   VM.freeHit?.(id, kind);   // 體驗場教完或跳過後，自己第一次碰到球（13-z-trial-teach.js）
   if (VM.wire) {
-    VM.wire.dirty = true;
+    VM.wire.dirty = true; VM.wire.hitAt = performance.now();   /* 這一下什麼時候碰的（退掉別人的碰球時記差多少，host.mjs debugClaim） */
     // 2026-12-02 使用者：聽不到別人接球——電腦碰球以前只改上一個事件的 actor（序號沒變，大家當成已經播過），改成給一個新事件（n 區分，不動 seq）
     if (VM.ai.has(id)) VM.wire.event = { seq: VM.wire.order.seq, n: (VM.wire.touchN = (VM.wire.touchN || 0) + 1), actor: id, kind, quality: 0.85, p: [b.m.position.x, b.m.position.y, b.m.position.z] };
     else if (VM.wire.event) VM.wire.event.actor = id;
@@ -29146,11 +29164,12 @@ function vmOver() {
   if (typeof hlPanelBtn === 'function') hlPanelBtn(m.querySelector('.rk-btns'), m);   // 得分精華下載
 }
 function vmJudge() {
+  if (VM.foul) { if (VM.phase !== 'rally') VM.foul = null; else if (performance.now() - VM.foul.at < 200) return; else { const f = VM.foul; VM.foul = null; vmPoint(1 - f.loser, f.why, 'cross'); return; } }   /* 過網犯規待判（06-interact.js vmCrossCheck） */
   const b = VM.ball; if (!b || !balls.includes(b) || !b.floorHit) return;
   // 連線：落點附近有別的真人玩家時，先等 0.6 秒——他可能在自己的畫面上已經接到了，只是「接到球」的訊息還在路上（收到就取消這次落地）
   if (b.room && !NET.ownBall && !b.floorReport && performance.now() - b.floorT < 500) return;
   if (NET.on && !(b.room && !NET.ownBall) && performance.now() - (b.floorT || 0) < 600) {
-    const near = [...VM.team[0], ...VM.team[1]].some((id) => { if (id === vmMe() || VM.ai.has(id)) return false; const q = NET.peers.get(id); return q && Math.hypot(q.x - b.floorHit[0], q.z - b.floorHit[1]) < 3.5; });
+    const near = [...VM.team[0], ...VM.team[1]].some((id) => { if (id === vmMe() || VM.ai.has(id)) return false; const q = NET.peers.get(id); return q && Math.hypot(q.x - b.floorHit[0], q.z - b.floorHit[1]) < 3.5 && VM.wire?.downs?.get(id) !== vmWireKey({ round: VM.wire.order.round, seq: VM.wire.order.seq, event: VM.wire.event }); });   /* 1/1 他回報「我這邊落地了、沒碰到」就不用再等他；沒回報（網路卡住、舊網頁）照舊等滿 0.6 秒 */
     if (near) return;
   }
   const [fx, fz] = vmL(b.floorHit[0], b.floorHit[1]), B = { x: fx, z: fz }, L = judgeLanding(B.x, B.z, VM.sg, VM.touch.team, BALL_R);   /* B2 */
@@ -29408,7 +29427,7 @@ function vbPanBounce(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow) {
 const BLK_FX = { stuff: 'stuff', soft: 'soft', through: 'through', out: 'out', top: 'touch', pan: 'soft' };
 // AI 攔網：球穿過 AI 雙手的位置才算；手頂＝站著 2.7 m＋跳起來的高度（最高點約 3.65 m，比完美助跑、在最高點扣的擊球點低一點：攻擊手跳得好就能打過手）
 function vmBlockTest(b, h) {
-  if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || b.blkDone) return;
+  if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || b.blkDone || b.floorHit || VM.foul) return;
   for (const a of VM.ai.values()) {
     if (!a.blk || !a.blk.jumped || a.y < 0.05 || VM.touch.last === a.id) continue;
     const sd = vmSide(a.team), p = b.m.position, [lx, lz] = vmL(p.x, p.z), [l0] = vmL(p.x - b.v.x * h, p.z - b.v.z * h), plane = sd * 0.1;
@@ -29685,7 +29704,7 @@ function vmAiSnapshot(a, row, now) {
   const t = stamp == null ? now : stamp * 1000 + a.netOffset;
   buf.push({ t, arrival: now, stamp, x, z, y, pose, sta, bs });
   while (buf.length > 2 && buf[1].t < t - 1000) buf.shift();
-  a.netY = y; a.wx = x; a.wz = z;
+  a.netY = y; a.wx = x; a.wz = z; a.wfNet = row[9] === 1; if (a.wfNet && VM.ball?.dvHold?.id === id) VM.ball.dvHold = null;   // 撲空：球別停在他手邊
   const toss = pose === 25 || pose === 26;
   if (stamp != null) { const L = a.netLates || (a.netLates = []); L.push(now - stamp * 1000); if (L.length > 12) L.shift(); if (toss) a.srvD = L.slice().sort((p, q) => p - q)[L.length >> 1]; }   // srvD＝這陣子的消息平常什麼時候到（中間值）：發球照這個時間畫，見 vmTossE
   if (toss && (!last || last.pose !== pose)) { a._tossP0 = null; a.tossE = null; }   // 新的一次拋球：不能沿用上一次的起點
@@ -30055,7 +30074,7 @@ function vmStaRings() {
 function vmStatePayload() {
   const matchBall = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find(b => b.room);
   const watch = { t: VM.t, ball: matchBall ? matchBall.m.position.toArray() : null, rally: VM.srvSeq };
-  const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t]; });
+  const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t, ...(a.wf > VM.t ? [1] : [])]; });   /* 最後那個 1＝這次撲空（舊網頁看不到就照舊） */
   return { watch, lz: [VM.langziMatch, VM.srvSeq], sc: VM.sc, ph: VM.phase, srv: vmServer(), ai, sg: VM.sg, six: VM.six ? { rot: VM.rot, sets: VM.sets, setNo: VM.setNo, rn: VM.rotN, tactics: VM.tactics } : undefined, s2: !VM.six && VM.bestOf > 1 ? [VM.sets[0], VM.sets[1], VM.setNo, VM.bestOf] : undefined,   /* 2 對 2 多局：局數、第幾局、幾戰幾勝 */ tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : undefined, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined, setter: VM.poss?.map(p=>p?.setter||null), gr: VM.grade ? [VM.grade.s, VM.grade.team, VM.grade.g, VM.grade.why] : undefined };
 }
 function vmWatchSnapshot(frame) {

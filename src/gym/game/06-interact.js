@@ -1501,7 +1501,12 @@ function vmCrossCheck(b, c, from, yc, lz, top, bot) {
   if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
   const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
   const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
-  if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return; }
+  if (r.fault) {
+    /* 1/1 落地會等晚到的救球，過網犯規以前當場就判：網前快過線時救到的球一律來不及算 → 附近有送球那隊的真人，先等 0.2 秒（vmWireClaim 收到就取消）；沒有就照舊當場判 */
+    if (VM.foul) return; const [fx, fz] = [b.m.position.x, b.m.position.z];
+    if (NET.on && r.fault !== 'extBack' && VM.team[team].some((id) => { const q = id && id !== vmMe() && !VM.ai.has(id) && NET.peers.get(id); return q && Math.hypot(q.x - fx, q.z - fz) < 2.5; })) { VM.foul = { at: performance.now(), loser: r.loser, why: CROSS_TEXT[r.fault] }; return; }
+    vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return;
+  }
   if (r.ext) vmExtSay(VM.ext);
   if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
 }
@@ -1546,6 +1551,7 @@ const BALL_HOOKS = {
   after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },
 };
 function updateBalls(dt) {
+  if (VM.on && VM.host && VM.wire) VM.wire.tickAt = performance.now();   /* 這一格算到什麼時候（vmWireClaim 補時間用） */
   updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt); mapStep(dt);
   ballShadowSync();
   if (!balls.length || !dt) return;
@@ -1562,7 +1568,7 @@ function updateBalls(dt) {
     // 每一小步最多走 4 cm：快的扣球也不會一步跨過網子或牆
     const catchup = Math.min(b.wireCatchup || 0, .35); b.wireCatchup = 0;
     let own = dt; if (VM.on && VM.wire && !VM.host && b.wireLocal) { const t = vmWireNow(); if (b.frT && t > b.frT) own = Math.min(.05, (t - b.frT) / 1000); b.frT = t; }   /* 12-26 落地後本機算彈跳：跟落地前一樣照螢幕換張的時間走，每格才一樣遠 */
-    const flightDt = own + catchup;
+    const flightDt = Math.max(0, own + catchup);
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
     BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
     BALL_WORLD.wet = BALL_OPEN.wet; BALL_WORLD.sand = BALL_OPEN.sand && !BALL_OPEN.wet;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */

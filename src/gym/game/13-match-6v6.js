@@ -235,7 +235,7 @@ function vmAiSnapshot(a, row, now) {
   const t = stamp == null ? now : stamp * 1000 + a.netOffset;
   buf.push({ t, arrival: now, stamp, x, z, y, pose, sta, bs });
   while (buf.length > 2 && buf[1].t < t - 1000) buf.shift();
-  a.netY = y; a.wx = x; a.wz = z;
+  a.netY = y; a.wx = x; a.wz = z; a.wfNet = row[9] === 1; if (a.wfNet && VM.ball?.dvHold?.id === id) VM.ball.dvHold = null;   // 撲空：球別停在他手邊
   const toss = pose === 25 || pose === 26;
   if (stamp != null) { const L = a.netLates || (a.netLates = []); L.push(now - stamp * 1000); if (L.length > 12) L.shift(); if (toss) a.srvD = L.slice().sort((p, q) => p - q)[L.length >> 1]; }   // srvD＝這陣子的消息平常什麼時候到（中間值）：發球照這個時間畫，見 vmTossE
   if (toss && (!last || last.pose !== pose)) { a._tossP0 = null; a.tossE = null; }   // 新的一次拋球：不能沿用上一次的起點
@@ -605,7 +605,7 @@ function vmStaRings() {
 function vmStatePayload() {
   const matchBall = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find(b => b.room);
   const watch = { t: VM.t, ball: matchBall ? matchBall.m.position.toArray() : null, rally: VM.srvSeq };
-  const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t]; });
+  const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t, ...(a.wf > VM.t ? [1] : [])]; });   /* 最後那個 1＝這次撲空（舊網頁看不到就照舊） */
   return { watch, lz: [VM.langziMatch, VM.srvSeq], sc: VM.sc, ph: VM.phase, srv: vmServer(), ai, sg: VM.sg, six: VM.six ? { rot: VM.rot, sets: VM.sets, setNo: VM.setNo, rn: VM.rotN, tactics: VM.tactics } : undefined, s2: !VM.six && VM.bestOf > 1 ? [VM.sets[0], VM.sets[1], VM.setNo, VM.bestOf] : undefined,   /* 2 對 2 多局：局數、第幾局、幾戰幾勝 */ tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : undefined, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined, setter: VM.poss?.map(p=>p?.setter||null), gr: VM.grade ? [VM.grade.s, VM.grade.team, VM.grade.g, VM.grade.why] : undefined };
 }
 function vmWatchSnapshot(frame) {

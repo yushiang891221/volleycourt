@@ -43,7 +43,7 @@ export function ballSubstep(b, p, h, W, hk = {}) {
   if (W.midpoint) { p.x += (ovx - v.x) * h * .5; p.y += (ovy - v.y) * h * .5; p.z += (ovz - v.z) * h * .5; }
   // 地板
   if (p.y < low) {
-    if (!b.floorHit) { b.floorHit = [p.x, p.z]; b.floorT = W.now(); b.floorEv = true; }
+    if (!b.floorHit) { b.floorV = [v.x, v.y, v.z]; b.floorHit = [p.x, p.z]; b.floorT = W.now(); b.floorEv = true; }
     if (hk.floorWait && hk.floorWait(b, p)) return false;
     b.acc = null; b.float = null;
     p.y = low;
