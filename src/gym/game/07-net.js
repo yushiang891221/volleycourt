@@ -1357,6 +1357,7 @@ function avDiveBall(av, dt) {
     }
     av._dbL = false; av._dbB = null; av._dbT = null; if (av._db) av._dbw = Math.max(0, (av._dbw || 0) - dt * 2.5); return;
   }
+  if (av._dvMiss) { av._dbT = av._dbB = av._dbN = null; av._dbL = false; if (av._db) av._dbw = Math.max(0, (av._dbw || 0) - dt * 2.5); return; }   // 01-02 電腦撲空：手照撲出去的樣子伸，不貼球、身體不補過去（07-z-dive-lead.js dvlStep）
   const T0 = av._dbT; av._dbT = null; if (T0 == null) av._dvm = 0.6;   // 身體最多補幾公尺：平常 0.6；別人的畫面會晚一點點，碰球那刻人還離球 1.3 m 以上 → 多補到 1
   (av.spine || av.g).getWorldPosition(DB_C);
   let best = null, bd = 4.5;
