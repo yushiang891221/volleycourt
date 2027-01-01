@@ -38,7 +38,7 @@ function resize() {
   window.wakeRender && window.wakeRender();
 }
 new ResizeObserver(resize).observe(host);
-let renderUntil = 0, lastCamKey = '', frameNo = 0, lastT = performance.now(), frameT = 0;   // frameT＝螢幕換這一張的時間（連線的球照它走，07-net.js vmWireNow）
+let renderUntil = 0, lastCamKey = '', frameNo = 0, lastT = performance.now(), frameT = 0, stepT = lastT;   // stepT＝上一格動作走到哪個時間（drawFrame）；frameT＝螢幕換這一張的時間（連線的球照它走，07-net.js vmWireNow）
 window.wakeRender = (ms = 700) => { renderUntil = Math.max(renderUntil, performance.now() + ms); };
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'touchmove']) addEventListener(ev, () => window.wakeRender(), { passive: true, capture: true });
 addEventListener('resize', () => window.wakeRender(400));
@@ -249,7 +249,10 @@ function realStep() {
 }
 function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。
-  const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
+  /* 27-01-01 整張畫面用同一個時鐘：連線的球照「螢幕換這一張的時間」（frameT）走，人和鏡頭以前照「程式跑到這行的時間」走，每格早晚差幾毫秒，球和人就互相抖。
+     now 照舊是現在（量快慢、等多久用）；clk 是這一格動作用的時間。指定要畫的那種（force，載入和檢查用）照舊從 lastT 算，frameT 也跟著換，同一格裡不會有兩種時間 */
+  const now = performance.now(); if (force) frameT = now;
+  const clk = Math.abs(now - frameT) < 100 ? frameT : now, rawDt = force ? (now - lastT) / 1000 : Math.max(0.001, (clk - stepT) / 1000), dt = Math.min(0.05, rawDt); lastT = now; stepT = clk;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡；最少 1 毫秒：剛指定畫過一張時可能變負的，不能拿 0 去除 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL || ONE_RALLY ? teachTick(dt) : (stuckLobby(), SRVT) ? srvtTick() : BLKT ? blktTick(dt) : spkTick(dt);   /* 體驗場、新手教學的攻擊段暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js、13-z-spike-teach.js） */
   if (RP.on) try { updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt); } catch (e) { console.error('[重播] 播到一半出錯', e); hlAbort(); globalThis.errReport?.note('game', '重播播到一半出錯，已收掉', { e: String(e && e.stack || e).slice(0, 300) }); }   /* 12-28 馬上收掉回現場（以前每格都錯、畫面和按鍵卡住，要等重播時間到）；只記一筆，不跳紅框（會蓋住按鍵） */   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
@@ -269,7 +272,7 @@ function drawFrame(force) {
   buildingGroup.matrixWorldAutoUpdate = buildingGroup.visible; zonesGroup.matrixWorldAutoUpdate = zonesGroup.visible;   /* 12-17「盡量減少運算」：體育館、沙灘把練球室整棟藏起來（約 700 個零件），藏著的不用每格重算位置；變回看得到就照常算 */
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
-  if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
+  if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, clk); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
   if (walk.on && !held) { realStep(); updateBalls(dt); }
   if (walk.on && !held) { const t = vmWireNow(); recTick(t); hlTick(t); selfRec(t); }   /* 12-21 使用者「回放球落地之後都會瘋狂彈」：以前在更新球之前錄，伺服器的球路剛收到、球還在伺服器的高度（沙灘沒陷進沙、體育館落地低彈沒壓低），下一格才擺回畫面上的位置 → 錄到的球在兩個高度之間跳。改成球更新完（跟畫面一樣的位置）才錄 */
   vbTrailStep(dt);   /* 球的軌跡光帶 */

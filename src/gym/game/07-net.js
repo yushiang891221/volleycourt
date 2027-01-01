@@ -1418,7 +1418,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (av.left && (P.hd || P.ges)) P = avMirror(P);
   { const n0 = performance.now(), g0 = P.stg || 0; if (g0) av._stgT = n0; av._stgOn = n0 - (av._stgT || -1e9) < 900; av._stg = av._stgOn ? (av._stg || 0) + (g0 - (av._stg || 0)) * 0.2 : 0; }   // 接球斜平台的前後腳（avRecvPose → avatar-real.js footStep）；放開後 0.9 秒內把腳收回來
   av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
-  const now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - (av._t || now - 16)) / 1000) * rpDiveK(av)); av._t = now;   /* 精華開頭速度是 0：不能變 0，下面會拿來除（0÷0 之後這個人整場都看不到） */
+  const now = vmWireNow(), dt = Math.max(0.001, Math.min(0.1, (now - (av._t || now - 16)) / 1000) * rpDiveK(av)); av._t = now;   /* 27-01-01 跟人走的距離用同一個時鐘，腳步才對得上 */   /* 精華開頭速度是 0：不能變 0，下面會拿來除（0÷0 之後這個人整場都看不到） */
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = P.lie ? { a: 1, d: 0, fish: 'lie', t: 0 } : av.fall, fT = F ? clamp(F.a, 0, 1) : 0;   // 12-30 躺平：倒多少由 P.lie 自己排好
   if (F && !av._fOn) av._ft = av._fr = 0; av._fOn = !!F;
@@ -1523,7 +1523,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
 function avKick(av, kind, speed, now) { if (!av || !['spike', 'bump', 'set', 'block'].includes(kind)) return; av._kick = { kind, t0: now, amp: clamp(speed / 18, 0.35, 1), arms: (TCH_CFG[kind] && tchArms(av, kind)) || [0, 1] }; }
 function avKickApply(av, now) {
   const K = av._kick; if (!K) return;
-  const t = (now - K.t0) / 1000; if (t > 0.5) { av._kick = null; return; }
+  const t = Math.max(0, (now - K.t0) / 1000); if (t > 0.5) { av._kick = null; return; }   // 剛碰到球那一格：碰球記的是真的現在，now 是螢幕換這一張的時間，會早幾毫秒
   const a = K.amp, body = (t < 0.04 ? t / 0.04 : Math.exp(-(t - 0.04) / 0.11)) * a, arm = Math.exp(-(((t - 0.14) / 0.08) ** 2)) * a, S = av.spine;
   for (const i of K.arms) {
     const A = av.arms[i], E = av.elbows[i];
@@ -3136,7 +3136,7 @@ function netTick(dt, now) {
   if (!NET.on) return;
   /* 比賽每 5 秒量一次延遲；剛開賽的加入者先密集量 4 次（每 0.5 秒）校正跟房主的時鐘。房主是伺服器（srv）時它不算玩家，也要量（B5） */
   const srvHost = VM.on && !VM.host && VM.hostId === 'srv', calibrating = VM.on && !VM.host && VM.wire && (VM.wire.offsetN || 0) < 4;
-  if ((NET.peers.size || srvHost) && now - NET.pingT > (calibrating ? 500 : VM.on ? 5000 : 3000)) { NET.pingT = now; NET.tx.publish('ping', { t: now }); }
+  if ((NET.peers.size || srvHost) && now - NET.pingT > (calibrating ? 500 : VM.on ? 5000 : 3000)) { NET.pingT = now; NET.tx.publish('ping', { t: performance.now() }); }   /* 量延遲要用真的現在；now 是螢幕換這一張的時間，會早幾毫秒 */
   // 我的狀態：移動中每秒 3 次、站著每 2 秒 1 次；帶上移動速度，別人用速度往前推算，畫面不用等下一筆
   const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
   const toss = walk.jserve && !walk.jserve.hit ? walk.jserve.ball : walk.serve && !walk.serve.hit ? walk.serve.ball : null;   // 正在拋球發球

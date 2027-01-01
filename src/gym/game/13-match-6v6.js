@@ -512,7 +512,7 @@ function vmRenderAi(dt) {
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
-    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
+    else [x, z] = vmAiPlayback(a, dt, vmWireNow(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
     const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
     if (typeof dvlStep === 'function') [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
