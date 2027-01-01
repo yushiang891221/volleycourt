@@ -154,9 +154,9 @@ function pfIce(vx, vz, dt) {   // 道具模式的冰：照原本的滑法，不�
 //   舉給我的球＝先升高一點（sPre）；起跳＝拉到人的上方、由上往下看，畫面正中間就是會打到的地方（轉手機、手指拖，畫面跟著掃過去）；
 //   打到＝往地板再壓一下、跟著球往下，看到球落地才慢慢放回來。跳舉、攔網、發球、二次吊球不拉。只動畫面，判定、瞄準照舊
 //   回傳 [拉多高 0～1, 朝哪, 落點離我幾公尺, 打到之後往下壓多少 0～1, 打到那一下的力道]
-function pfOther(S) {   // 6 對 6：有別的隊友比我更靠近攻擊點＝不是舉給我的（剛舉球的人不算）
+function pfOther(S, keep) {   // 6 對 6：有別的隊友比我更靠近攻擊點＝不是舉給我的（剛舉球的人不算）。keep＝剛才已經是給我的：隊友要真的靠到 1.5 公尺內才算他要打，來保護的人（站 1.9 公尺外）不算
   const d = Math.hypot(S.x - walk.x, S.z - walk.z), t = VM.team[vmTeamOf(vmMe())] || [], by = (vmTouchNow() || {}).last;
-  return t.some((id) => { if (!id || id === vmMe() || id === by) return false; const p = vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
+  return t.some((id) => { if (!id || id === vmMe() || id === by) return false; const p = vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < (keep ? Math.min(1.5, d - 0.3) : d - 0.3); });
 }
 function pfFall(b, y) { const d = b.v.y * b.v.y + 19.6 * (b.m.position.y - y); return d < 0 ? 0 : (b.v.y + Math.sqrt(d)) / 9.8 / (VB.ts || 1); }   // 球再幾秒掉到打點那麼高
 function pfSpike(dt) {
