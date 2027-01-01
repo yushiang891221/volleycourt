@@ -32,6 +32,7 @@ const HOOKS = [
   ['09-replay.js', `  if (${GUARD} && !walk.hold && !walk.setAim && !walk.air) { pfLook(dx * sens); return; }   /* 手感試玩版：拖＝畫面左右看；瞄準、空中照舊 */\n`, ''],
   ['17-touch.js', `    if (${GUARD}) { pfGyro(y * k, pt * k, Math.abs(y) + Math.abs(pt) > 6); return; }   /* 手感試玩版：平常＝轉畫面，要扣、舉、發＝瞄準 */\n`, ''],
   ['17-touch.js', `        p.pf = ${GUARD};   /* 新手感：轉手機直接瞄。12-26 使用者「扣球的部分是不是只要陀螺儀…我覺得陀螺儀那個就好」：有陀螺儀就只用轉的，拉按鈕不算；沒有陀螺儀、或在設定關掉的才用拉的 */\n`, ''], ['17-touch.js', 'p.gyro || p.pf ? { view: true }', 'p.gyro ? { view: true }'],
+  ['17-touch.js', files['17-touch.js'].match(/    const y0 = walk\.yaw, y1 = typeof pfAimYaw [^\n]*\n/)[0], '    const H = vbHand();\n'],   // 1-2 判斷矮球：用身體轉完以後的手
   ['17-touch.js', files['17-touch.js'].match(/        if \(p\.pf && [^\n]*\n/)[0], ''], ['17-touch.js', "      move(p, dx, dy, e) {\n        // 發球（12-16", "      move(p, dx, dy) {\n        // 發球（12-16"],
   ['11-y-z-run-help.js', "((typeof pfVel === 'function' && pfVel()) || (push ? [vx, vz] : [0, 0]))", '(push ? [vx, vz] : [0, 0])'],   // 12-30 自動跑從現在的速度接著跑
   ['11-z-spike-aim.js', files['11-z-spike-aim.js'].match(/  const gd = [^\n]*\n/)[0], ''], ['11-z-spike-aim.js', 'if ((!walk.air && !gd) || (walk.air && walk.air.block) ||', 'if (!walk.air || walk.air.block ||'], ['11-z-spike-aim.js', 'if (!gd && !balls.some(', 'if (!balls.some('],

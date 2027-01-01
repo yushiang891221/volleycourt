@@ -311,4 +311,3 @@ export async function deleteAccount() {
 }
 
 // 從 Google 登入回來（網址帶 ?code=）：intro 自動接著走，不用再按一次開始
-export const returningFromLogin = () => /[?&](code|error)=/.test(location.search);

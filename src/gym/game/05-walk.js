@@ -101,29 +101,6 @@ function startWalk() {
   tutAutoOpen();
   toast('從主入口進場。走進任何一區，角落會出現那一區的說明');
 }
-function stopWalk() {
-  globalThis.VBTutorial?.stop();
-  if (window.__rkOn) rkStop(true);
-  vmStop();
-  vbStop();
-  walk.on = false; window.__walk = false; targetMark.visible = false; unlockMouse(); updateLockHint();
-  walk.sit = null; walk.focus = null; walk.off.clear(); setDark(false); closeModals(); closeCamView(); netLeave(true); $('mp').hidden = true;
-  if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
-  walk.spike = null; walk.serve = null; reachState = null; closeReplay(); if (REC.on) recToggle(); skill.mode = null; hands.visible = false; $('wk-combo').hidden = true;
-  for (const id of [...winds.keys()]) removeWind(id);
-  ballsGroup.clear(); balls.length = 0; cans.length = 0; walk.bags.clear(); tweens.length = 0; walk.filling = false;
-  for (const d of [...zoneDoors, ...mainDoors]) { d.open = false; } updateDoors(5);
-  if (walk.open.size) { walk.open.clear(); renderItems(); }
-  $('wk-act').hidden = true;
-  $('walk-ui').hidden = true;
-  phoneFull(false);
-  const s = walk.saved;
-  if (s) { camera.position.copy(s.pos); controls.target.copy(s.target); camera.fov = s.fov; camera.near = s.near; camera.updateProjectionMatrix(); VIS.structure = s.structure; showLabels = s.labels; }
-  camera.rotation.set(0, 0, 0); camera.up.set(0, 1, 0);
-  controls.enabled = true; controls.update();
-  applyStructure(); applyLabelVisibility(); for (const o of buildingGroup.children) if (o.isCSS2DObject) o.visible = showLabels;
-  zonesGroup.traverse((o) => { if (o.userData.isTag) o.visible = showLabels; });
-}
 // 不能穿過的東西：排球網、羽球／匹克球網、隔網（線段）；ballOnly＝只給球用（球網不算，球要能從網子上面過）
 // 打球時（排球比賽／陪練、羽球／匹克球對戰），跟那面球場重疊、架著別種網子的球場：網子和器材先收起來（線留著），結束就放回去
 const STOW = new Set();

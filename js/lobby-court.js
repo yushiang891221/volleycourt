@@ -162,7 +162,6 @@ function blobTexture() {
   g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }
 
-export function afterReal(av, type, w) { seatPelvis(av, type, w); }
 export { emoteDrive, stancePose, aimHands, idlePose, SEAT_Y };   // 給檢查用
 // 排球（跟遊戲同一組貼圖、同一種材質）
 const BALL_VIS_R = 0.118;

@@ -12,7 +12,8 @@ const av = (o) => ({ real: {}, g: { position: { x: 2, z: 0 } }, ...o });
 const run = (W, a, sec, P = W.AVP.idle, sp = 0, air = false) => { let q; if (!a.out) W.who = a; W.LIFE.rT = undefined; for (let i = 0; i < sec * 60; i++) { W.now += 1000 / 60; q = W.LIFE.ready(a, P, sp, air); } return q; };
 // 開關關著（正式站、伺服器）：什麼都沒有
 assert.equal(make(false).LIFE.ready, undefined); assert.equal(make(null).LIFE.ready, undefined);
-assert.match(life, /if \(LIFE\.ready\) P = LIFE\.ready\(/); assert.match(real, /if \(globalThis\.VBSettings\?\.sample\) import\('\.\/avatar-ready\.js'\)/, '開關開著才下載'); assert.match(real, /if \(readyStep\) readyStep\(av, R, dt\);/);
+assert.match(life, /if \(LIFE\.ready\) P = LIFE\.ready\(/); assert.match(real, /if \(globalThis\.VBSettings\?\.sample\) import\('\.\/avatar-ready\.js'\)/, '開關開著才下載'); assert.match(real, /if \(readyStep\) readyStep\(av, R, dt, gesKit\);/);
+const other0 = { n: 'bump' };
 const W = make(true), ball = { m: { position: { x: 3, y: 4, z: 0 }, visible: true } }; W.balls.push(ball); W.VM.ball = ball;
 // 來回中：站著的人 1 秒內壓低、看球；跑起來放開
 let a = av(), P = run(W, a, 1); assert(P.rest && P.mix > 0.7 && P.mix < 0.95, '等球要壓低 ' + P.mix); assert.equal(a._rd.look, ball.m.position); assert.equal(a._rd.w, 1);
@@ -23,10 +24,17 @@ assert.equal(run(W, av({ out: 1 }), 1), W.AVP.idle);
 const other = { n: 'spike' }; assert.equal(run(W, a, 0.2, other), other); assert.equal(a._rd.w, 0);
 // 死球：站回來；拿著球要發球的人照舊
 a = av(); run(W, a, 1); W.VM.phase = 'dead'; P = run(W, a, 1); assert(!(P.mix > 0.05)); W.VM.phase = 'serve'; P = run(W, av({ _held: { visible: true } }), 1); assert.equal(P, W.AVP.idle); W.VM.phase = 'rally';
+// 站姿（27-01-02）：死球站定才有、每人不同；自己一動、別人一拋球、要做動作，當格就放掉；吹哨前後每個人先後壓低
+{ const w = make(true), q = { m: { position: { x: 3, y: 4, z: 0 }, visible: true } }; w.balls.push(q); w.VM.ball = q; w.VM.phase = 'dead'; const many = Array.from({ length: 12 }, () => av()), kinds = new Set();
+  for (const m of many) { P = run(w, m, 0.6); assert(m._rd.sd && P.rest && P.hab, '死球要有站姿'); assert(m._rd.sd.k !== 3 || m !== w.TP.av); kinds.add(m._rd.sd.k + '/' + m._rd.sd.s); } assert(kinds.size >= 4, '站法要有差別 ' + [...kinds]);
+  let m = many[0]; const s0 = m._rd.sd; run(w, m, 6); assert.notEqual(m._rd.sd, s0, '隔幾秒會換'); w.who = m; w.now += 16; assert.equal(w.LIFE.ready(m, w.AVP.idle, 1, false), w.AVP.idle); assert.equal(m._rd.sd, null, '一動就放掉'); assert.equal(m._rd.dn, 16);
+  run(w, m, 0.6); assert(m._rd.sd); w.now += 16; assert.equal(w.LIFE.ready(m, other0, 0, false), other0); assert.equal(m._rd.sd, null, '做動作就放掉');
+  w.TP.av = m; run(w, m, 0.6); assert.equal(m._rd.sd, null, '自己剛停下來先不擺'); run(w, m, 0.6); assert(m._rd.sd); w.TP.av = null;
+  w.VM.phase = 'serve'; w.VM.whT = w.now + 2500; run(w, m, 1); assert(m._rd.sd, '吹哨前還是放鬆站著'); w.toss = true; run(w, m, 0.02); assert.equal(m._rd.sd, null, '球一拋就準備'); assert.equal(m._rd.dn, 16); w.toss = false; run(w, m, 2.2); assert.equal(m._rd.sd, null, '吹哨後準備好'); w.VM.phase = 'rally'; run(w, m, 1); assert.equal(m._rd.sd, null, '來回中沒有'); }
 // 落地：跳一次算一次，跳越久越重；撲救不算
 a = av(); run(W, a, 0.3, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 1); const k1 = a._rd.k; run(W, a, 0.7, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 2); assert(a._rd.k > k1); a.fall = {}; run(W, a, 0.5, other, 0, true); run(W, a, 0.1); assert.equal(a._rd.n, 2);
 // 練習（沒開比賽）：球朝我飛來才壓低，飛走、在地上就站著
-W.VM.on = false; ball.m.position.x = 10; ball.v = { x: -8, z: 0 }; P = run(W, av(), 1); assert(P.mix > 0.7, '練習：球飛過來要壓低'); ball.v.x = 8; assert.equal(run(W, av(), 1), W.AVP.idle); ball.v.x = -8; ball.m.position.y = 0.1; assert.equal(run(W, av(), 1), W.AVP.idle); ball.m.position.y = 4; ball.m.position.x = 3; W.VM.on = true;
+W.VM.on = false; ball.m.position.x = 10; ball.v = { x: -8, z: 0 }; P = run(W, av(), 1); assert(P.mix > 0.7, '練習：球飛過來要壓低'); ball.v.x = 8; assert(!(run(W, av(), 1).mix > 0.05)); ball.v.x = -8; ball.m.position.y = 0.1; assert(!(run(W, av(), 1).mix > 0.05)); ball.m.position.y = 4; ball.m.position.x = 3; W.VM.on = true;
 // 第一人稱看自己：不動
 a = av({ _fpv: true }); assert.equal(run(W, a, 1), W.AVP.idle); assert.equal(a._rd, null);
 // 慢手機（已經自動降畫質）：離鏡頭 8 公尺外又離球遠的人只蹲低；近的、球附近的照做；邊界上不會來回切；落地照算

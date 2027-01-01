@@ -2558,6 +2558,8 @@ export function createGameCore(S = {}) {
     toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
   }
   function vbMarkSet(b) {
+    /* 1/2 第一下用上手接，連線送來的也叫「舉」（自己這台有分，只有第二下才標）：不是要扣的，不標攻擊點，照一般傳球畫落點圈。自己剛碰的那一刻 VM.tc 還沒更新，不看 */
+    if (VM.on && !VM.host && b.wireRemote && VM.tc && VM.tc[1] === 1 && !(b.mine && performance.now() - b.mineT < 30)) { b.setT = null; VB.setSpot = null; return; }
     b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9);
     if (VM.on && vbSentOver(b, pr)) { b.sentT = b.setT; VB.setSpot = null; return; }   // 送過網的球不是舉給人扣的：不標攻擊點，當成要接的球
     if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; else if (VM.on) VB.setSpot = null;   // 太平、到不了扣球高度：上一次舉球的攻擊點也不能留著

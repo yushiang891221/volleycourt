@@ -123,7 +123,6 @@ export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, e
 // 男生、女生各自的預設樣子（還沒設定過那個性別時用）
 export const REAL_DEFAULTS = [REAL_DEFAULT, { ...REAL_DEFAULT, sex: 1, hair: 0, eye: 4, brow: 4 }];
 export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4,16})?$/;   // 配件 12-15 起最多 16 碼（多留空位）
-export const REAL_BASE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/;   // 不含配件
 export const realBaseLen = (code) => (code[1] === '2' ? 16 : 13);
 // r2 → r1（拿掉眉毛顏色、眼型、眉型）：帳號資料庫還沒執行 029 SQL 時先存這個，外觀其他部分一樣
 export const realToR1 = (code) => (typeof code === 'string' && /^r2[0-9a-z]{12}\d{2}$/.test(code) ? 'r1' + code.slice(2, 11) + code.slice(14, 16) : code);

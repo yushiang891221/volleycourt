@@ -581,8 +581,8 @@ function diveBump(R, root, w, D, av, fy, bf = 1, F0 = null, sgn = 0) {
       if (C.lengthSq() > 1e-6 && T.lengthSq() > 1e-6) { C.normalize(); T.normalize(); let a = Math.acos(Math.max(-1, Math.min(1, C.dot(T)))); if (new THREE.Vector3().crossVectors(C, T).dot(ax3) < 0) a = -a;
         a = Math.max(-2.6, Math.min(2.6, a)); rotWorld(B.upperarm_l, ax3, a); rotWorld(B.upperarm_r, ax3, a); root.updateMatrixWorld(true); } }
   };
-  const ds = R.ds || 1, tries = bw0 > 0.01 && DIVE_CLEAR.on ? [1, 0.6, 0.3, 0] : [1];
-  let ok = false; for (const t of tries) { solve(t, false); if (!DIVE_CLEAR.on || armPen(B, ds, fy) < 0.01 * ds) { ok = true; break; } }
+  const ds = R.ds || 1, tries = bw0 > 0.01 ? [1, 0.6, 0.3, 0] : [1];
+  let ok = false; for (const t of tries) { solve(t, false); if (armPen(B, ds, fy) < 0.01 * ds) { ok = true; break; } }
   if (!ok) solve(0, true);   // 連動作本來的平台都穿（上一格還對著球、平台方向慢慢追過來）：這格直接換成本來的平台
   headLook(R, bw > 0.01 ? av._db.clone().sub(wpos(B.head)) : A, 1, 0.9);   // 頭看球
   const qb = names.map(n => B[n].quaternion.clone());
@@ -628,7 +628,6 @@ function armPen(B, ds, fy) {
   }
   return s;
 }
-export const DIVE_CLEAR = { on: true };   // 量測、比較用：false＝撲救照舊全對準球（會穿模）
 // 全身最低點的高度（世界座標）：身體各部位照粗細、頭、鞋底
 function lowest(R, ds, noArms = false) {   // noArms：手臂等一下會被換掉（撲救墊球平台），不算
   const B = R.B, T = R.T; let low = Infinity;
@@ -925,6 +924,10 @@ function shortsMats(R) {
   const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide })); ol.onBeforeCompile = (sh) => { moveVert(sh, U); olShader(sh, 0.0022, 'objectNormal'); }; ol.customProgramCacheKey = () => 'realShortsOl';
   return { m, ol };
 }
+//   模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面照真正的寬度平平貼上去，越靠近側邊越接回角度，前後才接得起來（12-13 基本球衣也一樣，以前只有球隊設計）；袖子照原本
+//   左右接起來的地方會跳一整圈，扣掉才不會出現一條線
+//   側邊線只到腋下，不畫到肩膀上
+//   無袖的袖洞滾邊
 function jerseyMats(R) {
   const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, ...moveUniforms(), uSlv: { value: new THREE.Color() }, uFlat: { value: R.T.jerseyW || 1 }, ...clothUniforms(R.T) };
   const patch = (sh, frag) => {
@@ -934,15 +937,15 @@ function jerseyMats(R) {
     sh.vertexShader = 'attribute vec3 tp;\nattribute vec4 cl;\nattribute float tt;\nattribute float edge;\nvarying vec4 vCl;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt; vEdge = edge; vCl = cl;');
     sh.fragmentShader = 'uniform vec3 uTrim, uSlv;\nuniform float uSide, uFlat;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + CLOTH_HEAD + sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + CLOTH_NORMAL).replace('#include <map_fragment>', `
       #ifdef USE_MAP
-        /* 模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面照真正的寬度平平貼上去，越靠近側邊越接回角度，前後才接得起來（12-13 基本球衣也一樣，以前只有球隊設計）；袖子照原本 */
+
         float aF = atan(abs(vTp.x), abs(vTp.z)) / 1.570796, off = mix(abs(vTp.x) / uFlat, 0.25 * aF, smoothstep(0.6, 1.0, aF)) * sign(vTp.x);
         vec2 dUv = vec2(vTp.z >= 0.0 ? 0.75 + off : 0.25 - off, vMapUv.y), gx = dFdx(dUv), gy = dFdy(dUv);
-        gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);   /* 左右接起來的地方會跳一整圈，扣掉才不會出現一條線 */
+        gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);
         diffuseColor *= textureGrad(map, dUv, gx, gy);
       #endif
       float sideD = abs(abs(atan(vTp.x, vTp.z)) - 1.5708);
-      float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt) * (1.0 - smoothstep(uPit.y - 0.03, uPit.y, vTp.y));   /* 側邊線只到腋下，不畫到肩膀上 */
-      side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));   /* 無袖的袖洞滾邊 */
+      float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt) * (1.0 - smoothstep(uPit.y - 0.03, uPit.y, vTp.y));
+      side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));
       diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);
 ${CLOTH_COLOR}`);
   };
@@ -1501,7 +1504,6 @@ function addDeco1(gf, groups, Df, n, S, side) {
   const m = new THREE.Mesh(decoGeo(n, side), DECO_M ||= toon({ color: 0xffffff, vertexColors: true })); at.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.deco = n; gf.add(m); makeOutline(m, 0.0013);
 }
 const ACC_M = new Map(), accM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!ACC_M.has(k)) ACC_M.set(k, toon({ color: c, ...o })); return ACC_M.get(k); };
-function hangOn(bone, obj, wp, wq) { bone.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(wp, wq || new THREE.Quaternion(), V(1, 1, 1)); m.premultiply(bone.matrixWorld.clone().invert()); m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
 // 項鍊、護腕的形狀在模板上量一次（站姿）；每個人物複製一份掛到自己的骨頭
 function accPrep(T) {
   if (T.acc) return T.acc;
@@ -1730,7 +1732,7 @@ function capUnit(dark) {
   });
   // 帽簷：從帽緣往前伸，中間平、兩邊往下彎；上面兩道車線、下面暗一點
   build(24, 14, (i, j) => {
-    const v = j / 14, a = (i / 12 - 1) * 1.2, e = 0.6 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.72, d = (v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45) * e, dn = v < 0.5 ? 0 : 0.026;
+    const v = j / 14, a = (1 - i / 12) * 1.2, e = 0.6 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.72, d = (v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45) * e, dn = v < 0.5 ? 0 : 0.026;
     return [Math.sin(a) * (0.985 + d * 0.42), -HAT_LIP * 0.35 - dn - d * 0.13 - 0.8 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d, v >= 0.5 ? 0.72 : j === 2 || j === 4 || j === 6 ? soft : 1];
   });
   // 開口下面的扣帶
@@ -1845,7 +1847,6 @@ function tailUnderCap(g, gf, hat, bun) {
 
 // 顏色跟測試頁一致：遊戲的燈比測試頁暗、色調處理（AgX）偏灰 → 角色材質自己補亮度、飽和度（只影響新角色，球館不變）
 export const REAL_LIGHT = { uBoost: { value: 1.9 }, uSat: { value: 1.25 } };
-export function setRealLight(boost, sat) { if (boost != null) REAL_LIGHT.uBoost.value = boost; if (sat != null) REAL_LIGHT.uSat.value = sat; }
 // 角色的陰影用自己的材質（有骨架、沒骨架各一個）：three.js 預設全場共用一個，畫影子時在兩種模型之間換來換去，每換一次就重新查一次著色程式，
 //   而且會用哪一種程式要看畫的順序，開賽那一格才冒出新的要編譯（12-12 開局卡頓）。有鏤空的頭髮（alphaTest）照預設
 const DEPTH = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
@@ -2120,7 +2121,7 @@ function footStep(av, R, dt, gs) {
     if (fwdK > 0.3 && Math.abs(aT - st.gy) < 0.15) for (const f of st.f) if (f.sw && st.mt < 1.5) { const T2 = Math.max(0.12, Tc - Ts); if (f.sw.T > T2 + 1e-3) { const u = Math.min(1, f.sw.t / f.sw.T), Tn = f.sw.T + (T2 - f.sw.T) * Math.min(1, dt * 10); f.sw.T = Tn; f.sw.t = u * Tn; f.sw.rs = true; } }   // 往前起步加速：空中那腳跟著越來越快的節奏提早落地（進度不變；側併步不用，會打亂兩腳的先後）
   } else { st.mt = 0; if (!st.f.some((f) => f.sw)) {   // 站著：腳離站位太遠（約 15 cm）或轉超過約 35 度就踏一步；剛踏完一步 0.6 秒內門檻減半（另一腳跟著收）
     st.idleT += dt; let j0 = -1, worst = st.idleT < 0.6 ? 0.45 : 1;
-    for (const [j, f] of st.f.entries()) { const s = Math.max(drift(j) / ((av._stgOn ? 0.045 : 0.15) * ds), Math.abs(wrapA(yaw - f.yaw)) / (av._stgOn ? 0.2 : 0.6)); if (s > worst) { worst = s; j0 = j; } }
+    for (const [j, f] of st.f.entries()) { const s = Math.max(drift(j) / ((av._stgOn ? 0.045 : av._stand ? 0.06 : 0.15) * ds), Math.abs(wrapA(yaw - f.yaw)) / (av._stgOn ? 0.2 : 0.6)); if (s > worst) { worst = s; j0 = j; } }
     if (j0 >= 0) lift(st.f[j0], av._stgOn ? 0.16 : 0.24, (av._stgOn ? 0.025 : 0.05) * ds);
   } }
   for (const [j, f] of st.f.entries()) if (!f.sw && !st.f[1 - j].sw && drift(j) > travel * 0.5 + 0.3 * ds) { lift(f, Math.min(0.3, 0.18 + (0.2 * drift(j)) / ds), liftH); st.nf = (st.nf || 0) + 1; }   // 卡住（被撞開、速度突然變大）：馬上跨一步（nf＝次數，量測用）
@@ -2278,25 +2279,13 @@ const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.31;   // 12-11 使用者「�
 // 12-17 效能（使用者「電腦可以到多少fps」，效能線轉交）：driveReal 每格每人約 2200 次矩陣乘法，其中一半是「讀世界位置／方向」——
 //   three.js 的 getWorldPosition／getWorldQuaternion 每讀一次都把那根骨頭往上整串祖先重算（約 10 層），但這裡每次改骨頭之後都已經
 //   updateMatrixWorld 過，算出來跟存著的 matrixWorld 一模一樣 → driveReal 執行期間改成直接讀存著的（結果逐位元相同，只是不重算）。
-//   ?realslow＝照舊（比對用）；?realchk＝每次讀都另外從頭算真值比對，記下有沒有讀到舊的（window.__realRF.chk）
-const RF_Q = (globalThis.location && globalThis.location.search) || '';
-export const RF = { on: !/[?&]realslow\b/.test(RF_Q), chk: /[?&]realchk\b/.test(RF_Q) ? { n: 0, bad: 0, max: 0, at: {} } : null };
-if (RF.chk || /[?&]realslow\b/.test(RF_Q)) globalThis.__realRF = RF;
+//   （12-17 比對用的 ?realslow、?realchk 27-01-02 拿掉：早就驗過，省下載）
 const O3P = THREE.Object3D.prototype, GWP0 = O3P.getWorldPosition, GWQ0 = O3P.getWorldQuaternion, RF_V = new THREE.Vector3(), RF_S = new THREE.Vector3();
-function rfPure(o) {   // 偵錯：不靠存著的矩陣、從最上層一路乘下來的真值
-  const m = o.matrixAutoUpdate ? new THREE.Matrix4().compose(o.position, o.quaternion, o.scale) : o.matrix.clone();
-  return o.parent ? rfPure(o.parent).multiply(m) : m;
-}
-function rfChk(o) {
-  const C = RF.chk, a = rfPure(o).elements, b = o.matrixWorld.elements; let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
-  C.n++; if (d > 1e-5) { C.bad++; C.max = Math.max(C.max, d); const s = new Error().stack.split('\n').slice(3, 7).map(x => x.trim().replace(/\(http[^)]*\/js\//, '(').replace(/^at /, '')).join(' < ') + ' [' + o.name + ']'; C.at[s] = Math.max(C.at[s] || 0, d); }
-}
 //   自己那一節照舊重算（骨頭剛轉回原位還沒 update 就讀，例如攔網聳肩轉回來），只是不往上重算祖先
 function rfUp(o) { if (o._treeLate) rfUp(o.parent); o.updateWorldMatrix(false, false); }   // 手指：從手掌一節一節算下來
-function rfGWP(t) { if (this._treeLate) rfUp(this.parent); this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); return t.setFromMatrixPosition(this.matrixWorld); }
-function rfGWQ(t) { if (this._treeLate) rfUp(this.parent); this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); this.matrixWorld.decompose(RF_V, t, RF_S); return t; }
+function rfGWP(t) { if (this._treeLate) rfUp(this.parent); this.updateWorldMatrix(false, false); return t.setFromMatrixPosition(this.matrixWorld); }
+function rfGWQ(t) { if (this._treeLate) rfUp(this.parent); this.updateWorldMatrix(false, false); this.matrixWorld.decompose(RF_V, t, RF_S); return t; }
 export function driveReal(av, dt) {
-  if (!RF.on) return driveReal0(av, dt);
   O3P.getWorldPosition = rfGWP; O3P.getWorldQuaternion = rfGWQ;
   liteTop(av.real && av.real.root);
   try { driveReal0(av, dt); } finally { liteTop(null); O3P.getWorldPosition = GWP0; O3P.getWorldQuaternion = GWQ0; }
@@ -2308,8 +2297,8 @@ function driveReal0(av, dt) {
   const ds = R.ds || 1;   // 顯示縮放（大廳、建角色畫面把人縮成跟原本公仔差不多高，鏡頭不用改）
   root.scale.setScalar(T.k * ds / gs);
   // 12-17 效能：真人骨架（root）等一下整個重設、重擺，這裡只更新 av.g 自己和公仔骨架；第 1 步每根骨頭只算自己那一節（S1），
-  //   擺完第 2 步 root 一定整個重新 update → 最後每根骨頭的矩陣跟以前逐位元相同。RF.on＝false（?realslow）照舊
-  const S1 = RF.on && root.parent === g ? new Set([root]) : null;   // root 不是直接掛在 av.g 底下（不會發生）就照舊
+  //   擺完第 2 步 root 一定整個重新 update → 最後每根骨頭的矩陣跟以前逐位元相同
+  const S1 = root.parent === g ? new Set([root]) : null;   // root 不是直接掛在 av.g 底下（不會發生）就照舊
   if (S1) { if (g.treeLite) g.treeLite(); else { g.updateWorldMatrix(false, false); for (const c of g.children) if (c !== root) c.updateMatrixWorld(true); } root.updateMatrix(); root.matrixWorld.multiplyMatrices(g.matrixWorld, root.matrix); }
   else g.updateMatrixWorld(true);
   const gq = g.getWorldQuaternion(new THREE.Quaternion()), gp = g.getWorldPosition(new THREE.Vector3()), up = V(0, 1, 0);
@@ -2361,7 +2350,7 @@ function driveReal0(av, dt) {
   // 12-10 使用者「四個動作都要用正確部位接觸」「電腦也修好」：電腦舉球、接球、攔網常在球離肩膀 0.8～1.1 m 時碰（手臂約 0.55 m），手離球 9～130 cm
   //   → 球在手臂外時身體往球那邊挪（水平最多 0.5 m、往上最多 0.15 m／空中 0.3 m，像跨一步、墊腳），手才碰得到球；碰完慢慢回來。只動畫面，判定、球路不變
   //   舉球對準真正的球（setB），其他動作對準 07-net.js realStepBall 預測的碰球點（av._stepB）；扣球由 spikeOnBall 自己補
-  { const sh = V(0, 0, 0), tgt = tk === 'set' && SND_ON.v && jy < 0.05 ? null /* 站著舉球改用 setReach 踏步 */ : setB && w > 0.02 ? setB : tk === 'block' || (tk === 'bump' && av._rcv && RCV_ON.v && !av._db) ? null : av._stepB,   /* 攔網不跨（12-11 使用者：像刻意去找球） */ tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
+  { const sh = V(0, 0, 0), tgt = tk === 'set' && jy < 0.05 ? null /* 站著舉球改用 setReach 踏步 */ : setB && w > 0.02 ? setB : tk === 'block' || (tk === 'bump' && av._rcv && !av._db) ? null : av._stepB,   /* 攔網不跨（12-11 使用者：像刻意去找球） */ tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
     if (tgt && tw > 0.01) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
       if (setB && av._one && av._one.w > 0) mid.lerp(wpos(B['upperarm_' + av._one.sd]), av._one.w);   // 單手舉球：從那隻手的肩膀算，身體不用往網子跨那麼多
@@ -2513,7 +2502,7 @@ function driveReal0(av, dt) {
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
-  if (readyStep) readyStep(av, R, dt);   // 12-29 樣板一球：等球的預備姿勢、落地沉一下（開關關著沒有 av._rd）
+  if (readyStep) readyStep(av, R, dt, gesKit);   // 12-29 樣板一球：等球的預備姿勢、落地沉一下（開關關著沒有 av._rd）
   if (av._hop > 0) { root.position.y += av._hop * ds / gs; root.updateMatrixWorld(true); }   // 12-24 防守墊步離地幾公分，只動畫面
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
@@ -2836,7 +2825,6 @@ function recvCenter(av, R) {
 //   碰球前約 0.3 秒：近的那隻腳踏出去、身體沉下去、上身轉向球，讓球剛好落在前臂中段；碰到之後腿把身體往上送一下，再收腳站回來
 //   前臂上下的角度交給 bumpOnBall（只轉手臂，剩一點點）。第一人稱身體少動（鏡頭跟著頭，會晃），多用轉肩。只動畫面
 const RCV = { lead: 0.32, back: 0.42, side: 0.45, fore: 0.42, rear: 0.4, down: 0.34, up: 0.09, yaw: 0.5, turn: 1.7, mid: 0.62 };
-export const RCV_ON = { v: true };
 // 12-26 使用者「為什麼我看不出有四種動作重作」：從背後看手被身體擋住，只剩身體高低和腳看得出來 → 等球先站寬、蹲低，球快到時腿往上站去迎球（碰球點不變），碰完後腳往前跟一小步再回來
 //   第一人稱不動（鏡頭、手跟以前一樣）；正在跑、來不及準備、球很高、已經蹲著的，照比例少做。只動畫面
 const RCX = { lead: 0.43, dip: 0.21, low: 0.05, wide: 0.86, up: 0.08, fwd: 0.1, step: 0.24, floor: 0.5 };
@@ -2870,7 +2858,7 @@ function reachFade(av, R, S, dt) {
 }
 function recvReach(av, R, dt, ds) {
   const A = av._rcv, B = R.B, S = R.rcv || (R.rcv = { k: 0, on: false, u0: 0, t0: RCV.lead, x: V(0, 0, 0), a: 0, ft: 'l', rel: 1, x0: V(0, 0, 0), a0: 0, ex: 0, tw: RCX.lead, th: 9, hc: false });
-  if (!RCV_ON.v || !B.hand_l || !B.spine_01 || av._fa > 0.05) { S.x.set(0, 0, 0); S.a = 0; S.on = false; S.rel = 1; S.by = null; S.cy = 0; S.hc = false; S.ex = 0; S.o = null; if (av._fa > 0.05 && B.spine_01 && !av._fpv) reachFade(av, R, S, dt); else S.lk = 0; return; }
+  if (!B.hand_l || !B.spine_01 || av._fa > 0.05) { S.x.set(0, 0, 0); S.a = 0; S.on = false; S.rel = 1; S.by = null; S.cy = 0; S.hc = false; S.ex = 0; S.o = null; if (av._fa > 0.05 && B.spine_01 && !av._fpv) reachFade(av, R, S, dt); else S.lk = 0; return; }
   const g = V(0, 0, 0).setFromMatrixPosition(av.g.matrixWorld), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), UP = V(0, 1, 0);
   let up = 0, foot = 0, hf = null, X;   // foot 腳抬起來的高度；hf＝碰完那隻腳先踩著，晚一點才收回來
   //   姿勢切換時骨盆會一格被墊高 8～17 公分（貼地那步穿進地板馬上推上來）→ 每秒最多升降 2.2 公尺，超過的分幾格補完；腳照樣踩在原地
@@ -2924,10 +2912,9 @@ function recvReach(av, R, dt, ds) {
 //   等球：近的那隻腳踏過去，球在額頭前上方，膝蓋沉下去；兩手在碰球點下方等，不去追球
 //   碰到：0.12 秒內手往球飛的方向送、腿伸直，然後把手交還給姿勢（手留在上面）、腳收回來。只動畫面
 const SND = { lead: 0.38, side: 0.4, fore: 0.42, rear: 0.34, down: 0.15, up: 0.1, front: 0.2, back: 0.08, reach: 0.74, ext: 0.24, push: 0.12, back2: 0.42 };
-export const SND_ON = { v: true };
 function setReach(av, R, dt, ds, jy) {
   const A = av._snd, B = R.B, S = R.snd || (R.snd = { on: false, t0: SND.lead, x: V(0, 0, 0), x0: V(0, 0, 0), px: V(0, 0, 0), w: 0, ft: 'l', W: { l: null, r: null } });
-  if (!SND_ON.v || !A || !B.hand_l || !R.T.handRest || av._db || (!A.on && A.push < 0 && S.w < 0.01 && S.x.lengthSq() < 1e-5)) { S.on = false; S.w = 0; S.x.set(0, 0, 0); S.W.l = S.W.r = null; if (av._db && !av._fpv) reachFade(av, R, S, dt); else S.lk = 0; S.gw = jy > 0.05 ? 0 : 1; return; }
+  if (!A || !B.hand_l || !R.T.handRest || av._db || (!A.on && A.push < 0 && S.w < 0.01 && S.x.lengthSq() < 1e-5)) { S.on = false; S.w = 0; S.x.set(0, 0, 0); S.W.l = S.W.r = null; if (av._db && !av._fpv) reachFade(av, R, S, dt); else S.lk = 0; S.gw = jy > 0.05 ? 0 : 1; return; }
   const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(F.z, 0, -F.x), UP = V(0, 1, 0), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), air = jy > 0.05, lim = A.fp ? 0.3 : 1, P = A.p;
   const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), mid = SL.add(SR).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l)), back = !!av._setBk;
   let foot = 0, wT = 0, push = 0, hop = 0;
@@ -3007,7 +2994,7 @@ function bumpOnBall(av, R, dt) {
   const ql = B.upperarm_l.quaternion.clone(), qr = B.upperarm_r.quaternion.clone(), turn = (a) => { B.upperarm_l.quaternion.copy(ql); B.upperarm_r.quaternion.copy(qr); rotWorld(B.upperarm_l, axis, a); rotWorld(B.upperarm_r, axis, a); R.root.updateMatrixWorld(true); };
   turn(ang);
   //   12-16 撲救：球太貼身時讓球貼到前臂上面會把手臂轉進胸口／大腿裡 → 轉到剛好不穿就停（手留在身體前面）
-  if (av._db && DIVE_CLEAR.on) { const ds = R.ds || 1, fy = wpos(av.g).y + 0.022; if (armPen(B, ds, fy) > 0.01 * ds) { let lo = 0, hi = 1; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; turn(ang * m); if (armPen(B, ds, fy) > 0.01 * ds) hi = m; else lo = m; } turn(ang * lo); } }
+  if (av._db) { const ds = R.ds || 1, fy = wpos(av.g).y + 0.022; if (armPen(B, ds, fy) > 0.01 * ds) { let lo = 0, hi = 1; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; turn(ang * m); if (armPen(B, ds, fy) > 0.01 * ds) hi = m; else lo = m; } turn(ang * lo); } }
   R.bbK = k; R.bbHold = 0; R.bbDir = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(S);
 }
 // 網子：遊戲擋人只看站的那一點離網多遠（照以前的小公仔設的）；新角色比較高大、跑步前傾手往前擺會伸進網子 →

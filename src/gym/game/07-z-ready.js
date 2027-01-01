@@ -5,7 +5,7 @@
 //   12-29 省計算：站姿和預備之間只看壓低幾成 → 分 512 段，每段算一次存著大家共用（一段不到 0.1 度，下一步還會再順過；拿到的人只能讀、不能改）
 if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P, sp, air) => {
   if (!av.real || av._fpv || (av === TP.av && FPBODY.act)) { av._rd = null; return P; }   // 第一人稱看自己：不動，鏡頭不能跟著晃
-  const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, cAt: now, up: 0 });
+  const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, cAt: now, sAt: now, up: 0 });
   X.s = RP.on ? (RP.playing ? RP.speed : 0) : 1; const dt = Math.min(0.1, (now - X.at) / 1000) * X.s; X.at = now; X.sp = sp;
   // 落地：在空中多久＝多重
   if (air && !av.fall) X.up += dt; else { if (X.up > 0.12 && !av.fall) { X.n++; X.k = clamp(0.35 + (X.up - 0.2) * 1.5, 0.35, 1); } X.up = 0; }
@@ -32,6 +32,18 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
   const idle = !air && !av.fall && (P === AVP.idle || P.rest);
   if (!idle || sp > 0.3 || av._rx || av._spl || Math.abs(av._turn || 0) > 0.6 || av._ges || av._hi5 || av._bonk || av._bonkd) X.cAt = now;   // 有在動：等一下 LIFE.calm 照舊每張算
   X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
+  // 27-01-02 死球、等發球：站得像真人（js/avatar-ready.js STAND）。球一拋起來、自己一動、要做動作就馬上放掉；吹哨前後陸續壓低，不會全場一起蹲
+  if (LIFE.sp !== VM.phase) { LIFE.sp = VM.phase; LIFE.st = now; }
+  const wh = VM.on && VM.phase === 'serve' && !emoTossed(), t9 = Number.isFinite(VM.whT) ? VM.whT - 700 : LIFE.st + 1800, me = av === TP.av;
+  const can = idle && !RP.on && !X.far && !(av._held && av._held.visible) && av.realSeat == null && !av._rx && sp < 0.3 && (VM.on ? LIFE.rS.has(av) && (VM.phase === 'dead' || wh && now < t9 + 900 * X.r) : lo === 0);
+  if (!can) { X.sAt = now; X.dn = wh && sp < 0.3 && idle ? 5 : 16; }
+  const on = can && now - X.sAt > (me ? 900 : 120 + 300 * X.r);
+  if (!on) X.sd = null;
+  else if (!X.sd || now > X.sN) {   // 每 3～5.5 秒換一次：多半只換重心在哪隻腳，偶爾換站法；每個人不一樣
+    const z = X.sz = ((X.sz ?? X.r) + 0.381966) % 1, o = X.sd, k = o && z < 0.55 ? o.k : z < 0.42 ? 0 : z < 0.66 ? 1 : z < 0.86 || me || !VM.on ? 2 : 3, s = o ? -o.s : z * 7 % 1 < 0.5 ? 1 : -1;
+    X.sd = { k, s, n: (X.sc = (X.sc || 0) + 1) }; X.sN = now + 3000 + 2500 * ((z * 13) % 1); if (!o || o.k !== k) { const f = s > 0 ? 0 : 1, h = k === 3 ? 0.14 : 0.05 + 0.03 * X.r, q = k === 3 ? 0 : 0.15; X.sP = { ...AVP.idle, hab: [h, h], hip: [0.02, 0.02], kn: [0.04, 0.04], rest: true }; X.sP.hip[f] += q; X.sP.kn[f] += q; }
+  }
+  if (av._stand = !!X.sd) { X.lo = 0; return X.sP; }
   return idle && X.lo > 0.02 ? (LIFE.rm ||= [])[X.i = Math.round(X.lo * 512)] || (LIFE.rm[X.i] = { ...avMix(AVP.idle, AVP.ready, X.i / 512), rest: true }) : P;
 };
 // 手機省計算（12-29 使用者「等改輕一點再上正式站」）：站著沒事、離球遠的人，手腳三張算一次（一秒不到 30 張時兩張一次），中間平均接過去（07-net.js realSync、rsMid、rsNext），每張照樣都在動

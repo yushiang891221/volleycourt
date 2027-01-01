@@ -71,4 +71,3 @@ export function pastShot(p) {
   try { const w = JSON.parse(p[TEAM_WEAR_KEY] || 'null'); if (w && w.code) kit = { design: w.code }; else if (p[TEE_KEY] != null) kit = { tee: +p[TEE_KEY] }; } catch {}
   return { at: 'set', look: encodeReal(L.real), eq: encodeEquip(fitEquip(decodeEquip(p[EQUIP_KEY] || '') || {}, L)), kit };
 }
-export const teamIdxNow = () => { const w = readTeamWear(); return w ? w.idx : -1; };

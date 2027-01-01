@@ -4,7 +4,6 @@
 //   3. 橘隊、白隊的花樣（使用者 12-26 從三種裡選「1」深色肩膀）：drawKit（球衣）、drawKitShorts（球褲）
 import * as THREE from 'three';
 import { onShade } from './look-shade.js';
-const SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 // ---------- 皺摺 ----------
 // 12-26 使用者「衣服看起來皺著還是太多 感覺有點刻意」→ 畫上去的皺摺全部拿掉（以前有一張大家共用的皺摺圖），布的形狀靠寬鬆的版型和晃動；球褲的也拿掉（「褲子皺褶還是很多啊」）
 const lerp = (a, b, t) => a + (b - a) * t, st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -208,12 +207,13 @@ float ln(float d, float w) { float f = fwidth(d) * 0.75; return (1.0 - smoothste
 //   顏色都照原本的，只多明暗；4～5.3 公尺慢慢淡掉（再遠的人換成併好的模型，本來就沒有這些）；省電時跟車線一起關
 export const gearUniforms = (k, m) => ({ uGk: { value: k }, uGm: { value: m }, uFold: ON });
 export const GEAR_HEAD = 'uniform float uGk, uGm, uFold; varying vec2 vGd; vec2 gDH = vec2(0.0);\nfloat gLn(float d, float w) { float f = fwidth(d) * 0.75; return (1.0 - smoothstep(w - f, w + f, abs(d))) * min(1.0, w / max(f, 1e-5) * 1.2); }\n';
+//   織紋：襪子直的、護膝橫的
 export const GEAR_COLOR = `
   float gFar = uFold > 0.5 && uGk < 2.5 ? 1.0 - smoothstep(4.0, 5.3, vViewPosition.z) : 0.0;
   if (gFar > 0.0) {
     float a = atan(vGd.x, vGd.y), y0 = (vGy - uLo) * uGm, y1 = (uHi - vGy) * uGm, e = min(y0, y1), H = y0 + y1, dk = 0.0, lt = 0.0;
     vec2 da = vec2(dFdx(a), dFdy(a)), dy = vec2(dFdx(y0), dFdy(y0)); da -= floor(da / 6.283185 + 0.5) * 6.283185;
-    float ph = uGk > 0.5 && uGk < 1.5 ? a * 40.0 : y0 * 1500.0, amt = 0.0; vec2 dp = uGk > 0.5 && uGk < 1.5 ? da * 40.0 : dy * 1500.0;   /* 織紋：襪子直的、護膝橫的 */
+    float ph = uGk > 0.5 && uGk < 1.5 ? a * 40.0 : y0 * 1500.0, amt = 0.0; vec2 dp = uGk > 0.5 && uGk < 1.5 ? da * 40.0 : dy * 1500.0;
     if (uGk < 0.5) { vec2 q2 = vec2(a / 0.98, (y0 / H - 0.5) / 0.35); float q = length(q2), pad = 1.0 - smoothstep(0.95, 1.0, q);
       dk += 0.42 * gLn((q - 1.0) * H * 0.35, 0.0016); lt += 0.10 * pad * (1.0 - q * q); vec2 dq = (q2.x * da / 0.98 + q2.y * dy / (H * 0.35)) / max(q, 0.05); gDH -= pad * 0.012 * smoothstep(0.35, 1.0, q) * dq;
       amt = (1.0 - pad) * 0.6; dk += 0.35 * gLn(e - 0.013, 0.0010); }
@@ -228,25 +228,31 @@ export const GEAR_NORMAL = `
     normal = normalize(abs(dt) * normal - sign(dt) * (gDH.x * rX + gDH.y * rY)); }
 `;
 // 在貼圖顏色算完之後：dUv、gx、gy（身體那塊的貼圖位置）已經有了
+//   離袖子接縫幾公尺（正的＝袖子）
+//   腋下以下、不是手臂的布：不是袖子（女生的下擺比肩線寬，以前腰側會多一條弧線）
+//   袖子單色，花紋和字不會畫到袖子上
+//   車線、虛線、羅紋
+//   衣服裡面
 export const CLOTH_COLOR = `
-  vec3 cP = vec3(abs(vTp.x), vTp.yz); vec2 cX = cP.xy - uPit.xy; float cE = dot(cX, uKit.y > 0.5 ? uSeam.zw : uSeam.xy);   /* 離袖子接縫幾公尺（正的＝袖子） */
-  if (vTt > 0.9 && cX.y * uCk < -0.06) cE = -1.0;   /* 腋下以下、不是手臂的布：不是袖子（女生的下擺比肩線寬，以前腰側會多一條弧線） */
+  vec3 cP = vec3(abs(vTp.x), vTp.yz); vec2 cX = cP.xy - uPit.xy; float cE = dot(cX, uKit.y > 0.5 ? uSeam.zw : uSeam.xy);
+  if (vTt > 0.9 && cX.y * uCk < -0.06) cE = -1.0;
   if (uKit.x > 0.5) {
-    float isArm = smoothstep(-0.0012, 0.0012, cE); diffuseColor.rgb = mix(diffuseColor.rgb, uSlv, isArm);   /* 袖子單色，花紋和字不會畫到袖子上 */
+    float isArm = smoothstep(-0.0012, 0.0012, cE); diffuseColor.rgb = mix(diffuseColor.rgb, uSlv, isArm);
     float cuff = 1.0 - smoothstep(uKit.w - 0.001, uKit.w + 0.001, vCl.y); diffuseColor.rgb = mix(diffuseColor.rgb, uCuffC, cuff);
     float cw = 0.021 + (vTp.z > 0.0 ? uKit.z * max(0.0, 1.0 - abs(vTp.x) * uCk / 0.055) : 0.0), neck = 1.0 - smoothstep(cw - 0.0008, cw + 0.0008, vCl.x); diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, neck);
-    { float fine = uFold * (1.0 - smoothstep(5.5, 7.0, vViewPosition.z)); gRib = neck * fine;   /* 車線、虛線、羅紋 */
+    { float fine = uFold * (1.0 - smoothstep(5.5, 7.0, vViewPosition.z)); gRib = neck * fine;
     float sm = fine * max(ln(cE, 0.0011) * (1.0 - neck), max(ln(vCl.x - cw, 0.0011), ln(vCl.y - uKit.w, 0.0011)));
     diffuseColor.rgb *= 1.0 - 0.5 * sm;
     float dash = fine * step(0.35, fract((abs(vTp.x) + abs(vTp.z)) * uCk / 0.0055)), sh2 = max(ln(vCl.z - 0.019, 0.0009), ln(vCl.z - 0.024, 0.0009)) * (1.0 - isArm) + ln(cE + 0.006, 0.0008) * step(cw + 0.004, vCl.x);
     diffuseColor.rgb *= 1.0 - 0.34 * min(1.0, sh2) * dash;
     diffuseColor.rgb *= 1.0 - fine * 0.22 * (1.0 - smoothstep(0.0, 0.007, abs(cE))) * (1.0 - neck) - fine * 0.18 * (1.0 - smoothstep(0.0, 0.006, abs(vCl.x - cw))); }
   }
-  if (vCl.w > 0.5) diffuseColor.rgb *= vec3(0.30, 0.29, 0.34);   /* 衣服裡面 */
+  if (vCl.w > 0.5) diffuseColor.rgb *= vec3(0.30, 0.29, 0.34);
 `;
 // 領口的羅紋：改受光的方向（跟 three 的凹凸貼圖同一個算法）
+//   斜度要在「條件」外面算，不然領口邊上會有黑點
 export const CLOTH_NORMAL = `
-  { float rb = atan(vTp.x, vTp.z) * 95.0, rw = fwidth(rb); vec2 dH = vec2(dFdx(rb), dFdy(rb)); vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition);   /* 斜度要在「條件」外面算，不然領口邊上會有黑點 */
+  { float rb = atan(vTp.x, vTp.z) * 95.0, rw = fwidth(rb); vec2 dH = vec2(dFdx(rb), dFdy(rb)); vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition);
     if (gRib > 0.0) { dH *= cos(rb) * 0.0006 * gRib * (1.0 - smoothstep(0.8, 2.0, rw)); vec3 rX = cross(sY, normal), rY = cross(normal, sX); float dt = dot(sX, rX); if (abs(dt) > 1e-12) normal = normalize(abs(dt) * normal - sign(dt) * (dH.x * rX + dH.y * rY)); } }
 `;
 

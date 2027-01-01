@@ -23,7 +23,6 @@ export function spec(at, L, more = {}, eq = {}, kit = 'orange', bald = false) {
 }
 // 染髮：轉到看得出染在哪的角度拍
 export const specDye = (L, more) => ({ ...spec('hair', L, more), yaw: dyeYaw(L.sex, more.hair, more.dye) });
-export const specFull = (L, eq, kit) => ({ at: 'set', look: L, eq, kit, bald: false });
 const keyOf = (s) => VER + JSON.stringify([s.at, encodeReal(s.look), encodeEquip(s.eq) || '', s.kit, s.bald ? 1 : 0, s.bg || '', s.yaw ?? '']);
 export const shotUrl = (s) => (s && CACHE.get(keyOf(s))) || '';
 
