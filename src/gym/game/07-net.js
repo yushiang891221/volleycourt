@@ -1034,7 +1034,7 @@ function rsMid(R, now, m = 0) {   // 剛算好的姿勢記下來，畫面上先�
 function rsTrue(R) { const H = R && R.hp; if (H && H.mid) { H.mid = false; rsPut(R, H.b); } }   // 擺到位（沒算的那格、下一次重算之前）
 function rsNext(R) { const H = R.hp; if (H && H.mid && H.m && ++H.i < H.m) rsPut(R, H.a, H.b, H.i / H.m); else rsTrue(R); }   // 沒算的那格：往前走一步，最後一步剛好到位
 function realSync() {
-  if (!REAL_ON) return; const now = performance.now();
+  if (!REAL_ON) return; const now = performance.now(), clk = vmWireNow();   /* clk＝螢幕換這一張的時間：人走的距離照它算，手腳、腳步的 dt 也要照它，不然腳速每格忽大忽小（1/1 動作部門抓到） */
   let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
   /* 12-17 使用者問「電腦可以到多少 fps」→ 正式站電腦約四分之一只有 27～34 張，卡在處理器（每格遊戲自己算 20～29 ms）；
      本機量：每格約一半花在這裡（12 個人的手腳，每格約 3 萬次矩陣運算，比畫整個畫面還多）→ 電腦慢的時候（平均一格超過 18 ms＝不到約 55 張）
@@ -1051,7 +1051,7 @@ function realSync() {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
-    const fdt = Math.min(0.1, (now - (av._rsFt || now)) / 1000); av._rsFt = now; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
+    const fdt = Math.max(0, Math.min(0.1, (clk - (av._rsFt || clk)) / 1000)); av._rsFt = clk; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
     let mid = false, calm = 0;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
@@ -1059,7 +1059,7 @@ function realSync() {
       const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
       if (step > 1 && (rsN + k) % step !== 0) { if (calm) rsNext(av.real); else { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); } footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
-    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000) * rpDiveK(av); av._rt = now; rsTrue(av.real);
+    const dt = Math.max(0, Math.min(0.1, (clk - (av._rt || clk)) / 1000)) * rpDiveK(av); av._rt = clk; rsTrue(av.real);
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */

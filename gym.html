@@ -13739,7 +13739,7 @@ function rsMid(R, now, m = 0) {   // 剛算好的姿勢記下來，畫面上先�
 function rsTrue(R) { const H = R && R.hp; if (H && H.mid) { H.mid = false; rsPut(R, H.b); } }   // 擺到位（沒算的那格、下一次重算之前）
 function rsNext(R) { const H = R.hp; if (H && H.mid && H.m && ++H.i < H.m) rsPut(R, H.a, H.b, H.i / H.m); else rsTrue(R); }   // 沒算的那格：往前走一步，最後一步剛好到位
 function realSync() {
-  if (!REAL_ON) return; const now = performance.now();
+  if (!REAL_ON) return; const now = performance.now(), clk = vmWireNow();   /* clk＝螢幕換這一張的時間：人走的距離照它算，手腳、腳步的 dt 也要照它，不然腳速每格忽大忽小（1/1 動作部門抓到） */
   let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
   /* 12-17 使用者問「電腦可以到多少 fps」→ 正式站電腦約四分之一只有 27～34 張，卡在處理器（每格遊戲自己算 20～29 ms）；
      本機量：每格約一半花在這裡（12 個人的手腳，每格約 3 萬次矩陣運算，比畫整個畫面還多）→ 電腦慢的時候（平均一格超過 18 ms＝不到約 55 張）
@@ -13756,7 +13756,7 @@ function realSync() {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
-    const fdt = Math.min(0.1, (now - (av._rsFt || now)) / 1000); av._rsFt = now; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
+    const fdt = Math.max(0, Math.min(0.1, (clk - (av._rsFt || clk)) / 1000)); av._rsFt = clk; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
     let mid = false, calm = 0;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
@@ -13764,7 +13764,7 @@ function realSync() {
       const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
       if (step > 1 && (rsN + k) % step !== 0) { if (calm) rsNext(av.real); else { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); } footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
-    const dt = Math.min(0.1, (now - (av._rt || now)) / 1000) * rpDiveK(av); av._rt = now; rsTrue(av.real);
+    const dt = Math.max(0, Math.min(0.1, (clk - (av._rt || clk)) / 1000)) * rpDiveK(av); av._rt = clk; rsTrue(av.real);
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
@@ -22513,7 +22513,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
       // 最後幾格：自己那個人的手去找球（遊戲裡發球手找拋起來的球、接球平台貼球都是這樣做的，錄影沒記這些）
       if (fi >= ia - 3) { const M = made.find((m) => m.p[0] === 'me'); if (M) { let nb = null, nd = 1.6; const G = M.av.g.position; for (const m of balls0.values()) if (m.visible) { const d = Math.hypot(m.position.x - G.x, m.position.z - G.z); if (d < nd) { nd = d; nb = m; } }
         M.av._srvBall = c === 'srv' ? nb : null; if (c === 'rcv' && nb) M.av._tk = 'bump'; } }
-      for (const { av } of made) av._rt = performance.now() - dt * 1000;
+      for (const { av } of made) av._rt = vmWireNow() - dt * 1000;
       realSync();
     }
     // 碰球那一刻的姿勢（12-16 使用者：扣球球點太後面、接球手沒做接球姿勢）：錄影記的是「動作代碼＋開始多久」，碰球那一格常常還在拉弓、跑步，
@@ -22697,7 +22697,7 @@ window.VBShareCard = { has: () => SHARE_HX.some((c) => SHARE.best[c]), open: sha
 if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, fp: () => { TP.manual = false; }, pbx: () => [phoneBallX, typeof tpActive === 'function' && tpActive(), PHONE_VIEW, walkFov()], async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
   const av = makeAvatar('#F2B705', null, 0); await (av.real && av.real.ready); const tmp = new THREE.Group(); scene.add(tmp); tmp.add(av.g); av.g.position.set(0, 0, 8); av.g.rotation.y = Math.PI; REAL_AVS.add(av);
   const B0 = newBallMesh(); B0.position.set(0, 0.8, 7.5); tmp.add(B0);
-  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = performance.now() - 33; realSync(); }
+  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = vmWireNow() - 33; realSync(); }
   const Bn = av.real.B, W = (b) => b.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)), info = { pel: W(Bn.pelvis), kn: W(Bn.calf_l), hl: W(Bn.hand_l), hr: W(Bn.hand_r), bumpW: av.real.bumpW, tk: av._tk };
   const cam = new THREE.PerspectiveCamera(40, 0.75, 0.05, 100); cam.position.set(3, 1, 8); cam.lookAt(0, 0.9, 8); renderer.render(scene, cam); const out = renderer.domElement.toDataURL('image/jpeg', 0.85);
   REAL_AVS.delete(av); scene.remove(tmp); return { info, out };
