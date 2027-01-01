@@ -1862,7 +1862,7 @@ export function createGameCore(S = {}) {
     const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < WIRE_FAR ? e : null;
   }
   function vmWireRefused(w) {
-    const { request, seen } = w.pending; vmWireDropPred(w);
+    const { request, seen } = w.pending; globalThis.vbKeyStat?.('r_' + request.kind, true); vmWireDropPred(w);
     setTimeout(() => {
       if (!VM.on || VM.wire !== w) return;
       const d = w.latest, who = d?.event?.actor;

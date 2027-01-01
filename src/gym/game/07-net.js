@@ -3020,7 +3020,7 @@ function vmWireDropPred(w) {
   const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < WIRE_FAR ? e : null;
 }
 function vmWireRefused(w) {
-  const { request, seen } = w.pending; vmWireDropPred(w);
+  const { request, seen } = w.pending; globalThis.vbKeyStat?.('r_' + request.kind, true); vmWireDropPred(w);
   setTimeout(() => {
     if (!VM.on || VM.wire !== w) return;
     const d = w.latest, who = d?.event?.actor;
@@ -3167,7 +3167,7 @@ function netFloorHit(b) {
 }
 function netBallHit(b, kind, quality = 1) {
   if (kind === 'kick') { if (NET.on) langziSend(b); return; }
-  if (VM.on && VM.wire) { vmWireHit(b, kind, quality); return; }
+  globalThis.vbKeyStat?.('t_' + kind, true); if (VM.on && VM.wire) { vmWireHit(b, kind, quality); return; }
   if (b.langzi && VM.on) return;
   b.langzi = false;
   if (!NET.on) return;
