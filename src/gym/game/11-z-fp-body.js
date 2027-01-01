@@ -165,6 +165,7 @@ function fpbAfter(av) {
   if (!FPBODY.act) { walk.ekA = 0; FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPB_SF.ts = FPB_SF.tv = FPB_SF.hold = FPB_SF.d = FPB_SF.dv = 0; FPB_SF.y = null; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
+  const jv = walk.jv || 0; cam0.y += jv;   // 起跳那一下補順的高度，只有畫面（06-interact.js jumpEase）
   if (walk.blApp) cam0.sub(walk.blApp);   // 接球、舉球前傾那一下：新的手改由身體自己前傾，不另外移鏡頭
   E.setFromMatrixPosition(B.head.matrixWorld);   // 頭的骨頭：+Y 往頭頂、+Z 往臉的方向（抬頭、低頭時眼睛跟著轉）
   E.addScaledVector(FPBODY.up.setFromMatrixColumn(B.head.matrixWorld, 1).normalize(), 0.075).addScaledVector(FPBODY.r.setFromMatrixColumn(B.head.matrixWorld, 2).normalize(), 0.085);
@@ -203,7 +204,7 @@ function fpbAfter(av) {
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   if (walk.ekA && !(walk.emote && walk.emote.k === 'lie') && !(av._ff === 'lie' && av._lieT != null)) { walk.ekA *= Math.exp(-9 * dt); if (walk.ekA < 0.004) walk.ekA = 0; }   // 躺到一半被打斷（輪到自己發球）：慢慢放掉，不然鏡頭一格往後彈 34 公分
   if (walk.ekA) { const d = walk.ekA + (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (d > 0) { app.x += d * ffx; app.z += d * ffz; } app.y = Math.max(app.y, 0.5 * Math.min(1, walk.ekA / 0.25) - cam0.y); }   // 12-30 躺平：鏡頭在下巴前面、離地至少 50 公分（不然掉進胸口裡）（07-net.js emoKeyWalk），照這一格頭真正的位置算，起身時才不會落到脖子裡
-  camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
+  camera.position.copy(cam0).add(app); app.y += jv; walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position, walk.yaw, FPBODY.dn || 0, av.left ? 'l' : 'r', av.real.skW || 0, FPBODY.tilt || 0);
   if (typeof fptAfter === 'function') fptAfter(av, B);   // 扣球停那一下，球和手跟著視線（11-z-fp-touch.js）   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
