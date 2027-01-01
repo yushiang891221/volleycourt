@@ -7560,7 +7560,7 @@ function snowPeople(P) {
     fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o }), mapShSpot(x, z, 0.17, 0.2, 1.1 * o.s, 0.4);   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
 }
 // ---- 下雪：一大盒雪花跟著鏡頭，在顯示卡裡往下飄（不用每格算位置）
-// 2027-01-02 雪花太大顆（以前 1 公尺外那顆等於 3 公分）→ 照真的大小：一顆 0.7～1.6 公分，遠的最小約 1.5 格、改成變淡；貼著鏡頭的不畫。uS＝畫面高度的一半（snowTick 更新）
+// 2027-01-02 雪花太大顆（以前 1 公尺外那顆等於 3 公分）→ 照真的大小：一顆 0.7～1.6 公分，遠的縮到最小就改成變淡（電腦約 1.5 格；手機固定 2.5 格：清晰度降低時不到一格，飄的時候會一閃一閃）；貼著鏡頭的不畫。uS＝畫面高度的一半（snowTick 更新）
 function snowFall() {
   const N = MAP_LITE ? 500 : 1600, B = 28, p = new Float32Array(N * 3), r = rnd32(5);
   for (let i = 0; i < N * 3; i++) p[i] = r() * B;
@@ -7571,7 +7571,7 @@ function snowFall() {
     vertexShader: `uniform float uT; uniform vec3 uC; uniform float uS; varying float vA;
       void main() { const float B = ${B.toFixed(1)}; vec3 q = position; q.y -= uT * (0.55 + 0.35 * fract(position.x * 7.3)); q.x += uT * 0.25 + 0.3 * sin(uT * 0.7 + position.z); q.z += 0.25 * sin(uT * 0.5 + position.x);
         vec3 w = uC + mod(q - uC + B * 0.5, B) - B * 0.5; vec4 mv = modelViewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv;
-        float d = -mv.z, s = (0.007 + 0.009 * fract(position.y * 3.1)) * projectionMatrix[1][1] * uS / max(d, 0.5); gl_PointSize = max(s, uS * 0.004); vA = min(1.0, s / gl_PointSize) * smoothstep(0.8, 2.2, d) * (1.0 - smoothstep(B * 0.35, B * 0.5, d)); }`,
+        float d = -mv.z, s = (0.007 + 0.009 * fract(position.y * 3.1)) * projectionMatrix[1][1] * uS / max(d, 0.5); gl_PointSize = max(s, ${MAP_LITE ? '2.5' : 'uS * 0.004'}); vA = min(1.0, s / gl_PointSize) * smoothstep(0.8, 2.2, d) * (1.0 - smoothstep(B * 0.35, B * 0.5, d)); }`,
     fragmentShader: `varying float vA; void main() { vec2 c = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(c)) * vA * 0.85; if (a < 0.02) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, a); }`,
   });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.raycast = () => {}; pts.renderOrder = 5;
