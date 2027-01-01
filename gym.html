@@ -2946,12 +2946,13 @@ const itemsGroup = new THREE.Group();
 scene.add(buildingGroup, zonesGroup, itemsGroup);
 // 12-25 省計算：比賽地圖（體育館、沙灘…）把練球室的牆、天花板整組藏起來，畫每張畫面時還是約 700 個零件從頭重算位置 → 藏著時隔 30 張才算一次；
 //   看得到就照舊每張算，直接叫 buildingGroup.updateMatrixWorld() 也照樣算
+let sceneDraw = false;   // 正在為了畫圖重算整個場景的位置
 {
-  let draw = false; const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { draw = true; try { su.call(this, f); } finally { draw = false; } };
-  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !draw || n++ % 30 === 0) gu.call(this, f); }; }
+  const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { sceneDraw = true; try { su.call(this, f); } finally { sceneDraw = false; } };
+  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !sceneDraw || n++ % 30 === 0) gu.call(this, f); }; }
   // 27-01-01 道具也一樣：比賽地圖上約 290 個零件是藏著的。這一組自己看得到、裡面一件一件藏，所以一件一件看；其餘照 three.js 原本的步驟
   let k = 0; const iu = itemsGroup.updateMatrixWorld; itemsGroup.updateMatrixWorld = function (f) {
-    if (!draw || k++ % 30 === 0) return iu.call(this, f);
+    if (!sceneDraw || k++ % 30 === 0) return iu.call(this, f);
     if (this.matrixAutoUpdate) this.updateMatrix(); if (this.matrixWorldNeedsUpdate || f) { this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); this.matrixWorldNeedsUpdate = false; f = true; }
     for (const c of this.children) if (c.visible && (c.matrixWorldAutoUpdate || f)) c.updateMatrixWorld(f);
   };
@@ -11280,7 +11281,8 @@ const hands = new THREE.Group(); hands.visible = false; camera.add(hands);
 let camCarry = false;
 { const up = camera.updateMatrixWorld, hu = hands.updateMatrixWorld;
   camera.updateMatrixWorld = function (f) { camCarry = true; try { up.call(this, f); } finally { camCarry = false; } };
-  hands.updateMatrixWorld = function (f) { if (this.visible || !camCarry) hu.call(this, f); }; }
+  // 27-01-01 看得到時也一樣：不是在畫圖、只是鏡頭自己更新（擺手勢、第三人稱借鏡頭還鏡頭，一張兩次以上）→ 只算整雙手的位置，149 個零件等真的要畫才算
+  hands.updateMatrixWorld = function (f) { if (!camCarry) return hu.call(this, f); if (!this.visible) return; if (sceneDraw) hu.call(this, f); else this.updateWorldMatrix(false, false); }; }
 const skinM = new THREE.MeshStandardMaterial({ color: '#D9A57E', roughness: 0.6 }), sleeveM = new THREE.MeshStandardMaterial({ color: '#F2B705', roughness: 0.7 });
 const trimM = new THREE.MeshStandardMaterial({ color: '#1C1C21', roughness: 0.7 }), wristM = new THREE.MeshStandardMaterial({ color: '#F4F4F0', roughness: 0.85 });
 for (const m of [skinM, sleeveM, trimM, wristM]) m.envMapIntensity = 0.45;   // 手貼著鏡頭，環境光照滿會整片發白：調暗一點，膚色、球衣顏色才看得出來

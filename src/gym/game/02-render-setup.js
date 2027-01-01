@@ -441,12 +441,13 @@ const itemsGroup = new THREE.Group();
 scene.add(buildingGroup, zonesGroup, itemsGroup);
 // 12-25 省計算：比賽地圖（體育館、沙灘…）把練球室的牆、天花板整組藏起來，畫每張畫面時還是約 700 個零件從頭重算位置 → 藏著時隔 30 張才算一次；
 //   看得到就照舊每張算，直接叫 buildingGroup.updateMatrixWorld() 也照樣算
+let sceneDraw = false;   // 正在為了畫圖重算整個場景的位置
 {
-  let draw = false; const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { draw = true; try { su.call(this, f); } finally { draw = false; } };
-  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !draw || n++ % 30 === 0) gu.call(this, f); }; }
+  const su = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { sceneDraw = true; try { su.call(this, f); } finally { sceneDraw = false; } };
+  for (const g of [buildingGroup, zonesGroup]) { let n = 0; const gu = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible || !sceneDraw || n++ % 30 === 0) gu.call(this, f); }; }
   // 27-01-01 道具也一樣：比賽地圖上約 290 個零件是藏著的。這一組自己看得到、裡面一件一件藏，所以一件一件看；其餘照 three.js 原本的步驟
   let k = 0; const iu = itemsGroup.updateMatrixWorld; itemsGroup.updateMatrixWorld = function (f) {
-    if (!draw || k++ % 30 === 0) return iu.call(this, f);
+    if (!sceneDraw || k++ % 30 === 0) return iu.call(this, f);
     if (this.matrixAutoUpdate) this.updateMatrix(); if (this.matrixWorldNeedsUpdate || f) { this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); this.matrixWorldNeedsUpdate = false; f = true; }
     for (const c of this.children) if (c.visible && (c.matrixWorldAutoUpdate || f)) c.updateMatrixWorld(f);
   };
