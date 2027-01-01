@@ -91,6 +91,7 @@ const LIST = [
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-serve-room',   // 12-27 對方發球：真人站好要接，電腦不搶、去網前會繞開
   'verify-ai-cover',   // 12-28 扣球被攔回來：電腦要反應、扣的人要先落地，不能自己救完又自己扣
+  'verify-ai-four-zone',   // 01-01 4 對 4：誰打都雙人攔網，1 號位守攔網右邊、5 號位守左邊
   'verify-ai-four-short',   // 12-28 4 對 4：攔網後面的短球、吊球要有人顧
   'verify-aim-smooth',   // 12-26 做動作前不能抖：猜的碰球點每格不跳（60／144／240 張）
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
@@ -172,7 +173,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-touch-hold': 360000, 'verify-lobby-press': 540000 /* 碰五百多顆鍵 */, 'verify-lobby-news': 420000, 'verify-one-rally': 480000, 'verify-guest-teach-block': 540000, 'verify-guest-teach-spike': 540000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
+const SLOW = { 'verify-vs-ai': 360000 /* 01-01 多一場 4 對 4，GitHub 上約 200 秒 */, 'verify-touch-hold': 360000, 'verify-lobby-press': 540000 /* 碰五百多顆鍵 */, 'verify-lobby-news': 420000, 'verify-one-rally': 480000, 'verify-guest-teach-block': 540000, 'verify-guest-teach-spike': 540000, 'verify-guest-teach': 540000 /* 沒有顯示卡時真的打五、六球（12-27 助跑扣球多兩球） */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
@@ -189,10 +190,10 @@ const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
 const COST = {
   'verify-guest-teach': 340 /* 221～474 秒：要打到五課都教完，看球運 */, 'verify-lobby-press': 238, 'verify-dist-play': 170, 'verify-one-rally': 168, 'verify-phone-feel': 154, 'verify-guest-trial': 151,
-  'verify-room-host-drop': 148, 'verify-entry-fail-page': 147, 'verify-tap-multi': 144, 'verify-ground-cut': 130 /* 83～138 秒，再加等人出現 */, 'verify-cup-flex-ui': 118, 'verify-lobby-4v4': 115,
-  'verify-loading-gl': 114, 'verify-vs-ai': 100, 'verify-first-ask': 95, 'verify-cup-cut-page': 93, 'verify-guest-phone': 93, 'verify-touch-hold': 89, 'verify-classroom-3d-3': 88,
+  'verify-room-host-drop': 148, 'verify-entry-fail-page': 147, 'verify-tap-multi': 144, 'verify-ground-cut': 178 /* 83～178 秒 */, 'verify-cup-flex-ui': 118, 'verify-lobby-4v4': 115,
+  'verify-loading-gl': 114, 'verify-vs-ai': 200 /* 01-01 多開一場 4 對 4 */, 'verify-first-ask': 95, 'verify-cup-cut-page': 93, 'verify-guest-phone': 93, 'verify-touch-hold': 89, 'verify-classroom-3d-3': 88,
   'verify-guest-teach-block': 86, 'verify-fp-clip-3': 80, 'verify-guest-teach-spike': 78, 'verify-classroom-3d-2': 77, 'verify-lobby-devices': 75, 'verify-fp-clip-2': 73, 'verify-fp-clip-1': 71,
-  'verify-room-pick': 67, 'verify-classroom-3d-1': 64, 'verify-ai-three-reports': 59, 'verify-casual': 54, 'verify-net-gate': 48, 'verify-guest-net': 47, 'verify-ai-four-short': 46, 'verify-tap-quick': 45,
+  'verify-room-pick': 67, 'verify-classroom-3d-1': 64, 'verify-ai-three-reports': 59, 'verify-casual': 54, 'verify-net-gate': 48, 'verify-guest-net': 47, 'verify-ai-four-short': 90, 'verify-tap-quick': 45,
   'verify-title-music': 43, 'verify-guest-again': 41, 'verify-issues-ui': 38, 'verify-lobby-news': 38, 'verify-replay-pad': 38, 'verify-ai-quick': 37, 'verify-room-rejoin': 33, 'verify-ai-six-zones': 32,
   'verify-enter-gym': 32, 'verify-lobby-top': 32, 'verify-guest-abuse': 29, 'verify-ai-human-mates': 28, 'verify-ai-touch-together': 26, 'verify-move-poses': 26, 'verify-lobby-open-page': 25,
   'verify-ui-sound': 25, 'verify-guest-wait': 24, 'verify-ai-serve-hand-net': 16, 'verify-ai-serve-net': 12, 'verify-set-owner': 11, 'verify-daily-panel': 9, 'verify-third-over': 9, 'verify-ai-mind': 8,

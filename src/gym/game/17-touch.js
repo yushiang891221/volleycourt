@@ -316,18 +316,21 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
         if (!walk.air && !walk.hold && touchHighBall()) {
           vbJump('attack'); if (walk.jumpPrep) walk.jumpPrep.set = true;   /* 為了舉球跳的：手感試玩版的扣球鏡頭不拉 */
           p.jw = true; const t0 = performance.now();
-          const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; if (walk.setAim.hold) { walk.setAim.chargingAt = p.rel ? performance.now() - p.rel + t0 : t0; setHoldPull(p, { clientX: p.cx, clientY: p.cy }); } if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
+          const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; p.sr = 0; if (walk.setAim.hold) { walk.setAim.chargingAt = p.rel ? performance.now() - p.rel + t0 : t0; setHoldPull(p, { clientX: p.cx, clientY: p.cy }); } if (p.rel) vbManualSetRelease(); else TOUCH.setId = p.id; } };   /* 12-23 已經放開的就不記手指，不然之後「按在鍵旁邊也算」一直失效 */
           requestAnimationFrame(wait); return;
         }
         // 12-01：跟電腦的 Q 一樣（正舉、上手接球、第三球送過網）
         const had = !!walk.hold; vbManualSetPrepare(false);
-        if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; } else if (had && !walk.hold) p.man = true;
+        if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; p.sr = 0; TOUCH.setId = p.id; } else if (had && !walk.hold) p.man = true;
       },
       move(p, dx, dy, e) {
         if (p.man) {   // 拖曳＝轉視角瞄準（左右＝方向、往上拖＝高球）
           if (!walk.setAim || walk.setAim.shot || (typeof setHoldPull === 'function' && setHoldPull(p, e))) return;
           const k = 0.005 * VBSettings.values.sensitivity, kf = typeof pfCam === 'function' && pfCam(), kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k;   /* 12-27 使用者「舉球…靈敏度要高一點點」：左右 1.6→2、上下 1→1.25 倍，轉手機 1.25 倍 */
-          walk.yaw -= (e.clientX - p.mx) * kx; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
+          const xr = e.clientX - p.x, sl = kf && !walk.setAim.back && (xr > 0 || p.sr) ? setSlide(Math.max(0, xr), innerWidth - p.x, kx) : null;   /* 往右滑＝往 2 號位（11-y-z-set-raw.js）；往左照舊 */
+          walk.setAim.rt = sl != null && xr >= 13;   // 真的往右滑了（跟「全」一樣 13 像素）：點一下也不會舉給左邊跳起來的人
+          if (sl != null) { walk.yaw -= sl - p.sr + (Math.min(0, xr) - Math.min(0, p.mx - p.x)) * kx; p.sr = sl; } else walk.yaw -= (e.clientX - p.mx) * kx;
+          walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * ky * 0.85, -1.2, 1.1); walk.lookT = performance.now();
           p.mx = e.clientX; p.my = e.clientY;
         } },
       up(p, dx = 0, dy = 0) { if (p.jw) { p.rel = performance.now(); return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) { if (typeof setHoldPull === 'function') setHoldPull(p, { clientX: p.x + dx, clientY: p.y + dy }); /* 滑得很快：最後一小段跟著放開一起來 */ vbManualSetRelease(); } } },

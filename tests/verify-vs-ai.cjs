@@ -111,6 +111,16 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('再打一場不用重新載入；回大廳回得去');
     await on(5); assert.deepEqual((await S()).lv, [null, null, null]); assert.equal(await ev(`VBSettings && __gym.vm.to`), 15); await ev(`window.__leavingOk = false; document.getElementById('vm-x').click()`); await until('計分板的離開回大廳', `/index\\.html$|\\/$/.test(location.pathname)`);
 
+    // ---- 2-2. 測試站專用的 4 對 4（01-01）：兩前兩後、你從後排左開始，換位換得到四格，都站在那一格該站的地方；正式站的網址打不開（verify-guest-lock）
+    await on(3, '4v4'); const F = () => ev(`(() => { const g = __gym, V = g.vm, h = CourtFormations.home(4, V.rot[0].indexOf('me')), sd = V.sg, c = V.c, r = c.rot * Math.PI / 180, dx = g.walk.x - c.x, dz = g.walk.z - c.z, x = dx * Math.cos(r) - dz * Math.sin(r), z = dx * Math.sin(r) + dz * Math.cos(r); return { n: V.team.map((t) => t.length), ai: V.ai.size, k: V.rot[0].indexOf('me'), srv: V.srvTeam === 0 && V.rot[0].indexOf('me') === 0, off: Math.hypot(Math.abs(x) - h[0], z / Math.sign(x) - h[1]), to: V.to, six: !!V.six, net: g.net.on, phase: V.phase }; })()`);
+    let f = await F(); assert.deepEqual([f.n, f.ai, f.k, f.to, f.six, f.net], [[4, 4], 7, 1, 15, true, false], '4 對 4 開場 ' + JSON.stringify(f)); assert(f.off < 0.8, '開場沒站在後排左 ' + f.off.toFixed(2)); await shot('5-4對4');
+    const been = new Set([f.k]);
+    for (let i = 0; i < 9 && been.size < 4; i++) {   // 對面先得分拿發球權，我們再得分＝換一格
+      for (const w of [1, 0]) { await ev(`(() => { const V = __gym.vm; V.phase = 'rally'; V.touch = { team: ${w}, n: 1, last: V.team[${w}][0] }; __gym.vmPoint(${w}, '球落地', 'land'); })()`); for (let j = 0; j < 200 && (await F()).phase !== 'serve'; j++) { await ev(`for (let i = 0; i < 3; i++) __gym.step(0.05)`); await sl(20); } }
+      f = await F(); been.add(f.k); console.log(`  換位：第 ${f.k + 1} 格，離該站的地方 ${f.off.toFixed(2)} 公尺${f.srv ? '（換我發球）' : ''}`); assert(f.srv || f.off < 0.8, '換位後沒站好 ' + JSON.stringify(f));
+    }
+    assert.equal(been.size, 4, '前排、後排四格都要站得到'); quiet('4 對 4'); ok('測試站的 4 對 4：進得去、四格都輪得到');
+
     // ---- 3. 自由練習場上的鈕、亂填的網址
     outside = []; errs = []; await go('gym.html?site=bs-shenjing&practice=1&vsai=9v9&lv=1&debug' + PWA); await sl(500); await until('亂填：沒登入回大廳', `/index\\.html$|\\/$/.test(location.pathname)`);
     await ev(`localStorage.setItem('vb.vsai', '4')`); await go('gym.html?site=bs-shenjing&practice=1&tutorial=free&debug' + PWA); errs = [];
