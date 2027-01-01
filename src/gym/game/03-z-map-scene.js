@@ -829,9 +829,24 @@ function mapPalmGeo(lean, h, pw = 2, seed = 1) {
   return { trunk: mergeGeometries(trunk, false), leaves: mergeGeometries(leaves, false) };
 }
 const PALM_TOP = [[1.6, 7.2], [-1.1, 8.6], [2.6, 6.2], [6.2, 6.4]];   // 四種樹的樹頂在哪（歪多少、多高，跟 mapBuildPalms 的 mapPalmGeo 一樣）
-function mapPalmSh(x, z, m, [lean, h]) {   // 樹幹腳下一小塊＋樹葉一大片很淡的（沒有樹幹的長影子）
+function mapPalmSh(x, z, m, [lean, h]) {   // 樹葉一大片很淡的影子（樹幹腳下那塊畫在樹根的沙堆上；沒有樹幹的長影子）
   const e = m.elements, s = Math.hypot(e[0], e[1], e[2]); if (Math.hypot(x, z) > 48) return;
-  mapShSpot(x, z, 0.3 * s, 0.4, 0.9, 0.5); mapShSpot(x + (e[0] * lean + e[4] * h) * 0.8, z + (e[2] * lean + e[6] * h) * 0.8, 1.5 * s, 1.3, 1.4, 0.2);
+  PALM_AT.push([x, z, s]); mapShSpot(x + (e[0] * lean + e[4] * h) * 0.8, z + (e[2] * lean + e[6] * h) * 0.8, 1.5 * s, 1.3, 1.4, 0.2); MAPX.sh.at(-1).push(0.2);   /* 抬高 20 公分：蓋在樹根的沙堆上面 */
+}
+// 2027-01-02 樹像浮在沙上（樹幹底部一刀切平）→ 每棵樹根堆一小圈沙、把樹幹底蓋住，越靠近樹幹越暗、背太陽那邊再暗一點。
+//   用沙地自己的材質和顏色（邊緣接進沙面看不到接縫），全部合成一件、不加圖；手機每棵面數少一半
+const PALM_AT = [];
+function mapPalmSand() {
+  const P = [], U = [], K = [], I = [], c = [], n = MAP_LITE ? 9 : 16, sl = Math.hypot(MAP_SUN.x, MAP_SUN.z);
+  for (const [x, z, s] of PALM_AT.splice(0)) [[0.27, 0.19, 0.3], [0.42, 0.14, 0.52], [0.72, 0.06, 0.86], [1.15, -0.03, 1]].forEach(([r, h, k], j) => {
+    for (let i = 0; i <= n; i++) {
+      const a = i % n / n * Math.PI * 2, u = Math.cos(a), v = Math.sin(a), q = r * s * (1 + j * 0.3 * (mapVN(x + u * 1.5, z + v * 1.5) - 0.5)), X = x + u * q, Z = z + v * q, b = P.length / 3;
+      mapSandColor(X, Z, c, 0); const d = k * (1 - (1 - k) * 0.5 * Math.max(0, -(u * MAP_SUN.x + v * MAP_SUN.z) / sl));
+      P.push(X, mapMeshY(X, Z) + h * s, Z); U.push(X / 2.5, -Z / 2.5); K.push(c[0] * d, c[1] * d, c[2] * d); if (i && j) { const t = b - n - 1; I.push(t - 1, t, b - 1, t, b, b - 1); }
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals();
+  const o = new THREE.Mesh(g, MAPX.sandMat); o.receiveShadow = true; o.userData.noPick = true; o.userData.last = 49; o.raycast = () => {}; return o;
 }
 function mapBuildPalms() {
   const spots = [];
@@ -852,7 +867,7 @@ function mapBuildPalms() {
   const v = mapPalmGeo(6.2, 6.4, 1.25, 4), T = new THREE.InstancedMesh(v.trunk, tm, lean.length), Lf = new THREE.InstancedMesh(v.leaves, lm, lean.length);
   lean.forEach(([x, z, d], i) => { const sx = x < -10 ? -0.7 : 0.7, m = mapM4(x, mapGroundY(x, z) - 0.1, z, Math.atan2(0.72, sx) + d * 0.5, 0, 0, 0.95 + 0.15 * mapHash(i, 41)); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); mapPalmSh(x, z, m, PALM_TOP[3]); });
   for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
-  return out;
+  out.push(mapPalmSand()); return out;
 }
 // 遮陽傘、躺椅、遠方小島（12-22 看台、涼亭、營火、救生員塔都拿掉）（使用者：「不用圍起來」→ 不放圍板、擋球網）
 function mapBuildProps(hw, hd) {

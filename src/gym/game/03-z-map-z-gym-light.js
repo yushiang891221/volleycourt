@@ -22,6 +22,14 @@ const GYM_VARNISH = `
   vec3 rv = normalize(vGw - cameraPosition); float pk = diffuseColor.g - 0.30; vec3 rf = normalize(vec3(rv.x + pk * 0.05, max(-rv.y, 0.002), rv.z + pk * 0.16)), rt = (vec3(sign(rf.x) * 17.0, 11.0, sign(rf.z) * 13.5) - vec3(vGw.x, 0.0, vGw.z)) / rf; float rl = min(rt.x, min(rt.y, rt.z));
   float rk = (0.06 + 0.78 * pow(1.0 - rf.y, 3.2)) * smoothstep(0.10, 0.24, diffuseColor.g) * gymEK;
   outgoingLight = outgoingLight * (1.0 - rk * 0.75) + textureLod(gymCube, vGw + rf * rl - vec3(0.0, 3.0, 0.0), 0.7).rgb * rk;`;
+// 2027-01-02 白牆太空：窗戶以下補成真的練球室——牆腳到 2 公尺一整排防撞墊（一塊 1 公尺，跟球柱護墊同色系、淡一點不搶球），上面是牆板的接縫。
+//   直接畫在牆的材質上：不加圖、不加零件、不加畫圖指令；離牆腳多高、沿牆第幾公尺從查光圖的位置反推。
+//   手機：邊緣用固定寬度、不畫牆板接縫，牆的粉刷凹凸圖也不查（手機上看不出來）
+const GYM_PADS = `#include <color_fragment>
+  { float gh = 10.0 - (vGymL.y * 256.0 - 204.5) / 4.7, gs = vGymL.x * 122.0, gp = 0.5 - abs(fract(gs) - 0.5); const vec3 GP = vec3(0.085, 0.19, 0.42);
+  ${MAP_LITE ? 'if (gh < 2.03) diffuseColor.rgb = mix(diffuseColor.rgb, GP * min(0.55 + gp * 6.0, 1.0), min((2.03 - gh) * 30.0, 1.0));' : `float fh = fwidth(gh), fs = fwidth(gs), gm = 1.0 - smoothstep(2.0 - fh, 2.0 + fh, gh);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.3 * exp(-max(gh - 2.0, 0.0) * 14.0)), GP * (0.55 + 0.45 * smoothstep(0.0, 0.05 + fs, gp)) * (1.0 + 0.35 * smoothstep(1.9, 1.96, gh)), gm);
+  vec2 gj = vec2(abs(fract(gs / 2.0 + 0.5) - 0.5) * 2.0, abs(gh - 4.2)) / (vec2(fs, fh) + 0.012); diffuseColor.rgb *= 1.0 - 0.16 * (1.0 - gm) * max(0.0, 1.0 - min(gj.x, gj.y));`} }`;
 if (GYM_LIT) renderer.domElement.addEventListener('webglcontextrestored', () => { GYM_LM.ek.value = 0; GYM_LM.cube = null; });   // 畫面被收回再回來：小環境圖空了，先不反光，下次館重新合併時再拍
 function gymEnvShot() {
   if (GYM_LM.cube || renderer.getContext().isContextLost()) return;
@@ -38,6 +46,7 @@ function gymLightMat(m, kind) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL;' + (FL ? ' varying vec3 vGw;' : '')).replace('#include <project_vertex>', `#include <project_vertex>\n{ vec3 gw = (modelMatrix * vec4(transformed, 1.0)).xyz; ${FL ? 'vGw = gw;' : ''} ${GYM_LM_UV[kind]} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL; uniform sampler2D gymLM; uniform float gymLK;' + (FL ? ' varying vec3 vGw; uniform samplerCube gymCube; uniform float gymEK;' : ''))
       .replace('#include <opaque_fragment>', `{ vec3 gl = texture2D(gymLM, vGymL).rgb; outgoingLight = mix(outgoingLight, outgoingLight * gl.r * 1.6 * (0.5 + gl.b) + diffuseColor.rgb * vec3(1.0, 0.84, 0.58) * gl.g * 1.5, gymLK);${FL ? GYM_VARNISH : ''} }\n#include <opaque_fragment>`);
+    if (kind === 'wall') s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', GYM_PADS);
   };
   m.customProgramCacheKey = () => 'gymL' + kind; m.needsUpdate = true;
 }
@@ -45,6 +54,7 @@ function gymLightOn() {   // 場館零件蓋好、合併之前叫一次（batchO
   if (!GYM_LIT) return;
   for (const g of zonesGroup.children) g.traverse((o) => { if (o.isMesh && o.material.map && o.material.map === gymWoodMat?.map) gymLightMat(o.material, 'floor'); });
   winMat.emissive.set('#FFF6E4'); winMat.emissiveIntensity = 1.0; plasterMat.normalScale.set(0.8, 0.8);   // 光從窗戶來，窗戶要比牆亮；牆面粉刷的起伏看得到一點
-  buildingGroup.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; if (m.normalMap && m.normalMap === roofSheetMat.normalMap) gymLightMat(m, 'roof'); else if (m.normalMap && m.normalMap === plasterMat.normalMap) gymLightMat(m, 'wall'); });
+  const W = new Set(); buildingGroup.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; if (m.normalMap && m.normalMap === roofSheetMat.normalMap) gymLightMat(m, 'roof'); else if (m.normalMap && m.normalMap === plasterMat.normalMap) { gymLightMat(m, 'wall'); W.add(m); } });
+  if (MAP_LITE) for (const m of W) m.normalMap = null;   // 都認完了才拿掉（上面靠這張圖認哪些是牆）
   gymEnvShot();
 }

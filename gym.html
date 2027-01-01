@@ -3107,7 +3107,6 @@ const padMat = leatherMat('#24345A');
 const darkSteel = new THREE.MeshStandardMaterial({ color: '#24272C', roughness: 0.45, metalness: 0.6 });
 const chrome = new THREE.MeshStandardMaterial({ color: '#C9CCD0', roughness: 0.25, metalness: 0.9 });
 const steelMat = new THREE.MeshStandardMaterial({ color: '#3B3F45', roughness: 0.55, metalness: 0.4 });
-const deckMat = new THREE.MeshStandardMaterial({ color: '#D9DADB', roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide });
 const ledMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFF8EA', emissiveIntensity: 2.2, roughness: 0.3 });
 const winMat = new THREE.MeshStandardMaterial({ color: '#E9F0F2', emissive: '#EEF3F4', emissiveIntensity: 0.55, roughness: 0.15, metalness: 0.1 });
 
@@ -4186,14 +4185,6 @@ function zoneLayout(z) {
   // 背面：有門就是門的對面；開放區域靠外牆那面，不然是離館內中心最遠的那面
   const back = door ? sides[(sides.indexOf(door) + 2) % 4] : (sides.find((s) => s.onWall) || sides.slice().sort((a, b) => a.score - b.score)[0]);
   return { sides, door, back, x0, x1, z0, z1, corners: cs };
-}
-function zoneGlassLen() {
-  let clear = 0, frost = 0;
-  for (const z of state.zones) {
-    const zw = zoneWalls(z); if (zw !== 'glass' && zw !== 'frost') continue;
-    for (const s of zoneLayout(z).sides) if (!s.onWall) { const l = s.len - (s.door ? s.door[1] - s.door[0] : 0); if (zw === 'frost') frost += l; else clear += l; }
-  }
-  return { clear, frost };
 }
 // 自由畫的牆：實心（粉刷）、玻璃（框料＋玻璃）、半牆、圍網
 function buildPartitions() {
@@ -6538,9 +6529,24 @@ function mapPalmGeo(lean, h, pw = 2, seed = 1) {
   return { trunk: mergeGeometries(trunk, false), leaves: mergeGeometries(leaves, false) };
 }
 const PALM_TOP = [[1.6, 7.2], [-1.1, 8.6], [2.6, 6.2], [6.2, 6.4]];   // 四種樹的樹頂在哪（歪多少、多高，跟 mapBuildPalms 的 mapPalmGeo 一樣）
-function mapPalmSh(x, z, m, [lean, h]) {   // 樹幹腳下一小塊＋樹葉一大片很淡的（沒有樹幹的長影子）
+function mapPalmSh(x, z, m, [lean, h]) {   // 樹葉一大片很淡的影子（樹幹腳下那塊畫在樹根的沙堆上；沒有樹幹的長影子）
   const e = m.elements, s = Math.hypot(e[0], e[1], e[2]); if (Math.hypot(x, z) > 48) return;
-  mapShSpot(x, z, 0.3 * s, 0.4, 0.9, 0.5); mapShSpot(x + (e[0] * lean + e[4] * h) * 0.8, z + (e[2] * lean + e[6] * h) * 0.8, 1.5 * s, 1.3, 1.4, 0.2);
+  PALM_AT.push([x, z, s]); mapShSpot(x + (e[0] * lean + e[4] * h) * 0.8, z + (e[2] * lean + e[6] * h) * 0.8, 1.5 * s, 1.3, 1.4, 0.2); MAPX.sh.at(-1).push(0.2);   /* 抬高 20 公分：蓋在樹根的沙堆上面 */
+}
+// 2027-01-02 樹像浮在沙上（樹幹底部一刀切平）→ 每棵樹根堆一小圈沙、把樹幹底蓋住，越靠近樹幹越暗、背太陽那邊再暗一點。
+//   用沙地自己的材質和顏色（邊緣接進沙面看不到接縫），全部合成一件、不加圖；手機每棵面數少一半
+const PALM_AT = [];
+function mapPalmSand() {
+  const P = [], U = [], K = [], I = [], c = [], n = MAP_LITE ? 9 : 16, sl = Math.hypot(MAP_SUN.x, MAP_SUN.z);
+  for (const [x, z, s] of PALM_AT.splice(0)) [[0.27, 0.19, 0.3], [0.42, 0.14, 0.52], [0.72, 0.06, 0.86], [1.15, -0.03, 1]].forEach(([r, h, k], j) => {
+    for (let i = 0; i <= n; i++) {
+      const a = i % n / n * Math.PI * 2, u = Math.cos(a), v = Math.sin(a), q = r * s * (1 + j * 0.3 * (mapVN(x + u * 1.5, z + v * 1.5) - 0.5)), X = x + u * q, Z = z + v * q, b = P.length / 3;
+      mapSandColor(X, Z, c, 0); const d = k * (1 - (1 - k) * 0.5 * Math.max(0, -(u * MAP_SUN.x + v * MAP_SUN.z) / sl));
+      P.push(X, mapMeshY(X, Z) + h * s, Z); U.push(X / 2.5, -Z / 2.5); K.push(c[0] * d, c[1] * d, c[2] * d); if (i && j) { const t = b - n - 1; I.push(t - 1, t, b - 1, t, b, b - 1); }
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals();
+  const o = new THREE.Mesh(g, MAPX.sandMat); o.receiveShadow = true; o.userData.noPick = true; o.userData.last = 49; o.raycast = () => {}; return o;
 }
 function mapBuildPalms() {
   const spots = [];
@@ -6561,7 +6567,7 @@ function mapBuildPalms() {
   const v = mapPalmGeo(6.2, 6.4, 1.25, 4), T = new THREE.InstancedMesh(v.trunk, tm, lean.length), Lf = new THREE.InstancedMesh(v.leaves, lm, lean.length);
   lean.forEach(([x, z, d], i) => { const sx = x < -10 ? -0.7 : 0.7, m = mapM4(x, mapGroundY(x, z) - 0.1, z, Math.atan2(0.72, sx) + d * 0.5, 0, 0, 0.95 + 0.15 * mapHash(i, 41)); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); mapPalmSh(x, z, m, PALM_TOP[3]); });
   for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
-  return out;
+  out.push(mapPalmSand()); return out;
 }
 // 遮陽傘、躺椅、遠方小島（12-22 看台、涼亭、營火、救生員塔都拿掉）（使用者：「不用圍起來」→ 不放圍板、擋球網）
 function mapBuildProps(hw, hd) {
@@ -7145,7 +7151,7 @@ function snowSkyTex(aur) {
   const C = (h) => new THREE.Color(h), zen = C('#070D22'), mid = C('#11214A'), hor = C('#3B5C8C'), low = C('#2A3F62'), col = new THREE.Color();
   for (let y = 0; y < H; y++) { const e = (0.5 - (y + 0.5) / H) * Math.PI, t = e / (Math.PI / 2); col.copy(e < 0 ? low : t > 0.22 ? mid.clone().lerp(zen, Math.pow((t - 0.22) / 0.78, 0.7)) : hor.clone().lerp(mid, Math.pow(t / 0.22, 0.8))); c.fillStyle = '#' + col.getHexString(); c.fillRect(0, y, W, 1); }
   const r = rnd32(52);
-  for (let i = 0; i < 1600; i++) { const y = H * 0.5 * Math.pow(r(), 0.7) * 0.94, x = r() * W, b = r(); c.fillStyle = `rgba(255,255,255,${(0.25 + 0.75 * b * b) * Math.min(1, (H * 0.48 - y) / 60)})`; c.fillRect(x, y, b > 0.93 ? 2 : 1, b > 0.93 ? 2 : 1); }   // 星星（越靠地平線越淡）
+  for (let i = 0; i < 1600; i++) { const y = H * 0.5 * Math.pow(r(), 0.7) * 0.94, x = r() * W, b = r(); c.fillStyle = `rgba(255,255,255,${(0.25 + 0.75 * b * b) * Math.min(1, (H * 0.48 - y) / 60)})`; c.fillRect(x | 0, y | 0, 1, 1); }   // 星星（越靠地平線越淡）。2027-01-02 一律一格、對齊格子：以前最亮的佔三格，放大後像停在空中的雪球
   const at = (d) => [(Math.atan2(d.z, d.x) / (2 * Math.PI) + 0.5) * W, (0.5 - Math.asin(d.y) / Math.PI) * H], [mx, my] = at(SNOW_MOON);
   for (const [rad, a] of [[180, 0.1], [60, 0.22], [13, 1]]) { const g = c.createRadialGradient(mx, my, 0, mx, my, rad); g.addColorStop(0, `rgba(236,242,255,${a})`); g.addColorStop(rad > 20 ? 1 : 0.8, 'rgba(236,242,255,0)'); c.fillStyle = g; c.fillRect(mx - rad, my - rad, rad * 2, rad * 2); }
   if (aur) {   // 手機：極光畫進天空
@@ -7554,24 +7560,25 @@ function snowPeople(P) {
     fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o }), mapShSpot(x, z, 0.17, 0.2, 1.1 * o.s, 0.4);   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
 }
 // ---- 下雪：一大盒雪花跟著鏡頭，在顯示卡裡往下飄（不用每格算位置）
+// 2027-01-02 雪花太大顆（以前 1 公尺外那顆等於 3 公分）→ 照真的大小：一顆 0.7～1.6 公分，遠的最小約 1.5 格、改成變淡；貼著鏡頭的不畫。uS＝畫面高度的一半（snowTick 更新）
 function snowFall() {
   const N = MAP_LITE ? 500 : 1600, B = 28, p = new Float32Array(N * 3), r = rnd32(5);
   for (let i = 0; i < N * 3; i++) p[i] = r() * B;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  const U = (SNOW.fallU = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uS: { value: (MAP_LITE ? 26 : 22) * Math.min(2, renderer.getPixelRatio()) } });
+  const U = (SNOW.fallU = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uS: { value: 360 } });
   const m = new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `uniform float uT; uniform vec3 uC; uniform float uS; varying float vA;
       void main() { const float B = ${B.toFixed(1)}; vec3 q = position; q.y -= uT * (0.55 + 0.35 * fract(position.x * 7.3)); q.x += uT * 0.25 + 0.3 * sin(uT * 0.7 + position.z); q.z += 0.25 * sin(uT * 0.5 + position.x);
         vec3 w = uC + mod(q - uC + B * 0.5, B) - B * 0.5; vec4 mv = modelViewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv;
-        float d = -mv.z; gl_PointSize = uS * (0.6 + 0.6 * fract(position.y * 3.1)) / max(d, 0.5); vA = smoothstep(0.4, 1.5, d) * (1.0 - smoothstep(B * 0.35, B * 0.5, d)); }`,
+        float d = -mv.z, s = (0.007 + 0.009 * fract(position.y * 3.1)) * projectionMatrix[1][1] * uS / max(d, 0.5); gl_PointSize = max(s, uS * 0.004); vA = min(1.0, s / gl_PointSize) * smoothstep(0.8, 2.2, d) * (1.0 - smoothstep(B * 0.35, B * 0.5, d)); }`,
     fragmentShader: `varying float vA; void main() { vec2 c = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(c)) * vA * 0.85; if (a < 0.02) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, a); }`,
   });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.raycast = () => {}; pts.renderOrder = 5;
   return pts;
 }
 function snowTick(dt, t) {
-  if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); }
+  if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); SNOW.fallU.uS.value = renderer.getDrawingBufferSize(SNOW_V2).y / 2; }
   if (SNOW.aurU) SNOW.aurU.uT.value = t;
   if (SNOW.fairyU) { SNOW.fairyU.uT.value = t; SNOW.fairyU.uS.value = 0.26 * renderer.getDrawingBufferSize(SNOW_V2).y; }   // 視窗大小變了燈的大小跟著
   if (SNOW.blink && !MAP_LITE) SNOW.blink.forEach((b, k) => b.mat.color.copy(b.base).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.57))));
@@ -7628,6 +7635,14 @@ const GYM_VARNISH = `
   vec3 rv = normalize(vGw - cameraPosition); float pk = diffuseColor.g - 0.30; vec3 rf = normalize(vec3(rv.x + pk * 0.05, max(-rv.y, 0.002), rv.z + pk * 0.16)), rt = (vec3(sign(rf.x) * 17.0, 11.0, sign(rf.z) * 13.5) - vec3(vGw.x, 0.0, vGw.z)) / rf; float rl = min(rt.x, min(rt.y, rt.z));
   float rk = (0.06 + 0.78 * pow(1.0 - rf.y, 3.2)) * smoothstep(0.10, 0.24, diffuseColor.g) * gymEK;
   outgoingLight = outgoingLight * (1.0 - rk * 0.75) + textureLod(gymCube, vGw + rf * rl - vec3(0.0, 3.0, 0.0), 0.7).rgb * rk;`;
+// 2027-01-02 白牆太空：窗戶以下補成真的練球室——牆腳到 2 公尺一整排防撞墊（一塊 1 公尺，跟球柱護墊同色系、淡一點不搶球），上面是牆板的接縫。
+//   直接畫在牆的材質上：不加圖、不加零件、不加畫圖指令；離牆腳多高、沿牆第幾公尺從查光圖的位置反推。
+//   手機：邊緣用固定寬度、不畫牆板接縫，牆的粉刷凹凸圖也不查（手機上看不出來）
+const GYM_PADS = `#include <color_fragment>
+  { float gh = 10.0 - (vGymL.y * 256.0 - 204.5) / 4.7, gs = vGymL.x * 122.0, gp = 0.5 - abs(fract(gs) - 0.5); const vec3 GP = vec3(0.085, 0.19, 0.42);
+  ${MAP_LITE ? 'if (gh < 2.03) diffuseColor.rgb = mix(diffuseColor.rgb, GP * min(0.55 + gp * 6.0, 1.0), min((2.03 - gh) * 30.0, 1.0));' : `float fh = fwidth(gh), fs = fwidth(gs), gm = 1.0 - smoothstep(2.0 - fh, 2.0 + fh, gh);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.3 * exp(-max(gh - 2.0, 0.0) * 14.0)), GP * (0.55 + 0.45 * smoothstep(0.0, 0.05 + fs, gp)) * (1.0 + 0.35 * smoothstep(1.9, 1.96, gh)), gm);
+  vec2 gj = vec2(abs(fract(gs / 2.0 + 0.5) - 0.5) * 2.0, abs(gh - 4.2)) / (vec2(fs, fh) + 0.012); diffuseColor.rgb *= 1.0 - 0.16 * (1.0 - gm) * max(0.0, 1.0 - min(gj.x, gj.y));`} }`;
 if (GYM_LIT) renderer.domElement.addEventListener('webglcontextrestored', () => { GYM_LM.ek.value = 0; GYM_LM.cube = null; });   // 畫面被收回再回來：小環境圖空了，先不反光，下次館重新合併時再拍
 function gymEnvShot() {
   if (GYM_LM.cube || renderer.getContext().isContextLost()) return;
@@ -7644,6 +7659,7 @@ function gymLightMat(m, kind) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL;' + (FL ? ' varying vec3 vGw;' : '')).replace('#include <project_vertex>', `#include <project_vertex>\n{ vec3 gw = (modelMatrix * vec4(transformed, 1.0)).xyz; ${FL ? 'vGw = gw;' : ''} ${GYM_LM_UV[kind]} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGymL; uniform sampler2D gymLM; uniform float gymLK;' + (FL ? ' varying vec3 vGw; uniform samplerCube gymCube; uniform float gymEK;' : ''))
       .replace('#include <opaque_fragment>', `{ vec3 gl = texture2D(gymLM, vGymL).rgb; outgoingLight = mix(outgoingLight, outgoingLight * gl.r * 1.6 * (0.5 + gl.b) + diffuseColor.rgb * vec3(1.0, 0.84, 0.58) * gl.g * 1.5, gymLK);${FL ? GYM_VARNISH : ''} }\n#include <opaque_fragment>`);
+    if (kind === 'wall') s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', GYM_PADS);
   };
   m.customProgramCacheKey = () => 'gymL' + kind; m.needsUpdate = true;
 }
@@ -7651,7 +7667,8 @@ function gymLightOn() {   // 場館零件蓋好、合併之前叫一次（batchO
   if (!GYM_LIT) return;
   for (const g of zonesGroup.children) g.traverse((o) => { if (o.isMesh && o.material.map && o.material.map === gymWoodMat?.map) gymLightMat(o.material, 'floor'); });
   winMat.emissive.set('#FFF6E4'); winMat.emissiveIntensity = 1.0; plasterMat.normalScale.set(0.8, 0.8);   // 光從窗戶來，窗戶要比牆亮；牆面粉刷的起伏看得到一點
-  buildingGroup.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; if (m.normalMap && m.normalMap === roofSheetMat.normalMap) gymLightMat(m, 'roof'); else if (m.normalMap && m.normalMap === plasterMat.normalMap) gymLightMat(m, 'wall'); });
+  const W = new Set(); buildingGroup.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; if (m.normalMap && m.normalMap === roofSheetMat.normalMap) gymLightMat(m, 'roof'); else if (m.normalMap && m.normalMap === plasterMat.normalMap) { gymLightMat(m, 'wall'); W.add(m); } });
+  if (MAP_LITE) for (const m of W) m.normalMap = null;   // 都認完了才拿掉（上面靠這張圖認哪些是牆）
   gymEnvShot();
 }
 // ---------------------------------------------------------------- 場館零件合併（2026-11-30 使用者：玩的時候 FPS 低）
@@ -9083,49 +9100,8 @@ function addCorner(latlng) {
   OUT.pts.push(m); redrawOutline();
 }
 function setCorners(geo) { OUT.pts.forEach((m) => m.remove()); OUT.pts = []; geo.forEach((g) => addCorner(window.L.latLng(g[0], g[1]))); }
-async function findOsm() {
-  const s = OUT.site, st = $('ol-osm');
-  st.textContent = '正在找 OpenStreetMap 上附近的建物…';
-  const c = OUT.map.getCenter();
-  const q = `[out:json][timeout:20];way(around:250,${c.lat},${c.lng})[building];out geom;`;
-  try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-    const j = await r.json();
-    if (OUT.osm) OUT.osm.remove();
-    OUT.osm = window.L.layerGroup().addTo(OUT.map);
-    const ways = (j.elements || []).filter((w) => w.geometry && w.geometry.length >= 4);
-    for (const w of ways) {
-      const geo = w.geometry.map((g) => [g.lat, g.lon]); if (geo.length > 3 && geo[0][0] === geo[geo.length - 1][0] && geo[0][1] === geo[geo.length - 1][1]) geo.pop();
-      const h = Number(w.tags && (w.tags.height || '').replace(/[^\d.]/g, '')) || null, lv = Number(w.tags && w.tags['building:levels']) || null;
-      window.L.polygon(geo, { color: '#4FC3F7', weight: 2, dashArray: '4 4', fillOpacity: 0.08 }).addTo(OUT.osm)
-        .bindTooltip(`點一下套用這棟${h ? `・高 ${h} m` : lv ? `・${lv} 層` : ''}`, { sticky: true })
-        .on('click', () => { setCorners(geo); if (h) $('ol-roof').value = h; st.textContent = '已套用 OpenStreetMap 的外框，可以拖角落微調，右鍵刪掉多的角。'; });
-    }
-    st.textContent = ways.length ? `找到 ${ways.length} 棟（藍色虛線），點你要的那棟就會套用外框。` : 'OpenStreetMap 在這附近沒有建物資料，請在衛星圖上點屋頂角落描外框。';
-  } catch (e) { st.textContent = '連不到 OpenStreetMap，請直接在衛星圖上點屋頂角落描外框。'; }
-}
 async function openOutline() {
-  if (GAME_ONLY) return;
-  const id = window.__siteId; if (!id) { toast('先從地圖選一個候選場地，再描外框'); return; }
-  let site = null; try { const d = await fetch('assets/data/sites.json', { cache: 'no-store' }).then((r) => r.json()); site = d.sites.find((s) => s.id === id); } catch (e) {}
-  if (!site) return;
-  OUT.site = site;
-  const box = $('outline'); box.hidden = false;
-  $('ol-title').textContent = `描外框：${site.name}`;
-  $('ol-h').value = state.building.H || site.height || 8;
-  $('ol-roof').value = state.building.roofH || '';
-  $('ol-ge').href = `https://earth.google.com/web/@${site.lat},${site.lng},80a,350d,35y,0h,60t,0r`;
-  if (!OUT.map) {
-    OUT.map = window.L.map('ol-map', { zoomControl: true, maxZoom: 21 }).setView([site.lat, site.lng], 18);
-    window.L.tileLayer('https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; 內政部國土測繪中心' }).addTo(OUT.map);
-    OUT.map.on('click', (e) => addCorner(e.latlng));
-  } else OUT.map.setView([site.lat, site.lng], 18);
-  setTimeout(() => OUT.map.invalidateSize(), 50);
-  setCorners(state.building.geo || []);
-  $('ol-addr').value = state.building.addr || OUT.addr || '';
-  if (state.building.geo && state.building.geo.length >= 3) { $('ol-osm').textContent = '這是之前存的外框。要換的話輸入地址按「用地址抓建物」。'; OUT.map.fitBounds(window.L.latLngBounds(state.building.geo).pad(0.6)); }
-  else if ($('ol-addr').value) locateAddress();
-  else autoOutline(site.lat, site.lng, '候選場地座標附近');
+  // 遊戲裡不開（2027-01-02 拿掉後面到不了的那段，省下載）
 }
 function closeOutline() { $('outline').hidden = true; }
 // 外框轉正：找最長的那道牆，把整個外框轉到那道牆是水平的（平面圖、球場、區域才不會歪一邊）；回傳轉了幾度
@@ -9211,69 +9187,6 @@ function polyOf(b) {
 }
 initOutline();
 
-// ---------------------------------------------------------------- automatic outline: address → building → footprint (Overture Maps / OpenStreetMap)
-const OVT = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-10-21.0/buildings.pmtiles';
-let ovtLib = null;
-async function ovtLoad() {
-  if (!ovtLib) ovtLib = Promise.all([
-    import('https://cdn.jsdelivr.net/npm/pmtiles@3.2.1/+esm'), import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'), import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm'),
-  ]).then(([pm, vt, pbf]) => ({ src: new pm.PMTiles(OVT), VectorTile: vt.VectorTile, Pbf: pbf.default }));
-  return ovtLib;
-}
-// all building footprints within ~radius metres of a point, as [[lat, lng], …] rings
-async function buildingsNear(lat, lng, radius = 250) {
-  const { src, VectorTile, Pbf } = await ovtLoad();
-  const z = 14, n = 2 ** z;
-  const tx = (lng + 180) / 360 * n, ty = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
-  const span = radius / (40075016 * Math.cos(lat * Math.PI / 180) / n);   // radius in tile units
-  const tiles = new Set();
-  for (const dx of [-span, 0, span]) for (const dy of [-span, 0, span]) tiles.add(`${Math.floor(tx + dx)},${Math.floor(ty + dy)}`);
-  const out = [];
-  await Promise.all([...tiles].map(async (k) => {
-    const [x, y] = k.split(',').map(Number);
-    const t = await src.getZxy(z, x, y); if (!t) return;
-    const layer = new VectorTile(new Pbf(new Uint8Array(t.data))).layers.building; if (!layer) return;
-    for (let i = 0; i < layer.length; i++) {
-      const f = layer.feature(i), ext = layer.extent || 4096;
-      const rings = f.loadGeometry(); if (!rings.length || rings[0].length < 4) continue;
-      const ring = rings[0].map((p) => { const gx = (x + p.x / ext) / n, gy = (y + p.y / ext) / n; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * gy))) * 180 / Math.PI, gx * 360 - 180]; });
-      if (ring.length > 3 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring.pop();
-      const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]);
-      const d = Math.hypot((c[0] - lat) * 110540, (c[1] - lng) * 111320 * Math.cos(lat * Math.PI / 180));
-      if (d <= radius) out.push({ ring, d, h: Number(f.properties.height) || null, src: f.properties['@geometry_source'] === 'OpenStreetMap' ? 'OpenStreetMap' : 'Overture' });
-    }
-  }));
-  return out;
-}
-const geoArea = (ring) => Math.abs(polyArea(toLocal(ring).P));
-// the building that contains the point; otherwise the closest sizeable one (factories are big, so prefer ≥ 300 ㎡)
-function pickBuilding(list, lat, lng) {
-  const inside = list.filter((b) => { const lp = toLocalAt(b.ring, lat, lng); return pip(0, 0, lp); });
-  if (inside.length) return inside.sort((a, b) => geoArea(a.ring) - geoArea(b.ring))[0];
-  const big = list.filter((b) => geoArea(b.ring) >= 300).sort((a, b) => a.d - b.d);
-  return big[0] || list.sort((a, b) => a.d - b.d)[0] || null;
-}
-function toLocalAt(ring, lat0, lng0) { const kx = 111320 * Math.cos(lat0 * Math.PI / 180); return ring.map(([la, ln]) => [(ln - lng0) * kx, -(la - lat0) * 110540]); }
-async function autoOutline(lat, lng, how, opts = {}) {
-  const st = $('ol-osm');
-  st.textContent = `正在找${how}的建物輪廓…`;
-  try {
-    const list = await buildingsNear(lat, lng, opts.radius || 250);
-    if (OUT.osm) OUT.osm.remove();
-    OUT.osm = window.L.layerGroup().addTo(OUT.map);
-    window.L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#E8814A', fillOpacity: 1 }).addTo(OUT.osm).bindTooltip(how, { permanent: false });
-    for (const b of list) window.L.polygon(b.ring, { color: '#4FC3F7', weight: 1.5, dashArray: '4 4', fillOpacity: 0.06 }).addTo(OUT.osm)
-      .bindTooltip(`點一下改用這棟・約 ${Math.round(geoArea(b.ring) / 3.3058).toLocaleString('zh-TW')} 坪`, { sticky: true })
-      .on('click', (e) => { window.L.DomEvent.stopPropagation(e); setCorners(b.ring); if (b.h) $('ol-roof').value = b.h; st.textContent = '已換成這棟。'; });
-    if (opts.choose) { setCorners([]); OUT.map.setView([lat, lng], 17); st.textContent = opts.choose; return list.length > 0; }
-    const b = pickBuilding(list, lat, lng);
-    if (!b) { st.textContent = '這附近沒有建物輪廓資料，請在衛星圖上點屋頂角落描外框。'; return false; }
-    setCorners(b.ring); if (b.h) $('ol-roof').value = b.h;
-    OUT.map.fitBounds(window.L.latLngBounds(b.ring).pad(0.6));
-    st.textContent = `已自動抓到${how}的建物輪廓（來源：${b.src}）。不是這棟的話，點旁邊藍色虛線的建物換一棟；角落也可以拖曳微調。`;
-    return true;
-  } catch (e) { st.textContent = '建物輪廓資料讀取失敗，請稍後再試，或在衛星圖上點屋頂角落描外框。'; return false; }
-}
 async function locateAddress() {
   return;
 }
@@ -19921,7 +19834,7 @@ void main(){ float k = 0.0; for (int i = 0; i < 5; i++) { float t = float(i) * 0
  gl_FragColor = vec4(0.02, 0.013, 0.012, a); }`,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 }
-// 現在場上有哪些：[x, z, 轉幾度（弧度）, 半寬, 半深, 圓角, 柔邊, 高, 濃度]
+// 現在場上有哪些：[x, z, 轉幾度（弧度）, 半寬, 半深, 圓角, 柔邊, 高, 濃度, 抬高多少（沒寫＝貼地）]
 function propShList() {
   const L = [], courts = [], soft = mapSoft(), kind = MAPX.kind || '', m = new THREE.Matrix4(), b = new THREE.Box3();
   for (const it of state.items) {
@@ -19945,7 +19858,7 @@ function propShList() {
 }
 function propShBuild() {
   const { L, courts } = propShList(), [dx, dz] = propShDir(), soft = mapSoft(), P = [], M = [], H = [], S = [], C = [], I = [];
-  for (const [x, z, r, hw, hd, rd, e, h, k] of L) {
+  for (const [x, z, r, hw, hd, rd, e, h, k, up = 0] of L) {
     const cs = Math.cos(r), sn = Math.sin(r), wx = dx * h, wz = dz * h, sx = wx * cs - wz * sn, sz = wx * sn + wz * cs, E = e * 2.3 + 0.02;   // 影子的方向轉進這樣東西自己的座標
     const ax = -hw - E + Math.min(0, sx), bx = hw + E + Math.max(0, sx), az = -hd - E + Math.min(0, sz), bz = hd + E + Math.max(0, sz);
     let c = null, best = 1e9;   // 最近的球場、在哪一條線外面：往線那邊淡掉
@@ -19953,7 +19866,7 @@ function propShBuild() {
     const nx = soft ? Math.max(1, Math.ceil((bx - ax) / 0.45)) : 1, nz = soft ? Math.max(1, Math.ceil((bz - az) / 0.45)) : 1, base = P.length / 3;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const lx = ax + (bx - ax) * i / nx, lz = az + (bz - az) * j / nz, X = x + lx * cs + lz * sn, Z = z - lx * sn + lz * cs;
-      P.push(X, (soft ? MAPX.kind === 'paddy' ? PADDY_WY : mapMeshY(X, Z) : 0) + 0.0165, Z); M.push(lx, lz); H.push(hw, hd, rd, e); S.push(sx, sz, k, 0.85);
+      P.push(X, (soft ? MAPX.kind === 'paddy' ? PADDY_WY : mapMeshY(X, Z) : 0) + 0.0165 + up, Z); M.push(lx, lz); H.push(hw, hd, rd, e); S.push(sx, sz, k, 0.85);
       if (c) { const ux = X - c[0][0], uz = Z - c[0][1]; C.push(c[2] * (c[1] ? ux * c[0][3] + uz * c[0][2] : ux * c[0][2] - uz * c[0][3]) - c[3]); } else C.push(9);
       if (i && j) { const q = base + j * (nx + 1) + i, w = nx + 1; I.push(q - w - 1, q - 1, q - w, q - w, q - 1, q); }
     }

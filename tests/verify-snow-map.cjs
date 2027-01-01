@@ -38,6 +38,7 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.match(scene, /if \(snow && MAP_LITE && \+\+HF\.fr % 4\) return;/, '手機雪痕每 4 格才傳一次');
   assert.match(scene, /st = MAP_LITE \? \(sn \? 0\.75 : 0\.6\)/, '手機雪地地面格子比沙灘粗');
   assert.match(read('src/gym/game/03-z-map-snow.js'), /N = MAP_LITE \? 500 : 1600/, '手機雪花少');
+  { const m = /s = \(([\d.]+) \+ ([\d.]+) \* fract/.exec(read('src/gym/game/03-z-map-snow.js')); assert(m && +m[1] + +m[2] <= 0.0161 && +m[1] >= 0.004, '2027-01-02 雪花照真的大小（一顆最多 1.6 公分），不能又變成小白球'); assert(read('src/gym/game/03-z-map-snow.js').includes('c.fillRect(x | 0, y | 0, 1, 1); }   // 星星'), '星星只能一格大'); }
   console.log('PASS 手機省電設定都在');
   // 12-22 樹改寫實（一片片枝葉）但不能變卡：外圈森林一片枝葉只有一段、手機一律最省的那級、單獨的樹併成一個網格、森林用同一個形狀一次畫
   { const sn = read('src/gym/game/03-z-map-snow.js');

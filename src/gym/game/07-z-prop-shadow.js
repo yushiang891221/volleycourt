@@ -24,7 +24,7 @@ void main(){ float k = 0.0; for (int i = 0; i < 5; i++) { float t = float(i) * 0
  gl_FragColor = vec4(0.02, 0.013, 0.012, a); }`,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 }
-// 現在場上有哪些：[x, z, 轉幾度（弧度）, 半寬, 半深, 圓角, 柔邊, 高, 濃度]
+// 現在場上有哪些：[x, z, 轉幾度（弧度）, 半寬, 半深, 圓角, 柔邊, 高, 濃度, 抬高多少（沒寫＝貼地）]
 function propShList() {
   const L = [], courts = [], soft = mapSoft(), kind = MAPX.kind || '', m = new THREE.Matrix4(), b = new THREE.Box3();
   for (const it of state.items) {
@@ -48,7 +48,7 @@ function propShList() {
 }
 function propShBuild() {
   const { L, courts } = propShList(), [dx, dz] = propShDir(), soft = mapSoft(), P = [], M = [], H = [], S = [], C = [], I = [];
-  for (const [x, z, r, hw, hd, rd, e, h, k] of L) {
+  for (const [x, z, r, hw, hd, rd, e, h, k, up = 0] of L) {
     const cs = Math.cos(r), sn = Math.sin(r), wx = dx * h, wz = dz * h, sx = wx * cs - wz * sn, sz = wx * sn + wz * cs, E = e * 2.3 + 0.02;   // 影子的方向轉進這樣東西自己的座標
     const ax = -hw - E + Math.min(0, sx), bx = hw + E + Math.max(0, sx), az = -hd - E + Math.min(0, sz), bz = hd + E + Math.max(0, sz);
     let c = null, best = 1e9;   // 最近的球場、在哪一條線外面：往線那邊淡掉
@@ -56,7 +56,7 @@ function propShBuild() {
     const nx = soft ? Math.max(1, Math.ceil((bx - ax) / 0.45)) : 1, nz = soft ? Math.max(1, Math.ceil((bz - az) / 0.45)) : 1, base = P.length / 3;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const lx = ax + (bx - ax) * i / nx, lz = az + (bz - az) * j / nz, X = x + lx * cs + lz * sn, Z = z - lx * sn + lz * cs;
-      P.push(X, (soft ? MAPX.kind === 'paddy' ? PADDY_WY : mapMeshY(X, Z) : 0) + 0.0165, Z); M.push(lx, lz); H.push(hw, hd, rd, e); S.push(sx, sz, k, 0.85);
+      P.push(X, (soft ? MAPX.kind === 'paddy' ? PADDY_WY : mapMeshY(X, Z) : 0) + 0.0165 + up, Z); M.push(lx, lz); H.push(hw, hd, rd, e); S.push(sx, sz, k, 0.85);
       if (c) { const ux = X - c[0][0], uz = Z - c[0][1]; C.push(c[2] * (c[1] ? ux * c[0][3] + uz * c[0][2] : ux * c[0][2] - uz * c[0][3]) - c[3]); } else C.push(9);
       if (i && j) { const q = base + j * (nx + 1) + i, w = nx + 1; I.push(q - w - 1, q - 1, q - w, q - w, q - 1, q); }
     }
