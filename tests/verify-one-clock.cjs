@@ -28,7 +28,7 @@ for (const [name, phone, hz, want] of [['電腦 60 Hz', 0, 60, 1000 / 60], ['電
   const mk = (w) => vm.runInContext(`(() => { let k = 0; const av = {}, rpDiveK = () => 1; return { av, walk() { ${hd}\n ${fd} ${dd} return { dt, fdt }; }, pose() { ${set} const r = this.walk(); return r.dt; } }; })()`, w.x);
   for (const [name, hz] of [['60 Hz', 60], ['144 Hz', 144]]) { const w = world(), m = mk(w), v = [], f = []; let T = 0; for (let i = 0; i < 400; i++) { run(w, 1, hz); const t = w.S.out.at(-1).T, d = m.walk(); if (i > 5) { v.push((t - T) * 0.005 / d.dt); f.push((t - T) * 0.005 / d.fdt); } T = t; }
     ok(worst(v, (x) => x - 5) < 0.01, `${name}：每秒跑 5 公尺，腳步算到的速度 ${Math.min(...v).toFixed(2)}～${Math.max(...v).toFixed(2)}`); ok(worst(f, (x) => x - 5) < 0.01, `${name}：腳底特效算到的速度 ${Math.min(...f).toFixed(2)}～${Math.max(...f).toFixed(2)}`); }
-  { const w = world(), m = mk(w); run(w, 20, 60, () => 6); ok(Math.abs(m.pose() - 0.033) < 1e-6, '分享照：指定走 0.033 秒就走 0.033 秒'); m.av._rt = m.av._rsFt = w.S.now + 50; const d = m.walk(); ok(d.dt === 0 && d.fdt === 0, '別處寫了比較晚的時間：算 0，不會是負的'); ok(!/av\._rt = performance\.now\(\)/.test(share), '分享照每個地方都用同一個時鐘'); } }
+  { const w = world(), m = mk(w); run(w, 20, 60, () => 6); ok(Math.abs(m.pose() - 0.033) < 1e-6, '分享照：指定走 0.033 秒就走 0.033 秒'); m.av._rt = m.av._rsFt = w.S.now + 50; const d = m.walk(); ok(d.dt === 0 && d.fdt === 0, '別處寫了比較晚的時間：算 0，不會是負的'); ok(!/\b\w+\._rt\s*=[^;]*performance\.now\(\)/.test(share), '分享照每個地方都用同一個時鐘'); } }
 // 其他拿「走了多遠 ÷ 過了多久」的地方：球和人都照螢幕時間走，除的也要是同一個時間（27-01-01 一次找完；清單在 交接/順暢升級/04）
 { const two = rd('12-match-2v2.js'), near5 = (v) => `${Math.min(...v).toFixed(2)}～${Math.max(...v).toFixed(2)}`;
   // 猜碰球點用的球速（跟電腦打、練習、連線都走這裡）
