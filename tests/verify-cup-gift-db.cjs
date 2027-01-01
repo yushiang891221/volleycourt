@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const db = await makeDb(); if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
-  for (let i = 0; i < 2; i++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/100_cup_prize.sql'), 'utf8'));   // 100 包含 099 的全部；重貼不會壞
-  { const old = await makeDb({ upto: 98 }); await old.exec(fs.readFileSync(path.join(__dirname, '../supabase/100_cup_prize.sql'), 'utf8')); const f = async (d) => (await d.query("select proname, md5(regexp_replace(prosrc, '--[^\n]*', '', 'g')) h from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1, 2")).rows; assert.deepEqual(await f(old), await f(db), '沒貼過 099 直接貼 100，結果一樣'); }
+  const SQL = (f) => fs.readFileSync(path.join(__dirname, '../supabase', f), 'utf8'); for (let i = 0; i < 2; i++) for (const f of ['100_cup_prize.sql', '101_cup_came.sql']) await db.exec(SQL(f));   // 100 包含 099 的全部；重貼不會壞；101＝進場打過的才發
+  { const old = await makeDb({ upto: 98 }); for (const x of ['100_cup_prize.sql', '101_cup_came.sql']) await old.exec(SQL(x)); const f = async (d) => (await d.query("select proname, md5(regexp_replace(prosrc, '--[^\n]*', '', 'g')) h from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1, 2")).rows; assert.deepEqual(await f(old), await f(db), '沒貼過 099 直接貼 100，結果一樣'); }
   const RU = await import('../js/cup-rules.js'), one = async (u, sql, p) => (await db.as(u, `select ${sql} as v`, p))[0].v, sort = (a) => [...a].sort((x, y) => x - y);
   const top4 = async (br) => sort((await db.query('select public.cup_top4($1::jsonb) as v', [JSON.stringify(br)])).rows[0].v);
 
@@ -80,6 +80,16 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     const w1 = await run(true), w2 = await run(false);
     const z = await mk(); await prize(T, z.id, PZ); await db.query('insert into public.cup_entries(cup_id, user_id, team, checked_at) values ($1, $2, 0, now())', [z.id, P[11]]); const had = await coins(P[11]); await one(T, 'public.cup_stop($1, $2)', [z.id, '']); assert.equal(await coins(P[11]), had, '取消不發');
     await assert.rejects(db.as(P[0], 'select * from public.cup_prizes'), /permission denied/); await assert.rejects(db.as(P[0], 'select public.cup_prize_pay($1)', [z.id]), /permission denied/);
+    assert.ok(z.id <= 9, '上面都是 9 號以前：照舊有報到就發'); await db.exec('alter table public.cups alter column id restart with 10');
+    // 2027-01-01 使用者「真的進場打過的人才發」（supabase/101）：10 號起只看賽程表的 came；每隊四個人：0 號報到沒進場、1 號沒報到、2 和 3 號報到
+    for (const third of [true, false]) { const c = await mk(), G = [6000, 4000, 3000, 2000], b = third ? play(8, 'ko', 3) : cut(play(8, 'ko', 3)), pay = await places(b), ghost = pay.find((x) => x.lo === 2).team, W = []; assert.ok(c.id >= 10); await gift(T, c.id, 'tee2027'); await prize(T, c.id, G); b.came = {};
+      for (let t = 0; t < 8; t++) { if (t !== ghost) b.came[t] = t % 2 ? [3] : [3, 2]; for (const k of [3, 1, 0, 2]) { const u = await db.player(`場${third ? 1 : 0}${t}${k}`, { coins: 7 }); await db.query('insert into public.cup_entries(cup_id, user_id, team, checked_at, created_at) values ($1, $2, $3, $4, $5)', [c.id, u, t, k === 1 ? null : new Date().toISOString(), new Date(Date.now() - 9e5 + k * 1000).toISOString()]);   // 存進去的順序跟報名順序不同：第幾個人要照報名順序算
+        const p = pay.find((x) => x.team === t), L = b.came[t] || []; W.push([u, p && L.includes(k) ? Math.floor(G.slice(p.lo - 1, p.hi).reduce((x, y) => x + y, 0) / (p.hi - p.lo + 1) / L.length) : 0]); } }
+      await db.query("update public.cups set status = 'playing' where id = $1", [c.id]); await db.query('select public.cup_finish($1, $2::jsonb, $3::uuid[], $4::uuid[], $5::uuid[])', [c.id, JSON.stringify(b), [], [], []]);
+      for (const [u, n] of W) { assert.equal(await coins(u), 7 + n, '只有進場打過的人平分'); assert.equal((await one(u, 'public.my_looks()')).own.includes('tee2027'), n > 0, '球衣跟獎金同一份名單'); }
+      assert.equal(pay.filter((x) => x.team === ghost).length, 1); assert.ok(W.some(([, n]) => n > 0)); assert.equal((await db.query('select count(*)::int n from public.cup_prizes where cup_id = $1 and place = 2', [c.id])).rows[0].n, 0, '整隊沒進場：那一份不發'); assert.deepEqual((await db.query('select public.cup_prize_pay($1) a, public.cup_give($1) b', [c.id])).rows[0], { a: 0, b: 0 }, '不重發'); }
+    for (const old of [c.id]) { assert.deepEqual((await db.query('select public.cup_prize_pay($1) a, public.cup_give($1) b', [old])).rows[0], { a: 0, b: 0 }, '9 號以前打完的：貼了 101 再跑也不會改'); } await assert.rejects(db.as(P[0], 'select * from public.cup_came($1)', [c.id]), /permission denied/);
+    console.log('過：10 號起只有進場打過的人拿得到獎金和球衣，整隊沒進場不發，9 號以前照舊');
     console.log(`過：獎金 ${K} 種賽程的名次對；整場有季軍戰 ${w1} 人、沒季軍戰 ${w2} 人分到，不重發`); }
   console.log('PASS cup-gift-db');
 })().catch((e) => { console.error(e); process.exit(1); });

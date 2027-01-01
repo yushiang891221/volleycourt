@@ -10,7 +10,7 @@ const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateStrin
 export const whenText = (ms, now) => (sameDay(ms, now) ? hm(ms) : `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()} ${hm(ms)}`);
 export const localDt = (ms) => { const d = new Date(ms), p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const opts = (list, v) => list.map(([val, txt]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${txt}</option>`).join('');
-const REST = [1, 3, 5, 10, 15, 20, 30, 45, 60].map((x) => [x, `${x} 分鐘`]), COURTS = [[0, '不限'], [1, '1 場'], [2, '2 場'], [3, '3 場'], [4, '4 場']], WAITS = [3, 5, 10, 15, 20].map((x) => [x, `${x} 分鐘`]);
+const REST = [1, 3, 5, 10, 15, 20, 30, 45, 60].map((x) => [x, `${x} 分鐘`]), COURTS = [[0, '不限'], [1, '1 場'], [2, '2 場'], [3, '3 場'], [4, '4 場']];   // 2027-01-01 使用者「強制之後就是改1分鐘」：開房後等人固定 1 分鐘（台北算），不給主辦選
 
 // ---------- 時間 ----------
 // 還沒打的一場：知道兩隊就寫確定時間，不知道就寫預估；主辦暫停中（沒說幾點）寫暫停中
@@ -102,7 +102,7 @@ export function runHtml(br, o) {
   return `<div class="cx-run" data-pg="run"><section><h4>公告</h4><textarea name="notice" maxlength="100" rows="2" aria-label="公告" placeholder="給選手和觀眾看的一句話">${esc(c.notice || '')}</textarea><div class="cx-btns">${btn(o, 'notice', '發布公告', '', '', 1)}</div></section>`
     + hold
     + `<section><h4>取消比賽</h4><div class="cx-row"><input name="stop_why" maxlength="30" placeholder="原因（選填）" aria-label="取消原因"></div><div class="cx-btns">${btn(o, 'stop', '取消整場', '整場取消、報名費全退')}</div></section>`
-    + `<section class="cx-time"><h4>時間</h4><div class="cx-grid"><label>兩場中間休息<select name="rest_min">${opts(REST, c.rest_min ?? 1)}</select></label><label>同時最多<select name="courts">${opts(COURTS, c.courts ?? 0)}</select></label><label>開房後等人<select name="wait_min">${opts(WAITS, c.wait_min ?? 10)}</select></label>${planInputs(rows, c.plan, started)}<div class="cx-btns">${btn(o, 'plansave', '儲存時間', '', '', 1)}</div></div></section></div>`;
+    + `<section class="cx-time"><h4>時間</h4><div class="cx-grid"><label>兩場中間休息<select name="rest_min">${opts(REST, c.rest_min ?? 1)}</select></label><label>同時最多<select name="courts">${opts(COURTS, c.courts ?? 0)}</select></label>${planInputs(rows, c.plan, started)}<div class="cx-btns">${btn(o, 'plansave', '儲存時間', '', '', 1)}</div></div></section></div>`;
 }
 // 名單下面：抽籤前移人、請出去、整隊退出；抽籤後判退賽
 export function rosterTool(br, t, names, o) {
@@ -120,13 +120,12 @@ export function planPane(v) {
     <label>決賽局數<select name="best_final">${opts([['', '跟其他場一樣'], ...Object.entries(BO)], v.best_final ?? '')}</select></label>
     <label>兩場中間休息<select name="rest_min">${opts(REST, v.rest_min ?? 5)}</select></label>
     <label>同時最多<select name="courts">${opts(COURTS, v.courts ?? 0)}</select></label>
-    <label>開房後等人<select name="wait_min">${opts(WAITS, v.wait_min ?? 10)}</select></label>
     <label>對戰排法<select name="draw">${opts([['rand', '抽籤'], ['order', '照隊伍順序']], v.draw || 'rand')}</select></label>
     <fieldset class="w4 cx-days"><legend>改天打（不填＝接著打）</legend><div class="cx-daygrid"></div></fieldset>`;
 }
 export function readForm(v) {   // 表單的字 → 081 的欄位
   const plan = {}; for (const [k, x] of Object.entries(v)) if (k.startsWith('plan_') && x && new Date(x) > 0) plan[k.slice(5)] = new Date(x).toISOString();
-  return { format: FMT[v.format] ? v.format : 'ko', third: v.third === '1', best_final: v.best_final ? +v.best_final : null, rest_min: +v.rest_min || 1, courts: +v.courts || 0, wait_min: +v.wait_min || 10, draw: v.draw === 'order' ? 'order' : 'rand', plan };
+  return { format: FMT[v.format] ? v.format : 'ko', third: v.third === '1', best_final: v.best_final ? +v.best_final : null, rest_min: +v.rest_min || 1, courts: +v.courts || 0, draw: v.draw === 'order' ? 'order' : 'rand', plan };
 }
 // 改天的時間：一輪要比一輪晚、都要在開賽之後
 export function planError(rows, plan, start) {

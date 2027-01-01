@@ -167,7 +167,7 @@ const root = path.resolve(__dirname, '..');
       const NET = { me: 'a1', peers: new Map([['a2', 1]]), cupGo: 0 }, plan = (at, hosted) => ({ count: 2, picks: ['a1', 'a2', 'b1', null], cup: { at, wait: 600000, ...(hosted ? { hosted: 1 } : {}) } }), F = mk(NET), old = Date.now() - 700000;
       assert.deepEqual(F.cupGone(plan(old, 1)), [1]); assert.equal(F.cupHold(plan(old, 1)), true, '時間到、對面整隊沒來：等主辦'); assert.equal(F.cupHold(plan(old, 0)), false, '沒有主辦的官方比賽照舊');
       NET.peers.set('b1', 1); assert.equal(F.cupHold(plan(old, 1)), false, '有人進來就開'); assert.equal(F.cupHold(plan(Date.now(), 1)), true, '時間還沒到還在等'); NET.peers.delete('b1'); NET.cupGo = 1; assert.equal(F.cupHold(plan(old, 1)), false, '主辦按了就開'); }
-    { // 台北：主辦按「直接開打」整隊沒來也放行；「判沒來的隊棄賽」才判；時間到沒人按就擋開賽
+    { // 台北：主辦按「直接開打」整隊沒來也放行；「判沒來的隊棄賽」才判；時間到沒人按就直接開打（2027-01-01）
       const cutF = (n) => { const i = sv.indexOf('function ' + n + '('); return sv.slice(i, sv.indexOf('\n}', i) + 2); }, mkR = () => ({ cup: { id: 7, hosted: true }, byId: new Map(), started: 0, plan: { count: 1, picks: ['a1', 'b1'], cup: { teams: [0, 1], tn: ['紅隊', '藍隊'] } } });
       const run = async (here, d) => { const rk = mkR(), out = [], all = [], ws = { readyState: 1, meta: { id: 'wchx', player: 'H', w: 1 }, send: (s) => out.push(JSON.parse(s).d) }, set = new Set([ws, ...here.map((id) => ({ readyState: 1, meta: { id } }))]); let ticks = 0;
         const F2 = new Function('rankedRooms', 'rooms', 'hosts', 'allow', 'cupRpc', 'HOST_ID', 'letter', 'cast', 'cups', 'console', cutF('cupPresence') + cutF('cupGo') + cutF('cupStart') + 'return { cupGo, cupStart };')(new Map([['R', rk]]), new Map([['R', set]]), new Map(), () => true, async () => true, 'srv', (t) => 'AB'[t], (s, w, m) => all.push(m), { tick: async () => { ticks++; } }, { log() {}, warn() {} });
@@ -176,7 +176,7 @@ const root = path.resolve(__dirname, '..');
       r = await run(['a1'], { ff: 1 }); assert.equal(r.rk.goFf, 'B'); assert.equal(r.out[0].ffn, '藍隊'); assert.equal(r.ticks, 1, '馬上判'); assert.equal(r.all.length, 0);
       r = await run(['a1', 'b1'], { ff: 1 }); assert.deepEqual(r.out, [{ no: 3 }]); assert.ok(!r.rk.go); r = await run([], { ff: 1 }); assert.deepEqual(r.out, [{ no: 3 }]);
       r = await run([], 'start'); assert.equal(r.err, '房間裡還沒有球員'); r = await run(['b1'], 'start'); assert.equal(r.err, ''); assert.ok(r.rk.go);
-      assert.match(sv, /rk\?\.cup\?\.hosted && !rk\.started && !rk\.go && cupPresence\(name\)\?\.side\.some/); }
+      assert.match(sv, /rk\?\.cup && !rk\.started && rk\.goFf && cupPresence\(name\)\?\.side\.some/); assert.ok(!/hosted: ?1|hosted:/.test(sv), '2027-01-01 整隊沒來直接開打：不再叫比賽頁等主辦'); }
     { // 12-25 網頁沒重新整理就連回來（切去別的 App、斷網）：舊的那場還開著 → 收到當下就停掉、鈕和等待的字重來；伺服器接著送的「主辦按過了」照樣算
       { // 12-26 主辦在觀眾席：還沒開打有鈕 → 開打收掉 → 打完不再出來；伺服器說要重新開才再出來
         const src = cw.match(/let played = false;\r?\n[^\n]*CW\.goT = setInterval[^\n]*/)[0], VM = { on: false }, NET = {}, out = []; let tick;
