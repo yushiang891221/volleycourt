@@ -2735,6 +2735,7 @@ function vbCamAssist(dt) {
   if (!VBSettings.values.cameraAssist) return;
   if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || walk.srvC || performance.now() < (walk.contactUntil || 0)) return;
   if (balls.some(b => b.rest < 0.3 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.5)) return;
+  if (VM.on && (VM.phase !== 'rally' || VM.ball?.floorHit)) return;   /* 2027-01-02 使用者「玩家視角更舒服」：球死了畫面不再自己去追球（量了 50 次有 26 次自己轉 30～150 度），看哪裡由玩家決定 */
   let p = null, yawOk = true;
   const setting = walk.setQ || (VM.on && vmMySet());
   if (setting) { let best = null; for (const b of balls) { if (b.rest > 0.3 || b.mine) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 8 && (!best || d < best.d)) best = { b, d }; } if (best) p = best.b.m.position; }
