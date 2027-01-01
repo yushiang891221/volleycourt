@@ -2882,16 +2882,20 @@ function vmWireRemoteStep(b, dt) {
     w.downK = b.wirePath.k; NET.tx?.publish('match-frame-ack', { session: w.session, frame: frame.frame, down: w.downK });
   }
   b.m.position.set(...flight.p); b.v.set(...flight.v); if (b.float && ball.f) b.float.t = ball.f[0] + age * VB.ts;   /* 飄球飄到哪一拍：落點圈要用 */
+  if (b.wireVisualError) {   /* 1/1 拉回的速度每秒最多 WIRE_PULL 公尺：以前不管差多遠都用 0.08 秒拉回，差 3 公尺就比扣球還快，看起來就是球亂飛。攔網彈回照舊快快收（不然會從網子中間穿過） */
+    const e = b.wireVisualError, l = e.length(), blk = now - (b.blkEase || 0) < 300, d = Math.min(dt, (b.wireDt = b.wireDt ? b.wireDt + (dt - b.wireDt) * 0.1 : dt)) /* 偶爾一格特別長：那一格照平常的長度收，不要一次拉一大段 */, k = Math.exp(-dt / (b.srvEase ? .13 : blk ? .035 : .08)); e.multiplyScalar(blk || l < 1e-4 ? k : Math.max(k, 1 - Math.max(WIRE_PULL, b.srvEase ? l / 0.4 : 0) * d / l));
+  }
   if (BALL_OPEN.sand && !BALL_OPEN.wet) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
     if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
     if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
     if (ball.floor || b.m.position.y <= BALL_R + 1e-5) {
-      ballSandLand(b, b.fallV || 6, b.fallV ? b.fallD : null); b.wireVisualError = null; b.wirePath = null; b.floorHeld = null; b.floorEase = null;
+      ballSandLand(b, b.fallV || 6, b.fallV ? b.fallD : null); b.wirePath = null; b.floorHeld = null; b.floorEase = null;
+      if (b.wireVisualError) { b.wireVisualError.y = Math.max(0, b.wireVisualError.y); if (b.wireVisualError.length() < 0.02) b.wireVisualError = null; }   /* 1/2 落點跟畫面上的球差很遠（網路慢，別人先碰到、球落在別的地方）：滑過去，以前直接丟掉差距＝球一格瞬移 */
       vmWireFloorFx(b, ball, prediction);
       if (ball.floor && !prediction) {
         const fk = ball.floor.join(',');
         if (b.fxFloorK !== fk) { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), b.fallV || 6); }
-        if (VM.phase !== 'rally') { b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = 0; }   /* 判分了：交給本機（有人走過去可以再踢、再撿） */
+        if (VM.phase !== 'rally') { b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireCatchup = 0; b.wireLocal = !b.wireVisualError; }   /* 判分了：交給本機（有人走過去可以再踢、再撿） */
       }
       return;
     }
@@ -2900,9 +2904,6 @@ function vmWireRemoteStep(b, dt) {
   {   /* 旋轉：照主機給的轉速在本機轉（以前每次收到都把轉向拉回伺服器的值，扣球看起來不會轉） */
     const s0 = !ball.f && !ball.floor && ball.s, w = s0 ? Math.hypot(s0[0], s0[1], s0[2]) : 0;
     if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
-  }
-  if (b.wireVisualError) {   /* 1/1 拉回的速度每秒最多 WIRE_PULL 公尺：以前不管差多遠都用 0.08 秒拉回，差 3 公尺就比扣球還快，看起來就是球亂飛。攔網彈回照舊快快收（不然會從網子中間穿過） */
-    const e = b.wireVisualError, l = e.length(), blk = now - (b.blkEase || 0) < 300, d = Math.min(dt, (b.wireDt = b.wireDt ? b.wireDt + (dt - b.wireDt) * 0.1 : dt)) /* 偶爾一格特別長：那一格照平常的長度收，不要一次拉一大段 */, k = Math.exp(-dt / (b.srvEase ? .13 : blk ? .035 : .08)); e.multiplyScalar(blk || l < 1e-4 ? k : Math.max(k, 1 - Math.max(WIRE_PULL, b.srvEase ? l / 0.4 : 0) * d / l));
   }
   { const h = typeof dvlHeld === 'function' && !prediction && !ball.floor ? dvlHeld(b) : null; if (h) (b.wireVisualError ||= new THREE.Vector3()).copy(h).sub(b.m.position); }
   /* 12-11 使用者：「看到已經落地了，下一秒球還繼續打」→ 裁判看到球落地後，附近有真人會先等 0.6 秒（他的救球可能還在路上，12-match vmJudge），

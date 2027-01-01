@@ -43,6 +43,10 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert(Math.abs(b.m.position.x - 0.8) < 1e-6 && b.m.position.y < R - 0.03, '留在落點、陷在沙裡（不照回報彈起來）：' + b.m.position.toArray()); assert.equal(fx.length, 1, '落地效果只放一次'); assert(fx[0][2] > 8, '噴沙照真的落地速度：' + fx[0][2]); assert(!b.wireLocal, '還沒判分：先等，救球可能還會收下');
   go({ p: [0.8, 0.2, 0], v: [0, 6, 0] }, 12); assert(b.m.position.y > 0.8, '救球被收下：照常飛起來 ' + b.m.position.y.toFixed(2));
   go({ p: [0.8, 0.5, 0], v: [0, -6, 0] }, 6); c.VM.phase = 'point'; go({ p: [0.8, 0.3, 0], v: [0, 3, 0], floor: [0.8, 0.1] }, 2); assert(b.wireLocal && b.floorHit && b.v.length() === 0, '判分後交給本機，停在沙裡');
+  { // 1/2 網路慢：畫面上的球在 3 公尺外，消息到了才知道已經落在這裡 → 滑過去，不能一格瞬移；滑完才交給本機
+    const q = { m: new THREE.Object3D(), v: new THREE.Vector3(), room: true, wireVisualError: new THREE.Vector3(3, 1.5, -1) }; w.latest = { ball: { p: [2, 0.3, 0], v: [0, 3, 0], floor: [2, 0] }, at: T }; let was = new THREE.Vector3(5, R + 1.5, -1), most = 0, n = 0, low = 9;
+    for (; n < 120 && !q.wireLocal; n++) { T += 1000 / 60; c.vmWireRemoteStep(q, 1 / 60); const at = q.m.position.clone().add(q.wireVisualError || new THREE.Vector3()); most = Math.max(most, at.distanceTo(was)); low = Math.min(low, at.y); was = at; }
+    assert(most < 0.35, '落點差很遠：一格最多動 ' + most.toFixed(2) + ' 公尺'); assert(q.wireLocal && n > 10 && n < 90, '滑完交給本機：' + n + ' 格'); assert(Math.hypot(was.x - 2, was.z) < 0.03 && low > R - 0.2, '最後停在真正的落點'); }
   console.log('PASS 連線加入者：球陷在落點、效果一次、救球照常');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
