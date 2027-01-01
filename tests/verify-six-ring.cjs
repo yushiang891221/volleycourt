@@ -1,8 +1,8 @@
 'use strict';
-// 12-28 新手教學第 8 項：6 對 6 的黃圈只在球是舉給你時才出現（對面舉、舉給隊友、你自己舉出去：都不出現）；看的是同步過來的碰球，自己開房和加入別人的房間一樣
+// 12-28 新手教學第 8 項：6 對 6 的黃圈只在球是舉給你時才出現（舉給隊友、你自己舉出去：都不出現；對面送過來的在 vbMarkSet 就不標，見下面 1/1 那段）；看的是同步過來的碰球，自己開房和加入別人的房間一樣
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const rd = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game', f), 'utf8'), fn = (s, n) => { const i = s.indexOf('function ' + n + '('); assert(i >= 0, n); let d = 0, k = s.indexOf('{', i); for (let j = k; ; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && !--d) return s.slice(i, j + 1); } };
-for (const side of [-1, 1]) for (const by of ['me', 'mate', 'far', 'foe']) for (const [where, x, z] of [['我這邊、離我近', side * 1, 1], ['離隊友近', side * 1, -3.5], ['對面', -side * 1, 1]]) {
+for (const side of [-1, 1]) for (const by of ['me', 'mate', 'far']) for (const [where, x, z] of [['我這邊、離我近', side * 1, 1], ['離隊友近', side * 1, -3.5], ['對面', -side * 1, 1]]) {
   const pos = { me: [side * 3, 1], mate: [side * 2, -1], far: [side * 3, -3.5], foe: [-side * 2, 0] };
   const c = { Math, walk: { x: pos.me[0], z: pos.me[1] }, VM: { team: [['me', 'mate', 'far'], ['foe']] }, vmMe: () => 'me', vmTeamOf: (i) => (i === 'foe' ? 1 : 0), vmTouchNow: () => ({ last: by }), vmSide: (t) => (t ? -side : side), vmL: (a, b) => [a, b], vmW: (a, b) => [a, b], vmPosNow: (i) => ({ x: pos[i][0], z: pos[i][1] }) };
   vm.createContext(c); vm.runInContext(fn(rd('11-y-phone-feel.js'), 'pfOther') + fn(rd('11-volley-control.js'), 'vbForMe'), c);
@@ -16,4 +16,32 @@ for (const side of [-1, 1]) for (const by of ['me', 'mate', 'far', 'foe']) for (
   const re = () => { c.VB.setSeen = null; }; re(); c.VM.six = false; assert.equal(on(), true, '2 對 2 自己這邊照舊'); re(); c.VB.setSpot.x = -2; assert.equal(on(300), false, '2 對 2 對面舉的不畫黃圈'); re(); c.VM.on = false; assert.equal(on(), true, '練習照舊');
   c.BLKT = { stage: 0 }; assert.equal(on(), false, '正在教攔網：只留要站的那個圈'); c.BLKT = null; b.m.position.y = 2; assert.equal(on(), false, '掉到打不到：換成落點圈'); b.m.position.y = 4; assert.equal(on(), true); b.lk = 'spike'; assert.equal(on(), false, '扣出去了就收');
   assert.match(S, /VB\.ringSet\.visible = set; if \(set\)/); }
-console.log('PASS 6 對 6 黃圈只給要打的人');
+// 1/1 玩家「第三球送嗆的接球圓圈提示有時候會變扣球點提示 會踩錯距離接不到」：對面真人用上手（lk＝set）把第三球送過來，不能當成舉給我們扣的。
+//   2 對 2、4 對 4、6 對 6，自己開房和加入別人的房間（消息晚到，球可能已經過網、誰碰的還是舊的）都要是落點圈、接球照常；自己隊友舉的照舊有黃圈。SRC=資料夾 可以拿舊版來比
+{ const dir = process.env.SRC || path.join(__dirname, '../src/gym/game'), rs = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r/g, ''), S = rs('11-volley-control.js'), P = rs('11-y-phone-feel.js'), H = rs('17-touch.js');
+  const cn = (n) => S.slice(S.indexOf('\nconst ' + n + ' = ')).split('\n')[1].replace('const', 'var'), has = (n) => S.includes('function ' + n + '(');
+  const code = [...['vbPredict', 'vbTruePos', 'vbNetStop', 'vbNetArc', 'vbMarkSet', 'vbSentOver', 'vbFoeBall', 'vbMatePass', 'vbSetOff', 'vbAssist', 'vbFlying', 'vbFlyRing', 'vbSetRing', 'vbForMe'].filter((n) => n !== 'vbSentOver' || has(n)).map((n) => fn(S, n)), cn('vbTouchKey'), cn('vbDown'), fn(S, 'vbRingKey'), fn(P, 'pfOther'), fn(P, 'pfMine'), fn(H, 'setToMe')].join('\n');
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, G = 9.8, V3 = (x, y, z) => ({ x, y, z, clone() { return V3(this.x, this.y, this.z); }, length() { return Math.hypot(this.x, this.y, this.z); } });
+  const SPOT = { 2: [[5.5, 2.2], [5.5, -2.2]], 4: [[2.5, 2.2], [2.5, -2.2], [6.2, 2.2], [6.2, -2.2]], 6: [[2, 3], [2, 0], [2, -3], [6.5, 3], [6.5, 0], [6.5, -3]] };
+  function ball(n, side, join, plan) {   // plan(c)＝碰球點和球速；side＝我在哪一邊；join＝加入別人的房間
+    let now = 1e5; const A = SPOT[n].map((_, i) => 'a' + i), me = A[Math.floor(rnd() * n)], pos = {}, team = [A, SPOT[n].map((_, i) => 'b' + i)], sd = (t) => (t ? -side : side); SPOT[n].forEach(([x, z], i) => { pos['a' + i] = { x: side * x, z }; pos['b' + i] = { x: -side * x, z }; });
+    const { by, p, v, team: tt, lk = 'set' } = plan(A, me, side), late = join ? 0.05 + rnd() * 0.75 : 0, h = late * 0.7, b = { rest: 0, lk, mine: false, m: { position: V3(p[0] + v[0] * h, p[1] + v[1] * h - G / 2 * h * h, p[2] + v[2] * h) }, v: V3(v[0], v[1] - G * h, v[2]), oppT: tt ? now : 0 };
+    const old = { team: tt, n: 2, last: tt ? 'b1' : 'a1' }, c = { Math, Number, performance: { now: () => now }, BLKT: null, TUT_COACH: {}, BALL_R: 0.105, OVER_TOP: 4.8, NETS: { n: { h: 2.43 } }, state: { net: 'n' }, balls: [b], walk: { x: pos[me].x, z: pos[me].z, recv: null }, clamp: (q, a, d) => Math.max(a, Math.min(d, q)), VB: { ts: 0.7, assistM: 5, setSpot: { x: side * 2, z: 0, until: now + 3000, b } /* 上一次自己隊舉球留下來的 */ },
+      VM: { on: true, host: !join, six: n > 2, phase: 'rally', ball: b, c: {}, team }, vmMe: () => me, vmTeamOf: (i) => (team[0].includes(i) ? 0 : team[1].includes(i) ? 1 : -1), vmSide: sd, vmL: (x, z) => [x, z], vmW: (x, z) => [x, z], toLocalOf: (_, x, z) => [x, z], toWorldOf: (_, x, z) => [x, z], vmPosNow: (i) => pos[i], vbCourt: () => ({ c: {}, lx: pos[me].x, lz: pos[me].z }), pfCt: () => ({ c: {}, sg: side }), vbFeedRecv: () => false, vbDrillFeed: () => false };
+    let touch = old; c.vmTouchNow = () => touch; if (join) { b.wireRemote = true; b.wireFrame = { event: { kind: lk, actor: by, p } }; } vm.createContext(c); vm.runInContext(code, c);
+    if (lk === 'set') c.vbMarkSet(b); touch = { team: tt, n: tt ? 3 : 2, last: by }; const R = { ring: 0, land: 0, recv: 0, mine: 0, t: 0, left: 1 - late, set: c.VB.setSpot };
+    while (b.m.position.y > 0.2) { const on = c.vbSetRing(now); c.vbAssist(0, 1 / 60); if (on) R.ring++; if (!on && (c.VB.target || c.VB.land || c.vbFlyRing())) R.land++; if (c.VB.target) R.recv++; if (c.pfMine() || c.setToMe()) R.mine++; R.t++; now += 1000 / 60; const k = 0.7 / 60, q = b.m.position; q.x += b.v.x * k; q.y += b.v.y * k - G / 2 * k * k; q.z += b.v.z * k; b.v.y -= G * k; }
+    return R;
+  }
+  const arc = (from, to, y0, T, tt, by, lk) => ({ by, team: tt, lk, p: from, v: [(to[0] - from[0]) / T, (y0 - from[1]) / T + G / 2 * T, (to[1] - from[2]) / T] });
+  const over = (lk) => (A, me, s) => arc([-s * (0.5 + rnd() * 5), 2.3, (rnd() - 0.5) * 6], [s * (4 + rnd() * 4.4), (rnd() - 0.5) * 8], 0.105, 1.3 + rnd() * 0.25, 1, 'b0', lk), N = 200, say = [];
+  for (const n of [2, 4, 6]) for (const join of [false, true]) { const tag = `${n} 對 ${n}${join ? '加入別人的房間' : '自己開房'}`, run = (plan) => Array.from({ length: N }, (_, i) => ball(n, i % 2 ? 1 : -1, join, plan)), share = (L, k) => L.filter((r) => r[k] > 3).length / N;
+    const A = run(over('set')), B = run(over('bump')), C = run((A2, me, s) => { const by = A2.find((i) => i !== me), z = (rnd() - 0.5) * 7; return arc([s * 0.8, 2.3, 0], [s * 1.2, z], 2.9, 1.2, 0, by); }), D = run((_, me, s) => arc([-s * 0.8, 2.3, 0], [-s * 1, (rnd() - 0.5) * 7], 2.9, 1.2, 1, 'b0'));
+    say.push(`${tag}：上手送過來 ${N} 顆，出現扣球圈 ${(share(A, 'ring') * 100).toFixed(0)}%、當成舉給我 ${(share(A, 'mine') * 100).toFixed(0)}%、有落點圈 ${(share(A, 'land') * 100).toFixed(0)}%、接球會亮 ${(share(A, 'recv') * 100).toFixed(0)}%（下手送 ${(share(B, 'recv') * 100).toFixed(0)}%）；隊友舉球有黃圈 ${(share(C, 'ring') * 100).toFixed(0)}%`);
+    if (process.env.SRC) continue;
+    for (const r of A) { assert(!r.ring && !r.mine && !r.set, tag + '：對面送過來的球不能變成扣球點'); assert(r.land === r.t, tag + '：送過來的球每一格都要有落點圈'); }
+    assert(Math.abs(share(A, 'recv') - share(B, 'recv')) < 0.15, tag + '：上手送過來的，接球要跟下手送的一樣會亮'); assert(share(C, 'ring') > (n === 2 ? 0.99 : n === 4 ? 0.2 : 0.1), tag + '：隊友舉給你的還是要有黃圈'); assert(D.every((r) => !r.ring), tag + '：對面自己舉的不畫黃圈'); }
+  console.log(say.join('\n'));
+  if (!process.env.SRC) { const W = rd('07-net.js'), at = (q) => { const i = W.indexOf(q); assert(i > 0, '07-net.js 找不到：' + q); return i; }; assert(at('b.wireFrame = d;') < at('b.mine = event.actor === NET.me') && at('b.mine = event.actor === NET.me') < at("if (event.kind === 'set') vbMarkSet(b)"), '連線：要先記好是誰碰的，才標攻擊點'); }
+}
+console.log('PASS 黃圈只給要打的人，對面送過來的球是落點圈');
