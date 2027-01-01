@@ -2825,7 +2825,7 @@ function syncGameFast() {
   if (want === gameFast) return;
   gameFast = want;
   perf.n = 0; perf.sum = 0;
-  perf.hitch = 0; perf.try = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
+  perf.hitch = 0; perf.try = null; perf.want = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
   if (want) { gtao.enabled = false; if (!gameLite) hallSlow(false);   /* 上一場變慢過、後來順了：新的一場換回好看的 */ applyGameLite(); }
   else applyQuality(false);
 }
@@ -2841,7 +2841,7 @@ function applyGameLite() {
   /* 12-17 使用者「怎麼讓手機更不燙」選「手機畫面清晰度稍微降一點」：比賽中手機第 0 階 省電 1.6 → 1.4、高 2 → 1.75（點的像素少約 1/4，小螢幕幾乎看不出來），一路降到最低一樣 1.2 */
   if (gameLite >= 1) hallSlow(true);   /* 12-26 變慢（12-28 起第 1 階就做，清晰度留到後面才降）：人、球改用省的畫法（07-z-foot-shadow.js）。變順升回清楚也不換回來，免得打到一半樣子跳來跳去；降了沒用才一起退回 */
   const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), PHONE_PR[quality === 'high' ? 'high' : 'low'][gameLite]) : gameLite >= 3 ? (PHONE_DIRECT ? 1 : 0.8) :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(gameLowRes ? GL_LOW_PR : 1, prFor(quality)) : prFor(quality);
-  renderer.setPixelRatio(pr);
+  if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);   /* 一樣就不設：設一次整張畫布就重新配置一次 */
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
@@ -2895,41 +2895,46 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
+    if (perf.want && !liteBusy()) { const w = perf.want; perf.want = null; perf.n = 0; perf.sum = 0; perf.hitch = 0; w.go(); return; }   /* 死球了：換 */
     if (typeof phoneCalm === 'function' && phoneCalm()) return;   /* 暫停、結算、選單本來就每秒 30 張，不算進「變慢」 */
     if (dt > 0.05 && VM.on && VM.phase !== 'rally') return;   /* 12-23 死球、等發球改回 60 張後要算進流暢度；但遊戲會趁這時載重播角色（rpPoolWarm），偶爾頓一格不是手機變慢，不能因此降畫質 */
     /* 最低那一階也要繼續看：沒用就退回、順了就升回（12-17 以前到最低就不看了） */
     if (performance.now() < (perf.skipUntil || 0)) return;
+    if ((perf.try || perf.up) && VM.on && (VM.phase === 'dead' || VM.phase === 'serve') && !liteBusy()) return;   /* 換完要比有沒有變快：等下一球開打才算，死球比較輕，拿來比會比錯 */
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
     /* 12-16 錯誤紀錄：4 GB 手機開局每秒 4～13 格，以前要數滿 90 格（約 15 秒）才判斷一次，前 45 秒都沒降 → 90 格或滿 2 秒（至少 12 格）就判斷 */
     if (perf.n >= 90 || perf.sum >= 2 && perf.n >= 12) {
       const avg = perf.sum / perf.n, hitch = perf.hitch || 0; perf.n = 0; perf.sum = 0; perf.hitch = 0;
       /* 12-17 使用者「流暢又不要太模糊」：正式站卡到最低畫質的 iPhone 剛好都是每秒 30 張＝多半是手機自己鎖 30（低電量模式、太燙），降解析度沒用、只會變糊 →
            降了一階之後，下一段還是一樣慢（快不到 1 成）就退回原本的畫質，而且先不再降；之後明顯更慢（多 25%）才再試 */
-      const now = performance.now(), SLOW = 0.019, FAST = 0.0175;
+      const now = performance.now(), SLOW = 0.019, FAST = 0.0175, smooth = avg < FAST && hitch < 3, w = perf.want;
+      if (w) { if (w.kind === 'down' && smooth || w.kind === 'up' && !smooth) perf.want = null; else liteDo(w.kind, avg, w.go); return; }   /* 已經決定要換、在等死球：不再決定別的 */
       if (perf.up) {   // 剛升回清楚一階：下一段又變慢 → 退回，而且等久一點才再試升（20 秒起、每次加倍、最多 2 分鐘）
         const U = perf.up; perf.up = null;
-        if (avg > SLOW || hitch >= 6) { gameLite = U.from; perf.upWait = Math.min(120000, (perf.upWait || 10000) * 2); perf.upAt = now + perf.upWait; perf.good = 0; applyGameLite(); perf.skipUntil = now + 1000; return; }
+        if (avg > SLOW || hitch >= 6) { perf.upWait = Math.min(120000, (perf.upWait || 10000) * 2); perf.good = 0; liteDo('undo', avg, () => { const t = performance.now(); gameLite = U.from; perf.upAt = t + perf.upWait; applyGameLite(); perf.skipUntil = t + 1000; }); return; }
         perf.upWait = 0;
       }
       if (perf.try) {
         const T = perf.try; perf.try = null;
-        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ gameLite = T.from; if (gameLite < 1) hallSlow(false); perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
+        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ perf.stuck = T.avg; liteDo('undo', avg, () => { gameLite = T.from; if (gameLite < 1) hallSlow(false); perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; }); return; }
       }
-      if (gameLite > 0 && avg < FAST && hitch < 3) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
+      if (gameLite > 0 && smooth) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
         perf.good = (perf.good || 0) + 1;
-        if (perf.good >= 3 && now >= (perf.upAt || 0)) { perf.good = 0; perf.up = { from: gameLite }; perf.stuck = 0; gameLite--; applyGameLite(); perf.skipUntil = now + 1000; }
+        if (perf.good >= 3 && now >= (perf.upAt || 0)) { perf.good = 0; perf.stuck = 0; liteDo('up', avg, () => { perf.up = { from: gameLite }; gameLite--; applyGameLite(); perf.skipUntil = performance.now() + 1000; }); }
         return;
       }
       perf.good = 0;
       if (gameLite >= LITE_MAX()) return;   /* 12-17 修正：最低一階看完（沒退回）就停在這裡；以前少了這行會降到第 4 階 → 解析度變 NaN、整個畫面全黑（測試站 5144d9b3 錄影） */
       if (perf.stuck && avg <= perf.stuck * 1.25 && hitch < 6) return;
       if (avg > SLOW || hitch >= 6) {
-        perf.try = { from: gameLite, avg, why: avg > SLOW ? 'avg' : 'hitch' }; perf.stuck = 0;
-        gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
+        liteDo('down', avg, () => {
+        perf.try = { from: gameLite, avg, why: avg > SLOW ? 'avg' : 'hitch' };
+        perf.stuck = 0; gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
         if (avg > 0.066 && gameLite < LITE_MAX()) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
         gameLite = Math.min(gameLite, LITE_MAX());
         applyGameLite(); perf.skipUntil = performance.now() + 1000;   /* 換完解析度、陰影圖的那 1 秒不算（以前 60 格） */
         if (!perf.told) { perf.told = true; toast('畫面有點卡，比賽中先降低畫質', 2400); }
+        });
       }
     }
     return;
@@ -2939,6 +2944,11 @@ function watchPerf(dt) {
   perf.n++; perf.sum += dt;
   if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { quality = 'low'; applyQuality(false); VBSettings.update({ quality }); toast('畫面有點卡，已自動切到省電畫質（可在設定切回來）'); } }
 }
+
+/* 27-01-01 打到一半換清晰度會頓一下（整張畫布重新配置）：升、降、退回都先記著（perf.want），等死球才真的換。沒有比賽、練習照舊馬上換。
+     真的很卡（平均一格超過 36 毫秒；手機自己鎖 30 張是 33.3，不算）要降的才馬上換，不然要卡到這球打完。等的時候變順了就不用降、變慢了就不升 */
+function liteBusy() { return VM.on && (VM.phase === 'rally' || (VM.phase === 'serve' && performance.now() >= (VM.whT || 0))); }   // 吹哨以後隨時會發球，也算打球中
+function liteDo(kind, avg, go) { if (!liteBusy() || (kind === 'down' && avg > 0.036)) { perf.want = null; go(); } else perf.want = { kind, go }; }
 
 const buildingGroup = new THREE.Group();
 const zonesGroup = new THREE.Group();
@@ -14113,7 +14123,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (av.left && (P.hd || P.ges)) P = avMirror(P);
   { const n0 = performance.now(), g0 = P.stg || 0; if (g0) av._stgT = n0; av._stgOn = n0 - (av._stgT || -1e9) < 900; av._stg = av._stgOn ? (av._stg || 0) + (g0 - (av._stg || 0)) * 0.2 : 0; }   // 接球斜平台的前後腳（avRecvPose → avatar-real.js footStep）；放開後 0.9 秒內把腳收回來
   av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
-  const now = performance.now(), dt = Math.max(0.001, Math.min(0.1, (now - (av._t || now - 16)) / 1000) * rpDiveK(av)); av._t = now;   /* 精華開頭速度是 0：不能變 0，下面會拿來除（0÷0 之後這個人整場都看不到） */
+  const now = vmWireNow(), dt = Math.max(0.001, Math.min(0.1, (now - (av._t || now - 16)) / 1000) * rpDiveK(av)); av._t = now;   /* 27-01-01 跟人走的距離用同一個時鐘，腳步才對得上 */   /* 精華開頭速度是 0：不能變 0，下面會拿來除（0÷0 之後這個人整場都看不到） */
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = P.lie ? { a: 1, d: 0, fish: 'lie', t: 0 } : av.fall, fT = F ? clamp(F.a, 0, 1) : 0;   // 12-30 躺平：倒多少由 P.lie 自己排好
   if (F && !av._fOn) av._ft = av._fr = 0; av._fOn = !!F;
@@ -14218,7 +14228,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
 function avKick(av, kind, speed, now) { if (!av || !['spike', 'bump', 'set', 'block'].includes(kind)) return; av._kick = { kind, t0: now, amp: clamp(speed / 18, 0.35, 1), arms: (TCH_CFG[kind] && tchArms(av, kind)) || [0, 1] }; }
 function avKickApply(av, now) {
   const K = av._kick; if (!K) return;
-  const t = (now - K.t0) / 1000; if (t > 0.5) { av._kick = null; return; }
+  const t = Math.max(0, (now - K.t0) / 1000); if (t > 0.5) { av._kick = null; return; }   // 剛碰到球那一格：碰球記的是真的現在，now 是螢幕換這一張的時間，會早幾毫秒
   const a = K.amp, body = (t < 0.04 ? t / 0.04 : Math.exp(-(t - 0.04) / 0.11)) * a, arm = Math.exp(-(((t - 0.14) / 0.08) ** 2)) * a, S = av.spine;
   for (const i of K.arms) {
     const A = av.arms[i], E = av.elbows[i];
@@ -15899,7 +15909,7 @@ function netTick(dt, now) {
   if (!NET.on) return;
   /* 比賽每 5 秒量一次延遲；剛開賽的加入者先密集量 4 次（每 0.5 秒）校正跟房主的時鐘。房主是伺服器（srv）時它不算玩家，也要量（B5） */
   const srvHost = VM.on && !VM.host && VM.hostId === 'srv', calibrating = VM.on && !VM.host && VM.wire && (VM.wire.offsetN || 0) < 4;
-  if ((NET.peers.size || srvHost) && now - NET.pingT > (calibrating ? 500 : VM.on ? 5000 : 3000)) { NET.pingT = now; NET.tx.publish('ping', { t: now }); }
+  if ((NET.peers.size || srvHost) && now - NET.pingT > (calibrating ? 500 : VM.on ? 5000 : 3000)) { NET.pingT = now; NET.tx.publish('ping', { t: performance.now() }); }   /* 量延遲要用真的現在；now 是螢幕換這一張的時間，會早幾毫秒 */
   // 我的狀態：移動中每秒 3 次、站著每 2 秒 1 次；帶上移動速度，別人用速度往前推算，畫面不用等下一筆
   const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
   const toss = walk.jserve && !walk.jserve.hit ? walk.jserve.ball : walk.serve && !walk.serve.hit ? walk.serve.ball : null;   // 正在拋球發球
@@ -29982,7 +29992,7 @@ function vmRenderAi(dt) {
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
-    else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
+    else [x, z] = vmAiPlayback(a, dt, vmWireNow(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
     if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
     const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
     if (typeof dvlStep === 'function') [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
@@ -33666,11 +33676,13 @@ function lensLabels() {
     o.element.style.transform = `translate(${-100 * o.center.x}%,${-100 * o.center.y}%)translate(${_lensV.x * w + w}px,${-_lensV.y * h + h}px)`;
   });
 }
-const GLC = renderer.getContext();
+const GLC = renderer.getContext(), RSZ = new THREE.Vector2();
 function resize() {
   HOST_BOX.w = host.clientWidth; HOST_BOX.h = host.clientHeight; HOST_BOX.cv = null;
   const w = CREATOR_SHOT ? innerWidth : host.clientWidth || 1, h = CREATOR_SHOT ? innerHeight : host.clientHeight || 1;
-  renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+  const cv = renderer.domElement, sz = renderer.getSize(RSZ), pr = renderer.getPixelRatio();
+  if (sz.x !== w || sz.y !== h || cv.width !== Math.floor(w * pr) || cv.height !== Math.floor(h * pr)) renderer.setSize(w, h, false);   /* 27-01-01 一樣大就不要再設：設一次整張畫布就重新配置一次（換清晰度時 setPixelRatio 已經設過） */
+  renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   labelRenderer.setSize(w, h);
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
   if (!gtao.enabled) gtao.setSize(1, 1);   /* 12-10 手機常被收回 WebGL：角落陰影（GTAO）關著時它的三張全畫面暫存圖也放掉（開回來 applyQuality 會再 resize） */
@@ -33678,7 +33690,7 @@ function resize() {
   window.wakeRender && window.wakeRender();
 }
 new ResizeObserver(resize).observe(host);
-let renderUntil = 0, lastCamKey = '', frameNo = 0, lastT = performance.now(), frameT = 0;   // frameT＝螢幕換這一張的時間（連線的球照它走，07-net.js vmWireNow）
+let renderUntil = 0, lastCamKey = '', frameNo = 0, lastT = performance.now(), frameT = 0, stepT = lastT;   // stepT＝上一格動作走到哪個時間（drawFrame）；frameT＝螢幕換這一張的時間（連線的球照它走，07-net.js vmWireNow）
 window.wakeRender = (ms = 700) => { renderUntil = Math.max(renderUntil, performance.now() + ms); };
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'touchmove']) addEventListener(ev, () => window.wakeRender(), { passive: true, capture: true });
 addEventListener('resize', () => window.wakeRender(400));
@@ -33889,7 +33901,10 @@ function realStep() {
 }
 function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。
-  const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
+  /* 27-01-01 整張畫面用同一個時鐘：連線的球照「螢幕換這一張的時間」（frameT）走，人和鏡頭以前照「程式跑到這行的時間」走，每格早晚差幾毫秒，球和人就互相抖。
+     now 照舊是現在（量快慢、等多久用）；clk 是這一格動作用的時間。指定要畫的那種（force，載入和檢查用）照舊從 lastT 算，frameT 也跟著換，同一格裡不會有兩種時間 */
+  const now = performance.now(); if (force) frameT = now;
+  const clk = Math.abs(now - frameT) < 100 ? frameT : now, rawDt = force ? (now - lastT) / 1000 : Math.max(0.001, (clk - stepT) / 1000), dt = Math.min(0.05, rawDt); lastT = now; stepT = clk;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡；最少 1 毫秒：剛指定畫過一張時可能變負的，不能拿 0 去除 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL || ONE_RALLY ? teachTick(dt) : (stuckLobby(), SRVT) ? srvtTick() : BLKT ? blktTick(dt) : spkTick(dt);   /* 體驗場、新手教學的攻擊段暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js、13-z-spike-teach.js） */
   if (RP.on) try { updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt); } catch (e) { console.error('[重播] 播到一半出錯', e); hlAbort(); globalThis.errReport?.note('game', '重播播到一半出錯，已收掉', { e: String(e && e.stack || e).slice(0, 300) }); }   /* 12-28 馬上收掉回現場（以前每格都錯、畫面和按鍵卡住，要等重播時間到）；只記一筆，不跳紅框（會蓋住按鍵） */   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
@@ -33909,7 +33924,7 @@ function drawFrame(force) {
   buildingGroup.matrixWorldAutoUpdate = buildingGroup.visible; zonesGroup.matrixWorldAutoUpdate = zonesGroup.visible;   /* 12-17「盡量減少運算」：體育館、沙灘把練球室整棟藏起來（約 700 個零件），藏著的不用每格重算位置；變回看得到就照常算 */
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
-  if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
+  if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, clk); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
   if (walk.on && !held) { realStep(); updateBalls(dt); }
   if (walk.on && !held) { const t = vmWireNow(); recTick(t); hlTick(t); selfRec(t); }   /* 12-21 使用者「回放球落地之後都會瘋狂彈」：以前在更新球之前錄，伺服器的球路剛收到、球還在伺服器的高度（沙灘沒陷進沙、體育館落地低彈沒壓低），下一格才擺回畫面上的位置 → 錄到的球在兩個高度之間跳。改成球更新完（跟畫面一樣的位置）才錄 */
   vbTrailStep(dt);   /* 球的軌跡光帶 */
