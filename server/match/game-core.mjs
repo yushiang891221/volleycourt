@@ -2554,7 +2554,16 @@ export function createGameCore(S = {}) {
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'set' });
     toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
   }
-  function vbMarkSet(b) { b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9); if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; }
+  function vbMarkSet(b) {
+    b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9);
+    if (VM.on && vbSentOver(b, pr)) { b.sentT = b.setT; VB.setSpot = null; return; }   // 送過網的球不是舉給人扣的：不標攻擊點，當成要接的球
+    if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; else if (VM.on) VB.setSpot = null;   // 太平、到不了扣球高度：上一次舉球的攻擊點也不能留著
+  }
+  function vbSentOver(b, pr) {
+    const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position;
+    const s = t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1, over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
+    return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 0.5 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
+  }
   const BLK_HW = 0.55, BLK_UP = 0.1;
   function vbBlockTest(b, h) {
     const BLOCK_HALF = funPanK() > 1 ? 0.45 * funPanK() : BLK_HW;   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）

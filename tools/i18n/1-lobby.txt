@@ -32,7 +32,7 @@ Google 登入未能開始，請確認網路後重試。 | Google sign-in could n
 取一個暱稱 | Choose a nickname | ニックネームを決めよう
 球友會在球場上看到這個名字（2～8 個字），之後只能改一次。 | Other players will see this name on the court (2–8 characters). You can change it only once. | コートで表示される名前です（2～8文字）。変更は1回だけです。
 改名字（剩 1 次） | Change name (1 left) | 名前変更（残り1回）
-改名字 | Change name | 名前変更
+改名字 | Rename | 名前変更
 新名字 | New name | 新しい名前
 2～8 個字，只能改這一次。 | 2–8 characters. You can only do this once. | 2～8文字。変更は1回だけです。
 改了就不能再改 | You can't change it again | もう変更できません

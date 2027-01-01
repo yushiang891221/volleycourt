@@ -29,7 +29,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "取一個暱稱":"Choose a nickname",
 "球友會在球場上看到這個名字（2～8 個字），之後只能改一次。":"Other players will see this name on the court (2–8 characters). You can change it only once.",
 "改名字（剩 1 次）":"Change name (1 left)",
-"改名字":"Change name",
+"改名字":"Rename",
 "新名字":"New name",
 "2～8 個字，只能改這一次。":"2–8 characters. You can only do this once.",
 "改了就不能再改":"You can't change it again",

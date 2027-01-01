@@ -73,8 +73,8 @@ for (const [why, plan] of [['沒站到他前面', { stay: 1 }], ['要按攔網',
   const bot = blockBot(f); f.until(() => bot.seen.includes('go!'), () => bot.step(plan), 3000); assert.equal(f.api.view().reps, 0, why); assert.equal(f.api.view().hint, why); assert.equal(f.api.view().step, 1);
 }
 // ---- 地上的黃圈（12-28 使用者「為什麼落點跟打的人位置不一樣」）：教學把對面那一舉改到左右兩邊以後，比賽的攻擊點圈（VB.setSpot）要跟著球，扣的人就在那裡
-{ const f = engine(), c = f.c, court = c.state.items[0]; vm.runInContext('var TEACH = { el: null }; function teachRing() {}', c); for (const n of ['vbMarkSet', 'teachFly', 'teachBlockBall']) vm.runInContext(source(n), c);
-  c.vmW = (x, z) => c.toWorldOf(court, x, z); c.vmL = (x, z) => c.toLocalOf(court, x, z); c.vmSide = (t) => (t ? -1 : 1); c.vmPos = () => null; Object.assign(c.VM, { on: true, c: court, poss: [null, {}], ai: new Map() });
+{ const f = engine(), c = f.c, court = c.state.items[0]; vm.runInContext('var TEACH = { el: null }; function teachRing() {}', c); for (const n of ['vbMarkSet', 'vbSentOver', 'teachFly', 'teachBlockBall']) vm.runInContext(source(n), c);
+  c.vmW = (x, z) => c.toWorldOf(court, x, z); c.vmL = (x, z) => c.toLocalOf(court, x, z); c.vmSide = (t) => (t ? -1 : 1); c.vmTeamOf = (id) => (id === 'me' ? 0 : -1); c.vmPos = () => null; Object.assign(c.VM, { on: true, c: court, poss: [null, {}], ai: new Map() });
   for (const at of [[4, 2], [4, -2], [1.7, 0.5]]) for (const aim of [0, 1.7, -1.7]) {   // aim：電腦原本要舉去哪裡
     [c.walk.x, c.walk.z] = c.vmW(...at); const b = { m: new c.THREE.Mesh(), v: new c.THREE.Vector3(), lk: 'bump', rest: 0 }, p = b.m.position, fly = (x, z, y, T) => { const [wx, wz] = c.vmW(x, z); b.v.set((wx - p.x) / T, (y - p.y) / T + 4.9 * T, (wz - p.z) / T); };
     p.set(...((q) => [q[0], 1, q[1]])(c.vmW(-5, 1))); c.B = b; c.teachBlockBall(b, 1, { stage: 1 }); p.set(...((q) => [q[0], 2.3, q[1]])(c.vmW(-1.9, 0)));

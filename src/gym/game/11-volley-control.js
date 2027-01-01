@@ -2530,7 +2530,19 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   if (VM.on && VM.host && VM.six) { const t = vmTeamOf(vmMe()), P2 = VM.poss[t], id = P2 && P2.stage === 2 ? (mbq?.id || vm6AttackerByCall(t, VB.setN, vmMe())) : null; if (id) P2.attacker = id; }   // 舉給誰就是誰打
 }
 // 別人舉過來的球：算出它經過 2.95 m 的地方，標成攻擊點
-function vbMarkSet(b) { b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9); if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; }
+function vbMarkSet(b) {
+  b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9);
+  if (VM.on && vbSentOver(b, pr)) { b.sentT = b.setT; VB.setSpot = null; return; }   // 送過網的球不是舉給人扣的：不標攻擊點，當成要接的球
+  if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; else if (VM.on) VB.setSpot = null;   // 太平、到不了扣球高度：上一次舉球的攻擊點也不能留著
+}
+/* 1/1 使用者「第三球送嗆的接球圓圈提示有時候會變扣球點提示 會踩錯距離接不到」：對面真人用上手把第三球送過來，也被當成舉給我們扣的球（黃圈、準備起跳、鏡頭、按鍵都是）。
+   誰碰的看碰球的人是哪一隊：連線收到消息時球已經往前飛了一段，可能過網了，不能看球在哪一邊。收不到是誰（跟自己房間的電腦打）才看球在哪一邊
+   對面碰的：攻擊點在我們這邊，或會掉進我們這邊 1.5 公尺以上＝送過來的；自己隊舉得貼網、稍微飄過網（0.5 公尺內）還是可以扣 */
+function vbSentOver(b, pr) {
+  const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position;
+  const s = t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1, over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
+  return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 0.5 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
+}
 // ---- 攔網（B 起跳）：手在網子上方往前伸，球穿過手的位置就攔下來；只擦到邊＝撐球，球留在自己這邊
 // 攔網的雙手跟著滑鼠往左右移，但有速度上限（每秒 1.6 m）：一次跳起來大概只來得及往一邊移一次，不能左右來回掃
 function vbBlockHands(dt) {
@@ -2637,7 +2649,7 @@ function vbAssist(inputMag, dt, only = false) {
       feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed, foe = !far && typeof vbFoeBall === 'function' && vbFoeBall(b);
     if (drill && !feed) continue;
     let just = false;   // 照以前的規則不會有圈的：對面打過來的改成只畫圈
-    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((just = !far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || ((just = !far && (b.mine || walk.air || (b.setT && b.sentT !== b.setT /* 送過來的照接球算 */ && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000))) && !foe)) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
     if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) { if (!foe) continue; just = true; }
     let pr = vbPredict(bp, b.v, 0.8, b); if (!pr && (mate || foe)) { pr = vbPredict(bp, b.v, BALL_R, b); just = true; }   /* 彈得很低、到不了腰高的球 */
