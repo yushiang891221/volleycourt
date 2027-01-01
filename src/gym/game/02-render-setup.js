@@ -320,7 +320,7 @@ function syncGameFast() {
   if (want === gameFast) return;
   gameFast = want;
   perf.n = 0; perf.sum = 0;
-  perf.hitch = 0; perf.try = null; perf.want = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
+  perf.hitch = 0; perf.try = null; perf.want = null; perf.other = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
   if (want) { gtao.enabled = false; if (!gameLite) hallSlow(false);   /* 上一場變慢過、後來順了：新的一場換回好看的 */ applyGameLite(); }
   else applyQuality(false);
 }
@@ -390,12 +390,16 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
-    if (perf.want && !liteBusy()) { const w = perf.want; perf.want = null; perf.n = 0; perf.sum = 0; perf.hitch = 0; w.go(); return; }   /* 死球了：換 */
+    if (perf.want && !liteBusy()) { const w = perf.want; perf.want = null; perf.n = 0; perf.sum = 0; perf.hitch = 0; perf.other = null; w.go(); return; }   /* 死球了：換 */
     if (typeof phoneCalm === 'function' && phoneCalm()) return;   /* 暫停、結算、選單本來就每秒 30 張，不算進「變慢」 */
     if (dt > 0.05 && VM.on && VM.phase !== 'rally') return;   /* 12-23 死球、等發球改回 60 張後要算進流暢度；但遊戲會趁這時載重播角色（rpPoolWarm），偶爾頓一格不是手機變慢，不能因此降畫質 */
     /* 最低那一階也要繼續看：沒用就退回、順了就升回（12-17 以前到最低就不看了） */
     if (performance.now() < (perf.skipUntil || 0)) return;
-    if ((perf.try || perf.up) && VM.on && (VM.phase === 'dead' || VM.phase === 'serve') && !liteBusy()) return;   /* 換完要比有沒有變快：等下一球開打才算，死球比較輕，拿來比會比錯 */
+    /* 27-01-01 來回和死球、等發球分開數：等發球比較輕，混著比會「等發球很順→升回清楚→來回又卡」一球順一球卡輪流。
+       升回清楚只看來回順不順；降了有沒有用，要跟決定降的時候同一種時段比 */
+    const rally = !VM.on || VM.phase === 'rally';
+    if (rally !== perf.rally) { const k = perf.other || {}; perf.other = { n: perf.n, sum: perf.sum, hitch: perf.hitch }; perf.n = k.n || 0; perf.sum = k.sum || 0; perf.hitch = k.hitch || 0; perf.rally = rally; }
+    if (perf.up && !rally || perf.try && perf.try.rally !== rally) return;
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
     /* 12-16 錯誤紀錄：4 GB 手機開局每秒 4～13 格，以前要數滿 90 格（約 15 秒）才判斷一次，前 45 秒都沒降 → 90 格或滿 2 秒（至少 12 格）就判斷 */
     if (perf.n >= 90 || perf.sum >= 2 && perf.n >= 12) {
@@ -413,7 +417,8 @@ function watchPerf(dt) {
         const T = perf.try; perf.try = null;
         if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ perf.stuck = T.avg; liteDo('undo', avg, () => { gameLite = T.from; if (gameLite < 1) hallSlow(false); perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; }); return; }
       }
-      if (gameLite > 0 && smooth) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
+      if (gameLite > 0 && smooth) {   // 很順：來回中連續 3 段（約 4.5 秒）都順就升回一階
+        if (!rally) return;
         perf.good = (perf.good || 0) + 1;
         if (perf.good >= 3 && now >= (perf.upAt || 0)) { perf.good = 0; perf.stuck = 0; liteDo('up', avg, () => { perf.up = { from: gameLite }; gameLite--; applyGameLite(); perf.skipUntil = performance.now() + 1000; }); }
         return;
@@ -423,7 +428,7 @@ function watchPerf(dt) {
       if (perf.stuck && avg <= perf.stuck * 1.25 && hitch < 6) return;
       if (avg > SLOW || hitch >= 6) {
         liteDo('down', avg, () => {
-        perf.try = { from: gameLite, avg, why: avg > SLOW ? 'avg' : 'hitch' };
+        perf.try = { from: gameLite, avg, rally, why: avg > SLOW ? 'avg' : 'hitch' };
         perf.stuck = 0; gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
         if (avg > 0.066 && gameLite < LITE_MAX()) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
         gameLite = Math.min(gameLite, LITE_MAX());
@@ -443,7 +448,7 @@ function watchPerf(dt) {
 /* 27-01-01 打到一半換清晰度會頓一下（整張畫布重新配置）：升、降、退回都先記著（perf.want），等死球才真的換。沒有比賽、練習照舊馬上換。
      真的很卡（平均一格超過 36 毫秒；手機自己鎖 30 張是 33.3，不算）要降的才馬上換，不然要卡到這球打完。等的時候變順了就不用降、變慢了就不升 */
 function liteBusy() { return VM.on && (VM.phase === 'rally' || (VM.phase === 'serve' && performance.now() >= (VM.whT || 0))); }   // 吹哨以後隨時會發球，也算打球中
-function liteDo(kind, avg, go) { if (!liteBusy() || (kind === 'down' && avg > 0.036)) { perf.want = null; go(); } else perf.want = { kind, go }; }
+function liteDo(kind, avg, go) { if (!liteBusy() || (kind === 'down' && avg > 0.036)) { perf.want = null; perf.other = null; go(); } else perf.want = { kind, go }; }
 
 const buildingGroup = new THREE.Group();
 const zonesGroup = new THREE.Group();

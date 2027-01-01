@@ -6,7 +6,7 @@ const DIR = process.env.GYM_SRC || path.join(__dirname, '..', 'src/gym/game'), r
 const loop = rd('14-loop.js'), net = rd('07-net.js'), ai = rd('13-match-6v6.js');
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok' : 'FAIL', m); };
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) { console.log('FAIL 找不到', a); process.exit(1); } return s.slice(i, j); };
-const vars = cut(loop, "let renderUntil = 0, lastCamKey", '\n'), pace = cut(loop, 'if (PHONE_VIEW) { if (now < PHONE_PACE.next', '\n'), go = cut(loop, 'frameT = now; drawFrame(false);', 'drawFrame(false)');
+const vars = cut(loop, "let renderUntil = 0, lastCamKey", '\n'), pace = cut(loop, 'if (PHONE_VIEW) { if (now < PHONE_PACE.next', '\n'), go = cut(loop, "frameT = typeof GCLK", 'drawFrame(false)');
 const head = cut(loop, 'function drawFrame(force) {', "  if (mode === 'plan'"), useClk = /netTick\(dt, clk\)/.test(loop);
 const code = `${vars}\nconst PHONE_PACE = { next: 0 };\n${head}\n ${useClk ? '' : 'const clk = now;'} out.push({ rawDt, dt, at: clk, force, ball: vmWireNow(), T: frameT }); }\n${cut(net, 'function vmWireNow()', '\n')}
 globalThis.one = (now) => { ${pace}\n ${go} drawFrame(false); }; globalThis.force = () => drawFrame(true); globalThis.step = (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); };`;
@@ -23,6 +23,23 @@ for (const [name, phone, hz, want] of [['電腦 60 Hz', 0, 60, 1000 / 60], ['電
 { const w = world(); run(w, 60, 60); const n = w.S.out.length; run(w, 1, 60, () => 250); run(w, 20, 60, () => 0); const d = w.S.out.slice(n), sum = d.reduce((s, r) => s + r.rawDt, 0) * 1000; ok(d.every((r) => r.rawDt > 0), '程式卡 0.25 秒：時間不會倒退或變 0'); ok(sum < 21 * 1000 / 60 + 260, '卡完以後時間沒有多算'); }
 { const w = world(); run(w, 30, 60); w.S.now += 7; w.x.force(); const f = w.S.out.at(-1); ok(f.at === w.S.now && f.ball === w.S.now, '指定畫一張：人和球同一個時間（現在）'); w.S.t += 1000 / 60; w.S.now = w.S.t + 1; w.x.one(w.S.t); ok(w.S.out.at(-1).rawDt >= 0.001, '接著的一格不會是 0 或負的（拿去除會壞）'); }
 { const w = world(); run(w, 30, 60); let good = true; for (let i = 0; i < 30; i++) { w.x.step(1 / 60); const r = w.S.out.at(-1); if (Math.abs(r.rawDt - 1 / 60) > 1e-9) good = false; } ok(good, '檢查用的「指定走 1/60 秒」：時鐘不動也照走'); w.S.now += 500; w.x.step(0.02); ok(Math.abs(w.S.out.at(-1).rawDt - 0.02) < 1e-9, '教學、自動檢查的假時鐘：指定多久就走多久'); }
+// 腳步：走的距離照螢幕時間，除的時間也要照螢幕時間（realSync 的 dt；動作部門抓到）；分享照擺姿勢照指定的時間走、不會是負的
+{ const rs = cut(net, 'function realSync()', 'function refreshPeerAppearance('), share = rd('09-z-share.js'), hd = cut(rs, 'const now = performance.now()', '\n'), fd = cut(rs, 'const fdt = ', '   /*'), dd = cut(rs, 'const dt = ', ' rsTrue('), set = (share.match(/av\._rt = (performance\.now\(\)|vmWireNow\(\)) - 33;/) || [])[0];
+  const mk = (w) => vm.runInContext(`(() => { let k = 0; const av = {}, rpDiveK = () => 1; return { av, walk() { ${hd}\n ${fd} ${dd} return { dt, fdt }; }, pose() { ${set} const r = this.walk(); return r.dt; } }; })()`, w.x);
+  for (const [name, hz] of [['60 Hz', 60], ['144 Hz', 144]]) { const w = world(), m = mk(w), v = [], f = []; let T = 0; for (let i = 0; i < 400; i++) { run(w, 1, hz); const t = w.S.out.at(-1).T, d = m.walk(); if (i > 5) { v.push((t - T) * 0.005 / d.dt); f.push((t - T) * 0.005 / d.fdt); } T = t; }
+    ok(worst(v, (x) => x - 5) < 0.01, `${name}：每秒跑 5 公尺，腳步算到的速度 ${Math.min(...v).toFixed(2)}～${Math.max(...v).toFixed(2)}`); ok(worst(f, (x) => x - 5) < 0.01, `${name}：腳底特效算到的速度 ${Math.min(...f).toFixed(2)}～${Math.max(...f).toFixed(2)}`); }
+  { const w = world(), m = mk(w); run(w, 20, 60, () => 6); ok(Math.abs(m.pose() - 0.033) < 1e-6, '分享照：指定走 0.033 秒就走 0.033 秒'); m.av._rt = m.av._rsFt = w.S.now + 50; const d = m.walk(); ok(d.dt === 0 && d.fdt === 0, '別處寫了比較晚的時間：算 0，不會是負的'); ok(!/av\._rt = performance\.now\(\)/.test(share), '分享照每個地方都用同一個時鐘'); } }
+// 其他拿「走了多遠 ÷ 過了多久」的地方：球和人都照螢幕時間走，除的也要是同一個時間（27-01-01 一次找完；清單在 交接/順暢升級/04）
+{ const two = rd('12-match-2v2.js'), near5 = (v) => `${Math.min(...v).toFixed(2)}～${Math.max(...v).toFixed(2)}`;
+  // 猜碰球點用的球速（跟電腦打、練習、連線都走這裡）
+  const aim = (w) => { w.x.THREE = { Vector3: class { set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } length() { return Math.hypot(this.x, this.y, this.z); } } }; w.x.VB = { ts: 1 }; vm.runInContext(`var RP = { on: false }, VM = { on: false }; ${cut(net, 'function aimClock()', '\n')}\n const AIM_WIN = 80; ${cut(net, 'function aimVel(U, p) {', '// cost(t)')}; globalThis.aim = aimVel;`, w.x); };
+  for (const [name, hz] of [['60 Hz', 60], ['144 Hz', 144]]) { const w = world(), U = {}, v = []; aim(w); let X = 0, n = w.S.out.length; for (let i = 0; i < 400; i++) { run(w, 1, hz); for (; n < w.S.out.length; n++) X += w.S.out[n].dt * 20; w.x.aim(U, { x: X, y: 2, z: 0 }); if (i > 30) v.push(U.av.x); } ok(worst(v, (x) => x - 20) < 0.05, `${name} 跟電腦打：球每秒 20 公尺，猜碰球點用的球速 ${near5(v)}`); }
+  // 別人走多快（人撞人要不要彈開）：真的把 vbBodyPush 開頭量速度那段拿來跑
+  { const w = world(), body = cut(two, '  const t = ', '    BODY_PREV.set('), v = []; const push = vm.runInContext(`(() => { const BODY_PREV = new WeakMap(); return (others) => { ${body} BODY_PREV.set(o, { x: o.x, z: o.z, t }); return ovx; } }; })()`, w.x); const o = { x: 0, z: 0 }; let T = 0; for (let i = 0; i < 400; i++) { run(w, 1, 60); const t = w.S.out.at(-1).T; o.x += T ? (t - T) * 0.005 : 0; T = t; const q = push([o]); if (i > 5) v.push(q); } ok(worst(v, (x) => x - 5) < 0.01, `別人每秒跑 5 公尺，撞人判斷量到 ${near5(v)}`); }
+  const touch = cut(net, 'function touchPass() {', 'let dvA = null'), hit = cut(net, 'function realHitAim(av) {', 'const wait = smp');
+  ok(/dtm = U\.hp \? \(clk - U\.ht\)/.test(touch) && !/U\.ht = now/.test(touch) && /clk = vmWireNow\(\)/.test(touch), '碰球那一刻量的球速用同一個時間');
+  ok(/yc = RP\.on \|\| SHARE_CLK != null \? now : vmWireNow\(\)/.test(hit) && /dY = \(yc - /.test(hit) && /A\.yt = yc/.test(hit), '別人扣球時往上、往下多快用同一個時間'); ok(/MFX2\.last = clk/.test(net), '手的弧光用同一個時間');
+  ok(/time = \(vmWireNow\(\) - VM\.watchOffset/.test(cut(ai, 'function vmWatchBallFrame(', 'ball.m.visible = !!left')), '觀戰：球和人同一個時間'); ok(/const now = vmWireNow\(\)/.test(cut(ai, 'function peerTossDraw(', 'const e0')), '看別人拋球：球和人同一個時間'); }
 ok(useClk, '別人的位置用同一個時間'); ok(/vmAiPlayback\(a, dt, vmWireNow\(\)/.test(ai), '電腦的位置用同一個時間'); ok(/now = vmWireNow\(\), dt = Math\.max\(0\.001/.test(cut(net, 'function avDrive(', 'function avKickApply')), '手腳動作用同一個時間');
 ok(/publish\('ping', \{ t: performance\.now\(\) \}\)/.test(net), '量延遲照舊用真的現在');
 if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); } console.log('PASS 整張畫面用同一個時鐘');

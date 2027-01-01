@@ -452,7 +452,7 @@ function peerTossTime(p2, T, now, dt) {
 }
 function peerTossDraw(p2, av, dt) {
   const T = p2.tossP; if (!T || !p2.ball) { av._toB = av._srvBall = null; return false; }
-  const now = performance.now(), live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
+  const now = vmWireNow() /* 跟拋球的人同一個時間 */, live = VM.on ? VM.ball && balls.includes(VM.ball) : balls.some((q) => q.room);
   if (T.end && (live || (VM.on ? T.rd !== vmRoundNow() : now - T.end > 250))) { if (live) tossSeen(p2.id, p2.ball.position); p2.tossP = null; p2.ball.visible = false; av._toB = av._srvBall = null; return true; }
   if (!T.end && now - T.t0 > 4000) { p2.tossP = null; av._toB = av._srvBall = null; return false; }
   const e0 = T.e; peerTossTime(p2, T, now, dt);
@@ -628,7 +628,7 @@ function vmWatchSnapshot(frame) {
 function vmWatchBallFrame(ball) {
   const frames = VM.watchFrames;
   if (!frames?.length) { ball.m.visible = false; return; }
-  const time = (performance.now() - VM.watchOffset - 225) / 1000;
+  const time = (vmWireNow() - VM.watchOffset - 225) / 1000;   /* 跟觀戰的人（vmAiPlayback）同一個時間 */
   let left = frames[0], right = left;
   for (const frame of frames) { if (frame.t <= time) left = frame; right = frame; if (frame.t >= time) break; }
   ball.m.visible = !!left.ball;

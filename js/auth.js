@@ -10,7 +10,7 @@ export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
 }
 
 const EMOJI_MSG = '暱稱不能用表情符號';
-export function cleanNickname(value, max = 8) {   // 只有第一次取名才會走到這裡（12-24 使用者：取好就不准再改）；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
+export function cleanNickname(value, max = 8) {   // 第一次取名、改名字（只能一次）才會走到這裡；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) {
     throw new Error('暱稱不能包含控制字元或換行。');
   }
@@ -44,7 +44,8 @@ export function migrationPatch(profile, local = {}) {
 function publicError(error) {
   if (error?.code === '23505') return new Error('這個暱稱已有人使用，請換一個。');
   if (/emoji nickname/.test(error?.message || '')) return new Error(EMOJI_MSG);   // supabase/053
-  if (/locked nickname/.test(error?.message || '')) return new Error('名字取好就不能改了');   // supabase/078
+  if (/locked nickname/.test(error?.message || '')) return new Error('名字已經改過了，不能再改');   // supabase/078、102
+  if (/cup nickname/.test(error?.message || '')) return new Error('盃賽打完才能改名字');   // supabase/102
   if (/symbol nickname/.test(error?.message || '')) return new Error(NICK_MSG);   // supabase/078
   if (/long nickname/.test(error?.message || '')) return new Error('暱稱需要 2～8 字。');   // supabase/078
   if (/bad nickname/.test(error?.message || '')) return new Error(NAME_MSG);   // supabase/046 擋下的髒話暱稱
@@ -144,6 +145,13 @@ export function createAccountService(client) {
   }
   return {
     read, save,
+    // 改名字（supabase/102）：不給名字＝只問還剩幾次。回 { nickname, left }
+    async rename(name) {
+      const { data, error } = await client.rpc('rename_me', name ? { p_name: cleanNickname(name) } : {});
+      if (error?.code === 'PGRST202') throw Object.assign(new Error('還不能改名字'), { notReady: true });
+      if (error || !data) throw publicError(error);
+      return data;
+    },
     openGate() { reader.gate(); },   // 登入那一步開始時叫一次（js/account-flow.js）
     async accessToken() {
       const { data, error } = await client.auth.getSession();
@@ -319,18 +327,6 @@ export function createAccountService(client) {
       return !!on;
     },
     async setTitle(key) { await userId(); const { error } = await client.rpc('set_title', { p_title: key }); if (error) throw new Error(error.message.includes('locked') ? '這個稱號還沒解鎖' : '套用稱號失敗'); },
-    // 個人球衣 J3（supabase/017_my_jerseys.sql）：讀／存我的球衣（最多 3 件）和穿哪一件
-    async myJerseys() {
-      await userId();
-      const { data, error } = await client.rpc('my_jerseys');
-      if (error) throw Object.assign(new Error(error.code === 'PGRST202' ? '球衣存帳號功能還沒開通' : '讀取球衣失敗'), { notReady: error.code === 'PGRST202' });
-      return data;
-    },
-    async setMyJerseys(list, wear) {
-      await userId();
-      const { error } = await client.rpc('set_my_jerseys', { p_list: list, p_wear: wear });
-      if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '球衣存帳號功能還沒開通' : m.includes('bad jersey') ? '球衣的款式或文字不符合規定，沒有存進帳號' : '球衣存進帳號失敗，稍後會再試'), { notReady: error.code === 'PGRST202' }); }
-    },
     // 男生、女生各一套外觀（supabase/030_sex_looks.sql）：{ m: 代碼或 null, f: 代碼或 null }
     async myLooks() {
       await userId();

@@ -9,11 +9,11 @@ class V3 { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) 
   addScaledVector(o, k) { return this.set(this.x + o.x * k, this.y + o.y * k, this.z + o.z * k); } lerp(o, k) { return this.set(this.x + (o.x - this.x) * k, this.y + (o.y - this.y) * k, this.z + (o.z - this.z) * k); } length() { return Math.sqrt(this.lengthSq()); }
   lengthSq() { return this.x ** 2 + this.y ** 2 + this.z ** 2; } multiplyScalar(k) { return this.set(this.x * k, this.y * k, this.z * k); } normalize() { return this.multiplyScalar(1 / (Math.sqrt(this.lengthSq()) || 1)); } setFromMatrixPosition(m) { return this.copy(m); } }
 const code = `const RCV_LEAD = 0.45, RCV_P = new THREE.Vector3(), RB_P = new THREE.Vector3(); const rcvClock = () => RP.on ? RP.t * 1000 : performance.now();
-${(src.match(/^const (?:AIM_WIN|aimSame|aimNear)\b.*$/gm) || []).join('\n')} const lastT = 0, frameT = 0;
+${(src.match(/^const (?:AIM_WIN|aimSame|aimNear)\b.*$/gm) || []).join('\n')} const stepT = 0;
 ${['aimClock', 'aimScan', 'aimSoft', 'rcvFix', 'rcvRpHit', 'sndStay', 'realSetAim', 'realHitAim'].map(fn).join('\n')}
 return { realSetAim, realHitAim: typeof realHitAim === 'function' ? realHitAim : () => {} };`;
 function run({ tk, kind, jump = 0, rp = false, after = null, srv = false }) {
-  let now = 1e5; const env = { THREE: { Vector3: V3 }, performance: { now: () => now }, RP: { on: rp, t: 100, speed: 1, A: rp ? { hits: [], tracks: new Map() } : null }, TP: {}, FPBODY: {}, VB: { ts: 1 }, VM: { ai: new Map() }, walk: { on: true }, camera: { position: new V3(0, 1.6, 0) }, balls: [], LIVE_BALLS: new Set(), ballShown: () => true, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), rpTrackIdx: () => 0 };
+  let now = 1e5; const env = { THREE: { Vector3: V3 }, performance: { now: () => now }, vmWireNow: () => now, SHARE_CLK: null, RP: { on: rp, t: 100, speed: 1, A: rp ? { hits: [], tracks: new Map() } : null }, TP: {}, FPBODY: {}, VB: { ts: 1 }, VM: { ai: new Map() }, walk: { on: true }, camera: { position: new V3(0, 1.6, 0) }, balls: [], LIVE_BALLS: new Set(), ballShown: () => true, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), rpTrackIdx: () => 0 };
   const f = new Function(...Object.keys(env), code)(...Object.values(env)), pos = new V3(0, 2.6 + jump, 0.4), ud = { hv: new V3(0, -3, 0) }, ball = { parent: {}, position: pos, matrixWorld: pos, updateWorldMatrix() {}, userData: ud }; env.LIVE_BALLS.add(ball);
   const av = { arms: [], real: { step: null }, _tk: tk, _srvBall: srv ? ball : null, g: { position: new V3(), rotation: { y: 0 } }, body: { position: new V3(0, jump, 0) } }; let push = -1;
   const frame = () => { f.realSetAim(av); f.realHitAim(av); push = Math.max(push, av._snd.push); now += 1000 / 60; env.RP.t += 1 / 60; };

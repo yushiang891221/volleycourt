@@ -1,11 +1,10 @@
 // 登入閘門與帳號同步。
 // 流程：開始遊戲 → 沒登入顯示 Google 登入 → 登入後把本機暱稱／外觀帶進帳號 → 沒暱稱先取暱稱 → 沒外觀進捏臉 → 大廳
-import { getAccountService, authMode, cleanNickname } from './auth.js';
+import { getAccountService, authMode, cleanNickname, clearTeamCache } from './auth.js';
 import { asGuest, guestName, isGuestName, dropBack } from './guest.js';
 import { roomWaiting, takeRoom } from './guest-trial.js';
 import { realToR1, dyeOfCode, noDye } from './real-look.js';
-import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, readEquip, saveEquip, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
-import { decodeJersey } from './jersey.js';
+import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, readEquip, saveEquip, normalizeLook, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeLook, encodeEquip, decodeEquip } from './avatar-toy.js';
 import { trialStep } from './trial-steps.js';
 import { saveShopOwned, paidOnly, canWear, isShopItem, shopOwned } from './shop-own.js';
@@ -64,7 +63,7 @@ function loginScreen(message = inAppBrowser() ? '這裡不能登入 Google，請
 
 function nicknameScreen() {
   return new Promise(resolve => {
-    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字），取好就不能改。</p>
+    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字），之後只能改一次。</p>
       <form><input maxlength="8" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status"></div>`);
     const input = el.querySelector('input'), err = el.querySelector('.acct-err'), btn = el.querySelector('button');
     input.value = (window.VBSettings && window.VBSettings.values.nickname) || ''; if (isGuestName(input.value)) input.value = ''; input.focus();
@@ -74,6 +73,40 @@ function nicknameScreen() {
       catch (x) { err.textContent = (x && x.message) || '儲存失敗，請重試。'; btn.disabled = false; }
     };
   });
+}
+
+// ---- 改名字：每個帳號免費一次（2027-01-01 使用者「免費給一次改的機會」；次數由資料庫 supabase/102 擋） ----
+let nameLeft = null;   // 這一頁問過就記著
+// 還有機會才長出按鈕：box＝放進哪裡；row＝設定裡的一列。只在大廳（比賽頁沒有 VBPartyBridge）
+export async function offerRename(box, row) {
+  if (!window.VBPartyBridge || !service || !profile?.nickname) return;
+  try { nameLeft ??= (await service.rename()).left; } catch (e) { if (e?.notReady) nameLeft = 0; }
+  if (!nameLeft || box.querySelector('[data-rename]')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = '改名字（剩 1 次）'; b.onclick = renameScreen;
+  let add = b; if (row) { const n = document.createElement('span'); n.dataset.raw = ''; n.textContent = profile.nickname; add = document.createElement('div'); add.className = 'settings-row'; add.append(n, b); }
+  add.dataset.rename = ''; if (row) box.querySelector('h3').after(add); else box.append(add);
+}
+function renameScreen() {
+  const top = [...document.querySelectorAll('dialog[open]')].pop(); if (window.VBSettings?.isOpen) window.VBSettings.close(); else top?.close();   // 大視窗會蓋住
+  const el = panel(`<h2>改名字</h2><p></p><form><input maxlength="8" autocomplete="off" placeholder="新名字"><button class="acct-orange"></button></form><button type="button" class="acct-skip"></button><div class="acct-err" role="status"></div>`);
+  const input = el.querySelector('input'), [ok, no] = el.querySelectorAll('button'), say = el.querySelector('p'), err = el.querySelector('.acct-err'); let want = '';
+  const step = (name) => {   // 先打名字，再確認一次
+    want = name; input.hidden = !!name; say.textContent = name ? '改了就不能再改' : '2～8 個字，只能改這一次。'; ok.textContent = name ? '確定改名' : '下一步'; no.textContent = name ? '上一步' : '取消';
+    el.querySelector('h2').textContent = name || '改名字'; el.querySelector('h2').toggleAttribute('data-raw', !!name); if (!name) input.focus();
+  };
+  no.onclick = () => { err.textContent = ''; if (want) step(''); else el.remove(); };
+  el.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault(); err.textContent = '';
+    try {
+      if (!want) { const n = cleanNickname(input.value); if (n === profile.nickname) throw new Error('跟現在的名字一樣'); step(n); return; }
+      ok.disabled = no.disabled = true; const r = await service.rename(want);
+      profile = { ...profile, nickname: r.nickname }; nameLeft = r.left; cacheNickname(r.nickname); rememberSync(); clearTeamCache();   // 大廳名條、在線名單跟著換
+      window.VBPartyBridge?.send({ k: 'party-sync' });   // 隊友看到的也換
+      if (!nameLeft) document.querySelectorAll('[data-rename]').forEach((x) => x.remove());
+      el.remove(); window.VBPartyBridge?.notify('名字改好了');
+    } catch (x) { if (want) step(''); err.textContent = x?.message || '儲存失敗，請重試。'; ok.disabled = no.disabled = false; }
+  };
+  step('');
 }
 
 function errorScreen(message) {
@@ -228,30 +261,6 @@ function takeExtras(saved, foreign) {   // 回傳 true＝這台的要存上去
   return up;
 }
 
-// ---- 個人球衣 J3：存進帳號（supabase/017_my_jerseys.sql 還沒執行時，就只存在這台電腦，不會出錯） ----
-let jerseyReady = false, jerseyTimer = 0, jerseyWatching = false;
-export let jerseySyncError = '';
-export async function loadJerseys(owner, uid, svc = service) {   // svc 可以換成假的（檢查用）
-  try {
-    const r = await svc.myJerseys(), list = Array.isArray(r?.list) ? r.list : [];
-    if (list.some(Boolean)) {   // 帳號裡有：用帳號的（覆蓋這台電腦）
-      const fixed = Array.from({ length: MY_JERSEY_MAX }, (_, i) => (list[i] && decodeJersey(list[i]) ? list[i] : null));
-      saveMyJerseys({ list: fixed, wear: Number.isInteger(r.wear) && fixed[r.wear] ? r.wear : -1 }, true);
-    } else if (owner && owner !== uid) {   // 這台電腦的球衣是別的帳號的：不要帶進來
-      try { localStorage.removeItem(MY_JERSEYS_KEY); } catch {}
-    } else if (readMyJerseys().list.some(Boolean)) { jerseyReady = true; await uploadJerseys(svc); }   // 帳號還沒有：把這台電腦的傳上去
-    jerseyReady = true;
-  } catch (e) { jerseyReady = !e?.notReady; console.warn('[球衣] 讀取帳號裡的球衣失敗', e?.message); }
-  if (!jerseyWatching) { jerseyWatching = true; addEventListener('vb-jersey-change', () => { clearTimeout(jerseyTimer); jerseyTimer = setTimeout(() => uploadJerseys(svc).catch(() => {}), 400); }); }
-}
-// 把這台電腦的「我的球衣」存進帳號；失敗會丟錯（設計器存檔時可以提示），下次改動會再試
-export async function uploadJerseys(svc = service) {
-  if (!svc || !jerseyReady) return false;
-  const v = readMyJerseys();
-  try { await svc.setMyJerseys(v.list, v.wear); jerseySyncError = ''; return true; }
-  catch (e) { if (e?.notReady) { jerseyReady = false; return false; } jerseySyncError = e?.message || '球衣存進帳號失敗'; throw e; }
-}
-
 // 球隊球衣（T3）：登入時、球隊主頁關掉時，照帳號裡的球隊和「穿第幾件」更新這台電腦；不在球隊或那件被刪了就換回基本球衣
 export async function syncTeamWear(svc = service) {
   if (!svc) return;
@@ -265,7 +274,7 @@ export async function syncTeamWear(svc = service) {
 addEventListener('vb-team-change', () => { syncTeamWear().catch(() => {}); });
 
 let watching = false;
-function watchNickname() {   // 12-24 使用者：名字取好就不准再改 → 這台電腦的名字跟帳號不一樣就換回帳號的
+function watchNickname() {   // 名字只能從「改名字」改（renameScreen） → 這台電腦的名字跟帳號不一樣就換回帳號的
   if (watching) return; watching = true;
   addEventListener('vb-settings-change', () => {
     const name = window.VBSettings && window.VBSettings.values.nickname;

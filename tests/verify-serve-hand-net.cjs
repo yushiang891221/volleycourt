@@ -12,7 +12,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let now = 0, lat = 0.1;
   const mesh = () => Object.assign(new THREE.Object3D(), { visible: false });
-  const C = { THREE, Math, Number, Array, Object, clamp, netLat: () => lat, performance: { now: () => now }, JS_REL: REL, JUMP_G: G, EYE: 1.62, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105, balls: [], NETQ: { slow: 1 }, netFast: () => true, avTossHand() {}, newBallMesh: mesh, scene: new THREE.Object3D(), ballsGroup: new THREE.Object3D(),
+  const C = { THREE, Math, Number, Array, Object, clamp, netLat: () => lat, performance: { now: () => now }, vmWireNow: () => now, SHARE_CLK: null, JS_REL: REL, JUMP_G: G, EYE: 1.62, TOSS_SPIN: 24, TOSS_V: V(0, 0, 0), BALL_R: 0.105, balls: [], NETQ: { slow: 1 }, netFast: () => true, avTossHand() {}, newBallMesh: mesh, scene: new THREE.Object3D(), ballsGroup: new THREE.Object3D(),
     NET: { me: 'me', peers: new Map() }, VM: { on: true, host: false, hostId: 'srv', phase: 'serve', ball: null, ai: new Map(), srvSeq: 5 }, vmSide: () => 1, vmW: (x, z) => [x, z], vmL: (x, z) => [x, z] };
   vm.createContext(C);
   vm.runInContext('"use strict";' + cut(inter, 'function tossCarry(', 'function updateJumpServe(') + cut(six, 'const AI_TOSS_T = [', 'const AI_TOSS_RUN') + cut(net, 'function netPeerSnapshot(', '// Match protocol 2')

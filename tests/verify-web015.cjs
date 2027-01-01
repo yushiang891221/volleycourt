@@ -59,7 +59,7 @@ const watchContext = {
     { t: 0.9, ball: [0, 2, 0], rally: 1 },
     { t: 1.1, ball: [2, 1, 0], rally: 1 }
   ] },
-  performance: { now: () => watchNow },
+  performance: { now: () => watchNow }, vmWireNow: () => watchNow,
   THREE: { Vector3: WatchVector }, clamp: c.clamp
 };
 vm.createContext(watchContext);

@@ -78,7 +78,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
       // 最後幾格：自己那個人的手去找球（遊戲裡發球手找拋起來的球、接球平台貼球都是這樣做的，錄影沒記這些）
       if (fi >= ia - 3) { const M = made.find((m) => m.p[0] === 'me'); if (M) { let nb = null, nd = 1.6; const G = M.av.g.position; for (const m of balls0.values()) if (m.visible) { const d = Math.hypot(m.position.x - G.x, m.position.z - G.z); if (d < nd) { nd = d; nb = m; } }
         M.av._srvBall = c === 'srv' ? nb : null; if (c === 'rcv' && nb) M.av._tk = 'bump'; } }
-      for (const { av } of made) av._rt = performance.now() - dt * 1000;
+      for (const { av } of made) av._rt = vmWireNow() - dt * 1000;
       realSync();
     }
     // 碰球那一刻的姿勢（12-16 使用者：扣球球點太後面、接球手沒做接球姿勢）：錄影記的是「動作代碼＋開始多久」，碰球那一格常常還在拉弓、跑步，
@@ -262,7 +262,7 @@ window.VBShareCard = { has: () => SHARE_HX.some((c) => SHARE.best[c]), open: sha
 if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, fp: () => { TP.manual = false; }, pbx: () => [phoneBallX, typeof tpActive === 'function' && tpActive(), PHONE_VIEW, walkFov()], async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
   const av = makeAvatar('#F2B705', null, 0); await (av.real && av.real.ready); const tmp = new THREE.Group(); scene.add(tmp); tmp.add(av.g); av.g.position.set(0, 0, 8); av.g.rotation.y = Math.PI; REAL_AVS.add(av);
   const B0 = newBallMesh(); B0.position.set(0, 0.8, 7.5); tmp.add(B0);
-  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = performance.now() - 33; realSync(); }
+  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = vmWireNow() - 33; realSync(); }
   const Bn = av.real.B, W = (b) => b.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)), info = { pel: W(Bn.pelvis), kn: W(Bn.calf_l), hl: W(Bn.hand_l), hr: W(Bn.hand_r), bumpW: av.real.bumpW, tk: av._tk };
   const cam = new THREE.PerspectiveCamera(40, 0.75, 0.05, 100); cam.position.set(3, 1, 8); cam.lookAt(0, 0.9, 8); renderer.render(scene, cam); const out = renderer.domElement.toDataURL('image/jpeg', 0.85);
   REAL_AVS.delete(av); scene.remove(tmp); return { info, out };

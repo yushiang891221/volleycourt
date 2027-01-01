@@ -36,7 +36,7 @@ function fptAfter(av, B) {
 }
 // 揮出去的手臂離眼睛太近（畫面角落會看到手臂被切開）：手和肩膀不動，手肘往離開眼睛的那一側轉
 function fptElbow(B, sd, C, on) {
-  const now = performance.now(), dt = clamp((now - (FPT.et || now)) / 1000, 0, 0.1); FPT.et = now;
+  const now = typeof vmWireNow === 'function' ? vmWireNow() : performance.now(), dt = clamp((now - (FPT.et || now)) / 1000, 0, 0.1); FPT.et = now;
   const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd]; if (!up || !lo || !ha || (!on && FPT.el < 0.01)) { FPT.el = 0; return; }
   const S = FPT.a.setFromMatrixPosition(up.matrixWorld), E = FPT.b.setFromMatrixPosition(lo.matrixWorld), H = FPT.c.setFromMatrixPosition(ha.matrixWorld);
   const gap = (A, V) => { const d = FPT.X.copy(V).sub(A), t = clamp(FPT.N.copy(C).sub(A).dot(d) / Math.max(1e-6, d.lengthSq()), 0, 1); return FPT.N.copy(A).addScaledVector(d, t).distanceTo(C); };

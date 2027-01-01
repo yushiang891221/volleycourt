@@ -109,7 +109,7 @@ const LIST = [
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-spawn', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
   'verify-ranked-referee', 'verify-refused-toast', 'verify-trail-land', 'verify-block-net', 'verify-recv-height', 'verify-float-aim', 'verify-hit-hitch', 'verify-hit-cam', 'verify-shown', 'verify-same-controls', 'verify-same-set', 'verify-serve-whistle' /* 12-27 漏掉哨音也能發球 */, 'verify-third-over' /* 12-27 第三下用接、舉一定過網 */, 'verify-claim-log' /* 12-26 碰球被拒、換邊的紀錄看得出原因 */, 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-after-match-ask' /* 12-26 打完後網頁一直問 */, 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
-  'verify-issues-db', 'verify-issues-api', 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
+  'verify-issues-db', 'verify-issues-api', 'verify-rename-ui' /* 2027-01-01 改名字一次 */, 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
   'verify-four-guide' /* 12-28 4 對 4 站位表：四種畫面都放得下、字不相疊 */, 'verify-first-ask' /* 12-28 第一次配對前問一次、去配對停在 6 對 6 */, 'verify-lobby-press' /* 12-29 每顆鍵按下去都有回饋、等的時候不重複送、不能按的說原因 */, 'verify-lobby-news' /* 12-28 大廳公告：卡片版型、按鈕、紅點 */, 'verify-lobby-4v4' /* 12-28 大廳的 4 對 4：入口、隊伍畫面、不寫分數、台北不支援和訪客看不到 */,
   'verify-faces-store' /* 12-29 頭像存在手機裡不能塞滿（iPhone 不會輸出 webp） */, 'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-lobby-idle', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
@@ -127,7 +127,7 @@ const LIST = [
   'verify-guest-queue',   // 12-24 訪客專用配對：跟積分賽分開、15 秒沒人改跟電腦打
   'verify-web002-state', 'verify-web002b', 'verify-web004', 'verify-web005e', 'verify-web014', 'verify-web016', 'verify-web028b', 'verify-chat-week',
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
-  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-shop-db', 'verify-record-once-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
+  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-shop-db', 'verify-record-once-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db', 'verify-rename-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-credit-db', 'verify-cups-flow-db',
   'verify-emo-rally',   // 12-25 回合進行中能用的炫技、揮拳不妨礙打球
   'verify-dive-contact',   // 12-27 魚躍、側撲：回放和當下球都碰在手上
