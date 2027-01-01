@@ -65,6 +65,10 @@ export function createCups(deps) {
   };
   const teamList = (id, t) => (ents.get(id) || []).filter(e => e.team === t && e.u);
   const users = list => list.map(e => e.u).filter(Boolean);
+  // 2027-01-01 使用者「真的進場打過的人才發」：誰真的進場打了，記進賽程表 br.came（隊伍 → 那隊名單第幾個），跟著存進資料庫。獎盃、獎金、球衣（supabase/101）都照這份
+  //   打的時候就記、不等打完：打到一半伺服器重開、主辦判定或重打，也不會漏掉打過的人。回 true＝有新的人，要存
+  const note = (c, br, m, list) => { let n = 0; for (const [pl, s] of list || []) { const t = s ? m.b : m.a, k = teamList(c.id, t).findIndex(e => e.u === pl); if (k < 0) continue; const L = ((br.came ||= {})[t] ||= []); if (!L.includes(k)) { L.push(k); n++; } } return n > 0; };
+  const seen = (c, br, m) => m.st === 'play' && note(c, br, m, deps.roomCame?.(m.room));
   // 12-22 每隊最多 6～8 人（supabase/071）：名單本來就照報名順序（球隊賽＝隊長勾的順序），有報到的前幾位（幾人制就幾位）上場、後面有報到的是替補（使用者「前面報的人沒報到就會再開賽前遞補上去後面的人」）；
   //   假人排在真人後面、也佔位子（房間裡由電腦補）
   const lineup = (c, t) => { const ok = (ents.get(c.id) || []).filter(e => e.team === t && e.checked), on = ok.slice(0, sizeOf(c)); return { on: on.filter(e => e.u), bench: ok.slice(sizeOf(c)).filter(e => e.u) }; };
@@ -194,6 +198,7 @@ export function createCups(deps) {
         }
         await openMatch(c, br, r, i, true); changed = true; continue;
       }
+      if (seen(c, br, m)) changed = true;
       // 12-20 使用者「開賽時間開始後十分鐘比賽房如果還沒開始 就會看是誰還沒報到完成 如果都完成就直接開始 如果報到又不見了就是棄賽」：
       //   比賽房等所有人最多 1 分鐘（2027-01-01 起，以前 10 分鐘；人到齊就開；時間到了，在房間裡的人照常開打、沒進來的位子電腦補——這段在比賽頁 07-net.js 和 server.mjs）
       //   時間到了還沒開打，看現在誰在房間裡：有真人的隊一個都不在（沒進來、或進來又走了）＝棄賽，另一隊贏（只有假人的隊不算缺席）；
@@ -294,6 +299,7 @@ export function createCups(deps) {
     if (!came.has(cu.id)) came.set(cu.id, new Map());
     const cm = came.get(cu.id);
     for (const id of rk.came || []) { const pl = rk.byId.get(id); if (!pl) continue; const tm = side(id) ? m.b : m.a; if (!cm.has(tm)) cm.set(tm, new Set()); cm.get(tm).add(pl); }
+    note(c, br, m, [...(rk.cameP || [])].map(([pl, id]) => [pl, side(id)]));   // 被替補換下場的人：座位已經是別人的，照帳號記
     br.came ||= {}; for (const t of [m.a, m.b]) br.came[t] = [...new Set([...(br.came[t] || []), ...teamList(cu.id, t).map((e, k) => (cm.get(t)?.has(e.u) ? k : -1)).filter(k => k >= 0)])];
     const final = isDone(br), champ = cu.m.r === br.rounds.length - 1, pods = podiumOf(br), place = t => pods.find(x => x.t === t)?.p;
     // 決賽打完：頒獎畫面要的名次＋每隊隊員（報到的人，含假人）；要在存檔前算（存成 done 會清掉名單）
@@ -388,6 +394,7 @@ export function createCups(deps) {
           if (m.st !== 'done' && m.st !== 'play') return { err: '這場還沒打' };
           if (!undo(br, x.r, x.i)) return { err: '後面的比賽已經開打，不能改了' };
         }
+        seen(c, br, m);
         if (m.st === 'play') deps.closeRoom?.(m.room, op === 'redo' ? '主辦決定這場重打，回大廳等開打' : `主辦判定${tname(c, x.w)}獲勝`);
         if (op === 'redo') reset(m);
         else { const at0 = m.at; delete m.ff; delete m.go; delete m.ask; delete m.aa; delete m.fake; Object.assign(m, { w: x.w, st: 'done', adj: 1, at: at0 || t, end: t }); }
@@ -397,6 +404,7 @@ export function createCups(deps) {
         if (!alive(br, T)) return { err: '這隊已經沒有比賽了' };
         (br.wd ||= []).push(T);
         for (const y of allMatches(br)) if (y.m.st === 'play' && (y.m.a === T || y.m.b === T)) {
+          seen(c, br, y.m);
           deps.closeRoom?.(y.m.room, `${tname(c, T)}退賽`); delete y.m.ask; delete y.m.aa; Object.assign(y.m, { w: y.m.a === T ? y.m.b : y.m.a, st: 'done', ff: 1, end: t });
         }
         advance(br);

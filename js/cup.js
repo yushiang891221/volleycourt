@@ -107,9 +107,9 @@ const tc = (i) => TC[((i % TC.length) + TC.length) % TC.length];
 // 12-31 前 4 名獎品（使用者「獎品是球衣」「前4名有」；supabase/099）：打完自動發，造型間就能穿
 const GIFT = { tee2027: '前 4 名：2027 球衣' };
 const giftHtml = (c, cls) => (GIFT[c.gift] ? `<span class="${cls}"><img src="assets/img/cup/gift-${c.gift}.webp" alt="">${GIFT[c.gift]}</span>` : '');
-// 12-31 第 1～4 名獎金（使用者「第一名-第四名獎金還沒地方設欸」「整隊平分」；supabase/100）：一個名次一筆，那隊有報到的人平分；沒打季軍戰＝第 3、4 名並列、各拿一半
+// 12-31 第 1～4 名獎金（使用者「第一名-第四名獎金還沒地方設欸」「整隊平分」；supabase/100）：一個名次一筆，那隊真的進場打過的人平分（2027-01-01 使用者「真的進場打過的人才發」，supabase/101；以前是有報到的人）；沒打季軍戰＝第 3、4 名並列、各拿一半
 const cashOf = (c) => (Array.isArray(c.prize) && c.prize.length === 4 && c.prize.some((x) => x > 0) ? c.prize : null);
-function cashText(c) { const p = cashOf(c); if (!p) return ''; const tie = !c.third && (c.bracket?.fmt || c.format || 'ko') !== 'rr'; return `第 1 名 ${p[0]}・第 2 名 ${p[1]}・${tie ? `第 3、4 名各 ${Math.floor((p[2] + p[3]) / 2)}` : `第 3 名 ${p[2]}・第 4 名 ${p[3]}`}（整隊平分）`; }
+function cashText(c) { const p = cashOf(c); if (!p) return ''; const tie = !c.third && (c.bracket?.fmt || c.format || 'ko') !== 'rr'; return `第 1 名 ${p[0]}・第 2 名 ${p[1]}・${tie ? `第 3、4 名各 ${Math.floor((p[2] + p[3]) / 2)}` : `第 3 名 ${p[2]}・第 4 名 ${p[3]}`}（有進場的人平分）`; }
 // 12-31 使用者「在比賽上面寫說明 例如報名未報到將由電腦代替操控」「並扣除些許信譽分數 -10」：報名前就看得到。扣幾分看資料庫（100 才有 noshow；沒貼之前不寫數字）
 const minus = () => (creditNeed ? `扣信譽${noshow ? ` ${noshow} 分` : '分數'}` : '');
 // 12-31「用最爛的電腦補 不足2人報到直接棄權」：報到截止不夠人的隊直接棄權（server/shared/cup.mjs）
@@ -1184,7 +1184,7 @@ function hostHtml(e, keep) {
     ${e ? '' : `<label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <label>一起主辦<input name="co2" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <p class="w2 cup-note">開辦費 1000 三人分攤・兩位同意後公開・有主辦退出就取消全退・報名費打完三人平分（最多 3000）${md === 'team' ? '・球隊報名費由隊長付' : ''}</p>`}
-    ${cashOn ? `<fieldset class="cup-cash"><legend>整隊獎金（有報到的人平分）</legend>${[1, 2, 3, 4].map((k) => `<label>第 ${k} 名<input name="cash${k}" type="number" min="0" max="10000" step="100" value="${src?.prize?.[k - 1] || 0}"></label>`).join('')}</fieldset>` : ''}</div>
+    ${cashOn ? `<fieldset class="cup-cash"><legend>整隊獎金（有進場的人平分）</legend>${[1, 2, 3, 4].map((k) => `<label>第 ${k} 名<input name="cash${k}" type="number" min="0" max="10000" step="100" value="${src?.prize?.[k - 1] || 0}"></label>`).join('')}</fieldset>` : ''}</div>
     ${flex ? `<div class="cf-p" data-p="plan"${formTab === 'plan' ? '' : ' hidden'}>${FX.planPane(src || {})}</div>` : ''}
     <div class="cf-p" data-p="join"${formTab === 'join' ? '' : ' hidden'}>
     <label class="w2">報名方式<select name="mode"${modeLock ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([['team', '球隊賽（球隊報名）'], ['solo', '個人賽（點隊伍加入）']], md)}</select></label>
