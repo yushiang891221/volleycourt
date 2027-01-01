@@ -87,7 +87,6 @@ export function loadingTips(mode = 'practice', S = window.VBSettings, touch = ma
   if (mode !== 'practice') T.push([['talk'], (k) => (V.talkMode === 'auto' ? `按 ${k} 開關語音麥克風` : talkOn ? `按住 ${k} 跟隊友講話` : `先按 ${k} 開語音，再按住講話`)]);
   return [...when, ...T.filter(([a]) => a.every(K)).map(([a, f]) => f(...a.map(K)))];
 }
-const LEAN = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // 手機、平板：3D 畫完就還
 const HEAD = 192;   // 頭像畫多大（像素）
 export async function mountMatchLoading(root, { map = 'arena', mode = '', title = '', line = [], tips = [], solo = false, code = '', teams = [[], []] } = {}) {
   if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }

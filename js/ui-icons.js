@@ -1,5 +1,5 @@
 // 整個遊戲共用的線條圖示（12-24 使用者「整個遊戲嚴禁emoji」）：金幣、郵件、記分板的球…都從這裡拿
-//   用法：uiIcon('ball') 回傳一段 <svg>（跟字一樣高、跟著字的顏色）；uiIconEl('ball') 回傳元素；iconText('coin', '120') 回傳「圖示＋字」的元素清單
+//   用法：uiIcon('ball') 回傳一段 <svg>（跟字一樣高、跟著字的顏色）；uiIconEl('ball') 回傳元素
 //   成就、牌位、炫技、球隊徽章是彩色的，在 js/art-icons.js。新圖示：24×24、只用線、不要填色
 const P = {
   // 球場
@@ -32,5 +32,3 @@ const P = {
 export const ICON_NAMES = Object.keys(P);
 export const uiIcon = (k, extra = '') => (Object.hasOwn(P, k) ? `<svg class="ui-ic${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;vertical-align:-.14em">${P[k]}</svg>` : '');
 export function uiIconEl(k) { const t = document.createElement('template'); t.innerHTML = uiIcon(k); return t.content.firstChild || document.createTextNode(''); }
-// 放在字前面：el.replaceChildren(...iconText('coin', 120))
-export const iconText = (k, text) => [uiIconEl(k), document.createTextNode(' ' + text)];

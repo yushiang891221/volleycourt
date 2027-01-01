@@ -616,60 +616,6 @@ const myChar = () => (readLook() ? myLookCode() : normalizeLook(readLook()));   
 // 我是不是左撇子（2026-12-14，捏臉頁「慣用手」）：扣球、發球、拋球的手和打點左右相反；一格會問好幾次，半秒看一次外觀就好
 const MY_HAND = { t: -1e9, v: false };
 function myLeft() { const now = performance.now(); if (now - MY_HAND.t > 500) { MY_HAND.t = now; const R = decodeLook(myChar()).real; MY_HAND.v = !!(R && R.hand); } return MY_HAND.v; }
-// 卡通著色：三階明暗（亮、中、暗）；發光的部分不受光（會被泛光帶出光暈）
-const TOON_RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([88, 165, 220, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-const toonCache = new Map();
-function toon(c, kind) {   // kind：'glow' 發光、'ds' 兩面都畫（敞開的外套、帽子內側）
-  const k = c + (kind || ''); if (toonCache.has(k)) return toonCache.get(k);
-  const m = kind === 'glow' ? new THREE.MeshBasicMaterial({ color: c, toneMapped: false }) : new THREE.MeshToonMaterial({ color: c, gradientMap: TOON_RAMP, side: kind === 'ds' ? THREE.DoubleSide : THREE.FrontSide });
-  toonCache.set(k, m); return m;
-}
-const chGeo = new Map(), cg = (k, f) => { let q = chGeo.get(k); if (!q) { q = f(); chGeo.set(k, q); } return q; };
-const latheGeo = (pts, seg = 18, p0 = 0, pl = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0, r), y)), seg, p0, pl);
-// 四肢：從關節往下長 len；上粗下細、中段微鼓（肌肉）、兩端圓
-const limbGeo = (r0, r1, len, bulge = 0.08) => cg(`limb${r0}|${r1}|${len}|${bulge}`, () => latheGeo([[0, -len - r1 * 0.9], [r1 * 0.75, -len - r1 * 0.62], [r1, -len], [((r0 + r1) / 2) * (1 + bulge), -len * 0.45], [r0, -len * 0.08], [r0 * 0.8, r0 * 0.5], [0, r0 * 0.85]], 14));
-// 軀幹剖面 [高度, 半徑]（腰窄、胸寬、肩膀收進脖子）；女生肩窄、腰細
-const TORSO = {
-  m: [[-0.085, 0], [-0.08, 0.11], [0, 0.126], [0.08, 0.13], [0.18, 0.143], [0.28, 0.166], [0.35, 0.176], [0.402, 0.155], [0.432, 0.09], [0.445, 0.05], [0.447, 0]],
-  f: [[-0.085, 0], [-0.08, 0.112], [0, 0.118], [0.08, 0.112], [0.18, 0.128], [0.28, 0.15], [0.35, 0.158], [0.4, 0.14], [0.43, 0.085], [0.445, 0.045], [0.447, 0]],
-};
-const torsoR = (P, y) => { for (let i = 1; i < P.length; i++) if (y <= P[i][0]) { const [ya, ra] = P[i - 1], [yb, rb] = P[i], t = (y - ya) / (yb - ya || 1); return ra + (rb - ra) * t; } return 0; };
-// 同一個身形放大 d 的一段（衣服、配色條）：y0～y1
-const torsoBand = (P, y0, y1, d, n = 8, rMin = 0) => { const pts = []; for (let i = 0; i <= n; i++) { const y = y0 + ((y1 - y0) * i) / n; pts.push([Math.max(rMin, torsoR(P, Math.max(-0.07, y))) + d, y]); } return pts; };
-// 同一個部位、同一個材質的小零件合併成一個（一個人約 40 次繪製，不然會上百次）
-function chMerge(top) {
-  const groups = []; top.traverse((o) => { if (!o.isMesh) groups.push(o); });
-  for (const grp of groups) {
-    const byM = new Map();
-    for (const o of grp.children) if (o.isMesh) { o.updateMatrix(); if (!byM.has(o.material)) byM.set(o.material, []); byM.get(o.material).push(o); }
-    for (const [m, list] of byM) {
-      if (list.length < 2) continue;
-      const geos = list.map((o) => { const q = (o.geometry.index ? o.geometry : o.geometry).clone(); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k); q.applyMatrix4(o.matrix); return q; });
-      const mg = mergeGeometries(geos); geos.forEach((q) => q.dispose()); if (!mg) continue;
-      for (const o of list) grp.remove(o);
-      grp.add(new THREE.Mesh(mg, m));
-    }
-  }
-  top.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-}
-// 頭（hc＝頭骨中心）：橢球半徑
-const HRX = 0.118, HRY = 0.13, HRZ = 0.122;
-// 頭髮：頭頂、後腦兩片髮殼＋一束一束的髮絲（瀏海、側邊、後面）＋各髮型的馬尾、雙馬尾、包頭、捲髮、辮子、刺刺
-const HAIR = {
-  pony: { bangs: 7, bang: 0.06, side: 0.15, back: 0.09, n: 9, pony: 0.46, ponyEl: 0.95 },
-  long: { bangs: 6, bang: 0.065, sweep: 0.15, side: 0.3, back: 0.4, n: 11 },
-  twists: { cap: 1.2, curls: 46, curlR: 0.024, side: 0.02 },
-  braids: { cap: 1.15, side: 0.06, back: 0.08, n: 7, braids: 5 },
-  short: { cap: 1.12, bangs: 6, bang: 0.04, side: 0.035, back: 0.05, n: 9, top: 7 },
-  spiky: { cap: 1.12, bangs: 5, bang: 0.07, sweep: 0.2, side: 0.05, back: 0.07, n: 9, spikes: 13, spike: 0.1 },
-  slick: { cap: 1.0, back: 0.04, n: 9, slick: true },
-  pigtails: { bangs: 7, bang: 0.06, side: 0.1, back: 0.08, n: 9, pig: 0.44 },
-  messy: { cap: 1.12, bangs: 6, bang: 0.07, side: 0.06, back: 0.07, n: 9, spikes: 10, spike: 0.075 },
-  wavy: { bangs: 4, bang: 0.07, sweep: -0.35, side: 0.2, back: 0.24, n: 11, wave: true },
-  afro: { cap: 1.25, curls: 70, curlR: 0.03, puffs: true },
-  bob: { bangs: 9, bang: 0.065, side: 0.15, back: 0.13, n: 11 },
-  bun: { bangs: 6, bang: 0.055, side: 0.07, back: 0.06, n: 9, bun: true },
-};
 // 別人比賽以外穿的球衣：球隊球衣（物件）或個人球衣（代碼字串，J4）；格式不對就當沒穿
 const tjOk = (j) => (typeof j === 'string' ? (decodeJersey(j) ? { design: j } : null) : j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 5 ? { tee: j.tee } /* 12-07 限量黑 T；4＝盃賽獎品 2027 */ : j && typeof j === 'object' && /^#[0-9a-fA-F]{6}$/.test(j.body || '') ? { name: String(j.name || '').slice(0, 12), body: j.body, trim: j.trim, num: j.num } : null);
 // 自己穿的球衣（送給別人用）：每秒最多讀一次本機設定；個人球衣送代碼字串、球隊球衣送物件、沒穿送 0

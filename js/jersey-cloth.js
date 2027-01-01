@@ -4,7 +4,6 @@
 //   3. 橘隊、白隊的花樣（使用者 12-26 從三種裡選「1」深色肩膀）：drawKit（球衣）、drawKitShorts（球褲）
 import * as THREE from 'three';
 import { onShade } from './look-shade.js';
-const SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 // ---------- 皺摺 ----------
 // 12-26 使用者「衣服看起來皺著還是太多 感覺有點刻意」→ 畫上去的皺摺全部拿掉（以前有一張大家共用的皺摺圖），布的形狀靠寬鬆的版型和晃動；球褲的也拿掉（「褲子皺褶還是很多啊」）
 const lerp = (a, b, t) => a + (b - a) * t, st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

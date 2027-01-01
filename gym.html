@@ -10429,29 +10429,6 @@ function startWalk() {
   tutAutoOpen();
   toast('從主入口進場。走進任何一區，角落會出現那一區的說明');
 }
-function stopWalk() {
-  globalThis.VBTutorial?.stop();
-  if (window.__rkOn) rkStop(true);
-  vmStop();
-  vbStop();
-  walk.on = false; window.__walk = false; targetMark.visible = false; unlockMouse(); updateLockHint();
-  walk.sit = null; walk.focus = null; walk.off.clear(); setDark(false); closeModals(); closeCamView(); netLeave(true); $('mp').hidden = true;
-  if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
-  walk.spike = null; walk.serve = null; reachState = null; closeReplay(); if (REC.on) recToggle(); skill.mode = null; hands.visible = false; $('wk-combo').hidden = true;
-  for (const id of [...winds.keys()]) removeWind(id);
-  ballsGroup.clear(); balls.length = 0; cans.length = 0; walk.bags.clear(); tweens.length = 0; walk.filling = false;
-  for (const d of [...zoneDoors, ...mainDoors]) { d.open = false; } updateDoors(5);
-  if (walk.open.size) { walk.open.clear(); renderItems(); }
-  $('wk-act').hidden = true;
-  $('walk-ui').hidden = true;
-  phoneFull(false);
-  const s = walk.saved;
-  if (s) { camera.position.copy(s.pos); controls.target.copy(s.target); camera.fov = s.fov; camera.near = s.near; camera.updateProjectionMatrix(); VIS.structure = s.structure; showLabels = s.labels; }
-  camera.rotation.set(0, 0, 0); camera.up.set(0, 1, 0);
-  controls.enabled = true; controls.update();
-  applyStructure(); applyLabelVisibility(); for (const o of buildingGroup.children) if (o.isCSS2DObject) o.visible = showLabels;
-  zonesGroup.traverse((o) => { if (o.userData.isTag) o.visible = showLabels; });
-}
 // 不能穿過的東西：排球網、羽球／匹克球網、隔網（線段）；ballOnly＝只給球用（球網不算，球要能從網子上面過）
 // 打球時（排球比賽／陪練、羽球／匹克球對戰），跟那面球場重疊、架著別種網子的球場：網子和器材先收起來（線留著），結束就放回去
 const STOW = new Set();
@@ -11683,8 +11660,6 @@ function updateSpike(dt) {
   if (t > s.endT) { walk.spike = null; hands.visible = !!walk.hold; pose = 'hold'; if (s.jump) walk.pitch = -0.04; }
 }
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
-function startJump() {
-  if (walk.emote?.keyframes) return; if (walk.jump || walk.spike || walk.sit || walk.serve || walk.paused) return; walk.jump = { t: 0 }; }
 function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
 // 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
 //   蹲到底（0.07 秒）就開始越推越快，一路推到離地那一格（中間不停，不然會變成頓一下），剩下的在離地後 0.3 秒內補完（補太快會超過起跳本來的速度，又變成跳一下）
@@ -13239,60 +13214,6 @@ const myChar = () => (readLook() ? myLookCode() : normalizeLook(readLook()));   
 // 我是不是左撇子（2026-12-14，捏臉頁「慣用手」）：扣球、發球、拋球的手和打點左右相反；一格會問好幾次，半秒看一次外觀就好
 const MY_HAND = { t: -1e9, v: false };
 function myLeft() { const now = performance.now(); if (now - MY_HAND.t > 500) { MY_HAND.t = now; const R = decodeLook(myChar()).real; MY_HAND.v = !!(R && R.hand); } return MY_HAND.v; }
-// 卡通著色：三階明暗（亮、中、暗）；發光的部分不受光（會被泛光帶出光暈）
-const TOON_RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([88, 165, 220, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-const toonCache = new Map();
-function toon(c, kind) {   // kind：'glow' 發光、'ds' 兩面都畫（敞開的外套、帽子內側）
-  const k = c + (kind || ''); if (toonCache.has(k)) return toonCache.get(k);
-  const m = kind === 'glow' ? new THREE.MeshBasicMaterial({ color: c, toneMapped: false }) : new THREE.MeshToonMaterial({ color: c, gradientMap: TOON_RAMP, side: kind === 'ds' ? THREE.DoubleSide : THREE.FrontSide });
-  toonCache.set(k, m); return m;
-}
-const chGeo = new Map(), cg = (k, f) => { let q = chGeo.get(k); if (!q) { q = f(); chGeo.set(k, q); } return q; };
-const latheGeo = (pts, seg = 18, p0 = 0, pl = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0, r), y)), seg, p0, pl);
-// 四肢：從關節往下長 len；上粗下細、中段微鼓（肌肉）、兩端圓
-const limbGeo = (r0, r1, len, bulge = 0.08) => cg(`limb${r0}|${r1}|${len}|${bulge}`, () => latheGeo([[0, -len - r1 * 0.9], [r1 * 0.75, -len - r1 * 0.62], [r1, -len], [((r0 + r1) / 2) * (1 + bulge), -len * 0.45], [r0, -len * 0.08], [r0 * 0.8, r0 * 0.5], [0, r0 * 0.85]], 14));
-// 軀幹剖面 [高度, 半徑]（腰窄、胸寬、肩膀收進脖子）；女生肩窄、腰細
-const TORSO = {
-  m: [[-0.085, 0], [-0.08, 0.11], [0, 0.126], [0.08, 0.13], [0.18, 0.143], [0.28, 0.166], [0.35, 0.176], [0.402, 0.155], [0.432, 0.09], [0.445, 0.05], [0.447, 0]],
-  f: [[-0.085, 0], [-0.08, 0.112], [0, 0.118], [0.08, 0.112], [0.18, 0.128], [0.28, 0.15], [0.35, 0.158], [0.4, 0.14], [0.43, 0.085], [0.445, 0.045], [0.447, 0]],
-};
-const torsoR = (P, y) => { for (let i = 1; i < P.length; i++) if (y <= P[i][0]) { const [ya, ra] = P[i - 1], [yb, rb] = P[i], t = (y - ya) / (yb - ya || 1); return ra + (rb - ra) * t; } return 0; };
-// 同一個身形放大 d 的一段（衣服、配色條）：y0～y1
-const torsoBand = (P, y0, y1, d, n = 8, rMin = 0) => { const pts = []; for (let i = 0; i <= n; i++) { const y = y0 + ((y1 - y0) * i) / n; pts.push([Math.max(rMin, torsoR(P, Math.max(-0.07, y))) + d, y]); } return pts; };
-// 同一個部位、同一個材質的小零件合併成一個（一個人約 40 次繪製，不然會上百次）
-function chMerge(top) {
-  const groups = []; top.traverse((o) => { if (!o.isMesh) groups.push(o); });
-  for (const grp of groups) {
-    const byM = new Map();
-    for (const o of grp.children) if (o.isMesh) { o.updateMatrix(); if (!byM.has(o.material)) byM.set(o.material, []); byM.get(o.material).push(o); }
-    for (const [m, list] of byM) {
-      if (list.length < 2) continue;
-      const geos = list.map((o) => { const q = (o.geometry.index ? o.geometry : o.geometry).clone(); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k); q.applyMatrix4(o.matrix); return q; });
-      const mg = mergeGeometries(geos); geos.forEach((q) => q.dispose()); if (!mg) continue;
-      for (const o of list) grp.remove(o);
-      grp.add(new THREE.Mesh(mg, m));
-    }
-  }
-  top.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-}
-// 頭（hc＝頭骨中心）：橢球半徑
-const HRX = 0.118, HRY = 0.13, HRZ = 0.122;
-// 頭髮：頭頂、後腦兩片髮殼＋一束一束的髮絲（瀏海、側邊、後面）＋各髮型的馬尾、雙馬尾、包頭、捲髮、辮子、刺刺
-const HAIR = {
-  pony: { bangs: 7, bang: 0.06, side: 0.15, back: 0.09, n: 9, pony: 0.46, ponyEl: 0.95 },
-  long: { bangs: 6, bang: 0.065, sweep: 0.15, side: 0.3, back: 0.4, n: 11 },
-  twists: { cap: 1.2, curls: 46, curlR: 0.024, side: 0.02 },
-  braids: { cap: 1.15, side: 0.06, back: 0.08, n: 7, braids: 5 },
-  short: { cap: 1.12, bangs: 6, bang: 0.04, side: 0.035, back: 0.05, n: 9, top: 7 },
-  spiky: { cap: 1.12, bangs: 5, bang: 0.07, sweep: 0.2, side: 0.05, back: 0.07, n: 9, spikes: 13, spike: 0.1 },
-  slick: { cap: 1.0, back: 0.04, n: 9, slick: true },
-  pigtails: { bangs: 7, bang: 0.06, side: 0.1, back: 0.08, n: 9, pig: 0.44 },
-  messy: { cap: 1.12, bangs: 6, bang: 0.07, side: 0.06, back: 0.07, n: 9, spikes: 10, spike: 0.075 },
-  wavy: { bangs: 4, bang: 0.07, sweep: -0.35, side: 0.2, back: 0.24, n: 11, wave: true },
-  afro: { cap: 1.25, curls: 70, curlR: 0.03, puffs: true },
-  bob: { bangs: 9, bang: 0.065, side: 0.15, back: 0.13, n: 11 },
-  bun: { bangs: 6, bang: 0.055, side: 0.07, back: 0.06, n: 9, bun: true },
-};
 // 別人比賽以外穿的球衣：球隊球衣（物件）或個人球衣（代碼字串，J4）；格式不對就當沒穿
 const tjOk = (j) => (typeof j === 'string' ? (decodeJersey(j) ? { design: j } : null) : j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 5 ? { tee: j.tee } /* 12-07 限量黑 T；4＝盃賽獎品 2027 */ : j && typeof j === 'object' && /^#[0-9a-fA-F]{6}$/.test(j.body || '') ? { name: String(j.name || '').slice(0, 12), body: j.body, trim: j.trim, num: j.num } : null);
 // 自己穿的球衣（送給別人用）：每秒最多讀一次本機設定；個人球衣送代碼字串、球隊球衣送物件、沒穿送 0
@@ -19883,7 +19804,7 @@ function propShShow(on = walk.on) { if (PROP_SH.mesh) PROP_SH.mesh.visible = on 
 //   12-29 省計算：站姿和預備之間只看壓低幾成 → 分 512 段，每段算一次存著大家共用（一段不到 0.1 度，下一步還會再順過；拿到的人只能讀、不能改）
 if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P, sp, air) => {
   if (!av.real || av._fpv || (av === TP.av && FPBODY.act)) { av._rd = null; return P; }   // 第一人稱看自己：不動，鏡頭不能跟著晃
-  const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, cAt: now, up: 0 });
+  const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, cAt: now, sAt: now, up: 0 });
   X.s = RP.on ? (RP.playing ? RP.speed : 0) : 1; const dt = Math.min(0.1, (now - X.at) / 1000) * X.s; X.at = now; X.sp = sp;
   // 落地：在空中多久＝多重
   if (air && !av.fall) X.up += dt; else { if (X.up > 0.12 && !av.fall) { X.n++; X.k = clamp(0.35 + (X.up - 0.2) * 1.5, 0.35, 1); } X.up = 0; }
@@ -19910,6 +19831,18 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
   const idle = !air && !av.fall && (P === AVP.idle || P.rest);
   if (!idle || sp > 0.3 || av._rx || av._spl || Math.abs(av._turn || 0) > 0.6 || av._ges || av._hi5 || av._bonk || av._bonkd) X.cAt = now;   // 有在動：等一下 LIFE.calm 照舊每張算
   X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
+  // 27-01-02 死球、等發球：站得像真人（js/avatar-ready.js STAND）。球一拋起來、自己一動、要做動作就馬上放掉；吹哨前後陸續壓低，不會全場一起蹲
+  if (LIFE.sp !== VM.phase) { LIFE.sp = VM.phase; LIFE.st = now; }
+  const wh = VM.on && VM.phase === 'serve' && !emoTossed(), t9 = Number.isFinite(VM.whT) ? VM.whT - 700 : LIFE.st + 1800, me = av === TP.av;
+  const can = idle && !RP.on && !X.far && !(av._held && av._held.visible) && av.realSeat == null && !av._rx && sp < 0.3 && (VM.on ? LIFE.rS.has(av) && (VM.phase === 'dead' || wh && now < t9 + 900 * X.r) : lo === 0);
+  if (!can) { X.sAt = now; X.dn = wh && sp < 0.3 && idle ? 5 : 16; }
+  const on = can && now - X.sAt > (me ? 900 : 120 + 300 * X.r);
+  if (!on) X.sd = null;
+  else if (!X.sd || now > X.sN) {   // 每 3～5.5 秒換一次：多半只換重心在哪隻腳，偶爾換站法；每個人不一樣
+    const z = X.sz = ((X.sz ?? X.r) + 0.381966) % 1, o = X.sd, k = o && z < 0.55 ? o.k : z < 0.42 ? 0 : z < 0.66 ? 1 : z < 0.86 || me || !VM.on ? 2 : 3, s = o ? -o.s : z * 7 % 1 < 0.5 ? 1 : -1;
+    X.sd = { k, s, n: (X.sc = (X.sc || 0) + 1) }; X.sN = now + 3000 + 2500 * ((z * 13) % 1); if (!o || o.k !== k) { const f = s > 0 ? 0 : 1, h = k === 3 ? 0.14 : 0.05 + 0.03 * X.r, q = k === 3 ? 0 : 0.15; X.sP = { ...AVP.idle, hab: [h, h], hip: [0.02, 0.02], kn: [0.04, 0.04], rest: true }; X.sP.hip[f] += q; X.sP.kn[f] += q; }
+  }
+  if (av._stand = !!X.sd) { X.lo = 0; return X.sP; }
   return idle && X.lo > 0.02 ? (LIFE.rm ||= [])[X.i = Math.round(X.lo * 512)] || (LIFE.rm[X.i] = { ...avMix(AVP.idle, AVP.ready, X.i / 512), rest: true }) : P;
 };
 // 手機省計算（12-29 使用者「等改輕一點再上正式站」）：站著沒事、離球遠的人，手腳三張算一次（一秒不到 30 張時兩張一次），中間平均接過去（07-net.js realSync、rsMid、rsNext），每張照樣都在動

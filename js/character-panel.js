@@ -64,11 +64,6 @@ export async function teeShots(n) {
 // WEB-010 成就系統：左＝選中系列的詳情與每一階進度；右＝名字框（等級、成就點數、稱號）、分類分頁、系列清單（開房比賽才會累積）
 // 12-10 使用者：成就系統改成「個人檔案」的一個分頁（js/public-profile.js）→ 底下「成就系統」鈕直接開自己個人檔案的成就分頁
 export const ACH_COLS = '<div class="ach-cols"><section class="ach-detail"></section><section class="ach-right"><div class="ach-me"></div><nav class="ach-cats" role="tablist"></nav><div class="ach-series"></div></section></div>';
-export async function openAchievementPanel() {
-  if (!document.getElementById('lobby-shell') || editing()) return;
-  const me = window.VBSettings && window.VBSettings.values.nickname; if (!me) return;
-  return (await import('./public-profile.js')).openPublicProfile(me, 'ach');
-}
 // 把成就畫面畫進 d（裡面要有 ACH_COLS）；other＝看別人的檔案（只知道解鎖了哪些，沒有進度）：{ nickname, exp, title, achievements }
 export async function mountAchievements(d, other = null) {
   const P = await import('./progress.js');

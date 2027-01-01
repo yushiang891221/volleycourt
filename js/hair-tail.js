@@ -236,7 +236,6 @@ const MALE = {
   pixie: { seed: 53, vol: 0.022, side: 0.007, front: 'side', nape: 0.2 },   // 女生運動短髮（女生的短平頭當底）
   wolf: { seed: 37, vol: 0.024, side: 0.006, front: 'fringe', nape: 0.5 },   // 狼尾：後面留長蓋到脖子
 };
-export const MALE_KINDS = Object.keys(MALE);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function buildShort(kind, D) {
   const Y = MALE[kind] || MALE.fringe, sb = D.skinBox, cap = D.hair.find((h) => h.cap).geo, r = rng(Y.seed); cap.computeBoundingBox();

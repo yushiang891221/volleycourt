@@ -100,7 +100,6 @@ function mat(color, rough = 0.72, extra) {
   if (!MATS.has(key)) MATS.set(key, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...extra }));
   return MATS.get(key);
 }
-const NAVY = '#1F2A48';
 const HAIRM = new Map();
 function hairMat(c) {   // 頭髮：平滑、柔和高光，加一點邊緣光澤（sheen）讓髮型輪廓乾淨
   if (!HAIRM.has(c)) HAIRM.set(c, new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.52, metalness: 0, vertexColors: true, sheen: 0.7, sheenRoughness: 0.6, sheenColor: new THREE.Color(c).lerp(new THREE.Color('#FFFFFF'), 0.45), side: THREE.DoubleSide }));
