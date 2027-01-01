@@ -230,23 +230,33 @@ export function createAi(G) {
        誰先過：正要碰球、助跑、救場外球的最優先，攔網、等舉球的其次，其他人讓（rank）
        讓的人：快碰到就放慢（vmBrakeMate）；要去的地方被隊友擋住就從旁邊過、有急著過的隊友要撞上來就先站開一步（vmPassMate）
      要碰球的人完全不受影響，不會因為繞路來不及接 */
+  /* 這一格每個電腦附近 3.4 公尺內的電腦隊友和先後順序：一格只算一次（台北省計算） */
+  const MATES = { t: -1, v: null, m: new Map() }, NO_MATE = { r: 1, near: [] };
+  const vmMatesOf = function (a) {
+    const V = G.VM, M = MATES;
+    if (M.t !== V.t || M.v !== V) {
+      M.t = V.t; M.v = V; M.m.clear(); const all = [];
+      for (const o of V.ai.values()) { const e = { o, r: vmRank(o), near: [] }; for (const q of all) { if (q.o.team !== o.team) continue; const dx = q.o.x - o.x, dz = q.o.z - o.z; if (dx * dx + dz * dz < 11.56) { q.near.push(e); e.near.push(q); } } all.push(e); M.m.set(o, e); }
+    }
+    return M.m.get(a) || NO_MATE;
+  };
   const vmRank = function (a) { const P = G.VM.poss[a.team]; return G.VM.phase !== 'rally' ? (a.srvPlan ? 3 : 1) : a.run || a.ext || (P && vmDuty(P) === a.id && P.stage < 3) ? 3 : a.blk || (AI_BUSY.get(a) ?? -9) > G.VM.t - 0.04 ? 2 : 1; };
   const vmBrakeMate = function (a) {
-    const ra = vmRank(a);
-    for (const id of G.VM.team[a.team]) { const o = G.VM.ai.get(id); if (!o || o === a || o.y > 0.05) continue;
-      const dx = o.x - a.x, dz = o.z - a.z; if (dx > 1.4 || dx < -1.4 || dz > 1.4 || dz < -1.4) continue; const e = Math.hypot(dx, dz); if (e > 1.4 || e < 0.01) continue;
+    if (a.vx * a.vx + a.vz * a.vz < 0.09) return; const me = vmMatesOf(a), ra = me.r;
+    for (const q of me.near) { const o = q.o, wall = a.blk && o.blk;   // 兩個攔網的要靠緊：全速靠過去，貼到剛好不撞才停（提早煞住牆就合不攏，後場重球每 100 分多掉 8 球）
+      const dx = o.x - a.x, dz = o.z - a.z; if (dx > 1.4 || dx < -1.4 || dz > 1.4 || dz < -1.4 || o.y > 0.05) continue; const e = Math.sqrt(dx * dx + dz * dz); if (e > 1.4 || e < 0.01) continue;
       const nx = dx / e, nz = dz / e, va = a.vx * nx + a.vz * nz; if (va <= 0) continue;
-      const ro = vmRank(o); if (ra > ro) continue;
-      const vo = Math.max(0, -(o.vx * nx + o.vz * nz)), C = 0.8 + Math.max(0, e - 0.72) * 3.6, cap = ra === ro ? Math.max(C / 2, C - vo) : Math.max(0, C - vo);
+      const ro = q.r; if (ra > ro) continue;
+      const vo = Math.max(0, -(o.vx * nx + o.vz * nz)), C = wall ? Math.max(0, e - 0.72) * 14 : 0.8 + Math.max(0, e - 0.72) * 3.6, cap = ra === ro ? Math.max(C / 2, C - vo) : Math.max(0, C - vo);
       if (va > cap) { a.vx -= nx * (va - cap); a.vz -= nz * (va - cap); } }
   };
   const vmPassMate = function (a, nav) {
     if (a.run || a.ext || a.y > 0.05 || a.srvPlan || a.hi5To) return nav;
-    const ra = vmRank(a), d0 = Math.hypot(nav.x - a.x, nav.z - a.z);
+    const me = vmMatesOf(a); if (!me.near.length) return nav; const ra = me.r, d0 = Math.hypot(nav.x - a.x, nav.z - a.z);
     if (ra === 3) { const P = G.VM.poss[a.team], p = P && P.stage === 1 && G.VM.ball ? G.vmPredL(G.vmBallL(G.VM.ball), 2.2) : null; if (!p || p.t < d0 / aiLv(a).speed + 0.8) return nav; }   // 要碰球的人直直去；只有要舉球、而且時間很夠的才繞過隊友
     const ux = d0 > 0.05 ? (nav.x - a.x) / d0 : 0, uz = d0 > 0.05 ? (nav.z - a.z) / d0 : 0; let best = null;
-    for (const id of G.VM.team[a.team]) { const o = G.VM.ai.get(id); if (!o || o === a || o.y > 0.05) continue;
-      const rx = o.x - a.x, rz = o.z - a.z, e = Math.hypot(rx, rz); if (e > 3.2 || e < 0.01) continue; const ro = vmRank(o), vo = Math.hypot(o.vx, o.vz);
+    for (const m of me.near) { const o = m.o; if (o.y > 0.05) continue;
+      const rx = o.x - a.x, rz = o.z - a.z, e2 = rx * rx + rz * rz; if (e2 > 10.24 || e2 < 0.0001) continue; const ro = m.r, vo = Math.sqrt(o.vx * o.vx + o.vz * o.vz);
       if (ro > ra && vo > 1.5) {   // 急著過的隊友 0.6 秒內會撞到我：往他路線的旁邊站開
         const k = -(rx * o.vx + rz * o.vz) / (vo * vo); if (k > 0 && k < 0.6) { const cx = -(rx + o.vx * k), cz = -(rz + o.vz * k), c = Math.hypot(cx, cz); if (c < 0.75) { const s = c > 0.05 ? [cx / c, cz / c] : [-o.vz / vo, o.vx / vo]; const q = { x: a.x + s[0] * 1.1, z: a.z + s[1] * 1.1 }; return q.x * G.vmSide(a.team) < 0.5 ? { x: a.x - s[0] * 1.1, z: a.z - s[1] * 1.1 } : q; } }   // 那一邊是網子就往另一邊站
       }
