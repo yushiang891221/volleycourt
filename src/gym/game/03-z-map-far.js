@@ -10,7 +10,7 @@ function mapFarImg(n, m) {   // m：貼這張圖的東西，圖到了才顯示
   const t = texLoader.load(`assets/img/far/${n}${MAP_LITE ? '-s' : ''}.webp`, () => { m.visible = true; window.wakeRender?.(800); });
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = MAP_LITE ? 4 : 8; m.userData.farTex = t; return t;   // farTex：換場地時一起放掉（mapSwitch）
 }
-const mapFarMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, depthWrite: false, ...o }); m.color.setScalar(MAP_FAR_SC); return m; };
+const mapFarMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, fog: false, depthWrite: false, ...o }); m.color.setScalar(MAP_FAR_SC); return m; };   // 27-01-01 forceSinglePass：透明又兩面都畫的，three 會背面、正面各畫一次；鏡頭在圈裡只看得到一面 → 畫一次就好，樣子不變
 // 繞一圈的長圖：貼在球面上（最高處離鏡頭跟旁邊一樣遠，不會超出看得到的距離）；fade＝最上緣幾度淡進後面的天空
 function mapFarRing(k, order, fade = 0) {
   const F = MAP_FAR[k], n = MAP_LITE ? 64 : 96, E = [F.lo]; for (let e = Math.floor(F.lo / 5) * 5 + 5; e < F.hi - fade; e += 5) E.push(e); if (fade) E.push(F.hi - fade); E.push(F.hi);

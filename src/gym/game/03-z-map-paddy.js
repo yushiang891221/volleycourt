@@ -51,7 +51,7 @@ function paddyWater(nz) {
 }
 // 遠景（assets/img/paddy/far.webp，Blender 算的一條長圖：仰角 -4.5～18 度，站在球場中間 2.1 公尺高看出去）：同一張圖，地平線以下投影在外面的田上、以上貼在一圈牆上
 const PADDY_SC = 4;   // 背景圖（far2、sky3、rice3）存的時候除以 4，而且先「倒著調過色」（tools/map-art/pack.py）：遊戲最後整張畫面調色後剛好是原本的樣子，電腦（後製）、手機（直接畫）一致
-const paddyMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, ...o }); m.color.setScalar(PADDY_SC); return m; };
+const paddyMat = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, fog: false, ...o }); m.color.setScalar(PADDY_SC); return m; };   // 27-01-01 forceSinglePass：透明又兩面都畫的，three 會背面、正面各畫一次；鏡頭在圈裡只看得到一面 → 畫一次就好，樣子不變
 const PADDY_FAR = { t: null, y: 2.1, lo: -4.5, hi: 18, R: 120 };
 const paddyFarTex = () => PADDY_FAR.t || (PADDY_FAR.t = paddyImg('far2'), PADDY_FAR.t.wrapS = THREE.RepeatWrapping, PADDY_FAR.t.anisotropy = 8, PADDY_FAR.t);
 // 12-30 手機降溫：泥水整片蓋住的地方（往內縮 2 公尺）挖空，不用先畫一次田再蓋掉；鏡頭在水面上方的話，洞一定整個被水面擋住。水面要變透明、變小就不能挖
