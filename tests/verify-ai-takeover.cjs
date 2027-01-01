@@ -26,7 +26,7 @@ const root = path.resolve(__dirname, '..');
     if (h.paused && pausedAt == null) pausedAt = T;
     const a2 = g.VM.ai.get('p2'); if (a2) { if (last) moved += Math.hypot(a2.x - last[0], a2.z - last[1]); last = [a2.x, a2.z]; }
     if (subs.length && subAt == null) { subAt = T; h.receive('match-claim', { id: 'x' }, 'p2'); }
-    if (subAt != null && backAt == null && T - subAt > 120000) {   // 被代打 2 分鐘後連回來（假的 p1 不會發球，要等發球超時才有來回球，代打的電腦才會跑）
+    if (subAt != null && backAt == null && T - subAt > 120000 && g.VM.phase !== 'rally') {   // 1/1 來回中不換、等死球（verify-land-over.cjs 第六段）   // 被代打 2 分鐘後連回來（假的 p1 不會發球，要等發球超時才有來回球，代打的電腦才會跑）
       backAt = T; const n = out.length;
       h.receive('room-match-sync', {}, 'p2');
       const ev = out.slice(n).find(([t, d]) => t === 'vm' && d.e === 'unsub'), st = out.slice(n).find(([t, d]) => t === 'vm' && d.e === 'start');
@@ -62,11 +62,13 @@ const root = path.resolve(__dirname, '..');
   p2ack = false; runUntil(() => C.subs.length === 1);
   const sb = C.out.find(([t, x]) => t === 'vm' && x.e === 'sub' && x.id === 'p2');
   assert(sb && sb[1].look?.ch === 'LOOK-P2' && sb[1].look.tj?.design === 'J' && gc.VM.startData.subLooks?.p2?.ch === 'LOOK-P2', '代打通知帶他自己的角色外觀：' + JSON.stringify(sb && sb[1].look));
+  runUntil(() => gc.VM.phase !== 'rally');
   let n = C.out.length; C.h.receive('room-match-sync', { fresh: 1 }, 'p2');
   const un = C.out.slice(n).find(([t, x]) => t === 'vm' && x.e === 'unsub');
   assert(un && Array.isArray(un[1].p) && un[1].p.length === 2 && un[1].p.every(Number.isFinite), '換回時帶代打電腦的位置：' + JSON.stringify(un && un[1]));
   runUntil(() => C.subs.length === 2, 60 * 30);   // p2 又沒回畫格 → 第二次代打
   assert.equal(C.subs.length, 2, '第二次代打');
+  runUntil(() => gc.VM.phase !== 'rally');
   n = C.out.length; C.h.receive('room-match-sync', {}, 'p2');
   assert(C.h.subbed.has('p2') && C.out.slice(n).some(([t, x]) => t === 'vm' && x.e === 'sub' && x.id === 'p2'), '冷卻中同一頁要求：不換回、再送一次 sub');
   assert(!C.out.slice(n).some(([t, x]) => t === 'vm' && x.e === 'start'), '冷卻中不送開賽資料');
