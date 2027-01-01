@@ -348,8 +348,8 @@ Esc 放開滑鼠；右上角「設定」可查看與調整鍵位 | Esc frees the
 關閉（Esc） | Close (Esc) | 閉じる（Esc）
 上下拖：遠／近 | Drag up/down: far / near | 上下ドラッグ：遠い／近い
 滾輪：遠／近 | Scroll: far / near | ホイール：遠い／近い
-左右滑：換線 | Slide sideways: change your aim | 左右にスライド：コース変更
-左右移滑鼠：換線 | Mouse sideways: change your aim | マウスを左右：コース変更
+左右滑可以換線 | Slide sideways: change your aim | 左右にスライド：コース変更
+左右移滑鼠可以換線 | Mouse sideways: change your aim | マウスを左右：コース変更
 先到 {n} 分 | First to {0} | {0}点先取
 第 {n} 局 | Set {0} | 第{0}セット
 第 {n} 局 · 局數 {n} | Set {0} · Sets {1} | 第{0}セット・セット {1}

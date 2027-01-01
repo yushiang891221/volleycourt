@@ -41,8 +41,19 @@ for (const chg of [0.4, 0.75, 1]) { const a = go({ chg }).r, b = go({ chg }, (t)
 const I = rd('06-interact.js'), T = rd('17-touch.js'), P = rd('09-replay.js');
 assert.match(I, /a\.turn \* SRT\.err/); assert.match(I, /const srv = !!\(show && a && a\.court\); srvGrid\(srv \? a : null\);/); assert.match(P, /if \(srtRad\(-e\.movementX/); assert.match(P, /\? srtPx\(dx\) : srtRad\(-dx \* sens\)\) return;/); assert.match(T, /p\.sv && srtPull\(p, dx, gy\)/); assert.match(rd('11-y-one-key.js'), /r\.k === 'srv'\) \{ srtPull\(r, dx, false\)/);
 assert(!/NET\.|publish/.test(rd('06-z-serve-turn.js')), '格子不送給別人');
-// 看得到落點：拋球抬頭不會抬到地面不見、第三人稱鏡頭不沉到背後、力道條讓開對面場地
-{ const V = rd('11-volley-control.js'); assert.match(I, /srtLook\(s\)/); assert.match(V, /srtCam\(dt, pos, to\);\s*camera\.position\.copy\(pos\)/); assert.match(V, /srtClear\(x, y, el, R\)/); }
+// 1-1 使用者「視角還是沒有像之前看球那樣」：沒滑＝跟加轉線之前一模一樣抬頭看球（一格都不差）；真的左右滑了才順順放低看黃條，到打出去之前不再抬回去
+{ const cam = (o, dx) => { const P = []; const r = phoneServe({ face: 'mid', lz: 0, back: 2.4, chg: 0.75, fps: 60, ...o, srt: (c, s) => { c.camera.fov = 70; if (o.mouse) c.srtRad2(o.mouse(s.t)); else if (dx) c.srtPull(P.p ||= {}, dx(s.t), false); }, seen: (c, s) => { if (!s.hit) P.push([s.t, c.walk.pitch, !!s.low, !!c.walk.air]); } }); P.r = r; return P; };
+  for (const chg of [0.1, 0.4, 0.75, 1]) for (const fps of [30, 60]) {
+    const old = cam({ chg, fps, look: false }), top = Math.max(...old.map((q) => q[1])); yes(top > 0.85 || chg < 0.3, '以前真的有抬頭 ' + top); const same = (P, m) => { yes(P.length === old.length && P.every((q, i) => Math.abs(q[1] - old[i][1]) < 1e-9), m); };
+    same(cam({ chg, fps }), '沒滑：鏡頭跟以前一樣'); same(cam({ chg, fps, mouse: (t) => Math.sin(t * 50) * 0.008 }), '滑鼠小抖：不放低'); same(cam({ chg, fps, mouse: (t) => (t < 0.5 ? 20 * 0.0022 / (0.5 * fps) : 0) }), '滑鼠碰到 20 像素：不放低'); same(cam({ chg, fps }, (t) => (t > 0.4 ? 9 : 0)), '手指按下去晃 9 像素：不放低');
+    for (const P of [cam({ chg, fps }, (t) => (t > 0.6 ? 40 : 0)), cam({ chg, fps, mouse: (t) => (t > 0.6 && t < 0.8 ? 70 * 0.0022 / (0.2 * fps) : 0) })]) {
+      const i = P.findIndex((q) => q[2]); yes(i > 0, '滑了＝放低'); yes(P.slice(i).every((q) => q[2]), '放低後不再抬回去'); yes(P.slice(0, i - 1).every((q, k) => Math.abs(q[1] - old[k][1]) < 1e-9), '滑之前跟以前一樣');
+      const cap = 35 * Math.PI / 180 - 0.46, after = P.filter((q) => q[0] > P[i][0] + 0.65); yes(after.every((q) => q[1] < cap + 0.1), '0.65 秒內看得到黃條 ' + (after[0] || [])[1]); for (let k = i + 1; k < P.length; k++) { yes(P[k][1] - P[k - 1][1] < 0.03 * 60 / fps, '不會往上跳'); yes(P[k - 1][1] - P[k][1] < 0.09 * 60 / fps, '往下也不是一格跳下去 ' + (P[k - 1][1] - P[k][1])); }
+    }
+  }
+}
+// 看得到落點：滑了以後地面留在畫面裡、第三人稱鏡頭不沉到背後、力道條讓開對面場地
+{ const V = rd('11-volley-control.js'); assert.match(I, /srtLook\(s, dt\)/); assert.match(V, /srtCam\(dt, pos, to\);\s*camera\.position\.copy\(pos\)/); assert.match(V, /srtClear\(x, y, el, R\)/); }
 // 1-1 使用者「他們沒有看到轉線的線」：從底線後面看，黃條在畫面上要夠粗、露在圓點兩邊、不是白的、不畫到邊線外；圓點跟黃條一樣高
 { const src = rd('06-z-serve-turn.js'), vm = require('node:vm'), pos = [], col = [], RY = [2.4, 0.5, -0.3], C = { Math, MAPX: { kind: '' }, PADDY_WY: 0.27, srvDotTex: () => 0, RING_PC: [RY], AIM_C: {}, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), toWorldOf: (_c, x, z) => [x, z], mapSoft: () => false, vbDirect: () => false, tpActive: () => C.tp, walk: { air: false }, camera: { fov: 60, position: {} },
     vbTiltToCam: (o, x, z, r, y0) => { o.position.y = y0 + r * 0.2; }, SGR: { n: 20, y: 0.022, thick: +src.match(/thick: ([\d.]+)/)[1], ink: [0, 0, 0], cream: [1, 1, 1], grey: [0.5, 0.5, 0.5], ring: [1, 1, 0] } }; vm.createContext(C);

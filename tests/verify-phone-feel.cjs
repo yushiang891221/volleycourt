@@ -38,6 +38,7 @@ const HOOKS = [
   ['17-touch.js', `, kf = ${GUARD}, kx = kf ? k * 2 : k, ky = kf ? k * 1.25 : k`, ''], ['17-touch.js', '(e.clientY - p.my) * ky * 0.85', '(e.clientY - p.my) * k * 0.85'], ['17-touch.js', '(e.clientX - p.mx) * kx', '(e.clientX - p.mx) * k'],
   ['17-touch.js', " const fb = $('tfeel'); if (fb) { fb.hidden = !on || !pfShow(); const t = pfLabel(); if (fb.dataset.k !== t) fb.textContent = fb.dataset.k = t; }", ''],
   ['11-volley-control.js', `const a = ${GUARD} ? PF.yaw : typeof okCam`, 'const a = typeof okCam'],   // 12-26 撲救鍵的方向＝搖桿，照畫面（跟走路同一個）
+  ['06-z-serve-turn.js', " && !(typeof pfCam === 'function' && pfCam())", ''],   // 發球力道條讓開對面場地：這個鏡頭本來就看得到對面場地
   ['07-z-bonk.js', `yw = ${GUARD} ? PF.yaw : walk.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), tp`, 'fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), tp'],
   ['07-z-bonk.js', `  if (${GUARD}) pfFace();   /* 手感試玩版：身體平常看球、看網子，揮拳那一下轉向畫面 */\n`, ''],
   ['07-z-spray.js', `${GUARD} ? pfDir(PF_C.spray) : camera`, 'camera'], ['07-z-fun-items3.js', `${GUARD} ? pfDir(0) : camera`, 'camera'],

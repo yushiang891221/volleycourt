@@ -1072,7 +1072,7 @@ function vbTiltToCam(o, x, z, r, y0, flat = 0) {
 function vbAimHint(a) {
   let el = $('aim-hint'); const now = performance.now();
   if (a && walk.hold && VB.aimHintBall !== walk.hold && (VB.aimHintN || 0) < 3) { VB.aimHintBall = walk.hold; VB.aimHintN = (VB.aimHintN || 0) + 1; VB.aimHintT = now; }
-  const tip = a && typeof srtTip === 'function' ? srtTip() : '', on = tip || a && walk.hold && now - (VB.aimHintT || 0) < 2000, s = on ? vbScreen(new THREE.Vector3(a.tx, 0.3, a.tz)) : null;
+  const tip = a && typeof srtTip === 'function' ? srtTip() : '', on = tip || a && walk.hold && now - (VB.aimHintT || 0) < 2000, s = !on ? null : tip ? { x: innerWidth * 0.64, y: innerHeight * 0.66 } : vbScreen(new THREE.Vector3(a.tx, 0.3, a.tz));   // 發球拋出後：抬頭看球時落點不在畫面裡，字固定放在人的右邊（球一直在中間那一條上下，不會擋到）
   if (!s) { if (el) el.style.opacity = '0'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'aim-hint'; el.style.cssText = 'position:absolute;z-index:31;pointer-events:none;transform:translate(-50%,-150%);font:900 15px/1.2 "Noto Sans TC",sans-serif;color:#FFB81C;text-shadow:2px 2px 0 #101723;white-space:nowrap;transition:opacity .3s'; $('walk-ui').appendChild(el); }
   el.textContent = tip || (coarse() || document.body.classList.contains('touch-ui') ? '上下拖：遠／近' : '滾輪：遠／近'); el.style.fontSize = tip ? '22px' : '15px'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.style.opacity = '1';
@@ -1309,8 +1309,8 @@ function updateJumpServe(dt) {
     if (!s.free && !s.jumped && t >= JS_UP) { s.jumped = true; walk.air = { y: 0, vy: s.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0 }; staPay('jserve'); if (walk.chargeArm) { const k2 = walk.chargeArm; walk.chargeArm = null; vbChargeStart(k2); } }
     // 視角（2026-12-02 使用者）：球拋起來就抬頭看球；跳到快到擊球點（剩 0.32 秒）時視線拉回前方。落點在開始時已算好（s.aim），轉視角不影響
     { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand(true).y < 1.0 : left < 0.32;
-      const up = tf < 0 || s.v0.y > 9.8 * tf;   // 12-23 球在手上、還在往上飛：只往上抬，不先低頭看手上的球
-      const look = back ? 0.12 : Math.max(up ? walk.pitch : 0.1, 0.1, Math.min(1.05, typeof srtLook === 'function' ? srtLook(s) : 9 /* 對面場地要留在畫面下面，才看得到落點 */, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
+      const up = tf < 0 || s.v0.y > 9.8 * tf;   // 12-23 球在手上、還在往上飛：只往上抬，不先低頭看手上的球（左右滑了要看黃條除外）
+      const look = back ? 0.12 : Math.max(up && !s.low ? walk.pitch : 0.1, 0.1, Math.min(typeof srtLook === 'function' ? srtLook(s, dt) : 1.05 /* 左右滑了才放低看黃條 */, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
       walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
     // 第一人稱的手（2026-12-06 使用者）：拋球 → 手放下助跑 → 起跳前兩手往後擺 → 起跳往上甩 → 空中拉弓；蓄力、揮臂中不改
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常

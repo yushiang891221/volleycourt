@@ -15,5 +15,5 @@ assert.equal(run({ walk: { tossChg: {} } }), 0.05, '蓄力拋球中不能往下�
 assert.equal(run({ step: (w, i, now) => { if (i === 1) { w.pitch = 0.2; w.lookT = now; } } }), 0.2, '自己動過視角就不再轉回去');
 const prep = read('12-match-2v2.js'), p0 = +/function vmPrepServe[\s\S]*?walk\.pitch = (-?[\d.]+)/.exec(prep)[1];
 assert(Math.abs(p0 - want) < 0.03, '站到發球位置時就是看得到落點圈的角度，不用再慢慢轉');
-assert(/const up = tf < 0 \|\| s\.v0\.y > 9\.8 \* tf;/.test(src) && /Math\.max\(up \? walk\.pitch : 0\.1, 0\.1,/.test(src), '球在手上、往上飛的時候只抬頭不低頭');
+assert(/const up = tf < 0 \|\| s\.v0\.y > 9\.8 \* tf;/.test(src) && /Math\.max\(up && !s\.low \? walk\.pitch : 0\.1, 0\.1,/.test(src), '球在手上、往上飛的時候只抬頭不低頭（左右滑了要看黃條除外）');
 console.log('PASS 發球視角：蓄力、拋球時不會自己往下壓，落點圈還是看得到');

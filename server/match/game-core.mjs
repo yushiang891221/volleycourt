@@ -4724,6 +4724,7 @@ export function createGameCore(S = {}) {
   const srvtCell = (a) => clamp(Math.floor((a.tlz + 4.5) / 3), 0, 2);
   function srvtStart(s, o) {
     srvtStop(); SRVT = { s, ...o, clock: teachClock(), ph: 'up', cell: s.aim?.court ? srvtCell(s.aim) : 0, fing: null, w: 0, yaw: 0, pitch: 0, ui: '', dir: () => { const T = s.tn; return !T || T.hi >= -T.lo ? 1 : -1; } };   // dir＝往哪邊還有得滑（球場的左右）
+    if (!o.stage) s.low = true;   // 這一球會停住教換線：鏡頭先放低，黃條要看得到
     s.wait = !o.stage;   // 還沒轉過以前打不出去（06-interact.js jumpServeHit）
   }
   function srvtStop() { const S = SRVT; if (!S) return; srvtUi(''); srvtDrop(); SRVT = null; S.s.wait = false; S.clock.go(); }

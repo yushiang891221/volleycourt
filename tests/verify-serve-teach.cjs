@@ -53,15 +53,16 @@ assert(edge <= 8, '只有站在最旁邊、又瞄同一邊角落的才換不到�
   let x = 700; const g = run({ stage: 1, act: (S, A) => { if (!S || S.s.t < 0.6) return; if (!S.fing && !S.s.pend) A.down('spike'); if (S.s.t < 0.9) A.slide((x += 4)); else A.up(); } }); assert.equal(g.log.held, 0); yes(g.r.hit && g.r.hit.aim.turn > 1, '不停也換得到');
   const q = run({ stage: 1, act() {} }); assert.equal(q.log.held, 0); yes(!q.r.hit, '沒按就沒打'); yes(!q.api.c.SRVT || q.seen.includes('hit'), '亮了有說');
 }
-{ // 比賽裡的提示：最多三次；轉過就不再說；教學中、不是比賽不說
-  const T = rd('06-z-serve-turn.js'), box = {}, a = T.indexOf('const srtSeen'), c = { localStorage: { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } }, VM: { on: true }, walk: {}, SRVT: null, TEACH: null, coarse: () => true, document: { body: { classList: { contains: () => true } } } };
-  vm.createContext(c); vm.runInContext(T.slice(a, T.indexOf('// 看球抬頭最多抬多高')) + ';this.tip = srtTip', c); const serve = (at) => { const s = c.walk.jserve = { aim: { court: {} }, tn: { at: 0 } }, x = c.tip(); s.tn.at = at; return [x, c.tip()]; };
-  assert.deepEqual([serve(0), serve(0.2), serve(0), serve(0)].map((q) => q.map((w) => +!!w)), [[1, 1], [1, 1], [1, 1], [0, 0]]); box['vb.srvturn'] = '0'; assert.deepEqual(serve(1.5).map((w) => +!!w), [1, 0]); assert.equal(serve(0)[0], '', '轉過就不再說');
-  box['vb.srvturn'] = '0'; c.VM.on = false; assert.equal(serve(0)[0], ''); c.VM.on = true; c.TEACH = { on: true }; assert.equal(serve(0)[0], ''); assert.equal(box['vb.srvturn'], '0', '沒說不算一次'); n += 6;
+{ // 比賽裡的提示：每次拋出後都說，滑了就收掉；有三次發球真的滑過就不再說；教學中、不是比賽、還沒拋出去不說
+  const T = rd('06-z-serve-turn.js'), box = {}, a = T.indexOf('const srtSeen'), c = { JS_REL: 0.4, localStorage: { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } }, VM: { on: true }, walk: {}, SRVT: null, TEACH: null, coarse: () => true, document: { body: { classList: { contains: () => true } } } };
+  vm.createContext(c); vm.runInContext(T.slice(a, T.indexOf('// 放低多少')) + ';this.tip = srtTip', c); const serve = (low, t = 1) => { const s = c.walk.jserve = { t, aim: { court: {} } }, x = c.tip(); s.low = low; return [+!!x, +!!c.tip(), +!!c.tip()]; };
+  for (let i = 0; i < 5; i++) assert.deepEqual(serve(false), [1, 1, 1], '沒滑過：每次都說'); for (let i = 0; i < 3; i++) assert.deepEqual(serve(true), [1, 0, 0], '滑了就收掉'); assert.deepEqual(serve(false), [0, 0, 0], '會了就不再說');
+  box['vb.srvturn2'] = '0'; assert.equal(serve(false, 0.2)[0], 0, '球還在手上不說'); c.VM.on = false; assert.equal(serve(false)[0], 0); c.VM.on = true; c.TEACH = { on: true }; assert.equal(serve(false)[0], 0); n += 12;
+  assert.match(rd('13-z-serve-teach.js'), /if \(!o\.stage\) s\.low = true;/, '教學會停住的那一球：黃條要看得到');
 }
 // 接上了：第一場、大廳發球課、停太久的出口、還沒換過打不出去、字三種語言都有
 const tr = rd('13-z-trial-teach.js'), J = fs.readFileSync(path.join(__dirname, '../js/tutorial.js'), 'utf8'), D = fs.readFileSync(path.join(__dirname, '../tools/i18n/3-result-tutorial.txt'), 'utf8') + fs.readFileSync(path.join(__dirname, '../tools/i18n/2-match.txt'), 'utf8');
 assert.match(tr, /srvtStart\(s, \{ stage: T\.srv \? 1 : 0/); assert.match(tr, /if \(SRVT && srvtTick\(\)\) return true/); assert.match(tr, /clamp\(a\.tlz, -3\.8, 3\.8\)/); assert.match(rd('13-match-6v6.js'), /srvtLobby\(this\)/); assert.match(rd('14-loop.js'), /SRVT\) \? srvtTick\(\)/); assert.match(rd('13-z-teach-stuck.js'), /ph === 'turn'\) \{ S\.auto = true/); assert.match(rd('06-interact.js'), /s\.swung \|\| s\.wait/);
-for (const t of ['球在空中　按住「扣球」左右滑，換線', '亮的格子是落點　點一下「發球」拋球', '亮的格子是落點　點一下{}拋球', '點一下「發球」拋球　拋出後按住左右滑', '點一下{}拋球　拋出後左右移滑鼠', '球在空中　按住「發球」左右滑，換線', '球在空中　左右移滑鼠，換線', '球亮了　放開打出去，線就鎖住', '球亮了　再點一下打出去，線就鎖住', '球亮了　再點一下{}　線就鎖住', '球亮了　放開{}打出去', '左右滑：換線', '左右移滑鼠：換線']) { n++; assert(D.includes('\n' + t + ' | '), '沒有翻譯：' + t); const bare = t.split('{}')[0]; assert((tr + rd('13-z-serve-teach.js') + rd('06-z-serve-turn.js')).includes(bare), '遊戲裡沒有這句：' + t); }
+for (const t of ['球在空中　按住「扣球」左右滑，換線', '亮的格子是落點　點一下「發球」拋球', '亮的格子是落點　點一下{}拋球', '點一下「發球」拋球　拋出後按住左右滑', '點一下{}拋球　拋出後左右移滑鼠', '球在空中　按住「發球」左右滑，換線', '球在空中　左右移滑鼠，換線', '球亮了　放開打出去，線就鎖住', '球亮了　再點一下打出去，線就鎖住', '球亮了　再點一下{}　線就鎖住', '球亮了　放開{}打出去', '左右滑可以換線', '左右移滑鼠可以換線']) { n++; assert(D.includes('\n' + t + ' | '), '沒有翻譯：' + t); const bare = t.split('{}')[0]; assert((tr + rd('13-z-serve-teach.js') + rd('06-z-serve-turn.js')).includes(bare), '遊戲裡沒有這句：' + t); }
 assert(J.includes('把落點換進藍圈'));
 console.log(`發球轉線教學檢查通過：${n} 項`);
