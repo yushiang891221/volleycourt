@@ -63,21 +63,7 @@ export function saveTeamJersey(j, takeOffMine = true) { try { if (j) localStorag
   if (j && takeOffMine) { try { const v = JSON.parse(localStorage.getItem(MY_JERSEYS_KEY) || 'null'); if (v && v.wear >= 0) { v.wear = -1; localStorage.setItem(MY_JERSEYS_KEY, JSON.stringify(v)); dispatchEvent(new Event('vb-jersey-change')); } } catch {} } try { dispatchEvent(new Event('vb-look-change')); } catch {} }
 // 個人球衣（J2）：最多存 3 件（代碼見 js/jersey.js），wear＝穿第幾件（-1＝沒穿自己的）。存在這台電腦，J3 再存進帳號。
 // 跟球隊球衣二選一：穿自己的就脫掉球隊球衣，反過來也一樣。比賽中一律照兩隊隊服。
-export const MY_JERSEYS_KEY = 'vb.myJerseys', MY_JERSEY_MAX = 3;
-export function readMyJerseys() {
-  try {
-    const v = JSON.parse(localStorage.getItem(MY_JERSEYS_KEY) || 'null') || {};
-    const list = (Array.isArray(v.list) ? v.list : []).slice(0, MY_JERSEY_MAX).map((c) => (decodeJersey(c) ? c : null));
-    while (list.length < MY_JERSEY_MAX) list.push(null);
-    const wear = Number.isInteger(v.wear) && list[v.wear] ? v.wear : -1;
-    return { list, wear };
-  } catch { return { list: Array(MY_JERSEY_MAX).fill(null), wear: -1 }; }
-}
-// fromAccount＝從帳號讀回來的（不用再傳上去）；其他改動會發 vb-jersey-change，帳號同步（account-flow.js）聽到就存進帳號
-export function saveMyJerseys(v, fromAccount = false) {
-  try { localStorage.setItem(MY_JERSEYS_KEY, JSON.stringify({ list: v.list.slice(0, MY_JERSEY_MAX), wear: v.wear })); } catch {}
-  try { dispatchEvent(new Event('vb-look-change')); if (!fromAccount) dispatchEvent(new Event('vb-jersey-change')); } catch {}
-}
+export const MY_JERSEYS_KEY = 'vb.myJerseys';
 // 基本球衣（短袖、長袖、短版、無袖）：脫掉球隊球衣和自己的，角色換成這種袖子。12-24 多了藍白的（八套造型用到）
 //   顏色只管大廳、組隊、裝備畫面看到的；比賽一律照隊伍（隊友才分得出來），所以 readWornJersey 不含基本球衣，大廳用 lobbyKit
 export const BASIC_JERSEYS = ['orange', 'blue'].flatMap((kit) => CUTS.map((name, i) => ({ name: `${kit === 'blue' ? '藍白球衣' : '基本球衣'}・${name}`, top: CUT_TOP[i], kit })));
