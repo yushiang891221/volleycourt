@@ -602,7 +602,6 @@ const padMat = leatherMat('#24345A');
 const darkSteel = new THREE.MeshStandardMaterial({ color: '#24272C', roughness: 0.45, metalness: 0.6 });
 const chrome = new THREE.MeshStandardMaterial({ color: '#C9CCD0', roughness: 0.25, metalness: 0.9 });
 const steelMat = new THREE.MeshStandardMaterial({ color: '#3B3F45', roughness: 0.55, metalness: 0.4 });
-const deckMat = new THREE.MeshStandardMaterial({ color: '#D9DADB', roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide });
 const ledMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFF8EA', emissiveIntensity: 2.2, roughness: 0.3 });
 const winMat = new THREE.MeshStandardMaterial({ color: '#E9F0F2', emissive: '#EEF3F4', emissiveIntensity: 0.55, roughness: 0.15, metalness: 0.1 });
 

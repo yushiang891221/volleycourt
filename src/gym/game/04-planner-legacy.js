@@ -1317,27 +1317,6 @@ function addCorner(latlng) {
   OUT.pts.push(m); redrawOutline();
 }
 function setCorners(geo) { OUT.pts.forEach((m) => m.remove()); OUT.pts = []; geo.forEach((g) => addCorner(window.L.latLng(g[0], g[1]))); }
-async function findOsm() {
-  const s = OUT.site, st = $('ol-osm');
-  st.textContent = '正在找 OpenStreetMap 上附近的建物…';
-  const c = OUT.map.getCenter();
-  const q = `[out:json][timeout:20];way(around:250,${c.lat},${c.lng})[building];out geom;`;
-  try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-    const j = await r.json();
-    if (OUT.osm) OUT.osm.remove();
-    OUT.osm = window.L.layerGroup().addTo(OUT.map);
-    const ways = (j.elements || []).filter((w) => w.geometry && w.geometry.length >= 4);
-    for (const w of ways) {
-      const geo = w.geometry.map((g) => [g.lat, g.lon]); if (geo.length > 3 && geo[0][0] === geo[geo.length - 1][0] && geo[0][1] === geo[geo.length - 1][1]) geo.pop();
-      const h = Number(w.tags && (w.tags.height || '').replace(/[^\d.]/g, '')) || null, lv = Number(w.tags && w.tags['building:levels']) || null;
-      window.L.polygon(geo, { color: '#4FC3F7', weight: 2, dashArray: '4 4', fillOpacity: 0.08 }).addTo(OUT.osm)
-        .bindTooltip(`點一下套用這棟${h ? `・高 ${h} m` : lv ? `・${lv} 層` : ''}`, { sticky: true })
-        .on('click', () => { setCorners(geo); if (h) $('ol-roof').value = h; st.textContent = '已套用 OpenStreetMap 的外框，可以拖角落微調，右鍵刪掉多的角。'; });
-    }
-    st.textContent = ways.length ? `找到 ${ways.length} 棟（藍色虛線），點你要的那棟就會套用外框。` : 'OpenStreetMap 在這附近沒有建物資料，請在衛星圖上點屋頂角落描外框。';
-  } catch (e) { st.textContent = '連不到 OpenStreetMap，請直接在衛星圖上點屋頂角落描外框。'; }
-}
 async function openOutline() {
   if (GAME_ONLY) return;
   const id = window.__siteId; if (!id) { toast('先從地圖選一個候選場地，再描外框'); return; }
