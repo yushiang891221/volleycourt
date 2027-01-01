@@ -7,7 +7,6 @@
 //   用 server/match/train-ai.mjs 讓 AI 背景自我對打演化出來，結果寫在下面的 TRAINED（每種卡片風格各練一顆腦）。
 
 export const STATS = ['speed', 'react', 'pass', 'set', 'spike', 'block', 'serve', 'read'];
-export const STAT_NAME = { speed: '移動', react: '反應', pass: '接球', set: '舉球', spike: '攻擊', block: '攔網', serve: '發球', read: '判斷' };
 
 // 8 種風格（加總都是 0）
 export const STYLES = [

@@ -97,8 +97,3 @@ export function ballSubstep(b, p, h, W, hk = {}) {
   return true;
 }
 
-// 沒有網子、牆、hooks 的單純飛行（伺服器預測、測試用）：把球往前推 seconds 秒
-export function flyBall(b, p, seconds, W) {
-  const steps = ballSubsteps(Math.hypot(b.v.x, b.v.y, b.v.z), seconds), h = seconds / steps;
-  for (let k = 0; k < steps; k++) if (!ballSubstep(b, p, h, W)) break;
-}
