@@ -56,7 +56,7 @@ function snowSkyTex(aur) {
   const C = (h) => new THREE.Color(h), zen = C('#070D22'), mid = C('#11214A'), hor = C('#3B5C8C'), low = C('#2A3F62'), col = new THREE.Color();
   for (let y = 0; y < H; y++) { const e = (0.5 - (y + 0.5) / H) * Math.PI, t = e / (Math.PI / 2); col.copy(e < 0 ? low : t > 0.22 ? mid.clone().lerp(zen, Math.pow((t - 0.22) / 0.78, 0.7)) : hor.clone().lerp(mid, Math.pow(t / 0.22, 0.8))); c.fillStyle = '#' + col.getHexString(); c.fillRect(0, y, W, 1); }
   const r = rnd32(52);
-  for (let i = 0; i < 1600; i++) { const y = H * 0.5 * Math.pow(r(), 0.7) * 0.94, x = r() * W, b = r(); c.fillStyle = `rgba(255,255,255,${(0.25 + 0.75 * b * b) * Math.min(1, (H * 0.48 - y) / 60)})`; c.fillRect(x, y, b > 0.93 ? 2 : 1, b > 0.93 ? 2 : 1); }   // 星星（越靠地平線越淡）
+  for (let i = 0; i < 1600; i++) { const y = H * 0.5 * Math.pow(r(), 0.7) * 0.94, x = r() * W, b = r(); c.fillStyle = `rgba(255,255,255,${(0.25 + 0.75 * b * b) * Math.min(1, (H * 0.48 - y) / 60)})`; c.fillRect(x | 0, y | 0, 1, 1); }   // 星星（越靠地平線越淡）。2027-01-02 一律一格、對齊格子：以前最亮的佔三格，放大後像停在空中的雪球
   const at = (d) => [(Math.atan2(d.z, d.x) / (2 * Math.PI) + 0.5) * W, (0.5 - Math.asin(d.y) / Math.PI) * H], [mx, my] = at(SNOW_MOON);
   for (const [rad, a] of [[180, 0.1], [60, 0.22], [13, 1]]) { const g = c.createRadialGradient(mx, my, 0, mx, my, rad); g.addColorStop(0, `rgba(236,242,255,${a})`); g.addColorStop(rad > 20 ? 1 : 0.8, 'rgba(236,242,255,0)'); c.fillStyle = g; c.fillRect(mx - rad, my - rad, rad * 2, rad * 2); }
   if (aur) {   // 手機：極光畫進天空
@@ -465,24 +465,25 @@ function snowPeople(P) {
     fanPerson(P, mapM4(x, snowLandY(x, z) - 0.03, z, Math.atan2(x * 0.75, z - 1)), { r, seg: 5, ...o }), mapShSpot(x, z, 0.17, 0.2, 1.1 * o.s, 0.4);   // 12-25 段數 7 → 5（都在 17 公尺外，看不出來）
 }
 // ---- 下雪：一大盒雪花跟著鏡頭，在顯示卡裡往下飄（不用每格算位置）
+// 2027-01-02 雪花太大顆（以前 1 公尺外那顆等於 3 公分）→ 照真的大小：一顆 0.7～1.6 公分，遠的最小約 1.5 格、改成變淡；貼著鏡頭的不畫。uS＝畫面高度的一半（snowTick 更新）
 function snowFall() {
   const N = MAP_LITE ? 500 : 1600, B = 28, p = new Float32Array(N * 3), r = rnd32(5);
   for (let i = 0; i < N * 3; i++) p[i] = r() * B;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  const U = (SNOW.fallU = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uS: { value: (MAP_LITE ? 26 : 22) * Math.min(2, renderer.getPixelRatio()) } });
+  const U = (SNOW.fallU = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uS: { value: 360 } });
   const m = new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `uniform float uT; uniform vec3 uC; uniform float uS; varying float vA;
       void main() { const float B = ${B.toFixed(1)}; vec3 q = position; q.y -= uT * (0.55 + 0.35 * fract(position.x * 7.3)); q.x += uT * 0.25 + 0.3 * sin(uT * 0.7 + position.z); q.z += 0.25 * sin(uT * 0.5 + position.x);
         vec3 w = uC + mod(q - uC + B * 0.5, B) - B * 0.5; vec4 mv = modelViewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv;
-        float d = -mv.z; gl_PointSize = uS * (0.6 + 0.6 * fract(position.y * 3.1)) / max(d, 0.5); vA = smoothstep(0.4, 1.5, d) * (1.0 - smoothstep(B * 0.35, B * 0.5, d)); }`,
+        float d = -mv.z, s = (0.007 + 0.009 * fract(position.y * 3.1)) * projectionMatrix[1][1] * uS / max(d, 0.5); gl_PointSize = max(s, uS * 0.004); vA = min(1.0, s / gl_PointSize) * smoothstep(0.8, 2.2, d) * (1.0 - smoothstep(B * 0.35, B * 0.5, d)); }`,
     fragmentShader: `varying float vA; void main() { vec2 c = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(c)) * vA * 0.85; if (a < 0.02) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, a); }`,
   });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.raycast = () => {}; pts.renderOrder = 5;
   return pts;
 }
 function snowTick(dt, t) {
-  if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); }
+  if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); SNOW.fallU.uS.value = renderer.getDrawingBufferSize(SNOW_V2).y / 2; }
   if (SNOW.aurU) SNOW.aurU.uT.value = t;
   if (SNOW.fairyU) { SNOW.fairyU.uT.value = t; SNOW.fairyU.uS.value = 0.26 * renderer.getDrawingBufferSize(SNOW_V2).y; }   // 視窗大小變了燈的大小跟著
   if (SNOW.blink && !MAP_LITE) SNOW.blink.forEach((b, k) => b.mat.color.copy(b.base).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.57))));
