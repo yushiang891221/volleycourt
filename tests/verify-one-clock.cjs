@@ -6,7 +6,7 @@ const DIR = process.env.GYM_SRC || path.join(__dirname, '..', 'src/gym/game'), r
 const loop = rd('14-loop.js'), net = rd('07-net.js'), ai = rd('13-match-6v6.js');
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok' : 'FAIL', m); };
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) { console.log('FAIL 找不到', a); process.exit(1); } return s.slice(i, j); };
-const vars = cut(loop, "let renderUntil = 0, lastCamKey", '\n'), pace = cut(loop, 'if (PHONE_VIEW) { if (now < PHONE_PACE.next', '\n'), go = cut(loop, 'frameT = now; drawFrame(false);', 'drawFrame(false)');
+const vars = cut(loop, "let renderUntil = 0, lastCamKey", '\n'), pace = cut(loop, 'if (PHONE_VIEW) { if (now < PHONE_PACE.next', '\n'), go = cut(loop, "frameT = typeof GCLK", 'drawFrame(false)');
 const head = cut(loop, 'function drawFrame(force) {', "  if (mode === 'plan'"), useClk = /netTick\(dt, clk\)/.test(loop);
 const code = `${vars}\nconst PHONE_PACE = { next: 0 };\n${head}\n ${useClk ? '' : 'const clk = now;'} out.push({ rawDt, dt, at: clk, force, ball: vmWireNow(), T: frameT }); }\n${cut(net, 'function vmWireNow()', '\n')}
 globalThis.one = (now) => { ${pace}\n ${go} drawFrame(false); }; globalThis.force = () => drawFrame(true); globalThis.step = (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); };`;

@@ -170,7 +170,8 @@ export class MatchHost {
     if (this.itStat) this.itTrack();
     if (this.wantBack?.size) for (const [id, w] of [...this.wantBack]) {   // 等死球要回來的人：一死球就換回（等太久也換）
       if (this.g.VM.phase === 'rally' && now - w.t0 < BACK_WAIT) continue;
-      if (!this.subbed.has(id) || (!w.fresh && now - w.at > 5000)) { this.wantBack.delete(id); continue; }   // 網頁每 4 秒問一次；沒再問＝又離開了
+      if (!this.subbed.has(id) || now - w.at > (w.fresh ? 60000 : 5000)) { this.wantBack.delete(id); continue; }   // 網頁每 4 秒問一次；沒再問＝又離開了
+      if (now - w.at > 4500) continue;   // 剛重開網頁的人只問一次：太久沒收到他任何消息就先不換（換了場上會空一個人），再收到才換（receive）
       this.receive('room-match-sync', { fresh: w.fresh }, id); if (this.subbed.has(id)) this.wantBack.delete(id);
     }
     const t0 = performance.now();
@@ -214,6 +215,7 @@ export class MatchHost {
   receiveMsg(t, d, from) {
     if (from === HOST_ID || t === 'chat') return;   // 聊天跟裁判無關（server.mjs 已經轉給大家）；以前交給比賽核心會記「RoomChat is not defined」
     if (from === this.owner) this.ownerAt = performance.now();
+    { const q = this.wantBack?.get(from); if (q) q.at = performance.now(); }   // 等著換回的人還在（tick）
     if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
       if (t !== 'room-match-sync') return;
       if (this.result) { this.publish('vm', this.result); return; }   // 12-24 代打時比賽已經打完：他回來只補送結算（以前什麼都沒回，會停在空球場）

@@ -238,7 +238,7 @@ function tick(now) {
   /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
      比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(Math.min(PHONE_PACE.next, now) + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }   /* 12-28 Math.min＝早到一點點（2 ms 內）就算準時：以前螢幕只要比 60 快一點（60.2 Hz）會越積越早，每幾秒固定漏畫一張 */
-  const w0 = performance.now(); fpsTick(now); frameT = now; drawFrame(false); PERF_WK = performance.now() - w0; if (START_PERF.on) perfPost();
+  const w0 = performance.now(); fpsTick(now); frameT = typeof GCLK !== 'undefined' && GCLK && !NET.on ? performance.now() : now; /* 新手教學會把時間放慢、停住（teachClock）：要照那個時間走，不然每次停住的前 0.1 秒還照原速 */ drawFrame(false); PERF_WK = performance.now() - w0; if (START_PERF.on) perfPost();
   if (MATCH_PERF.on) { const M = MATCH_PERF, g = now - M.dl; M.dl = now; M.wk += PERF_WK; M.wn++; if (g < 1000 && walk.on && !RP.on && !phoneCalm()) { M.dn++; M.dms += g; if (g > 20) M.d20++; } }   /* 12-28 真的畫了幾張（fps 數的是螢幕更新次數，120 Hz 的手機會記成 75～120） */
 }
 // 12-23 訪客試玩最後一步（js/trial-steps.js）：登入後第一次自己上場打真的比賽。自訂房間、只跟電腦打也算；練習（含新手教學）、體驗場、旁觀不算
@@ -252,7 +252,7 @@ function drawFrame(force) {
   /* 27-01-01 整張畫面用同一個時鐘：連線的球照「螢幕換這一張的時間」（frameT）走，人和鏡頭以前照「程式跑到這行的時間」走，每格早晚差幾毫秒，球和人就互相抖。
      now 照舊是現在（量快慢、等多久用）；clk 是這一格動作用的時間。指定要畫的那種（force，載入和檢查用）照舊從 lastT 算，frameT 也跟著換，同一格裡不會有兩種時間 */
   const now = performance.now(); if (force) frameT = now;
-  const clk = Math.abs(now - frameT) < 100 ? frameT : now, rawDt = force ? (now - lastT) / 1000 : Math.max(0.001, (clk - stepT) / 1000), dt = Math.min(0.05, rawDt); lastT = now; stepT = clk;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡；最少 1 毫秒：剛指定畫過一張時可能變負的，不能拿 0 去除 */
+  const clk = Math.abs(now - frameT) < 100 ? frameT : now, rawDt = force ? (now - lastT) / 1000 : Math.max(typeof GCLK !== 'undefined' && GCLK?.held ? 0 : 0.001, (clk - stepT) / 1000), dt = Math.min(0.05, rawDt); lastT = now; stepT = clk;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡；最少 1 毫秒：剛指定畫過一張時可能變負的，不能拿 0 去除 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL || ONE_RALLY ? teachTick(dt) : (stuckLobby(), SRVT) ? srvtTick() : BLKT ? blktTick(dt) : spkTick(dt);   /* 體驗場、新手教學的攻擊段暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js、13-z-spike-teach.js） */
   if (RP.on) try { updateReplay(RP.hl && !RP.hl.rec ? Math.min(0.1, rawDt) : dt); } catch (e) { console.error('[重播] 播到一半出錯', e); hlAbort(); globalThis.errReport?.note('game', '重播播到一半出錯，已收掉', { e: String(e && e.stack || e).slice(0, 300) }); }   /* 12-28 馬上收掉回現場（以前每格都錯、畫面和按鍵卡住，要等重播時間到）；只記一筆，不跳紅框（會蓋住按鍵） */   /* 12-26 比賽中的精華照真的時間播：一秒不到 20 張的裝置以前播得比較慢，下一球要發了還沒播完就被切掉 */
