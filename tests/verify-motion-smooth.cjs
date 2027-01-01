@@ -55,6 +55,13 @@ const line = (s, a) => cut(s, a, '\n');
     sets.forEach((q, i) => { const left = go(q, i < 2 ? 4000 : 'null'); assert(left < 1, `分享圖第 ${i + 1} 處：還差 ${left.toFixed(0)} 度沒轉到`); });
     assert(go('av._rt = vmWireNow() - 33;', 'null') > 100, '（證明檢查有用）比賽中沒過時間就不能轉'); pass('分享圖：一瞬間連跑，腿和軀幹照樣擺到位');
   }
+  { // 分享圖：接球的蹲低和手臂、撲救趴出去，是照過了多久慢慢到位的 → 一瞬間連跑時也要照錄影的間隔算（27-01-02 接球圖站直、手垂著）
+    const share = fs.readFileSync(path.join(__dirname, '..', 'src/gym/game/09-z-share.js'), 'utf8'), sets = share.match(/\bav\._t = vmWireNow\(\) - [^;]*;/g) || []; assert.equal(sets.length, 3, '分享圖每個擺姿勢的地方都要撥 av._t');
+    const td = cut(net, 'const now = vmWireNow(), dt = Math.max(0.001', ' av._t = now;') + ' av._t = now;', Sf = cut(net, 'const S = (x, y, j) => {', ' return x; };') + ' return x; };', fa = cut(net, 'av._fa = (av._fa || 0) + (fT', '\n');
+    const go = new Function('set', 'n', `const av = { _t: 5000 }, vmWireNow = () => 5000, rpDiveK = () => 1, P = { touch: 'bump' }, SV = new Float32Array(16), fT = 1; let x = 0; for (let i = 0; i < n; i++) { const dt0 = 1 / 30; { const dt = dt0; eval(set); } ${td} ${Sf} x = S(x, 1, 0); ${fa} } return [x, av._fa];`);
+    for (const q of sets) { const [x, f] = go(q, 10); assert(x > 0.9 && x < 1.1, `接球姿勢只走了 ${(x * 100).toFixed(0)}%`); assert(f > 0.9, `撲救只趴了 ${(f * 100).toFixed(0)}%`); }
+    assert(go('', 10)[0] < 0.1, '（證明檢查有用）沒撥時間就幾乎不動'); pass('分享圖：接球蹲得下去、撲救趴得出去');
+  }
   { // 扣完落地：快到地面時膝蓋先伸直；空中姿勢晚收掉時腿先照站著踩
     const L = cut(net, '  { const y = Math.max(0, av.body.position.y), vy', '\n  B.ankle'), f = new Function('av', 'B', 'air', 'F', 'DK', 'dt', 'clamp', L), cl = (v, a, b) => Math.max(a, Math.min(b, v));
     for (const fps of [30, 60, 120]) { const av = { body: { position: { y: 0 } } }, B = { kn: [1.83, 1.83], hip: [-0.66, -0.66] }; let t = 0.45, v0 = 4.4, y = 1, p = 1.83; for (; y > 0.05; t += 1 / fps) { y = v0 * t - 4.9 * t * t; av.body.position.y = Math.max(0, y); f(av, B, y > 0.05, null, null, 1 / fps, cl); assert(p - B.kn[0] < 0.8, '伸腿也不能一格甩'); p = B.kn[0]; } assert(B.kn[0] < 0.75, `${fps} 張：碰地時膝蓋還彎 ${(B.kn[0] * 57.3).toFixed(0)} 度`); }
