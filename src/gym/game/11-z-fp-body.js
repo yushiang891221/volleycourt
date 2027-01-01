@@ -43,7 +43,7 @@ function fpNetWide() {
   else { const ct = vbCourt(); want = ct ? FP_NET_WIDE * clamp((1.5 - Math.abs(ct.lx)) / 0.5, 0, 1) : 0;
     if (walk.recv) want = Math.max(want, FP_RCV_WIDE);
     if (walk.jumpPrep || walk.charge || walk.swing || walk.air) want = Math.max(want, FP_ATK_WIDE); }
-  const now = performance.now(), dt = clamp((now - (FP_NW.t || now)) / 1000, 0, 0.1); FP_NW.t = now; FP_NW.v += (want - FP_NW.v) * (1 - Math.exp(-6 * dt));
+  const now = typeof vmWireNow === 'function' ? vmWireNow() : performance.now(), dt = clamp((now - (FP_NW.t || now)) / 1000, 0, 0.1); FP_NW.t = now; FP_NW.v += (want - FP_NW.v) * (1 - Math.exp(-6 * dt));
   return want;
 }
 // 這一格第一人稱要不要畫自己的身體（tpBegin 呼叫）
@@ -158,7 +158,7 @@ function fpbSoftPos(app, cam0, E, ffx, ffz, dt) {
 }
 function fpbAfter(av) {
   const B = av.real && av.real.B; if (!B || !B.head) return;
-  const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (FPBODY.t || now)) / 1000)); FPBODY.t = now;
+  const now = typeof vmWireNow === 'function' ? vmWireNow() : performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (FPBODY.t || now)) / 1000)); FPBODY.t = now;   // 27-01-01 頭和鏡頭照「螢幕換這一張的時間」走，這裡算過了多久也要照它，不然每格差幾毫秒、鏡頭會微微抖
   if (walk.setQ || walk.ohQ || skill.mode) FPBODY.setT = performance.now();
   if (!FPBODY.act || !walk.setQ) av._fpbLow = false;   // js/avatar-real.js 舉球：低球手跟著球往下（fpbSetTarget 只在舉得到時打開）
   fpcSwap(av, FPBODY.act); FPC.r.value = 0; FPC.ra.value = 0;

@@ -32,4 +32,11 @@ for (const fps of [30, 60, 144]) {
   console.log(`   攔網起跳一格最多彈 43 → ${(jump * 100).toFixed(1)} 公分`);
   console.log(`${fps} 張：轉 40 度第一格 ${first.toFixed(2)}、最快一格 ${worst.toFixed(2)} 度、${t90.toFixed(2)} 秒到九成；撲救最快一格降 ${(rawDrop * 100).toFixed(1)} → ${(drop * 100).toFixed(1)} 公分`);
 }
+// 27-01-01 程式每格晚 0～8 毫秒才跑到：第一人稱算「過了多久」要照螢幕換這一張的時間（vmWireNow），每格一樣長，鏡頭才不會微微抖
+{ const T = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-z-fp-touch.js'), 'utf8'), N = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-net.js'), 'utf8'), clock = N.match(/^function vmWireNow\(\).+$/m)[0];
+  for (const [name, src, v, lo] of [['身體的鏡頭', F, 'FPBODY', 0.001], ['視野放寬', F, 'FP_NW', 0], ['手肘', T, 'FPT', 0]]) {
+    const key = name === '手肘' ? 'et' : 't', line = src.split('\n').find((l) => l.includes(`${v}.${key} = now;`)); assert(line, '找不到 ' + name); const code = line.slice(line.indexOf('const now'), line.indexOf(`${v}.${key} = now;`) + `${v}.${key} = now;`.length);
+    for (const hz of [60, 144]) { const c = { Math, clamp: (x, a, b) => Math.min(b, Math.max(a, x)), now: 0, frameT: 0, [v]: {}, performance: { now: () => c.now } }; vm.createContext(c); vm.runInContext(`${clock} function one() { ${code} return dt; }`, c);
+      let bad = 0; for (let i = 1; i < 400; i++) { c.frameT = 5000 + i * 1000 / hz; c.now = c.frameT + (i * 37 % 80) / 10; const dt = c.one(); if (i > 1) bad = Math.max(bad, Math.abs(dt * 1000 - 1000 / hz)); } assert(bad < 0.01, `${name} ${hz} 張：每格算的時間差到 ${bad.toFixed(1)} 毫秒，鏡頭會抖`);
+      const stay = c.one(); assert(stay >= lo && stay <= 0.001, '同一格再問一次不能是負的'); } } }
 console.log('PASS 第一人稱撲球、接球鏡頭慢慢起步慢慢停，瞄準不變');
