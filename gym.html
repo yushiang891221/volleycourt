@@ -15999,14 +15999,14 @@ function ailFace(net, x, z, b) {
 function ailSetFace(a, x, z, b, Pa, Bl, dt) {
   const now = performance.now(); let s = a._sf;
   const hit = a.pose === 2 || a.pose === 23 || a.pose === 3, busy = VM.host ? a.swingT > 0.02 : a.pose > 0, live = VM.phase === 'rally' && !!b && !!Bl;
-  if (live && (!s || !s.hit) && a.y < 0.9 && vmAnticRole(a, Pa, Bl) === 'set') {
+  if (live && !b.floorHit && (!s || !s.hit) && a.y < 0.9 && vmAnticRole(a, Pa, Bl) === 'set') {
     const v = b.v, p = b.m.position, low = vmAnticLow(b), y0 = low ? 1.1 : 2.3, d = v.y * v.y + 19.6 * (p.y - y0), tb = d < 0 ? 0 : (v.y + Math.sqrt(d)) / 9.8, px = p.x + v.x * tb, pz = p.z + v.z * tb;
     if (tb / (VB.ts || 1) < 1.05 && Math.hypot(px - x, pz - z) < 1.7) {
       const sd = vmSide(a.team), [lx, lz] = vmL(x, z); let gz = (lz * sd > 2 ? -3.3 : 3.3) * sd;
       if (!VM.six) { const m = VM.team[a.team].find((id) => id !== a.id), q = m && vmPosNow(m); gz = q ? clamp(q.z, -3.6, 3.6) : 0; }
       let ex = sd - lx, ez = gz - lz; if (Math.hypot(ex, ez) < 0.7) { ex = -sd; ez = 0; }   // 目標就在旁邊：面向網子
       const [ox, oz] = vmW(0, 0), [wx, wz] = vmW(ex, ez), e = Math.hypot(ex, ez);
-      s = a._sf = { dx: (wx - ox) / e, dz: (wz - oz) / e, at: now, px, pz, low, hit: 0, back: false, w: s ? s.w : 0 };
+      s = a._sf = { dx: (wx - ox) / e, dz: (wz - oz) / e, at: now, px, pz, low, hit: 0, back: false, w: s ? s.w : 0, hx: s ? s.hx : (wx - ox) / e, hz: s ? s.hz : (wz - oz) / e };
     }
   }
   if (!s) return null;
@@ -16016,7 +16016,9 @@ function ailSetFace(a, x, z, b, Pa, Bl, dt) {
   }
   const on = s.hit ? now - s.hit < (s.low ? 400 : AIS.up) : now - s.at < 250;
   s.w = clamp(s.w + (on ? dt / 0.3 : -dt / 0.35), 0, 1); if (!on && s.w <= 0) { a._sf = null; return null; }
-  let mx = s.low ? 0 : s.px - s.dx * 0.25 - x, mz = s.low ? 0 : s.pz - s.dz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
+  // 1/2 人站哪用另一個慢慢跟的方向（hx、hz），碰到球以後就不再變：以前跟身體轉向用同一個，碰到球那一格方向從猜的換成真的，整個人一格滑 9～39 公分（每 3～4 球一次）
+  if (!s.hit) { const u = Math.min(1, dt * 5); s.hx += (s.dx - s.hx) * u; s.hz += (s.dz - s.hz) * u; }
+  let mx = s.low ? 0 : s.px - s.hx * 0.25 - x, mz = s.low ? 0 : s.pz - s.hz * 0.25 - z; const m = Math.hypot(mx, mz), k = s.w * s.w * (3 - 2 * s.w) * (m > 0.45 ? 0.45 / m : 1);
   let nx = x + mx * k, nz = z + mz * k; { const sd = vmSide(a.team), [q0] = vmL(x, z), [q, lz] = vmL(nx, nz), lim = Math.min(q0 * sd, 0.45); if (q * sd < lim) [nx, nz] = vmW(lim * sd, lz); }   // 12-26 球貼網或快過網：人留在網子前 0.45 m，不跟著球靠到網子上
   return { ry: on ? Math.atan2(s.dx, s.dz) : null, x: nx, z: nz, back: s.back, hit: !!s.hit, u: s.hit && !s.low && a.pose !== 3 ? now - s.hit : -1 };
 }
