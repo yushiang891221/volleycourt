@@ -10553,7 +10553,6 @@ function updateWalk(dt) {
   if (window.VBTutorial?.active && (walk.spike || walk.sit || VM.on || window.__rkOn || NET.on)) window.VBTutorial.stop();
   const k = walk.keys;
   if (CW.on) { cwStep(dt); return; }   // 12-18 盃賽觀眾：坐在觀眾席上（07-z-cup-watch.js）
-  if (walk.spike) { updateSpike(dt); applyPose(dt); if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); } return; }
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */
   if (walk.serve) updateServe(dt);
@@ -10641,8 +10640,11 @@ function updateWalk(dt) {
     walk.x = nx; walk.z = nz;
   }
   if (SPAWN.on) roomSpawnStep();
-  if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
-  if (!keyMoving) vbServeZone();
+  if (typeof HG !== 'undefined' && HG.on) hgStep(dt, vx, vz);   /* 死球換下一球：走到自己的位置（11-y-z-home-walk.js） */
+  else {
+    if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
+    if (!keyMoving) vbServeZone();
+  }
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (walk.ekL) { if (!keyMoving && !(typeof emoLieCam === 'function' && emoLieCam())) { const k = Math.exp(-9 * dt); walk.ekL *= k; walk.ekF = (walk.ekF || 0) * k; if (walk.ekL < 0.004) walk.ekL = walk.ekF = 0; } if (!tpActive()) { camera.position.y -= walk.ekL; camera.position.x -= Math.sin(walk.yaw) * (walk.ekF || 0); camera.position.z -= Math.cos(walk.yaw) * (walk.ekF || 0); } }   // 12-30 躺平、擦地板（07-net.js emoKeyWalk）
@@ -11584,82 +11586,6 @@ function solveShot(p0, tx, tz, court, sg, Tmin) {
   }
   return new THREE.Vector3((tx - p0.x) / 2.6, (BALL_R - p0.y) / 2.6 + 4.9 * 2.6, (tz - p0.z) / 2.6);
 }
-function startSpike(jump) {
-  if (walk.emote?.keyframes) return;
-  if (walk.spike || walk.sit || walk.serve) return;
-  let own = null, incoming = null;
-  if (walk.hold) { const p0 = new THREE.Vector3(); walk.hold.getWorldPosition(p0); own = walk.hold; camera.remove(own); own.position.copy(p0); own.material = ballMat; delete own.userData.noPick; ballsGroup.add(own); walk.hold = null; skill.mode = null; $('wk-combo').hidden = true; }
-  else {
-    let best = null;
-    for (const b of balls) { if (b.rest > 0.3 || b.m.position.y < 1.0) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < (jump ? 3.4 : 2.2) && (!best || d < best.d)) best = { b, d }; }
-    if (!best) { toast('要有球才能扣：拿著球按左鍵（扣球），或等隊友把球舉過來時再按'); return; }
-    incoming = best.b; balls.splice(balls.indexOf(incoming), 1); if (incoming.room) netGrab();
-  }
-  const ct = courtAt(walk.x, walk.z, true), sg = ct ? Math.sign(ct.lx) || 1 : 1;
-  // 跳扣：沿著你面向的方向助跑（最多 2.2 m，不跨過網）；站著扣不助跑
-  const dir = [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
-  let run = 0;
-  if (jump) {
-    if (ct) { const r = (ct.c.rot * Math.PI) / 180, toNet = [-sg * Math.cos(r), sg * Math.sin(r)], along = dir[0] * toNet[0] + dir[1] * toNet[1]; run = along > 0.2 ? Math.max(0, Math.min(2.2, (Math.abs(ct.lx) - 0.9) / along)) : 1.2; }
-    else run = 1.2;
-  }
-  walk.target = null; targetMark.visible = false; walk.jump = null;
-  const ball = own || incoming.m; delete ball.userData.ball;
-  walk.spike = { t: 0, jump: !!jump, ct, sg, dir, x0: walk.x, z0: walk.z, run, hit: false, ball, from: ball.position.clone(), self: !!own, hitT: jump ? 1.0 : 0.5, endT: jump ? 1.7 : 0.95 };
-  hands.visible = true; pose = 'cock';
-}
-function updateSpike(dt) {
-  const s = walk.spike; s.t += dt; const t = s.t;
-  let eye = EYE;
-  if (s.jump) {
-    // 助跑 0–0.45s、蹲 0.45–0.65、跳 0.65–1.0、擊球 1.0、落地 1.0–1.45、站穩 1.7
-    const runP = ease(clamp(t / 0.45, 0, 1));
-    const nx = s.x0 + s.dir[0] * s.run * runP, nz = s.z0 + s.dir[1] * s.run * runP;
-    const ok = !s.ct || (() => { const [nlx] = toLocalOf(s.ct.c, nx, nz); return Math.sign(nlx) === s.sg && Math.abs(nlx) > 0.5; })();
-    if (ok) [walk.x, walk.z] = collide(nx, nz);
-    if (t < 0.45) eye = EYE + Math.sin(t * 20) * 0.02;
-    else if (t < 0.65) eye = EYE - 0.32 * ease((t - 0.45) / 0.2);
-    else if (t < 1.0) eye = EYE - 0.32 + 1.05 * Math.sin(((t - 0.65) / 0.35) * Math.PI / 2);
-    else if (t < 1.45) eye = EYE + 0.73 - 0.73 * ((t - 1.0) / 0.45) ** 2 - 0.12 * Math.max(0, (t - 1.35) / 0.1);
-    else eye = EYE - 0.12 * (1 - ease((t - 1.45) / 0.25));
-    walk.pitch = t < 0.45 ? 0.05 : t < 1.0 ? 0.05 + 0.4 * ease((t - 0.45) / 0.55) : 0.45 - 0.75 * ease(Math.min(1, (t - 1.0) / 0.4));
-  } else {
-    // 站著扣：拉弓（0–0.45s）、揮臂擊球（0.5s）、收手
-    eye = EYE - 0.04 * Math.sin(clamp(t / s.endT, 0, 1) * Math.PI);
-    walk.pitch += ((t < s.hitT ? 0.3 : -0.1) - walk.pitch) * (1 - Math.exp(-dt * 8));
-  }
-  // 擊球點跟著你現在面向的方向（還沒打到之前都可以用滑鼠微調）
-  const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
-  const reachY = s.jump ? EYE + 0.73 + 0.55 : EYE + 0.62;
-  const hitP = new THREE.Vector3(walk.x + fx * 0.45, reachY, walk.z + fz * 0.45);
-  // 球：自己的球從手上往前上方拋；隊友舉來的球從它現在的位置飄到擊球點
-  if (s.ball && !s.hit) {
-    const p = clamp(t / s.hitT, 0, 1), arc = Math.sin(p * Math.PI) * (s.self ? (s.jump ? 1.6 : 0.9) : 0.5);
-    s.ball.position.lerpVectors(s.from, hitP, p); s.ball.position.y += arc; s.ball.rotation.x += dt * 8;
-  }
-  pose = t < s.hitT - 0.02 ? 'cock' : 'swing';
-  if (t >= s.hitT && !s.hit) {
-    s.hit = true;
-    // 落點＝你面向的那條線：面向對面就落在網後（跳扣 4～7 m、站著扣 5～8 m），面向別處就照方向往前；瞄出界就是出界
-    let tx = walk.x + fx * (s.jump ? 6 : 8), tz = walk.z + fz * (s.jump ? 6 : 8);
-    const c = s.ct && s.ct.c;
-    if (c) {
-      const [lx, lz] = toLocalOf(c, walk.x, walk.z), [ax, az] = toLocalOf(c, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
-      const depth = s.jump ? 4 + Math.random() * 3 : 5 + Math.random() * 3, k = dlx * -s.sg > 0.05 ? (-s.sg * depth - lx) / dlx : 0;
-      if (k > 0) [tx, tz] = toWorldOf(c, lx + dlx * k, lz + dlz * k);
-    }
-    const p0 = s.ball.position.clone(), D = Math.hypot(tx - p0.x, tz - p0.z);
-    const v = solveShot(p0, tx, tz, c, s.sg, s.jump ? clamp(D * 0.05, 0.3, 0.7) : clamp(D * 0.07, 0.5, 1.0));
-    s.ball.userData.ball = { m: s.ball, v, rest: 0, spike: c ? { c, sg: s.sg } : null }; balls.push(s.ball.userData.ball);
-    if (NET.on) netBallHit(s.ball.userData.ball, s.jump ? 'spike' : 'hit');
-    recHit({ x: p0.x, y: p0.y, z: p0.z, v: v.length(), by: NET.me || 'me', kind: s.jump ? 'spike' : 'hit' });
-    while (balls.length > 8) { const old = balls.shift(); ballsGroup.remove(old.m); }
-    toast(s.jump ? '跳起來扣——！' : '扣！');
-  }
-  camera.position.set(walk.x, eye, walk.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch, walk.yaw, 0);
-  if (t > s.endT) { walk.spike = null; hands.visible = !!walk.hold; pose = 'hold'; if (s.jump) walk.pitch = -0.04; }
-}
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
 function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
 // 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
@@ -11815,7 +11741,7 @@ function vbAimMake() {
 // 拿著球在發球區：鏡頭自己轉到看得到落點圈的高度（圈在畫面中間偏上、手上的球上面——以前圈在正中間，剛好被球頂擋住），自己轉視角 0.7 秒內不搶
 function vbServeView(a) {
   // 12-23 使用者「選發球位置後拋球的時候會把視角壓低，拋出去又抬頭看，影響流暢度」：蓄力拋球中不轉；這顆球拿到之後自己動過視角也不再轉回去
-  if (!a || !walk.hold || walk.air || walk.tossChg) return;
+  if (!a || !walk.hold || walk.air || walk.tossChg || (typeof HG !== 'undefined' && HG.on)) return;
   if (VB.svBall !== walk.hold) { VB.svBall = walk.hold; VB.svAt = performance.now(); }
   if ((walk.lookT || 0) > VB.svAt || performance.now() - (walk.lookT || 0) < 700) return;
   const d = Math.hypot(a.tx - camera.position.x, a.tz - camera.position.z), want = -Math.atan2(camera.position.y, d) - 0.12;
@@ -25947,6 +25873,7 @@ function vmMySet() {
 }
 function vbCamAssist(dt) {
   if (typeof pfCam === 'function' && pfCam()) return pfBody(dt);
+  if (typeof HG !== 'undefined' && HG.on) return;   /* 正走去下一球的位置：方向 11-y-z-home-walk.js 在管 */
   if (typeof okCam === 'function' && okCam()) return;   /* 遠鏡頭：身體方向由 okStep 管 */
   if (typeof setRawTurn === 'function' && setRawTurn(dt)) return;   // 沒有輔助那一種：跑到了先面向左邊（11-y-z-set-raw.js）
   if (SETM.m || walk.setAim || walk.setQ?.manual) return;
@@ -26653,7 +26580,7 @@ function tpBegin(dt) {
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
   av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = walk.dive || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
-  const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
+  const v = typeof HG !== 'undefined' && HG.on ? HG.v : walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
   else lifeSolo(av);   // 練習模式：防守墊步
   av._quick = !fb; av._fpv = !!fb; const [mP, mk] = myAvPose(); avDrive(av, mP, !fb && dt > 1 / 60 ? 1 - Math.pow(1 - mk, Math.min(dt, 0.05) * 60) : mk, sp, air > 0.05);   // 12-26 姿勢是「每格走幾成」：手機張數低就比電腦慢 → 低於 60 張時照時間補回來
@@ -27349,6 +27276,42 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   const cp = Math.cos(pp); camera.lookAt(X + fx * cp * 10, camera.position.y + Math.sin(pp) * 10, Z + fz * cp * 10);
 }
 function pfBlend(dt) { const b = PF.bl; if (!b) return; b.t += dt; const k = Math.min(1, b.t / 0.35), e = k * k * (3 - 2 * k); if (k >= 1) { PF.bl = null; return; } camera.position.lerpVectors(b.p, camera.position.clone(), e); camera.quaternion.copy(b.q.clone().slerp(camera.quaternion, e)); }
+// ---- 死球換下一球：自己用走的到位置（2027-01-02 使用者「玩家視角更舒服」）
+//   以前一格就把人搬到新位置（量了 69 次都是，多半 4 公尺、常常同時轉 30 度以上），中間還有一格鏡頭和人對不上。電腦球員 1-2 起已經用走的（engine/ai.js vmDeadStep）
+//   最後站的位置和角度都不變：先照原本的算好（vm2HomeGo、vmPrepServe、vm6GoSpot），人放回原地，差的那一段分成每一格慢慢補；自己走、自己轉的照樣加上去，按了都有反應
+//   最久 2 秒，吹哨（2.5 秒）前一定站好。換邊、重播蓋著、剛進場、教學：照舊直接到，鏡頭那一格一起到
+const HG = { on: false, t: 0, T: 0, d: null, v: [0, 0] };   // d＝還差多少 [x, z, 左右, 上下, 手機畫面左右, 手機畫面上下]
+const HG_C = { sp: 4.6, turn: 2.4, up: 0.25, down: 0.35, min: 0.6, max: 2, cap: 7 };   // 每秒幾公尺（衝刺是 4.9）、每秒轉多少、起步和停下各幾秒、最短最久、被人擋到時最快補多少
+function hgPart(t, T) {   // 走到第 t 秒時走完幾成：起步、等速、停下
+  const a = HG_C.up, b = HG_C.down, v = 1 / (T - (a + b) / 2); if (t >= T) return 1;
+  return t < a ? v * t * t / (2 * a) : t < T - b ? v * (t - a / 2) : 1 - v * (T - t) ** 2 / (2 * b);
+}
+const hgCut = (x, z) => !walk.on || !VM.on || !VM.c || RP.on || CLS.on || TEACH || window.VBTutorial?.active || document.hidden || entryCovered() || hlCovered()
+  || Math.hypot(walk.x - x, walk.z - z) > 14 || toLocalOf(VM.c, x, z)[0] * toLocalOf(VM.c, walk.x, walk.z)[0] <= 0;   // 最後一項：在網子另一邊
+function hgFrom(x, z, yaw, pitch) {   // 剛排好新位置；x…pitch＝排之前
+  const dx = walk.x - x, dz = walk.z - z, dy = okAng(walk.yaw - yaw), dp = walk.pitch - pitch, l = Math.hypot(dx, dz); if (!dx && !dz && !dy && !dp) return;   // 正在做動作：還沒排
+  HG.on = false;
+  if (hgCut(x, z)) { camera.position.x += dx; camera.position.z += dz; camera.rotation.set(walk.pitch, walk.yaw, 0); return; }
+  const pf = pfCam() && PF.live, body = pf && !pfKeep();   // 手機新視角：身體方向 pfBody 自己會慢慢轉，這裡只管畫面
+  HG.d = [dx, dz, body ? 0 : dy, body ? 0 : dp, pf ? -PF.off : 0, pf ? -PF.tilt : 0]; HG.v = [0, 0]; HG.t = 0; HG.on = true;
+  HG.T = clamp(Math.max(0.3 + l / HG_C.sp, 0.35 + Math.abs(pf ? PF.off : dy) / HG_C.turn), HG_C.min, HG_C.max);
+  walk.x = x; walk.z = z; if (pf) PF.gy = 0; walk.yaw = yaw; walk.pitch = pitch;
+}
+function hgStep(dt, vx, vz) {   // updateWalk 每格，自己走完之後
+  if (!(dt > 0)) return;
+  if (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || RP.on) { HG.on = false; return; }   // 已經開打：不再帶著走
+  const D = HG.d, p0 = hgPart(HG.t, HG.T), k = p0 >= 1 ? 1 : (hgPart(HG.t + dt, HG.T) - p0) / (1 - p0); HG.t += dt;
+  let gx = D[0] * k, gz = D[1] * k; const s = Math.hypot(gx, gz) / (HG_C.cap * dt); if (s > 1) { gx /= s; gz /= s; }
+  walk.x += gx; walk.z += gz; D[0] -= gx; D[1] -= gz;
+  const x = walk.x, z = walk.z; vbBodyPush(dt, vx + gx / dt, vz + gz / dt); walk.knock = null; D[0] += x - walk.x; D[1] += z - walk.z;   // 路上碰到人：繞過去，最後還是站到原本的位置
+  PF.px += walk.x - x + gx; PF.pz += walk.z - z + gz; PCR.x += gx; PCR.z += gz;   // 這一段不是搖桿推的：別當成撞牆
+  walk.yaw += D[2] * k; walk.pitch += D[3] * k; PF.off += D[4] * k; PF.tilt += D[5] * k; for (let i = 2; i < 6; i++) D[i] *= 1 - k;
+  HG.v = [vx + gx / dt, vz + gz / dt];   // 腳照真的速度踏
+  walk.x += D[0]; walk.z += D[1]; const ex = walk.x, ez = walk.z; vbServeZone(); D[0] += walk.x - ex; D[1] += walk.z - ez; walk.x -= D[0]; walk.z -= D[1];   // 發球區看的是最後站的地方，不是路上
+  if (HG.t >= HG.T && (Math.hypot(D[0], D[1]) < 0.01 || HG.t > HG.T + 0.6)) HG.on = false;
+}
+const hgWrap = (go) => function (...a) { const { x, z, yaw, pitch } = walk, r = go.apply(this, a); hgFrom(x, z, yaw, pitch); return r; };
+vm2HomeGo = hgWrap(vm2HomeGo); vmPrepServe = hgWrap(vmPrepServe); vm6GoSpot = hgWrap(vm6GoSpot);
 // ---- 電腦第三人稱的聚焦鏡頭（2026-12-27 使用者「如果電腦版第三人稱也做這種聚焦鏡頭的功能呢」→「做，上測試站」）
 //   按住接球、舉球、攔網、扣球起跳：鏡頭往前推近一點，碰到球停 0.25 秒看清楚，再慢慢放回來
 //   電腦用滑鼠瞄準、準心固定在畫面正中間 → 只沿著「鏡頭到準心」那條線往前推＋視野收窄，準心指的那條線完全不變；不轉方向、不搶滑鼠

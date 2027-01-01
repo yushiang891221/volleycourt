@@ -834,82 +834,6 @@ function solveShot(p0, tx, tz, court, sg, Tmin) {
   }
   return new THREE.Vector3((tx - p0.x) / 2.6, (BALL_R - p0.y) / 2.6 + 4.9 * 2.6, (tz - p0.z) / 2.6);
 }
-function startSpike(jump) {
-  if (walk.emote?.keyframes) return;
-  if (walk.spike || walk.sit || walk.serve) return;
-  let own = null, incoming = null;
-  if (walk.hold) { const p0 = new THREE.Vector3(); walk.hold.getWorldPosition(p0); own = walk.hold; camera.remove(own); own.position.copy(p0); own.material = ballMat; delete own.userData.noPick; ballsGroup.add(own); walk.hold = null; skill.mode = null; $('wk-combo').hidden = true; }
-  else {
-    let best = null;
-    for (const b of balls) { if (b.rest > 0.3 || b.m.position.y < 1.0) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < (jump ? 3.4 : 2.2) && (!best || d < best.d)) best = { b, d }; }
-    if (!best) { toast('要有球才能扣：拿著球按左鍵（扣球），或等隊友把球舉過來時再按'); return; }
-    incoming = best.b; balls.splice(balls.indexOf(incoming), 1); if (incoming.room) netGrab();
-  }
-  const ct = courtAt(walk.x, walk.z, true), sg = ct ? Math.sign(ct.lx) || 1 : 1;
-  // 跳扣：沿著你面向的方向助跑（最多 2.2 m，不跨過網）；站著扣不助跑
-  const dir = [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
-  let run = 0;
-  if (jump) {
-    if (ct) { const r = (ct.c.rot * Math.PI) / 180, toNet = [-sg * Math.cos(r), sg * Math.sin(r)], along = dir[0] * toNet[0] + dir[1] * toNet[1]; run = along > 0.2 ? Math.max(0, Math.min(2.2, (Math.abs(ct.lx) - 0.9) / along)) : 1.2; }
-    else run = 1.2;
-  }
-  walk.target = null; targetMark.visible = false; walk.jump = null;
-  const ball = own || incoming.m; delete ball.userData.ball;
-  walk.spike = { t: 0, jump: !!jump, ct, sg, dir, x0: walk.x, z0: walk.z, run, hit: false, ball, from: ball.position.clone(), self: !!own, hitT: jump ? 1.0 : 0.5, endT: jump ? 1.7 : 0.95 };
-  hands.visible = true; pose = 'cock';
-}
-function updateSpike(dt) {
-  const s = walk.spike; s.t += dt; const t = s.t;
-  let eye = EYE;
-  if (s.jump) {
-    // 助跑 0–0.45s、蹲 0.45–0.65、跳 0.65–1.0、擊球 1.0、落地 1.0–1.45、站穩 1.7
-    const runP = ease(clamp(t / 0.45, 0, 1));
-    const nx = s.x0 + s.dir[0] * s.run * runP, nz = s.z0 + s.dir[1] * s.run * runP;
-    const ok = !s.ct || (() => { const [nlx] = toLocalOf(s.ct.c, nx, nz); return Math.sign(nlx) === s.sg && Math.abs(nlx) > 0.5; })();
-    if (ok) [walk.x, walk.z] = collide(nx, nz);
-    if (t < 0.45) eye = EYE + Math.sin(t * 20) * 0.02;
-    else if (t < 0.65) eye = EYE - 0.32 * ease((t - 0.45) / 0.2);
-    else if (t < 1.0) eye = EYE - 0.32 + 1.05 * Math.sin(((t - 0.65) / 0.35) * Math.PI / 2);
-    else if (t < 1.45) eye = EYE + 0.73 - 0.73 * ((t - 1.0) / 0.45) ** 2 - 0.12 * Math.max(0, (t - 1.35) / 0.1);
-    else eye = EYE - 0.12 * (1 - ease((t - 1.45) / 0.25));
-    walk.pitch = t < 0.45 ? 0.05 : t < 1.0 ? 0.05 + 0.4 * ease((t - 0.45) / 0.55) : 0.45 - 0.75 * ease(Math.min(1, (t - 1.0) / 0.4));
-  } else {
-    // 站著扣：拉弓（0–0.45s）、揮臂擊球（0.5s）、收手
-    eye = EYE - 0.04 * Math.sin(clamp(t / s.endT, 0, 1) * Math.PI);
-    walk.pitch += ((t < s.hitT ? 0.3 : -0.1) - walk.pitch) * (1 - Math.exp(-dt * 8));
-  }
-  // 擊球點跟著你現在面向的方向（還沒打到之前都可以用滑鼠微調）
-  const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
-  const reachY = s.jump ? EYE + 0.73 + 0.55 : EYE + 0.62;
-  const hitP = new THREE.Vector3(walk.x + fx * 0.45, reachY, walk.z + fz * 0.45);
-  // 球：自己的球從手上往前上方拋；隊友舉來的球從它現在的位置飄到擊球點
-  if (s.ball && !s.hit) {
-    const p = clamp(t / s.hitT, 0, 1), arc = Math.sin(p * Math.PI) * (s.self ? (s.jump ? 1.6 : 0.9) : 0.5);
-    s.ball.position.lerpVectors(s.from, hitP, p); s.ball.position.y += arc; s.ball.rotation.x += dt * 8;
-  }
-  pose = t < s.hitT - 0.02 ? 'cock' : 'swing';
-  if (t >= s.hitT && !s.hit) {
-    s.hit = true;
-    // 落點＝你面向的那條線：面向對面就落在網後（跳扣 4～7 m、站著扣 5～8 m），面向別處就照方向往前；瞄出界就是出界
-    let tx = walk.x + fx * (s.jump ? 6 : 8), tz = walk.z + fz * (s.jump ? 6 : 8);
-    const c = s.ct && s.ct.c;
-    if (c) {
-      const [lx, lz] = toLocalOf(c, walk.x, walk.z), [ax, az] = toLocalOf(c, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
-      const depth = s.jump ? 4 + Math.random() * 3 : 5 + Math.random() * 3, k = dlx * -s.sg > 0.05 ? (-s.sg * depth - lx) / dlx : 0;
-      if (k > 0) [tx, tz] = toWorldOf(c, lx + dlx * k, lz + dlz * k);
-    }
-    const p0 = s.ball.position.clone(), D = Math.hypot(tx - p0.x, tz - p0.z);
-    const v = solveShot(p0, tx, tz, c, s.sg, s.jump ? clamp(D * 0.05, 0.3, 0.7) : clamp(D * 0.07, 0.5, 1.0));
-    s.ball.userData.ball = { m: s.ball, v, rest: 0, spike: c ? { c, sg: s.sg } : null }; balls.push(s.ball.userData.ball);
-    if (NET.on) netBallHit(s.ball.userData.ball, s.jump ? 'spike' : 'hit');
-    recHit({ x: p0.x, y: p0.y, z: p0.z, v: v.length(), by: NET.me || 'me', kind: s.jump ? 'spike' : 'hit' });
-    while (balls.length > 8) { const old = balls.shift(); ballsGroup.remove(old.m); }
-    toast(s.jump ? '跳起來扣——！' : '扣！');
-  }
-  camera.position.set(walk.x, eye, walk.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch, walk.yaw, 0);
-  if (t > s.endT) { walk.spike = null; hands.visible = !!walk.hold; pose = 'hold'; if (s.jump) walk.pitch = -0.04; }
-}
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
 function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
 // 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
@@ -1065,7 +989,7 @@ function vbAimMake() {
 // 拿著球在發球區：鏡頭自己轉到看得到落點圈的高度（圈在畫面中間偏上、手上的球上面——以前圈在正中間，剛好被球頂擋住），自己轉視角 0.7 秒內不搶
 function vbServeView(a) {
   // 12-23 使用者「選發球位置後拋球的時候會把視角壓低，拋出去又抬頭看，影響流暢度」：蓄力拋球中不轉；這顆球拿到之後自己動過視角也不再轉回去
-  if (!a || !walk.hold || walk.air || walk.tossChg) return;
+  if (!a || !walk.hold || walk.air || walk.tossChg || (typeof HG !== 'undefined' && HG.on)) return;
   if (VB.svBall !== walk.hold) { VB.svBall = walk.hold; VB.svAt = performance.now(); }
   if ((walk.lookT || 0) > VB.svAt || performance.now() - (walk.lookT || 0) < 700) return;
   const d = Math.hypot(a.tx - camera.position.x, a.tz - camera.position.z), want = -Math.atan2(camera.position.y, d) - 0.12;

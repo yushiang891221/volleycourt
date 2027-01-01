@@ -8,7 +8,7 @@ const rd = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game', f), 'u
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i >= 0 && j > i, '找不到：' + a); return s.slice(i, j + b.length); };
 let push = cut(rd('12-match-2v2.js'), 'const BODY_PREV', '\n}\n'); const spawn = rd('07-z-room-spawn.js').replace('const SPAWN =', 'var SPAWN =');
 if (process.env.OLD) { const n = push.replace('id ? NET.me < id : Math.random() < 0.5', 'Math.random() < 0.5'); assert.notEqual(n, push); push = n; }
-assert(/roomSpawn\(ent\);/.test(rd('05-walk.js')) && /if \(SPAWN\.on\) roomSpawnStep\(\);\n  if \(dt > 0\) vbBodyPush/.test(rd('05-walk.js')) && /SPAWN\.early = others\.map/.test(rd('07-net.js')), '有接上');
+assert(/roomSpawn\(ent\);/.test(rd('05-walk.js')) && /if \(SPAWN\.on\) roomSpawnStep\(\);\n  if \(typeof HG [^\n]+\n  else \{\n    if \(dt > 0\) vbBodyPush/.test(rd('05-walk.js')) && /SPAWN\.early = others\.map/.test(rd('07-net.js')), '有接上');
 let now = 0; const WALL = 13.1, wall = (x, z) => [Math.max(-WALL, Math.min(WALL, x)), Math.max(-WALL, Math.min(WALL, z))], S = { x: -7, z: 13.5, nx: 0, nz: 1 }, E = { x: 13.5, z: 2, nx: 1, nz: 0 };
 function client(me, ent, search = '?room=A') {
   const c = { walk: { x: 0, z: 0, yaw: Math.random() * 6 }, camera: { position: { x: 0, z: 0 } }, VM: { on: false, ai: new Map() }, VB: {}, NET: { me, peers: new Map() }, location: { search }, URLSearchParams, performance: { now: () => now }, vmWireNow: () => now, SHARE_CLK: null, Math, WeakMap, Map, Object, sfx() {}, THREE: { Vector3: class {} }, roomSpectator: () => false, entryInfo: () => ent, collide: wall, document: null };
