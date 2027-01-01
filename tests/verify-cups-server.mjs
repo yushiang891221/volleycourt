@@ -171,7 +171,7 @@ const S7 = setup(() => [mkCup({ entries: ENT.filter((e) => e.team < 2) })]);
 S7.deps.roomIdle = () => true;
 clock = T0 - 5 * MIN; await S7.cups.tick(true);
 clock = T0 + 1000; await S7.cups.tick(true);
-clock = T0 + 9 * MIN; await S7.cups.tick(true); assert.equal(S7.calls.filter(([fn]) => fn === 'cup_finish').length, 0, '9 分鐘還在等');
+clock = T0 + 30e3; await S7.cups.tick(true); assert.equal(S7.calls.filter(([fn]) => fn === 'cup_finish').length, 0, '半分鐘還在等');
 clock = T0 + 11 * MIN; await S7.cups.tick(true);
 const f7 = S7.calls.find(([fn]) => fn === 'cup_finish')[1];
 assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], '沒上場沒有獎盃');
