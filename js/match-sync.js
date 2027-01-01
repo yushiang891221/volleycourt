@@ -12,8 +12,8 @@
       (!ball.f || (vector(ball.f, 4) && Math.abs(ball.f[3]) <= 30)) &&
       (!ball.floor || vector(ball.floor, 2)) && (!ball.j || vector(ball.j, 2));
   }
-  function sample(ball, seconds, radius = .105, spinSeconds = seconds) {
-    const t = clamp(seconds, 0, .5), p = ball.p.slice(), v = ball.v.slice();
+  function sample(ball, seconds, radius = .105, spinSeconds = seconds, longest = .5) {   // longest：最多往前推幾秒（網頁收不到消息時推久一點）
+    const t = clamp(seconds, 0, longest), p = ball.p.slice(), v = ball.v.slice();
     const a = ball.a || [0, 0, 0], acceleration = [a[0], a[1] - 9.8, a[2]];
     if (!ball.f) {
       // 推算到碰地板那一刻就停（不能讓左右前後繼續往前跑：快的扣球會多跑一公尺以上，加入者看到的落點跑到界外）

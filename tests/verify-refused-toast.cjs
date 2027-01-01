@@ -8,7 +8,7 @@ const code = cut('function vmWireInit(', 'function netOnMessage(') + cut('functi
 function page() {
   const said = [], timers = [], sent = [];
   const V3 = class { constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); } };
-  const c = vm.createContext({ VBMatchSync: sync, VB: { ts: 0.7 }, BALL_R: 0.105, Math, Date, performance: { now: () => 1000 }, THREE: { Vector3: V3 }, clamp: (n, a, b) => Math.max(a, Math.min(b, n)), setTimeout: f => timers.push(f), toast: s => said.push(s), NETSTAT: undefined, walk: {}, balls: [], netLat: () => 0, vmNums2: x => x, vbMarkSet() {}, netStatus() {}, vmSay() {}, vmDropHeld() {}, vmClearBalls() {}, sfx() {},
+  const c = vm.createContext({ VBMatchSync: sync, VB: { ts: 0.7 }, BALL_R: 0.105, BALL_OPEN: {}, Math, Date, performance: { now: () => 1000 }, THREE: { Vector3: V3 }, clamp: (n, a, b) => Math.max(a, Math.min(b, n)), setTimeout: f => timers.push(f), toast: s => said.push(s), NETSTAT: undefined, walk: {}, balls: [], netLat: () => 0, vmNums2: x => x, vbMarkSet() {}, netStatus() {}, vmSay() {}, vmDropHeld() {}, vmClearBalls() {}, sfx() {},
     NET: { me: 'a', on: true, tx: { publish: (t, d) => sent.push([t, d]) } }, VM: { on: true, host: false, hostId: 'srv', ai: new Map(), sc: [0, 0], team: [['a', 'b', 'aiA'], ['c', 'aiC']], phase: 'rally' } });
   c.vmMe = () => 'a'; c.vmTeamOf = id => c.VM.team.findIndex(t => t.includes(id));
   vm.runInContext(code, c); c.vmWireInit(false, { session: 's' });
