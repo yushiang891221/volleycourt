@@ -26189,6 +26189,7 @@ function vbFlying(b) {
 function vbDropAt(b) {
   const L = VM.on && b.wirePath, d = L && L.ball && !L.ball.floor ? L.ball : null, k = vbTouchKey(b), O = VB.dropAt && VB.dropAt.b === b ? VB.dropAt : null, own = !!O && (O.k === k || !!b.mine && O.mt === b.mineT);   // own＝還是同一下（自己碰的、裁判回覆也算）
   if (O && d && O.d === d) { if (own) O.k = k; return O; }   // 同一筆不用重算；自己剛碰到那一張球路還沒換，也先留著
+  if (vbDown(b) || VM.on && b.wireDown && vbSkid(b)) return O;   // 已經落地：留在落地前算好的落點；本機當裁判時沒有 wirePath，拿彈起來的球算會多出第二個落點
   if (d && d.dn != null) return own ? O : null;   // 裁判說碰地了、還沒判分：球已經在彈，不是新的落點
   const V = (a) => ({ x: a[0], y: a[1], z: a[2] }), q = d ? { v: V(d.v), acc: d.a ? V(d.a) : null, float: d.f ? { t: d.f[0], w: d.f[1], ph: d.f[2], a: d.f[3] } : null } : b, p = d ? V(d.p) : vbTruePos(b);
   let pr = vbPredict(p, q.v, BALL_R, q); if (!pr) return own ? O : null;
@@ -26232,8 +26233,9 @@ function vbRings() {
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
   /* 12-26 使用者「多數玩家會覺得沒看到落點圈 然後又把我人往那邊拉」→ 選「圈移到要站的地方」：平常圈在球落地的地方（看得出會不會出界）；
      接球、舉球輔助開始帶你跑（VB.stand，每格更新），圈 0.18 秒滑到你要站的位置，人剛好跑進圈裡；自己推方向、放開就滑回落點。地上永遠只有一個圈 */
-  let w; const now = performance.now(); w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) ? VB.stand : null;
-  const set = vbSetRing(now), t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null) || w || (typeof vbFlyRing === 'function' ? vbFlyRing() : null);   // set＝黃圈亮著：舉給你扣的那顆不再疊一個落點圈
+  let w; const now = performance.now(); w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) && vbFlying(VB.stand.b) /* 落地了就不再帶：不然會拿彈起來的球重算，圈沿地板衝出去（比賽、練習都會） */ ? VB.stand : null;
+  const up = (q) => (q && balls.includes(q.b) && !vbDown(q.b) ? q : null);   // 落地沒人碰就不再追：練習時彈起來的球照樣能接，只是圈不跳到第二個落點
+  const set = vbSetRing(now), t = up(VB.target) || up(VB.land) || w || (typeof vbFlyRing === 'function' ? vbFlyRing() : null);   // set＝黃圈亮著：舉給你扣的那顆不再疊一個落點圈
   const sp = t && VM.on && !t.b.next ? vbDropAt(t.b) : null; if (sp && w && w.t <= sp.t0) w = null;   // 有人碰到球了：上一球要站的地方不算
   const far = sp ? sp.far && !w : !!t && t.far, fast = !!t && (sp ? !far && sp.fast : t.fast);
   const M = far && VB.ringFar || VB.ringLand; VB.ringLand.visible = !!t && VBSettings.values.landing && !set && M === VB.ringLand; if (VB.ringFar) VB.ringFar.visible = !!t && VBSettings.values.landing && !set && M === VB.ringFar;

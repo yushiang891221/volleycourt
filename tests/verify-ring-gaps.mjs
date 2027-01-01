@@ -113,4 +113,17 @@ if (!process.env.SRC) {   // 1/2 使用者「不會有落點圈有問題亂顯�
   b.lk = 'dive'; Object.assign(T, { team: 0, n: 1, last: 'mate' }); now1({ p: [-5, 0.3, 0], v: [2, 8, 1] }, '撲救救起來'); now1({ p: [-4, 1.4, 0], v: [1, 6, -2] }, '裁判更正球路'); b.mine = true; b.mineT = now; b.lk = 'bump'; now1({ p: [-4, 1, 0], v: [2, 8, 0] }, '自己碰到'); Object.assign(T, { team: 0, n: 2, last: 'me' }); now1({ p: [-4, 1.1, 0], v: [3, 8, 1] }, '自己碰的，裁判改了球路'); b.mine = false;
   console.log('PASS 連線時整條球路只有一個落點；落地就收，換球路馬上換');
 }
+if (!process.env.SRC) {   // 1/2 本機當裁判（跟電腦打）和練習：按住接球帶你跑、沒接到又陡又快的重扣，球落地彈起來——圈留在落點附近、0.35 秒內收，不跟著彈起來的球跑
+  const L = (_, x, z) => [x, z];
+  for (const on of [true, false]) for (const [vx, vy, x0] of [[-14, -9, -1], [-18, -12, -0.5], [-9, -12, -3], [-6, 1, 1]]) for (const lead of [0.9, 0.5, 0]) for (const lift of [0.75, 0.55]) {
+    let now = 1e5; const b = { rest: 0, lk: 'spike', oppT: now, m: { position: { x: x0, y: 3.1, z: 0.4 } }, v: len({ x: vx, y: vy, z: 1 }) }, VB = { ts: 0.7, assistM: 5, ringLand: mesh(), ringFar: mesh(), ringSet: mesh(), ringPass: {}, ringHot: {} }, walk = { x: -7, z: 0, air: null }, VM = on ? { on, host: true, phase: 'rally', ball: b, c: {}, six: true, team: [['me'], ['foe']] } : { on };
+    const f = make({ performance: { now: () => now }, VB, walk, balls: [b], state: { net: 'n' }, NETS: { n: { h: 2.43 } }, VM, toLocalOf: L, toWorldOf: L, vmL: (x, z) => [x, z], vmMe: () => 'me', vmTeamOf: (q) => (q === 'me' ? 0 : 1), vmTouchNow: () => ({ team: 1, n: 3, last: 'foe' }), vmSide: (t) => (t ? 1 : -1), vmPosNow: () => ({ x: -7, z: 0 }), pfOther: () => false, vbCourt: () => ({ c: {}, lx: walk.x, lz: 0 }) });
+    const P = b.m.position, V = b.v, h = DT * 0.7; let hitT = 0, far = 0, last = 0;
+    for (let i = 0; i < 120; i++) { if (!hitT) { const p = f.ahead(P, V, 0.105, b); if (p) VB.stand = { b, x: p.x - lead, z: p.z, t: now }; }   /* 每一張都在帶你跑，落地那一刻才停 */
+      P.x += V.x * h; P.z += V.z * h; P.y += V.y * h - 4.9 * h * h; V.y -= 9.8 * h; if (P.y < 0.105) { P.y = 0.105; if (!hitT) { b.floorHit = [P.x, P.z]; b.floorT = hitT = now; } V.y = -V.y * lift; V.x *= 0.85; V.z *= 0.85; }
+      f(0, DT); f.rings(); now += 1000 / 60; const m = [VB.ringLand, VB.ringFar, VB.ringSet].find((r) => r.visible); if (hitT && m) { far = Math.max(far, Math.hypot(m.position.x - b.floorHit[0], m.position.z - b.floorHit[1])); last = now - hitT; } }
+    const why = `${on ? '跟電腦打' : '練習'} 球速 ${vx}/${vy}、站位差 ${lead}`; assert(hitT && last > 200 && last < 350, `${why}：落地後 ${last} 毫秒才收`); assert(far <= lead + 0.25, `${why}：落地後圈衝到 ${far.toFixed(2)} 公尺外`);
+  }
+  console.log('PASS 本機比賽、練習：帶你跑沒接到，落地彈起來圈也留在落點');
+}
 if (!process.env.SRC) { assert.equal(bad, 0, '有球在飛地上卻沒有圈'); assert.equal(two, 0, '同一時間只能有一個圈'); assert(hit.length > 50 && hit[Math.floor(hit.length * 0.95)] < 0.5, '圈要在真正落地的地方'); assert(flick <= legs * 0.001, '黃圈、白圈不要來回閃：' + flick + '／' + legs); assert.equal(wrong, 0, '掉在哪一邊，粗細要對'); console.log('PASS 落點圈：兩邊半場、每一下都有，不斷、不疊'); }
