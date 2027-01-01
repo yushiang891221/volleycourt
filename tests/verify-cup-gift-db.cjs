@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 (async () => {
   const db = await makeDb(); if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
   const SQL = (f) => fs.readFileSync(path.join(__dirname, '../supabase', f), 'utf8'); for (let i = 0; i < 2; i++) for (const f of ['100_cup_prize.sql', '101_cup_came.sql']) await db.exec(SQL(f));   // 100 包含 099 的全部；重貼不會壞；101＝進場打過的才發
-  { const old = await makeDb({ upto: 98 }); for (const x of ['100_cup_prize.sql', '101_cup_came.sql']) await old.exec(SQL(x)); const f = async (d) => (await d.query("select proname, md5(regexp_replace(prosrc, '--[^\n]*', '', 'g')) h from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1, 2")).rows; assert.deepEqual(await f(old), await f(db), '沒貼過 099 直接貼 100，結果一樣'); }
+  { const old = await makeDb({ upto: 98 }); for (const x of fs.readdirSync(path.join(__dirname, '../supabase')).filter((x) => /^\d+_.*\.sql$/.test(x) && parseInt(x, 10) >= 100).sort((x, y) => parseInt(x, 10) - parseInt(y, 10))) await old.exec(SQL(x));   /* 100 以後的全部照編號貼，以後加新檔不用改這裡 */ const f = async (d) => (await d.query("select proname, md5(regexp_replace(prosrc, '--[^\n]*', '', 'g')) h from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1, 2")).rows; assert.deepEqual(await f(old), await f(db), '沒貼過 099 直接貼 100，結果一樣'); }
   const RU = await import('../js/cup-rules.js'), one = async (u, sql, p) => (await db.as(u, `select ${sql} as v`, p))[0].v, sort = (a) => [...a].sort((x, y) => x - y);
   const top4 = async (br) => sort((await db.query('select public.cup_top4($1::jsonb) as v', [JSON.stringify(br)])).rows[0].v);
 
