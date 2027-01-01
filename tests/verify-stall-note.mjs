@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../src/gym/game/14-loop.js', import.meta.url), 'utf8');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, '找不到 ' + a); return src.slice(i, j); };
-const code = cut('const MATCH_PERF = {', '\n') + '\n' + cut('function matchPerfTick(', 'let GPU_NAME');
+const code = cut('const MATCH_PERF = {', '\n') + '\n' + cut('function lockTick(', 'let GPU_NAME');
 function game() {
   const notes = [], VM = { on: true, phase: 'rally', host: false, hostId: 'srv', netPaused: false, team: [['a'], ['b']], ai: new Map(), wire: { rxAt: 1 } }, walk = { on: true }, RP = { on: false }, document = { visibilityState: 'visible' };
   const g = new Function('VM', 'walk', 'RP', 'document', 'NET', 'PHONE_VIEW', 'phoneCalm', 'batStart', 'globalThis', code + '\nreturn { tick: matchPerfTick, note: matchStopNote, M: MATCH_PERF };')(VM, walk, RP, document, { lat: new Map() }, false, () => false, () => {}, { errReport: { note: (k, m, x) => notes.push([k, m, x]) } });
