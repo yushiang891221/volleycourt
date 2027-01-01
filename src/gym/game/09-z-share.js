@@ -262,7 +262,7 @@ window.VBShareCard = { has: () => SHARE_HX.some((c) => SHARE.best[c]), open: sha
 if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, fp: () => { TP.manual = false; }, pbx: () => [phoneBallX, typeof tpActive === 'function' && tpActive(), PHONE_VIEW, walkFov()], async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
   const av = makeAvatar('#F2B705', null, 0); await (av.real && av.real.ready); const tmp = new THREE.Group(); scene.add(tmp); tmp.add(av.g); av.g.position.set(0, 0, 8); av.g.rotation.y = Math.PI; REAL_AVS.add(av);
   const B0 = newBallMesh(); B0.position.set(0, 0.8, 7.5); tmp.add(B0);
-  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = vmWireNow() - 33; realSync(); }
+  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = av._rsFt = vmWireNow() - 33; realSync(); }
   const Bn = av.real.B, W = (b) => b.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)), info = { pel: W(Bn.pelvis), kn: W(Bn.calf_l), hl: W(Bn.hand_l), hr: W(Bn.hand_r), bumpW: av.real.bumpW, tk: av._tk };
   const cam = new THREE.PerspectiveCamera(40, 0.75, 0.05, 100); cam.position.set(3, 1, 8); cam.lookAt(0, 0.9, 8); renderer.render(scene, cam); const out = renderer.domElement.toDataURL('image/jpeg', 0.85);
   REAL_AVS.delete(av); scene.remove(tmp); return { info, out };

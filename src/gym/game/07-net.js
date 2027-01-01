@@ -1067,7 +1067,7 @@ function realSync() {
     if (av.real) { realSetAim(av); realHitAim(av); realBlkAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
     if (av === TP.av) fpbBefore(av);   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
-    av._capT = mid && av.real && av.real.hp && av.real.hp.t ? dt : Math.min(dt, fdt);   /* 27-01-01 剛切進隔格、或切回每格算：這一格只走一格的量，不一次補兩三格（js/avatar-real.js jointCap） */
+    av._capT = SHARE_CLK != null /* 分享圖一瞬間連跑幾十次，fdt 是 0：不能拿來限，不然腿和腰轉不動 */ || mid && av.real && av.real.hp && av.real.hp.t ? dt : Math.min(dt, fdt);   /* 27-01-01 剛切進隔格、或切回每格算：這一格只走一格的量，不一次補兩三格（js/avatar-real.js jointCap） */
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (typeof RPZ !== 'undefined') { if (RP.on || av._self) rpzApply(av); else if (RPZ.m.size) rpzTake(av); }   /* 重播照當下的骨架播（09-y-replay-pose.js） */
     if (mid) rsMid(av.real, now, calm); else if (av.real && av.real.hp) av.real.hp.t = 0;

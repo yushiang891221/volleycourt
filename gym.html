@@ -13777,7 +13777,7 @@ function realSync() {
     if (av.real) { realSetAim(av); realHitAim(av); realBlkAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
     if (av === TP.av) fpbBefore(av);   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
-    av._capT = mid && av.real && av.real.hp && av.real.hp.t ? dt : Math.min(dt, fdt);   /* 27-01-01 剛切進隔格、或切回每格算：這一格只走一格的量，不一次補兩三格（js/avatar-real.js jointCap） */
+    av._capT = SHARE_CLK != null /* 分享圖一瞬間連跑幾十次，fdt 是 0：不能拿來限，不然腿和腰轉不動 */ || mid && av.real && av.real.hp && av.real.hp.t ? dt : Math.min(dt, fdt);   /* 27-01-01 剛切進隔格、或切回每格算：這一格只走一格的量，不一次補兩三格（js/avatar-real.js jointCap） */
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (typeof RPZ !== 'undefined') { if (RP.on || av._self) rpzApply(av); else if (RPZ.m.size) rpzTake(av); }   /* 重播照當下的骨架播（09-y-replay-pose.js） */
     if (mid) rsMid(av.real, now, calm); else if (av.real && av.real.hp) av.real.hp.t = 0;
@@ -22729,7 +22729,7 @@ window.VBShareCard = { has: () => SHARE_HX.some((c) => SHARE.best[c]), open: sha
 if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, fp: () => { TP.manual = false; }, pbx: () => [phoneBallX, typeof tpActive === 'function' && tpActive(), PHONE_VIEW, walkFov()], async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
   const av = makeAvatar('#F2B705', null, 0); await (av.real && av.real.ready); const tmp = new THREE.Group(); scene.add(tmp); tmp.add(av.g); av.g.position.set(0, 0, 8); av.g.rotation.y = Math.PI; REAL_AVS.add(av);
   const B0 = newBallMesh(); B0.position.set(0, 0.8, 7.5); tmp.add(B0);
-  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = vmWireNow() - 33; realSync(); }
+  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = av._rsFt = vmWireNow() - 33; realSync(); }
   const Bn = av.real.B, W = (b) => b.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)), info = { pel: W(Bn.pelvis), kn: W(Bn.calf_l), hl: W(Bn.hand_l), hr: W(Bn.hand_r), bumpW: av.real.bumpW, tk: av._tk };
   const cam = new THREE.PerspectiveCamera(40, 0.75, 0.05, 100); cam.position.set(3, 1, 8); cam.lookAt(0, 0.9, 8); renderer.render(scene, cam); const out = renderer.domElement.toDataURL('image/jpeg', 0.85);
   REAL_AVS.delete(av); scene.remove(tmp); return { info, out };
