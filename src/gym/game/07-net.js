@@ -3017,7 +3017,7 @@ function vmWireDropPred(w) {
   const b = VM.ball, d = b && b.wireFrame, now = performance.now(), was = b && b.wirePrediction && d?.ball && b.wirePath ? vmWireAt(b, now) : null;
   w.pending = null; if (b) b.wirePrediction = null; if (!was || d.t0 == null) return;
   if (b.wireVisualError) was.add(b.wireVisualError); b.wirePath = { ball: d.ball, t0: d.t0, k: vmWireKey(d) };
-  const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < WIRE_FAR ? e : null;
+  const at = vmWireAt(b, now), e = was.sub(at); b.m.position.copy(at); /* 1/2 位置也要換到新球路：差距是跟它比的，不換的話這一格差距算兩次，球閃到兩倍高 */ b.wireVisualError = e.length() < WIRE_FAR ? e : null;
 }
 function vmWireRefused(w) {
   const { request, seen } = w.pending; globalThis.vbKeyStat?.('r_' + request.kind, true); vmWireDropPred(w);
