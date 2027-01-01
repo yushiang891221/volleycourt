@@ -1,6 +1,7 @@
 'use strict';
 // 12-25 遠處的人身體、短褲、鞋、護具併成一筆畫（js/far-merge.js）：併好的一件跟原本幾件的三角形、骨架、顏色、貼圖一模一樣
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict'), { pathToFileURL } = require('node:url'), root = path.resolve(__dirname, '..');
+let fg0 = null;
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-')), three = pathToFileURL(path.join(root, 'js/vendor/three-0.160.0/build/three.module.js')).href;
   try {
@@ -30,11 +31,14 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
     const gf = new T.Group(), KD = ['line', 'skin', 'iris', 'hl', 'white', 'line', 'line', 'brow'], RO = { skin: 0, white: 1, iris: 2, brow: 3, line: 3, hl: 4 }, face = KD.map((k, i) => { const tr = k === 'hl' || k === 'brow' || i === 5 || i === 6, m = new T.Mesh(geo(20, 12), new T.MeshToonMaterial({ map: new T.Texture(), color: 0x101010 * (i + 1), transparent: tr, alphaTest: k === 'iris' ? 0.5 : 0, side: tr ? T.DoubleSide : T.FrontSide })); m.material.polygonOffset = k === 'line'; m.userData.kind = k; m.renderOrder = 10 + RO[k]; gf.add(m); return m; });
     const edge = new T.Mesh(geo(20, 12), new T.MeshBasicMaterial()); edge.userData.of = face[1]; edge.userData.kind = 'skin'; const hair = new T.Mesh(geo(20, 12), new T.MeshToonMaterial({ map: t1 })); hair.userData.hair = 1; gf.add(edge, hair);
     const fk = () => F.faceMat(null), R1 = F.faceMerge(gf, fk, 1); assert(R1); assert.equal(R1.list.length, 8, '描邊、頭髮不併'); for (let i = 1; i < 8; i++) assert(R1.list[i].renderOrder >= R1.list[i - 1].renderOrder, '照原本的順序疊'); assert.equal(F.faceMerge(gf, fk, 2), R1, '沒變就用同一份');
-    const fg = R1.geo.attributes, fi = R1.geo.index.array, fu = R1.mat.userData.mf; let w = 0; R1.list.forEach((o, k) => { const a = o.geometry.attributes, m = o.material; for (const x of o.geometry.index.array) { const j = fi[w++]; assert.equal(fg.aP.getX(j), k); for (const n of ['position', 'normal', 'uv']) for (let e = 0; e < a[n].itemSize; e++) assert(Math.abs(a[n][G[e]](x) - fg[n][G[e]](j)) < 1e-6, `臉 ${n} 第 ${k} 片`); }
+    const fg = fg0 = R1.geo.attributes, fi = R1.geo.index.array, fu = R1.mat.userData.mf; let w = 0; R1.list.forEach((o, k) => { const a = o.geometry.attributes, m = o.material; for (const x of o.geometry.index.array) { const j = fi[w++]; assert.equal(fg.aP.getX(j), k); for (const n of ['position', 'normal', 'uv']) for (let e = 0; e < a[n].itemSize; e++) assert(Math.abs(a[n][G[e]](x) - fg[n][G[e]](j)) < 1e-6, `臉 ${n} 第 ${k} 片`); }
       assert.equal(k ? fu.t[k - 1].value : R1.mat.map, m.map); assert(Math.abs(fu.col.value[k * 3 + 1] - m.color.g) < 1e-6); const K = [...fu.k.value.slice(k * 4, k * 4 + 4)]; assert.equal(K[1], m.side === T.DoubleSide ? 1 : 0); assert.equal(K[2], m.polygonOffset ? 1 : 0); assert.equal(K[3], m.transparent ? 1 : o.userData.kind === 'skin' ? 2 : 0); }); assert.equal(w, fi.length);
     for (const o of face) if (o.userData.kind !== 'skin' && o.userData.kind !== 'brow') o.visible = false; 
     const R2 = F.faceMerge(gf, fk, 4); assert.equal(R2.list.length, 2, '更遠時只剩臉皮和眉毛'); assert.equal(R2.mat, R1.mat); face[1].material.customProgramCacheKey = () => 'x+mk+lit'; assert.equal(F.faceMerge(gf, fk, 100), null, '臉上有特徵的臉皮照舊自己畫');
     const s = fs.readFileSync(path.join(root, 'js/avatar-real.js'), 'utf8'); assert(/lv >= 2 && MG\.on/.test(s) && /MG\.swap\[i\]\.geometry = MG\.swap\[i \+ 1\]; MG\.swap\[i\]\.material = MG\.swap\[i \+ 2\]/.test(s), '畫完要換回來');
+    // 27-01-01 載入時先畫的分身（warmMats）每一欄的格式要跟真的那份一模一樣，不然 iPhone 開打後第一次畫到遠處的人又要重新準備（停 0.3 秒）；也都要是 4 個位元組的倍數
+    { const i = s.indexOf("q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k"), e = s.indexOf("F('aC', 2, 1);", i); assert(i > 0 && e > i, '找得到先備的分身'); const wg = new Function('THREE', `const ${s.slice(i, e)}F('aC', 2, 1); return q;`)(T).attributes, f = (x) => `${x.array.constructor.name}×${x.itemSize}${x.normalized ? '正規' : ''}`;
+      for (const [n, real] of [['身體', g], ['臉', fg0]]) for (const k in real) { assert(wg[k], `先備的分身少了 ${k}`); assert.equal(f(wg[k]), f(real[k]), `${n} ${k} 的格式`); assert.equal(real[k].array.BYTES_PER_ELEMENT * real[k].itemSize % 4, 0, `${n} ${k} 要 4 的倍數`); } }
     // 12-30 拿掉看不到的（js/far-hide.js）
     X.HIDE.on = true; const tri = (list) => new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(list.flat()), 3)).setAttribute('normal', new T.BufferAttribute(new Float32Array(list.length * 3).fill(1), 3)).setIndex(list.map((_, i) => i));
     const ball = new T.SphereGeometry(0.12, 24, 16), core = new T.SphereGeometry(0.05, 12, 8), I = new T.Matrix4(), one = (parts) => { const j = X.headSteps(parts, 1); for (;;) { const x = j.next(); if (x.done) return x.value; } };

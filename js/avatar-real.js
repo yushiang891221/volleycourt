@@ -1275,7 +1275,7 @@ export function warmMats() {
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const o of [{}, { alphaTest: 0.5 }, { transparent: true, depthWrite: false, forceSinglePass: true }, { map: null }]) g.add(new THREE.Mesh(geo, toon({ map, side, ...o })));
   g.add(...hairWarm(map, toon));   // 會甩的頭髮（12-13）
   for (const m of [...g.children]) { m.castShadow = !m.material.transparent && m.material.side !== THREE.BackSide; m.frustumCulled = false; }
-  { const b = new THREE.Bone(), q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k, v = 0) => q.setAttribute(n, new THREE.BufferAttribute(new Float32Array(4 * k).fill(v), k)); F('skinIndex', 4); F('skinWeight', 4, 0.25); F('aP', 1); F('aC', 2, 1);   // 遠處併成一筆的畫法也先準備好，第一次用到才不會停一下
+  { const b = new THREE.Bone(), q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k, v = 0, T = Float32Array) => q.setAttribute(n, new THREE.BufferAttribute(new T(4 * k).fill(v), k)); F('skinIndex', 4, 0, Uint16Array) /* 27-01-01 每一欄的格式要跟 far-merge.js 真的那份一模一樣：iPhone 換一種格式就要重新準備，等於白備 */; F('skinWeight', 4, 0.25); F('aP', 1); F('aC', 2, 1);   // 遠處併成一筆的畫法也先準備好，第一次用到才不會停一下
     const h = new THREE.Group(), m = new THREE.SkinnedMesh(q, mergedMat(TOON_RAMP)); m.add(b); m.bind(new THREE.Skeleton([b])); m.receiveShadow = true; m.frustumCulled = false; m.material.dispose = () => {};   /* 樣本用完會被丟掉：畫法要留著，不然第一次用到又要重新準備 */ h.add(m); patchLit(h, { value: 0 }); g.add(h);
     const fm = new THREE.Mesh(q, faceMat(TOON_RAMP)); fm.frustumCulled = false; fm.receiveShadow = false; fm.material.dispose = () => {}; g.add(fm); }
   patchLit(g); return g;
