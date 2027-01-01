@@ -8,21 +8,21 @@ const assert = require('node:assert/strict'), vm = require('node:vm'), fs = requ
 const { engine, source, constSource, Vector } = require('./tutorial-engine.cjs');
 const touch = fs.readFileSync(path.join(__dirname, '../src/gym/game/17-touch.js'), 'utf8').replace(/\r\n/g, '\n');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return s.slice(i, j); };
-const NEW = cut(touch, '    spike: {\n', '    dive: {'), GAP = touch.match(/const TAP_GAP = \d+;/)[0];
+const NEW = cut(touch, '    spike: {\n', '    dive: {'), GAP = touch.match(/const TAP_GAP = \d+;/)[0], LOW = cut(touch, '  const touchLowBall = ', '\n  };') + '\n  };';
 // 12-26 改之前（88715724）按下去、放開做的事
 const OLD = `spike: {
   down(p) { p.gyro = gyroLive(); GYRO.on = p.gyro; TOUCH.aim = { view: true }; const ground = !walk.air && !walk.jserve; vbPrimaryDown(false); if (ground && walk.chargeArmGround) vbJump('attack'); },
   up(p, dx, dy, dur) { TOUCH.aim = null; GYRO.on = false;
     if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) { walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); return; }
     const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); } },`;
-function play(code, taps, ballY, { set } = {}) {   // taps：[按下, 放開]（毫秒）；ballY：球一開始多高（決定幾秒後到手邊）；回傳打出去那一刻
-  const e = engine(), { c, walk } = e; Object.assign(c, { gyroLive: () => true, gyroWant: () => true, spkGyro: () => true, GYRO: {}, TOUCH: {}, vbTossStart() {}, vbTossRelease: () => false, touchAimOf: () => ({}), vbChgHud() {}, okOn: () => false, ROLE_SUPER: {}, vbManualSetCancel() {} });
+function play(code, taps, ballY, { set, vy = 0 } = {}) {   // taps：[按下, 放開]（毫秒）；ballY：球一開始多高（決定幾秒後到手邊）；回傳打出去那一刻
+  const e = engine(), { c, walk } = e; Object.assign(c, { gyroLive: () => true, gyroWant: () => true, spkGyro: () => true, GYRO: {}, TOUCH: {}, vbTossStart() {}, vbTossRelease: () => false, touchAimOf: () => ({}), vbChgHud() {}, okOn: () => false, ROLE_SUPER: {}, vbManualSetCancel() {}, vbOwnSide: () => true });
   c.CHG = { full: 0.42, sw0: 0.72, sw1: 0.88, over: 1, max: 1.2 };
   for (const n of ['vbPrimaryDown', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep']) vm.runInContext(source(n), c);
-  vm.runInContext(`${GAP.replace('const', 'var')} var ACT = { ${code} };`, c);
+  vm.runInContext(`${GAP.replace('const', 'var')} ${LOW.replace('const', 'var')} var ACT = { ${code} };`, c);
   let t = 0; walk.x = 12 + 2.2; walk.z = -8; c.camera.position.set(walk.x, c.EYE, walk.z);
   const [cx, cz] = [12, -8], r = 37 * Math.PI / 180; walk.x = cx + Math.cos(r) * 2.2; walk.z = cz - Math.sin(r) * 2.2; walk.yaw = Math.atan2(Math.cos(r), -Math.sin(r));   // 站網前 2.2 公尺、面向網子
-  c.camera.position.set(walk.x, c.EYE, walk.z); const H = c.vbHand(), b = { m: new c.THREE.Mesh(), v: new Vector(0, 0, 0), rest: 0 }; b.m.position.set(H.x, ballY, H.z); b.m.userData = { ball: b }; c.balls.push(b);
+  c.camera.position.set(walk.x, c.EYE, walk.z); const H = c.vbHand(), b = { m: new c.THREE.Mesh(), v: new Vector(0, vy, 0), rest: 0 }; b.m.position.set(H.x, ballY, H.z); b.m.userData = { ball: b }; c.balls.push(b);
   let hit = null; const hitAtk = c.vbHitAttack; c.vbHitAttack = (q, d, tip, chg) => { const n = c.balls.length; hitAtk(q, d, tip, chg); if (!hit) hit = { t: Math.round(t), tip: !!tip, chg: chg == null ? null : +chg.toFixed(3), v: [q.v.x, q.v.y, q.v.z].map((x) => +x.toFixed(4)), n }; };
   const ev = taps.flatMap(([a, z], i) => [[a, 'd', i, z - a], [z, 'u', i, z - a]]).sort((p, q) => p[0] - q[0]), P = taps.map(() => ({})); let i = 0, jumped = 0;
   for (; t < 1500; t += 1000 / 60) { while (i < ev.length && ev[i][0] <= t) { const [, k, n, dur] = ev[i++]; if (k === 'd') c.ACT.spike.down(P[n]); else c.ACT.spike.up(P[n], 0, 0, dur); } e.tick(1 / 60); if (walk.air) jumped = 1; if (hit) break; }
@@ -31,6 +31,11 @@ function play(code, taps, ballY, { set } = {}) {   // taps：[按下, 放開]（
 const js = JSON.stringify; let n = 0, tips = 0;
 for (const dur of [30, 60, 90, 110, 130, 150, 180, 210, 260, 330]) for (const y of [4.2, 4.8, 5.4, 6]) { const a = play(OLD, [[0, dur]], y), b = play(NEW, [[0, dur]], y); assert.equal(js(b), js(a), `點一下 ${dur} 毫秒、球高 ${y}：跟以前不一樣`); assert(b.jumped); if (b.hit) { n++; if (b.hit.tip) tips++; } }
 assert(n >= 20, '有打到的太少，等於沒測到 ' + n); console.log(`PASS 點一下「扣」40 種時機：跟改之前一模一樣（${n} 種有打到，其中 ${tips} 種本來就會變吊球）`);
+{   // 1-2 矮球（最高 2.2 公尺）：人不離地，點一下＝吊、按住再放＝站著打，球都往網子那邊、往上過去
+  const o = { vy: 3.4 }, tip = play(NEW, [[30, 90]], 1.6, o), hit = play(NEW, [[30, 330]], 1.6, o), was = play(OLD, [[30, 90]], 1.6, o);
+  assert.equal(was.jumped, 1); for (const [n, r, t] of [['點一下', tip, true], ['按住再放', hit, false]]) { assert(r.hit && !r.jumped, n + '：站著打到'); assert.equal(r.hit.tip, t); assert(r.hit.v[1] > 1, n + '：往上推過網'); }
+  console.log('PASS 矮球手機也能站著吊、站著打，不會先跳起來');
+}
 const y = 4.2, one = play(NEW, [[0, 60]], y); assert(one.hit && !one.hit.tip, '點一下＝扣');
 const two = play(NEW, [[0, 60], [300, 370]], y); assert(two.jumped && two.hit && two.hit.tip, '點兩下＝吊球 ' + js(two));
 const hold = play(NEW, [[0, 60], [250, 500]], y); assert(hold.hit && !hold.hit.tip && hold.hit.chg > 0.4, '點一下再按住＝蓄力扣 ' + js(hold)); assert(Math.hypot(...hold.hit.v) > Math.hypot(...two.hit.v), '蓄力扣比吊球快');

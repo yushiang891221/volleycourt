@@ -88,7 +88,7 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
   if (walk.hold && !VM.on) { const d = okAng(walk.yaw - PF.net - PF.off); PF.off = okAng(PF.off + (d - clamp(d, -1, 1)) * (1 - Math.exp(-10 * dt))); }   // 自己練球轉到背後再撿球：拿著球轉身，畫面要跟過去
   PF.yaw = PF.net + PF.off;   // 不會自己轉回網子（使用者不要視角自己轉）：拖到哪就停在哪，換邊、被排位置才擺正
   if (walk.air && walk.air !== PF.air) walk.air.camK = 0;   // 空中自動低頭是給舊鏡頭用的，會偷改落點
-  const jp = walk.jumpPrep, aim = !!(jp || walk.chargeArm) && !walk.air && pfPh() === 'rally' && !pfKeep(), to = PF.net + (pfPep() ? PF.off : clamp(PF.off, -PF_C.wide, PF_C.wide));
+  const jp = walk.jumpPrep, aim = !!(jp || walk.chargeArm || pfLow()) && !walk.air && pfPh() === 'rally' && !pfKeep(), to = PF.net + (pfPep() ? PF.off : clamp(PF.off, -PF_C.wide, PF_C.wide));
   if (aim) {   // 按下「扣」「跳」：身體轉到畫面前方，離地前剛好轉完（張數多少都一樣）；一開始就算好要轉多少（by、bp＝上一格最後的方向），之後自己轉手機瞄的全部加上去
     if (PF.to == null) { PF.tw = okAng(to - (PF.by ?? walk.yaw)); PF.p0 = PF.by == null ? walk.pitch : PF.bp; } else PF.tw += okAng(to - PF.to);
     const d = PF.tw * (jp ? Math.min(1, dt / Math.max(1e-6, 0.1 - jp.t)) : 1 - Math.exp(-25 * dt)); walk.yaw += d; PF.tw -= d; PF.to = to;
@@ -101,7 +101,8 @@ function pfStep(dt) {   // updateWalk 一開始、搖桿之前
 //   y、p＝轉多少（弧度，往左、往上為正）；big＝真的在轉，不是手在抖
 const pfTl = () => (typeof spkGyro === 'function' && !spkGyro() ? 0 : PF.tilt);   // 扣球選「滑動」：之前轉手機抬頭低頭多少，不帶進扣球的遠近
 function pfBlk() { return !!((walk.air && walk.air.block) || (walk.jumpPrep && walk.jumpPrep.kind === 'block')); }
-function pfAiming() { const a = walk.air || walk.jumpPrep; return !!(walk.hold || walk.chargeArm || (walk.setAim && !walk.setAim.shot) || (a && !a.block && a.kind !== 'block')); }
+const pfLow = () => !!(walk.swing && walk.swing.low && !walk.swing.done);   // 1-2 站著打矮球（17-touch.js touchLowBall）：放開到碰到球，方向照瞄的，身體不轉走；點得很快也要轉完
+function pfAiming() { const a = walk.air || walk.jumpPrep; return !!(walk.hold || walk.chargeArm || pfLow() || (walk.setAim && !walk.setAim.shot) || (a && !a.block && a.kind !== 'block')); }
 function pfGyro(y, p, big) {
   if (pfAiming()) { const k = walk.setAim ? PF_C.setG : 1; if (typeof setHoldGyro === 'function' && setHoldGyro(y * k)) return; walk.yaw += y * k; walk.pitch = clamp(walk.pitch + p * k, -1.2, 1.1); if (big) walk.lookT = performance.now(); return; }
   const o = PF.off, t = PF.offT; pfLook(-y); if (!big) PF.offT = t; PF.gy += okAng(PF.off - o); PF.tilt = clamp(PF.tilt + p, -0.4, 0.4);
@@ -113,7 +114,7 @@ function pfSetStart() { if (typeof setRawStart === 'function' && setRawStart()) 
 function pfBody(dt) { pfTurn(dt); PF.by = walk.yaw; PF.bp = walk.pitch; }
 function pfTurn(dt) {   // 身體面向哪裡（代替 vbCamAssist；只轉身，不移動、不動畫面）
   if (pfKeep() || BONK.on.has(vmMe())) return;   // 揮拳那一下：面向打的人，不轉走
-  if ((walk.air && !walk.air.block) || ((walk.jumpPrep || walk.chargeArm) && (GYRO.on || pfPh() === 'rally'))) return;   // 要扣球：pfStep 已經在轉；正在轉手機瞄準：不搶
+  if ((walk.air && !walk.air.block) || pfLow() || ((walk.jumpPrep || walk.chargeArm) && (GYRO.on || pfPh() === 'rally'))) return;   // 要扣球：pfStep 已經在轉；正在轉手機瞄準：不搶
   const now = performance.now(), n = PF.net + (pfPep() && !walk.air ? PF.off : 0), ease = (to, r) => { const m = 7 * dt; walk.yaw += clamp(okAng(to - walk.yaw) * (1 - Math.exp(-r * dt)), -m, m); };
   if (walk.air) return ease(n, 12);   // 攔網：正對網子
   walk.pitch += (PF_C.hit + pfTl() - walk.pitch) * (1 - Math.exp(-6 * dt));
