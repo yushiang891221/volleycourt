@@ -924,6 +924,10 @@ function shortsMats(R) {
   const ol = olMat(new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide })); ol.onBeforeCompile = (sh) => { moveVert(sh, U); olShader(sh, 0.0022, 'objectNormal'); }; ol.customProgramCacheKey = () => 'realShortsOl';
   return { m, ol };
 }
+//   模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面照真正的寬度平平貼上去，越靠近側邊越接回角度，前後才接得起來（12-13 基本球衣也一樣，以前只有球隊設計）；袖子照原本
+//   左右接起來的地方會跳一整圈，扣掉才不會出現一條線
+//   側邊線只到腋下，不畫到肩膀上
+//   無袖的袖洞滾邊
 function jerseyMats(R) {
   const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, ...moveUniforms(), uSlv: { value: new THREE.Color() }, uFlat: { value: R.T.jerseyW || 1 }, ...clothUniforms(R.T) };
   const patch = (sh, frag) => {
@@ -933,15 +937,15 @@ function jerseyMats(R) {
     sh.vertexShader = 'attribute vec3 tp;\nattribute vec4 cl;\nattribute float tt;\nattribute float edge;\nvarying vec4 vCl;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt; vEdge = edge; vCl = cl;');
     sh.fragmentShader = 'uniform vec3 uTrim, uSlv;\nuniform float uSide, uFlat;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + CLOTH_HEAD + sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + CLOTH_NORMAL).replace('#include <map_fragment>', `
       #ifdef USE_MAP
-        /* 模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面照真正的寬度平平貼上去，越靠近側邊越接回角度，前後才接得起來（12-13 基本球衣也一樣，以前只有球隊設計）；袖子照原本 */
+
         float aF = atan(abs(vTp.x), abs(vTp.z)) / 1.570796, off = mix(abs(vTp.x) / uFlat, 0.25 * aF, smoothstep(0.6, 1.0, aF)) * sign(vTp.x);
         vec2 dUv = vec2(vTp.z >= 0.0 ? 0.75 + off : 0.25 - off, vMapUv.y), gx = dFdx(dUv), gy = dFdy(dUv);
-        gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);   /* 左右接起來的地方會跳一整圈，扣掉才不會出現一條線 */
+        gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);
         diffuseColor *= textureGrad(map, dUv, gx, gy);
       #endif
       float sideD = abs(abs(atan(vTp.x, vTp.z)) - 1.5708);
-      float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt) * (1.0 - smoothstep(uPit.y - 0.03, uPit.y, vTp.y));   /* 側邊線只到腋下，不畫到肩膀上 */
-      side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));   /* 無袖的袖洞滾邊 */
+      float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt) * (1.0 - smoothstep(uPit.y - 0.03, uPit.y, vTp.y));
+      side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));
       diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);
 ${CLOTH_COLOR}`);
   };
