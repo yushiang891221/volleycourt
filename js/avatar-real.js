@@ -2480,8 +2480,8 @@ function jointCap(av, R, dt) {
   const far = Math.abs(g.x - C.x) + Math.abs(g.z - C.z) > 1.2; C.x = g.x; C.z = g.z;
   if (!CAP.on || av._fpv || far || dt > 0.099 || !C.ok) { C.ok = CAP.on && !av._fpv; N.forEach((n, i) => { if (B[n]) C.q[i].copy(B[n].quaternion); }); return; }
   if (dt <= 0) return;
-  const near = (A) => A && (A.on ? A.t < 0.06 : A.push >= 0 && A.push < 0.06), hit = near(av._spk) || near(av._snd) || near(av._blk) || (R.bbK || 0) > 0.05 || !!(av._db && av._dbw > 0.05) || !!av._srvBall, m = CAP.rate * Math.min(dt, av._capT ?? dt); let ch = false;
-  for (let i = 0; i < N.length; i++) { const b = B[N[i]]; if (!b) continue; const q = C.q[i]; if (!(hit && i < CAP.arm.length)) { const c = Math.min(1, Math.abs(q.dot(b.quaternion))), a = 2 * Math.acos(c); if (a > m) { b.quaternion.copy(q.slerp(b.quaternion, m / a)); ch = true; } } q.copy(b.quaternion); }
+  const near = (A) => A && (A.on ? A.t < 0.06 : A.push >= 0 && A.push < 0.06), hit = near(av._spk) || near(av._snd) || near(av._blk) || (R.bbK || 0) > 0.05 || !!(av._db && av._dbw > 0.05) || !!av._srvBall, m = CAP.rate * Math.min(dt, av._capT ?? dt), cm = Math.cos(Math.min(m, 3.1) / 2); let ch = false;
+  for (let i = 0; i < N.length; i++) { const b = B[N[i]]; if (!b) continue; const q = C.q[i]; if (!(hit && i < CAP.arm.length)) { const c = Math.abs(q.dot(b.quaternion)); if (c < cm) { b.quaternion.copy(q.slerp(b.quaternion, m / (2 * Math.acos(c)))); ch = true; } } q.copy(b.quaternion); }
   if (ch) R.root.updateMatrixWorld(true);
 }
 // 12-10 使用者「接球要確實打在前臂平台上、不穿模」（撲救也是）：墊球／撲救手型擺好之後，身邊有球（av._bball＝07-net.js realSync 找的、畫面上的球心；av._bballR＝畫面上的球半徑）
