@@ -13,8 +13,7 @@ const SRT = {
   px: 0.05, dead: 6, deadG: 14,          // 手機：手指 1 像素幾公尺；按下去先滑 6 像素才算（開著陀螺儀時 14，才不會跟轉手機打架）
   mouse: 0.5, deg: 0.25, slow: 4,        // 滑鼠：拿著球轉頭的一半（範圍小，照原本的會一碰就到底）；轉手機：1 度＝0.25 公尺，每秒 4 度以下是手抖不算
   skip: 0.3,                             // 滑鼠、轉手機、拖畫面：拋出後先動 0.3 公尺以上才算（抬頭看球時不小心碰到不算）
-  low: 0.35, lowT: 0.3,                  // 鏡頭：算數的滑動累積超過 0.35 公尺（滑鼠連同上面那段約 40 像素）才放低看黃條，用 0.3 秒放下去
-  up: 0, uv: 0,                          // 鏡頭現在多抬高幾成、變多快
+  slid: 0.35,                            // 算數的滑動累積超過 0.35 公尺＝真的滑過（提示的字收掉）
   still: 0.07, shake: 0.4,               // 放開前 0.07 秒內只動了 0.4 公尺以下＝手指放開的晃動，用晃之前的位置
 };
 const srtReach = (v) => SRT.min + (SRT.max - SRT.min) * Math.pow(clamp((SRT.v1 - v) / (SRT.v1 - SRT.v0), 0, 1), SRT.pow);
@@ -37,7 +36,7 @@ function srtNow() {
 function srtAdd(m, touch, skip = true) {   // 落點往右 m 公尺（畫面的右邊）
   const s = srtNow(); if (!s) return false;
   const T = s.tn; if (skip) { const a = T.raw; T.raw += m; const cut = (x) => Math.sign(x) * Math.max(0, Math.abs(x) - SRT.skip); m = Math.abs(a) >= SRT.skip ? m : cut(T.raw); if (Math.abs(a) >= SRT.skip) T.raw = a; }   // 過了一次就不再扣
-  T.mv += m; if (Math.abs(T.mv) > SRT.low) s.low = true;   // 真的在滑（滑到底、範圍很小也算）→ 鏡頭放低，到打出去之前不再抬回去
+  T.mv += m; if (Math.abs(T.mv) > SRT.slid) s.slid = true;   // 真的在滑（滑到底、範圍很小也算）
   T.want = clamp(T.want + m * T.side, T.lo, T.hi); T.touch = !!touch; return true;
 }
 const srtRad = (r) => { const s = srtNow(); return !!s && srtAdd(-r * s.tn.d * SRT.mouse, false); };   // 轉滑鼠（r＝往左幾弧度）
@@ -72,29 +71,37 @@ function srtStep(dt) {
   const now = performance.now(); T.h.push([now, T.want]); while (T.h.length > 2 && now - T.h[1][0] > SRT.still * 1000) T.h.shift();
   s.aim = srtAim(T);
 }
-// 1-1 使用者「有人反應原本抬頭看球的方式比較好 但這樣就不能轉線了」「視角還是沒有像之前看球那樣」
-//   → 拋出後跟加轉線之前一模一樣抬頭看球；玩家真的左右滑了才順順放低，看得到黃條。沒滑的人從頭到尾都是以前的畫面
-//   抬頭時黃條不在畫面裡 → 每次拋出後留一行短字，滑了就收掉；有三次發球真的滑過就不再說
+// 1-1 使用者「有人反應原本抬頭看球的方式比較好 但這樣就不能轉線了」→ 先做成「滑了才把鏡頭放低看地上的黃條」
+//   手機第一人稱放低以後球跑出畫面（高拋 1.5 秒裡有 1.1 秒看不到）→ 使用者「抬視角之後一樣有發球轉線的線在空中來提示」「四種都改 操作一致」：
+//   鏡頭從拋球到打到球都看球，滑不滑都一樣；轉線的線畫在空中、球的下面（srtBar）
+//   每次拋出後留一行短字，滑了就收掉；有三次發球真的滑過就不再說
 const srtSeen = (n) => { try { if (n != null) localStorage.setItem('vb.srvturn2', n); return +localStorage.getItem('vb.srvturn2') || 0; } catch (e) { return 9; } };
 const srtKnow = () => { const s = walk.jserve; if (s && s.knew) return; if (s) s.knew = true; if (srtSeen() < 3) srtSeen(srtSeen() + 1); };   // 這一球滑過了
 function srtTip() {
   const s = walk.jserve; if (!s || s.hit || s.swung || s.lock || s.t < JS_REL || !VM.on || !s.aim?.court || (typeof SRVT !== 'undefined' && SRVT) || (typeof TEACH !== 'undefined' && TEACH?.on)) return '';
   if (s.tip == null) s.tip = srtSeen() < 3;
-  if (s.low) { srtKnow(); s.tip = false; }
+  if (s.slid) { srtKnow(); s.tip = false; }
   return !s.tip ? '' : coarse() || document.body.classList.contains('touch-ui') ? '左右滑可以換線' : '左右移滑鼠可以換線';
 }
-// 放低多少 0～1（起步、停下都平順）
-function srtLow(s, dt = 0) { if (!s || !s.low) return 0; s.lowK = Math.min(1, (s.lowK || 0) + dt / SRT.lowT); return s.lowK * s.lowK * (3 - 2 * s.lowK); }
-// 看球抬頭最多抬多高：沒滑＝照以前（60 度）；滑了＝對面場地留在畫面下面
-function srtLook(s, dt) { const k = s.aim?.court ? srtLow(s, dt) : 0, a = 1.05; return k ? a + (Math.max(0.2, camera.fov * Math.PI / 360 - (tpActive() ? 0.34 : 0.46)) - a) * k : a; }
-// 電腦第三人稱：抬頭時鏡頭會沉到背後，自己的身體剛好擋住對面的落點 → 放低看黃條時鏡頭不沉下去，看的方向不變。打出去後慢慢回來
-function srtCam(dt, pos, to) {
-  const s = walk.jserve, on = s && !s.hit && s.aim?.court ? srtLow(s) : 0, w = on ? 12 : 7; [SRT.up, SRT.uv] = fpbSpring(SRT.up, SRT.uv, on, w, dt); if (SRT.up < 0.002 && !on) return;   // 有起步有減速
-  const h = SRT.up * (3 * Math.max(0, Math.sin(walk.pitch)) + 0.35); pos.y = Math.min(pos.y + h, state.building.H - 0.3); to.y += h;
+// 快打到球時視線轉回前方，但球不能跑出畫面：第一人稱最多只轉到球還在畫面上緣裡面 12 度
+function srtBack(up) { return Math.max(0.12, tpActive() ? 0 : Math.min(1.05, up - camera.fov * Math.PI / 360 + 0.21)); }
+// 空中的轉線線：中間＝沒轉，圓點＝現在轉到哪，兩頭＝最多到哪（蓄力越滿越短）。跟著球走、一直在球的下面；揮手後定住，打到球就收掉
+//   藍色那段＝發球課要滑進去的地方（SRVT.zone＝[從, 到]，球場左右）
+function srtBar() {
+  const s = walk.on && walk.jserve, T = s && !s.hit && s.t >= JS_REL && s.aim?.court && !RP.on ? s.tn : null; let el = VB.srtBar;
+  if (!T) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = VB.srtBar = document.createElement('div'); el.className = 'srt-bar'; el.innerHTML = '<i></i><u></u><b></b>'; $('walk-ui').appendChild(el); }
+  const p = vbScreen(s.ball.position), { ui } = viewBox(); if (p) el._p = p; const q = p || el._p; if (!q) { el.hidden = true; return; }
+  const k = Math.min(ui.width * 0.28, 420) / (SRT.max * 2), g = T.side, [bar, zone, dot] = el.children, z = typeof SRVT !== 'undefined' && SRVT && SRVT.zone, at = (v) => (v * g * k).toFixed(1), put = (o, a, b) => { o.style.left = Math.min(a * g * k, b * g * k).toFixed(1) + 'px'; o.style.width = (Math.abs(b - a) * k).toFixed(1) + 'px'; };
+  el.hidden = false; el.classList.toggle('off', !s.aim.inside); el.classList.toggle('dim', !(z && SRVT.ph === 'turn') && (!!s.swung || s.ball.position.y - vbHand(true).y < 0.14 * (9.8 * (s.t - JS_REL - (s.z || 0)) - s.v0.y)));   // 再 0.14 秒到手：變淡，不擋手和球（停住教換線時要清楚）
+  el.style.transform = `translate(${clamp(q.x, 90, ui.width - 90).toFixed(1)}px, ${clamp(q.y + q.r + 24, 64, ui.height - 36).toFixed(1)}px)`;
+  put(bar, T.lo, T.hi); dot.style.transform = `translateX(${at(T.at)}px)`; zone.hidden = !z;
+  if (z) { const c = (v) => clamp(v - T.base.tlz, T.lo, T.hi); put(zone, c(z[0]), c(z[1])); }
 }
 // 力道條不要蓋住對面場地：會蓋到就移到場地外側（右撇子往右、左撇子往左）
 function srtClear(x, y, el, R) {
-  const s = walk.jserve, a = s && !s.hit && s.aim; if (!a?.court || !s.low && !(typeof pfCam === 'function' && pfCam())) return x;   // 沒滑：力道條也在以前的位置（手機第三人稱的鏡頭本來就看得到對面場地，照樣讓開）
+  const s = walk.jserve, a = s && !s.hit && s.aim; if (!a?.court || !(typeof pfCam === 'function' && pfCam())) return x;   // 只有手機第三人稱的鏡頭看得到對面場地，要讓開；其他的抬頭看球，力道條在原本的位置
   const w = el.offsetWidth || 32, h = el.offsetHeight || 178, left = myLeft(); y = clamp(y, 40, R.height - h - 14); let e = left ? 9e9 : -9e9, t = 9e9, b = -9e9;
   for (const d of [3, 9]) for (const z of [-4.5, 4.5]) {
     const [X, Z] = toWorldOf(a.court, -a.sg * d, z), v = new THREE.Vector3(X, 0, Z).project(camera); lensNdc(v); if (v.z > 1) return x;

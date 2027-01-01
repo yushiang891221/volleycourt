@@ -3399,7 +3399,7 @@ function tpBegin(dt) {
     const c = okCamPlace(dt); camera.position.set(inX(c.x), Math.min(c.y, state.building.H - 0.3), inZ(c.z)); camera.lookAt(c.lx, c.ly, c.lz); camera.updateMatrixWorld(true); return true;
   }
   pos.x = inX(pos.x); pos.z = inZ(pos.z); { const lo = mapCamLow(pos.x, pos.z); if (walk.jserve) pos.y = lo + Math.log1p(Math.exp(4 * (pos.y - lo))) / 4; /* 發球抬頭：鏡頭沉到最低時慢慢停，不是撞到底 */ pos.y = clamp(pos.y, lo, state.building.H - 0.3); }
-  const to = E.clone().addScaledVector(f, 2.5); if (typeof srtCam === 'function') srtCam(dt, pos, to); camera.position.copy(pos); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
+  const to = E.clone().addScaledVector(f, 2.5); camera.position.copy(pos); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
   if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt); camera.updateMatrixWorld(true);
   return true;
 }

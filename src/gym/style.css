@@ -340,6 +340,12 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 @keyframes cgOut { 0% { transform: skewX(-6deg) scale(1.12, 1.03); opacity: 1; } 30%, 65% { transform: skewX(-6deg) scale(1); opacity: 1; } 100% { transform: skewX(-6deg) scale(1); opacity: 0; } }
 /* 發球拋法條（2026-12-23 使用者「發球是不是也要改成跟這一樣好看」）：同一套外觀，固定在準心右邊 */
 .wk-toss { position: absolute; left: calc(50% + 70px); top: 50%; width: 32px; height: 178px; margin-top: -89px; z-index: 30; pointer-events: none; } .wk-toss[hidden] { display: none; }
+/* 發球轉線的線：在空中、球的下面（06-z-serve-turn.js srtBar）。黃＝能滑到的範圍、圓點＝現在轉到哪、藍＝發球課的目標 */
+.srt-bar { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; transition: opacity .12s; } .srt-bar[hidden], .srt-bar u[hidden] { display: none; }
+.srt-bar i, .srt-bar u { position: absolute; top: -4px; height: 8px; background: #F2B705; box-shadow: 0 0 0 3px #101723; } .srt-bar u { background: #65DFFF; box-shadow: none; }
+.srt-bar i::before, .srt-bar i::after { content: ""; position: absolute; top: -6px; width: 6px; height: 20px; background: inherit; box-shadow: 0 0 0 3px #101723; } .srt-bar i::before { right: 100%; } .srt-bar i::after { left: 100%; }
+.srt-bar b { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #F2B705 0 4px, #101723 4.5px 7px, #FFF4DF 7.5px 10px, #101723 10.5px); }
+.srt-bar.off i { background: #9AA0A8; } .srt-bar.dim { opacity: .3; }
 .wk-toss .ts { background: rgba(255,184,28,.3); border-bottom: 2px solid #FFB81C; } .wk-toss .tf { background: rgba(127,224,212,.2); border-bottom: 2px solid #7FE0D4; }
 .wk-toss .c-spin { color: #FFB81C; } .wk-toss .c-float { color: #7FE0D4; } .wk-toss .c-spin, .wk-toss .c-float, .wk-toss .c-tap { transform-origin: 0 50%; }
 .wk-toss[data-z="tap"] b { background-color: #7C889C; } .wk-toss[data-z="spin"] b { background-color: #FFB81C; }
