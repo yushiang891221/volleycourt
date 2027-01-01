@@ -32,9 +32,11 @@ function dvlStep(a, av, x, z, dt) {   // 回傳 [x, z]：畫面上的人要站�
   const S = a._dvl || (a._dvl = { x: 0, z: 0, px: x, pz: z, vx: 0, vz: 0, tc: -9, t: 0, k: 0 }); S.t += dt;
   if (dt > 1e-4) { const ux = (x - S.px) / dt, uz = (z - S.pz) / dt, k = Math.hypot(ux, uz) > 14 ? 0 : 0.5; S.vx += ((k ? ux : 0) - S.vx) * 0.5; S.vz += ((k ? uz : 0) - S.vz) * 0.5; } S.px = x; S.pz = z;
   { const v = dv0(a) && S.hard === undefined ? dvlBallV(VM.ball) : null; if (v) S.hard = v.length() / (VB.ts || 1) > DVL.hard; else if (!dv0(a)) S.hard = undefined; } av._dvAi = S.hard === undefined ? null : S;
+  /* 01-02 這次是撲空（沒撲到）：不能再把人挪到手剛好碰球，不然看起來摸到了球卻直接落地。已經挪的照下面滑回去；手和身體也不貼過去（07-net.js avDiveBall 看 _dvMiss） */
+  const miss = av._dvMiss = VM.host ? a.wf > VM.t : !!a.wfNet; if (miss) { a._cp = null; S.k = 0; }
   if (!DVL.on || a.y > 0.05 || VM.phase === 'serve') { S.k = 0; S.x = S.z = 0; return [x, z]; }
   if (!dv0(a)) S.d0 = S.t;
-  const dv = dv0(a), P = S.k === 2 || (dv && vmTouchNow().last === a.id) ? null : dvlKeep(a) || dvlPlan(a, x, z, S.vx, S.vz); let gx = 0, gz = 0, tau = 0.2;
+  const dv = dv0(a), P = miss || S.k === 2 || (dv && vmTouchNow().last === a.id) ? null : dvlKeep(a) || dvlPlan(a, x, z, S.vx, S.vz); let gx = 0, gz = 0, tau = 0.2;
   if (P && P[0] < DVL.lead && (a._cp || dvlMine(a, P))) {
     if (!VM.host && VM.wire && DVL.pre) dvlEarly(a, P, dv, dt);
     const sd = dv ? (a.pose === 10 ? 0 : a.pose === 12 ? 1 : -1) : P[6]; let ux = P[4], uz = P[5];   // 魚躍：面對球飛來的方向；側撲：往那一側

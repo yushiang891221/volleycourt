@@ -945,6 +945,7 @@ function blkPose(av, P, air) {
     let Q = t < T1 && u <= 0 ? avMix(S, AVP.blkRise, blkEase(t / T1)) : avMix(AVP.blkRise, P, u);
     const down = y < A.y - 1e-4 || (y === A.y && A.dw); A.dw = down; A.y = y;
     if (down && y < 0.5 && !A.on && now - A.hit > 250) Q = avMix(Q, AVP.blkDown, blkEase((0.5 - y) / 0.4));   // 往下掉、沒有球要來：手收回臉前
+    if (air && S && S.kn && P.kn && t < 0.15) { const e = blkEase(t / 0.15); Q = { ...Q, hip: [0, 1].map((i) => S.hip[i] + (P.hip[i] - S.hip[i]) * e), kn: [0, 1].map((i) => S.kn[i] + (P.kn[i] - S.kn[i]) * e) }; }   // 27-01-02 人已經離地了：腿從現在的樣子直接伸直，不要先一格蹲下去再彈起來（整個人掉 13 公分）；手照舊
     return { ...Q, bk: 1, kf: 1, touch: 'block' };
   }
   if (A.st === 2) {
@@ -1015,7 +1016,7 @@ const RS_BP = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), ne
 const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16, rsSlowPc = false;
 // 12-25 使用者「繼續把安卓 6 對 6 拉到 50 張」「先上測試站看」：遠處的人隔格算以前只在每秒 40 張以上才開（怕一頓一頓），最卡的手機反而省不到 → 放寬到每秒 20 張；
 //   不到 50 張時沒算的那格不再停在舊動作：算好的那格先畫「上一次跟這次的中間」，下一格才畫到位 → 手腳照樣每格都在動（只晚半步，約一格），踩地的腳也不會一格滑一格停
-const RSH = { ms: 50, mid: 20 };   // 平均一格不到 ms 毫秒才隔格；超過 mid 毫秒才補中間
+const RSH = { ms: 50 };   // 平均一格不到 ms 毫秒才隔格
 function rsPut(R, P, Q, u = 0.5) {   // 骨頭擺成 P（有給 Q＝擺成 P、Q 中間，u＝靠 Q 幾成）
   const b = R.skel.bones, n = b.length, o = R.root, v = 1 - u;
   for (let i = 0; i <= n; i++) {
@@ -1052,11 +1053,11 @@ function realSync() {
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const fdt = Math.max(0, Math.min(0.1, (clk - (av._rsFt || clk)) / 1000)); av._rsFt = clk; k++;   /* 12-17 改名 _rsFt：以前叫 _ft，跟 avDrive 撲救計時 av._ft 同名，把撲救時間蓋成時鐘 → 所有人撲救都直接跳到站起來（使用者「撲救的時候都站著」） */
-    let mid = false, calm = 0;
+    let mid = false, calm = 0; if (av.body.position.y > 0.03) av._skyT = now;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
       let nearB = false; for (let i = 0; i < nb; i++) if (RS_BP[i].distanceToSquared(RS_S.center) < 25) { nearB = true; break; }   /* 離球 5 m 內不降級 */
-      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
+      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && !(now - av._skyT < 350) /* 27-01-02 空中到落地 0.35 秒內每格算：剛落地就切進隔格，會停一格再一次掉兩格 */ && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av /* 27-01-01 幾張都補中間：以前 50 張以上不補，沒算的那格人往前走、腳跟著平移，下一格又彈回原地 */, 2) : 1;
       if (step > 1 && (rsN + k) % step !== 0) { if (calm) rsNext(av.real); else { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); } footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.max(0, Math.min(0.1, (clk - (av._rt || clk)) / 1000)) * rpDiveK(av); av._rt = clk; rsTrue(av.real);
@@ -1066,6 +1067,7 @@ function realSync() {
     if (av.real) { realSetAim(av); realHitAim(av); realBlkAim(av); realRecvAim(av); if (av._bball || av._rcv.on) av._bball = realRecvBall(av, av._bball); }
     if (av === TP.av) fpbBefore(av);   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     if (BALL_OPEN.wet) paddyLie(av, false);
+    av._capT = SHARE_CLK != null /* 分享圖一瞬間連跑幾十次，fdt 是 0：不能拿來限，不然腿和腰轉不動 */ || mid && av.real && av.real.hp && av.real.hp.t ? dt : Math.min(dt, fdt);   /* 27-01-01 剛切進隔格、或切回每格算：這一格只走一格的量，不一次補兩三格（js/avatar-real.js jointCap） */
     try { driveReal(av, dt); if (BALL_OPEN.wet) paddyLie(av, true); /* 水田：趴下的人浮在水面上，不會整個人沉進水裡 */ } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (typeof RPZ !== 'undefined') { if (RP.on || av._self) rpzApply(av); else if (RPZ.m.size) rpzTake(av); }   /* 重播照當下的骨架播（09-y-replay-pose.js） */
     if (mid) rsMid(av.real, now, calm); else if (av.real && av.real.hp) av.real.hp.t = 0;
@@ -1355,6 +1357,7 @@ function avDiveBall(av, dt) {
     }
     av._dbL = false; av._dbB = null; av._dbT = null; if (av._db) av._dbw = Math.max(0, (av._dbw || 0) - dt * 2.5); return;
   }
+  if (av._dvMiss) { av._dbT = av._dbB = av._dbN = null; av._dbL = false; if (av._db) av._dbw = Math.max(0, (av._dbw || 0) - dt * 2.5); return; }   // 01-02 電腦撲空：手照撲出去的樣子伸，不貼球、身體不補過去（07-z-dive-lead.js dvlStep）
   const T0 = av._dbT; av._dbT = null; if (T0 == null) av._dvm = 0.6;   // 身體最多補幾公尺：平常 0.6；別人的畫面會晚一點點，碰球那刻人還離球 1.3 m 以上 → 多補到 1
   (av.spine || av.g).getWorldPosition(DB_C);
   let best = null, bd = 4.5;
@@ -1411,6 +1414,8 @@ const diveT = (t) => (t < 0.2 ? t + 0.04 * (1 - (t / 0.2) ** 2) : t), diveTF = (
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
   gesStep(av, P, sp);
+  if (air && !av._air0 && av._b && av.real && ((av.real.step && av.real.step.W > 0.5) || (av.real.moc && av.real.moc.w > 0.5))) for (let i = 0; i < 2; i++) { av._b.kn[i] = Math.min(av._b.kn[i], 0.3); av._b.hip[i] = clamp(av._b.hip[i], -0.1, 0.15); }   // 27-01-02 站著、跑著的腿是腳步在擺，底下藏著的蹲姿看不到；一離地腳步放手就露出來，整個人先掉 12 公分再起跳 → 離地那一刻先拿掉
+  av._air0 = air;
   P = spkPose(av, P, air); if (P.bow && !av._fpv) P = avBow(P); P = blkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   av._lowK = air ? 0 : P.low || 0;   // 蹲著舉球：真人模型不要為了搆球把人往上抬（js/avatar-real.js）
@@ -1434,6 +1439,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
     // 起身（撲救結束、fa 往 0 退）：腿先收回身體下面，不要上身都起來了腿還照撲出去的樣子往後伸直拖在地上（2026-11-24 使用者：撲救站起來腳被拉成很斜）
     if (!F && fa < 0.995) { const Lg = avMix(P0, DK.pose, fa * fa); P = { ...P, hip: Lg.hip, kn: Lg.kn, hab: Lg.hab, ankle: Lg.ankle }; }
   }
+  if (air) av._airAt = now; else if (!DK && !F && av._airAt && now - av._airAt < 350 && (P.gait ?? 1) < 0.3 && !P.lie && !P.emo) P = { ...P, hip: [0.3, 0.22], kn: [0.55, 0.45], hab: [0.1, 0.1], ankle: undefined, gait: 0.8 };   // 27-01-01 連線時空中姿勢比高度晚 0.1～0.15 秒收掉：人已經落地、腿還照空中勾在後面，變成跪在地上 → 腳先照站著踩，手照舊
   const B = av._b || (av._b = { sh: [[P.sh[0][0], P.sh[0][1]], [P.sh[1][0], P.sh[1][1]]], el: [...P.el], hip: [...P.hip], kn: [...P.kn], hab: [...(P.hab || [0, 0])], shy: [...(P.shy || [0, 0])], shr: [...(P.shr || [0, 0])], sp: P.sp, tw: P.tw || 0, arm: P.arm ?? 1, gait: P.gait ?? 1 });
   const L = (a, b) => a + (b - a) * k;
   const kl = air && P.hd && !P.kf && !F ? Math.min(k, 0.28) : k, Lg = (a, b) => a + (b - a) * kl;   // 空中揮臂：手先甩，勾在後面的腿慢一點收回來（不然兩格就變直）
@@ -1446,6 +1452,11 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (soft) for (let i = 0; i < 2; i++) { B.sh[i][0] = S(B.sh[i][0], P.sh[i][0], i * 5); B.sh[i][1] = S(B.sh[i][1], P.sh[i][1], i * 5 + 1); B.el[i] = S(B.el[i], P.el[i], i * 5 + 2); B.hip[i] = S(B.hip[i], P.hip[i], i * 5 + 3); B.kn[i] = S(B.kn[i], P.kn[i], i * 5 + 4); }
   for (let i = 0; i < 2; i++) { if (!soft) { B.sh[i][0] = L(B.sh[i][0], P.sh[i][0]); B.sh[i][1] = L(B.sh[i][1], P.sh[i][1]); B.el[i] = L(B.el[i], P.el[i]); B.hip[i] = Lg(B.hip[i], P.hip[i]); B.kn[i] = Lg(B.kn[i], P.kn[i]); } B.hab[i] = L(B.hab[i], (P.hab || [0, 0])[i]); B.shy[i] = L(B.shy[i], (P.shy || [0, 0])[i]); B.shr[i] = L(B.shr[i], (P.shr || [0, 0])[i]); }
   B.sp = soft ? S(B.sp, P.sp, 10) : L(B.sp, P.sp); B.tw = soft ? S(B.tw, P.tw || 0, 11) : L(B.tw, P.tw || 0); B.arm = L(B.arm, P.arm ?? 1); B.gait = L(B.gait, P.gait ?? 1);
+  // 27-01-01 扣完、跳起來之後落地：在空中勾在後面的小腿一直沒放下來，膝蓋先碰地跪一格、下一格又彈成站著（腳踝一格轉 150 度、人掉 38 公分）
+  //   → 往下掉、再 0.22 秒就到地面時腿先伸下去等著落地。只動畫面；av._ldw＝伸了幾成（js/avatar-power.js 空中的勾腿也跟著放）
+  { const y = Math.max(0, av.body.position.y), vy = (y - (av._ly ?? y)) / dt; av._ly = y; av._vy = (av._vy || 0) + (vy - (av._vy || 0)) * Math.min(1, dt * 30);
+    const tl = air && !F && !DK && av._vy < -0.5 ? (av._vy + Math.sqrt(av._vy * av._vy + 19.6 * y)) / 9.8 : 9, u = clamp(1 - (tl - 0.03) / 0.19, 0, 1); av._ldw = u * u * (3 - 2 * u);
+    if (av._ldw > 0) { const q = 1 - Math.exp(-dt * 26 * av._ldw); for (let i = 0; i < 2; i++) { B.kn[i] += (Math.min(B.kn[i], 0.3) - B.kn[i]) * q; B.hip[i] += (clamp(B.hip[i], 0.12, 0.4) - B.hip[i]) * q; } } }
   B.ankle = [0, 1].map(i => L(B.ankle?.[i] || 0, P.ankle?.[i] || 0));
   B.head = [0, 1].map(i => L(B.head?.[i] || 0, P.head?.[i] || 0)); B.lean = soft ? S(B.lean || 0, P.lean || 0, 12) : L(B.lean || 0, P.lean || 0);
   // 速度、加速度、轉彎速度（都平滑過，不會一頓一頓）

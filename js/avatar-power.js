@@ -78,7 +78,7 @@ export function powerStep(av, R, dt, ds, jy, K) {
     const hi = ease((jy - 0.45) / 0.3), ball = A.on ? ease(1 - (A.t - 0.05) / P.lead) : A.push >= 0 ? 1 - ease((A.push - P.hold) / 0.22) : 0, idle = !A.on && A.push < 0 ? ease((jy - 0.8) / 0.18) * 0.75 : 0;   // 沒有球來：到最高點也往前壓一下
     const p = Math.max(ball, idle) * hi, rise = Math.sin(Math.PI * c01((S.bt - 0.1) / 0.45)) * (1 - p), dn = S.dn ? ease((0.75 - jy) / 0.5) : 0;
     if (A.on || A.push >= 0) rate = 40; T.a = P.press * p + (A.push >= P.hold ? P.back * Math.sin(Math.PI * c01((A.push - P.hold) / 0.4)) : 0); T.th = P.trail * rise + P.kick * p - 0.1 * dn; T.kn = P.knee * rise + 0.06 * p + 0.12 * dn;
-    dip = P.dip * ds * Math.sin(Math.PI * c01((S.bt + 0.02) / (P.push + 0.02))) * (A.on ? c01((A.t - 0.04) / 0.1) : A.push >= 0 ? 0 : 1);
+    dip = Math.min(S.dip + 3.7 * ds * D /* 27-01-02 每秒最多蹲 3.7 公尺：以前起跳第一格就蹲 9～12 公分，整個人先掉下去再上來；現在跟離地的速度差不多，髖平平地往上走 */, P.dip * ds * Math.sin(Math.PI * c01((S.bt + 0.02) / (P.push + 0.02))) * (A.on ? c01((A.t - 0.04) / 0.1) : A.push >= 0 ? 0 : 1));
   } else { S.on = null; S.q = 9; }
   if (!act && !S.live) return;
   // 換姿勢那一格軀幹會突然彎過去：多出來的先扣住，分幾格補完
@@ -95,7 +95,7 @@ export function powerStep(av, R, dt, ds, jy, K) {
   const sh = act !== 'set' && jy > 0.05 && !(act === 'block' && S.dip) ? B['upperarm_' + (av.left ? 'l' : 'r')] : null, s0 = sh && K.wpos(sh), pv = jy > 0.05 ? S.pv : 0, lean = a + (S.dip && act !== 'serve' ? 0.5 * S.dip : 0);
   if (Math.abs(pv) > 0.002) turn(B.pelvis, UP, pv);   // 站在地上不轉髖，腳才不會滑
   if (Math.abs(lean) > 0.002 || Math.abs(S.y - pv) > 0.002) { ['spine_01', 'spine_02', 'spine_03'].forEach((n, i) => turn(B[n], L, lean * SP[i], S.y - pv, SP[i])); turn(B.neck_01, L, -lean * 0.75, -S.y); }   // 頭留在原來的方向看球
-  if (jy > 0.05 && (S.th || S.kn)) for (const x of ['l', 'r']) { const f = (x === 'l') === !!av.left ? 1 : 0.75; turn(B['thigh_' + x], L, S.th * f); turn(B['calf_' + x], L, S.kn * f); }
+  if (jy > 0.05 && (S.th || S.kn)) for (const x of ['l', 'r']) { const f = ((x === 'l') === !!av.left ? 1 : 0.75) * (1 - (av._ldw || 0)) /* 27-01-01 快落地了腿先伸下去，不要一碰地才一格拿掉 */; turn(B['thigh_' + x], L, S.th * f); turn(B['calf_' + x], L, S.kn * f); }
   if (sh) { fresh(sh, B.pelvis); R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(V()).add(s0.sub(at(sh.name))))); }   // 空中：揮臂的肩膀留在原位，換成髖往前送（拉弓的樣子），手到得了的地方不變
   R.root.updateMatrixWorld(true);
 }

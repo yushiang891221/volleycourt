@@ -2563,7 +2563,7 @@ export function createGameCore(S = {}) {
   function vbSentOver(b, pr) {
     const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position;
     const s = t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1, over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
-    return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 0.5 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
+    return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 1.2 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
   }
   const BLK_HW = 0.55, BLK_UP = 0.1;
   function vbBlockTest(b, h) {
