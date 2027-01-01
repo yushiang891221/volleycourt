@@ -427,6 +427,7 @@ body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointe
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
 .mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
 body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
+body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機省電：名牌跟著人走、每張都在動，以前跟整個螢幕大的那層畫在一起，一動就整層重畫（每秒約 59 次）→ 自己一小層，只搬位置。電腦不做：一倍螢幕字小、怕糊 */
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
 .hide-nametags .mp-tag:not(.mp-shout) { visibility: hidden; }
 .co-badge { position: absolute; left: 12px; top: 58px; z-index: 6; background: rgba(27,38,56,.9); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #F2B705; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
