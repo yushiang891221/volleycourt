@@ -11,7 +11,7 @@ function go(o, dx = () => 0) {
     seen: (c, s) => { if (s.tn) L.push({ t: s.t, z: s.aim.tlz - aim0.tlz, R: s.tn.R, d: s.aim.depth, lock: !!s.lock, hit: s.hit, side: s.tn.side, air: !!c.walk.air, ant: s.aim.ant, in: s.aim.inside, tlz: s.aim.tlz }); } });
   assert(r.ok, '照著做要打得到 ' + JSON.stringify(o)); const a = r.hit.aim; return { r, L, a, aim0, off: a.tlz - aim0.tlz, last: L.at(-1) };
 }
-let n = 0; const near = (a, b, e, m) => { n++; assert(Math.abs(a - b) <= e, `${m}：${a} 應該約 ${b}`); }, yes = (v, m) => { n++; assert(v, m); };
+const clamp01 = (x) => Math.min(1, Math.max(0, x)); let n = 0; const near = (a, b, e, m) => { n++; assert(Math.abs(a - b) <= e, `${m}：${a} 應該約 ${b}`); }, yes = (v, m) => { n++; assert(v, m); };
 // 沒動＝跟以前一樣，落點一步都不動，誤差也不加
 for (const chg of [0.05 + 0.2, 0.4, 0.75, 1]) { const g = go({ chg }); near(g.off, 0, 1e-9, '沒滑：落點不動'); near(g.a.turn, 0, 0, '沒滑：不加誤差'); near(g.a.depth, g.aim0.depth, 0, '深淺一樣'); }
 // 左右滑到底：矮拋 3 公尺、普通跳發約 1.2、全力約 0.7；滑右邊＝畫面右邊，左右對稱、兩隊都對
@@ -41,14 +41,20 @@ for (const chg of [0.4, 0.75, 1]) { const a = go({ chg }).r, b = go({ chg }, (t)
 const I = rd('06-interact.js'), T = rd('17-touch.js'), P = rd('09-replay.js');
 assert.match(I, /a\.turn \* SRT\.err/); assert.match(I, /const srv = !!\(show && a && a\.court\); srvGrid\(srv \? a : null\);/); assert.match(P, /if \(srtRad\(-e\.movementX/); assert.match(P, /\? srtPx\(dx\) : srtRad\(-dx \* sens\)\) return;/); assert.match(T, /p\.sv && srtPull\(p, dx, gy\)/); assert.match(rd('11-y-one-key.js'), /r\.k === 'srv'\) \{ srtPull\(r, dx, false\)/);
 assert(!/NET\.|publish/.test(rd('06-z-serve-turn.js')), '格子不送給別人');
-// 1-1 使用者「視角還是沒有像之前看球那樣」：沒滑＝跟加轉線之前一模一樣抬頭看球（一格都不差）；真的左右滑了才順順放低看黃條，到打出去之前不再抬回去
-{ const cam = (o, dx) => { const P = []; const r = phoneServe({ face: 'mid', lz: 0, back: 2.4, chg: 0.75, fps: 60, ...o, srt: (c, s) => { c.camera.fov = 70; if (o.mouse) c.srtRad2(o.mouse(s.t)); else if (dx) c.srtPull(P.p ||= {}, dx(s.t), false); }, seen: (c, s) => { if (!s.hit) P.push([s.t, c.walk.pitch, !!s.low, !!c.walk.air]); } }); P.r = r; return P; };
+// 1-1 使用者「視角還是沒有像之前看球那樣」：沒滑＝跟加轉線之前一樣抬頭看球；真的左右滑了才放低看黃條，到打出去之前不再抬回去
+//   「但視角要轉得很流暢」：抬頭、放低、拉回前方、打出去以後，一格一格量：不能有哪一格突然轉很多、不能來回晃（60 張和 30 張）
+{ const cam = (o, dx) => { const P = []; let ref = null; const dt = 1 / (o.fps || 60); const r = phoneServe({ face: 'mid', lz: 0, back: 2.4, chg: 0.75, fps: 60, ...o, srt: (c, s) => { c.camera.fov = 70; if (ref == null) ref = c.walk.pitch; if (o.mouse) c.srtRad2(o.mouse(s.t)); else if (dx) c.srtPull(P.p ||= {}, dx(s.t), false); },
+    seen: (c, s) => { const b = s.ball.position, E = c.camera.position, tf = s.t - 0.4 - (s.z || 0), vy = s.v0.y - 9.8 * tf, back = c.walk.air && vy < 0 && b.y - c.vbHand(true).y < 1;   // ref＝加轉線之前的算法（同一顆球）
+      if (!s.hit) { const up = tf < 0 || vy > 0, to = back ? 0.12 : Math.max(up ? ref : 0.1, 0.1, Math.min(1.05, Math.atan2(b.y - E.y, Math.hypot(b.x - E.x, b.z - E.z)))); ref += (to - ref) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); } P.push({ t: s.t, p: c.walk.pitch, ref, low: !!s.low, hit: !!s.hit, back: !!back }); } }); P.r = r; return P; };
+  const D = 180 / Math.PI, smooth = (P, fps, m) => { const k = 60 / fps; let v0 = 0, turn = 0, dir = 0, big = 0, jerk = 0; for (let i = 1; i < P.length; i++) { const v = (P[i].p - P[i - 1].p) * D; big = Math.max(big, Math.abs(v)); jerk = Math.max(jerk, Math.abs(v - v0)); if (Math.abs(v) > 0.05 * k && Math.sign(v) !== dir) { turn++; dir = Math.sign(v); } v0 = v; } yes(big <= 3.9 * k, `${m}：一格轉 ${big.toFixed(2)} 度`); yes(jerk <= 1.4 * k * k, `${m}：轉速一格突然變 ${jerk.toFixed(2)} 度`); yes(turn <= 2, `${m}：來回晃 ${turn} 次`); return big; };
   for (const chg of [0.1, 0.4, 0.75, 1]) for (const fps of [30, 60]) {
-    const old = cam({ chg, fps, look: false }), top = Math.max(...old.map((q) => q[1])); yes(top > 0.85 || chg < 0.3, '以前真的有抬頭 ' + top); const same = (P, m) => { yes(P.length === old.length && P.every((q, i) => Math.abs(q[1] - old[i][1]) < 1e-9), m); };
-    same(cam({ chg, fps }), '沒滑：鏡頭跟以前一樣'); same(cam({ chg, fps, mouse: (t) => Math.sin(t * 50) * 0.008 }), '滑鼠小抖：不放低'); same(cam({ chg, fps, mouse: (t) => (t < 0.5 ? 20 * 0.0022 / (0.5 * fps) : 0) }), '滑鼠碰到 20 像素：不放低'); same(cam({ chg, fps }, (t) => (t > 0.4 ? 9 : 0)), '手指按下去晃 9 像素：不放低');
-    for (const P of [cam({ chg, fps }, (t) => (t > 0.6 ? 40 : 0)), cam({ chg, fps, mouse: (t) => (t > 0.6 && t < 0.8 ? 70 * 0.0022 / (0.2 * fps) : 0) })]) {
-      const i = P.findIndex((q) => q[2]); yes(i > 0, '滑了＝放低'); yes(P.slice(i).every((q) => q[2]), '放低後不再抬回去'); yes(P.slice(0, i - 1).every((q, k) => Math.abs(q[1] - old[k][1]) < 1e-9), '滑之前跟以前一樣');
-      const cap = 35 * Math.PI / 180 - 0.46, after = P.filter((q) => q[0] > P[i][0] + 0.65); yes(after.every((q) => q[1] < cap + 0.1), '0.65 秒內看得到黃條 ' + (after[0] || [])[1]); for (let k = i + 1; k < P.length; k++) { yes(P[k][1] - P[k - 1][1] < 0.03 * 60 / fps, '不會往上跳'); yes(P[k - 1][1] - P[k][1] < 0.09 * 60 / fps, '往下也不是一格跳下去 ' + (P[k - 1][1] - P[k][1])); }
+    const old = cam({ chg, fps, look: false }), top = Math.max(...old.map((q) => q.p)); yes(top > 0.85 || chg < 0.3, '真的有抬頭 ' + top); const same = (P, m) => { yes(P.length === old.length && P.every((q, i) => Math.abs(q.p - old[i].p) < 1e-9), m); };
+    same(cam({ chg, fps }), '沒滑：一格都不差'); same(cam({ chg, fps, mouse: (t) => Math.sin(t * 50) * 0.008 }), '滑鼠小抖：不放低'); same(cam({ chg, fps, mouse: (t) => (t < 0.5 ? 20 * 0.0022 / (0.5 * fps) : 0) }), '滑鼠碰到 20 像素：不放低'); same(cam({ chg, fps }, (t) => (t > 0.4 ? 9 : 0)), '手指按下去晃 9 像素：不放低');
+    smooth(old, fps, '沒滑'); const up = old.filter((q) => !q.hit && !q.back); yes(Math.abs(Math.max(...up.map((q) => q.p)) - Math.max(...up.map((q) => q.ref))) * D < 3, '抬到跟以前一樣高'); const late = (k) => up.find((q) => q.t > 0.4 && q[k] > 0.35)?.t ?? 0; yes(Math.abs(late('p') - late('ref')) < 0.1, `跟以前差不多快 ${late('p')} ${late('ref')}`);
+    yes(!old.at(-1).hit ? chg < 0.3 : Math.abs(old.at(-1).p - 0.12) * D < 4, '打出去以後接回前方，不停在半路 ' + old.at(-1).p * D);
+    for (const [m, P] of [['滑', cam({ chg, fps }, (t) => (t > 0.6 ? 40 : 0))], ['滑鼠', cam({ chg, fps, mouse: (t) => (t > 0.6 && t < 0.8 ? 70 * 0.0022 / (0.2 * fps) : 0) })], ['滑一半停手', cam({ chg, fps }, (t) => clamp01((t - 0.55) / 0.15) * 22)], ['換方向', cam({ chg, fps }, (t) => (t < 0.55 ? 0 : t < 0.8 ? 60 : t < 1 ? -60 : 30))], ...[1.1, 1.4, 1.7, 1.85].map((q) => ['晚滑 ' + q, cam({ chg, fps }, (t) => (t > q ? 60 : 0))])]) {
+      smooth(P, fps, m); const i = P.findIndex((q) => q.low); if (i < 0) { yes(m.startsWith('晚') || chg < 0.3, m + '＝放低'); continue; } yes(P.slice(i).every((q) => q.low), '放低後不再抬回去'); yes(P.slice(0, i - 1).every((q, k) => Math.abs(q.p - old[k].p) < 1e-9), '滑之前一格都不差');
+      const cap = 35 / D - 0.46, after = P.filter((q) => !q.hit && q.t > P[i].t + 0.7); yes(after.every((q) => q.p < cap + 0.12), m + '：0.7 秒內看得到黃條 ' + (after[0] || {}).p * D);
     }
   }
 }

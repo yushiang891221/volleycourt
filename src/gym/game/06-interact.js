@@ -1280,8 +1280,19 @@ function srvLag(o, t, dt, y0, v0, hy, hv, near) {
 function srvHot(b, H, vy, hvy) {   // 該不該發亮：往下掉，再 lead 秒內會掉到手的高度，而且在手邊
   if (vy > 0 || srvLow(b.position.y, H.y) || Math.hypot(b.position.x - H.x, b.position.z - H.z) > 0.9) return false; const d = b.position.y - H.y - 0.05, T = walk.air ? SRV_H.air : SRV_H.lead; return d <= 0 || d + (vy - hvy) * T - 4.9 * T * T <= 0;
 }
+// 1-1 使用者「但視角要轉得很流暢」：抬頭、放低、拉回前方都順順起步、順順停（記住轉多快，要看的地方突然變了也不會一格甩過去）
+//   w＝跟多快（越大越快）：球在手上 6、看球 9、快打到拉回前方 10、打出去以後 8
+function srvTurnCam(s, to, w, dt) { [walk.pitch, s.pv] = fpbSpring(walk.pitch, s.pv || 0, to, w, dt); }
+function srvCamAfter(s, dt) {   // 打出去以後：以前視線停在打到那一格（轉到一半突然停住）→ 繼續順順轉回前方；玩家自己動視角就交給他，原本在轉的慢慢停
+  if (s.camT == null) s.camT = performance.now(); if (walk.lookT > s.camT) s.camMe = true;
+  srvTurnCam(s, s.camMe ? walk.pitch + (s.pv || 0) / 14 : 0.12, s.camMe ? 14 : 8, dt);
+}
+function srvCamEnd(dt) {   // 球已經不在手上了（沒打到掉地上、落地太快）視線還沒轉完：接著轉完，最多 1 秒；開始做別的動作就不管
+  const s = walk.srvC; s.camE = (s.camE || 0) + dt;
+  if (s.camE > 1 || walk.hold || walk.recv || walk.setAim || walk.setQ || walk.dive || walk.air || walk.sit) walk.srvC = null; else srvCamAfter(s, dt);
+}
 function updateJumpServe(dt) {
-  const s = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */
+  const s = walk.srvC = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */
   if (!s.hit) {
     const H = vbHand(true), hvy = walk.air ? walk.air.vy : 0, y0 = b.position.y, x0 = b.position.x, z0 = b.position.z;
     if (s.free && t > JS_REL) srvLag(s, t - JS_REL, Math.min(dt, t - JS_REL), s.from.y, s.v0.y, H.y, hvy, Math.hypot(b.position.x - H.x, b.position.z - H.z) < 1);   // 掉到手邊：放慢等手
@@ -1311,7 +1322,7 @@ function updateJumpServe(dt) {
     { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand(true).y < 1.0 : left < 0.32;
       const up = tf < 0 || s.v0.y > 9.8 * tf;   // 12-23 球在手上、還在往上飛：只往上抬，不先低頭看手上的球（左右滑了要看黃條除外）
       const look = back ? 0.12 : Math.max(up && !s.low ? walk.pitch : 0.1, 0.1, Math.min(typeof srtLook === 'function' ? srtLook(s, dt) : 1.05 /* 左右滑了才放低看黃條 */, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
-      walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
+      srvTurnCam(s, look, back ? 10 : tf < 0 ? 6 : 9, dt); }
     // 第一人稱的手（2026-12-06 使用者）：拋球 → 手放下助跑 → 起跳前兩手往後擺 → 起跳往上甩 → 空中拉弓；蓄力、揮臂中不改
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
@@ -1327,7 +1338,7 @@ function updateJumpServe(dt) {
       if (VM.on && VM.host && VM.phase === 'serve') { const team = vmTeamOf(vmMe()); VM.phase = 'rally'; VM.ball = ob; VM.touch = { team, n: 3, last: vmMe(), serve: true }; vmPoint(1 - team, '發球失誤（拋了沒打到）', undefined, vmMe()); }
       else if (drop) NET.tx.publish('vm', { e: 'srvMiss', id: NET.me });
     }
-  } else if (t > s.hitT + 0.5 && !walk.air) { walk.jserve = null; hands.visible = false; pose = 'hold'; }
+  } else { srvCamAfter(s, dt); if (t > s.hitT + 0.5 && !walk.air) { walk.jserve = null; hands.visible = false; pose = 'hold'; } }
 }
 // 空中擊球：手離球越近越好（0.3 m 內＝完美）；太遠就揮空（只能揮一次）
 // 12-10 使用者選「改擊球點」：站著打發球以前球在 2.6～2.85 m 就打到（人手伸直只到約 2.3 m，畫面上碰不到）→ 站著打要等球掉到手的高度（約 2.4 m）才碰；

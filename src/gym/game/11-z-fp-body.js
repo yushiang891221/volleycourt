@@ -218,11 +218,11 @@ function fpbAfter(av) {
     if (walk.air && walk.air.block && FPB_BLK_TOP < 0.8) want = Math.max(0, FPB_BLK_EL - half * FPB_BLK_TOP - p);   // 12-24 使用者「手會一直抖」：攔網時鏡頭不追著手轉（手往上伸、落地時畫面跟著上下晃），照手舉好後的固定高度算一次
     else if (fw2 < 0.1 || (FPV_SOFT_SPK && below && walk.swing && walk.air && !walk.air.block)) want = 0;   /* 扣完手已經放下：不要把畫面往下拉去找手（量到拉 28 度，看不到球飛去哪） */
     else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else { const top = walk.air && walk.air.block ? FPB_BLK_TOP : 0.8; if (elev2 > p + half * top) want = elev2 - half * top - p; }
-    want = clamp(want, -0.7, 0.4);
+    want = clamp(want, walk.jserve && !walk.swing ? -0.45 : -0.7, 0.4);   // 拋球：馬上就要抬頭看球，低頭看手少一點，不會一低一高甩很大
   }
   const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
   if (FPV_SOFT && !(walk.air && walk.air.block)) {   // 跟撲救往前栽（walk.fdP）加起來一起變順，不然兩個各拉各的，頭會點兩下
-    const fd = walk.fdP || 0; [FPB_SF.ts, FPB_SF.tv] = fpbSpring(FPB_SF.ts, FPB_SF.tv, want + fd, tossOut ? 22 : 10, dt); FPBODY.tilt = FPB_SF.ts - fd;
+    const fd = walk.fdP || 0; [FPB_SF.ts, FPB_SF.tv] = fpbSpring(FPB_SF.ts, FPB_SF.tv, want + fd, tossOut ? 14 : 10, dt); FPBODY.tilt = FPB_SF.ts - fd;
   } else { FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10))); FPB_SF.ts = FPBODY.tilt + (walk.fdP || 0); FPB_SF.tv = 0; }
   if (Math.abs(FPBODY.tilt) > 0.001) camera.rotation.x += FPBODY.tilt;
   camera.updateMatrixWorld(true);

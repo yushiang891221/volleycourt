@@ -7,7 +7,7 @@ function serveTry(o) {
   Object.assign(c, { coarse: () => !!o.auto, okOn: () => false, emoServeGo: () => true, vmSrvNo() {}, vmTeamOf: () => 0, vmSide: () => 1, vbTossHud() {}, tpActive: () => false, vbChgHud() {}, myLeft: () => false, toast: (t) => says.push(t), vmTossMissed() {}, vmPoint() {}, vmRoundNow: () => 1, staPay() {} });
   c.CHG.full = 0.42; c.ballHot = 'hot'; c.ballMat = 'mat';
   for (const n of ['TOSS', 'TOSS_SPIN']) vm.runInContext(constSource(n), c);
-  for (const n of ['vbServeSide', 'vbServeZone', 'tossServe', 'vbTossAuto', 'vbTossVal', 'vbTossBack', 'vbTossRoom', 'vbTossRun', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep', 'vbPrimaryDown', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit']) vm.runInContext(source(n), c);
+  for (const n of ['vbServeSide', 'vbServeZone', 'tossServe', 'vbTossAuto', 'vbTossVal', 'vbTossBack', 'vbTossRoom', 'vbTossRun', 'vbChargeStart', 'vbChargeRelease', 'vbChargeStep', 'vbPrimaryDown', 'srvGndHigh', 'fpbSpring', 'srvTurnCam', 'srvCamAfter', 'updateJumpServe', 'jumpServeHit']) vm.runInContext(source(n), c);
   vm.runInContext(constSource('TOSS_RUN'), c); has(() => vm.runInContext(constSource('SRV_H'), c)); for (const n of ['srvLow', 'srvWait', 'srvLag', 'srvHot']) has(() => vm.runInContext(source(n), c));
   c.serveLaunch = (b, p, kind, q, aim, chg, how) => { const y = W.air ? W.air.y : 0, H = c.vbHand(true); hits.push({ kind, q, y: p.y - y, d: p.distanceTo(H), dy: p.y - H.y, early: how.early, air: y, t: W.jserve.t }); };
   c.VM = { on: true, c: court, phase: 'serve', host: false }; W.joy = { x: 0, y: 0 };

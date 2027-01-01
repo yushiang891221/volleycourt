@@ -251,7 +251,7 @@ function updateWalk(dt) {
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */
   if (walk.serve) updateServe(dt);
-  if (walk.jserve) updateJumpServe(dt);
+  if (walk.jserve) updateJumpServe(dt); else if (walk.srvC) srvCamEnd(dt);
   if (reachState) updateReach(dt);
   if (walk.sit) {
     // 坐著：一開始走路（或點地板）就站起來

@@ -88,7 +88,7 @@ function srtLow(s, dt = 0) { if (!s || !s.low) return 0; s.lowK = Math.min(1, (s
 function srtLook(s, dt) { const k = s.aim && s.aim.court ? srtLow(s, dt) : 0, a = 1.05; return k ? a + (Math.max(0.2, camera.fov * Math.PI / 360 - (tpActive() ? 0.34 : 0.46)) - a) * k : a; }
 // 電腦第三人稱：抬頭時鏡頭會沉到背後，自己的身體剛好擋住對面的落點 → 放低看黃條時鏡頭不沉下去，看的方向不變。打出去後慢慢回來
 function srtCam(dt, pos, to) {
-  const s = walk.jserve, on = s && !s.hit && s.aim && s.aim.court ? srtLow(s) : 0; SRT.up = on > (SRT.up || 0) ? on : (SRT.up || 0) + (on - (SRT.up || 0)) * (1 - Math.exp(-dt * 4)); if (SRT.up < 0.01) { SRT.up = 0; return; }
+  const s = walk.jserve, on = s && !s.hit && s.aim && s.aim.court ? srtLow(s) : 0, w = on ? 12 : 7; [SRT.up, SRT.uv] = fpbSpring(SRT.up || 0, SRT.uv || 0, on, w, dt); if (!on && SRT.up < 0.002) { SRT.up = SRT.uv = 0; return; }   // 有起步有減速
   const h = SRT.up * (3 * Math.max(0, Math.sin(walk.pitch)) + 0.35); pos.y = Math.min(pos.y + h, state.building.H - 0.3); to.y += h;
 }
 // 力道條不要蓋住對面場地：會蓋到就移到場地外側（右撇子往右、左撇子往左）

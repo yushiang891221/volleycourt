@@ -10638,7 +10638,7 @@ function updateWalk(dt) {
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */
   if (walk.serve) updateServe(dt);
-  if (walk.jserve) updateJumpServe(dt);
+  if (walk.jserve) updateJumpServe(dt); else if (walk.srvC) srvCamEnd(dt);
   if (reachState) updateReach(dt);
   if (walk.sit) {
     // 坐著：一開始走路（或點地板）就站起來
@@ -12111,8 +12111,19 @@ function srvLag(o, t, dt, y0, v0, hy, hv, near) {
 function srvHot(b, H, vy, hvy) {   // 該不該發亮：往下掉，再 lead 秒內會掉到手的高度，而且在手邊
   if (vy > 0 || srvLow(b.position.y, H.y) || Math.hypot(b.position.x - H.x, b.position.z - H.z) > 0.9) return false; const d = b.position.y - H.y - 0.05, T = walk.air ? SRV_H.air : SRV_H.lead; return d <= 0 || d + (vy - hvy) * T - 4.9 * T * T <= 0;
 }
+// 1-1 使用者「但視角要轉得很流暢」：抬頭、放低、拉回前方都順順起步、順順停（記住轉多快，要看的地方突然變了也不會一格甩過去）
+//   w＝跟多快（越大越快）：球在手上 6、看球 9、快打到拉回前方 10、打出去以後 8
+function srvTurnCam(s, to, w, dt) { [walk.pitch, s.pv] = fpbSpring(walk.pitch, s.pv || 0, to, w, dt); }
+function srvCamAfter(s, dt) {   // 打出去以後：以前視線停在打到那一格（轉到一半突然停住）→ 繼續順順轉回前方；玩家自己動視角就交給他，原本在轉的慢慢停
+  if (s.camT == null) s.camT = performance.now(); if (walk.lookT > s.camT) s.camMe = true;
+  srvTurnCam(s, s.camMe ? walk.pitch + (s.pv || 0) / 14 : 0.12, s.camMe ? 14 : 8, dt);
+}
+function srvCamEnd(dt) {   // 球已經不在手上了（沒打到掉地上、落地太快）視線還沒轉完：接著轉完，最多 1 秒；開始做別的動作就不管
+  const s = walk.srvC; s.camE = (s.camE || 0) + dt;
+  if (s.camE > 1 || walk.hold || walk.recv || walk.setAim || walk.setQ || walk.dive || walk.air || walk.sit) walk.srvC = null; else srvCamAfter(s, dt);
+}
 function updateJumpServe(dt) {
-  const s = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */
+  const s = walk.srvC = walk.jserve; s.t += dt; const t = s.t, b = s.ball; if (typeof srtStep === 'function') srtStep(dt);   /* 拋出後左右轉線 */
   if (!s.hit) {
     const H = vbHand(true), hvy = walk.air ? walk.air.vy : 0, y0 = b.position.y, x0 = b.position.x, z0 = b.position.z;
     if (s.free && t > JS_REL) srvLag(s, t - JS_REL, Math.min(dt, t - JS_REL), s.from.y, s.v0.y, H.y, hvy, Math.hypot(b.position.x - H.x, b.position.z - H.z) < 1);   // 掉到手邊：放慢等手
@@ -12142,7 +12153,7 @@ function updateJumpServe(dt) {
     { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand(true).y < 1.0 : left < 0.32;
       const up = tf < 0 || s.v0.y > 9.8 * tf;   // 12-23 球在手上、還在往上飛：只往上抬，不先低頭看手上的球（左右滑了要看黃條除外）
       const look = back ? 0.12 : Math.max(up && !s.low ? walk.pitch : 0.1, 0.1, Math.min(typeof srtLook === 'function' ? srtLook(s, dt) : 1.05 /* 左右滑了才放低看黃條 */, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
-      walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
+      srvTurnCam(s, look, back ? 10 : tf < 0 ? 6 : 9, dt); }
     // 第一人稱的手（2026-12-06 使用者）：拋球 → 手放下助跑 → 起跳前兩手往後擺 → 起跳往上甩 → 空中拉弓；蓄力、揮臂中不改
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
@@ -12158,7 +12169,7 @@ function updateJumpServe(dt) {
       if (VM.on && VM.host && VM.phase === 'serve') { const team = vmTeamOf(vmMe()); VM.phase = 'rally'; VM.ball = ob; VM.touch = { team, n: 3, last: vmMe(), serve: true }; vmPoint(1 - team, '發球失誤（拋了沒打到）', undefined, vmMe()); }
       else if (drop) NET.tx.publish('vm', { e: 'srvMiss', id: NET.me });
     }
-  } else if (t > s.hitT + 0.5 && !walk.air) { walk.jserve = null; hands.visible = false; pose = 'hold'; }
+  } else { srvCamAfter(s, dt); if (t > s.hitT + 0.5 && !walk.air) { walk.jserve = null; hands.visible = false; pose = 'hold'; } }
 }
 // 空中擊球：手離球越近越好（0.3 m 內＝完美）；太遠就揮空（只能揮一次）
 // 12-10 使用者選「改擊球點」：站著打發球以前球在 2.6～2.85 m 就打到（人手伸直只到約 2.3 m，畫面上碰不到）→ 站著打要等球掉到手的高度（約 2.4 m）才碰；
@@ -12570,7 +12581,7 @@ function srtLow(s, dt = 0) { if (!s || !s.low) return 0; s.lowK = Math.min(1, (s
 function srtLook(s, dt) { const k = s.aim && s.aim.court ? srtLow(s, dt) : 0, a = 1.05; return k ? a + (Math.max(0.2, camera.fov * Math.PI / 360 - (tpActive() ? 0.34 : 0.46)) - a) * k : a; }
 // 電腦第三人稱：抬頭時鏡頭會沉到背後，自己的身體剛好擋住對面的落點 → 放低看黃條時鏡頭不沉下去，看的方向不變。打出去後慢慢回來
 function srtCam(dt, pos, to) {
-  const s = walk.jserve, on = s && !s.hit && s.aim && s.aim.court ? srtLow(s) : 0; SRT.up = on > (SRT.up || 0) ? on : (SRT.up || 0) + (on - (SRT.up || 0)) * (1 - Math.exp(-dt * 4)); if (SRT.up < 0.01) { SRT.up = 0; return; }
+  const s = walk.jserve, on = s && !s.hit && s.aim && s.aim.court ? srtLow(s) : 0, w = on ? 12 : 7; [SRT.up, SRT.uv] = fpbSpring(SRT.up || 0, SRT.uv || 0, on, w, dt); if (!on && SRT.up < 0.002) { SRT.up = SRT.uv = 0; return; }   // 有起步有減速
   const h = SRT.up * (3 * Math.max(0, Math.sin(walk.pitch)) + 0.35); pos.y = Math.min(pos.y + h, state.building.H - 0.3); to.y += h;
 }
 // 力道條不要蓋住對面場地：會蓋到就移到場地外側（右撇子往右、左撇子往左）
@@ -26755,7 +26766,7 @@ function tpBegin(dt) {
   if (okCam()) {   // 手機簡單操作：底線後面高處看全場（11-y-one-key.js）
     const c = okCamPlace(dt); camera.position.set(inX(c.x), Math.min(c.y, state.building.H - 0.3), inZ(c.z)); camera.lookAt(c.lx, c.ly, c.lz); camera.updateMatrixWorld(true); return true;
   }
-  pos.x = inX(pos.x); pos.z = inZ(pos.z); pos.y = clamp(pos.y, mapCamLow(pos.x, pos.z), state.building.H - 0.3);
+  pos.x = inX(pos.x); pos.z = inZ(pos.z); { const lo = mapCamLow(pos.x, pos.z); if (walk.jserve) pos.y = lo + Math.log1p(Math.exp(4 * (pos.y - lo))) / 4; /* 發球抬頭：鏡頭沉到最低時慢慢停，不是撞到底 */ pos.y = clamp(pos.y, lo, state.building.H - 0.3); }
   const to = E.clone().addScaledVector(f, 2.5); if (typeof srtCam === 'function') srtCam(dt, pos, to); camera.position.copy(pos); camera.lookAt(to); if (typeof pcFocus === 'function') pcFocus(dt, to);   /* 電腦：做動作時推近（11-y-z-pc-focus.js） */
   if (typeof pfBlend === 'function' && PF.bl) pfBlend(dt); camera.updateMatrixWorld(true);
   return true;
@@ -27375,7 +27386,7 @@ function pfWide(dt, fk, sk, js, need) {   // 這一格的視野（度）
 function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼睛鏡頭
   pfCut(); const C = PF_C, E = (r) => 1 - Math.exp(-dt * r), js = walk.jserve && !walk.jserve.hit ? walk.jserve : null;
   const aim = walk.hold || js || (walk.air && !walk.air.block && (walk.charge || walk.swing || walk.chargeArm)); const [sk, sy, sd, sp, kick] = pfSpike(dt), fk = pfFocus(dt, sk), zoom = 1 - C.focus * fk, dn = C.down - C.fDown * fk; let half = pfFov() * Math.PI / 360, need = 0; { const w = sy != null ? clamp(okAng(sy - PF.yaw), -1, 1) * 0.95 : aim ? clamp(okAng(walk.yaw - PF.yaw), -1, 1) * C.aim : 0, m = (sy != null ? 4 : aim ? 2 : 0.6 + 3 * sk) * dt; PF.ay += clamp((w - PF.ay) * E(sy != null || aim ? 12 : 5), -m, m); }   // 自己瞄的時候畫面跟著轉（12-26 以前只跟四分之一，轉了手機看不出來）
-  { const w = aim && !walk.hold && !js ? clamp((walk.pitch - C.hit) * 0.4, -0.2, 0.12) : 0; PF.ap += (w - PF.ap) * E(aim ? 12 : 5); }
+  { const w = aim && !walk.hold && !walk.jserve /* 發球打出去那一下不是在瞄扣球：以前畫面會往上抬 3 度多再掉回來 */ ? clamp((walk.pitch - C.hit) * 0.4, -0.2, 0.12) : 0; PF.ap += (w - PF.ap) * E(aim ? 12 : 5); }
   const y = PF.yaw + PF.ay, fx = -Math.sin(y), fz = -Math.cos(y), vb = !js && pfPh() === 'rally' && pfBall() && balls.includes(pfBall()) && pfBall().rest < 0.3 ? pfBall() : null, q = js && js.ball ? js.ball.position : vb ? vb.m.position : null, lx = Math.abs(toLocalOf(pfCt().c, walk.x, walk.z)[0]);
   let D = C.back + C.near * clamp((4 - lx) / 2.5, 0, 1), p = dn;
   const place = (d, r = C.side) => { const x = inX(walk.x - fx * d - fz * r), z = inZ(walk.z - fz * d + fx * r); return { x, z, d: Math.max(1, Math.hypot(x - walk.x, z - walk.z)) }; };
@@ -28239,11 +28250,11 @@ function fpbAfter(av) {
     if (walk.air && walk.air.block && FPB_BLK_TOP < 0.8) want = Math.max(0, FPB_BLK_EL - half * FPB_BLK_TOP - p);   // 12-24 使用者「手會一直抖」：攔網時鏡頭不追著手轉（手往上伸、落地時畫面跟著上下晃），照手舉好後的固定高度算一次
     else if (fw2 < 0.1 || (FPV_SOFT_SPK && below && walk.swing && walk.air && !walk.air.block)) want = 0;   /* 扣完手已經放下：不要把畫面往下拉去找手（量到拉 28 度，看不到球飛去哪） */
     else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else { const top = walk.air && walk.air.block ? FPB_BLK_TOP : 0.8; if (elev2 > p + half * top) want = elev2 - half * top - p; }
-    want = clamp(want, -0.7, 0.4);
+    want = clamp(want, walk.jserve && !walk.swing ? -0.45 : -0.7, 0.4);   // 拋球：馬上就要抬頭看球，低頭看手少一點，不會一低一高甩很大
   }
   const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
   if (FPV_SOFT && !(walk.air && walk.air.block)) {   // 跟撲救往前栽（walk.fdP）加起來一起變順，不然兩個各拉各的，頭會點兩下
-    const fd = walk.fdP || 0; [FPB_SF.ts, FPB_SF.tv] = fpbSpring(FPB_SF.ts, FPB_SF.tv, want + fd, tossOut ? 22 : 10, dt); FPBODY.tilt = FPB_SF.ts - fd;
+    const fd = walk.fdP || 0; [FPB_SF.ts, FPB_SF.tv] = fpbSpring(FPB_SF.ts, FPB_SF.tv, want + fd, tossOut ? 14 : 10, dt); FPBODY.tilt = FPB_SF.ts - fd;
   } else { FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10))); FPB_SF.ts = FPBODY.tilt + (walk.fdP || 0); FPB_SF.tv = 0; }
   if (Math.abs(FPBODY.tilt) > 0.001) camera.rotation.x += FPBODY.tilt;
   camera.updateMatrixWorld(true);
