@@ -122,7 +122,7 @@ function homePage(data, online, self, P, character, avatars) {
   const info = el('section', 'pf-info');
   const id = el('div', 'pf-id'), lv = el('span', 'pf-lv', 'Lv'); lv.append(el('b', '', String(P.levelOf(data.exp))));
   const badge = el('span', 'pf-badge'), setBadge = (k) => { const t = P.ACHIEVEMENTS[k]?.title; badge.textContent = t || '未套用稱號'; badge.classList.toggle('off', !t); };
-  setBadge(data.title); id.append(lv, el('b', 'pf-nick', data.nickname), badge);
+  setBadge(data.title); id.append(lv, el('b', 'pf-nick', data.nickname), badge); if (self) import('./account-flow.js').then((m) => m.offerRename(id)).catch(() => {});
   const expv = P.expInLevel(data.exp || 0), exp = el('div', 'pf-exp'), track = el('span', 'pf-track'), fill = el('i');
   fig.prepend(el('span', 'pf-fig-band'));
   fill.style.width = Math.min(100, expv / P.EXP_PER_LEVEL * 100) + '%'; track.append(fill); exp.append(track, el('small', '', `${expv} / ${P.EXP_PER_LEVEL}`));

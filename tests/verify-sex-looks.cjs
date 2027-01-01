@@ -36,7 +36,7 @@ const run = (s) => vm.runInContext(s, ctx);
   console.log('PASS 本機男女各一套');
 
   // 帳號同步：帳號有就用帳號的；帳號沒有就上傳；功能沒開（030 還沒執行）或斷線都不會出錯
-  const src = read('js/account-flow.js'), a = src.indexOf('export async function loadSexLooks'), b = src.indexOf('// ---- 個人球衣 J3');
+  const src = read('js/account-flow.js'), a = src.indexOf('export async function loadSexLooks'), b = src.indexOf('// 球隊球衣（T3）：登入時');
   vm.runInContext(strip(read('js/shop-own.js')).replace('const read =', 'const readShop =').replaceAll('read(SHOP', 'readShop(SHOP').replace('const owner =', 'var owner =') + '\nlet service = null;\n' + strip(src.slice(a, b)), ctx);
   ctx.sent = []; ctx.M = M; store.delete('vb.settings.looks');
   await run('loadSexLooks({ myLooks: async () => ({ m: M, f: null }), setMyLooks: async (...x) => { sent.push(x); } })');
