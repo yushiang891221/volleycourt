@@ -51,7 +51,7 @@ function* steps(parts) {
     }
     maps.push(used.subarray(0, u)); idx.push(tri.subarray(0, m)); n += u * (ds ? 2 : 1); ni += m * (ds ? 2 : 1); yield;
   }
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), A = new Uint8Array(n), C = new Float32Array(n * 2).fill(1), I = n < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), A = new Float32Array(n) /* 27-01-01 以前一個位元組：iPhone 的顯示晶片要 4 的倍數才能直接讀，會多轉一次；而且跟先備的分身不一樣，開打後第一次畫又重新準備 */, C = new Float32Array(n * 2).fill(1), I = n < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
   let o = 0, q = 0;
   for (let k = 0; k < parts.length; k++) { const { geo, clip, ds } = parts[k], o0 = o;
     const g = geo.attributes, rp = reader(g.position, 3), rn = reader(g.normal, 3), ru = g.uv && reader(g.uv, 2), ri = reader(g.skinIndex, 4), rw = reader(g.skinWeight, 4);
@@ -134,7 +134,7 @@ function slimOne(list, slim) {
 function faceGeo(list, slim) {
   const IX = list.map((o) => slim && SLIM.get(o.geometry) || o.geometry.index && o.geometry.index.array);   // 12-30 每一片先簡化（far-hide.js）
   let n = 0, ni = 0; for (const o of list) { const g = o.geometry; n += g.attributes.position.count; ni += IX[list.indexOf(o)] ? IX[list.indexOf(o)].length : g.attributes.position.count; }
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), A = new Uint8Array(n), I = new Uint16Array(ni); let o = 0, q = 0;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), A = new Float32Array(n) /* 同上面身體那份 */, I = new Uint16Array(ni); let o = 0, q = 0;
   list.forEach((m, k) => { const g = m.geometry, a = g.attributes, rp = reader(a.position, 3), rn = reader(a.normal, 3), ru = reader(a.uv, 2), c = a.position.count, ix = IX[k], cnt = ix ? ix.length : c;
     for (let i = 0; i < cnt; i++) I[q++] = o + (ix ? ix[i] : i);
     for (let v = 0; v < c; v++) { rp(v, P, o * 3); rn(v, N, o * 3); ru(v, UV, o * 2); A[o++] = k; } });
