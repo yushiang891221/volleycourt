@@ -78,18 +78,6 @@ export function saveMyJerseys(v, fromAccount = false) {
   try { localStorage.setItem(MY_JERSEYS_KEY, JSON.stringify({ list: v.list.slice(0, MY_JERSEY_MAX), wear: v.wear })); } catch {}
   try { dispatchEvent(new Event('vb-look-change')); if (!fromAccount) dispatchEvent(new Event('vb-jersey-change')); } catch {}
 }
-// 存第 i 件（wear＝true 就順便穿上）
-export function saveMyJersey(i, code, wear = true) {
-  const d = decodeJersey(code);
-  if (!d || !(i >= 0 && i < MY_JERSEY_MAX)) return false;
-  const v = readMyJerseys(); v.list[i] = code; if (wear) { v.wear = i; saveTeamJersey(null, false); setLookTop(CUT_TOP[d.cut]); }
-  saveMyJerseys(v); return true;
-}
-export function wearMyJersey(i) {   // i＝-1 脫掉自己的
-  const v = readMyJerseys(); v.wear = i >= 0 && v.list[i] ? i : -1;
-  if (v.wear >= 0) { saveTeamJersey(null, false); setLookTop(CUT_TOP[decodeJersey(v.list[v.wear]).cut]); }
-  saveMyJerseys(v);
-}
 // 基本球衣（短袖、長袖、短版、無袖）：脫掉球隊球衣和自己的，角色換成這種袖子。12-24 多了藍白的（八套造型用到）
 //   顏色只管大廳、組隊、裝備畫面看到的；比賽一律照隊伍（隊友才分得出來），所以 readWornJersey 不含基本球衣，大廳用 lobbyKit
 export const BASIC_JERSEYS = ['orange', 'blue'].flatMap((kit) => CUTS.map((name, i) => ({ name: `${kit === 'blue' ? '藍白球衣' : '基本球衣'}・${name}`, top: CUT_TOP[i], kit })));

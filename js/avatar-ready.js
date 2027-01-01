@@ -61,14 +61,56 @@ function poseA(st, X, C, N) {   // 現在這一刻的上半身 → st.a
   HP[0] = st.h0[0] * (1 - f) + st.h1[0] * f; HP[1] = st.h0[1] * (1 - f) + st.h1[1] * f;
 }
 
+// 27-01-02 使用者「所有動作都要更寫實一點」：死球、還沒輪到時以前每個人都兩腳併攏、手垂直、一模一樣地站著
+//   → 幾種真人站法：重心放在一隻腳（髖往那邊挪、骨盆往另一邊斜、另一邊膝蓋自然彎）、單手扠腰、雙手扠腰、兩手撐膝；踩地的腳不動
+//   誰、哪一種、重心在哪隻腳、什麼時候放掉：07-z-ready.js 寫在 av._rd.sd＝{ k 哪一種, s 重心 1 左 −1 右, n 第幾次換 }，av._rd.dn＝放掉多快
+//   每種：髖往旁邊挪、骨盆斜、骨盆轉、骨盆前傾、上身再前傾、髖降低、髖往後（公尺、弧度）；兩隻手（重心那邊、另一邊）：0 自然垂、1 扠腰、2 撐膝
+export const STAND = [[0.05, 0.075, 0.07, 0, 0.03, 0.012, 0, 0, 0], [0.055, 0.085, 0.05, 0, 0, 0.012, 0, 1, 0], [0.03, 0.05, 0.04, -0.02, -0.02, 0.01, 0, 1, 1], [0.02, 0.02, 0, 0.5, 0.42, 0.11, 0.12, 2, 2]];
+const SPN = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'], SPK = [0.4, 0.75, 1, 0.45, 0.15], ARM3 = ['upperarm_', 'lowerarm_', 'hand_'], EP = new THREE.Quaternion(), EW = new THREE.Quaternion(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QC = new THREE.Quaternion(), OF = new THREE.Vector3(), ZERO = new THREE.Vector3(), DN = new THREE.Vector3(0, -1, 0);
+function stand(av, R, dt, X, st, go, kit) {
+  const S = X.sd, tw = S && go ? 1 : 0, a = R.std || (R.std = { w: 0, n: -1, u: 1, p: null, f: null, t: X.r * 9, A: {} });
+  a.w += (tw - a.w) * Math.min(1, dt * (tw ? 3.2 : X.dn || 14)); if (a.w < 0.004) { a.w = tw ? a.w : 0; if (!tw) a.n = -1; if (!tw) return; }
+  const B = R.B, ds = R.ds || 1, root = R.root;
+  if (S && S.n !== a.n) {   // 換站法：0.9 秒慢慢換過去；剛站定就直接用
+    a.f = a.n < 0 || !a.p ? null : a.p.slice(); for (const x of ['l', 'r']) { const o = a.A[x]; if (o && a.f) o.f.forEach((q, i) => q.copy(o.c[i])); } a.u = a.f ? 0 : 1; a.n = S.n; a.k = S.k; a.s = S.s;
+  }
+  a.u = Math.min(1, a.u + dt / 0.9); a.t += dt; const K = STAND[a.k], u = smooth(a.u), w = a.w, to = (i) => K[i] * (i < 3 ? a.s : 1) * (i < 3 ? 0.8 + 0.4 * X.r : 1), p = a.p || (a.p = []);
+  for (let i = 0; i < 7; i++) { const v = to(i); p[i] = a.f ? a.f[i] + (v - a.f[i]) * u : v; }
+  const br = Math.sin(a.t * 1.7) * 0.012;
+  // 骨盆、上身、脖子：都在身體座標裡轉，不用每根去讀世界方向
+  const pel = B.pelvis, E = (k, o) => o.setFromEuler(EU.set((p[3] + (p[4] + br) * k) * w, p[2] * (1 - k) * w, p[1] * (1 - 1.35 * k) * w)), G = av.g.getWorldQuaternion(GQ);
+  const old = QA.copy(pel.quaternion); E(0, EP); const nw = QB.copy(EP).multiply(old);   // old、nw＝上一節改之前、改之後（身體座標）
+  const o0 = a.o0 || (a.o0 = new THREE.Quaternion()), n0 = a.n0 || (a.n0 = new THREE.Quaternion()); o0.copy(old); n0.copy(nw);
+  for (let i = 0; i < 5; i++) { const q = B[SPN[i]].quaternion, o = QC.copy(old).multiply(q); if (i < 3) E(SPK[i], EW); else EW.setFromEuler(EU.set((p[3] + p[4]) * SPK[i] * w, 0, 0)); old.copy(o); EW.multiply(o); q.copy(nw.invert()).multiply(EW); nw.copy(EW); }
+  for (const s of ['l', 'r']) { const q = B['thigh_' + s].quaternion; q.premultiply(o0).premultiply(QC.copy(n0).invert()); }   // 大腿先維持原本的方向，再用 IK 對腳
+  // 髖挪過去、腳留在原地
+  OF.set((p[0] + Math.sin(a.t * 0.9) * 0.006) * ds * w, -p[5] * ds * w, -p[6] * ds * w).applyQuaternion(G); LAT.set(1, 0, 0).applyQuaternion(G); pos(pel, V3); PQ.copy(G).multiply(n0); EW.copy(G).multiply(EP).multiply(QC.copy(G).invert());
+  for (const s of ['l', 'r']) { pos(B['foot_' + s], T0); pos(B['thigh_' + s], H0).sub(V3); DV.copy(H0).applyQuaternion(EW).sub(H0).add(OF); leg(B, s, DV, T0, PQ); }
+  pel.quaternion.copy(n0); const e = av.g.matrixWorld.elements; root.position.addScaledVector(OF.applyQuaternion(QC.copy(G).invert()), 1 / Math.hypot(e[0], e[1], e[2])); root.updateMatrixWorld(true);
+  // 手：第一次站好時用 IK 算，同一種站法、同一種身材之後直接用（撐膝要跟著膝蓋，每張算）
+  const C = R.T.stA || (R.T.stA = {});
+  for (const s of ['l', 'r']) {
+    const sx = s === 'l' ? 1 : -1, m = K[sx === a.s ? 7 : 8], key = a.k + s + a.s, bs = ARM3.map((n) => B[n + s]), A = a.A[s] || (a.A[s] = { c: [0, 1, 2].map(() => new THREE.Quaternion()), f: [0, 1, 2].map(() => new THREE.Quaternion()) }); let q = C[key];
+    if (!q) {
+      const P3 = (b) => pos(b, new THREE.Vector3()), b0 = bs.map((b) => b.quaternion.clone()), c = kit(av, R, ds, 1, {}), { cu, ci, cf } = c.axes(s), S0 = P3(bs[0]), at = (o, x, y, z) => o.clone().addScaledVector(ci, x).addScaledVector(cf, y).addScaledVector(cu, z), dr = (x, y, z) => at(ZERO, x, y, z), E0 = P3(bs[1]), L = E0.distanceTo(S0) + E0.distanceTo(P3(bs[2]));
+      if (m === 1) c.arm(s, at(P3(pel), 0.2 * ds, -0.02 * ds, 0.1 * ds), at(S0, 0.6, -0.2, -0.1), dr(-0.15, 0.75, -0.55), dr(-1, 0, 0));
+      else if (m === 2) { const kn = P3(B['calf_' + s]), th = P3(B['thigh_' + s]).sub(kn).normalize(), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(G); kn.addScaledVector(th, 0.1 * ds).addScaledVector(fw, 0.06 * ds).addScaledVector(ci, 0.02 * ds).y += 0.05 * ds; c.arm(s, kn, at(S0, 0.5, -0.1, -0.2), dr(-0.35, 0, 0).addScaledVector(th, -0.9), fw.multiplyScalar(-0.5).addScaledVector(DN, 1)); }
+      else { c.arm(s, at(S0, 0.085 * ds, 0.055 * ds, 0).addScaledVector(DN, 0.955 * L), at(S0, 0.25, -0.6, -0.3), dr(0, 0.22, 0).add(DN), dr(-0.9, -0.35, 0)); }
+      q = bs.map((b) => b.quaternion.clone()); bs.forEach((b, i) => b.quaternion.copy(b0[i])); if (m !== 2 && w > 0.985 && a.u === 1 && st.w < 0.01) C[key] = q;
+    }
+    for (let i = 0; i < 3; i++) { A.c[i].copy(a.f ? Q1.copy(A.f[i]).slerp(q[i], u) : q[i]); bs[i].quaternion.slerp(A.c[i], w); } bs[0].updateMatrixWorld(true);
+  }
+}
+
 // driveReal 裡 mocapStep 之後呼叫（後面接球、舉球、扣球、攔網的手會再蓋過去，所以碰球的手不受影響）
-export function readyStep(av, R, dt) {
+export function readyStep(av, R, dt, kit) {
   const X = av._rd; if (!X || !DATA || !R.T.C.ball_l) return;
   const B = R.B, C = R.T.C, g = av.g, root = R.root, ds = R.ds || 1, d = dt * X.s;
   const st = R.rdy || (R.rdy = { w: 0, hw: 0, lt: 9, lk: 0, lw: 0, n: X.n, t: X.r * 9, acc: new Float32Array(NB * 4), cur: Array.from({ length: NB }, () => new THREE.Quaternion()), nw: Array.from({ length: NB }, () => new THREE.Quaternion()), y: 0, p: 0, i: -9, a: new Float64Array(NB * 4), a0: new Float64Array(NB * 4), a1: new Float64Array(NB * 4), h0: [0, 0], h1: [0, 0] });
   st.t += d * (0.85 + 0.3 * X.r);   // 每個人快慢、起點不一樣
   if (st.n !== X.n) { st.n = X.n; st.lt = 0; st.sink = 0; st.lk = X.k; } else st.lt += d;
   const busy = av._tk || av._db || av._emo || av._ges || R.bumpW > 0.05, go = av._step && !busy;
+  if (kit && (X.sd || R.std && R.std.w > 0)) stand(av, R, d, X, st, go && !av._hi5 && !av._bonk && !av._bonkd, kit);
   const tw = go ? X.w : 0; st.w += (tw - st.w) * Math.min(1, dt * (tw > st.w ? 7 : 18)); if (Math.abs(tw - st.w) < 0.002) st.w = tw;
   const tl = av._step ? (X.sp > 1.2 ? 0.45 : 1) : 0; st.lw += (tl - st.lw) * Math.min(1, dt * (tl > st.lw ? st.lt < 0.06 ? 40 : 8 : 12)); if (st.lt === 0) st.lw = tl;   // 27-01-01 別人的空中姿勢比高度晚收到，落地 0.15 秒後才輪到沉：以前一格直接掉到最低（31 公分）→ 慢慢沉　// 一落地就跑：沉少一點；又跳起來：馬上放掉
   // 頭要看哪（身體座標的左右、上下）：慢慢轉過去；球在正後面就不硬轉

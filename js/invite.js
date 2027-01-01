@@ -43,7 +43,6 @@ async function account() {
 }
 // 自己的邀請代碼（沒登入＝''）：組隊連結也帶上
 export async function myCode() { try { const a = await account(); return a ? codeOf(a.uid) : ''; } catch { return ''; } }
-export async function inviteUrl() { const c = await myCode(); if (!c) return ''; const u = new URL('index.html', location.href); u.searchParams.set('ref', c); return u.href; }
 
 // 進大廳跑一次：記邀請人、玩完教學就回報
 export async function syncInvite() {

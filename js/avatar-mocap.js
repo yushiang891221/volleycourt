@@ -11,7 +11,6 @@ import * as THREE from 'three';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
 let DATA = null, LOADING = null;
-export const MOCAP = { on: true };   // 量測、比較用：MOCAP.on = false 回到舊腳步；MOCAP.oldBlend = true 撲救淡入淡出回到舊的手臂混法
 
 export function loadMocap() {
   if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=3')).then(r => r.json()).then(j => {
@@ -68,7 +67,7 @@ function sample(c, ph, w, acc, extra) {
 export function mocapStep(av, R, dt) {
   const T = R.T, B = R.B, root = R.root, g = av.g;
   const st = R.moc || (R.moc = { ph: 0, v: new THREE.Vector3(), last: null, w: 0, aw: 0, ang: 0, on: false, acc: new Float32Array(88), cur: [] });
-  if (!DATA || !T.C.ball_l || !MOCAP.on) { st.w = 0; return 0; }
+  if (!DATA || !T.C.ball_l) { st.w = 0; return 0; }
   const set = DATA.sets[T.s] || DATA.sets.m, ds = R.ds || 1;
   // 速度（畫面位置差；一格超過 0.8 m＝瞬移）
   const gp = g.getWorldPosition(V1).clone();
@@ -162,7 +161,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=21'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset('assets/anim/act.json?v=21'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     { const k = j.seq && j.seq.fwd && j.seq.fwd.d.find(q => q[0] === 0.2); if (k) { k[1] = 0.2; j.seq.fwd.d.push([0.42, 0.1]); j.seq.fwd.d.sort((a, b) => a[0] - b[0]); for (const q of j.seq.fwd.lo) q[1] = Math.min(q[1], 0.28); } }   // 12-29 使用者「撲救反應感覺不夠即時」：魚躍起手的弓箭步，髖以前落後遊戲位置 45 公分（人已經往前、身體還留在後面）→ 28 公分；下午「還要再更即時」→ 改成領先 20 公分，一按就衝出去（只動畫面；碰球那刻 diveMeet 照樣對準球），也少蹲一點（40 → 28 公分），不會先往下沉再起來
     ACT = j; return j;
@@ -306,12 +305,11 @@ const LAND_W = [[0, 0], [0.58, 0.58], [0.72, 0.65], [0.92, 0.93], [1.2, 1.12], [
 export const landWarp = (t) => { if (!globalThis.VBSettings?.sample || !(t > 0.58)) return t; let i = 1; while (i < LAND_W.length - 1 && t >= LAND_W[i][0]) i++; const [a, x] = LAND_W[i - 1], [b, y] = LAND_W[i]; return x + (y - x) * (t - a) / (b - a); };
 export function actStep(av, R, dt, low, bump) {
   R.fsT = av._fOn ? (R.fsT || 0) + dt : 0;
-  const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
-  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || av._ff === 'lie' || !ACT.seq))) { if (!V && !av._fpv) armLimit(av, R, dt, false); return 0; }
+  const f0 = Math.min(1, av._fa || 0), fa = av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
+  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || av._ff === 'slip' || av._ff === 'lie' || !ACT.seq) { if (!av._fpv) armLimit(av, R, dt, false); return 0; }
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
   let yaw = 0, gw = 0, dd = 0, rw = 0, rl = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1; const tf0 = av._ft || 0;
-  if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
-  else {
+  {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
     const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = side || av._fpv ? av._ft || 0 : landWarp(av._ft || 0), tr = av._fw ? av._fr || 0 : t; R.actFwd = !side;   /* t＝動作播到哪、tr＝真的撲出去幾秒（07-net.js diveT 把起手播快） */
     if (!S) return 0;
@@ -337,7 +335,7 @@ export function actStep(av, R, dt, low, bump) {
     const n = bones[b], k = b * 4, W = nw[b];
     Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
     Q2.copy(gR).multiply(Q1).multiply(T.C[n]);
-    if (fa >= 0.999) W.copy(Q2); else if (MOCAP.oldBlend || !armBlend(B, n, cur[b], Q2, fa, W)) W.copy(cur[b]).slerp(Q2, fa);
+    if (fa >= 0.999) W.copy(Q2); else if (!armBlend(B, n, cur[b], Q2, fa, W)) W.copy(cur[b]).slerp(Q2, fa);
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
   const gY2 = gY.clone(), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gY2); R.actLat = lat;
@@ -406,7 +404,7 @@ export function actStep(av, R, dt, low, bump) {
     }
     M.p = hk + M.E; want.addScaledVector(fw0, M.E);
   }
-  let DM = null; if (!V) { if (tf0 < (R.dvLt ?? 9) - 0.2) R.dvM = null; R.dvLt = tf0; if (!av._fpv && aim) { const dr = (sd ? new THREE.Vector3(aim[1] * sg, 0, aim[0]) : new THREE.Vector3(0, 0, 1)).applyQuaternion(gY2).setY(0).normalize(), tu = av._dbT > 0 ? av._dbT : 0; DM = diveMeet(av, R, dt, want, dr, ds, Sf ? (keyAt(Sf.d, av._fw ? av._fw((av._fr || 0) + tu) : tf + tu) - keyAt(Sf.d, tf)) * dsc * ds : 0); } }
+  let DM = null; { if (tf0 < (R.dvLt ?? 9) - 0.2) R.dvM = null; R.dvLt = tf0; if (!av._fpv && aim) { const dr = (sd ? new THREE.Vector3(aim[1] * sg, 0, aim[0]) : new THREE.Vector3(0, 0, 1)).applyQuaternion(gY2).setY(0).normalize(), tu = av._dbT > 0 ? av._dbT : 0; DM = diveMeet(av, R, dt, want, dr, ds, Sf ? (keyAt(Sf.d, av._fw ? av._fw((av._fr || 0) + tu) : tf + tu) - keyAt(Sf.d, tf)) * dsc * ds : 0); } }
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
   // 弓箭步（12-09 使用者：撲之前重心壓低、一腳跨出去、胸口貼近大腿）：跨步落地後整個人往下壓 lo 公尺，兩隻腳用 IK 留在原本踩的地方（前膝彎深、後腳往後伸）
   if (lo > 0.005) {
@@ -461,7 +459,7 @@ export function actStep(av, R, dt, low, bump) {
   // 貼地：照貼地權重把最低點放到地上（不穿地）
   const lw = rw > 0.01 ? Math.min(1, rw) : 0, need = gp.y + 0.022 - (lw > 0.99 ? low(true) : lw < 0.01 ? low(false) : low(false) * (1 - lw) + low(true) * lw);   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低）；照比重慢慢混，不會突然跳 */
   // 只防穿地的那部分（1 − gw）每格最多多頂 2.5 cm：蹬地時腳尖還踩著、身體往前上方移，不會一格就把人頂高 10 公分（12-09 魚躍蹬出去頓一下）
-  let up = (1 - gw) * Math.max(0, need); if (!V && R.actUp != null && up > R.actUp + 0.025) up = R.actUp + 0.025; R.actUp = up;
+  let up = (1 - gw) * Math.max(0, need); if (R.actUp != null && up > R.actUp + 0.025) up = R.actUp + 0.025; R.actUp = up;
   root.position.y += (gw * need + up) / (g.scale.y || 1); root.updateMatrixWorld(true);
   if (Sf) R.actFy = Math.min(...['l', 'r'].map(x => B['ball_' + x].getWorldPosition(new THREE.Vector3()).y - (T.footR['ball_' + x] || 0) * ds)) - gp.y - 0.022;   /* 魚躍：腳尖離地多高（下一格判斷腳落地了沒、滑行停住） */
   if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true);
@@ -473,7 +471,7 @@ export function actStep(av, R, dt, low, bump) {
   if (hf > 0.01) { headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
   // 撐地的手（12-09 使用者「魚躍後段好像有一點穿地板，不確定是撐地還是爬起來」）：量到撐起來時（0.72～0.98 秒）指尖插進地板約 12 cm
   //   （動捕手腕往下折、指尖朝地，貼地只看手腕不看手指）→ 手腕離地 20 cm 內、指尖低於地板就以手腕為軸把手掌往上翻，指尖剛好碰地
-  if (!V) for (const x of ['l', 'r']) {
+  for (const x of ['l', 'r']) {
     const hb = B['hand_' + x], tp = B['middle_03_' + x]; if (!hb || !tp) continue;
     const W = hb.getWorldPosition(new THREE.Vector3()), fy = gp.y + 0.022 + 0.015 * ds; if (W.y > fy + 0.2 * ds) continue;
     for (let it = 0; it < 2; it++) {
@@ -483,6 +481,6 @@ export function actStep(av, R, dt, low, bump) {
       if (tgt <= phi) break; rotW(hb, ax, (tgt - phi) * Math.min(1, fa * 1.5));
     }
   }
-  if (!V && !av._fpv && av._fOn) armLimit(av, R, dt, R.fsT < 0.16);   // 27-01-01 看「這個畫面上撲了多久」：別人的撲救會從 0.1～0.2 秒那裡開始播，照播到哪裡算的話手臂限速整段沒開，手一格甩出去
+  if (!av._fpv && av._fOn) armLimit(av, R, dt, R.fsT < 0.16);   // 27-01-01 看「這個畫面上撲了多久」：別人的撲救會從 0.1～0.2 秒那裡開始播，照播到哪裡算的話手臂限速整段沒開，手一格甩出去
   return fa;
 }

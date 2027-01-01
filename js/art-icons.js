@@ -20,7 +20,6 @@ const FLAME = p('M33 7C35 17 49 22 49 38C49 49 41 56 32 56C23 56 15 49 15 38C15 
 const CROWN = p('M11 21L22 31L32 13L42 31L53 21L48 45H16Z', S) + p('M16 45H48V52H16Z', O) + c(11, 20, 3.2, C) + c(32, 12, 3.6, C) + c(53, 20, 3.2, C) + c(32, 37, 3, T);
 const BOLT = p('M37 6L14 36H29L24 58L50 26H34Z', S) + p('M37 6L14 36H20L34 16Z', C, NS) + p('M37 6L14 36H29L24 58L50 26H34Z');
 const STAR = p(star(32, 33, 23, 10.5), S) + p('M32 10V33L10.1 25.900L25.8 24.500Z', C, NS + ' opacity=".55"') + p(star(32, 33, 23, 10.5));
-const BRICK = (x, y, w, h) => r(x, y, w, h, 2, O) + LN(`M${x} ${y + h / 3}h${w}M${x} ${y + h * 2 / 3}h${w}M${x + w / 3} ${y}v${h / 3}M${x + w * 2 / 3} ${y}v${h / 3}M${x + w / 6} ${y + h / 3}v${h / 3}M${x + w / 2} ${y + h / 3}v${h / 3}M${x + w * 5 / 6} ${y + h / 3}v${h / 3}M${x + w / 3} ${y + h * 2 / 3}v${h / 3}M${x + w * 2 / 3} ${y + h * 2 / 3}v${h / 3}`, 2.2);
 const SHIELD = 'M32 7L53 14V30C53 44 44 53 32 58C20 53 11 44 11 30V14Z';
 
 export const GLYPH = {
