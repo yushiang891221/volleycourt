@@ -90,6 +90,9 @@ let base = '';
     await b.ev('finger()'); await b.ev(`document.getElementById('tt').focus()`); for (const type of ['keyDown', 'keyUp']) await b.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined }); await sl(100); assert.equal(await b.ev('N'), 2, '改用鍵盤按的不能吞');
     await b.ev('finger()'); await b.ev('window.__late = 1'); await b.click([305, 175]); await sl(100); assert.equal(await b.ev('N'), 2, '別的位置的點擊不能吞'); await b.ev('window.__late = 0');
     assert.equal(await b.ev('finger({ dx: 40 })'), 0, '滑開不算點'); assert.equal(await b.ev('finger({ hold: 700 })'), 0, '長按不算點'); assert.equal(await b.ev('finger({ stop: true })'), 0, '那顆鍵自己擋掉的不補');
+    // 01-01 盃賽對戰表的隊伍是圖形（svg），沒有 .click()：也要補得到、不能出錯
+    assert.equal(await b.ev(`(async () => { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:300px;top:250px;z-index:2147483000'; box.innerHTML = '<svg width="90" height="50"><g role="button"><rect width="90" height="50"/></g></svg>'; document.body.append(box); const g = box.querySelector('g'); let n = 0; box.addEventListener('click', (e) => { if (e.target.closest('g')) n++; });
+      const c = [new Touch({ identifier: 8, target: g.firstChild, clientX: 345, clientY: 275 })]; for (const [k, touches] of [['touchstart', c], ['touchend', []]]) { g.firstChild.dispatchEvent(new TouchEvent(k, { bubbles: true, cancelable: true, touches, changedTouches: c })); await new Promise((r) => setTimeout(r, k === 'touchend' ? 300 : 60)); } box.remove(); return n; })()`), 1, '圖形做的鍵（盃賽對戰表）也要補得到');
     await b.ev('N = 0'); await b.tap([345, 175]); await sl(400); assert.equal(await b.ev('N'), 1, '正常點一下只算一次'); await b.ev(`document.getElementById('tt').remove()`);
     console.log('過：大廳點了沒收到會補、只算一次');
     // ② 進球館。先等音樂真的在放
