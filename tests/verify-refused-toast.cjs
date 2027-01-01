@@ -12,7 +12,7 @@ function page() {
     NET: { me: 'a', on: true, tx: { publish: (t, d) => sent.push([t, d]) } }, VM: { on: true, host: false, hostId: 'srv', ai: new Map(), sc: [0, 0], team: [['a', 'b', 'aiA'], ['c', 'aiC']], phase: 'rally' } });
   c.vmMe = () => 'a'; c.vmTeamOf = id => c.VM.team.findIndex(t => t.includes(id));
   vm.runInContext(code, c); c.vmWireInit(false, { session: 's' });
-  let n = 0; const B = { m: { position: { set() {}, toArray: () => [0, 1, 0] }, quaternion: { toArray: () => [0, 0, 0, 1] } }, v: { set() {}, toArray: () => [0, 5, 0] } };
+  let n = 0; const B = { m: { position: { set() {}, copy() {}, toArray: () => [0, 1, 0] }, quaternion: { toArray: () => [0, 0, 0, 1] } }, v: { set() {}, toArray: () => [0, 5, 0] } };
   c.tossHandoff = () => null; c.vmNoBallWatch = () => {}; c.vmWireGetBall = () => B; c.vmWireApply = () => {}; c.vmWireAt = () => ({ add() { return this; }, sub() { return this; }, length: () => 0 });   // 球的位置跟這支檢查無關
   return { said, sent, run: () => timers.splice(0).forEach(f => f()),
     frame(seq, event, phase = 'rally', round = 1) { c.netOnMessage('match-frame', { session: 's', frame: ++n, round, seq, at: 1000 + n, time: n / 60, ball: { p: [0, 3, 0], v: [0, 1, 0], q: [0, 0, 0, 1] }, event: event && { p: [0, 1, 0], quality: 1, ...event }, sc: [0, 0], phase, server: 'c' }, 'srv'); },

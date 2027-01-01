@@ -204,7 +204,7 @@ function netLagInfo() {
 function matchPerfEnd(why = 'over') {
   const M = MATCH_PERF; M.on = false; matchStopNote(why);
   if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
-  const tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.gone || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送；12-23 lost 不再算（cd7fb36 起手指追蹤被收走不會中斷動作），改算 gone＝放開沒收到 */
+  const ky = globalThis.vbKeyTake?.() || null, tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.gone || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送；12-23 lost 不再算（cd7fb36 起手指追蹤被收走不會中斷動作），改算 gone＝放開沒收到 */
   const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || M.frz > 0 || tbBad;
   /* 12-17 使用者「你不能直接幫我測試嗎」：測試站的手機每場都送（不抽樣、不用按測效能），直接送到正式站的回報接口（測試站自己的沒存）；多記地圖、人數 */
   const testSite = /\.pages\.dev$/.test(location.hostname);
@@ -220,7 +220,7 @@ function matchPerfEnd(why = 'over') {
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real: who.real ?? -1, ai: who.ai ?? -1, six: who.six ?? -1, end: why, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
-    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...netLagInfo(), ...(gpuName() ? { gpu: gpuName() } : {}), ...(PHONE_VIEW ? { calm: Math.round(100 * M.calmN / Math.max(1, M.frames)) } : {}), ...(tb ? { tb } : {}), ...(bat ? { bat } : {})
+    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...netLagInfo(), ...(gpuName() ? { gpu: gpuName() } : {}), ...(PHONE_VIEW ? { calm: Math.round(100 * M.calmN / Math.max(1, M.frames)) } : {}), ...(tb ? { tb } : {}), ...(ky ? { ky } : {}), ...(bat ? { bat } : {})
   };
   if (testSite) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-perf', dev: BIG_TOUCH ? 'pad' : PHONE_VIEW ? 'phone' : 'pc', env: 'test', items: [{ kind: 'game', msg: '比賽順暢度', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
   else globalThis.errReport?.note('game', '比賽順暢度', info);
