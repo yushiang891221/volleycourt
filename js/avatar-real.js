@@ -1273,6 +1273,7 @@ export function warmMats() {
   const c = document.createElement('canvas'); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4);
   const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(0.1, 0.1), g = new THREE.Group(); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const o of [{}, { alphaTest: 0.5 }, { transparent: true, depthWrite: false, forceSinglePass: true }, { map: null }]) g.add(new THREE.Mesh(geo, toon({ map, side, ...o })));
+  { const q = geo.clone(); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(1), 3)); g.add(new THREE.Mesh(q, toon({ side: THREE.DoubleSide, vertexColors: true }))); }   // 帽子（縫線用點的顏色）
   g.add(...hairWarm(map, toon));   // 會甩的頭髮（12-13）
   for (const m of [...g.children]) { m.castShadow = !m.material.transparent && m.material.side !== THREE.BackSide; m.frustumCulled = false; }
   { const b = new THREE.Bone(), q = new THREE.PlaneGeometry(0.1, 0.1), F = (n, k, v = 0, T = Float32Array) => q.setAttribute(n, new THREE.BufferAttribute(new T(4 * k).fill(v), k)); F('skinIndex', 4, 0, Uint16Array) /* 27-01-01 每一欄的格式要跟 far-merge.js 真的那份一模一樣：iPhone 換一種格式就要重新準備，等於白備 */; F('skinWeight', 4, 0.25); F('aP', 1); F('aC', 2, 1);   // 遠處併成一筆的畫法也先準備好，第一次用到才不會停一下
@@ -1311,7 +1312,7 @@ async function attachHead(R, L) {
     if (Tl.pivot) tailS = { g: gh, kind: Tl.sway || H.tail, pivot: Tl.pivot, dir: Tl.dir };   // 麻花辮照低馬尾甩
     for (const geo of [Tl.sweep, Tl.tail]) {
       if (!geo) continue; const m = new THREE.Mesh(geo, hm()); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; gh.add(m); const ol = makeOutline(m, 0.0007); ol.userData.hair = 1; ol.userData.olw = 0.0007; m.userData.tail = ol.userData.tail = geo === Tl.tail; }
-    if (Tl.tie) { const tie = new THREE.Mesh(Tl.tie, toon({ color: '#1E1C22' })); tie.frustumCulled = false; tie.userData.hair = 1; gh.add(tie); }
+    if (Tl.tie) { const tie = new THREE.Mesh(Tl.tie, toon({ color: '#1E1C22' })); tie.frustumCulled = false; tie.userData.hair = tie.userData.tie = 1; gh.add(tie); }
   }
   if (Hf.ears) { const n0 = gf.children.length; addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null); for (const o of gf.children.slice(n0)) o.userData.still = 1; }   // 貓耳跟著臉（不會像頭髮一樣甩）
   R.headF = gf; R.headH = gh;
@@ -1320,6 +1321,7 @@ async function attachHead(R, L) {
   if (L.eq && L.eq.glasses) { await realBreath(); if (R.dead) return; }   // 鏡腳要量臉側和鬢角，跟前面的分開做
   const hat = headAcc(L, Df, gf, [...groups.values()]);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
+  if (hat && hat.cap && H.tail) { const mv = tailUnderCap(gh, gf, hat, H.tail === 'bun'); if (mv && tailS) tailS.pivot = tailS.pivot.clone().add(mv); }
   await realBreath(); if (R.dead) return;
   hairSwayInit(R, [...groups.values()].map(g => ({ g, box: g.userData.box })), tailS, gf.userData.santa);   // 甩動（12-13）：戴帽子改完形狀之後才算；聖誕帽尾巴也一起甩（12-22）
   if (L.dye) { await realBreath(); if (R.dead) return; hairDye([...groups.values()], L.dye, L.dyeC); }   // 頭髮第二個顏色（12-24，js/hair-dye.js）
@@ -1705,28 +1707,40 @@ function hatShape(D) {
   if (m > 0.89) s.multiplyScalar(m / 0.89);   // 頭皮一定包得住，還留位置給頭髮
   return (D.hat = { c, s, H });
 }
-let HAT_CROWN = null, HAT_BRIM = null;
-function hatGeos() {
-  if (HAT_CROWN) return;
-  const build = (nu, nv, f, closed) => { const pos = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-  // 12-24 使用者看照片：太光滑像安全帽 → 六片布的縫線（細溝）、帽頂小圓扣、帽緣一圈壓線；三角形差不多，還是一次畫完
+// 27-01-02 重做（看起來像安全帽：一顆光滑的蛋、帽緣全平）→ 布做的棒球帽：六片布各自微微鼓起、縫線、後面半圓開口＋扣帶、後緣往下包住後腦、帽簷兩邊往下彎、外圈描線
+//   縫線用點的顏色畫（不用貼圖）；整頂（帽冠＋帽簷＋扣帶）一次畫完。黑色的縫線比布亮、白色的比布暗
+//   後緣往下：帽子座標裡越後面的點往下拉（CAP_SH），越靠帽頂拉越少；capDn 帽子 → 拉過的、capUp 反過來（收頭髮時用）
+const CAP_SH = 0.34, CAP_ARCH = [0.52, 0.36];   // 開口：半寬（弧度）、多高
+const capSh = (z) => CAP_SH * sstep(-0.45, 1, z), capDn = (y, z) => y - capSh(z) * (1 - Math.min(1, Math.max(0, y))), capUp = (y, z) => { const k = capSh(z); return y >= 1 ? y : y <= -k ? y + k : (y + k) / (1 + k); };
+const CAP_U = new Map();
+function capUnit(dark) {
+  if (CAP_U.has(dark)) return CAP_U.get(dark);
+  const pos = [], col = [], ix = [], line = dark ? 2.6 : 0.66, soft = dark ? 1.5 : 0.86;
+  const build = (nu, nv, f) => { const o = pos.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [x, y, z, c] = f(i, j); pos.push(x, capDn(y, z), z); col.push(c, c, c); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } };
   const SEAM = [0, 0.035, 0.18, 0.34, 0.5, 0.66, 0.82, 0.965];
-  HAT_CROWN = build(48, 20, (u, v) => {
-    const q = Math.round(u * 48), a = (Math.floor(q / 8) + SEAM[q % 8]) / 6 * Math.PI * 2, j = Math.round(v * 20), sm = q % 8 ? 1 : 0.975;
-    if (j < 3) { const k = j === 1 ? 0.985 : 1; return [Math.sin(a) * k, -HAT_LIP * (1 - j / 2.2), -Math.cos(a) * k]; }
-    if (j > 17) { const [r, y] = [[0.085, 0.985], [0.075, 1.045], [0, 1.06]][j - 18]; return [Math.sin(a) * r, y, -Math.cos(a) * r]; }
-    const t = (j - 2) / 15.6 * Math.PI / 2, r = Math.cos(t) ** (2 / HAT_P) * sm, y = Math.sin(t) ** (2 / HAT_P); return [Math.sin(a) * r, y * (sm < 1 ? 0.99 : 1), -Math.cos(a) * r];
+  build(48, 16, (q, j) => {
+    const a = (Math.floor(q / 8) + SEAM[q % 8]) / 6 * Math.PI * 2, seam = q % 8 === 0, back = Math.abs(a - Math.PI), puff = Math.sin(SEAM[q % 8] * Math.PI);
+    if (j > 13) { const [r, y] = [[0.085, 0.985], [0.075, 1.04], [0, 1.055]][j - 14]; return [Math.sin(a) * r, y, -Math.cos(a) * r, j === 14 ? soft : 1]; }
+    const open = back < CAP_ARCH[0] ? CAP_ARCH[1] * Math.sqrt(1 - (back / CAP_ARCH[0]) ** 2) + 0.001 : 0, y0 = open - HAT_LIP * (open ? Math.max(0, 1 - open * 6) : 1);   // 這一條從哪裡開始：帽緣，或開口的邊
+    const edge = y0 + [0, 0.06, HAT_LIP][Math.min(j, 2)], t0 = Math.asin(Math.min(1, Math.max(0, y0 + HAT_LIP)) ** (HAT_P / 2)), t = t0 + (Math.PI / 2 - t0) * (j - 2) / 11.6, y = j < 3 ? edge : Math.sin(t) ** (2 / HAT_P), r0 = y <= 0 ? 1 : Math.max(0, 1 - y ** HAT_P) ** (1 / HAT_P);
+    const up = Math.sin(Math.PI * Math.min(1, Math.max(0, y))), c = Math.cos(a);
+    // 前面兩片比較挺、每片中間鼓一點、縫線凹一點；側面和後面有兩三道很淺的軟凹凸（布的感覺）
+    let k = 1 + 0.035 * Math.max(0, c) * up + 0.014 * puff * up - (seam && j > 2 ? 0.012 : 0) + 0.012 * Math.max(0, Math.sin(3 * a + 1.2 + 3.5 * y)) * (1 - Math.max(0, c)) * (1 - Math.max(0, y)); if (j === 1) k -= 0.006;
+    return [Math.sin(a) * r0 * k, y, -Math.cos(a) * r0 * k, j === 2 ? line : j < 2 ? 1 : seam ? line : 1];
   });
-  // 帽簷：從帽緣（半徑 0.98）往前伸，兩邊收掉、微微往下彎；上下兩面＋前緣一圈
-  HAT_BRIM = build(32, 10, (u, v) => {
-    const a = (u * 2 - 1) * 1.2, e = 0.6 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.75, k = v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45, dn = v < 0.5 ? 0 : 0.03, d = k * e;
-    return [Math.sin(a) * (0.985 + d * 0.45), -HAT_LIP * 0.35 - dn - d * 0.22 - 0.42 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d];
+  // 帽簷：從帽緣往前伸，中間平、兩邊往下彎；上面兩道車線、下面暗一點
+  build(24, 14, (i, j) => {
+    const v = j / 14, a = (i / 12 - 1) * 1.2, e = 0.6 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.72, d = (v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45) * e, dn = v < 0.5 ? 0 : 0.026;
+    return [Math.sin(a) * (0.985 + d * 0.42), -HAT_LIP * 0.35 - dn - d * 0.13 - 0.8 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d, v >= 0.5 ? 0.72 : j === 2 || j === 4 || j === 6 ? soft : 1];
   });
+  // 開口下面的扣帶
+  build(8, 2, (i, j) => { const a = Math.PI + (i / 4 - 1) * (CAP_ARCH[0] + 0.05), r = 0.992 + (j === 1 ? 0.012 : 0); return [Math.sin(a) * r, -HAT_LIP + j * 0.07, -Math.cos(a) * r, j === 1 ? 1 : soft]; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); CAP_U.set(dark, g); return g;
 }
 function addHat(g, D, color) {
-  hatGeos(); const hat = hatShape(D), grp = new THREE.Group(), mat = accM(color, { side: THREE.DoubleSide });
-  for (const geo of [HAT_CROWN, HAT_BRIM]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; m.userData.hat = geo === HAT_CROWN ? 'crown' : 'brim'; grp.add(m); }
-  grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
+  const h = hatShape(D), dark = color < 0x808080, C = D.cap ||= {}, geo = C[dark] ||= (() => { const q = capUnit(dark).clone().scale(h.s.x, h.s.y, h.s.z).translate(h.c.x, h.c.y, h.c.z); q.computeVertexNormals(); return q; })();
+  const m = new THREE.Mesh(geo, accM(color, { side: THREE.DoubleSide, vertexColors: true })); m.castShadow = true; m.frustumCulled = false; m.userData.hat = 'crown'; g.add(m); makeOutline(m, 0.0014);
+  return { ...h, cap: 1 };
 }
 // 聖誕帽（第二版）：一整片圓錐從帽緣尖上去、過了頭頂往後垂（第一版是帽冠＋一根管子，看起來像鴨舌帽接管子）；
 //   下半段一定包住一般帽冠的形狀（hairUnderHat 照帽冠收頭髮，頭髮不會穿出來）；帽緣一圈蓬鬆白毛、尖端毛球都用雜訊做凹凸；
@@ -1792,9 +1806,9 @@ function splitLong(src, toHat, max) {
 // 戴帽子：帽子範圍裡的頭髮往裡收到帽子裡面，帽緣以下慢慢放出來（程式做的馬尾不動，從帽子後面露出來）。同一種髮型＋頭型只算一次
 const HAT_HAIR = new WeakMap();
 function hairUnderHat(g, gf, hat, key) {
-  const M = gf.matrix.clone().invert().multiply(g.matrix), Mi = M.clone().invert(), v = new THREE.Vector3(), toHat = (q) => q.applyMatrix4(M).sub(hat.c).divide(hat.s);
+  const M = gf.matrix.clone().invert().multiply(g.matrix), Mi = M.clone().invert(), v = new THREE.Vector3(), cap = !!hat.cap, toHat = (q) => { q.applyMatrix4(M).sub(hat.c).divide(hat.s); if (cap) q.y = capUp(q.y, q.z); return q; }; if (cap) key += '|cap';
   for (const o of g.children) {
-    if (!o.userData.hair || o.userData.tail) continue;
+    if (!o.userData.hair || o.userData.tail || (cap && o.userData.tie)) continue;
     const src = o.geometry; let m = HAT_HAIR.get(src); if (!m) HAT_HAIR.set(src, m = new Map());
     if (!m.has(key)) {
       const { A, ix } = splitLong(src, toHat, 0.12), P = A.position;
@@ -1805,6 +1819,10 @@ function hairUnderHat(g, gf, hat, key) {
           const in0 = 0.9 + 0.06 * (1 - Math.exp(-(r - 0.9) / 0.06)), q = 1 + (in0 / r - 1) * w;   // 壓在 0.9～0.96 之間：在臉皮（0.89 以內）外面、帽子裡面，裡外層的順序不變
           v.x *= q; v.z *= q; if (v.y > 0) v.y *= q;
         }
+        if (cap) {   // 後面開口那一塊：頭髮往外墊到貼著帽子（寸頭很薄），不然會從開口看到另一邊的天空
+          const r2 = hatR(v.x, v.y, v.z), w2 = sstep(0.35, 0.7, v.z) * sstep(-0.5, -0.15, v.y) * (1 - sstep(0.5, 0.75, v.y)); if (w2 > 0 && r2 > 0.7 && r2 < 0.97) { const q = 1 + ((0.94 + 0.03 * (r2 - 0.7) / 0.27) / r2 - 1) * w2; v.x *= q; v.z *= q; }
+        }
+        if (cap) v.y = capDn(v.y, v.z);
         v.multiply(hat.s).add(hat.c).applyMatrix4(Mi); P[k] = v.x; P[k + 1] = v.y; P[k + 2] = v.z;
       }
       const ng = new THREE.BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) ng.setAttribute(n, new THREE.Float32BufferAttribute(A[n], w));
@@ -1812,6 +1830,17 @@ function hairUnderHat(g, gf, hat, key) {
     }
     o.geometry = m.get(key);
   }
+}
+
+// 高馬尾、丸子頭綁在帽子蓋住的地方（以前半顆丸子浮在帽子外面）：馬尾從後面的開口穿出來、丸子移到扣帶下面。回傳綁點移了多少
+function tailUnderCap(g, gf, hat, bun) {
+  const tie = g.children.find((o) => o.userData.tie && !o.userData.of), tail = g.children.find((o) => o.userData.tail && !o.userData.of); if (!tie || !tail) return null;
+  const M = gf.matrix.clone().invert().multiply(g.matrix), mid = (q) => { q.computeBoundingBox(); return q.boundingBox.getCenter(new THREE.Vector3()); }, a0 = mid(tie.geometry), h = a0.clone().applyMatrix4(M).sub(hat.c).divide(hat.s); if (capUp(h.y, h.z) < -0.3) return null;
+  const y = bun ? -0.46 : 0.1, z = bun ? 0.8 : 0.95, to = V(h.x, capDn(y, z), z).multiply(hat.s).add(hat.c).applyMatrix4(M.clone().invert()), Q = new THREE.Quaternion();
+  if (bun) Q.setFromUnitVectors(mid(tail.geometry).sub(a0).normalize(), V(0, -0.25, 1).normalize());
+  const T = new THREE.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(Q)).multiply(new THREE.Matrix4().makeTranslation(-a0.x, -a0.y, -a0.z)), key = T.elements.map((x) => x.toFixed(5)).join();
+  for (const o of g.children) { if (!o.userData.tail && !o.userData.tie) continue; const src = o.geometry; let m = HAT_HAIR.get(src); if (!m) HAT_HAIR.set(src, m = new Map()); if (!m.has(key)) m.set(key, src.clone().applyMatrix4(T)); o.geometry = m.get(key); }
+  return to.sub(a0);
 }
 
 // 顏色跟測試頁一致：遊戲的燈比測試頁暗、色調處理（AgX）偏灰 → 角色材質自己補亮度、飽和度（只影響新角色，球館不變）
