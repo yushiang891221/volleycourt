@@ -2224,9 +2224,11 @@ export function createGameCore(S = {}) {
   function walkUpY() { return RP.on ? 0 : Math.max(0, camera.position.y - EYE); }
   function rpDispose(root) {
     if (!root) return;
-    const live = new Set(); scene.traverse((o) => { if (o.skeleton) live.add(o.skeleton); if (o.geometry) live.add(o.geometry); for (const m of [].concat(o.material || [])) { live.add(m); for (const k in m) if (m[k] && m[k].isTexture) live.add(m[k]); } });
-    const done = new Set(), drop = (x) => { if (x && !live.has(x) && !done.has(x)) { done.add(x); x.dispose(); } };
-    root.traverse((o) => { drop(o.skeleton); drop(o.geometry); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) drop(m[k]); drop(m); } });
+    const own = new Set(), tex = new Set(), seen = new Set(), texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } };
+    const mats = (o, f) => { const m = o.material; if (Array.isArray(m)) m.forEach(f); else if (m) f(m); };
+    root.traverse((o) => { if (o.skeleton) own.add(o.skeleton); if (o.geometry) own.add(o.geometry); mats(o, (m) => { if (!own.has(m)) { own.add(m); texOf(m, (x) => tex.add(x)); } }); });
+    scene.traverse((o) => { own.delete(o.skeleton); own.delete(o.geometry); mats(o, (m) => { if (seen.has(m)) return; seen.add(m); own.delete(m); if (tex.size) texOf(m, (x) => tex.delete(x)); }); });
+    for (const x of tex) x.dispose(); for (const x of own) x.dispose();
   }
   function fxDrop(g) { if (g.parent) g.parent.remove(g); rpDispose(g); }
   const HL = { snd: [], buf: [], old: [], oldP: [], oldAt: 0, el: 0, ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };

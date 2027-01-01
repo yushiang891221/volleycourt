@@ -280,11 +280,15 @@ function rpPoolWarm(now) {
 }
 // 重播用的人物、名牌、球用完要從顯示卡記憶體放掉（2026-11-18：以前每重播一球就多約 50 個模型、9 張貼圖，比賽打久了越來越卡）
 //   跟現場共用的（同一個模型、材質、貼圖、骨架）不放，避免現場的人物要重新上傳；骨架＝有骨頭的人物每個一張骨頭位置貼圖
+// 27-01-01 特效的字、落地旗子收掉時也走這裡：以前把整個場地每個物件的材質欄位全翻一遍（慢手機一次 20 毫秒，常在下一球打到一半）
+//   → 先記下自己有哪些，再看場上有沒有人在用，同一個材質只看一次；放掉的東西一樣（tests/verify-rp-dispose.cjs）
 function rpDispose(root) {
   if (!root) return;
-  const live = new Set(); scene.traverse((o) => { if (o.skeleton) live.add(o.skeleton); if (o.geometry) live.add(o.geometry); for (const m of [].concat(o.material || [])) { live.add(m); for (const k in m) if (m[k] && m[k].isTexture) live.add(m[k]); } });
-  const done = new Set(), drop = (x) => { if (x && !live.has(x) && !done.has(x)) { done.add(x); x.dispose(); } };
-  root.traverse((o) => { drop(o.skeleton); drop(o.geometry); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) drop(m[k]); drop(m); } });
+  const own = new Set(), tex = new Set(), seen = new Set(), texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } };
+  const mats = (o, f) => { const m = o.material; if (Array.isArray(m)) m.forEach(f); else if (m) f(m); };
+  root.traverse((o) => { if (o.skeleton) own.add(o.skeleton); if (o.geometry) own.add(o.geometry); mats(o, (m) => { if (!own.has(m)) { own.add(m); texOf(m, (x) => tex.add(x)); } }); });
+  scene.traverse((o) => { own.delete(o.skeleton); own.delete(o.geometry); mats(o, (m) => { if (seen.has(m)) return; seen.add(m); own.delete(m); if (tex.size) texOf(m, (x) => tex.delete(x)); }); });
+  for (const x of tex) x.dispose(); for (const x of own) x.dispose();
 }
 // 比賽特效（TOUCH、IN／OUT、攔網牆、旗子）、電腦球員用完：拿掉並放掉顯示卡記憶體（以前只拿掉，每球留下幾張貼圖，打久會卡）
 function fxDrop(g) { if (g.parent) g.parent.remove(g); rpDispose(g); }
