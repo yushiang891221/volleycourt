@@ -5,7 +5,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const root = path.resolve(__dirname, '..'), D = path.join(root, 'server/match/');
 (async () => {
   const { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href), venue = fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8');
-  for (const [n, lv, games] of [[6, 2, 4], [4, 2, 5], [2, 2, 5], [6, 5, 2]]) {
+  for (const [n, lv, games] of [[6, 2, 4], [4, 2, 5], [2, 2, 5], [6, 5, 8]]) {   // 強度 5 一場只有一兩次撲空，打 2 場會碰運氣過不過 → 8 場
     const R = { near: 0, miss: 0, late: 0, pts: 0 };
     for (let k = 0; k < games; k++) {
       let clock = 1e5, rs = 7 + k; Math.random = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
