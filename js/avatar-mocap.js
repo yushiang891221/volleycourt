@@ -92,7 +92,9 @@ export function mocapStep(av, R, dt) {
   const CL = DATA.clips, sW = CL[set.W.find(x => x[0] === 0)[1]].sp, sJ = CL[set.J.find(x => x[0] === 0)[1]].sp, sR = CL[set.R.find(x => x[0] === 0)[1]].sp;
   let wW = 0, wJ = 0, wR = 0;
   if (spd <= sW) wW = 1; else if (spd <= sJ) { wJ = (spd - sW) / (sJ - sW); wW = 1 - wJ; } else if (spd <= sR) { wR = (spd - sJ) / (sR - sJ); wJ = 1 - wR; } else wR = 1;
-  if (hi < 0.5) { wW = 0; wJ = 1; wR = 0; }   // 接球預備的橫移：不管快慢都用側並步（慢的那層是交叉步）
+  // 接球預備的橫移：不管快慢都用側並步（慢的那層是交叉步）
+  //   27-01-01 以前 hi 一低於 0.5 就一格整套換掉，跑到一半準備接球、慢下來停住時膝蓋大腿會跳一下 → 照平滑過的 st.hs 換，約 0.25 秒換完
+  { const m = smooth(clamp01((st.hs - 0.1) / 0.8)); wW *= m; wR *= m; wJ = 1 - wW - wR; }
   const parts = [];
   if (wW) dirPick(set.W, st.ang, wW, parts); if (wJ) dirPick(set.J, st.ang, wJ, parts); if (wR) dirPick(set.R, st.ang, wR, parts);
   // 播放速度：實際速度 ÷ 混合後一個循環走的距離（照腿長換算；我們的腿比 Mixamo 長）
@@ -303,6 +305,7 @@ function armLimit(av, R, dt, on) {
 const LAND_W = [[0, 0], [0.58, 0.58], [0.72, 0.65], [0.92, 0.93], [1.2, 1.12], [9, 1.12]];
 export const landWarp = (t) => { if (!globalThis.VBSettings?.sample || !(t > 0.58)) return t; let i = 1; while (i < LAND_W.length - 1 && t >= LAND_W[i][0]) i++; const [a, x] = LAND_W[i - 1], [b, y] = LAND_W[i]; return x + (y - x) * (t - a) / (b - a); };
 export function actStep(av, R, dt, low, bump) {
+  R.fsT = av._fOn ? (R.fsT || 0) + dt : 0;
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || av._ff === 'lie' || !ACT.seq))) { if (!V && !av._fpv) armLimit(av, R, dt, false); return 0; }
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
@@ -480,6 +483,6 @@ export function actStep(av, R, dt, low, bump) {
       if (tgt <= phi) break; rotW(hb, ax, (tgt - phi) * Math.min(1, fa * 1.5));
     }
   }
-  if (!V && !av._fpv && av._fOn) armLimit(av, R, dt, (av._fw ? av._fr || 0 : tf0) < 0.16);
+  if (!V && !av._fpv && av._fOn) armLimit(av, R, dt, R.fsT < 0.16);   // 27-01-01 看「這個畫面上撲了多久」：別人的撲救會從 0.1～0.2 秒那裡開始播，照播到哪裡算的話手臂限速整段沒開，手一格甩出去
   return fa;
 }

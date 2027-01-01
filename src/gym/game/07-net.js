@@ -1015,7 +1015,7 @@ const RS_BP = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), ne
 const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16, rsSlowPc = false;
 // 12-25 使用者「繼續把安卓 6 對 6 拉到 50 張」「先上測試站看」：遠處的人隔格算以前只在每秒 40 張以上才開（怕一頓一頓），最卡的手機反而省不到 → 放寬到每秒 20 張；
 //   不到 50 張時沒算的那格不再停在舊動作：算好的那格先畫「上一次跟這次的中間」，下一格才畫到位 → 手腳照樣每格都在動（只晚半步，約一格），踩地的腳也不會一格滑一格停
-const RSH = { ms: 50, mid: 20 };   // 平均一格不到 ms 毫秒才隔格；超過 mid 毫秒才補中間
+const RSH = { ms: 50 };   // 平均一格不到 ms 毫秒才隔格
 function rsPut(R, P, Q, u = 0.5) {   // 骨頭擺成 P（有給 Q＝擺成 P、Q 中間，u＝靠 Q 幾成）
   const b = R.skel.bones, n = b.length, o = R.root, v = 1 - u;
   for (let i = 0; i <= n; i++) {
@@ -1056,7 +1056,7 @@ function realSync() {
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
       let nearB = false; for (let i = 0; i < nb; i++) if (RS_BP[i].distanceToSquared(RS_S.center) < 25) { nearB = true; break; }   /* 離球 5 m 內不降級 */
-      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av && rsDt > RSH.mid, 2) : 1;
+      const step = nearB ? 1 : !RS_F.intersectsSphere(RS_S) ? (!PHONE_VIEW ? 3 : renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && typeof LIFE !== 'undefined' && LIFE.calm && LIFE.calm(av) ? (mid = true, calm = rsDt < 35 ? 3 : 2) /* 12-29 手機：站著沒事、離球遠的人近的也隔張算，中間平均接過去（07-z-ready.js） */ : half && RS_S.center.distanceTo(camera.position) > far ? (mid = av !== TP.av /* 27-01-01 幾張都補中間：以前 50 張以上不補，沒算的那格人往前走、腳跟著平移，下一格又彈回原地 */, 2) : 1;
       if (step > 1 && (rsN + k) % step !== 0) { if (calm) rsNext(av.real); else { rsTrue(av.real); if (av.real.root.treeLite) av.real.root.treeLite(); } footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000) * rpDiveK(av); av._rt = now; rsTrue(av.real);

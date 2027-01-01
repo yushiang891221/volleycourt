@@ -81,7 +81,7 @@ function lifeOnPoint(win, by) {
 }
 // avDrive 選好姿勢之後：本來只是站著（或預備）的人才換；有在做別的動作一律不動
 function lifePose(av, P, sp, air) {
-  av._hop = 0; const now = performance.now();
+  const now = performance.now(); av._hop = Math.max(0, (av._hop || 0) - 1.6 * Math.min(0.1, (now - (av._hopT || now)) / 1000)); av._hopT = now;   // 27-01-01 小跳到一半起跑、按接球：以前高度一格歸零，人往下掉 → 0.07 秒內落地，起跑不等
   if (av._lfp && VM.on) { const q = av._lfp, dt = Math.min(0.1, (now - (av._lft || now)) / 1000); av._lft = now; if (q.av === av) lifeFace(av, dt, q.vx || 0, q.vz || 0, !!q.keyPose || !!av.fall || air || q.pose !== 0, vmTeamOf(q.id)); }
   if (LIFE.ready) P = LIFE.ready(av, P, sp, air);   // 12-29 樣板一球（07-z-ready.js）；開關關著＝沒有這個
   if (!av._spl && !av._rx) return P;
