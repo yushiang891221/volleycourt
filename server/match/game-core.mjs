@@ -655,7 +655,7 @@ export function createGameCore(S = {}) {
     after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },
   };
   function updateBalls(dt) {
-    if (VM.on && VM.host && VM.wire) VM.wire.tickAt = performance.now();   /* 這一格算到什麼時候（vmWireClaim 補時間用） */
+    if (VM.on && VM.host && VM.wire) VM.wire.tickAt = vmWireNow();   /* 這一格算到什麼時候（vmWireClaim 補時間用） */
     updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt); mapStep(dt);
     ballShadowSync();
     if (!balls.length || !dt) return;
