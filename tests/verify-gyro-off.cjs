@@ -17,7 +17,7 @@ function phone({ look = true, pf = false, ok = false, aim = '' } = {}) {   // lo
     addEventListener: (k, f) => { if (k === 'devicemotion') E.motion = f; }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), uiT: (s) => s, setTimeout() {}, TAP_GAP: 100,
     okCam: () => ok, okAiming: () => ok, okAimAdd: () => { E.okMoved++; }, pfCam: () => pf, pfGyro: (y, p) => { E.walk.yaw += y; E.walk.pitch += p; }, touchAimOf: (dx, dy) => ({ dyaw: dx, pitch: dy }),
     srtGyro: () => { if (!E.turning) return false; E.turned++; return true; }, srtPull: (p, dx, gy) => { if (!E.turning) return false; E.pulled.push([dx, gy]); return true; }, turning: false, turned: 0, pulled: [],   // 發球轉線（06-z-serve-turn.js，自己的檢查在 verify-serve-turn）
-    vbAtServeLine: () => true, vbTossStart() {}, vbTossRelease: () => true, vbPrimaryDown() {}, vbJump() {}, vbChgHud() {}, vbAttack() {}, vbChargeRelease() {} };
+    touchLowBall: () => false, vbAtServeLine: () => true, vbTossStart() {}, vbTossRelease: () => true, vbPrimaryDown() {}, vbJump() {}, vbChgHud() {}, vbAttack() {}, vbChargeRelease() {} };
   const k = Object.keys(E); Object.assign(E, new Function(...k, code)(...k.map((n) => E[n])));
   E.turn = (n = 20) => { const a = [E.walk.yaw, E.walk.pitch, E.okMoved]; for (let i = 0; i < n; i++) { T.t += 1000 / 60; E.motion({ rotationRate: { alpha: 60, beta: 40, gamma: 1 } }); } return Math.abs(E.walk.yaw - a[0]) + Math.abs(E.walk.pitch - a[1]) + (E.okMoved - a[2]); };
   E.turn(2); return E;
