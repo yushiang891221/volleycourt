@@ -153,9 +153,18 @@ function batStart(M) {
 function batEnd(M, min) {
   try { const b = M.batO, s = M.bat0; if (!b || !s || s.ch || b.charging || !(min > 0)) return null; return { d: +((s.l - b.level) * 100).toFixed(1), m: min }; } catch (e) { return null; }
 }
+// 27-01-01 手機自己把畫面鎖在每秒 30 張（低電量模式，或太燙）：網頁量不到溫度，「本來 60、打到一半才鎖」是最接近太燙的線索。每 64 格看一次，一半以上剛好 33 毫秒＝鎖著
+//   lk＝[開打時：0 沒鎖、1 已經鎖著、2 已經鎖著但這次開遊戲之前有過 60 張, 中途鎖住幾次, 第一次鎖住是第幾分鐘]
+function lockTick(M) {
+  const on = M.m33 - M.m3 > 32; M.m3 = M.m33;
+  if (!M.lk) { let was = 0; try { was = sessionStorage.getItem('vb60') ? 1 : 0; } catch (e) { /* 不能存就當沒有 */ } M.lk = [on ? 1 + was : 0, 0, 0]; }
+  else if (on && !M.lkOn && !M.lk[1]++) M.lk[2] = +(M.ms / 60000).toFixed(1);
+  if (!on && !M.ok60) { M.ok60 = true; try { sessionStorage.setItem('vb60', '1'); } catch (e) { /* ignore */ } }
+  M.lkOn = on;
+}
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true, nth: (M.nth || 0) + 1 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, dl: 0, dn: 0, dms: 0, d20: 0, m33: 0, m3: 0, lk: null, calmN: 0, latT: 0, stop: [0, 0, 0, 0], ps: [0, 0], psOn: false, skip: true, nth: (M.nth || 0) + 1 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/
@@ -165,7 +174,7 @@ function matchPerfTick(now) {
   if (PHONE_VIEW && phoneCalm()) M.calmN++;   /* 12-22 使用者「6v6 真人稍微有點卡」：手機整場一直 30 格（m33 90%+、遊戲自己只花 8 ms）是手機自己鎖（省電模式）還是「等球」判斷卡住 → 記這場有幾 % 的格被算成等球 */
   if (!(M.frames & 63)) M.who = { real: [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length, ai: VM.ai?.size || 0, six: VM.six ? 1 : 0, n: (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0) };   /* 12-17 打完時隊伍已清空（以前記成 12 真人 0 電腦）→ 比賽中先記 */
   M.b[dt <= 20 ? 0 : dt <= 40 ? 1 : dt <= 70 ? 2 : dt <= 150 ? 3 : 4]++;
-  if (dt > 100) M.n100++; if (dt > 250) M.n250++; if (dt > 31 && dt < 36) M.m33++;
+  if (dt > 100) M.n100++; if (dt > 250) M.n250++; if (dt > 31 && dt < 36) M.m33++; if (!(M.frames & 63)) lockTick(M);
   const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx && !M.skip) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; if (g >= 2000) { const i = g >= 5000 ? 2 : 0; M.stop[i]++; M.stop[i + 1] += g; } } M.rx = w.rxAt; M.skip = false; }
   if (VM.netPaused) { if (!M.psOn) M.ps[0]++; M.ps[1] += dt; } M.psOn = !!VM.netPaused;   /* 整房一起暫停（全部真人同時沒回應）：暫停時伺服器照樣每 0.4 秒送畫面，上面的「資料停住」看不出來 */
 }
@@ -205,7 +214,7 @@ function matchPerfEnd(why = 'over') {
     bad: bad ? 1 : 0, k, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst), ...(M.frz ? { frz: [M.frz, Math.round(M.frzMax)] } : {}),   /* frz＝停 1 秒以上 [幾次, 最久 ms] */
     dr: M.dms > 0 ? Math.round(1000 * M.dn / M.dms) : null, d20: Math.round(100 * M.d20 / Math.max(1, M.dn)),   /* 真的畫的張數；兩張隔超過 20 ms 的占幾 % */
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
-    wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0, low: Math.max(M.low || 0, gameLite) || undefined,   /* low：這一頁最多降過幾級，跟閃退紀錄的 gl 同一種算法才能比（12-31：拿 lite＝結束時第幾級去比，差點誤判成降級害的） */   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
+    wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0, low: Math.max(M.low || 0, gameLite) || undefined, lk: M.lk && (M.lk[0] || M.lk[1]) ? M.lk : undefined,   /* low：這一頁最多降過幾級，跟閃退紀錄的 gl 同一種算法才能比（12-31：拿 lite＝結束時第幾級去比，差點誤判成降級害的） */   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real: who.real ?? -1, ai: who.ai ?? -1, six: who.six ?? -1, end: why, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
