@@ -913,7 +913,17 @@ function updateSpike(dt) {
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
 function startJump() {
   if (walk.emote?.keyframes) return; if (walk.jump || walk.spike || walk.sit || walk.serve || walk.paused) return; walk.jump = { t: 0 }; }
-function jumpY(dt) { return vbAirStep(dt); }
+function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
+// 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
+//   蹲到底（0.07 秒）就開始越推越快，一路推到離地那一格（中間不停，不然會變成頓一下），剩下的在離地後 0.3 秒內補完（補太快會超過起跳本來的速度，又變成跳一下）
+const JV = { jp: null, t: 9, from: 0 };
+const jumpPush = (t) => Math.min(0.06, 24 * Math.max(0, t - 0.07) ** 2);
+function jumpEase(dt, y) {
+  const jp = walk.jumpPrep;
+  if (jp) { JV.jp = jp; walk.jv = jumpPush(jp.t); JV.from = y + walk.jv; return; }
+  if (JV.jp) { if (walk.air) JV.from = jumpPush(JV.jp.t) - 0.13; JV.jp = null; JV.t = 0; } else if (JV.t < 0.3) JV.t += dt;   // 剛離地（或起跳前被打斷）：從畫面現在的高度接著走
+  const u = Math.min(1, JV.t / 0.3); walk.jv = u < 1 ? JV.from * (1 - u * u * (3 - 2 * u)) : 0;
+}
 // ---- 伸手：右手（洗手是兩手）伸向看著的地方，手上可以拿著東西；手到了才觸發效果
 let reachState = null;
 const OFF_L = { e: [-0.3, -0.9, 0.05], w: [-0.25, -0.95, -0.1], f: [0, 0, -1], n: [0, 1, 0], c: 0.5 };
