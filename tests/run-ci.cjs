@@ -96,6 +96,7 @@ const LIST = [
   'verify-ai-cover',   // 12-28 扣球被攔回來：電腦要反應、扣的人要先落地，不能自己救完又自己扣
   'verify-ai-four-zone',   // 01-01 4 對 4：誰打都雙人攔網，1 號位守攔網右邊、5 號位守左邊
   'verify-ai-four-short',   // 12-28 4 對 4：攔網後面的短球、吊球要有人顧
+  'verify-tag-layer',   // 27-01-02 手機名牌自己一層，不用每張重畫整個螢幕那層
   'verify-aim-smooth',   // 12-26 做動作前不能抖：猜的碰球點每格不跳（60／144／240 張）
   'verify-ai-net-dig',   // 12-25 電腦在網前不能背舉接重扣、舉球要面向球
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
@@ -193,22 +194,22 @@ const TOTAL_MS = +process.env.CI_TOTAL_MS || 16 * 60000, dur = (ms) => (ms % 600
 // 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限；CI_TOTAL_MS 改整輪上限
 // 12-23 GitHub 分幾台同時跑：CI_SHARD=1/6 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
 //   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 照 cac8ff4 那輪實測；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
-//   12-30 重估（一台跑到 960 秒被砍，別台才 540）：用最近 13 輪每台的總秒數和最慢五支算出來的。12-31 再估一次（verify-ground-cut 以前沒寫，被當成 2 秒，其實 83～138）。以後任何一台超過 800 秒會跳黃色提醒，用 交接/工具/重分線上檢查 再算一次
+//   12-30 重估（一台跑到 960 秒被砍，別台才 540）：用最近 13 輪每台的總秒數和最慢五支算出來的。12-31 再估一次（verify-ground-cut 以前沒寫，被當成 2 秒，其實 83～138）。27-01-02 第三次估（最近 14 輪）：全部加起來已經約 5400 秒，7 台平均就要 770 秒、第 7 台連著 950 秒，fe4327b22 被砍 → 改 8 台，每台約 675 秒。以後任何一台超過 800 秒會跳黃色提醒，用 交接/工具/重分線上檢查 再算一次
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
 const COST = {
-  'verify-guest-teach': 340 /* 221～474 秒：要打到五課都教完，看球運 */, 'verify-lobby-press': 238, 'verify-dist-play': 170, 'verify-one-rally': 168, 'verify-phone-feel': 154, 'verify-guest-trial': 151,
-  'verify-room-host-drop': 148, 'verify-entry-fail-page': 147, 'verify-tap-multi': 144, 'verify-ground-cut': 178 /* 83～178 秒 */, 'verify-cup-flex-ui': 118, 'verify-lobby-4v4': 115,
-  'verify-loading-gl': 114, 'verify-vs-ai': 200 /* 01-01 多開一場 4 對 4 */, 'verify-first-ask': 95, 'verify-cup-cut-page': 93, 'verify-guest-phone': 93, 'verify-touch-hold': 89, 'verify-classroom-3d-3': 88,
-  'verify-guest-teach-block': 86, 'verify-fp-clip-3': 80, 'verify-guest-teach-spike': 78, 'verify-classroom-3d-2': 77, 'verify-lobby-devices': 75, 'verify-fp-clip-2': 73, 'verify-fp-clip-1': 71,
-  'verify-room-pick': 67, 'verify-classroom-3d-1': 64, 'verify-ai-three-reports': 59, 'verify-casual': 54, 'verify-net-gate': 48, 'verify-guest-net': 47, 'verify-ai-four-short': 90, 'verify-tap-quick': 45,
-  'verify-title-music': 43, 'verify-guest-again': 41, 'verify-issues-ui': 38, 'verify-lobby-news': 38, 'verify-replay-pad': 38, 'verify-ai-quick': 37, 'verify-room-rejoin': 33, 'verify-ai-six-zones': 32,
-  'verify-enter-gym': 32, 'verify-lobby-top': 32, 'verify-guest-abuse': 29, 'verify-ai-human-mates': 28, 'verify-ai-touch-together': 26, 'verify-move-poses': 26, 'verify-lobby-open-page': 25,
-  'verify-ui-sound': 25, 'verify-guest-wait': 24, 'verify-ai-serve-hand-net': 16, 'verify-ai-serve-net': 12, 'verify-set-owner': 11, 'verify-daily-panel': 9, 'verify-third-over': 9, 'verify-ai-mind': 8,
-  'verify-controls-ui': 7, 'verify-issues-db': 7, 'verify-web020': 7, 'verify-ext-save': 6, 'verify-ai-quick-set': 5, 'verify-issues-api': 5, 'verify-self-rally': 5, 'verify-sim-touch': 5,
-  'verify-ai-attack-routing': 4, 'verify-ai-yield': 4, 'verify-ai-dive-miss': 30, 'verify-ai-odd': 30, 'verify-ai-walk': 30, 'verify-block-landing': 4, 'verify-chat-week': 4, 'verify-entry-not-ours': 4, 'verify-i18n': 4, 'verify-label-layer': 4, 'verify-motion-1225': 4,
-  'verify-press': 4, 'verify-recv-grade': 4, 'verify-touch-dive-spike': 4 }, COST_DEF = 2;
+  'verify-guest-teach': 304 /* 221～474 秒：要打到五課都教完，看球運 */, 'verify-lobby-press': 255, 'verify-vs-ai': 186, 'verify-one-rally': 166, 'verify-ground-cut': 154 /* 83～178 秒 */,
+  'verify-entry-fail-page': 151, 'verify-room-host-drop': 148, 'verify-dist-play': 148, 'verify-guest-trial': 141, 'verify-tap-multi': 141, 'verify-lobby-devices': 137, 'verify-phone-feel': 134,
+  'verify-cup-flex-ui': 132, 'verify-lobby-4v4': 121, 'verify-loading-gl': 114, 'verify-guest-phone': 94, 'verify-cup-cut-page': 93, 'verify-touch-hold': 92, 'verify-fp-clip-2': 91,
+  'verify-classroom-3d-3': 91, 'verify-first-ask': 91, 'verify-guest-teach-block': 86, 'verify-guest-teach-spike': 82, 'verify-fp-clip-1': 80, 'verify-classroom-3d-2': 75, 'verify-fp-clip-3': 75,
+  'verify-ai-dive-miss': 71, 'verify-classroom-3d-1': 66, 'verify-move-poses': 66, 'verify-room-pick': 63, 'verify-net-gate': 57, 'verify-replay-pad': 53, 'verify-ai-four-short': 53,
+  'verify-enter-gym': 50, 'verify-casual': 49, 'verify-guest-abuse': 48, 'verify-guest-net': 47, 'verify-issues-ui': 41, 'verify-lobby-news': 37, 'verify-ai-three-reports': 37, 'verify-ui-sound': 33,
+  'verify-room-rejoin': 32, 'verify-title-music': 31, 'verify-guest-again': 30, 'verify-ai-human-mates': 30, 'verify-lobby-open-page': 29, 'verify-ai-odd': 28, 'verify-ai-walk': 27, 'verify-lobby-top': 28,
+  'verify-ai-six-zones': 25, 'verify-ai-touch-together': 24, 'verify-court-wall': 22, 'verify-ai-quick': 22, 'verify-ring-gaps': 20, 'verify-ai-serve-hand-net': 20, 'verify-guest-wait': 19,
+  'verify-set-owner': 15, 'verify-tap-quick': 14, 'verify-daily-panel': 14, 'verify-ball-smooth': 14, 'verify-swap-side': 12, 'verify-ai-serve-net': 11, 'verify-controls-ui': 9, 'verify-ai-mind': 8,
+  'verify-six-ring': 8, 'verify-ai-quick-set': 7, 'verify-issues-api': 6, 'verify-ai-attack-routing': 6, 'verify-entry-not-ours': 5, 'verify-third-over': 5, 'verify-issues-db': 5,
+  'verify-sim-touch': 5, 'verify-self-rally': 5, 'verify-run-help': 5 }, COST_DEF = 3;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
   for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }

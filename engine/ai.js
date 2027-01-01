@@ -335,32 +335,32 @@ export function createAi(G) {
        不影響玩法：輪到接、舉、扣、攔、救球的人完全不經過這裡；趕不回該去的地方的做法不能挑；對面舉出去以後照原本的防守位置，只剩小步
      MIND 放旁邊的表：電腦球員資料會被傳到網路上 */
   const MIND = new WeakMap(), MIND_OFF = new WeakMap();
-  const vmMindNew = function () { const r = () => (G.gameRandom() * 2 - 1) * 0.65; return { bold: r(), roam: r(), slow: 0.06 + G.gameRandom() * 0.22, sit: '', want: '', at: 0, k: '', x: 0, z: 0, ox: 0, oz: 0, stepAt: 0, re: 0, v: 0 }; };
+  const vmMindNew = function () { const r = () => (G.gameRandom() * 2 - 1) * 0.65; return { bold: r(), roam: r(), slow: 0.06 + G.gameRandom() * 0.22, sit: '', want: '', at: 0, k: '', why: '', x: 0, z: 0, ox: 0, oz: 0, stepAt: 0, re: 0, v: 0 }; };
   const vmMindSit = function (a, b, live) {   // 現在是什麼情況（換了就重新想）
     const V = G.VM, T = V.touch, P = V.poss[a.team]; if (V.phase === 'rally' && P && vmDuty(P) === a.id) return ''; if (V.phase === 'serve') return a.team === V.srvTeam ? '我方要發球' : '對方要發球'; if (V.phase === 'dead') return '死球'; if (!live) return '';
     if (T.team === a.team && T.n > 0) { if (T.n >= 3 || !P || Math.sign(G.vmBallL(b).x) !== G.vmSide(a.team)) return '球過去了'; return P.stage === 1 ? (T.last === a.id ? '我傳出去了' : '') : P.stage === 2 && T.last === a.id ? '我舉出去了' : ''; }
     if (P && P.stage === 0 && P.setter === a.id) return V.t < a.reactAt ? '' : T.serve ? '隊友接發球' : '隊友接球';
     return T.serve ? (a.team === V.srvTeam ? '發球過去了' : '') : T.n >= 2 ? '對面要打了' : T.n === 1 ? '對面傳起來了' : '球過去了';
   };
-  const vmMindOpts = function (a, sd, b, sit) {   // 有哪些做法：[做法, 離網幾公尺, 左右, 分數]。左右＝自己面向網子，左邊是正的
+  const vmMindOpts = function (a, sd, b, sit) {   // 有哪些做法：[做法, 離網幾公尺, 左右, 分數, 理由]。左右＝自己面向網子，左邊是正的
     const V = G.VM, T = V.touch, M = MIND.get(a), bd = Math.abs(a.tx), bl = a.tz / sd, B = b ? G.vmBallL(b) : null, l = a.z / sd, mate = V.team[a.team].find((id) => id !== a.id), q = G.vmPos(mate), ml = q ? q.z / sd : 0, md = q ? Math.abs(q.x) : 9;
     const opp = V.team[1 - a.team].map((id) => ({ id, p: G.vmPos(id) })).filter((o) => o.p), front = vmFront2(a.team) === a.id;
-    if (sit === '我方要發球') return [['靠網準備攔', 1.3, bl * 0.8, 0.4 + M.bold * 0.35], ['先站後面看', 2.9, bl, 0.5 - M.bold * 0.35], ['站中間看兩邊', 2.2, bl * 0.2, 0.45 + M.roam * 0.3]];
+    if (sit === '我方要發球') return [['靠網準備攔', 1.3, bl * 0.8, 0.4 + M.bold * 0.35, '發球過去就要攔'], ['先站後面看', 2.9, bl, 0.5 - M.bold * 0.35, '球還沒過網，不急著上'], ['站中間看兩邊', 2.2, bl * 0.2, 0.45 + M.roam * 0.3, '不知道對面會給誰']];
     if (sit === '對方要發球') { const s = G.vmPos(G.vmServer()), sl = s ? s.z / sd : 0, hard = s && Math.abs(s.x) > 10.2, c = Math.sign(sl) || 1;
-      return [['站原位', bd, bl, 0.4], ['退一點', bd + 0.45, bl, (hard ? 0.7 : 0.25) - M.bold * 0.3], ['往前一點', bd - 0.4, bl, (hard ? 0 : 0.3) + M.bold * 0.35], ['往發球那邊靠', bd, bl + c * 0.35, 0.3 + M.roam * 0.25]]; }
+      return [['站原位', bd, bl, 0.4, '這裡兩邊都顧得到'], ['退一點', bd + 0.45, bl, (hard ? 0.7 : 0.25) - M.bold * 0.3, hard ? '他站很後面，可能是重發球' : '怕發深球'], ['往前一點', bd - 0.4, bl, (hard ? 0 : 0.3) + M.bold * 0.35, '防短球'], ['往發球那邊靠', bd, bl + c * 0.35, 0.3 + M.roam * 0.25, '直線球比較快到']]; }
     if (sit === '隊友接發球' || sit === '隊友接球') {   // 原本：球還在飛就先跑去網前。趕得到就先看隊友接不接得到
       const p = B && G.vmPredL(B, 0.9), off = p ? G.clamp(p.z / sd * 0.35, -1.2, 1.2) : 0;
-      return [['先站中間一點', bd + 0.8, 0, 0.4 - M.roam * 0.2], ['直接去網前', bd, bl, 0.35 + M.bold * 0.4], ['往隊友那邊的網前', bd + 0.3, off, 0.4 + M.roam * 0.2], ['先看隊友接', Math.max(2.8, Math.abs(a.x) * 0.72), l * 0.75, 0.55 - M.bold * 0.4 + (sit === '隊友接球' ? 0.15 : 0)]];
+      return [['先站中間一點', bd + 0.8, 0, 0.4 - M.roam * 0.2, '還不知道會接去哪一邊'], ['直接去網前', bd, bl, 0.35 + M.bold * 0.4, '隊友接得到，先去等舉球'], ['往隊友那邊的網前', bd + 0.3, off, 0.4 + M.roam * 0.2, '他在那邊接，球多半往那邊來'], ['先看隊友接', Math.max(2.8, Math.abs(a.x) * 0.72), l * 0.75, 0.55 - M.bold * 0.4 + (sit === '隊友接球' ? 0.15 : 0), '怕他接噴，先不走遠']];
     }
     if (sit === '我傳出去了') { const c = Math.sign(l) || 1, near = Math.abs(l) > 1.6;
-      return [['直直退開準備助跑', 4.3, G.clamp(l, -3.4, 3.4), 0.45], ['拉到邊線助跑', 4.2, c * 3.3, (near ? 0.55 : 0.2) + M.roam * 0.3], ['往中間助跑', 4.4, l * 0.35, 0.3 - M.roam * 0.25], ['退深一點衝進來', 4.8, G.clamp(l, -3.2, 3.2), 0.25 + M.bold * 0.4]]; }
+      return [['直直退開準備助跑', 4.3, G.clamp(l, -3.4, 3.4), 0.45, '從這裡就能助跑'], ['拉到邊線助跑', 4.2, c * 3.3, (near ? 0.55 : 0.2) + M.roam * 0.3, '邊邊比較空'], ['往中間助跑', 4.4, l * 0.35, 0.3 - M.roam * 0.25, '離舉球的人近，球比較好打'], ['退深一點衝進來', 4.8, G.clamp(l, -3.2, 3.2), 0.25 + M.bold * 0.4, '多跑一步，跳得順']]; }
     if (sit === '我舉出去了') { const h = q || a, hl = h.z / sd, c = hl > 0 ? -1 : 1, w = V.ai.has(mate) ? 2.3 : 2.6, off = md > 3.4 ? 0.12 : 0;
-      return [['靠過去保護', 2.8 + 0.4 * M.roam, G.clamp(hl + c * w, -3.6, 3.6), 0.52 + off], ['站後面一點保護', 4.6, G.clamp(hl + c * 2.8, -2.4, 2.4), 0.55 - M.bold * 0.2], ['留在網前', 1.9, G.clamp(hl + c * 2.4, -3.4, 3.4), 0.36 + M.bold * 0.35]]; }
+      return [['靠過去保護', 2.8 + 0.4 * M.roam, G.clamp(hl + c * w, -3.6, 3.6), 0.52 + off, '被攔回來有人撿'], ['站後面一點保護', 4.6, G.clamp(hl + c * 2.8, -2.4, 2.4), 0.55 - M.bold * 0.2, '彈遠的也顧得到'], ['留在網前', 1.9, G.clamp(hl + c * 2.4, -3.4, 3.4), 0.36 + M.bold * 0.35, '打過去馬上能攔']]; }
     // 球在對面
     const at = T.n === 1 && T.team !== a.team ? opp.find((o) => o.id === T.last) : null, al = at ? at.p.z / sd : B ? B.z / sd : 0, ph = B && T.n === 1 ? G.vmPredL(B, 2.2) : null, bad = T.n === 1 && T.team !== a.team && (!ph || Math.abs(ph.x) > 4);
     const bz = B ? B.z / sd : 0;   // 左右只對到六成（跟原本一樣）：對太準會一直用手擦到球、彈出界外送分（量過：高強度勝率 50% → 38%）
-    if (front) return [['跟著球靠網', 1.5, G.clamp(bz * 0.6, -3.2, 3.2), 0.45 + M.bold * 0.3], ['對準要打的人', 1.7, G.clamp(al * 0.6, -3.2, 3.2), (at ? 0.5 : 0.1)], ['退一步防吊球', 2.8, G.clamp(al * 0.4, -2, 2), (bad ? 0.7 : 0.33) - M.bold * 0.3], ['守中間看', 1.9, 0, 0.3 + M.roam * 0.2]];
-    return [['站原位', bd, bl, 0.4], ['補隊友空的那邊', bd - 0.2, G.clamp(-ml * 0.5, -1.8, 1.8), 0.4 + M.roam * 0.25], ['往前接輕球', bd - 0.9, bl * 0.7, (bad ? 0.75 : 0.1) + M.bold * 0.3], ['退深一點', bd + 0.8, bl * 0.7, (at && !bad ? 0.5 : 0.2) - M.bold * 0.3], ['對準要打的人', bd, G.clamp(-al * 0.35, -2, 2), at ? 0.5 : 0.1]];
+    if (front) return [['跟著球靠網', 1.5, G.clamp(bz * 0.6, -3.2, 3.2), 0.45 + M.bold * 0.3, '離網近，跳起來就能攔'], ['對準要打的人', 1.7, G.clamp(al * 0.6, -3.2, 3.2), (at ? 0.5 : 0.1), '剛傳球的人等一下要打'], ['退一步防吊球', 2.8, G.clamp(al * 0.4, -2, 2), (bad ? 0.7 : 0.33) - M.bold * 0.3, bad ? '他們傳壞了，會隨便推過來' : '怕第二下就吊過來'], ['守中間看', 1.9, 0, 0.3 + M.roam * 0.2, '還看不出來要給誰']];
+    return [['站原位', bd, bl, 0.4, '這裡離兩邊一樣遠'], ['補隊友空的那邊', bd - 0.2, G.clamp(-ml * 0.5, -1.8, 1.8), 0.4 + M.roam * 0.25, '隊友顧那邊，我顧這邊'], ['往前接輕球', bd - 0.9, bl * 0.7, (bad ? 0.75 : 0.1) + M.bold * 0.3, bad ? '他們傳壞了，球不會重' : '先守前面'], ['退深一點', bd + 0.8, bl * 0.7, (at && !bad ? 0.5 : 0.2) - M.bold * 0.3, '他們傳得好，等一下是重扣'], ['對準要打的人', bd, G.clamp(-al * 0.35, -2, 2), at ? 0.5 : 0.1, '守他的大斜線']];
   };
   const vmMindNear = function (a, b, live, want) { if (!live || !want.startsWith('隊友')) return false; const p = G.vmPredL(G.vmBallL(b), 0.9); return !!p && Math.hypot(a.x - p.x, a.z - p.z) < 2; };   // 隊友要接的球就在我旁邊：馬上讓開，不等反應
   // 比「高手」強的（校隊、企聯、積分賽換算超過 3 的）球快，離原位一點就慢一步：等發球站原位（只小步調整）、發球過去和傳完球照原本的路跑。
@@ -373,11 +373,11 @@ export function createAi(G) {
     if (want !== M.want) { M.want = want; M.at = t + M.slow + G.gameRandom() * 0.12 + (want === '死球' ? 0.3 + G.gameRandom() * 0.9 : 0); }
     const L = aiLv(a), set = want === '對面要打了', rush = (x, z) => Math.hypot(x - a.x, z - a.z) / L.speed + 0.35;   // rush：從那裡趕過去要多久（起步算 0.35 秒）
     const hm = (want === '球過去了' || want === '對面傳起來了') && V.team[a.team].find((id) => id !== a.id && !V.ai.has(id));
-    if (hm && Math.hypot(a.tx - a.x, a.tz - a.z) > (M.k === '回防守位置' ? 0.6 : 1.8)) { M.sit = want; M.k = '回防守位置'; M.x = a.tx; M.z = a.tz; M.re = t; M.stepAt = 0; return; }   // 隊友是真人：先照原本的路回到自己那一區，不拖
-    if (want.startsWith('隊友') && V.team[a.team].some((id) => !V.ai.has(id))) { M.want = M.sit = want; M.k = '直接去網前'; M.x = a.tx; M.z = a.tz; M.re = t; return; }   // 真人在接球：照原本的馬上去網前。留在旁邊看的話，真人動得慢一點電腦就會回頭一起搶
-    if (home) { M.sit = want; M.k = '站原位'; M.x = a.tx; M.z = a.tz; }
-    else if (set) { M.sit = want; M.k = '照防守位置'; M.x = a.tx; M.z = a.tz; }   // 位置照原本的防守，下面只加小步
-    else if (want === '死球') { if (t < M.at) return; M.sit = want; if (M.k !== '走回去') { M.k = '走回去'; M.x = sd * (3.2 + G.gameRandom() * 2.4); M.z = G.clamp(a.z * 0.7, -2.8, 2.8); } M.v = 1.5 + 0.4 * M.bold; }
+    if (hm && Math.hypot(a.tx - a.x, a.tz - a.z) > (M.k === '回防守位置' ? 0.6 : 1.8)) { M.sit = want; M.k = '回防守位置'; M.why = '先把自己那一區站好'; M.x = a.tx; M.z = a.tz; M.re = t; M.stepAt = 0; return; }   // 隊友是真人：先照原本的路回到自己那一區，不拖
+    if (want.startsWith('隊友') && V.team[a.team].some((id) => !V.ai.has(id))) { M.want = M.sit = want; M.k = '直接去網前'; M.why = '隊友在接，先去等舉球'; M.x = a.tx; M.z = a.tz; M.re = t; return; }   // 真人在接球：照原本的馬上去網前。留在旁邊看的話，真人動得慢一點電腦就會回頭一起搶
+    if (home) { M.sit = want; M.k = '站原位'; M.why = '先站好，等發球'; M.x = a.tx; M.z = a.tz; }
+    else if (set) { M.sit = want; M.k = '照防守位置'; M.why = '對面要打了'; M.x = a.tx; M.z = a.tz; }   // 位置照原本的防守，下面只加小步
+    else if (want === '死球') { if (t < M.at) return; M.sit = want; if (M.k !== '走回去') { M.k = '走回去'; M.why = '這一分打完了'; M.x = sd * (3.2 + G.gameRandom() * 2.4); M.z = G.clamp(a.z * 0.7, -2.8, 2.8); } M.v = 1.5 + 0.4 * M.bold; }
     else if ((M.sit !== want && (t >= M.at || vmMindNear(a, b, live, want))) || (M.sit === want && t >= M.re)) {
       const same = M.sit === want, vv = Math.hypot(a.vx, a.vz), mate = V.team[a.team].find((id) => id !== a.id), P = V.poss[a.team], p = b && live ? G.vmPredL(G.vmBallL(b), 0.9) : null, hum = mate && !V.ai.has(mate) ? G.vmPos(mate) : null; let best = null;
       const goal = { x: a.tx, z: a.tz }, left = want === '隊友接發球' || want === '隊友接球' ? (p ? p.t : 0) + 1.15 : want === '發球過去了' ? 2.4 : want === '對面傳起來了' ? 1.3 : want === '我舉出去了' ? 1.4 : 9;   // 還有多久一定要到原本該去的地方
@@ -392,13 +392,13 @@ export function createAi(G) {
         if (want.startsWith('隊友') && ((p && Math.hypot(x - p.x, z - p.z) < 1.8) || (mo && Math.hypot(x - mo.x, z - mo.z) < 1.4))) continue;   // 隊友要在那裡接球：離遠一點
         const dx = x - a.x, dz = z - a.z, dd = Math.hypot(dx, dz), al = dd > 0.4 && vv > 1 ? (dx * a.vx + dz * a.vz) / dd / vv * Math.min(1, vv / 3) * 0.35 : 0;   // 正在跑：順著方向的比較想去，不會急轉回頭
         const mp = mo || hq, mk = mp && dd > 0.1 ? G.clamp(((mp.x - a.x) * dx + (mp.z - a.z) * dz) / dd / dd, 0, 1) : 0, thru = mp && mk > 0.1 && Math.hypot(a.x + dx * mk - mp.x, a.z + dz * mk - mp.z) < (hq ? 1.3 : 1) ? 0.6 : 0; if (thru && hq) continue;   // 路上會穿過隊友：比較不想去；真人就不去
-        const s = o[3] + al - thru - full + (G.gameRandom() + G.gameRandom() - 1) * 0.75 + (same && o[0] === M.k ? 0.45 : 0); if (!best || s > best.s) best = { s, x, z, k: o[0] };
+        const s = o[3] + al - thru - full + (G.gameRandom() + G.gameRandom() - 1) * 0.75 + (same && o[0] === M.k ? 0.45 : 0); if (!best || s > best.s) best = { s, x, z, k: o[0], why: o[4] };
       }
       M.left = t + left; M.sit = want; M.re = t + 0.9 + G.gameRandom() * 0.9; if (P && want.startsWith('隊友')) M.re = Math.min(M.re, t + 0.35);   // 隊友接球那段很短，常看
-      if (best) { if (best.k !== M.k || Math.hypot(best.x - M.x, best.z - M.z) > 0.7) { M.x = best.x; M.z = best.z; M.stepAt = 0; } M.k = best.k; } else if (p && want.startsWith('隊友') && Math.hypot(goal.x - p.x, goal.z - p.z) < 1.6) { const h = Math.hypot(a.x - p.x, a.z - p.z), u = h > 0.1 ? [(a.x - p.x) / h, (a.z - p.z) / h] : [sd, 0]; M.k = '讓開給隊友接'; M.x = sd * G.clamp((p.x + u[0] * 2) * sd, 0.9, 8.2); M.z = p.z + u[1] * 2; }
-      else { M.k = '照原本的位置'; M.x = goal.x; M.z = goal.z; M.left = t; }
+      if (best) { if (best.k !== M.k || Math.hypot(best.x - M.x, best.z - M.z) > 0.7) { M.x = best.x; M.z = best.z; M.stepAt = 0; } M.k = best.k; M.why = best.why; } else if (p && want.startsWith('隊友') && Math.hypot(goal.x - p.x, goal.z - p.z) < 1.6) { const h = Math.hypot(a.x - p.x, a.z - p.z), u = h > 0.1 ? [(a.x - p.x) / h, (a.z - p.z) / h] : [sd, 0]; M.k = '讓開給隊友接'; M.why = '球就掉在這裡'; M.x = sd * G.clamp((p.x + u[0] * 2) * sd, 0.9, 8.2); M.z = p.z + u[1] * 2; }
+      else { M.k = '照原本的位置'; M.why = '再晚就來不及'; M.x = goal.x; M.z = goal.z; M.left = t; }
     } else if (M.sit !== want) { if (V.phase === 'serve') { if (M.sit !== '死球' && M.sit) return; a.tx = M.k ? M.x : a.x; a.tz = M.k ? M.z : a.z; } else if (M.k) { a.tx = M.x; a.tz = M.z; } else { a.tx = a.x; a.tz = a.z; } return; }   // 還沒反應過來：先照剛才想的做
-    if (M.sit === '隊友接發球' || M.sit === '隊友接球') { const p = b && live ? G.vmPredL(G.vmBallL(b), 0.9) : null; if (M.k === '先看隊友接' && (!p || p.t + 1.0 < rush(a.tx, a.tz))) { M.k = '去網前'; M.x = a.tx; M.z = a.tz; } }
+    if (M.sit === '隊友接發球' || M.sit === '隊友接球') { const p = b && live ? G.vmPredL(G.vmBallL(b), 0.9) : null; if (M.k === '先看隊友接' && (!p || p.t + 1.0 < rush(a.tx, a.tz))) { M.k = '去網前'; M.why = '該去等舉球了'; M.x = a.tx; M.z = a.tz; } }
     // 站定了：重心換腳、小步調整，不是釘在地上。對面打的人跳起來那一下停住、壓低
     const near = Math.hypot(M.x - a.x, M.z - a.z), th = set ? vmThreat(a.team) : null;
     if (th && th.air) { M.ox = M.oz = 0; a.tx = M.x; a.tz = M.z; return; }
@@ -414,7 +414,7 @@ export function createAi(G) {
       if (M.hold > t && near / L.speed + 0.5 < tl) { a.tx = a.x + a.vx * 0.06; a.tz = a.z + a.vz * 0.06; }   // 要回頭：先煞住再轉，不急轉
     }
   };
-  const vmMindOf = (a) => { const M = MIND.get(a); return M && M.k ? { sit: M.sit, k: M.k } : null; };   // 檢查用：現在在做什麼
+  const vmMindOf = (a) => { const M = MIND.get(a); return M && M.k ? { sit: M.sit, k: M.k, why: M.why } : null; };   // 檢查用：現在在做什麼、為什麼
   function vmPossession(team, B) {
     const P = vmPossession0(team, B), ids = G.VM.team[team], st = (id) => ids.find((i) => i !== id);
     return vmBackup(team, B, vmHumTake(team, B, vmClaimFix(team, B, P, st), st), st);
@@ -1572,8 +1572,9 @@ export function createAi(G) {
     /* 2027-01-02 等一下要舉球的人：對面的球已經到我們這邊、隊友正要接（例如攔網彈回來的），以前還往後場的防守位置跑，接起來再急轉彎衝回網前 → 先留在原地 */
     if (f && st === 0 && P.setter === a.id && onMine) { const q = vm6Spot(a.team, a.id, 'attack'); if (q && Math.hypot(f.x - q.x, f.z - q.z) > Math.hypot(a.x - q.x, a.z - q.z) + 0.5) { a.tx = a.x; a.tz = a.z; return; } }
     /* 2027-01-02 對面一扣球，沒輪到接的人以前同一瞬間放掉守好的位置、往後跑，第一球碰到後又往前跑 → 第一球碰到以前先守著剛才的位置。
-       只給 4、5 人的場：6 對 6 幾乎看不出往後退，守住反而讓強度 4 的接起率 79.7% → 76.8%（各 90 場） */
-    if (G.vmSmallCount() && st === 0 && !G.VM.touch.serve && G.VM.touch.team !== a.team) { const q = DEF_AT.get(a); if (q && G.VM.t - q.t < 1) { a.tx = q.x; a.tz = q.z; return; } }
+       只給 4、5 人的場：6 對 6 幾乎看不出往後退，守住反而讓強度 4 的接起率 79.7% → 76.8%（各 90 場）。
+       只管重球：吊球也守住的話，攔網後面的吊球接起來 89% → 98%，吊球就沒用了 */
+    if (G.vmSmallCount() && st === 0 && !G.VM.touch.serve && G.VM.touch.team !== a.team && b.v.length() > 11) { const q = DEF_AT.get(a); if (q && G.VM.t - q.t < 1) { a.tx = q.x; a.tz = q.z; return; } }
     if (f) { a.tx = f.x; a.tz = f.z; }
   }
   /* 12-23 玩家建議「我們發球時前排攔網球員會一直互相卡到」：發球後前排三個人同時換到自己的位置，都走貼網同一條線 → 534 次發球有 532 次有人被撞開。
