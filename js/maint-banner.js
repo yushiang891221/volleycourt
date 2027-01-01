@@ -9,7 +9,10 @@
     + 'font:700 16px/1.3 system-ui,"Microsoft JhengHei",sans-serif;border:2px solid #f5c542;white-space:nowrap;pointer-events:none}'
     + '#maint-banner b{color:#f5c542;font-variant-numeric:tabular-nums;font-size:20px}'
     + 'html.m-touch #maint-banner{position:fixed;z-index:40;right:calc(var(--m-pr,0px) + 8px);bottom:8px;font-size:13px;padding:5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}'
+    + 'html.m-touch #maint-banner{top:auto;right:auto;left:50%;bottom:4px;transform:translateX(-50%);font-size:12px;padding:3px 12px}'
     + 'html.m-touch #maint-banner b{font-size:16px}'
+    /* 27-01-01 使用者截圖：新大廳最下面中間有聊天和左邊的卡片 → 改放上面那排圖示下面的空地；開著介面、隊伍畫面、聊天拉開時照舊在最下面 */
+    + 'html.lb2.m-touch:not(.kit-on, .l2-teaming, :has(.l2-chat.big)) #maint-banner{top:calc(var(--m-pt,0px) + 59px);bottom:auto;left:auto;right:calc(var(--m-pr,0px) + 112px);transform:none}'
     + '#maint-banner[hidden]{display:none}'
     + '#maint-banner.mb-fix{position:fixed;z-index:2147483000;right:calc(var(--m-pr,0px) + 12px);bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}';
   document.head.appendChild(css);
@@ -32,7 +35,8 @@
   /* 12-11 body 有 zoom（電腦版大廳鎖 16:9）：位置要除以 zoom，不然偏右跑出畫面；功能列外框 overflow:hidden，掛在裡面會被切掉 → 掛 body、固定在功能列正下方置中 */
   /* 12-16 使用者截圖：手機掛在功能列下面會蓋到「隊長・開啟天梯模式」和房間列表的篩選 → 手機改放畫面最下面正中間（大廳、自訂房間那裡都是空的），縮小一點 */
   const phone = () => document.documentElement.classList.contains('m-touch');
-  const place = () => { if (phone()) { Object.assign(el.style, { top: 'auto', right: 'auto', left: '50%', bottom: '4px', transform: 'translateX(-50%)', fontSize: '12px', padding: '3px 12px' }); return; } el.style.transform = ''; const b = bar(); if (!b || !b.offsetParent) return; const r = b.getBoundingClientRect(); if (!r.width) return; const bz = parseFloat(getComputedStyle(document.body).zoom) || 1, w = el.offsetWidth || 260;
+  const place = () => { if (phone()) { el.style.cssText = ''; return; }   /* 手機的位置寫在上面的樣式 */
+    const b = bar(); if (!b || !b.offsetParent) return; const r = b.getBoundingClientRect(); if (!r.width) return; const bz = parseFloat(getComputedStyle(document.body).zoom) || 1, w = el.offsetWidth || 260;
     el.style.top = Math.round(r.bottom / bz + 8) + 'px'; el.style.bottom = 'auto'; el.style.right = 'auto'; el.style.left = Math.round(Math.max(6, Math.min(innerWidth / bz - w - 6, (r.left + r.width / 2) / bz - w / 2))) + 'px'; };
   addEventListener('vb-maint', () => { tick(); place(); });
   tick(); setInterval(() => { tick(); if (!el.hidden) place(); }, 1000);

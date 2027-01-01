@@ -1,7 +1,7 @@
 'use strict';
 // 12-26 使用者 iPad 截圖「完全不適配」「每個玩家不同裝置我該如何處理」：各種手機、平板的大小跑一輪大廳
 //   開始畫面、大廳、練習的卡片、設定、公告、關於遊戲：每一顆都要整顆在畫面裡、不躲在瀏海和時間電量下面、沒有被蓋住；大廳要填滿到最下面
-//   用法：node tests/verify-lobby-devices.cjs   （SHOT=資料夾 拍照；ONLY=iPad,安卓 只跑名字有這幾個字的）
+//   用法：node tests/verify-lobby-devices.cjs   （SHOT=資料夾 拍照；ONLY=iPad,安卓 只跑名字有這幾個字的；PO=ja 換語言）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
@@ -32,7 +32,7 @@ async function browser(policy, fn) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby-dev-')); let br = null, ws = null;
   try {
     const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', `--autoplay-policy=${policy}`,
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', ...(process.env.GPU ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])];
     if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
     let tg = null;
     for (let n = 0; n < 3 && !tg; n++) {
@@ -66,16 +66,32 @@ const LOOK = (sel, L, T, R, B) => `(() => { const bad = [], seen = []; for (cons
   const n = (e.dataset.k || e.dataset.l2 || e.id || e.textContent.trim().slice(0, 8) || e.className); seen.push(n); const t = e.querySelector('.tx') || e, q = t.getBoundingClientRect();
   if (r.left < ${L} - 1 || r.top < ${T} - 1 || r.right > innerWidth - ${R} + 1 || r.bottom > innerHeight - ${B} + 1) bad.push(n + ' 超出 ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
   else { const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!h || !(e.contains(h) || h.contains(e))) bad.push(n + ' 被蓋住：' + (h ? h.id || h.className : '沒有')); } } return { n: seen.length, bad }; })()`;
+// 27-01-01 盃賽前 iPhone 截圖：報名後才出現的「戰術板」壓在「排行」上，這裡以前只看沒報名的大廳所以沒抓到。
+//   不能壓到任何一顆鍵、卡片、聊天：把它蓋住的地方一格一格問下面是誰（卡片是斜的，只比外框會誤報），字和聊天框再比一次外框
+const OVER = (sel) => `(() => { const p = document.querySelector(${JSON.stringify(sel)}); if (!p?.checkVisibility({ visibilityProperty: true })) return ['沒出現']; const r = p.getBoundingClientRect(), bad = new Set(), hit = (q) => q.width > 1 && r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1;
+  if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.add('超出畫面');
+  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 4; j++) for (const h of document.elementsFromPoint(r.left + r.width * i / 12, r.top + r.height * j / 4)) { const k = !p.contains(h) && h.closest('#l2 :is(.l2-card, .l2-stk, .l2-chat, .l2-btn, .l2-ic, .l2-me, .l2-who), .cr-pill, #maint-banner'); if (k && k !== p) bad.add(k.dataset.k || k.dataset.m || k.textContent.trim().slice(0, 8)); }
+  for (const e of document.querySelectorAll('#l2 .l2-stk b, #l2 .l2-stk svg, #l2 .l2-chat')) if (e.checkVisibility({ opacityProperty: true }) && hit(e.getBoundingClientRect())) bad.add((e.closest('.l2-stk') || e).textContent.trim().slice(0, 8)); return [...bad]; })()`;
 let base = '';
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}/`; const bad = [];
   await browser('no-user-gesture-required', async (b) => {
+    // 報名了盃賽：多一顆「戰術板」，手機同時有維修倒數。積分賽、練習滑出來的時候也不能壓到
+    const see2 = async (name, see) => {
+      await b.ev(`(async () => { document.documentElement.classList.remove('guest'); document.querySelectorAll('#l2 .g-lk').forEach((e) => e.remove()); Object.assign(VBGuest.OPEN, VBGuest.LOCKED); window.VBPartyBridge = Object.assign(window.VBPartyBridge || {}, { cr: 1 }); await (await import('./js/cup-room.js')).setMyCup({ id: 7 }); window.VB_MAINT = ${see ? '{ at: Date.now() + 15 * 6e4, lock: 0 }' : 'null'}; dispatchEvent(new Event('vb-maint')); })()`);
+      const over = async (what) => { let r; for (const t0 = Date.now(); ;) { r = []; for (const [n, s] of [['戰術板', '.cr-pill'], ['維修倒數', '#maint-banner']].slice(0, see ? 2 : 1)) for (const x of await b.ev(OVER(s))) r.push(`${n} 壓到 ${x}`); if (!r.length || Date.now() - t0 > 4000) break; await sl(200); } await b.shot(`${name}-盃賽-${what}`); for (const x of r) bad.push(`${name}・報名盃賽・${what}：${x}`); };
+      if (see) await see('報名盃賽', '#l2 .cr-pill, #l2 .l2-modes .l2-card, #l2 .l2-top .l2-ic, #l2 .l2-stk, #l2 .l2-who, #l2 .l2-chat', 16); await over('大廳');
+      const K = (sel, ms, yes) => b.ev(`document.querySelector('#l2 ${sel}').click()`).then(() => sl(ms)).then(async () => { if (yes && !await b.ev(yes)) bad.push(`${name}・報名盃賽：${sel} 沒打開`); });
+      await K('.l2-modes [data-k=rank]', 900, `document.querySelector('#l2 .l2-rank').checkVisibility()`); await over('積分賽');
+      for (const f of ['2v2', '6v6']) { await K(`.l2-rank .l2-card.big[data-k="${f}"]`, 700, `document.querySelector('#l2 .l2-rank').dataset.f === '${f}'`); await over('積分賽' + f); }
+      await K('.l2-modes [data-k=rank]', 500); await K('.l2-modes [data-k=free]', 900, `document.querySelector('#l2 .l2-prac').checkVisibility()`); await over('練習'); await K('.l2-modes [data-k=free]', 500);
+    };
     for (const [name, width, height, side = 0, top = 0, bottom = 0] of DEV) {
       if (only.length && !only.some((o) => name.includes(o))) continue;
       await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await b.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, top, bottom } });
       await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
-      await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', 'zh'); sessionStorage.setItem('vb.pwa.skip', '1')`);
+      await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', '${process.env.PO || 'zh'}'); sessionStorage.setItem('vb.pwa.skip', '1')`);
       await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(500);
       const see = async (what, sel, min, T = top) => { let r; for (const t0 = Date.now(); ;) { r = await b.ev(LOOK(sel, side, T, side, 0)); if ((r.n >= min && !r.bad.length) || Date.now() - t0 > 5000) break; await sl(200); }   /* 線上機器慢、動畫還沒停：最多等 5 秒，排好就過 */ await b.shot(`${name}-${what}`); if (r.n < min) bad.push(`${name}・${what} 只看到 ${r.n} 個（要 ${min}）`); for (const x of r.bad) bad.push(`${name}・${what}：${x}`); };
       await see('開始', '#start', 1);
@@ -85,11 +101,21 @@ let base = '';
         const m = document.querySelector('#l2 .l2-modes'); m.classList.add('lead'); for (const e of [...m.children]) if (!['rank', 'room', 'cup', 'free'].includes(e.dataset.k)) e.remove(); ['rank', 'room', 'cup', 'free'].forEach((k, i) => { const e = m.querySelector('[data-k=' + k + ']'); e.style.setProperty('--i', 3 - i); m.append(e); }); 1`);
       const Z = await b.ev(`[getComputedStyle(document.documentElement).getPropertyValue('--m-zoom'), document.querySelector('#l2').getBoundingClientRect().bottom]`); if (Math.abs(Z[1] - height) > 1) bad.push(`${name} 大廳沒有填滿到最下面 ${Z[1]}／${height}`);
       await see('大廳', '#l2 .l2-modes .l2-card, #l2 .l2-top .l2-ic, #l2 .l2-stk, #l2 .l2-who, #l2 .l2-chat', 15);
+      await see2(name, see);
       const open = async (k, box, min) => { await b.ev(`document.querySelector('#l2 .l2-modes [data-k=${k}]').click()`); await sl(900); await see(k, box, min); await b.ev(`document.querySelector('#l2 .l2-modes [data-k=${k}]').click()`); await sl(500); };
       await open('free', '#l2 .l2-prac .l2-card, #l2 .l2-modes [data-k=free]', 4);
       for (const [k, id] of [['set', 'dialog.vb-settings'], ['news', '#lobby-news'], ['info', '#about-game']]) { await b.ev(`document.querySelector('.l2-ic[data-l2=${k}]').click()`); try { await b.until(k, `document.querySelector('${id}')?.open`, 6000); await sl(700); await see(k, `${id}, ${id} > header button`, 1); await b.ev(`document.querySelector('${id}').close()`); await sl(400); } catch (e) { bad.push(`${name}・${k} 打不開`); } }
       console.log(`  ${name} ${width}×${height}：放大 ${(+Z[0]).toFixed(2)}`);
     }
+    for (const [name, width, height] of [['電腦', 1280, 720], ['矮電腦', 1366, 640], ['大電腦', 1920, 1080]]) {   // 電腦只看報名盃賽（其他的 verify-lobby-4v4 有看）
+      if (only.length && !only.some((o) => name.includes(o))) continue;
+      await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await b.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 0, right: 0, top: 0, bottom: 0 } });
+      await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
+      await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(500);
+      await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me')`); await sl(700);
+      await see2(name); console.log(`  ${name} ${width}×${height}：報名盃賽`);
+    }
+    await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });   // 下面的 iPad 要有觸控
     assert.deepEqual(b.errs, [], '網頁錯誤');
     // 12-28 有人反映「iPad 沒辦法玩」：進不去的三種 iPad，畫面要寫對他有用的話（以前叫他轉「手機」、更新「iPhone」）
     const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'; let sid = 0;
