@@ -64,4 +64,17 @@ const ballAt = (W, x, y, z, vx, vy) => { W.VM.ball = { v: { x: vx, y: vy, z: 0 }
 { // 12-26 連線時電腦的 a.x、a.z 停在開場那一點：兩個電腦互舉要照畫面上的人朝隊友，不能照舊位置朝到另一邊
   const W = world(['ai1', 'mate'], 'mate', { team: 0, n: 1, last: 'ai1' }); W.add('mate', 1.9, -0.6); W.add('ai1', 5, -3); W.ais.get('ai1').av.g.position = { x: 4, z: 3 }; const r = pass(W, 'mate', 4); assert(r.off({ x: 1, z: 3 }) <= 45, '兩個電腦互舉朝錯邊，差 ' + r.off({ x: 1, z: 3 }).toFixed(0) + ' 度');
   assert(!/vmPos\(/.test(cut(look, 'function ailFace(', 'function vmMindOf(')) && !/vmPos\(/.test(cut(look, 'function ailSetHold(', '\n}')), '畫面用的地方要用 vmPosNow'); }
-console.log('PASS 連線比賽：電腦舉球先舉好手等球、會轉向，跳起來舉手不會掉下去；等接球先蹲、攔網前先舉手');
+{ // 1/2 裁判說誰要接（畫格的 rp）：照他，不挑最近的；派給真人或還沒派好，電腦都不伸手、不先蹲；舊伺服器沒送才自己挑
+  const W = world(['me', 'S', 'mb', 'oh', 'op1', 'l'], 'S', { team: 1, n: 3, last: 'op' }), B = ballAt(W, -1, 3, -2, 9, 0); W.add('l', 6, -2); W.add('oh', 5, 2); W.X.vmPos = (id) => id === 'me' ? { x: 9, z: 4 } : W.ais.get(id);
+  const r = (id) => W.X.vmAnticRole(W.ais.get(id), null, B), e = (id) => W.X.vmGuestExpect(W.ais.get(id), B); assert(r('l') === 'bump' && !r('oh'), '舊伺服器：照舊挑最近的');
+  W.VM.rp = 'oh'; assert(r('oh') === 'bump' && e('oh') && !r('l') && !e('l'), '沒有照裁判說的人'); for (const q of ['me', null]) { W.VM.rp = q; assert(!r('l') && !r('oh') && !e('l') && !e('oh'), '派給 ' + q + ' 電腦還伸手'); }
+  W.VM.tc = [0, 1, 'me', 0]; W.VM.remoteSetters = ['S', null]; W.VM.remoteSetters.key = '0|1|me'; W.add('S', 1.9, 0); assert.equal(W.X.vmAnticRole(W.ais.get('S'), null, { vx: -2 }), 'set', '舉球不能被影響'); }
+(async () => { // 真的比賽核心送的畫格：對打中一定有 rp，第一下碰球的人就是碰之前最後送的那個；沒在對打不送
+  const g0 = console.log; console.log = console.info = () => {}; let clock = 1e5; const { createGameCore } = await import(require('node:url').pathToFileURL(path.resolve(__dirname, '../server/match/game-core.mjs')).href), g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM, F = [];
+  g.setState(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../server/match/venue-bs-shenjing.json'), 'utf8'))); g.walk.x = g.walk.z = 40; g.GAME_RNG.s = 101; g.NET.on = true; g.NET.me = 'srv'; g.NET.tx = { kind: 'cf', publish: (t, d) => { if (t === 'match-frame') F.push(JSON.parse(JSON.stringify(d))); } };
+  g.vmApplyRoomRules({ lv: 3, to: 25, bestOf: 1, tactics: 'roles' }); g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(6).fill(null), Array(6).fill(null)]); for (let i = 0; i < 60 * 240; i++) { clock += 1000 / 60; g.step(1 / 60); g.vmWireTick(); } console.log = g0;
+  const R = F.filter((d) => d.phase === 'rally'); assert(R.length > 300 && R.every((d) => 'rp' in d) && F.every((d) => d.phase === 'rally' || !('rp' in d)), 'rp 只在對打中送，而且每一張都要有');
+  let n = 0, ok = 0; for (let i = 1; i < F.length; i++) { const d = F[i], p = F[i - 1]; if (d.phase !== 'rally' || p.phase !== 'rally' || d.round !== p.round || !d.tc || d.tc[1] !== 1 || d.tc[3] || p.tc && p.tc[0] === d.tc[0] && !p.tc[3]) continue; n++; if (p.rp === d.tc[2]) ok++; }
+  assert(n >= 20 && ok / n >= 0.9, `第一下 ${n} 次，只有 ${ok} 次是裁判先說的那個人`);
+  console.log('PASS 連線比賽：電腦舉球先舉好手等球、會轉向，跳起來舉手不會掉下去；等接球先蹲、攔網前先舉手；接球照裁判說的人');
+})().catch((e) => { console.error(e); process.exit(1); });

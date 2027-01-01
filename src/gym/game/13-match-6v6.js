@@ -292,6 +292,7 @@ function vmAnticRole(a, Pa, Bl) {
   if (Pa) return Pa.setter === a.id && Pa.stage === 1 ? 'set' : Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team) ? 'bump' : null;
   if (VM.host || !Bl || Math.sign(Bl.vx) !== vmSide(a.team) && vmTouchNow().team !== a.team) return null;
   const T = vmTouchNow(), role = T.team !== a.team || T.blk ? 'bump' : T.n === 1 ? 'set' : null; if (!role) return null;
+  if (role === 'bump' && VM.rp !== undefined) return VM.rp === a.id && Math.sign(Bl.vx) === vmSide(a.team) ? role : null;   // 1/2 裁判說誰要接（畫格的 rp，vmWireTick）：自己挑最近的會挑錯，旁邊的人白伸手。舊伺服器沒送才往下猜
   const b = VM.ball, p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0), d = v.y * v.y + 2 * g * (p.y - ANTIC.y[role]); if (d < 0 || g <= 0) return null;
   const tb = (v.y + Math.sqrt(d)) / g, px = p.x + v.x * tb, pz = p.z + v.z * tb; let best = null, bd = Infinity; if (role === 'set' && vmL(px, pz)[0] * vmSide(a.team) < -0.1) return null;   // 12-26 球會先飛過網：不是要舉的球
   const key = T.team + '|' + T.n + '|' + T.last;

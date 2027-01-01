@@ -10553,7 +10553,6 @@ function updateWalk(dt) {
   if (window.VBTutorial?.active && (walk.spike || walk.sit || VM.on || window.__rkOn || NET.on)) window.VBTutorial.stop();
   const k = walk.keys;
   if (CW.on) { cwStep(dt); return; }   // 12-18 盃賽觀眾：坐在觀眾席上（07-z-cup-watch.js）
-  if (walk.spike) { updateSpike(dt); applyPose(dt); if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); } return; }
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */
   if (walk.serve) updateServe(dt);
@@ -10641,8 +10640,11 @@ function updateWalk(dt) {
     walk.x = nx; walk.z = nz;
   }
   if (SPAWN.on) roomSpawnStep();
-  if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
-  if (!keyMoving) vbServeZone();
+  if (typeof HG !== 'undefined' && HG.on) hgStep(dt, vx, vz);   /* 死球換下一球：走到自己的位置（11-y-z-home-walk.js） */
+  else {
+    if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
+    if (!keyMoving) vbServeZone();
+  }
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (walk.ekL) { if (!keyMoving && !(typeof emoLieCam === 'function' && emoLieCam())) { const k = Math.exp(-9 * dt); walk.ekL *= k; walk.ekF = (walk.ekF || 0) * k; if (walk.ekL < 0.004) walk.ekL = walk.ekF = 0; } if (!tpActive()) { camera.position.y -= walk.ekL; camera.position.x -= Math.sin(walk.yaw) * (walk.ekF || 0); camera.position.z -= Math.cos(walk.yaw) * (walk.ekF || 0); } }   // 12-30 躺平、擦地板（07-net.js emoKeyWalk）
@@ -11584,82 +11586,6 @@ function solveShot(p0, tx, tz, court, sg, Tmin) {
   }
   return new THREE.Vector3((tx - p0.x) / 2.6, (BALL_R - p0.y) / 2.6 + 4.9 * 2.6, (tz - p0.z) / 2.6);
 }
-function startSpike(jump) {
-  if (walk.emote?.keyframes) return;
-  if (walk.spike || walk.sit || walk.serve) return;
-  let own = null, incoming = null;
-  if (walk.hold) { const p0 = new THREE.Vector3(); walk.hold.getWorldPosition(p0); own = walk.hold; camera.remove(own); own.position.copy(p0); own.material = ballMat; delete own.userData.noPick; ballsGroup.add(own); walk.hold = null; skill.mode = null; $('wk-combo').hidden = true; }
-  else {
-    let best = null;
-    for (const b of balls) { if (b.rest > 0.3 || b.m.position.y < 1.0) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < (jump ? 3.4 : 2.2) && (!best || d < best.d)) best = { b, d }; }
-    if (!best) { toast('要有球才能扣：拿著球按左鍵（扣球），或等隊友把球舉過來時再按'); return; }
-    incoming = best.b; balls.splice(balls.indexOf(incoming), 1); if (incoming.room) netGrab();
-  }
-  const ct = courtAt(walk.x, walk.z, true), sg = ct ? Math.sign(ct.lx) || 1 : 1;
-  // 跳扣：沿著你面向的方向助跑（最多 2.2 m，不跨過網）；站著扣不助跑
-  const dir = [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
-  let run = 0;
-  if (jump) {
-    if (ct) { const r = (ct.c.rot * Math.PI) / 180, toNet = [-sg * Math.cos(r), sg * Math.sin(r)], along = dir[0] * toNet[0] + dir[1] * toNet[1]; run = along > 0.2 ? Math.max(0, Math.min(2.2, (Math.abs(ct.lx) - 0.9) / along)) : 1.2; }
-    else run = 1.2;
-  }
-  walk.target = null; targetMark.visible = false; walk.jump = null;
-  const ball = own || incoming.m; delete ball.userData.ball;
-  walk.spike = { t: 0, jump: !!jump, ct, sg, dir, x0: walk.x, z0: walk.z, run, hit: false, ball, from: ball.position.clone(), self: !!own, hitT: jump ? 1.0 : 0.5, endT: jump ? 1.7 : 0.95 };
-  hands.visible = true; pose = 'cock';
-}
-function updateSpike(dt) {
-  const s = walk.spike; s.t += dt; const t = s.t;
-  let eye = EYE;
-  if (s.jump) {
-    // 助跑 0–0.45s、蹲 0.45–0.65、跳 0.65–1.0、擊球 1.0、落地 1.0–1.45、站穩 1.7
-    const runP = ease(clamp(t / 0.45, 0, 1));
-    const nx = s.x0 + s.dir[0] * s.run * runP, nz = s.z0 + s.dir[1] * s.run * runP;
-    const ok = !s.ct || (() => { const [nlx] = toLocalOf(s.ct.c, nx, nz); return Math.sign(nlx) === s.sg && Math.abs(nlx) > 0.5; })();
-    if (ok) [walk.x, walk.z] = collide(nx, nz);
-    if (t < 0.45) eye = EYE + Math.sin(t * 20) * 0.02;
-    else if (t < 0.65) eye = EYE - 0.32 * ease((t - 0.45) / 0.2);
-    else if (t < 1.0) eye = EYE - 0.32 + 1.05 * Math.sin(((t - 0.65) / 0.35) * Math.PI / 2);
-    else if (t < 1.45) eye = EYE + 0.73 - 0.73 * ((t - 1.0) / 0.45) ** 2 - 0.12 * Math.max(0, (t - 1.35) / 0.1);
-    else eye = EYE - 0.12 * (1 - ease((t - 1.45) / 0.25));
-    walk.pitch = t < 0.45 ? 0.05 : t < 1.0 ? 0.05 + 0.4 * ease((t - 0.45) / 0.55) : 0.45 - 0.75 * ease(Math.min(1, (t - 1.0) / 0.4));
-  } else {
-    // 站著扣：拉弓（0–0.45s）、揮臂擊球（0.5s）、收手
-    eye = EYE - 0.04 * Math.sin(clamp(t / s.endT, 0, 1) * Math.PI);
-    walk.pitch += ((t < s.hitT ? 0.3 : -0.1) - walk.pitch) * (1 - Math.exp(-dt * 8));
-  }
-  // 擊球點跟著你現在面向的方向（還沒打到之前都可以用滑鼠微調）
-  const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
-  const reachY = s.jump ? EYE + 0.73 + 0.55 : EYE + 0.62;
-  const hitP = new THREE.Vector3(walk.x + fx * 0.45, reachY, walk.z + fz * 0.45);
-  // 球：自己的球從手上往前上方拋；隊友舉來的球從它現在的位置飄到擊球點
-  if (s.ball && !s.hit) {
-    const p = clamp(t / s.hitT, 0, 1), arc = Math.sin(p * Math.PI) * (s.self ? (s.jump ? 1.6 : 0.9) : 0.5);
-    s.ball.position.lerpVectors(s.from, hitP, p); s.ball.position.y += arc; s.ball.rotation.x += dt * 8;
-  }
-  pose = t < s.hitT - 0.02 ? 'cock' : 'swing';
-  if (t >= s.hitT && !s.hit) {
-    s.hit = true;
-    // 落點＝你面向的那條線：面向對面就落在網後（跳扣 4～7 m、站著扣 5～8 m），面向別處就照方向往前；瞄出界就是出界
-    let tx = walk.x + fx * (s.jump ? 6 : 8), tz = walk.z + fz * (s.jump ? 6 : 8);
-    const c = s.ct && s.ct.c;
-    if (c) {
-      const [lx, lz] = toLocalOf(c, walk.x, walk.z), [ax, az] = toLocalOf(c, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
-      const depth = s.jump ? 4 + Math.random() * 3 : 5 + Math.random() * 3, k = dlx * -s.sg > 0.05 ? (-s.sg * depth - lx) / dlx : 0;
-      if (k > 0) [tx, tz] = toWorldOf(c, lx + dlx * k, lz + dlz * k);
-    }
-    const p0 = s.ball.position.clone(), D = Math.hypot(tx - p0.x, tz - p0.z);
-    const v = solveShot(p0, tx, tz, c, s.sg, s.jump ? clamp(D * 0.05, 0.3, 0.7) : clamp(D * 0.07, 0.5, 1.0));
-    s.ball.userData.ball = { m: s.ball, v, rest: 0, spike: c ? { c, sg: s.sg } : null }; balls.push(s.ball.userData.ball);
-    if (NET.on) netBallHit(s.ball.userData.ball, s.jump ? 'spike' : 'hit');
-    recHit({ x: p0.x, y: p0.y, z: p0.z, v: v.length(), by: NET.me || 'me', kind: s.jump ? 'spike' : 'hit' });
-    while (balls.length > 8) { const old = balls.shift(); ballsGroup.remove(old.m); }
-    toast(s.jump ? '跳起來扣——！' : '扣！');
-  }
-  camera.position.set(walk.x, eye, walk.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch, walk.yaw, 0);
-  if (t > s.endT) { walk.spike = null; hands.visible = !!walk.hold; pose = 'hold'; if (s.jump) walk.pitch = -0.04; }
-}
 // ---- 跳（空白鍵）：原地或邊走邊跳，0.6 秒、最高 0.5 m；跳起來時按 R 就是跳扣
 function jumpY(dt) { const y = vbAirStep(dt); if (typeof jumpEase === 'function') jumpEase(dt, y); return y; }
 // 2027-01-01 起跳離地那一格，鏡頭從蹲低（-13 公分）一格彈回 0 → 畫面單獨跳一下。判定、送出去的高度照舊，只有畫的那一下加 walk.jv（第三人稱 tpBegin、第一人稱 fpbAfter）：
@@ -11815,7 +11741,7 @@ function vbAimMake() {
 // 拿著球在發球區：鏡頭自己轉到看得到落點圈的高度（圈在畫面中間偏上、手上的球上面——以前圈在正中間，剛好被球頂擋住），自己轉視角 0.7 秒內不搶
 function vbServeView(a) {
   // 12-23 使用者「選發球位置後拋球的時候會把視角壓低，拋出去又抬頭看，影響流暢度」：蓄力拋球中不轉；這顆球拿到之後自己動過視角也不再轉回去
-  if (!a || !walk.hold || walk.air || walk.tossChg) return;
+  if (!a || !walk.hold || walk.air || walk.tossChg || (typeof HG !== 'undefined' && HG.on)) return;
   if (VB.svBall !== walk.hold) { VB.svBall = walk.hold; VB.svAt = performance.now(); }
   if ((walk.lookT || 0) > VB.svAt || performance.now() - (walk.lookT || 0) < 700) return;
   const d = Math.hypot(a.tx - camera.position.x, a.tz - camera.position.z), want = -Math.atan2(camera.position.y, d) - 0.12;
@@ -15349,7 +15275,7 @@ function vmWireReceive(d, from) {
     ai.netOffset = d.at - d.time * 1000 - w.offset;
     vmAiSnapshot(ai, row, now);
   }
-  w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+  w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; VM.rp = d.rp; if (d.x || VM.ext) vmExtSync(d.x);
   NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
   if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) { globalThis.NETLAG?.add(globalThis.NETLAG.ack, performance.now() - w.pending.since); w.pending = null; }
   if (d.round !== previousRound) w.mySrv = null;
@@ -15529,6 +15455,10 @@ function vmWireBallOut(b, now) {
   const d = vmWireBall(b); if (!b.floorHit || VM.phase !== 'rally' || !b.floorV) return d;
   return { ...d, dn: +Math.max(0, (now - b.floorT) / 1000).toFixed(3), lv: b.floorV.map((n) => +n.toFixed(3)) };
 }
+// 1/2 這一球裁判派誰接（對面打過來、發球、攔到彈回來，還沒人碰）：他的代號；還沒派好＝null；不在對打＝不送
+function vmRecvWho() {
+  if (VM.phase !== 'rally') return; const T = VM.touch, t = [0, 1].find((t) => VM.poss[t]?.stage === 0 && (T.team !== t || T.blk)); return t == null ? null : VM.poss[t].passer;
+}
 function vmWireTick() {
   if (!VM.on || !VM.wire || !NET.on) return;
   const w = VM.wire, now = performance.now();
@@ -15544,7 +15474,7 @@ function vmWireTick() {
   while (w.history.length && w.history[0].at < now - 1100) w.history.shift();   /* 要涵蓋審核時往回找的 0.9 秒 */
   if (!w.dirty && now - w.sent < (VM.phase === 'rally' ? (typeof netFast === 'function' && netFast() ? 66 : 100) : (typeof netFast === 'function' && netFast() ? 200 : 400))) return;
   w.sent = now; w.dirty = false;
-  NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
+  NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, rp: vmRecvWho(), x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
 }
 function vmJudgePenetration() {
   if (!VM.host || VM.phase !== 'rally') return;
@@ -25754,19 +25684,24 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
 }
 // 別人舉過來的球：算出它經過 2.95 m 的地方，標成攻擊點
 function vbMarkSet(b) {
-  /* 1/2 第一下用上手接，連線送來的也叫「舉」（自己這台有分，只有第二下才標）：不是要扣的，不標攻擊點，照一般傳球畫落點圈。自己剛碰的那一刻 VM.tc 還沒更新，不看 */
-  if (VM.on && !VM.host && b.wireRemote && VM.tc && VM.tc[1] === 1 && !(b.mine && performance.now() - b.mineT < 30)) { b.setT = null; VB.setSpot = null; return; }
+  /* 1/2 第一下用上手接，連線送來的也叫「舉」（自己這台有分，只有第二下才標）：不是要扣的，不標攻擊點，照一般傳球畫落點圈。只清自己隊的：對面第一下就舉快攻要留著，不然「接」會提早亮（vbSentNow）。
+     我碰的：第一下是別人＝我這是第二下、裁判還沒回，照標；第一下是我＝裁判回覆了（看是誰碰的，不看過了多久：網路快的 10 毫秒就回） */
+  const T = VM.on && !VM.host && b.wireRemote && VM.tc; if (T && T[1] === 1 && T[0] === vmTeamOf(vmMe()) && !(b.mine && T[2] !== vmMe())) { b.setT = null; VB.setSpot = null; return; }
   b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9);
   if (VM.on && vbSentOver(b, pr)) { b.sentT = b.setT; VB.setSpot = null; return; }   // 送過網的球不是舉給人扣的：不標攻擊點，當成要接的球
+  if (VM.on && pr) { const s = vmSide(vmTeamOf(vmMe())), [x, z] = vmL(pr.x, pr.z), f = vbPredict(b.m.position, b.v, BALL_R); if (x * s < 0 && vbSetSide(b) === s && f && vmL(f.x, f.z)[0] * s > -2.5) [pr.x, pr.z] = vmW(s * 0.3, z); }   // 自己隊舉得貼網、飄過網一點（落在對面 2.5 公尺內，不是送過去的）還能扣：攻擊點放在網子這一邊，圈、提示、手機「扣」才會有
   if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; else if (VM.on) VB.setSpot = null;   // 太平、到不了扣球高度：上一次舉球的攻擊點也不能留著
 }
 /* 1/1 使用者「第三球送嗆的接球圓圈提示有時候會變扣球點提示 會踩錯距離接不到」：對面真人用上手把第三球送過來，也被當成舉給我們扣的球（黃圈、準備起跳、鏡頭、按鍵都是）。
    誰碰的看碰球的人是哪一隊：連線收到消息時球已經往前飛了一段，可能過網了，不能看球在哪一邊。收不到是誰（跟自己房間的電腦打）才看球在哪一邊
    對面碰的：攻擊點在我們這邊，或會掉進我們這邊 1.5 公尺以上＝送過來的；自己隊舉得貼網、稍微飄過網還是可以扣，
    快攻照球路算會多飛過網 0.5～0.8 公尺（電腦互打量的），所以自己隊的要過 1.2 公尺才算 */
+function vbSetSide(b) {
+  /* 這顆是哪一邊舉的 */
+  const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position; return t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1;
+}
 function vbSentOver(b, pr) {
-  const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position;
-  const s = t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1, over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
+  const p = b.m.position, s = vbSetSide(b), over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
   return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 1.2 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
 }
 /* 1/2 送過來的球什麼時候才算「要你接」：對面已經是第三下（一定要送過來），或球已經到我們這邊。
@@ -25942,12 +25877,14 @@ function vmMySet() {
 }
 function vbCamAssist(dt) {
   if (typeof pfCam === 'function' && pfCam()) return pfBody(dt);
+  if (typeof HG !== 'undefined' && HG.on) return;   /* 正走去下一球的位置：方向 11-y-z-home-walk.js 在管 */
   if (typeof okCam === 'function' && okCam()) return;   /* 遠鏡頭：身體方向由 okStep 管 */
   if (typeof setRawTurn === 'function' && setRawTurn(dt)) return;   // 沒有輔助那一種：跑到了先面向左邊（11-y-z-set-raw.js）
   if (SETM.m || walk.setAim || walk.setQ?.manual) return;
   if (!VBSettings.values.cameraAssist) return;
   if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || walk.srvC || performance.now() < (walk.contactUntil || 0)) return;
   if (balls.some(b => b.rest < 0.3 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.5)) return;
+  if (VM.on && (VM.phase !== 'rally' || VM.ball?.floorHit)) return;   /* 2027-01-02 使用者「玩家視角更舒服」：球死了畫面不再自己去追球（量了 50 次有 26 次自己轉 30～150 度），看哪裡由玩家決定 */
   let p = null, yawOk = true;
   const setting = walk.setQ || (VM.on && vmMySet());
   if (setting) { let best = null; for (const b of balls) { if (b.rest > 0.3 || b.mine) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 8 && (!best || d < best.d)) best = { b, d }; } if (best) p = best.b.m.position; }
@@ -26129,11 +26066,11 @@ function vbDropAt(b) {
   if (d && d.dn != null) return own ? O : null;   // 裁判說碰地了、還沒判分：球已經在彈，不是新的落點
   const V = (a) => ({ x: a[0], y: a[1], z: a[2] }), q = d ? { v: V(d.v), acc: d.a ? V(d.a) : null, float: d.f ? { t: d.f[0], w: d.f[1], ph: d.f[2], a: d.f[3] } : null } : b, p = d ? V(d.p) : vbTruePos(b);
   let pr = vbPredict(p, q.v, BALL_R, q); if (!pr) return own ? O : null;
-  const c = VM.on ? VM.c : null, me = c ? vmTeamOf(vmMe()) : -1; let far = false, net = false;
+  const ct = VM.on ? null : vbCourt(), c = VM.on ? VM.c : ct && ct.c, me = VM.on ? vmTeamOf(vmMe()) : -1, sg = me >= 0 ? vmSide(me) : ct ? Math.sign(ct.lx) : 0; let far = false, net = false;
   if (c) {
     const [l0, z0] = toLocalOf(c, p.x, p.z); let [l1, z1] = toLocalOf(c, pr.x, pr.z);
     if (net = vbNetStop(c, p, q, pr)) { const f = l0 / (l0 - l1), [x, z] = toWorldOf(c, l1 = (Math.sign(l0) || 1) * 0.35, z0 + (z1 - z0) * f); pr = { t: pr.t, x, z }; }   // 會掛網：圈畫在這一邊的網子底下，過得去再照新的球路畫
-    far = me >= 0 && Math.sign(l1) !== vmSide(me);   // 掉在對面＝淡一點細一點，不是要你去接
+    far = !!sg && Math.sign(l1) !== sg;   // 掉在對面＝淡一點細一點，不是要你去接
   }
   return VB.dropAt = { b, d, k, mt: b.mineT, t0: own ? O.t0 : performance.now(), t: pr.t, x: pr.x, z: pr.z, far, net, fast: own ? O.fast : Math.hypot(q.v.x, q.v.y, q.v.z) > 14 };
 }
@@ -26143,13 +26080,7 @@ function vbFlyRing() {
   else for (const q of balls) if ((q.lk || q.serve || q.selfToss) && vbFlying(q) && (!b || at(q) >= at(b))) b = q;   // 練習：最後碰到的那顆
   if (!b || !vbFlying(b)) return null;
   if (!b.mine && (typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 || typeof TEACH !== 'undefined' && TEACH && TEACH.ring && TEACH.ring.visible || TUT_COACH.ring && TUT_COACH.ring.visible)) return null;   // 教學正在用黃圈教你站哪裡：地上只留那一個
-  if (on) { const S = vbDropAt(b); return S && { b, t: S.t, x: S.x, z: S.z, at: true, far: S.far, fast: !S.far && S.fast }; }
-  const p = vbTruePos(b), ct = vbCourt(); let pr = vbPredict(p, b.v, BALL_R, b); if (!pr) return null;
-  if (!ct || !ct.c) return { b, t: pr.t, x: pr.x, z: pr.z, at: true };
-  const [l0, z0] = toLocalOf(ct.c, p.x, p.z); let [l1, z1] = toLocalOf(ct.c, pr.x, pr.z);
-  if (vbNetStop(ct.c, p, b, pr)) { const f = l0 / (l0 - l1), [x, z] = toWorldOf(ct.c, l1 = (Math.sign(l0) || 1) * 0.35, z0 + (z1 - z0) * f); pr = { t: pr.t, x, z }; }   // 會掛網：圈畫在這一邊的網子底下，過得去再照新的球路畫
-  const far = !!ct.lx && Math.sign(l1) !== Math.sign(ct.lx);   // 掉在對面＝淡一點細一點，不是要你去接
-  return { b, t: pr.t, x: pr.x, z: pr.z, at: true, far, fast: !far && b.v.length() > 14 };
+  const S = vbDropAt(b); return S && { b, t: S.t, x: S.x, z: S.z, at: true, far: S.far, fast: !S.far && S.fast };
 }
 // 黃圈（攻擊點）要不要畫：舉起來以後有人碰過、或已經掉到打不到的高度就收，換成落點圈；2 對 2 只畫自己這邊的（對面舉的畫落點圈）
 function vbSetRing(now) {
@@ -26159,7 +26090,7 @@ function vbSetRing(now) {
   if (s.b.v.y <= 0 && s.b.m.position.y < 2.2) D.low = true;   // 掉過了就不再亮（連線時碰地等判分，球速是 0、還會低低彈一下）
   if (s.b.lk !== D.lk || vbDown(s.b) || D.low) return false;
   if (typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 /* 正在教攔網：地上只留你要站的那個黃圈 */) return false;
-  if (!VM.on) return true; const t = vmTeamOf(vmMe()), on = t >= 0 && (VM.six ? vbForMe(s) : Math.sign(vmL(s.x, s.z)[0]) === vmSide(t));
+  if (!VM.on) return true; const t = vmTeamOf(vmMe()), on = t >= 0 && (VM.six ? vbForMe(s, D.on) : Math.sign(vmL(s.x, s.z)[0]) === vmSide(t));
   if (D.on === undefined || D.on === on) { D.on = on; D.t = now; } else if (now - D.t > 250 && !D.n && !(on && s.b.v.y < 0 && s.b.m.position.y < 3.6) /* 快掉下來了才亮，只會閃一下 */) { D.on = on; D.n = 1; }   // 兩個人離攻擊點差不多遠時，「是不是舉給我的」會來回變：連續 0.25 秒都變了才換，而且一顆舉球只換一次（1/2），攻擊點和落點圈不會來回閃
   return D.on;
 }
@@ -26190,7 +26121,7 @@ function vbRings() {
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
 }
 // 12-28 使用者（新手教學第 8 項「要做」）：6 對 6 的黃圈只在球是舉給你時才出現；以前誰舉、連對面舉都有，新手會以為是給他的
-function vbForMe(s) { const t = vmTeamOf(vmMe()); return t >= 0 && !(s.b && s.b.mine && s.b.mineT <= s.b.setT && s.b.setT - s.b.mineT < 50) /* 我剛舉的（連線時裁判還沒回，last 還不是我） */ && (vmTouchNow() || {}).last !== vmMe() && Math.sign(vmL(s.x, s.z)[0]) === vmSide(t) && !pfOther(s); }
+function vbForMe(s, keep) { const t = vmTeamOf(vmMe()); return t >= 0 && !(s.b && s.b.mine && s.b.mineT <= s.b.setT && s.b.setT - s.b.mineT < 50) /* 我剛舉的（連線時裁判還沒回，last 還不是我） */ && (vmTouchNow() || {}).last !== vmMe() && Math.sign(vmL(s.x, s.z)[0]) === vmSide(t) && !pfOther(s, keep); }
 /* 1/2 對面舉球時我站在網前，冒出「該起跳扣球」的縮小圈、手機「扣」和「攔」一起亮：以前只看離攻擊點 4.5 公尺內。
    比賽裡跟地上的扣球圈問同一個答案（舉在我們這邊、還沒有人再碰過、是給我的）；練習照舊 */
 function vbAtkSpot() { const s = VB.setSpot, now = performance.now(); return s && now < s.until && balls.includes(s.b) && (!VM.on || vbSetRing(now)) ? s : null; }
@@ -26654,7 +26585,7 @@ function tpBegin(dt) {
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
   av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = walk.dive || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
-  const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
+  const v = typeof HG !== 'undefined' && HG.on ? HG.v : walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
   else lifeSolo(av);   // 練習模式：防守墊步
   av._quick = !fb; av._fpv = !!fb; const [mP, mk] = myAvPose(); avDrive(av, mP, !fb && dt > 1 / 60 ? 1 - Math.pow(1 - mk, Math.min(dt, 0.05) * 60) : mk, sp, air > 0.05);   // 12-26 姿勢是「每格走幾成」：手機張數低就比電腦慢 → 低於 60 張時照時間補回來
@@ -27271,9 +27202,9 @@ function pfIce(vx, vz, dt) {   // 道具模式的冰：照原本的滑法，不�
 //   舉給我的球＝先升高一點（sPre）；起跳＝拉到人的上方、由上往下看，畫面正中間就是會打到的地方（轉手機、手指拖，畫面跟著掃過去）；
 //   打到＝往地板再壓一下、跟著球往下，看到球落地才慢慢放回來。跳舉、攔網、發球、二次吊球不拉。只動畫面，判定、瞄準照舊
 //   回傳 [拉多高 0～1, 朝哪, 落點離我幾公尺, 打到之後往下壓多少 0～1, 打到那一下的力道]
-function pfOther(S) {   // 6 對 6：有別的隊友比我更靠近攻擊點＝不是舉給我的（剛舉球的人不算）
+function pfOther(S, keep) {   // 6 對 6：有別的隊友比我更靠近攻擊點＝不是舉給我的（剛舉球的人不算）。keep＝剛才已經是給我的：隊友要真的靠到 1.5 公尺內才算他要打，來保護的人（站 1.9 公尺外）不算
   const d = Math.hypot(S.x - walk.x, S.z - walk.z), t = VM.team[vmTeamOf(vmMe())] || [], by = (vmTouchNow() || {}).last;
-  return t.some((id) => { if (!id || id === vmMe() || id === by) return false; const p = vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
+  return t.some((id) => { if (!id || id === vmMe() || id === by) return false; const p = vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < (keep ? Math.min(1.5, d - 0.3) : d - 0.3); });
 }
 function pfFall(b, y) { const d = b.v.y * b.v.y + 19.6 * (b.m.position.y - y); return d < 0 ? 0 : (b.v.y + Math.sqrt(d)) / 9.8 / (VB.ts || 1); }   // 球再幾秒掉到打點那麼高
 function pfSpike(dt) {
@@ -27350,6 +27281,42 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   const cp = Math.cos(pp); camera.lookAt(X + fx * cp * 10, camera.position.y + Math.sin(pp) * 10, Z + fz * cp * 10);
 }
 function pfBlend(dt) { const b = PF.bl; if (!b) return; b.t += dt; const k = Math.min(1, b.t / 0.35), e = k * k * (3 - 2 * k); if (k >= 1) { PF.bl = null; return; } camera.position.lerpVectors(b.p, camera.position.clone(), e); camera.quaternion.copy(b.q.clone().slerp(camera.quaternion, e)); }
+// ---- 死球換下一球：自己用走的到位置（2027-01-02 使用者「玩家視角更舒服」）
+//   以前一格就把人搬到新位置（量了 69 次都是，多半 4 公尺、常常同時轉 30 度以上），中間還有一格鏡頭和人對不上。電腦球員 1-2 起已經用走的（engine/ai.js vmDeadStep）
+//   最後站的位置和角度都不變：先照原本的算好（vm2HomeGo、vmPrepServe、vm6GoSpot），人放回原地，差的那一段分成每一格慢慢補；自己走、自己轉的照樣加上去，按了都有反應
+//   最久 2 秒，吹哨（2.5 秒）前一定站好。換邊、重播蓋著、剛進場、教學：照舊直接到，鏡頭那一格一起到
+const HG = { on: false, t: 0, T: 0, d: null, v: [0, 0] };   // d＝還差多少 [x, z, 左右, 上下, 手機畫面左右, 手機畫面上下]
+const HG_C = { sp: 4.6, turn: 2.4, up: 0.25, down: 0.35, min: 0.6, max: 2, cap: 7 };   // 每秒幾公尺（衝刺是 4.9）、每秒轉多少、起步和停下各幾秒、最短最久、被人擋到時最快補多少
+function hgPart(t, T) {   // 走到第 t 秒時走完幾成：起步、等速、停下
+  const a = HG_C.up, b = HG_C.down, v = 1 / (T - (a + b) / 2); if (t >= T) return 1;
+  return t < a ? v * t * t / (2 * a) : t < T - b ? v * (t - a / 2) : 1 - v * (T - t) ** 2 / (2 * b);
+}
+const hgCut = (x, z) => !walk.on || !VM.on || !VM.c || RP.on || CLS.on || TEACH || window.VBTutorial?.active || document.hidden || entryCovered() || hlCovered()
+  || Math.hypot(walk.x - x, walk.z - z) > 14 || toLocalOf(VM.c, x, z)[0] * toLocalOf(VM.c, walk.x, walk.z)[0] <= 0;   // 最後一項：在網子另一邊
+function hgFrom(x, z, yaw, pitch) {   // 剛排好新位置；x…pitch＝排之前
+  const dx = walk.x - x, dz = walk.z - z, dy = okAng(walk.yaw - yaw), dp = walk.pitch - pitch, l = Math.hypot(dx, dz); if (!dx && !dz && !dy && !dp) return;   // 正在做動作：還沒排
+  HG.on = false;
+  if (hgCut(x, z)) { camera.position.x += dx; camera.position.z += dz; camera.rotation.set(walk.pitch, walk.yaw, 0); return; }
+  const pf = pfCam() && PF.live, body = pf && !pfKeep();   // 手機新視角：身體方向 pfBody 自己會慢慢轉，這裡只管畫面
+  HG.d = [dx, dz, body ? 0 : dy, body ? 0 : dp, pf ? -PF.off : 0, pf ? -PF.tilt : 0]; HG.v = [0, 0]; HG.t = 0; HG.on = true;
+  HG.T = clamp(Math.max(0.3 + l / HG_C.sp, 0.35 + Math.abs(pf ? PF.off : dy) / HG_C.turn), HG_C.min, HG_C.max);
+  walk.x = x; walk.z = z; if (pf) PF.gy = 0; walk.yaw = yaw; walk.pitch = pitch;
+}
+function hgStep(dt, vx, vz) {   // updateWalk 每格，自己走完之後
+  if (!(dt > 0)) return;
+  if (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || RP.on) { HG.on = false; return; }   // 已經開打：不再帶著走
+  const D = HG.d, p0 = hgPart(HG.t, HG.T), k = p0 >= 1 ? 1 : (hgPart(HG.t + dt, HG.T) - p0) / (1 - p0); HG.t += dt;
+  let gx = D[0] * k, gz = D[1] * k; const s = Math.hypot(gx, gz) / (HG_C.cap * dt); if (s > 1) { gx /= s; gz /= s; }
+  walk.x += gx; walk.z += gz; D[0] -= gx; D[1] -= gz;
+  const x = walk.x, z = walk.z; vbBodyPush(dt, vx + gx / dt, vz + gz / dt); walk.knock = null; D[0] += x - walk.x; D[1] += z - walk.z;   // 路上碰到人：繞過去，最後還是站到原本的位置
+  PF.px += walk.x - x + gx; PF.pz += walk.z - z + gz; PCR.x += gx; PCR.z += gz;   // 這一段不是搖桿推的：別當成撞牆
+  walk.yaw += D[2] * k; walk.pitch += D[3] * k; PF.off += D[4] * k; PF.tilt += D[5] * k; for (let i = 2; i < 6; i++) D[i] *= 1 - k;
+  HG.v = [vx + gx / dt, vz + gz / dt];   // 腳照真的速度踏
+  walk.x += D[0]; walk.z += D[1]; const ex = walk.x, ez = walk.z; vbServeZone(); D[0] += walk.x - ex; D[1] += walk.z - ez; walk.x -= D[0]; walk.z -= D[1];   // 發球區看的是最後站的地方，不是路上
+  if (HG.t >= HG.T && (Math.hypot(D[0], D[1]) < 0.01 || HG.t > HG.T + 0.6)) HG.on = false;
+}
+const hgWrap = (go) => function (...a) { const { x, z, yaw, pitch } = walk, r = go.apply(this, a); hgFrom(x, z, yaw, pitch); return r; };
+vm2HomeGo = hgWrap(vm2HomeGo); vmPrepServe = hgWrap(vmPrepServe); vm6GoSpot = hgWrap(vm6GoSpot);
 // ---- 電腦第三人稱的聚焦鏡頭（2026-12-27 使用者「如果電腦版第三人稱也做這種聚焦鏡頭的功能呢」→「做，上測試站」）
 //   按住接球、舉球、攔網、扣球起跳：鏡頭往前推近一點，碰到球停 0.25 秒看清楚，再慢慢放回來
 //   電腦用滑鼠瞄準、準心固定在畫面正中間 → 只沿著「鏡頭到準心」那條線往前推＋視野收窄，準心指的那條線完全不變；不轉方向、不搶滑鼠
@@ -29742,6 +29709,7 @@ function vmAnticRole(a, Pa, Bl) {
   if (Pa) return Pa.setter === a.id && Pa.stage === 1 ? 'set' : Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team) ? 'bump' : null;
   if (VM.host || !Bl || Math.sign(Bl.vx) !== vmSide(a.team) && vmTouchNow().team !== a.team) return null;
   const T = vmTouchNow(), role = T.team !== a.team || T.blk ? 'bump' : T.n === 1 ? 'set' : null; if (!role) return null;
+  if (role === 'bump' && VM.rp !== undefined) return VM.rp === a.id && Math.sign(Bl.vx) === vmSide(a.team) ? role : null;   // 1/2 裁判說誰要接（畫格的 rp，vmWireTick）：自己挑最近的會挑錯，旁邊的人白伸手。舊伺服器沒送才往下猜
   const b = VM.ball, p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0), d = v.y * v.y + 2 * g * (p.y - ANTIC.y[role]); if (d < 0 || g <= 0) return null;
   const tb = (v.y + Math.sqrt(d)) / g, px = p.x + v.x * tb, pz = p.z + v.z * tb; let best = null, bd = Infinity; if (role === 'set' && vmL(px, pz)[0] * vmSide(a.team) < -0.1) return null;   // 12-26 球會先飛過網：不是要舉的球
   const key = T.team + '|' + T.n + '|' + T.last;

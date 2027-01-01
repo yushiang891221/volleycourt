@@ -224,7 +224,6 @@ function updateWalk(dt) {
   if (window.VBTutorial?.active && (walk.spike || walk.sit || VM.on || window.__rkOn || NET.on)) window.VBTutorial.stop();
   const k = walk.keys;
   if (CW.on) { cwStep(dt); return; }   // 12-18 盃賽觀眾：坐在觀眾席上（07-z-cup-watch.js）
-  if (walk.spike) { updateSpike(dt); applyPose(dt); if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); } return; }
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */
   if (walk.serve) updateServe(dt);
@@ -312,8 +311,11 @@ function updateWalk(dt) {
     walk.x = nx; walk.z = nz;
   }
   if (SPAWN.on) roomSpawnStep();
-  if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
-  if (!keyMoving) vbServeZone();
+  if (typeof HG !== 'undefined' && HG.on) hgStep(dt, vx, vz);   /* 死球換下一球：走到自己的位置（11-y-z-home-walk.js） */
+  else {
+    if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
+    if (!keyMoving) vbServeZone();
+  }
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (walk.ekL) { if (!keyMoving && !(typeof emoLieCam === 'function' && emoLieCam())) { const k = Math.exp(-9 * dt); walk.ekL *= k; walk.ekF = (walk.ekF || 0) * k; if (walk.ekL < 0.004) walk.ekL = walk.ekF = 0; } if (!tpActive()) { camera.position.y -= walk.ekL; camera.position.x -= Math.sin(walk.yaw) * (walk.ekF || 0); camera.position.z -= Math.cos(walk.yaw) * (walk.ekF || 0); } }   // 12-30 躺平、擦地板（07-net.js emoKeyWalk）

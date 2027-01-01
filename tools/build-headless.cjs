@@ -53,7 +53,7 @@ for (const n of ast.body) {
   else if (n.type === 'ImportDeclaration') for (const s of n.specifiers) top.set(s.local.name, { kind: 'import', stmt: n });
 }
 function refs(node) { const s = new Set(); walk.ancestor(node, { Identifier(n, anc) { const p = anc[anc.length - 2]; if (p && p.type === 'MemberExpression' && p.property === n && !p.computed) return; if (p && p.type === 'Property' && p.key === n && !p.computed && !p.shorthand) return; if (top.has(n.name)) s.add(n.name); } }); return s; }
-const aiDeps = JSON.parse(fs.readFileSync(path.join(root, 'engine/ai.js'), 'utf8').match(/export const AI_DEPS = (\[.*?\]);/)[1]);
+const aiDeps = JSON.parse(fs.readFileSync(path.join(root, 'engine/ai-deps.json'), 'utf8'));
 const seen = new Set(), queue = [...ENTRY, ...aiDeps];
 while (queue.length) {
   const n = queue.pop(); if (n === 'S' || seen.has(n) || !top.has(n)) continue; seen.add(n);   // S＝createGameCore 的參數：函式裡同名的區域變數（例：教學示範 const S = this.demoS）不能把頂層的 const S = 40 拉進來（2026-12-09 撞名，伺服器開不起來）

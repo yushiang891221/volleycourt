@@ -89,6 +89,7 @@ const LIST = [
   'verify-ai-set-hold',   // 12-25 電腦舉球：手先舉好、球在手上停一下、推完手留著
   'verify-ai-set-face',   // 12-25 電腦舉球面向要舉的方向
   'verify-ai-dive-miss',   // 1/2 對面的重球跑不到也要撲，不要站著看球落地
+  'verify-ai-walk',   // 1/2 發球點被真人佔住也會發、準備發球不撞不瞬移、飄球不一直換人接
   'verify-ai-odd',   // 1/2 電腦不亂撞、不亂抖、球死了用走的、不對著網子原地跑
   'verify-ai-yield',   // 12-25 真人跑去接，電腦隊友不搶；停下來會補
   'verify-ai-serve-room',   // 12-27 對方發球：真人站好要接，電腦不搶、去網前會繞開
@@ -109,7 +110,7 @@ const LIST = [
   'verify-manual-controls', 'verify-srv-host', 'verify-srv-fast' /* 12-29 台北省計算：結果要跟原版一模一樣 */, 'verify-ws-sync-zlib' /* 12-29 訊息壓縮當場做 */, 'verify-room-nozip' /* 12-29 比賽訊息不壓縮、大廳照舊 */, 'verify-srv-soft' /* 12-26 伺服器裁判小錯不停整場 */, 'verify-gl-load', 'verify-warm-early', 'verify-gpu-queue', 'verify-perf-beat', 'verify-ao-half', 'verify-phone-heads', 'verify-body-build', 'verify-shoe-paint' /* 12-29 建人物底稿不停住畫面 */, 'verify-amb-pace', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-maint-lock', 'verify-rematch-cancel', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
-  'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-spawn', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
+  'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-invite', 'verify-room-ready-anywhere', 'verify-room-maint', 'verify-room-side', 'verify-room-spawn', 'verify-dead-look' /* 01-02 球死了畫面不自己轉 */, 'verify-home-walk' /* 01-02 死球換下一球用走的：終點不變、沒有一格跳過去 */, 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
   'verify-ranked-referee', 'verify-refused-toast', 'verify-trail-land', 'verify-block-net', 'verify-recv-height', 'verify-float-aim', 'verify-hit-hitch', 'verify-hit-cam', 'verify-shown', 'verify-same-controls', 'verify-same-set', 'verify-serve-whistle' /* 12-27 漏掉哨音也能發球 */, 'verify-third-over' /* 12-27 第三下用接、舉一定過網 */, 'verify-claim-log' /* 12-26 碰球被拒、換邊的紀錄看得出原因 */, 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027', 'verify-cups-server', 'verify-after-match-ask' /* 12-26 打完後網頁一直問 */, 'verify-cup-watch', 'verify-cast' /* 12-25 觀眾席自動導播 */, 'verify-hl-wipe' /* 12-26 精華轉場 */, 'verify-hud-size' /* 12-26 小地圖、記分板大小固定 */, 'verify-stand-ring' /* 12-26 落點圈移到要站的地方 */, 'verify-tab-board' /* 12-25 計分板看得出誰是電腦 */, 'verify-cup-timeout', 'verify-set-break-swap', 'verify-cup-bench', 'verify-voice', 'verify-room-rejoin',
   // 大廳、帳號、伺服器、網站
   'verify-issues-db', 'verify-issues-api', 'verify-rename-ui' /* 2027-01-01 改名字一次 */, 'verify-issues-ui' /* 12-27 匿名建議的公開議題：資料庫、接口、畫面從頭走一遍 */,
@@ -204,7 +205,7 @@ const COST = {
   'verify-classroom-3d-3': 91, 'verify-first-ask': 91, 'verify-guest-teach-block': 86, 'verify-guest-teach-spike': 82, 'verify-fp-clip-1': 80, 'verify-classroom-3d-2': 75, 'verify-fp-clip-3': 75,
   'verify-ai-dive-miss': 71, 'verify-classroom-3d-1': 66, 'verify-move-poses': 66, 'verify-room-pick': 63, 'verify-net-gate': 57, 'verify-replay-pad': 53, 'verify-ai-four-short': 53,
   'verify-enter-gym': 50, 'verify-casual': 49, 'verify-guest-abuse': 48, 'verify-guest-net': 47, 'verify-issues-ui': 41, 'verify-lobby-news': 37, 'verify-ai-three-reports': 37, 'verify-ui-sound': 33,
-  'verify-room-rejoin': 32, 'verify-title-music': 31, 'verify-guest-again': 30, 'verify-ai-human-mates': 30, 'verify-lobby-open-page': 29, 'verify-ai-odd': 28, 'verify-lobby-top': 28,
+  'verify-room-rejoin': 32, 'verify-title-music': 31, 'verify-guest-again': 30, 'verify-ai-human-mates': 30, 'verify-lobby-open-page': 29, 'verify-ai-odd': 28, 'verify-ai-walk': 27, 'verify-lobby-top': 28,
   'verify-ai-six-zones': 25, 'verify-ai-touch-together': 24, 'verify-court-wall': 22, 'verify-ai-quick': 22, 'verify-ring-gaps': 20, 'verify-ai-serve-hand-net': 20, 'verify-guest-wait': 19,
   'verify-set-owner': 15, 'verify-tap-quick': 14, 'verify-daily-panel': 14, 'verify-ball-smooth': 14, 'verify-swap-side': 12, 'verify-ai-serve-net': 11, 'verify-controls-ui': 9, 'verify-ai-mind': 8,
   'verify-six-ring': 8, 'verify-ai-quick-set': 7, 'verify-issues-api': 6, 'verify-ai-attack-routing': 6, 'verify-entry-not-ours': 5, 'verify-third-over': 5, 'verify-issues-db': 5,

@@ -76,7 +76,7 @@ for (const [bx, bz, x, z] of [[8, 0, 5, 0], [2, 0, 5, 0], [5, 3, 5, 0], [5, -3, 
 // 電腦隊友：真人按住接球、來得及 → 讓這一球；放開而且還沒碰到 → 交回電腦
 (async () => {
   const ai = await import('file://' + path.join(root, 'engine', 'ai.js').replaceAll('\\', '/'));
-  assert(ai.AI_DEPS.includes('vmClaim'), 'AI 依賴要有 vmClaim');
+  assert(require('../engine/ai-deps.json').includes('vmClaim'), 'AI 依賴要有 vmClaim');
   const claim = new Set(), pos = { me: { x: 6, z: 2 }, aiT: { x: 6, z: -0.5 } };
   const VM = { poss: [null, null], team: [['me', 'aiT'], ['ai1', 'ai2']], ai: new Map([['aiT', { x: 6, z: -0.5 }]]), touch: { team: 1, n: 3, serve: false }, role: {} };
   const G = new Proxy({ VM, vmPredL: (B) => ({ x: B.x, z: B.z, t: 1 }), vmPos: (id) => pos[id] || null, vmClaim: (id) => claim.has(id), vmSide: () => 1 }, { get: (o, k) => o[k] });

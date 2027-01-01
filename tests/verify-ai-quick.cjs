@@ -42,7 +42,7 @@ const D = path.join(path.resolve(__dirname, '..'), 'server/match/'), DT = 1 / 60
     if (ok) { assert(r.jump >= 80 && r.quick >= 60, '次數太少'); assert(r.twice <= r.jump * 0.01, `中間手跳兩次 ${r.twice}/${r.jump}`); assert(r.hit / r.quick >= 0.95, `快攻打不到 ${r.hit}/${r.quick}`); } }
   { const r = sum([311, 100314, 7919].map((s) => play(1, s, true))); console.log(`真人中間手早 0.1 秒起跳 ${r.tries} 次：舉快攻給他 ${r.given} 次，球在手邊平均 ${(r.sec / r.given).toFixed(2)} 秒`);
     if (ok) { assert(r.tries >= 20 && r.given / r.tries >= 0.6, `真人起跳卻沒舉給他 ${r.given}/${r.tries}`); assert(r.sec / r.given >= 0.32, `真人打得到的時間太短 ${(r.sec / r.given).toFixed(2)}`); } }
-  { const r = sum([311, 100314, 7919].map((s) => play(1, s, true, true))); console.log(`真人中間手不跳：到位球 ${r.good} 次，舉 3 號位高球給他 ${r.high} 次`);
+  { const r = sum([311, 100314, 7919, 1, 2, 3].map((s) => play(1, s, true, true)));   /* 01-02 三場的到位球 13～30 次，會碰運氣不夠數 → 六場 */ console.log(`真人中間手不跳：到位球 ${r.good} 次，舉 3 號位高球給他 ${r.high} 次`);
     if (ok) assert(r.good >= 20 && r.high / r.good >= 0.35, `沒先跳就不舉給他 ${r.high}/${r.good}`); }
   console.log('PASS 快攻只跳一次、打得到');
 })().catch((e) => { console.error(e); process.exit(1); });

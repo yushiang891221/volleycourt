@@ -1672,7 +1672,7 @@ export function createGameCore(S = {}) {
       ai.netOffset = d.at - d.time * 1000 - w.offset;
       vmAiSnapshot(ai, row, now);
     }
-    w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+    w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; VM.rp = d.rp; if (d.x || VM.ext) vmExtSync(d.x);
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
     if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) { globalThis.NETLAG?.add(globalThis.NETLAG.ack, performance.now() - w.pending.since); w.pending = null; }
     if (d.round !== previousRound) w.mySrv = null;
@@ -1829,6 +1829,9 @@ export function createGameCore(S = {}) {
     const d = vmWireBall(b); if (!b.floorHit || VM.phase !== 'rally' || !b.floorV) return d;
     return { ...d, dn: +Math.max(0, (now - b.floorT) / 1000).toFixed(3), lv: b.floorV.map((n) => +n.toFixed(3)) };
   }
+  function vmRecvWho() {
+    if (VM.phase !== 'rally') return; const T = VM.touch, t = [0, 1].find((t) => VM.poss[t]?.stage === 0 && (T.team !== t || T.blk)); return t == null ? null : VM.poss[t].passer;
+  }
   function vmWireTick() {
     if (!VM.on || !VM.wire || !NET.on) return;
     const w = VM.wire, now = performance.now();
@@ -1844,7 +1847,7 @@ export function createGameCore(S = {}) {
     while (w.history.length && w.history[0].at < now - 1100) w.history.shift();   /* 要涵蓋審核時往回找的 0.9 秒 */
     if (!w.dirty && now - w.sent < (VM.phase === 'rally' ? (typeof netFast === 'function' && netFast() ? 66 : 100) : (typeof netFast === 'function' && netFast() ? 200 : 400))) return;
     w.sent = now; w.dirty = false;
-    NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
+    NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBallOut(b, now) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n, VM.touch.last, VM.touch.blk ? 1 : 0] : null, rp: vmRecvWho(), x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
   }
   function vmJudgePenetration() {
     if (!VM.host || VM.phase !== 'rally') return;
@@ -2558,15 +2561,20 @@ export function createGameCore(S = {}) {
     toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
   }
   function vbMarkSet(b) {
-    /* 1/2 第一下用上手接，連線送來的也叫「舉」（自己這台有分，只有第二下才標）：不是要扣的，不標攻擊點，照一般傳球畫落點圈。自己剛碰的那一刻 VM.tc 還沒更新，不看 */
-    if (VM.on && !VM.host && b.wireRemote && VM.tc && VM.tc[1] === 1 && !(b.mine && performance.now() - b.mineT < 30)) { b.setT = null; VB.setSpot = null; return; }
+    /* 1/2 第一下用上手接，連線送來的也叫「舉」（自己這台有分，只有第二下才標）：不是要扣的，不標攻擊點，照一般傳球畫落點圈。只清自己隊的：對面第一下就舉快攻要留著，不然「接」會提早亮（vbSentNow）。
+       我碰的：第一下是別人＝我這是第二下、裁判還沒回，照標；第一下是我＝裁判回覆了（看是誰碰的，不看過了多久：網路快的 10 毫秒就回） */
+    const T = VM.on && !VM.host && b.wireRemote && VM.tc; if (T && T[1] === 1 && T[0] === vmTeamOf(vmMe()) && !(b.mine && T[2] !== vmMe())) { b.setT = null; VB.setSpot = null; return; }
     b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9);
     if (VM.on && vbSentOver(b, pr)) { b.sentT = b.setT; VB.setSpot = null; return; }   // 送過網的球不是舉給人扣的：不標攻擊點，當成要接的球
+    if (VM.on && pr) { const s = vmSide(vmTeamOf(vmMe())), [x, z] = vmL(pr.x, pr.z), f = vbPredict(b.m.position, b.v, BALL_R); if (x * s < 0 && vbSetSide(b) === s && f && vmL(f.x, f.z)[0] * s > -2.5) [pr.x, pr.z] = vmW(s * 0.3, z); }   // 自己隊舉得貼網、飄過網一點（落在對面 2.5 公尺內，不是送過去的）還能扣：攻擊點放在網子這一邊，圈、提示、手機「扣」才會有
     if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; else if (VM.on) VB.setSpot = null;   // 太平、到不了扣球高度：上一次舉球的攻擊點也不能留著
   }
+  function vbSetSide(b) {
+    /* 這顆是哪一邊舉的 */
+    const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position; return t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1;
+  }
   function vbSentOver(b, pr) {
-    const e = !VM.host && b.wireRemote && b.wireFrame ? b.wireFrame.event : null, t = vmTeamOf(b.mine ? vmMe() : e && e.kind === 'set' ? e.actor : null), p = b.m.position;
-    const s = t >= 0 ? vmSide(t) : Math.sign(vmL(p.x, p.z)[0]) || 1, over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
+    const p = b.m.position, s = vbSetSide(b), over = (q) => (q ? -s * vmL(q.x, q.z)[0] : -9);   // 過網幾公尺
     return s === vmSide(vmTeamOf(vmMe())) ? over(pr) > 1.2 : over(pr) > 0 || over(vbPredict(p, b.v, BALL_R)) > 1.5;
   }
   const BLK_HW = 0.55, BLK_UP = 0.1;

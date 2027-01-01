@@ -131,7 +131,7 @@ assert.equal(context.netPeerSnapshot(peer, { tm: .98, x: .3, z: 0, yaw: 0 }, 100
 assert(context.netPeerSnapshot(peer, { tm: 1.2, x: .7, z: 0, yaw: 0 }, 1220));
 console.log(`PASS 單一 emo、120 ms 延遲、跳過 WEB-018 緩衝、收尾同步，最大誤差 ${maxError} m`);
 
-for (const name of ['passToFacing', 'hitWorldBall', 'doInteract', 'vmFreeBall', 'throwBall', 'skillPress', 'startSpike', 'startServe', 'startJumpServe', 'vbJump', 'vbAttack', 'vbChargeStart', 'vbReceive', 'vbDive', 'vbSet']) {
+for (const name of ['passToFacing', 'hitWorldBall', 'doInteract', 'vmFreeBall', 'throwBall', 'skillPress', 'startServe', 'startJumpServe', 'vbJump', 'vbAttack', 'vbChargeStart', 'vbReceive', 'vbDive', 'vbSet']) {
   const start = gym.indexOf(`function ${name}(`), end = gym.indexOf('\n}', start) + 2;
   const ctx = { walk: { emote: { keyframes: true } }, VM: { on: false } }; vm.createContext(ctx);
   { const a = gym.indexOf('function emoServeGo('); vm.runInContext(gym.slice(a, gym.indexOf('\n', a)), ctx); }   // 12-23 發球入口改問 emoServeGo：輪到自己發球才會先停動作，其他時候照舊擋
