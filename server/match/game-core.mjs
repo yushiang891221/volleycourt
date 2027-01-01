@@ -1604,7 +1604,7 @@ export function createGameCore(S = {}) {
     else if (fast > w.offset) w.offset = fast;
     q.last = now;
   }
-  const WIRE_MAX = 1.2, WIRE_PULL = 8.4;
+  const WIRE_MAX = 1.2, WIRE_PULL = 8.4, WIRE_FAR = 9;
   function vmWireAge(ms) { return VM.netPaused ? 0 : clamp(ms / 1000, 0, WIRE_MAX); }
   function vmWireFlight(ball, age) {
     const F = VBMatchSync.sample(ball, age * VB.ts, BALL_R, 0, WIRE_MAX); if (!ball.floor && !BALL_OPEN.sand && F.p[1] <= BALL_R + 1e-5) return vmWireSkid(ball, age * VB.ts, F); if (age <= 0.35 || ball.floor || !VM.c || typeof toLocalOf !== 'function') return F;
@@ -1676,7 +1676,7 @@ export function createGameCore(S = {}) {
       b.wirePath = { ball: d.ball, t0: d.t0, k: vmWireKey(d) };   /* 1/1 收到就換成新的球路：網路恢復時一次補到好幾筆，以前下一筆還拿舊的球路比，同一段差距加兩三次，球先往反方向跳再衝回來 */
       b.m.position.set(...flight.p); b.v.set(...flight.v);   /* 球的轉向在本機自己轉（vmWireRemoteStep），不用伺服器的：伺服器那邊球不會轉 */
       if (seen) b.srvEase = true; else if (!d.event || d.event.kind !== 'serve') b.srvEase = false;   /* 發球從拋球接過去的那一段：慢一點滑到位（0.13 秒），網路差也不要中途跳掉 */
-      b.wireVisualError = (hadFrame || seen || flown) && error.length() < (b.srvEase ? 14 : 4) ? error : null;   /* 12-14：2→4 m，網路晚到時重扣的球差 2～3 m，用滑的、不要一格跳過去 */
+      b.wireVisualError = (hadFrame || seen || flown) && error.length() < (b.srvEase ? 14 : WIRE_FAR) ? error : null;   /* 12-14：2→4 m，網路晚到時重扣的球差 2～3 m，用滑的、不要一格跳過去 */
     }
     b.wireFrame = d;
     const event = d.event, eventKey = `${d.round}:${event?.seq}:${event?.n || 0}`;
@@ -1750,7 +1750,7 @@ export function createGameCore(S = {}) {
       if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
     }
     if (b.wireVisualError) {   /* 1/1 拉回的速度每秒最多 WIRE_PULL 公尺：以前不管差多遠都用 0.08 秒拉回，差 3 公尺就比扣球還快，看起來就是球亂飛。攔網彈回照舊快快收（不然會從網子中間穿過） */
-      const e = b.wireVisualError, l = e.length(), blk = now - (b.blkEase || 0) < 300, d = Math.min(dt, (b.wireDt = b.wireDt ? b.wireDt + (dt - b.wireDt) * 0.1 : dt)) /* 偶爾一格特別長：那一格照平常的長度收，不要一次拉一大段 */, k = Math.exp(-dt / (b.srvEase ? .13 : blk ? .035 : .08)); e.multiplyScalar(blk || l < 1e-4 ? k : Math.max(k, 1 - Math.max(WIRE_PULL, l / 0.4) * d / l));
+      const e = b.wireVisualError, l = e.length(), blk = now - (b.blkEase || 0) < 300, d = Math.min(dt, (b.wireDt = b.wireDt ? b.wireDt + (dt - b.wireDt) * 0.1 : dt)) /* 偶爾一格特別長：那一格照平常的長度收，不要一次拉一大段 */, k = Math.exp(-dt / (b.srvEase ? .13 : blk ? .035 : .08)); e.multiplyScalar(blk || l < 1e-4 ? k : Math.max(k, 1 - Math.max(WIRE_PULL, b.srvEase ? l / 0.4 : 0) * d / l));
     }
     { const h = typeof dvlHeld === 'function' && !prediction && !ball.floor ? dvlHeld(b) : null; if (h) (b.wireVisualError ||= new THREE.Vector3()).copy(h).sub(b.m.position); }
     /* 12-11 使用者：「看到已經落地了，下一秒球還繼續打」→ 裁判看到球落地後，附近有真人會先等 0.6 秒（他的救球可能還在路上，12-match vmJudge），
@@ -1791,7 +1791,7 @@ export function createGameCore(S = {}) {
     b.m.position.set(...F.p); b.v.set(...F.v); camera.position.y = e0[1] + (e1[1] - e0[1]) * f; walk.blkShift = e0[2] + (e1[2] - e0[2]) * f; VM.wire.back = now - hi;
     try { vbBlockTest(b, 0.02); } finally { VM.wire.back = 0; camera.position.y = cy; walk.blkShift = sh; }
     if (VM.wire.pending === hit) { b.m.position.copy(P0); b.v.copy(V0); return; }
-    b.blkEase = now; const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < 4 ? e : null;   // 畫面上的球從現在的地方很快滑到攔下來的球路
+    b.blkEase = now; const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < WIRE_FAR ? e : null;   // 畫面上的球從現在的地方很快滑到攔下來的球路
   }
   function vmWireLand(b, dt) {
     const e = b.floorHeld.clone().sub(b.m.position); if (b.floorLow) e.y = b.floorHeld.y - BALL_R - (b.m.position.y - BALL_R) * 0.35; e.x += b.v.x * dt * VB.ts; e.z += b.v.z * dt * VB.ts; b.floorHeld = null;   /* floorHeld 是上一格的位置：加上這一格走的，不然球會頓一格 */
@@ -1827,7 +1827,7 @@ export function createGameCore(S = {}) {
     const b = VM.ball, d = b && b.wireFrame, now = performance.now(), was = b && b.wirePrediction && d?.ball && b.wirePath ? vmWireAt(b, now) : null;
     w.pending = null; if (b) b.wirePrediction = null; if (!was || d.t0 == null) return;
     if (b.wireVisualError) was.add(b.wireVisualError); b.wirePath = { ball: d.ball, t0: d.t0, k: vmWireKey(d) };
-    const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < 4 ? e : null;
+    const e = was.sub(vmWireAt(b, now)); b.wireVisualError = e.length() < WIRE_FAR ? e : null;
   }
   function vmWireRefused(w) {
     const { request, seen } = w.pending; vmWireDropPred(w);
