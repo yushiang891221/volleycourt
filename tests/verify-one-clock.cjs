@@ -3,7 +3,7 @@
 //   把 14-loop.js 的 tick、drawFrame 開頭和 07-net.js 的 vmWireNow 原樣抽出來，用假時鐘跑（程式每格晚 0～8 毫秒才跑到）；不開瀏覽器
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const DIR = process.env.GYM_SRC || path.join(__dirname, '..', 'src/gym/game'), rd = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
-const loop = rd('14-loop.js'), net = rd('07-net.js'), ai = rd('13-match-6v6.js');
+const assertJ = require('node:assert/strict'), loop = rd('14-loop.js'), net = rd('07-net.js'), ai = rd('13-match-6v6.js');
 let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ok' : 'FAIL', m); };
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) { console.log('FAIL 找不到', a); process.exit(1); } return s.slice(i, j); };
 const vars = cut(loop, "let renderUntil = 0, lastCamKey", '\n'), pace = cut(loop, 'if (PHONE_VIEW) { if (now < PHONE_PACE.next', '\n'), go = cut(loop, "frameT = typeof GCLK", 'drawFrame(false)');
@@ -42,4 +42,11 @@ for (const [name, phone, hz, want] of [['電腦 60 Hz', 0, 60, 1000 / 60], ['電
   ok(/time = \(vmWireNow\(\) - VM\.watchOffset/.test(cut(ai, 'function vmWatchBallFrame(', 'ball.m.visible = !!left')), '觀戰：球和人同一個時間'); ok(/const now = vmWireNow\(\)/.test(cut(ai, 'function peerTossDraw(', 'const e0')), '看別人拋球：球和人同一個時間'); }
 ok(useClk, '別人的位置用同一個時間'); ok(/vmAiPlayback\(a, dt, vmWireNow\(\)/.test(ai), '電腦的位置用同一個時間'); ok(/now = vmWireNow\(\), dt = Math\.max\(0\.001/.test(cut(net, 'function avDrive(', 'function avKickApply')), '手腳動作用同一個時間');
 ok(/publish\('ping', \{ t: performance\.now\(\) \}\)/.test(net), '量延遲照舊用真的現在');
-if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); } console.log('PASS 整張畫面用同一個時鐘');
+if (fails) { console.log(`FAIL ${fails} 項`); process.exit(1); } // 27-01-02 電腦跳起來往前衝：水平、高度都要用這一格的時間。以前水平慢一格，畫面一格 1/60、一格 1/30 秒時，人在空中一頓一頓（一格偏 3.7 公分）
+{ const fn = (n) => { const i = ai.indexOf(`function ${n}(`); assertJ(i >= 0, '找不到 ' + n); return ai.slice(i, ai.indexOf('\n}', i) + 2); };
+  for (const srv of [true, false]) { const a = { id: 'a', netBuf: [{ t: 0, arrival: 0, stamp: 0, x: 0, z: 0, y: 0, pose: 26, sta: 1, bs: 0 }], netSeen: 0, netTime: 0, netDelay: 0, srvD: srv ? 0 : null, netJump: { x: 0, z: 0, vx: 2.2, vz: 0, vy: 4.2, g: 9.8, down: 1, age: 0, s: 1, t: 0, srv } };
+    const E = { VM: { wire: {}, phase: 'rally' }, clamp: (v, l, h) => Math.max(l, Math.min(h, v)), vmSrvAhead: () => null, vmTeamOf: () => -1, netLat: () => 0, vmSide: () => 1, vmL: (x, z) => [x, z], vmW: (x, z) => [x, z] }, play = new Function(...Object.keys(E), `${fn('vmAiAt')}\n${fn('vmAiJumpHeight')}\n${fn('vmAiPlayback')}\nreturn vmAiPlayback;`)(...Object.values(E));
+    const P = []; let t = 0, x = 0, z = 0; for (let i = 0; a.netJump && i < 60; i++) { const dt = i % 2 ? 1 / 30 : 1 / 60; t += dt; [x, z] = play(a, dt, t * 1000, x, z); if (a.netJump) P.push([t, x, a.y]); }
+    const dev = (k) => Math.max(...P.slice(8, -1).map((q, i) => { const l = P[i + 7], r = P[i + 9]; return Math.abs(q[k] - l[k] - (r[k] - l[k]) * (q[0] - l[0]) / (r[0] - l[0])); }));
+    assertJ(P.length > 15 && P[P.length - 1][1] > 1, '電腦要真的跳起來往前'); const lim = srv ? 0.003 : 0.006; assertJ(dev(1) < lim, `電腦跳起來往前（${srv ? '發球' : '扣球'}）：水平一格偏 ${(dev(1) * 1000).toFixed(1)} 公釐，最多 ${lim * 1000}`); console.log(`電腦跳起來往前（${srv ? '發球' : '扣球'}）：水平一格最多偏 ${(dev(1) * 1000).toFixed(1)} 公釐`); } }
+console.log('PASS 整張畫面用同一個時鐘');

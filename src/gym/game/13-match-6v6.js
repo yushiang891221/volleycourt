@@ -365,7 +365,7 @@ function vmAiPlayback(a, dt, now, ox, oz) {
   a.netSeen = lp0.arrival;
   const j0 = a.netJump && a.netJump.x != null ? a.netJump : null, ahead = vmSrvAhead(a, dt);
   if (j0) {   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
-    const j = j0, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft;
+    const j = j0, ft = Math.min(j.age + dt /* 27-01-02 跟高度（下面 j.age += dt）同一格的時間：以前慢一格，畫面一格長一格短時人在空中一頓一頓 */, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft;
     if (vmTeamOf(a.id) >= 0) { const sdA = vmSide(vmTeamOf(a.id)), [jx] = vmL(j.x, j.z), [lx, lz] = vmL(x, z); if (jx * sdA >= 0.3 && Math.abs(lz) < 5.4 && lx * sdA < 0.35) [x, z] = vmW(sdA * 0.35, lz); }   /* 12-15 使用者「電腦會穿過網子」：往網子飄的跳不能飄過網（主機那邊 engine/ai.js 停在離網 0.35 m） */
     if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
   } else if (ahead && ahead.run) { x = ahead.x; z = ahead.z; a.netJumpOn = ahead; a.netEx = a.netEz = 0; }
