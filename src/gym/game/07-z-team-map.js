@@ -93,6 +93,28 @@ function tmapBg(c, { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }) {
   c.fillStyle = '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2); if (cloth) { c.fillStyle = '#0B0B0D'; c.fillRect(cl, ny - 1.6, cw, 3.2); }   /* 黑布只蓋到標誌桿 */
   c.fillStyle = beach ? C.post : '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
 }
+// 27-01-02 省電：每個人的影子、外圈、圓頭像、球的光暈每次都長一樣，以前每兩張就重畫、重裁、重新模糊一次 → 先用兩倍細畫好一張存著，之後整張貼上去（樣子一樣）
+const TMAP_SP = new Map();
+function tmapSp(key, half, draw) {
+  let s = TMAP_SP.get(key); if (s) return s; if (TMAP_SP.size > 90) TMAP_SP.clear();
+  const q = TMAP.pr * 2, n = Math.ceil(half * 2 * q), cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = n; c.setTransform(q, 0, 0, q, n / 2, n / 2); draw(c, q);
+  TMAP_SP.set(key, s = { cv, d: n / q }); return s;
+}
+const TMAP_HN = new WeakMap(); let tmapHn = 0;   // 每張頭像給一個號碼
+function tmapTok(head, ch, self, R0) {
+  let n = ch; if (head) { n = TMAP_HN.get(head); if (!n) TMAP_HN.set(head, n = ++tmapHn); }
+  return tmapSp([TMAP.pr, R0, self, n].join(), R0 + 4, (c) => {
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(0.8, 1.4, R0 + 1.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
+    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.beginPath(); c.arc(0, 0, R0 + 1.6, 0, Math.PI * 2); c.fill();   // 外圈：自己白、隊友黃
+    if (head) { c.beginPath(); c.arc(0, 0, R0, 0, Math.PI * 2); c.clip(); c.drawImage(head, -R0, -R0, R0 * 2, R0 * 2); return; }
+    c.fillStyle = '#0B362B'; c.beginPath(); c.arc(0, 0, R0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#FFFFFF'; c.font = `bold ${TMAP.w < 80 ? 7 : 9}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ch, 0, 0.5);   // 頭像還沒拍好：先放名字第一個字
+  });
+}
+const tmapBall = (r) => tmapSp([TMAP.pr, 'b', r].join(), r + 5, (c, q) => {
+  c.shadowColor = 'rgba(255,240,106,.9)'; c.shadowBlur = 6 * q / TMAP.pr; c.fillStyle = TMAP_COL.ball; c.strokeStyle = '#1C1C21'; c.lineWidth = 1;
+  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0; c.stroke();
+});
+const tmapPut = (c, s, x, y) => c.drawImage(s.cv, x - s.d / 2, y - s.d / 2, s.d, s.d);
 function tmapTick() {
   if (TMAP.f === frameNo) return; TMAP.f = frameNo;
   const me = typeof vmMe === 'function' ? vmMe() : null, team = VM.on && VM.c && me ? vmTeamOf(me) : -1;
@@ -135,17 +157,13 @@ function tmapTick() {
       c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 26, a - 0.55, a + 0.55); c.closePath(); c.fill();
     }
     const R0 = TMAP.w < 80 ? 4.6 : TMAP.w < 120 ? 6.5 : TMAP.w < 260 ? 8.5 : 10, head = tmapHead(tmapLook(id));   // 頭像半徑
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.4, R0 + 1.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
-    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.beginPath(); c.arc(x, y, R0 + 1.6, 0, Math.PI * 2); c.fill();   // 外圈：自己白、隊友黃
-    if (head) { c.save(); c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.clip(); c.drawImage(head, x - R0, y - R0, R0 * 2, R0 * 2); c.restore(); }
-    else { c.fillStyle = '#0B362B'; c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#FFFFFF'; c.font = `bold ${TMAP.w < 80 ? 7 : 9}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(self ? '你' : [...String(vmName(id) || '隊')][0], x, y + 0.5); }   // 頭像還沒拍好：先放名字第一個字
+    tmapPut(c, tmapTok(head, head ? '' : self ? '你' : [...String(vmName(id) || '隊')][0], self, R0), x, y);
   }
   if (bl) {
     const x = X(bl.z), y = Y(bl.x), r = 2.6 + Math.min(2.2, Math.max(0, bl.y - 0.2) * 0.35);
     c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill();   // 地上的影子（球正下方）
     const yy = y - Math.min(6, bl.y * 1.2);   // 球畫在影子上方一點：越高越往上浮
-    c.shadowColor = 'rgba(255,240,106,.9)'; c.shadowBlur = 6; c.fillStyle = TMAP_COL.ball; c.strokeStyle = '#1C1C21'; c.lineWidth = 1;
-    c.beginPath(); c.arc(x, yy, r, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0; c.stroke();
+    tmapPut(c, tmapBall(Math.round(r * 10) / 10), x, yy);
   }
 }
 { const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); tmapTick(); }; }

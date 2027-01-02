@@ -144,6 +144,10 @@ function faceGeo(list, slim) {
 export function faceMerge(gf, mk, frame, slim = null) {
   let S = FST.get(gf); if (!S) FST.set(gf, S = { all: [], n: -1, at: 0, mat: null, sig: '' });
   if (S.n !== gf.children.length || frame - S.at > 60) { S.all = gf.children.filter(faceOk).sort((a, b) => a.renderOrder - b.renderOrder); S.n = gf.children.length; S.at = frame; S.sig = ''; }
+  if (S.sig && S.slim === slim) {   // 27-01-02 跟上一張一樣（同樣幾片、同樣的模型）：直接用，不用每張拼一長串編號來比
+    let same = true; for (let i = 0; i < S.all.length; i++) { const o = S.all[i]; if ((o.visible ? o.geometry : null) !== S.was[i]) { same = false; break; } }
+    if (same) { S.E.at = frame; return S.res; }
+  }
   let sig = slim ? 's' : '', c = 0; for (const o of S.all) if (o.visible) { sig += o.geometry.id + '|'; c++; }
   if (c < 2 || c > MAX) return null; if (sig === S.sig) { S.E.at = frame; return S.res; }
   let E = FGEO.get(sig);
@@ -152,5 +156,5 @@ export function faceMerge(gf, mk, frame, slim = null) {
   E.at = frame; S.mat ||= mk(); const L = S.all.filter((o) => o.visible), U = S.mat.userData.mf;
   L.forEach((o, i) => { const s = o.material; U.col.value.set([s.color.r, s.color.g, s.color.b], i * 3); U.k.value.set([s.transparent ? 0.004 : s.alphaTest || 0, s.side === THREE.DoubleSide ? 1 : 0, s.polygonOffset ? 1 : 0, s.transparent ? 1 : o.userData.kind === 'skin' ? 2 : 0], i * 4); if (i) U.t[i - 1].value = s.map; else S.mat.map = s.map; });
   for (let i = L.length; i < MAX; i++) U.t[i - 1].value = WHITE;
-  S.E = E; S.sig = sig; return (S.res = { list: L, geo: E.geo, mat: S.mat });
+  S.E = E; S.sig = sig; S.slim = slim; S.was = S.all.map((o) => (o.visible ? o.geometry : null)); return (S.res = { list: L, geo: E.geo, mat: S.mat });
 }
