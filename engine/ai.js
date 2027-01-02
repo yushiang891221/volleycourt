@@ -247,13 +247,18 @@ export function createAi(G) {
   };
   const vmRank = function (a) { const P = G.VM.poss[a.team]; return G.VM.phase !== 'rally' ? (a.srvPlan ? 3 : 1) : a.run || a.ext || (P && vmDuty(P) === a.id && P.stage < 3) ? 3 : a.blk || (AI_BUSY.get(a) ?? -9) > G.VM.t - 0.04 ? 2 : 1; };
   /* 2027-01-02 6 對 6 死球後兩個前排換位，中間站著攔中：兩個人都從他同一側繞，面對面互相煞住 3～13 秒 → 不是來回球時，
-     每個人固定從自己的右邊過、先閃迎面走來的人；萬一還是 1 秒走不到 0.3 m，就 1.2 秒不管隊友直接走過去（vmThru） */
+     每個人固定從自己的右邊過、先閃迎面走來的人。還是 0.8 秒走不到 0.3 m：跟擋住的隊友比代號，後面那個先站著等、另一個繞過去（w，最多 0.8 秒，他走開了就不等）；
+     等過還是過不去，才 1.2 秒不管隊友直接走過去（g，vmThru） */
   const AI_STUCK = new WeakMap(), vmThru = function (a) { const q = AI_STUCK.get(a); return !!q && q.g > G.VM.t && q.g < G.VM.t + 2 && G.VM.phase !== 'rally'; };
-  const vmUnstick = function (a, d0) {
-    const t = G.VM.t, q = AI_STUCK.get(a); if (vmThru(a)) return true;
-    if (!q || t < q.t || d0 < 0.5 || G.VM.phase === 'rally' || Math.hypot(a.x - q.x, a.z - q.z) > 0.3) AI_STUCK.set(a, { x: a.x, z: a.z, t, g: -9 });
-    else if (t - q.t > 1) { q.g = t + 1.2; q.t = t; return true; }
-    return false;
+  const vmUnstick = function (a, d0) {   // 1＝直接走過去、2＝站著等隊友先過、0＝照常
+    const t = G.VM.t, q = AI_STUCK.get(a); if (vmThru(a)) return 1;
+    if (!q || t < q.t - 2 || d0 < 0.5 || G.VM.phase === 'rally' || Math.hypot(a.x - q.x, a.z - q.z) > 0.3) { AI_STUCK.set(a, { x: a.x, z: a.z, t, g: -9, w: -9, n: 0 }); return 0; }
+    if (q.w > t) { if (Math.hypot(q.o.x - a.x, q.o.z - a.z) < 1.4 && Math.hypot(q.o.tx - q.o.x, q.o.tz - q.o.z) > 0.3) return 2; q.w = -9; q.t = t; }
+    if (t - q.t > 0.8) {
+      q.t = t; if (q.n++) { q.g = t + 1.2; return 1; }
+      for (const m of vmMatesOf(a).near) { const o = m.o; if (String(o.id) < String(a.id) && Math.hypot(o.x - a.x, o.z - a.z) < 1.5 && Math.hypot(o.tx - o.x, o.tz - o.z) > 0.5) { q.o = o; q.w = q.t = t + 0.8; return 2; } }
+    }
+    return 0;
   };
   const vmBrakeMate = function (a) {
     if (a.vx * a.vx + a.vz * a.vz < 0.09 || vmThru(a)) return; const me = vmMatesOf(a), ra = me.r;
@@ -266,7 +271,7 @@ export function createAi(G) {
   };
   const vmPassMate = function (a, nav) {
     if (a.run || a.ext || a.y > 0.05 || a.srvPlan || a.hi5To) return nav;
-    const d0 = Math.hypot(nav.x - a.x, nav.z - a.z), calm = G.VM.phase !== 'rally'; if (vmUnstick(a, d0)) return nav; const me = vmMatesOf(a); if (!me.near.length) return nav; const ra = me.r;
+    const d0 = Math.hypot(nav.x - a.x, nav.z - a.z), calm = G.VM.phase !== 'rally'; { const u = vmUnstick(a, d0); if (u) return u > 1 ? { x: a.x, z: a.z } : nav; } const me = vmMatesOf(a); if (!me.near.length) return nav; const ra = me.r;
     if (ra === 3) { const P = G.VM.poss[a.team], p = P && P.stage === 1 && G.VM.ball ? G.vmPredL(G.vmBallL(G.VM.ball), 2.2) : null; if (!p || p.t < d0 / aiLv(a).speed + 0.8) return nav; }   // 要碰球的人直直去；只有要舉球、而且時間很夠的才繞過隊友
     const ux = d0 > 0.05 ? (nav.x - a.x) / d0 : 0, uz = d0 > 0.05 ? (nav.z - a.z) / d0 : 0; let best = null;
     for (const m of me.near) { const o = m.o; if (o.y > 0.05) continue;
@@ -279,7 +284,7 @@ export function createAi(G) {
       const k = calm && same < -0.5 ? along - 2 : along; if (!best || k < best.k) best = { o, k, lat };
     }
     if (!best) return nav;
-    const s = calm ? ((best.o.x - uz * 0.95) * G.vmSide(a.team) < 0.5 ? -1 : 1) : best.lat >= 0 ? -1 : 1; return { x: best.o.x - uz * s * 0.95 + ux * 0.3, z: best.o.z + ux * s * 0.95 + uz * 0.3 };
+    const s0 = calm || best.lat < 0 ? 1 : -1, s = (best.o.x - uz * s0 * 0.95) * G.vmSide(a.team) < 0.5 ? -s0 : s0; return { x: best.o.x - uz * s * 0.95 + ux * 0.3, z: best.o.z + ux * s * 0.95 + uz * 0.3 };
   };
   /* 2027-01-02 球死了還全速衝（每 100 分 43 次）：球落地以後，電腦照球落地前想去的地方一路衝完，下一球再從那裡衝去站位。
      → 球死了先煞住、愣一下（每個人 0.5～1.4 秒），再用走的走去下一球要站的地方；等發球時來得及就用小跑。擊掌照舊，打球的時候完全不經過這裡 */
@@ -326,16 +331,17 @@ export function createAi(G) {
     const P = V.poss[a.team], B = G.vmBallL(b); if (!P || (!own && Math.sign(B.x) !== G.vmSide(a.team))) return nav;   // 對面打過來的球：過網、分好工才讓
     const duty = vmDuty(P) || (V.six && P.stage === 2 ? vm6Nearest(a.team, B) : null); if (!duty || duty === a.id) return nav;
     const p = P.stage === 1 ? G.vmPredL(B, 2.2) || G.vmPredL(B, 1.0) : G.vmPredL(B, 1.0); if (!p || p.t > 1.2) return nav;
-    const R = CLEAR_R, hx = a.x - p.x, hz = a.z - p.z, h = Math.hypot(hx, hz);
+    const sd = G.vmSide(a.team), R = CLEAR_R, out = (x, z) => x * sd >= 0.5 ? { x, z } : { x: sd * 0.5, z: p.z + (z < p.z ? -1 : 1) * Math.sqrt(Math.max(0, (R + 0.1) ** 2 - (sd * 0.5 - p.x) ** 2)) };   // 01-02 讓到網子裡面會對著網子原地跑 → 沿著網子往旁邊讓，離球一樣遠
+    const hx = a.x - p.x, hz = a.z - p.z, h = Math.hypot(hx, hz);
     if (h < R - 0.1) {   // 人在裡面：往外走；剛好在正中間就往碰球的人的反方向
       let ux = hx / h, uz = hz / h; if (h < 0.25) { const q = G.vmPos(duty), e = q ? Math.hypot(p.x - q.x, p.z - q.z) : 0; if (e > 0.05) { ux = (p.x - q.x) / e; uz = (p.z - q.z) / e; } else { ux = G.vmSide(a.team); uz = 0; } }
-      return { x: p.x + ux * (R + 0.2), z: p.z + uz * (R + 0.2) };
+      return out(p.x + ux * (R + 0.2), p.z + uz * (R + 0.2));
     }
     let x = nav.x, z = nav.z; const g = Math.hypot(x - p.x, z - p.z);
     if (g < R) { const ux = g > 0.25 ? (x - p.x) / g : hx / h, uz = g > 0.25 ? (z - p.z) / g : hz / h; x = p.x + ux * R; z = p.z + uz * R; }
     const dx = x - a.x, dz = z - a.z, L = Math.hypot(dx, dz), k = L > 0.05 ? -(hx * dx + hz * dz) / (L * L) : 0;   // 路上離那一點最近的地方
     if (k > 0 && k < 1) { const cx = a.x + dx * k - p.x, cz = a.z + dz * k - p.z, c = Math.hypot(cx, cz); if (c < R - 0.05) { const s = c > 0.05 ? 1 / c : 0, nx = s ? cx * s : -dz / L, nz = s ? cz * s : dx / L; x = p.x + nx * (R + 0.15); z = p.z + nz * (R + 0.15); } }
-    return x === nav.x && z === nav.z ? nav : { x, z };
+    return x === nav.x && z === nav.z ? nav : out(x, z);
   };
   /* 12-24 使用者「電腦在場上很生硬…不會死板的站著」「他們比較像自己決定會做什麼事 但不是影響玩法」：
      沒輪到碰球的電腦，自己看場上、自己從幾個都合理的做法裡挑一個；站著等的時候也會小步調整。先只做 2 對 2。

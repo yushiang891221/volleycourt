@@ -207,7 +207,7 @@ const COST = {
   'verify-classroom-3d-3': 91, 'verify-first-ask': 91, 'verify-guest-teach-block': 86, 'verify-guest-teach-spike': 82, 'verify-fp-clip-1': 80, 'verify-classroom-3d-2': 75, 'verify-fp-clip-3': 75,
   'verify-ai-dive-miss': 71, 'verify-classroom-3d-1': 66, 'verify-move-poses': 66, 'verify-room-pick': 63, 'verify-net-gate': 57, 'verify-replay-pad': 53, 'verify-ai-four-short': 88,
   'verify-enter-gym': 50, 'verify-casual': 49, 'verify-guest-abuse': 48, 'verify-guest-net': 47, 'verify-issues-ui': 41, 'verify-lobby-news': 37, 'verify-ai-three-reports': 37, 'verify-ui-sound': 33,
-  'verify-room-rejoin': 32, 'verify-title-music': 31, 'verify-guest-again': 30, 'verify-ai-human-mates': 30, 'verify-lobby-open-page': 29, 'verify-ai-odd': 28, 'verify-ai-stuck': 30, 'verify-ai-walk': 27, 'verify-lobby-top': 28,
+  'verify-room-rejoin': 32, 'verify-title-music': 31, 'verify-guest-again': 30, 'verify-ai-human-mates': 30, 'verify-lobby-open-page': 29, 'verify-ai-odd': 28, 'verify-ai-stuck': 50, 'verify-ai-walk': 27, 'verify-lobby-top': 28,
   'verify-ai-six-zones': 25, 'verify-ai-touch-together': 24, 'verify-court-wall': 22, 'verify-ai-quick': 22, 'verify-ring-gaps': 20, 'verify-ai-serve-hand-net': 20, 'verify-guest-wait': 19,
   'verify-set-owner': 15, 'verify-tap-quick': 14, 'verify-daily-panel': 14, 'verify-ball-smooth': 14, 'verify-swap-side': 12, 'verify-ai-serve-net': 11, 'verify-controls-ui': 9, 'verify-ai-mind': 8,
   'verify-six-ring': 8, 'verify-ai-quick-set': 7, 'verify-issues-api': 6, 'verify-ai-attack-routing': 6, 'verify-entry-not-ours': 5, 'verify-third-over': 5, 'verify-issues-db': 5,
