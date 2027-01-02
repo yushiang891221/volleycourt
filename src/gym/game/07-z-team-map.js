@@ -93,7 +93,7 @@ function tmapBg(c, { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }) {
   c.fillStyle = '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2); if (cloth) { c.fillStyle = '#0B0B0D'; c.fillRect(cl, ny - 1.6, cw, 3.2); }   /* 黑布只蓋到標誌桿 */
   c.fillStyle = beach ? C.post : '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
 }
-// 27-01-02 省電：每個人的影子、外圈、圓頭像、球的光暈每次都長一樣，以前每兩張就重畫、重裁、重新模糊一次 → 先用兩倍細畫好一張存著，之後整張貼上去（樣子一樣）
+// 27-01-02 省電：每個人的圓頭像、球的光暈先用兩倍細畫好存著，之後整張貼（以前每次重畫、重裁、重新模糊）
 const TMAP_SP = new Map();
 function tmapSp(key, half, draw) {
   let s = TMAP_SP.get(key); if (s) return s; if (TMAP_SP.size > 90) TMAP_SP.clear();
@@ -102,7 +102,7 @@ function tmapSp(key, half, draw) {
 }
 const TMAP_HN = new WeakMap(); let tmapHn = 0;   // 每張頭像給一個號碼
 function tmapTok(head, ch, self, R0) {
-  let n = ch; if (head) { n = TMAP_HN.get(head); if (!n) TMAP_HN.set(head, n = ++tmapHn); }
+  let n = ch; if (head) { n = TMAP_HN.get(head); if (!n) TMAP_HN.set(head, n = --tmapHn); }   // 頭像用負的號碼：名字第一個字是數字的人（「8菲特」）才不會跟第 8 張頭像撞名
   return tmapSp([TMAP.pr, R0, self, n].join(), R0 + 4, (c) => {
     c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(0.8, 1.4, R0 + 1.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
     c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.beginPath(); c.arc(0, 0, R0 + 1.6, 0, Math.PI * 2); c.fill();   // 外圈：自己白、隊友黃
