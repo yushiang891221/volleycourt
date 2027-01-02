@@ -40,7 +40,6 @@ function start(hot) {
   setTimeout(warmBoot, netRanked() ? 300 : 2500);   // 第一次拿球、碰球不卡；12-16 積分賽在進場載入畫面（至少 5 秒）就做完，iPhone 不再在第一次死球頓 0.2 秒
   if (note) toast(note);
   renderHist();
-  if (!window.__siteId && !window.__venueId && !viaLink) { markClean(); syncFreePlan(); }
   // 即時共同編輯：等雲端版本載完再連（3 秒）
   setTimeout(() => coStart(), 3000);
   window.claude?.hot?.snapshot?.(() => ({ state: { ...designData(), id: state.id }, view }));
