@@ -716,7 +716,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     hlAddToss(clip);
     return { snd: snd.filter((e) => e.t - t0 >= s0 && e.t - t0 <= en).map((e) => ({ ...e, t: e.t - t0 - s0 })), sc: VM.sc ? (vmTeamOf(vmMe()) === 1 ? [VM.sc[1], VM.sc[0]] : [...VM.sc]) : null, kmh: ['spike', 'hit', 'serve'].includes(kd) && team >= 0 && i >= 0 && T[i].spd > 0 ? Math.round(T[i].spd * 3.6) : 0, frames: clip, by: id && id === vmMe() ? 'me' : id, hit: hitR != null ? hitR - s0 : null, title, kind: kd, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
   };
-  const who = (id, sub) => id === vmMe() && sub ? NET.name : vmName(id), bySub = T.filter((e) => e.id === by).pop()?.sub, me = !!by && by === vmMe() && !bySub, name = by ? who(by, bySub) : '';
+  const who = (id, sub) => id === vmMe() ? sub ? NET.name : '你' : vmName(id), bySub = T.filter((e) => e.id === by).pop()?.sub, me = !!by && by === vmMe() && !bySub, name = by ? who(by, bySub) : '';
   const sc = mk(st, d, by, hit ? hit.t : null, by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind);
   if (me) HL.mine.push(sc); if (typeof rpzTrim === 'function') rpzTrim();
   if (def && def.id === vmMe() && !def.sub && !(me && def.team === team)) HL.mine.push(mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `你 ${def.title}`, 'dig'));   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
