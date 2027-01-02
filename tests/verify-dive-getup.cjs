@@ -42,18 +42,19 @@ ok(/Math\.min\(1, f0 \* \(R\.faK \|\| 1\)\)/.test(String(rd('js/avatar-mocap.js'
   const THREE = await import(require('node:url').pathToFileURL(path.join(__dirname, '../js/vendor/three-0.160.0/build/three.module.js')).href), moc = String(rd('js/avatar-mocap.js')), cut = (a) => { const i = moc.indexOf(a); let d = 0, j = moc.indexOf('{', moc.indexOf(')', i)); const k = j; do { if (moc[j] === '{') d++; else if (moc[j] === '}') d--; j++; } while (d); return moc.slice(i, j); };
   const meet = new Function('THREE', 'DIVE_MEET', 'smooth', cut('function diveDodge') + '\n' + cut('function diveMeet') + '\nreturn diveMeet;')(THREE, new Function('return ' + moc.match(/DIVE_MEET = (\{[^}]*\})/)[1])(), (x) => smooth(c01(x)));
   // 人一直往前（+z）撲、球從肩膀後面橫著飛過去；回傳身體多拉了多遠、最近離球多遠、一格最多動多少
-  const run = (bx0, bz, vx, hitT) => {
+  const run = (bx0, bz, vx, hitT, keep = 0.05) => {   // keep：碰到球之後 _dbT 留多久（真的比賽：沒鎖到 0.45 秒、碰球鎖住約 0.9 秒）
     const V = (x, y, z) => new THREE.Vector3(x, y, z), R = {}, av = { _dvv: [0, 2], _dvm: 0.6 }, dir = V(0, 0, 1), dt = 1 / 60; let z = 0, near = 9, step = 0, far = 0, ps = null;
-    for (let t = -0.3; t < 0.5; t += dt) {
+    for (let t = -0.3; t < 0.5 + (keep > 0.1 ? keep + 0.6 : 0); t += dt) {
       z += 2 * dt; const b = V(bx0 + vx * t, 0.5, bz), want = V(0, 0.45, z), tau = -t;
-      av._db = V(bx0 + vx * hitT, 0.5, bz); av._dbv = V(vx, -3, 0); av._dbT = t < 0.05 ? tau : null; av._dbN = t > -0.03 && t < 0.05 ? b.clone() : null;
+      av._db = V(bx0 + vx * hitT, 0.5, bz); av._dbv = V(vx, -3, 0); av._dbT = t < keep ? tau : null; av._dbN = t > -0.03 && t < keep && b.distanceTo(want) < 4.5 ? b.clone() : null;
       const M = meet(av, R, dt, want, dir, 1, 0); M.rel.set(0, 0.05, 0.35); (M.hd || (M.hd = V(0, 0, 0))).set(0, 0.05, 0.6); M.has = true;
       if (ps) step = Math.max(step, M.s.distanceTo(ps)); ps = M.s.clone(); far = Math.max(far, M.s.length()); near = Math.min(near, ...[0, 0.35, 0.6].map((k) => Math.hypot(b.x - want.x, b.z - want.z - k)));
-    } return { near, step: step * 100, far };
+    } return { near, step: step * 100, far, end: ps.length() };
   };
   const miss = run(0, 0, 7, 0), behind = run(0, 0.35, 7, 0);
   ok(miss.near > 0.45 && miss.far < 0.3, `往身後撲、球差太遠碰不到：身體不再往回拉進球路（離球最近 ${(miss.near * 100).toFixed(0)} 公分、多拉 ${(miss.far * 100).toFixed(0)} 公分）`);
   ok(Math.max(miss.step, behind.step) < 9.5, `碰球前後身體一格最多動 ${Math.max(miss.step, behind.step).toFixed(1)} 公分（以前 13～15）`);
+  for (const keep of [0.45, 0.9]) { let st = 0, fr = 0, en = 0; for (const x of [-0.25, -0.1, 0, 0.1, 0.25]) for (const z of [-0.2, 0, 0.2, 0.35]) for (const v of [-9, 4, 7, 12]) { const q = run(x, z, v, 0, keep); st = Math.max(st, q.step); fr = Math.max(fr, q.far); en = Math.max(en, q.end); } ok(st < 9.5 && en < 0.08, `碰到肩膀後面的球、碰球紀錄留 ${keep} 秒：讓開最多 ${(fr * 100).toFixed(0)} 公分，慢慢回來一格最多 ${st.toFixed(1)} 公分（以前 15），0.6 秒後剩 ${(en * 100).toFixed(0)} 公分`); }
   ok(/1 - Math\.exp\(-14 \* R\.fsT\)/.test(moc) && /\(av\._fr \|\| 0\) < \(R\.frL \|\| 0\) - 0\.3 \? 0/.test(moc), '撲完馬上再撲：從 0 重新淡入，第一格不會整個套上去');
   ok(/R\.hyO/.test(moc) && /R\.fsT \/ 0\.15/.test(moc), '蹲著接到一半改撲：從上一格的高度接著走');
   ok(/M\.hk \+ \(want\.x - W0\.x\) \* fw0\.x/.test(moc), '起身時轉身：滑行速度只算走了多遠');

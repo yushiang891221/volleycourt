@@ -307,6 +307,7 @@ function diveMeet(av, R, dt, want, dir, ds, adv) {
   let sl = false;
   if (tau > 0) M.bt = null; else if (tau == null) { M.far = null; if (M.bt == null) M.sg = 0; }
   else if (tau != null && M.has && av._dbN && M.bt == null) { const P = av._dbN, S = M.q.copy(want).add(M.rel).add(M.s); M.bt = M.far || (P.x - S.x) * dir.x + (P.z - S.z) * dir.z < 0 ? 0 : 9; M.b.copy(P); M.bv.set(0, 0, 0); M.c.copy(M.s); M.t1 = 0; }
+  const done = M.bt >= 0.35 && M.bt < 9;   // 讓開過（0.35 秒走完）：一律慢慢回來；碰球紀錄會留 0.45～0.9 秒，以前掉進下面那條、回程已經走了七成，人一次滑回 60～80 公分
   if (M.bt != null && M.bt < 0.35 && !(tau > 0)) {   // 27-01-02 往身後撲：球碰到的時候在肩膀後面，以前還是往後退到球旁邊 → 正好退進球裡、頭被球穿過去，再一格 13 公分彈回來。改成往球路最近的那一邊讓開，球不見了就照最後的方向推算
     const P = av._dbN; M.bt += dt; if (P) { if (dt > 0 && M.bt > dt * 1.5) M.bv.copy(P).sub(M.b).divideScalar(dt); M.b.copy(P); } else { M.bv.y -= 9.8 * dt; M.b.addScaledVector(M.bv, dt); }
     if (M.bt > dt * 1.5) diveDodge(M, M.w.copy(want).add(M.s), M.b, M.bv.x - v[0], M.bv.z - v[1], ds, goal); goal.multiplyScalar(20); if (goal.length() > 6) goal.setLength(6); sl = true;
@@ -319,11 +320,11 @@ function diveMeet(av, R, dt, want, dir, ds, adv) {
     if (M.far && av._dbv) { diveDodge(M, M.w.set(want.x + v[0] * tau + dir.x * adv, want.y, want.z + v[1] * tau + dir.z * adv), P, av._dbv.x - v[0], av._dbv.z - v[1], ds, goal); goal.multiplyScalar(smooth(Math.max(0, 1 - tau / K.lead))).sub(M.s).multiplyScalar(12); if (goal.length() > 3.5) goal.setLength(3.5); M.c.copy(M.s); sl = true; }
     else {
     const u = Math.max(0, 1 - tau / K.lead); goal.multiplyScalar(smooth(u)); M.c.copy(goal); }
-  } else if (tau != null && tau <= 0 && M.has && av._dbN && av._dbN.y < want.y + M.rel.y + K.up * ds && -tau < 0.3) {   // 12-30 剛碰到、球還沒飛過頭：人先停在球旁邊，讓球直直往上離開（以前繼續往球那邊倒，球從臉和肩膀穿過去）
+  } else if (!done && tau != null && tau <= 0 && M.has && av._dbN && av._dbN.y < want.y + M.rel.y + K.up * ds && -tau < 0.3) {   // 12-30 剛碰到、球還沒飛過頭：人先停在球旁邊，讓球直直往上離開（以前繼續往球那邊倒，球從臉和肩膀穿過去）
     const S = want.clone().add(M.rel), P = av._dbN, gap = (P.x - S.x) * dir.x + (P.z - S.z) * dir.z, k = Math.min(0, gap - K.side * ds); goal.set(dir.x * k, 0, dir.z * k);
     const m = M.s.x * dir.x + M.s.z * dir.z; if (goal.x * dir.x + goal.z * dir.z > m) goal.copy(M.s); else goal.add(M.s).addScaledVector(dir, -m); const mxL = 1.1 * ds; if (goal.length() > mxL) goal.setLength(mxL);
     M.c.copy(goal); M.t1 = -tau; M.dg = null;
-  } else if (tau != null && tau <= 0) { if (M.t1) M.dg = new THREE.Vector3(); M.dg ||= new THREE.Vector3(-v[0], 0, -v[1]).multiplyScalar(K.drag); goal.copy(M.c).addScaledVector(M.dg, Math.min(-tau, K.hold)).multiplyScalar(1 - smooth(Math.max(0, Math.min(1, (-tau - Math.max(K.hold, M.t1 || 0)) / K.back)))); }
+  } else if (!done && tau != null && tau <= 0) { if (M.t1) M.dg = new THREE.Vector3(); M.dg ||= new THREE.Vector3(-v[0], 0, -v[1]).multiplyScalar(K.drag); goal.copy(M.c).addScaledVector(M.dg, Math.min(-tau, K.hold)).multiplyScalar(1 - smooth(Math.max(0, Math.min(1, (-tau - Math.max(K.hold, M.t1 || 0)) / K.back)))); }
   else { goal.copy(M.s).multiplyScalar(-5); sl = true; }
   if (sl) { const a = goal.sub(M.sv), A = a.length(); if (A > 90 * dt) a.setLength(90 * dt); M.sv.add(a); M.s.addScaledVector(M.sv, dt); want.add(M.s); return M; }   // 讓開、回來都慢慢加速，不會一格彈開
   const d = goal.sub(M.s), L = d.length(), mx = K.speed * (av._dbN && tau <= 0 ? 1.8 : av._dvm > K.max ? 1.3 : 1) * dt; if (L > mx) d.setLength(mx);
