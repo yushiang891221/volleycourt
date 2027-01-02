@@ -3,6 +3,7 @@
 //   這裡把一個人物的零件排成一條清單、記住上次的值：自己沒動、上一節也沒動的就跳過；上一節只有平移的只重算位置。
 //   算式跟 three.js 完全相同 → 結果逐位元一樣（tests/verify-fast-tree.cjs 拿內建的比）。
 //   12-25 再省：擺姿勢擺到一半只需要主要骨頭的位置，手指、頭髮、衣服、帽子要畫的時候再算一次就好（treeLite／liteTop）；沒算到的記在 D，下一次整個算時一定補上。
+//   27-01-02 再省約兩成五：零件種類多，瀏覽器每次翻零件本人的欄位很慢 → 改看自己記的清單（掛在誰底下看上一節的清單；換掉整個矩陣、換算法、要不要自動算，一張整個算的那次才看）；自己的矩陣直接寫數字，算式跟內建一樣。
 //   別的程式中途直接改過某根骨頭（自己算過矩陣、改完又改回來）也看得出來：連同上次的結果一起比，不一樣就重算。
 import { Euler, Object3D, SkinnedMesh } from 'three';
 const UM = Object3D.prototype.updateMatrix, UW = Object3D.prototype.updateMatrixWorld, SW = SkinnedMesh.prototype.updateMatrixWorld, S = 26;
@@ -16,6 +17,7 @@ function build(top) {
     if (k !== 2) for (const c of o.children) add(c, i, main);
   };
   add(top, -1, true);
+  N.forEach((o, i) => { const a = A[i]; a.o = o; a.k = kind[i]; a.n = K[i]; a.u = P[i]; a.l = late[i]; a.x = o.matrix; a.m = o.matrix.elements; a.up = i ? A[P[i]].e : null; a.pc = i ? A[P[i]].c : null; a.ix = i ? a.pc.indexOf(o) : 0; a.au = o.matrixAutoUpdate; a.um = o.updateMatrix === UM; });
   return { N, P, K, A, kind, M, late, D: new Uint8Array(N.length), all: new Uint8Array(N.length), C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
 }
 function bareOf(T) {
@@ -38,31 +40,38 @@ function moveOnly(w, p, m) {
   w[12] = p[0] * x + p[4] * y + p[8] * z + p[12]; w[13] = p[1] * x + p[5] * y + p[9] * z + p[13]; w[14] = p[2] * x + p[6] * y + p[10] * z + p[14];
 }
 function run(T, lite) {   // lite＝只算主要的（M）；回傳 false＝有人加了或拿掉零件，清單要重做
-  const { N, P, K, A, kind, M, late, D, all, C, lv } = T;
+  const { N, A, M, D, all, C, lv } = T;
   for (let j = 0, n = lite ? M.length : N.length; j < n; j++) {
-    const i = lite ? M[j] : j, o = N[i], a = A[i], pi = P[i], up = i ? N[pi] : o.parent; if (i && o.parent !== up) return false;
-    if (kind[i] === 2) { if (o.updateMatrixWorld === UW || o.updateMatrixWorld === SW) return false; o.updateMatrixWorld(true); continue; }
-    if (a.c.length !== K[i] || o.matrixWorld !== a.w || (i && o.updateMatrixWorld !== (kind[i] ? SW : UW))) return false;
-    const c = i * S, w = a.e; let go = i ? (late[i] ? all : lv)[pi] : 2, fresh = false, move = false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
-    if (o.matrixAutoUpdate === false) go = 2;
-    else if (o.updateMatrix !== UM) { o.updateMatrix(); go = 2; fresh = true; }
+    const i = lite ? M[j] : j, a = A[i], o = a.o, kd = a.k, pi = a.u; if (i && a.pc[a.ix] !== o) return false;   // 有沒有被拿掉、換地方掛：看上一節的清單（每一節的數量下面也會看）
+    if (kd === 2) { if (o.updateMatrixWorld === UW || o.updateMatrixWorld === SW) return false; o.updateMatrixWorld(true); continue; }
+    if (a.c.length !== a.n) return false;
+    if (!lite) { if (o.matrixWorld !== a.w || o.matrix !== a.x || (i && o.updateMatrixWorld !== (kd ? SW : UW))) return false; a.au = o.matrixAutoUpdate; a.um = o.updateMatrix === UM; }   // 換掉整個矩陣、換算法：很少見，一張看一次就好
+    const c = i * S, w = a.e, m = a.m, auto = a.au; let go = i ? (a.l ? all : lv)[pi] : 2, fresh = false, move = false, own = auto === false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
+    if (auto === false) go = 2;
+    else if (!a.um) { o.updateMatrix(); go = 2; fresh = own = true; }
     else {
-      const p = a.p, q = a.q, s = a.s;
-      if (q._x !== C[c + 3] || q._y !== C[c + 4] || q._z !== C[c + 5] || q._w !== C[c + 6] || s.x !== C[c + 7] || s.y !== C[c + 8] || s.z !== C[c + 9]) {
-        C[c] = p.x; C[c + 1] = p.y; C[c + 2] = p.z; C[c + 3] = q._x; C[c + 4] = q._y; C[c + 5] = q._z; C[c + 6] = q._w; C[c + 7] = s.x; C[c + 8] = s.y; C[c + 9] = s.z; o.updateMatrix(); go = 2; fresh = true;
-      } else if (p.x !== C[c] || p.y !== C[c + 1] || p.z !== C[c + 2]) { C[c] = p.x; C[c + 1] = p.y; C[c + 2] = p.z; if (go < 1) go = 1; move = true; }
+      const p = a.p, q = a.q, s = a.s, x = q._x, y = q._y, z = q._z, r = q._w, px = p.x, py = p.y, pz = p.z;
+      if (x !== C[c + 3] || y !== C[c + 4] || z !== C[c + 5] || r !== C[c + 6] || s.x !== C[c + 7] || s.y !== C[c + 8] || s.z !== C[c + 9]) {
+        const sx = s.x, sy = s.y, sz = s.z; C[c] = px; C[c + 1] = py; C[c + 2] = pz; C[c + 3] = x; C[c + 4] = y; C[c + 5] = z; C[c + 6] = r; C[c + 7] = sx; C[c + 8] = sy; C[c + 9] = sz; go = 2; fresh = true;
+        const x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = r * x2, wy = r * y2, wz = r * z2;   // 跟內建 compose 一樣的算式
+        m[0] = (1 - (yy + zz)) * sx; m[1] = (xy + wz) * sx; m[2] = (xz - wy) * sx; m[3] = 0; m[4] = (xy - wz) * sy; m[5] = (1 - (xx + zz)) * sy; m[6] = (yz + wx) * sy; m[7] = 0;
+        m[8] = (xz + wy) * sz; m[9] = (yz - wx) * sz; m[10] = (1 - (xx + yy)) * sz; m[11] = 0; m[12] = px; m[13] = py; m[14] = pz; m[15] = 1;
+      } else if (px !== C[c] || py !== C[c + 1] || pz !== C[c + 2]) { C[c] = px; C[c + 1] = py; C[c + 2] = pz; if (go < 1) go = 1; move = true; }
     }
-    if (o.matrixAutoUpdate && !fresh && (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15] || w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18])) { o.updateMatrix(); go = 2; }   // 中途被別人改過（連自己的矩陣一起重來）
-    else if (move) o.updateMatrix();
+    if (auto && !fresh) {   // 中途被別人改過（連自己的矩陣一起重來）
+      if (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15] || w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18]) { o.updateMatrix(); go = 2; own = true; }
+      else if (move) { o.updateMatrix(); own = true; }
+    }
     let l = 0;
     if (go) {
-      if (go === 1) moveOnly(w, up.matrixWorld.elements, o.matrix.elements); else if (up) mulTo(w, up.matrixWorld.elements, o.matrix.elements); else o.matrixWorld.copy(o.matrix);
-      o.matrixWorldNeedsUpdate = false;
+      const up = i ? a.up : o.parent && o.parent.matrixWorld.elements;
+      if (go === 1) moveOnly(w, up, m); else if (up) mulTo(w, up, m); else o.matrixWorld.copy(o.matrix);
+      if (own) o.matrixWorldNeedsUpdate = false;   // 只有叫過內建 updateMatrix 的才會被它設成 true
       if (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15]) { C[c + 10] = w[0]; C[c + 11] = w[1]; C[c + 12] = w[2]; C[c + 13] = w[4]; C[c + 14] = w[5]; C[c + 15] = w[6]; l = 2; }
       if (w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18]) { C[c + 16] = w[12]; C[c + 17] = w[13]; C[c + 18] = w[14]; if (!l) l = 1; }
     }
     lv[i] = l; if (lite) { if (l > D[i]) D[i] = l; } else { all[i] = l > D[i] ? l : D[i]; D[i] = 0; }   // 只算主要的時候動過多少先記在 D，整個算的時候底下沒算到的零件照它補算
-    if (kind[i] === 1) {   // 有骨架的網格：跟內建一樣，另外要一份反矩陣
+    if (kd === 1) {   // 有骨架的網格：跟內建一樣，另外要一份反矩陣
       const b = o.bindMatrixInverse.elements, d = c + 19;
       if (l || o.bindMode !== 'attached' || b[0] !== C[d] || b[1] !== C[d + 1] || b[2] !== C[d + 2] || b[5] !== C[d + 3] || b[12] !== C[d + 4] || b[13] !== C[d + 5] || b[14] !== C[d + 6]) {
         if (o.bindMode === 'attached') o.bindMatrixInverse.copy(o.matrixWorld).invert(); else if (o.bindMode === 'detached') o.bindMatrixInverse.copy(o.bindMatrix).invert();
