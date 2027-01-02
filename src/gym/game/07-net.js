@@ -1084,6 +1084,7 @@ const AVP = {
   // 12-26 攔網一整套（blkPose）：起跳手從臉前往上推（以前從身體兩側一格甩到頭上）→ 封網 → 往下掉時手收到臉前 → 落地屈膝
   blkRise: { sh: [[-2.0, 0.2], [-2.0, 0.2]], el: [1.85, 1.85], hip: [0.06, 0.06], kn: [0.1, 0.1], sp: 0.03, tw: 0, arm: 0, gait: 0 },
   blkDown: { sh: [[-1.85, 0.2], [-1.85, 0.2]], el: [1.5, 1.5], hip: [0.3, 0.3], kn: [0.45, 0.45], sp: 0.12, tw: 0, arm: 0, gait: 0 },
+  blkDip: { sh: [[-1.5, 0.3], [-1.5, 0.3]], el: [1.75, 1.75], hip: [0.85, 0.85], kn: [1.5, 1.5], sp: 0.26, tw: 0, arm: 0 },   // 起跳前蹲最低：手跟著沉到胸前
   blkLand: { sh: [[-1.0, 0.24], [-1.0, 0.24]], el: [1.6, 1.6], hip: [0.62, 0.62], kn: [1.05, 1.05], hab: [0.1, 0.1], sp: 0.28, tw: 0, arm: 0, gait: 0.5 },
   land: { sh: [[-0.55, 0.35], [-0.55, 0.35]], el: [0.75, 0.75], hip: [0.58, 0.58], kn: [1, 1], hab: [0.16, 0.16], sp: 0.45, tw: 0, arm: 0, gait: 0.5 },   // 落地：雙腳張開彎膝緩衝
   dive: { sh: [[-3.05, 0.22], [-3.05, 0.22]], el: [0.05, 0.05], hip: [-0.12, 0.05], kn: [0.25, 0.75], sp: -0.2, tw: 0, arm: 0, gait: 0 },   // 往前撲（魚躍）：雙手往前伸、抬頭挺胸、腳往後伸
@@ -1360,8 +1361,8 @@ const diveT = (t) => (t < 0.2 ? t + 0.04 * (1 - (t / 0.2) ** 2) : t), diveTF = (
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
   gesStep(av, P, sp);
-  if (air && !av._air0 && av._b && av.real && ((av.real.step && av.real.step.W > 0.5) || (av.real.moc && av.real.moc.w > 0.5))) for (let i = 0; i < 2; i++) { av._b.kn[i] = Math.min(av._b.kn[i], 0.3); av._b.hip[i] = clamp(av._b.hip[i], -0.1, 0.15); }   // 27-01-02 站著、跑著的腿是腳步在擺，底下藏著的蹲姿看不到；一離地腳步放手就露出來，整個人先掉 12 公分再起跳 → 離地那一刻先拿掉
-  av._air0 = air;
+  if (air && !av._air0 && av._b && av.real && ((av.real.step && av.real.step.W > 0.5) || (av.real.moc && av.real.moc.w > 0.5))) { const r = av.real, h = (r.B.thigh_l.matrixWorld.elements[13] - av.g.matrixWorld.elements[13]) / (r.T.hip0 * (r.ds || 1)), v = av._crV = 2 * Math.acos(clamp(h, 0.6, 1)); /* 畫面上真的蹲多少（攔網先蹲再跳）：照那個接著蹬直 */ for (let i = 0; i < 2; i++) { av._b.kn[i] = Math.min(av._b.kn[i], Math.max(0.3, v)); av._b.hip[i] = clamp(av._b.hip[i], -0.1, Math.max(0.15, v * 0.55)); } }   // 27-01-02 站著、跑著的腿是腳步在擺，底下藏著的蹲姿看不到；一離地腳步放手就露出來，整個人先掉 12 公分再起跳 → 離地那一刻先拿掉
+  av._air0 = air; if (!air) av._crV = 0;
   P = spkPose(av, P, air); if (P.bow && !av._fpv) P = avBow(P); P = blkPose(av, P, air); P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   av._lowK = air ? 0 : P.low || 0;   // 蹲著舉球：真人模型不要為了搆球把人往上抬（js/avatar-real.js）
