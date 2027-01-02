@@ -426,6 +426,8 @@ body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointe
 /* 12-24 使用者「隊友名條可以再縮嗎，透明然後短一點、字小一點」：底只剩淡淡一層、字加深色邊才看得清楚；長度用字的倍數算，換字級不用再改 setTagText */
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
 .mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+/* 27-01-02 電腦的名字：沒有灰底、小一點、淡一點；真人的照舊有底，一眼分得出來。遠的、疊在一起的收掉（js/label-layer.js thinLabels） */
+body:not(.touch-ui) .mp-tag.ai { width: auto; padding: 0; font-size: 9px; background: none; opacity: .65; transition: opacity .2s; } body:not(.touch-ui) .mp-tag.ai.off { opacity: 0; }
 body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機省電：名牌跟著人走、每張都在動，以前跟整個螢幕大的那層畫在一起，一動就整層重畫（每秒約 59 次）→ 自己一小層，只搬位置。電腦不做：一倍螢幕字小、怕糊 */
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
