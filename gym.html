@@ -13380,7 +13380,7 @@ function realHitAim(av) {
   const A = av._spk || (av._spk = { p: new THREE.Vector3(), out: new THREE.Vector3(0, 0, 1), t: 9, on: false, at: -1e9, hit: -1e9, push: -1, lk: null, m: null }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; rcvFix(A, now); A.on = false; A.push = -1; A.q = null;
   if (!av.arms || !av.real || av._db || (av._fa || 0) > 0.05 || av._srvBall) return A;
   for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || av._tk !== 'spike') continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
-  if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); return A; }
+  if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); const w = b && b.v || v, q = A.push < 0.05 && w ? w.lengthSq() : 0; if (q > 0.3) A.soft = q < 81; else if (A.push < 0.03) A.soft = false; return A; }
   const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y, smp = typeof VBSettings !== 'undefined' && !!VBSettings.sample; A.pre = false;
   const wa = own && walk.air, yb = av.g.position.y + y0, yc = RP.on || SHARE_CLK != null ? now : vmWireNow() /* 人走的距離照螢幕時間，除的也要 */, dY = (yc - (A.yt ?? -1e9)) / 1000, sm = (dY > 0 || dY === 0 && !RP.on) && dY <= 0.001 /* 同一格又問一次：照剛剛算的 */;   // 人現在往上、往下多快（別人的看上一格差多少）
   A.vy = !smp || y0 < 0.05 ? 0 : wa ? wa.vy : dY > 0.001 && dY < 0.1 ? clamp((yb - A.yb) / dY, -6, 6) : sm ? A.vy || 0 : 0; if (!sm) { A.yt = yc; A.yb = yb; }
@@ -13442,6 +13442,7 @@ function realBlkAim(av) {
 // 扣球的姿勢照「再幾秒打到」排：手肘先帶 → 打直碰球 → 往下揮到身體另一側
 function spkPose(av, P, air) {
   const A = av._spk; if (!A || !air || !P.hd || av.fall || av._emo || av._srvBall) return P; let Q = null;
+  if (A.soft && !av._fpv && A.push >= 0 && A.push < 0.5) Q = avMix(avMix(AVP.spikeHit, AVP.tipHold, A.push / 0.1), P, lifeEase(clamp((A.push - 0.28) / 0.22, 0, 1))); else   // 27-01-02 吊球（球離手每秒不到 9 公尺）：輕輕推完手停在上面，不像扣球一路揮下來
   if (A.push >= 0 && A.push < 0.34) Q = A.push < 0.03 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (A.push - 0.03) / 0.17);
   else if (A.on && A.t < 0.16 && P.touch === 'spike') {   // 原地跳不拱背（12-14 使用者）：身體本來是直的就用直的帶手肘，不然碰球前腿會突然往後勾一下。第一人稱照舊（改了球會更靠畫面上緣）
     const Ld = av._fpv ? AVP.airLead : avMix(AVP.jpLead, AVP.airLead, (-0.05 - P.hip[0]) / 0.2), t = A.t * 0.16 / (A.T0 || 0.16); Q = t > 0.06 ? avMix(P, Ld, Math.max(0, 0.16 - t) / 0.08) : avMix(Ld, AVP.spikeHit, (0.06 - t) / 0.045);
@@ -13589,6 +13590,7 @@ const AVP = {
   airUp: { sh: [[-2.0, 0.2], [-2.2, 1.2]], el: [1.45, 0.1],   /* 12-14 使用者：輔助手（沒扣球那隻）伸向身體中間正前方，以前往外歪 40 公分；左撇子照鏡像 */   /* 2026-11-25 使用者：右手別拉到頭後面，在右耳旁稍微後方一點 */ hip: [-0.37, -0.37], kn: [1.25, 1.25], hab: [0.06, 0.06], bow: 1, sp: -0.45, tw: -1.35, head: [-0.12, 1.2], arm: 0, gait: 0 },   /* 頭轉回來看前方的球（上身側身、臉朝網子） */   /* 2026-11-25 照預覽頁與使用者給的參考照：上身側身約 80°（右肩往後）、左手往斜上指著球、右手肘抬到肩膀高、前臂直立、手在頭後上方（不貼頭） */
   spikeElbow: { sh: [[-2.75, 0.55], [-1.2, 0.6]], el: [2.05, 0.9], hip: [-0.35, -0.15], kn: [1.4, 1.1], hab: [0.06, 0.05], sp: -0.2, tw: -0.55, head: [-0.1, 0.55], arm: 0, gait: 0 },   // 揮臂第一段：上身轉回一半、手肘先往前上帶、前臂和手還留在頭後（蓄力），碰到球才甩出去   // 空中拉弓：身體往後彎成弓、右手肘拉高到耳後、左手指球、小腿往後收
   spikeHit: { sh: [[-3.0, 0.1], [-0.85, 0.3]], el: [0.05, 1.3], hip: [0.5, 0.32], kn: [0.8, 0.6], sp: 0.34, tw: 0.25, head: [0, -0.25],   /* 上身從側身一路轉回來再過頭一點＝甩出去；頭看前方 */ arm: 0, gait: 0, shy: [0.1, 0] },   // 擊球：收腹把弓放掉，右手在最高點往前下壓、左手收到腰
+  tipHold: { sh: [[-2.75, 0.05], [-0.7, 0.3]], el: [0.35, 1.2], hip: [0.35, 0.25], kn: [0.7, 0.55], sp: 0.2, tw: 0.15, head: [0, -0.15], arm: 0, gait: 0 },   // 吊球：手停在高處，不往下揮
   spikeFollow: { sh: [[-0.4, -0.38], [-0.3, 0.28]], el: [0.4, 1.1], hip: [0.7, 0.5], kn: [1.0, 0.8], sp: 0.55, tw: 0.5, head: [0, -0.45], arm: 0, gait: 0.3 },   /* 2026-11-25 上身繼續往前轉（右肩往前） */   // 收手：手揮到身體另一側
   // 跳發拋球（2026-11-25 照預覽頁）：左手把球帶到身體中線胸前 → 從中線往正上方伸直高拋、抬頭看球；右手放鬆垂在身側
   jsPrep: { sh: [[0.15, 0.15], [-0.95, -0.32]], el: [0.35, 0.75], hip: [0.12, 0.3], kn: [0.25, 0.35], sp: 0.12, tw: 0, head: [0.05, 0], arm: 0, gait: 0 },
@@ -13607,9 +13609,9 @@ const AVP = {
   blockReady: { sh: [[-2.15, 0.28], [-2.15, 0.28]], el: [1.7, 1.7], hip: [0.35, 0.35], kn: [0.7, 0.7], sp: 0.08, tw: 0, arm: 0 },
   block: { sh: [[-2.78, 0.08], [-2.78, 0.08]], el: [0.05, 0.05], hip: [0.12, 0.12], kn: [0.3, 0.3], sp: 0.08, tw: 0, arm: 0, gait: 0, shy: [0.08, 0.08], bk: 1 },   // 攔網：雙手伸直往網子對面上方壓（bk：照時間排的攔網，blkPose）
   // 12-26 攔網一整套（blkPose）：起跳手從臉前往上推（以前從身體兩側一格甩到頭上）→ 封網 → 往下掉時手收到臉前 → 落地屈膝
+  blkDip: { sh: [[-1.5, 0.3], [-1.5, 0.3]], el: [1.75, 1.75], hip: [0.85, 0.85], kn: [1.5, 1.5], sp: 0.26, tw: 0, arm: 0 },   // 起跳前蹲最低：手跟著沉到胸前
   blkRise: { sh: [[-2.0, 0.2], [-2.0, 0.2]], el: [1.85, 1.85], hip: [0.06, 0.06], kn: [0.1, 0.1], sp: 0.03, tw: 0, arm: 0, gait: 0 },
   blkDown: { sh: [[-1.85, 0.2], [-1.85, 0.2]], el: [1.5, 1.5], hip: [0.3, 0.3], kn: [0.45, 0.45], sp: 0.12, tw: 0, arm: 0, gait: 0 },
-  blkDip: { sh: [[-1.5, 0.3], [-1.5, 0.3]], el: [1.75, 1.75], hip: [0.85, 0.85], kn: [1.5, 1.5], sp: 0.26, tw: 0, arm: 0 },   // 起跳前蹲最低：手跟著沉到胸前
   blkLand: { sh: [[-1.0, 0.24], [-1.0, 0.24]], el: [1.6, 1.6], hip: [0.62, 0.62], kn: [1.05, 1.05], hab: [0.1, 0.1], sp: 0.28, tw: 0, arm: 0, gait: 0.5 },
   land: { sh: [[-0.55, 0.35], [-0.55, 0.35]], el: [0.75, 0.75], hip: [0.58, 0.58], kn: [1, 1], hab: [0.16, 0.16], sp: 0.45, tw: 0, arm: 0, gait: 0.5 },   // 落地：雙腳張開彎膝緩衝
   dive: { sh: [[-3.05, 0.22], [-3.05, 0.22]], el: [0.05, 0.05], hip: [-0.12, 0.05], kn: [0.25, 0.75], sp: -0.2, tw: 0, arm: 0, gait: 0 },   // 往前撲（魚躍）：雙手往前伸、抬頭挺胸、腳往後伸
