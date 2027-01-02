@@ -1661,8 +1661,9 @@ export function createGameCore(S = {}) {
     w.received = (w.received || 0) + 1;
     if (!w.order.accept(d)) { w.rejected = (w.rejected || 0) + 1; return; }
     if (d.ball) d.ball = vmWireLanded(d.ball);
-    { const t = performance.now(); if (w.rxAt && VM.phase === 'rally' && d.phase === 'rally' && t - w.rxAt < 3000) globalThis.NETLAG?.add(globalThis.NETLAG.gap, t - w.rxAt); w.rxAt = t; }   /* 看門狗：最後一次收到房主（伺服器）的比賽畫格（打球中兩格的間隔也記下來） */
-    if (from === 'srv' && (w.ackAt == null || w.rxAt - w.ackAt >= 800)) { w.ackAt = w.rxAt; NET.tx?.publish('match-frame-ack', { session: d.session, frame: d.frame }); }
+    { const t = performance.now(); if (w.rxAt && VM.phase === 'rally' && d.phase === 'rally' && t - w.rxAt < 3000) globalThis.NETLAG?.add(globalThis.NETLAG.gap, t - w.rxAt); if (t - w.rxAt > 1500) w.late = t; w.rxAt = t; }   /* 看門狗：最後一次收到房主（伺服器）的比賽畫格（打球中兩格的間隔也記下來） */
+    /* 27-01-02 late＝剛卡過：先補到的都是舊畫格，伺服器不算回報；照舊隔 0.8 秒才回下一次，常常剛好超過 5 秒被電腦代打 → 這時回快一點 */
+    if (from === 'srv' && (w.ackAt == null || w.rxAt - w.ackAt >= (w.rxAt - w.late < 1500 ? 150 : 800))) { w.ackAt = w.rxAt; NET.tx?.publish('match-frame-ack', { session: d.session, frame: d.frame }); }
     if (!!d.paused !== !!VM.netPaused) { VM.netPaused = !!d.paused; if (!VM.netPaused && VM.ball) VM.ball.wirePath = null;   /* 12-26 恢復的第一格：停住時的舊球路不能照暫停的時間往前推，球會跳一下再滑回來 */ netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '連線已恢復：比賽繼續', VM.netPaused ? 'warn' : 'ok'); }
     if (VM.netPaused && w.rxAt - (w.pauseSay || 0) > 2500) { w.pauseSay = w.rxAt; vmSay('比賽已暫停：等待連線恢復', 'warn', 3000); }
     if (VM.hostId === 'srv' && NET.srvStalled) { NET.srvStalled = false; netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '已恢復連線：比賽由伺服器裁判', VM.netPaused ? 'warn' : 'ok'); }
@@ -1714,7 +1715,7 @@ export function createGameCore(S = {}) {
   }
   function vmNoBallWatch(w, d, now) {
     w.curR = d.round; { const gap = now - (w.seenF ?? now); w.seenF = now; if (VM.netPaused && w.seenAt) w.seenAt += gap; }   // 暫停的時間不算進「早就過了該吹哨的時間」，不然一恢復就自己先吹
-    if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
+    if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused || VM.subMe) { w.noBallAt = null; return; }
     vmMyServe(w, d.round, now); vmWhistleLost(w, now);
     if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
     if (w.noBallAt == null) { w.noBallAt = now; return; }
@@ -2137,7 +2138,7 @@ export function createGameCore(S = {}) {
   function chestPair(H, ids) { const c = emoPos(H.by); if (!H.c || ids.length < 3 || !c) return ids; const d = (id) => { const p = emoPos(id); return p ? emoD(p, c) : 99; }; return [H.by, ids.filter((id) => id !== H.by).sort((x, y) => d(x) - d(y) || (x < y ? -1 : 1))[0]]; }
   function cupGoMsg(...a) { return S.cupGoMsg ? S.cupGoMsg(...a) : undefined; }
   const CUP_WATCH = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('watch') === '1' && q.get('ranked') === '1' && /^wch[A-Za-z0-9_-]{4,30}$/.test(q.get('me') || ''); } catch (e) { return false; } })();
-  function cwGone(code) {
+  function cwGone(code, again) {
     if (document.getElementById('cw-gone')) return;
     window.__leavingOk = true; document.body.classList.add('cw-gone');   // 後面的「連線不穩」大字不用再跳
     const el = document.createElement('div'); el.id = 'cw-gone'; el.setAttribute('role', 'alertdialog');
@@ -2145,6 +2146,7 @@ export function createGameCore(S = {}) {
     el.innerHTML = `<p style="margin:0;padding:0 24px">${typeof code === 'string' ? '' : code === 4029 ? '觀眾席坐滿了' : code === 4004 ? '這場比賽結束了' : '這場比賽已經結束'}</p><button type="button" style="min-height:46px;padding:0 28px;border:2px solid #101723;border-radius:8px;background:#FFB81C;color:#101723;font:900 17px system-ui,sans-serif;cursor:pointer">回大廳</button>`;
     if (typeof code === 'string') { const p = el.querySelector('p'); p.textContent = code; p.style.fontSize = 'clamp(30px, 4.4vw, 60px)'; try { document.exitPointerLock?.(); } catch (e) { /* 沒鎖 */ } }   // 裡面有隊名：當文字放
     el.querySelector('button').addEventListener('click', () => { try { sessionStorage.removeItem('vb.ranked'); } catch (e) { /* 不能存 */ } VBExit(window.VBLobby?.home() || 'index.html#lobby'); });
+    if (again) { const b = el.querySelector('button'), n = b.cloneNode(); n.textContent = '再試一次'; n.onclick = again; b.before(n); }
     for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
     document.body.append(el); el.querySelector('button').focus();
   }
@@ -3550,6 +3552,7 @@ export function createGameCore(S = {}) {
     if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
     if (d.e === 'start') {
       if (VM.on && NET.srvStalled && !VM.host && from === 'srv' && VM.hostId === 'srv' && d.session && VM.wire && d.session !== VM.wire.session) { NET.srvStalled = false; vmStop(true); }   /* 12-24 收不到資料是因為台北已經換了一場（有人重開）：跟上新的那場 */
+      if (VM.on && VM.subMe && !d.subs?.[vmMe()]) vmStop(true);   // 換回本人那一則剛好漏掉
       if (VM.on) return;
       const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
       mrecReset(''); VM.sb = null;   // 真正接受新比賽才清統計，重送開賽資料不清。
@@ -3617,19 +3620,21 @@ export function createGameCore(S = {}) {
       if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
     }
     else if (d.e === 'whistle') vmWhistle();
-    else if (d.e === 'form') { const sp = d.spots && d.spots[NET.me]; if (sp) vmSideAt(NET.me, sp[0]); vm6GoHome(sp); }
+    else if (d.e === 'form') { if (VM.subMe) return; const sp = d.spots && d.spots[NET.me]; if (sp) vmSideAt(NET.me, sp[0]); vm6GoHome(sp); }
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
     else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
     else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);
     else if (d.e === 'unsub') vmUnsubAi(d.id, d.name, d.p);
   }
-  function vmSubAi(id, name, say, look) {
+  function vmSubAi(id, name, say, look, own) {
     if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
     const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
     name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
-    if (id === vmMe()) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：先停掉這場，跟伺服器要比賽資料，伺服器換回自己打再重新開始
+    if (id === vmMe() && !own) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：跟伺服器要比賽資料，伺服器換回自己打再重新開始
+      if (VM.subMe) return;
       VM.subSes = VM.wire?.session ?? VM.subSes; VM.subMe = true; if (!vmAwayLeft()) toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);   /* 12-24 是切到別的視窗就不寫斷線（vmAwayNote 會說） */
-      vmStop(true); vmAskBack(); vmAwayNote();
+      VM.subLook = look; VM.subT = performance.now(); vmDropHeld(); if (typeof vbClearAir === 'function') vbClearAir();   // 27-01-02 以前先把整場收掉：要等死球才換回來時，場上沒人、沒球 → 照常看得到（vmSubWatch）
+      vmAskBack(); vmAwayNote();
       return;
     }
     // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上寫「AI・暱稱」表示現在是電腦在打
@@ -3650,7 +3655,7 @@ export function createGameCore(S = {}) {
   }
   function vmUnsubAi(id, name, p) {
     if (typeof id !== 'string') return;
-    if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
+    if (id === vmMe()) { vmStop(true); VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
     const a = VM.ai.get(id); if (!a) return;
     vmAiDrop(a); VM.ai.delete(id);
     if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);

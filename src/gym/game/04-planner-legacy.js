@@ -374,7 +374,6 @@ function rotateSel(deg) {
 }
 // 整組複製：保持彼此的相對位置，往右錯開整組寬度
 function cloneGroup(src, dx, dz) {
-  const zmap = new Map();
   const copies = src.map((i) => { const c = { ...i, id: uid(), x: f2(i.x + dx), z: f2(i.z + dz) }; delete c.locked; delete c.zone; return c; });
   for (const c of copies) { state.items.push(c); }
   renderItems(); setSelection(copies.map((c) => c.id)); commit();
@@ -1066,7 +1065,6 @@ async function generateFromSite(id, opts = {}) {
 }
 // Legacy editor hooks; game builds contain no product or price catalogue.
 const CATALOG = {}, TYPE_CATS = {};
-const getPicks = () => ({ sel: {}, custom: {} });
 function setPicks() {}
 function costReport() { return { lines: [], total: 0, missing: [] }; }
 function renderCostCard() {}

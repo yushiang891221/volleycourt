@@ -228,7 +228,7 @@ function vmWhistle() {
 // 輪到你發球時：吹哨後在計分板上倒數 8 秒
 function vmServeHint() {
   const el = $('vm-cd'); if (!el) return;
-  const me = vmMe(), mine = !VM.netPaused && VM.on && VM.phase === 'serve' && (VM.host ? vmServer() === me : VM.srvId === me) && !walk.serve && !walk.jserve, now = performance.now();
+  const me = vmMe(), mine = !VM.netPaused && !VM.subMe && VM.on && VM.phase === 'serve' && (VM.host ? vmServer() === me : VM.srvId === me) && !walk.serve && !walk.jserve, now = performance.now();
   /* 12-07 使用者：倒數不要另外一塊 → 寫在計分板發球那隊的 🏐 旁邊（data-cd，樣式在 style.css） */
   el.hidden = true;
   const cd = mine && now >= VM.whT ? String(Math.max(0, Math.ceil((VM.srvDl - now) / 1000))) : '', hurry = cd && VM.srvDl - now < 3000;
