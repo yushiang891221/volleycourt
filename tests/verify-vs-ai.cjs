@@ -117,7 +117,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const been = new Set([f.k]);
     for (let i = 0; i < 9 && been.size < 4; i++) {   // 對面先得分拿發球權，我們再得分＝換一格
       for (const w of [1, 0]) { await ev(`(() => { const V = __gym.vm; V.phase = 'rally'; V.touch = { team: ${w}, n: 1, last: V.team[${w}][0] }; __gym.vmPoint(${w}, '球落地', 'land'); })()`); for (let j = 0; j < 200 && (await F()).phase !== 'serve'; j++) { await ev(`for (let i = 0; i < 3; i++) __gym.step(0.05)`); await sl(20); } }
-      f = await F(); been.add(f.k); console.log(`  換位：第 ${f.k + 1} 格，離該站的地方 ${f.off.toFixed(2)} 公尺${f.srv ? '（換我發球）' : ''}`); assert(f.srv || f.off < 0.8, '換位後沒站好 ' + JSON.stringify(f));
+      let walkS = 0; for (; (f = await F()).off >= 0.1 && !f.srv && walkS < 2.4; walkS += 0.05) await ev(`__gym.step(0.05)`);   // 01-02 起自己用走的過去（11-y-z-home-walk.js）：吹哨（2.5 秒）前要站好
+      been.add(f.k); console.log(`  走了 ${walkS.toFixed(1)} 秒`); console.log(`  換位：第 ${f.k + 1} 格，離該站的地方 ${f.off.toFixed(2)} 公尺${f.srv ? '（換我發球）' : ''}`); assert(f.srv || f.off < 0.8, '換位後沒站好 ' + JSON.stringify(f));
     }
     assert.equal(been.size, 4, '前排、後排四格都要站得到'); quiet('4 對 4'); ok('測試站的 4 對 4：進得去、四格都輪得到');
 
