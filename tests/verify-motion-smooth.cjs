@@ -22,7 +22,7 @@ const line = (s, a) => cut(s, a, '\n');
     assert.deepEqual(f({ hs: 1 }, [0.3, 0.7, 0]).map((v) => +v.toFixed(9)), [0.3, 0.7, 0], '一般跑步照舊'); pass('跑步換成接球預備：慢慢換，不會一格換腳');
   }
   { // 別人的撲救從中間開始播：手臂限速照樣開 0.16 秒
-    assert(/R\.fsT = av\._fOn \? \(R\.fsT \|\| 0\) \+ dt : 0;/.test(moc) && /armLimit\(av, R, dt, R\.fsT < 0\.16\)/.test(moc)); pass('別人撲救：手臂限速看這個畫面撲了多久');
+    assert(/R\.fsT = av\._fOn \? \(\(av\._fr \|\| 0\) < \(R\.frL \|\| 0\) - 0\.3 \? 0 : R\.fsT \|\| 0\) \+ dt : 0;/.test(moc) && /armLimit\(av, R, dt, R\.fsT < 0\.16\)/.test(moc)); pass('別人撲救：手臂限速看這個畫面撲了多久');
   }
   { // 遠處的人：幾張都補中間
     assert(/mid = av !== TP\.av [^,]*, 2\)/.test(net) && !/RSH\.mid/.test(net)); pass('遠處的人：沒算的那格也有動');
