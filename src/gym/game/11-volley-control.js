@@ -1691,16 +1691,6 @@ function vbDoReceive(o, dive, armDeg = null) {
 // ---- 舉球（1／2／3）：提早按，球掉到額頭前上方時自動舉；舉出去一定會經過那個攻擊點
 // 這一下是不是我們隊的第三次觸球（只能送過網了）
 function vmSecond() { if (!VM.on || VM.phase !== 'rally') return false; const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc; return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] === 1; }
-// 你是舉球員：隊友接起來的球會掉到舉球高度（2.3 m）的地方畫藍圈——不到位的球要自己跑過去修正
-function vmPassRing() {
-  if (!VM.on || VM.phase !== 'rally' || !VM.ball || !balls.includes(VM.ball) || VM.ball.mine) return null;
-  const me = vmMe(), t = vmTeamOf(me), tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
-  if (!tc || tc[0] !== t || tc[1] !== 1) return null;
-  const P = VM.host ? VM.poss[t] : null, setter = P ? P.setter : VM.remoteSetters?.[t];
-  if (setter ? setter !== me : VM.six && VM.role[me] !== 'S') return null;
-  const B = vmBallL(VM.ball), p = vmPredL(B, 2.3) || vmPredL(B, 1.0); if (!p || Math.sign(p.x) !== vmSide(t)) return null;
-  const [x, z] = vmW(p.x, p.z); return { x, z };
-}
 function vmThird() { if (!VM.on || VM.phase !== 'rally') return false; const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc; return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] >= 2; }
 // 送過網要飛多久、落在對面多深（玩家第三下、推過網、電腦第三下共用）。12-29 使用者「為什麼他接球都飛超級高」：
 //   以前落點固定在對面 5～8 公尺，人貼著網時只能打 5～14 公尺高。現在最高點超過 OVER_TOP 就把落點拉近、過網餘裕縮小，一樣一定過網
@@ -2570,12 +2560,12 @@ function vbSentOver(b, pr) {
    真人第一、二下就送深的（照球路落在離網 5 公尺以後；電腦快攻最深 2.9 公尺）也直接能接。真人離網遠舉的快攻也會算得很深，所以對面網前有人跳起來要扣、或剛出手 0.15 秒內（他正要跳）先不算 */
 function vbSentNow(b, c, sg) {
   const T = vmTouchNow() || {}, p = vbTruePos(b), foe = 1 - vmTeamOf(vmMe()); if (T.team === foe && T.n >= 3 && !T.serve || Math.sign(toLocalOf(c, p.x, p.z)[0]) === sg) return true;
-  const f = performance.now() - b.setT > 150 && vbPredict(p, b.v, BALL_R); return !!f && toLocalOf(c, f.x, f.z)[0] * sg > 5 && !vbFoeUp(foe, T.last);
+  const f = performance.now() - b.setT > 150 && vbPredict(p, b.v, BALL_R); return !!f && (toLocalOf(c, f.x, f.z)[0] * sg > 5 || T.n === 1 && !vbFoeUp(foe, T.last, 1)) && !vbFoeUp(foe, T.last);
 }
-function vbFoeUp(team, setter) {   // 對面有人在網前跳起來要扣（攔網、舉球的人自己跳不算）
+function vbFoeUp(team, setter, near) {   // 對面有人在網前跳起來要扣（攔網、舉球的人自己跳不算）；near＝有人站在網前就算
   return (VM.team[team] || []).some((id) => {
     if (id === setter) return false; const a = VM.ai.get(id), p = a ? null : NET.peers.get(id), q = a || p ? vmPosNow(id) : null;
-    return !!q && Math.abs(q.x) < 3.5 && (a ? !a.blk && a.pose !== 9 && (a.y > 0.02 || a.vy > 0) : p.pose !== 9 && (p.y || 0) > 0.1);
+    return !!q && Math.abs(q.x) < 3.5 && (near || (a ? !a.blk && a.pose !== 9 && (a.y > 0.02 || a.vy > 0) : p.pose !== 9 && (p.y || 0) > 0.1));
   });
 }
 // ---- 攔網（B 起跳）：手在網子上方往前伸，球穿過手的位置就攔下來；只擦到邊＝撐球，球留在自己這邊
@@ -2951,14 +2941,14 @@ function vbSetRing(now) {
   if (s.b.v.y <= 0 && s.b.m.position.y < 2.2) D.low = true;   // 掉過了就不再亮（連線時碰地等判分，球速是 0、還會低低彈一下）
   if (s.b.lk !== D.lk || vbDown(s.b) || D.low) return false;
   if (typeof BLKT !== 'undefined' && BLKT && BLKT.stage < 2 /* 正在教攔網：地上只留你要站的那個黃圈 */) return false;
-  if (!VM.on) return true; const t = vmTeamOf(vmMe()), on = t >= 0 && (VM.six ? vbForMe(s, D.on) : Math.sign(vmL(s.x, s.z)[0]) === vmSide(t));
+  if (!VM.on) return true; const on = vbForMe(s);
   if (D.on === undefined || D.on === on) { D.on = on; D.t = now; } else if (now - D.t > 250 && !D.n && !(on && s.b.v.y < 0 && s.b.m.position.y < 3.6) /* 快掉下來了才亮，只會閃一下 */) { D.on = on; D.n = 1; }   // 兩個人離攻擊點差不多遠時，「是不是舉給我的」會來回變：連續 0.25 秒都變了才換，而且一顆舉球只換一次（1/2），攻擊點和落點圈不會來回閃
   return D.on;
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
   if (typeof mapRingLook === 'function') for (const m of [VB.ringLand, VB.ringFar, VB.ringSet, VB.ringHot]) mapRingLook(m);
-  VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
+  VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vbManualSetLanding 留著 */
   /* 12-26 使用者「多數玩家會覺得沒看到落點圈 然後又把我人往那邊拉」→ 選「圈移到要站的地方」：平常圈在球落地的地方（看得出會不會出界）；
      接球、舉球輔助開始帶你跑（VB.stand，每格更新），圈 0.18 秒滑到你要站的位置，人剛好跑進圈裡；自己推方向、放開就滑回落點。地上永遠只有一個圈 */
   let w; const now = performance.now(); w = VB.stand && now - VB.stand.t < 120 && balls.includes(VB.stand.b) && vbFlying(VB.stand.b) /* 落地了就不再帶：不然會拿彈起來的球重算，圈沿地板衝出去（比賽、練習都會） */ ? VB.stand : null;
@@ -2982,19 +2972,21 @@ function vbRings() {
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
 }
 // 12-28 使用者（新手教學第 8 項「要做」）：6 對 6 的黃圈只在球是舉給你時才出現；以前誰舉、連對面舉都有，新手會以為是給他的
-function vbForMe(s, keep) { const t = vmTeamOf(vmMe()); return t >= 0 && !(s.b && s.b.mine && s.b.mineT <= s.b.setT && s.b.setT - s.b.mineT < 50) /* 我剛舉的（連線時裁判還沒回，last 還不是我） */ && (vmTouchNow() || {}).last !== vmMe() && Math.sign(vmL(s.x, s.z)[0]) === vmSide(t) && !pfOther(s, keep); }
+//   1/2 自己剛舉的（2 對 2 也是）、自己隊已經碰滿三下的都不是給我扣的
+function vbForMe(s) { const t = vmTeamOf(vmMe()), T = vmTouchNow() || {}; return t >= 0 && !(s.b && s.b.mine && s.b.mineT <= s.b.setT && s.b.setT - s.b.mineT < 50) /* 我剛舉的（連線時裁判還沒回，last 還不是我） */ && T.last !== vmMe() && !(T.n > 2 && T.team === t) && Math.sign(vmL(s.x, s.z)[0]) === vmSide(t) && !(VM.six && pfOther(s)); }
 /* 1/2 對面舉球時我站在網前，冒出「該起跳扣球」的縮小圈、手機「扣」和「攔」一起亮：以前只看離攻擊點 4.5 公尺內。
    比賽裡跟地上的扣球圈問同一個答案（舉在我們這邊、還沒有人再碰過、是給我的）；練習照舊 */
 function vbAtkSpot() { const s = VB.setSpot, now = performance.now(); return s && now < s.until && balls.includes(s.b) && (!VM.on || vbSetRing(now)) ? s : null; }
+// 舉給我的球，再幾秒該起跳（「跳！」和球外面的縮小圈用同一個）：球掉到打點的時間，減掉你跳到最高點的時間
+function vbJumpIn() {
+  const sp = vbAtkSpot(); if (walk.air || !sp || Math.hypot(sp.x - walk.x, sp.z - walk.z) >= 4.5) return null;
+  const hk = vbHangK(), hv = walk.vel || [0, 0], vy = vbJumpVy(Math.hypot(hv[0], hv[1])) * Math.sqrt(hk) * 1.139, g = JUMP_G * hk * 1.127, b = sp.b, pr = vbPredict(b.m.position, b.v, EYE + 0.6 + (vy * vy) / (2 * g)) || vbPredict(b.m.position, b.v, 2.9);
+  return pr && { b, t: pr.t - vy / g };
+}
 function vbCue() {
   let cue = null; const touch = coarse();
   // 起跳：舉過來的球，算它掉到 2.9 m 還要多久；跟你起跳到最高點的時間差不多時提示「跳！」
-  const sp = vbAtkSpot(), sb = sp && sp.b;
-  if (!walk.air && sb && Math.hypot(sp.x - walk.x, sp.z - walk.z) < 4.5) {
-    const hk = vbHangK(), hv = walk.vel || [0, 0], vy = vbJumpVy(Math.hypot(hv[0], hv[1])) * Math.sqrt(hk) * 1.139, tApex = vy / (JUMP_G * hk * 1.127), hand = EYE + 0.75 + (vy * vy) / (2 * JUMP_G * hk * 1.127) - 0.15;
-    const pr = vbPredict(sb.m.position, sb.v, hand) || vbPredict(sb.m.position, sb.v, 2.9);
-    if (pr) { const d = pr.t - tApex; if (d < 0.14 && d > -0.12) cue = ['jump', touch ? '跳！' : '跳！（空白鍵）']; else if (d >= 0.14 && d < 0.9) cue = ['ready', '準備起跳…']; }
-  }
+  const J = vbJumpIn(); if (J) { if (J.t < 0.14 && J.t > -0.12) cue = ['jump', touch ? '跳！' : '跳！（空白鍵）']; else if (J.t >= 0.14 && J.t < 0.9) cue = ['ready', '準備起跳…']; }
   // 揮臂：在空中、球進到手邊（還沒揮）就提示，球也會發亮
   let glow = null;
   if (walk.air && !walk.air.block && !(walk.swing && walk.swing.done)) {
@@ -3311,7 +3303,7 @@ function vbUpcoming() {
   let best = null; const now = performance.now(), cy = camera.position.y;
   const consider = (b, t, kind) => { if (t != null && t > -0.05 && t < 1.0 && (!best || t < best.t)) best = { b, t, kind }; };
   if (walk.air && !walk.air.block && !(walk.swing && walk.swing.done)) { const H = vbHand(); for (const b of balls) { if (b.rest > 0.3) continue; const d = b.m.position.distanceTo(H); if (d < 3) consider(b, (d - 0.3) / Math.max(3, b.v.length() * VB.ts), 'atk'); } }
-  const sp = vbAtkSpot(); if (!walk.air && sp && Math.hypot(sp.x - walk.x, sp.z - walk.z) < 4.5) { const hk = vbHangK(), hv = walk.vel || [0, 0], vy = vbJumpVy(Math.hypot(hv[0], hv[1])) * Math.sqrt(hk) * 1.139, pr = vbPredict(sp.b.m.position, sp.b.v, EYE + 0.75 + (vy * vy) / (2 * JUMP_G * hk * 1.127) - 0.15) || vbPredict(sp.b.m.position, sp.b.v, 2.9); if (pr) consider(sp.b, pr.t - vy / (JUMP_G * hk * 1.127), 'atk'); }
+  const J = vbJumpIn(); if (J) consider(J.b, J.t, 'atk');
   const myT = VM.on ? vmTeamOf(vmMe()) : -1, P0 = VM.on && VM.host && myT >= 0 ? VM.poss[myT] : null;
   const remoteSet = VM.on && !VM.host && myT >= 0 && VM.remoteSetters?.[myT] === vmMe() && VM.tc && VM.tc[0] === myT && VM.tc[1] === 1;   /* WEB-023：加入者沒有 VM.poss，用同步來的舉球員與觸球數 */
   if (walk.setAim || walk.setQ || remoteSet || (P0 && P0.setter === vmMe() && P0.stage === 1)) for (const b of balls) { if (b.rest > 0.3 || b.mine || Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) > 6) continue; const pr = vbPredict(vbTruePos(b), b.v, cy + 0.3); if (pr) consider(b, pr.t, 'set'); }

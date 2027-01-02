@@ -107,12 +107,11 @@ console.log('WEB-023 passed — 腳步聲／落點與時機圈用真正位置／
     vmPredL: () => ({ x: 2, z: 1 }), vmSide: () => 1, vmW: (x, z) => [x, z]
   };
   vm.createContext(env);
-  for (const name of ['netOnMessage', 'vmPassRing', 'netBallSound']) vm.runInContext(source(name), env);
+  for (const name of ['netOnMessage', 'netBallSound']) vm.runInContext(source(name), env);
   const packet = { h: 1, by: 'host', w: 'bump', p: [0, 3, 0], v: [1, 2, 0] };
   env.netOnMessage('ball', packet, 'host');
   assert.equal(env.VM.ball, ball);
   assert.deepEqual(hits, ['bump']);
-  assert.equal(env.vmPassRing().x, 2, '客戶端舉球員看到一傳目標圈');
   env.netOnMessage('ball', packet, 'host');
   assert.equal(hits.length, 1, '重送擊球不重播');
   env.netBallSound(ball, 'floor', 1, ball.m.position);

@@ -634,10 +634,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
   // 12-29 使用者「該階段可能會要按的動作按鈕再放大一點」：對方打過來＝接、輪到我舉＝舉、舉給我＝扣、對面要扣而我在網前＝攔。最多一顆，拿不準就不放大
   //   只在原地變大（按得到的範圍一起變大），位置、功能不變；放大多少先看離旁邊的鍵和螢幕邊多遠，不會疊到；手指按著任何一顆鍵時都不變
   const GROW = { max: 1.25, rest: 0.92, gap: 5 }; let gCur = '', gNew = '', gT = 0, gId = null, gW = 0, gAt = 0, gQ = null;
-  function setToMe() {   // 這一球舉給我：離攻擊點 6 公尺內，沒有別的隊友更近（剛舉球的人不算）
-    const S = VB.setSpot, ct = vbCourt(), me = vmMe(); if (!S || !ct || performance.now() > S.until || S.b.mine || S.b.lk !== 'set' || !balls.includes(S.b) || toLocalOf(ct.c, S.x, S.z)[0] * ct.lx <= 0) return false;
-    const d = Math.hypot(S.x - walk.x, S.z - walk.z), by = (vmTouchNow() || {}).last; if (d > 6) return false;
-    return !(VM.team[vmTeamOf(me)] || []).some((id) => { const p = id && id !== me && id !== by && vmPosNow(id); if (!p) return false; const [x, z] = vmW(p.x, p.z); return Math.hypot(S.x - x, S.z - z) < d - 0.3; });
+  function setToMe() {   // 這一球舉給我：跟地上的扣球圈同一個答案，離攻擊點 6 公尺內
+    const S = vbAtkSpot(); return !!S && !S.b.mine && S.b.lk === 'set' && Math.hypot(S.x - walk.x, S.z - walk.z) <= 6;
   }
   function touchNext(ph, hot) {
     if (!ph) return hot; if (ph.prac) return ph.main; if (ph.k === 'serve') return 'spike';   // 練習：亮哪顆就哪顆

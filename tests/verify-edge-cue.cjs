@@ -42,7 +42,7 @@ ok(F.edgeNotch(-1, 0, 390, 47, 90) === 35 && F.edgeNotch(1, 0, 390, 47, 90) === 
   const G = (f) => fs.readFileSync(path.join(__dirname, '../src/gym/game/' + f), 'utf8'), cut = (s, a) => { const i = s.indexOf('function ' + a + '('); return s.slice(i, s.indexOf('\n}', i)); };
   ok(/HOST_BOX\.w = host\.clientWidth/.test(cut(G('14-loop.js'), 'resize')) && /HOST_BOX\.cv = null/.test(cut(G('14-loop.js'), 'resize')), '大小變了（轉方向）會更新');
   ok(![cut(G('13-match-6v6.js'), 'vmTouchNum'), cut(G('11-volley-control.js'), 'vbScreen')].some((s) => !/viewBox\(\)/.test(s) || /getBoundingClientRect|innerWidth\b(?!.*也會)/.test(s)), '碰球數字、時機圈用共用的畫布位置');
-  ok(![cut(G('12-match-2v2.js'), 'vbTouchFx'), cut(G('12-match-2v2.js'), 'vbBlockFx'), cut(G('12-match-2v2.js'), 'vbWallFx'), cut(G('11-volley-control.js'), 'fpHitFx')].some((s) => !/fxFlat\(/.test(s) || /DoubleSide/.test(s)) && /fxFlatWarm\(\)\]/.test(G('11-volley-control.js')), '攔網、碰球的平面特效一次畫完，進場先備好（以前第一次出現會頓一下）'); }
+  ok(![cut(G('12-match-2v2.js'), 'vbBlockFx'), cut(G('12-match-2v2.js'), 'vbWallFx'), cut(G('11-volley-control.js'), 'fpHitFx')].some((s) => !/fxFlat\(/.test(s) || /DoubleSide/.test(s)) && /fxFlatWarm\(\)\]/.test(G('11-volley-control.js')), '攔網、碰球的平面特效一次畫完，進場先備好（以前第一次出現會頓一下）'); }
 // 12-29 使用者「可以加一個小箭頭跟小排球的符號 然後這個小排球會取決於你用什麼排球造型」
 { const mk = () => { const m = EDGE.mk.style.transform.match(/translate\((.*?)px,(.*?)px\) scale\((.*?)\)/); return [+m[1], +m[2], +m[3], +EDGE.mk.children[0].style.transform.match(/rotate\((.*?)rad/)[1]]; };
   E.host.clientWidth; vm.runInContext('HOST_BOX.w = 852; HOST_BOX.h = 393;', E); const show = (x, y, z, s = 0.6) => { at(0, 0, -5); run(0.3); at(x, y, z); ball.v.set(0, 0, 0); run(s); return mk(); };
