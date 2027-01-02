@@ -12,7 +12,7 @@ export function loadReady() {
   }).catch(e => { console.warn('[ready] 預備動作載入失敗，照舊', e); return null; });
   return LOADING;
 }
-export const READY = { fall: 2.5,   /* 27-01-02 落地往下沉每秒最多幾公尺：跳舉落地時手還撐得高高的，以前一格就把整個人拉低 21 公分 */ sink: 0.3, land: [[0, 0.1], [0.07, 0.6], [0.15, 1], [0.24, 0.9], [0.42, 0.4], [0.62, 0]] };   // sink：落地最低時髖降多少（站直髖高的幾成）；land：落地後幾秒、沉到幾成
+export const READY = { fall: 2.5,   /* 27-01-02 落地往下沉每秒最多幾公尺：跳舉落地時手還撐得高高的，以前一格就把整個人拉低 21 公分 */ sink: 0.12,   /* 27-01-02 以前 0.3＝膝蓋彎到 100 度，真人攔網約 63、扣球約 72 */ land: [[0, 0.1], [0.07, 0.6], [0.15, 1], [0.24, 0.9], [0.42, 0.4], [0.62, 0]] };   // sink：落地最低時髖降多少（站直髖高的幾成）；land：落地後幾秒、沉到幾成
 const NB = 11, clamp01 = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => x * x * (3 - 2 * x);
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), Q5 = new THREE.Quaternion(), GQ = new THREE.Quaternion(), PQ = new THREE.Quaternion(), V3 = new THREE.Vector3(), LAT = new THREE.Vector3();
 const [A0, H0, K0, T0, N0, U0, W0] = Array.from({ length: 7 }, () => new THREE.Vector3()), HP = [0, 0];
@@ -152,7 +152,7 @@ export function readyStep(av, R, dt, kit) {
   // 髖：等球時跟著動捕左右換重心、微微起伏；落地往下沉（只往下、不往上抬）
   if (av._step) {
     const H = R.T.hip0 * ds, hip = (B.thigh_l.matrixWorld.elements[13] + B.thigh_r.matrixWorld.elements[13]) / 2 - gy;
-    const still = clamp01(1 - (X.sp - 0.3) / 0.5), sink = land > 0.001 ? Math.min((st.sink || 0) + READY.fall * d, Math.max(0, hip - H * (1 - READY.sink * land))) : 0, dy = hy * H * still - sink, dx = hx * H * still; st.sink = sink;
+    const still = clamp01(1 - (X.sp - 0.3) / 0.5), sink = land > 0.001 ? Math.min((st.sink || 0) + READY.fall * d, Math.max(0, hip - Math.max(0, av.body.position.y) /* 腳還沒到地就先不沉 */ - H * (1 - READY.sink * land))) : 0, dy = hy * H * still - sink, dx = hx * H * still; st.sink = sink;
     if (Math.abs(dy) > 0.002 || Math.abs(dx) > 0.002) {
       LAT.set(1, 0, 0).applyQuaternion(GQ); DV.copy(LAT).multiplyScalar(dx); DV.y += dy;
       for (const s of ['l', 'r']) {   // 落地時腳還抬在後面：放下來讓腳尖踩到地

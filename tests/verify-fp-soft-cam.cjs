@@ -4,7 +4,7 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const F = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-z-fp-body.js'), 'utf8');
 const fn = (n) => { const i = F.indexOf(`function ${n}(`); assert(i >= 0, '找不到 ' + n); return F.slice(i, F.indexOf(n === 'fpbSoftPos' ? '\n}' : '\n', i) + (n === 'fpbSoftPos' ? 2 : 0)); };
-assert(/fpbSpring\(FPB_SF\.ts, FPB_SF\.tv, want \+ fd/.test(F) && /if \(FPV_SOFT\) fpbSoftPos\(app, cam0, E, ffx, ffz, dt\)/.test(F), '鏡頭沒有接上變順的算法');
+assert(/fpbSpring\(ts, FPB_SF\.tv, want \+ fd/.test(F) && /if \(FPV_SOFT\) fpbSoftPos\(app, cam0, E, ffx, ffz, dt\)/.test(F), '鏡頭沒有接上變順的算法');
 assert(/FPV_SOFT_SPK && below && walk\.swing/.test(F), '扣完還在空中要有自己的開關，不能跟撲球、接球綁在一起');
 assert(!/walk\.(pitch|yaw|low|x|z) ?[-+]?= /.test(fn('fpbSoftPos')), '只能動畫面，不能動瞄準和位置');
 for (const fps of [30, 60, 144]) {
@@ -39,4 +39,11 @@ for (const fps of [30, 60, 144]) {
     for (const hz of [60, 144]) { const c = { Math, clamp: (x, a, b) => Math.min(b, Math.max(a, x)), now: 0, frameT: 0, [v]: {}, performance: { now: () => c.now } }; vm.createContext(c); vm.runInContext(`${clock} function one() { ${code} return dt; }`, c);
       let bad = 0; for (let i = 1; i < 400; i++) { c.frameT = 5000 + i * 1000 / hz; c.now = c.frameT + (i * 37 % 80) / 10; const dt = c.one(); if (i > 1) bad = Math.max(bad, Math.abs(dt * 1000 - 1000 / hz)); } assert(bad < 0.01, `${name} ${hz} 張：每格算的時間差到 ${bad.toFixed(1)} 毫秒，鏡頭會抖`);
       const stay = c.one(); assert(stay >= lo && stay <= 0.001, '同一格再問一次不能是負的'); } } }
+// 27-01-02 使用者「玩家視角更舒服」：接球低頭最快每秒 150 度、半秒內又抬回來 → 放慢，但低到幾度不能變（拿真的那幾行出來跑，跟以前一律 10 的比）
+{ const i = F.indexOf('    const fd = walk.fdP || 0, rc = '), code = F.slice(i, F.indexOf('\n', F.indexOf('if (rc && Math.abs(', i))), NOD = F.match(/^const FPB_NOD = .+?;/m)[0].replace('const', 'var');
+  for (const fps of [30, 60, 144]) for (const [A, T] of [[20, 0.48], [30, 0.48], [38, 0.48], [38, 0.4]]) {
+    const c = { Math, walk: {}, FPBODY: {}, FPB_SF: { ts: 0, tv: 0 }, now: 1000, want: 0, tossOut: false, dt: 1 / fps }; vm.createContext(c); vm.runInContext(fn('fpbSpring') + '\n' + NOD + `\nfunction one() { ${code} }`, c);
+    let low = 0, fast = 0, up = 0, x = 0, v = 0, low0 = 0; for (let k = 0; k < fps * 1.6; k++) { const on = k / fps < T, p = c.FPB_SF.ts; c.walk.recv = on ? {} : null; c.want = on ? -A / 57.3 : 0; c.now += 1000 / fps; c.one(); const d = c.FPB_SF.ts - p; low = Math.min(low, c.FPB_SF.ts); fast = Math.max(fast, -d * fps); up = Math.max(up, d * fps); [x, v] = c.fpbSpring(x, v, on ? -A / 57.3 : 0, 10, 1 / fps); low0 = Math.min(low0, x); }
+    assert(Math.abs(low - low0) * 57.3 < 1.6, `接球低頭 ${A} 度：低到 ${(-low * 57.3).toFixed(1)}，以前 ${(-low0 * 57.3).toFixed(1)}，不能變`); assert(fast * 57.3 < 96 && up * 57.3 < 80, `接球低頭太快：往下 ${(fast * 57.3).toFixed(0)}、抬回來 ${(up * 57.3).toFixed(0)}`); assert(Math.abs(c.FPB_SF.ts) < 0.02, '沒有抬回來'); }
+  console.log('接球低頭：低多少跟以前一樣，往下最快每秒 95 度、抬回來 80 度以內'); }
 console.log('PASS 第一人稱撲球、接球鏡頭慢慢起步慢慢停，瞄準不變');

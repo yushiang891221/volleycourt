@@ -13,7 +13,7 @@ const asset = (p) => new URL('../' + p, import.meta.url).href;
 let DATA = null, LOADING = null;
 
 export function loadMocap() {
-  if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=3')).then(r => r.json()).then(j => {
+  if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=4')).then(r => r.json()).then(j => {
     const nb = j.bones.length;
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.SW = Float32Array.from(c.sw, v => v / 1000); c.LO = Float32Array.from(c.lo, v => v / 1000); delete c.q; delete c.sw; delete c.lo;
       // 每根骨頭整個循環的平均方向（擺動縮小時往這裡收，平均姿勢不變）
@@ -63,15 +63,29 @@ function sample(c, ph, w, acc, extra) {
   extra[2] += w * (c.LO[i0] * (1 - a) + c.LO[i1] * a);
 }
 
+// 27-01-02 腳踩在地上就留在原地（起步、停步、轉向、斜著跑時動捕的腳會在地上滑）：貼地那一刻記住位置，離地後差的距離 0.1 秒內還回去；最多拉 16 公分
+function hold(st, B, T, ds, gp, gq, air, dt) {
+  const lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gq), V = Math.hypot(st.v.x, st.v.z);
+  ['r', 'l'].forEach((x, i) => {
+    const h = st.h[i], ft = B['foot_' + x], A = ft.getWorldPosition(new THREE.Vector3()), b = B['ball_' + x].getWorldPosition(V2), k = T.footR['ball_' + x] * ds, lo = Math.min(b.y - k, A.y - T.footR['foot_' + x] * ds) - gp.y - 0.022;
+    if (!h.o) { h.o = new THREE.Vector3(); h.r = A.clone(); h.y = 0; }
+    if (h.up && A.distanceTo(h.r) < 0.6 * dt) h.up = false;   // 停住時落在後面的腳：抬起來踏回身體下，到了才放（連線看到的電腦一格就停死，以前腳貼著地被拖回去）
+    const sw = h.up || V > 0.5 && A.clone().sub(h.r).dot(st.v) > (1.15 * V + 0.3) * V * dt, on = !air && !sw && lo < (h.on ? 0.025 : 0.012) * ds; h.r.copy(A);   // sw＝正在往前擺的腳：不留，太低就抬離地面（兩段動作混在一起時腳尖會拖地）
+    h.y += ((sw && !air ? Math.max(0, 0.035 * ds - lo) : 0) - h.y) * Math.min(1, dt * 25);
+    if (on && h.on) { h.o.set(h.p.x - b.x, 0, h.p.z - b.z); const l = h.o.length(), m = 0.16 * ds; if (l > m) { h.o.multiplyScalar(m / l); if (st.s < 0.5) h.up = true; } } else h.o.multiplyScalar(Math.max(0, 1 - dt * 14));
+    h.on = on; h.p = b.clone().add(h.o); h.o.y = h.y; if (h.o.lengthSq() > 9e-6) legIK(B['thigh_' + x], B['calf_' + x], ft, A.add(h.o), lat); h.a = A;
+  });
+}
+
 // driveReal 最後（腳步程式之後）呼叫；回傳現在套了多少（0～1）
 export function mocapStep(av, R, dt) {
   const T = R.T, B = R.B, root = R.root, g = av.g;
-  const st = R.moc || (R.moc = { ph: 0, v: new THREE.Vector3(), last: null, w: 0, aw: 0, ang: 0, on: false, acc: new Float32Array(88), cur: [] });
+  const st = R.moc || (R.moc = { ph: 0, v: new THREE.Vector3(), s: 0, h: [{}, {}], last: null, w: 0, aw: 0, ang: 0, on: false, acc: new Float32Array(88), cur: [] });
   if (!DATA || !T.C.ball_l) { st.w = 0; return 0; }
   const set = DATA.sets[T.s] || DATA.sets.m, ds = R.ds || 1;
   // 速度（畫面位置差；一格超過 0.8 m＝瞬移）
   const gp = g.getWorldPosition(V1).clone();
-  if (st.last && dt > 0) { const dx = gp.x - st.last.x, dz = gp.z - st.last.z; if (dx * dx + dz * dz > 0.64) st.v.set(0, 0, 0); else { const k = Math.min(1, dt * 10); st.v.x += (dx / dt - st.v.x) * k; st.v.z += (dz / dt - st.v.z) * k; } }
+  if (st.last && dt > 0) { const dx = gp.x - st.last.x, dz = gp.z - st.last.z; if (dx * dx + dz * dz > 0.64) { st.v.set(0, 0, 0); st.h = [{}, {}]; } else { const k = Math.min(1, dt * 10); st.s += (Math.hypot(dx, dz) / dt / ds - st.s) * Math.min(1, dt * 30); st.v.x += (dx / dt - st.v.x) * k; st.v.z += (dz / dt - st.v.z) * k; } }
   st.last = (st.last || new THREE.Vector3()).copy(gp);
   const gq = g.getWorldQuaternion(st.gq || (st.gq = new THREE.Quaternion())), vL = V2.set(st.v.x, 0, st.v.z).applyQuaternion(Q1.copy(gq).invert()), spd = Math.hypot(vL.x, vL.z) / ds;
   // 方向（平滑，不然速度方向一抖動作就跳）
@@ -83,10 +97,11 @@ export function mocapStep(av, R, dt) {
   const legs = av._step ? 1 : 0;
   const qk = av._quick && av._tk === 'bump' ? 3 : 1;   // 12-26 使用者「手機的按鍵按下去後 都沒有很即時的做出動作」：自己第三人稱邊跑邊按接球，蹲下去的過渡快三倍（以前三層慢慢過渡疊起來，要 0.35～0.7 秒才蹲到）
   st.hs = st.hs == null ? hi : st.hs + (hi - st.hs) * Math.min(1, dt * 8 * qk);
-  st.on = st.on ? spd > 0.3 : spd > 0.55;
+  const was = st.on; st.on = st.on ? spd > 0.3 : spd > 0.55;
+  if (st.on && !was && st.w < 0.1) { const p = (s) => B['foot_' + s].getWorldPosition(V2).dot(st.v); st.ph = p('r') < p('l') ? 0.42 : 0.92; }   // 27-01-02 起步：落在後面的那隻腳先跨
   const want = st.on ? legs : 0;
   st.w += (want - st.w) * Math.min(1, dt * (want > st.w ? 7 : 9));
-  if (st.w < 0.005) { st.w = 0; return 0; }
+  if (st.w < 0.005) { st.w = 0; st.h[0].on = st.h[1].on = false; st.mh = st.ph0 = null; /* 上次蹲多低不要留到下次起步：整個人會一格掉 30 公分 */ return 0; }
   // 三層速度：走、慢跑、跑（照每層往前那個動作的原始速度）
   const CL = DATA.clips, sW = CL[set.W.find(x => x[0] === 0)[1]].sp, sJ = CL[set.J.find(x => x[0] === 0)[1]].sp, sR = CL[set.R.find(x => x[0] === 0)[1]].sp;
   let wW = 0, wJ = 0, wR = 0;
@@ -99,9 +114,10 @@ export function mocapStep(av, R, dt) {
   // 播放速度：實際速度 ÷ 混合後一個循環走的距離（照腿長換算；我們的腿比 Mixamo 長）
   const kL = (T.legLen || DATA.leg) / DATA.leg; let stride = 0; for (const [k, w] of parts) stride += w * CL[k].st;
   stride *= kL;
-  if (stride > 0.05) st.ph = (st.ph + dt * Math.max(0.2, spd) / stride) % 1;
+  if (stride > 0.05) st.ph = (st.ph + dt * (st.on ? Math.max(0.2, st.s) : st.s) / stride) % 1;   // 27-01-02 步伐照這一刻真正的快慢走（以前慢 0.1 秒：起步、停步時腳在地上滑）
   const acc = st.acc.fill(0), ex = [0, 0, 0], accM = st.accM || (st.accM = new Float32Array(88));
   for (const [k, w] of parts) sample(CL[k], st.ph, w, acc, ex);
+  { let n = 0; for (const [k, w] of parts) n += w * CL[k].sp; ex[2] *= Math.min(1, spd / n) ** 2; }   // 慢慢跑就跳得低（不然像慢動作在飄）
   accM.fill(0);
   for (const [k, w] of parts) { const M = CL[k].M; for (let i = 0; i < M.length; i += 4) { const s2 = accM[i] * M[i] + accM[i + 1] * M[i + 1] + accM[i + 2] * M[i + 2] + accM[i + 3] * M[i + 3] < 0 ? -w : w; accM[i] += M[i] * s2; accM[i + 1] += M[i + 1] * s2; accM[i + 2] += M[i + 2] * s2; accM[i + 3] += M[i + 3] * s2; } }
   // 手臂沒在做事（一般姿勢、沒碰球）才跟著擺
@@ -151,6 +167,7 @@ export function mocapStep(av, R, dt) {
       root.position.y -= drop / (g.scale.y || 1); root.updateMatrixWorld(true);
       ['l', 'r'].forEach((x, i) => legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], tg[i], lat));
     } }
+  hold(st, B, T, ds, gp, gq, air, dt);
   return st.w;
 }
 

@@ -441,6 +441,16 @@ function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自�
 // 打擊感：鏡頭震動（秒數、最大幅度 m、多遠以內才震）
 const VB_HIT_SHAKE = { spike: [0.26, 0.085, 8], block: [0.26, 0.075, 8], bump: [0.16, 0.04, 5], dig: [0.16, 0.04, 5], set: [0.09, 0.016, 4], tip: [0.08, 0.014, 4] };
 function vbShake(t, amp) { if ((VB.shake || 0) > 0 && (VB.shakeA || 0) * VB.shake / (VB.shakeT || 1) >= amp) return; VB.shake = t; VB.shakeT = t; VB.shakeA = amp; }
+// 碰球的震動：往下一沉、彈回來、晃一兩下就停（2027-01-02 使用者「玩家視角更舒服」）。以前每一格各抽一個亂數，扣到那一下畫面一格上、一格下跳 5～8 公分，看起來是抖不是力道
+//   力道、多久停照舊用 VB_HIT_SHAKE；還在晃又碰到球就接著晃，不會跳一下
+const SHK = { l: 0, a: 0, d: 12, v: 0, u: 0 }, SHK_W = 2 * Math.PI * 4.5;   // 每秒晃 4.5 次
+function camShake(dt) {
+  const s = VB.shake || 0, c = Math.cos(SHK_W * dt), n = Math.sin(SHK_W * dt);
+  if (s > SHK.l || (s > 0 && VB.shakeA !== SHK.a)) { const v = (SHK.a = VB.shakeA) * SHK_W * 1.3; SHK.v = Math.min(SHK.v, -v); SHK.u = v * (fxRandom() < 0.5 ? -0.4 : 0.4); SHK.d = 3 / VB.shakeT; }
+  SHK.l = VB.shake = Math.max(0, s - dt); const d = SHK.d, e = Math.exp(-d * dt), go = (x, v) => { const q = (v + d * x) / SHK_W; return [e * (x * c + q * n), e * (v * c - (SHK_W * x + d * q) * n)]; };
+  [VB.sy, SHK.v] = go(VB.sy || 0, SHK.v); [VB.sx, SHK.u] = go(VB.sx || 0, SHK.u);
+  if (!VB.shake && Math.abs(VB.sy) + Math.abs(VB.sx) < 0.001) VB.sy = VB.sx = SHK.v = SHK.u = 0;
+}
 // 蓋滿畫面的一層（白光、壓暗、放射線）：亮一下再淡掉，播完真的收起來
 //   12-15：以前只是變透明、一直留著 → 顯示卡之後每一格都要多疊整個畫面（量到電腦每格多約 0.3 毫秒）；也不再為了重播強迫整頁重新排版
 function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
@@ -2735,6 +2745,7 @@ function vbCamAssist(dt) {
   if (!VBSettings.values.cameraAssist) return;
   if (performance.now() - (walk.lookT || 0) < 700 || walk.air || SETM.m || (walk.recv && !walk.recv.hold) || walk.swing || walk.charge || walk.srvC || performance.now() < (walk.contactUntil || 0)) return;
   if (balls.some(b => b.rest < 0.3 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.5)) return;
+  if (VM.on && (VM.phase !== 'rally' || VM.ball?.floorHit)) return;   /* 2027-01-02 使用者「玩家視角更舒服」：球死了畫面不再自己去追球（量了 50 次有 26 次自己轉 30～150 度），看哪裡由玩家決定 */
   let p = null, yawOk = true;
   const setting = walk.setQ || (VM.on && vmMySet());
   if (setting) { let best = null; for (const b of balls) { if (b.rest > 0.3 || b.mine) continue; const d = Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z); if (d < 8 && (!best || d < best.d)) best = { b, d }; } if (best) p = best.b.m.position; }

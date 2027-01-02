@@ -508,6 +508,13 @@ function vm6NetReady(a, x, z) {
   if (VM.host ? VM.touch.serve : !VM.tc) return ours;   // 發球還在飛：只有發球那隊舉手（不能攔發球，接發球那隊的前排不舉）
   return Math.sign(vmL(b.m.position.x, b.m.position.z)[0]) === -sd;
 }
+// 27-01-02 攔網起跳前先蹲：真人膝蓋彎到 80～95 度才跳，以前從半蹲 40 度直接離地。對面舉出去的球再 0.75 秒內落到打點、就在他面前 → 0～1 蹲多少
+//   看球算，連線看到的電腦也一樣；球打出去或沒往這邊來就放開
+function vmBlkDip(a, x, z, Bl) {
+  if (VM.phase !== 'rally' || !Bl) return 0; const T = vmTouchNow(), sd = vmSide(a.team); if (T.serve || T.team !== 1 - a.team || T.n !== 2 || Bl.x * sd > 0) return 0;
+  const h = vmPredL(Bl, 2.9), t = h ? h.t : Bl.vy < 0 && Bl.y > 2.3 ? 0.1 : 9, [, lz] = vmL(x, z); if (h && Math.abs(h.x) > 3) return 0;
+  return lifeEase(clamp((0.75 - t) / 0.25, 0, 1)) * clamp((1.9 - Math.abs((h ? h.z : Bl.z) - lz)) / 0.5, 0, 1);
+}
 function vmRenderAi(dt) {
   const k = 1 - Math.exp(-dt * 12); lifeTick();
   for (const a of VM.ai.values()) {
@@ -541,6 +548,7 @@ function vmRenderAi(dt) {
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
     const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team)) || vmGuestExpect(a, Bl), blkG = vmGuestBlk(a, x, z, Bl);   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
     let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR || blkG ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
+    if (!(a.y > 0)) { const c = pz === AVP.blockReady ? vmBlkDip(a, x, z, Bl) : 0; a._bd = (a._bd || 0) + clamp(c - (a._bd || 0), -dt * 4, dt * 5); if (a._bd > 0 && !P2) pz = avMix(pz, AVP.blkDip, a._bd); } else a._bd = 0;   // 27-01-02 對面快打到了：先蹲下去再跳（只有姿勢；起跳時間、高度照舊）
     // 碰球前先擺好手（2026-11-20 使用者：舉球的手還沒舉起來球就出去了）：AI 碰到球那一格才切動作，手是球走了才舉。
     //   這一球輪到他舉／接、球再 ANTIC.lead 秒就到碰球高度 → 先把手擺到位（舉球＝雙手舉到額頭上方等球、接球＝前臂平台）。只改畫面、不加連線訊息。
     a.antic = js ? 20 : 0;
