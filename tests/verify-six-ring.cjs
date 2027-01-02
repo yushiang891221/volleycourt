@@ -62,7 +62,7 @@ for (const side of [-1, 1]) for (const by of ['me', 'mate', 'far']) for (const [
     for (const r of A) { assert(!r.ring && !r.mine && !r.set, tag + '：對面送過來的球不能變成扣球點'); assert(r.land === r.t, tag + '：送過來的球每一格都要有落點圈'); }
     assert(Math.abs(share(A, 'recv') - share(B, 'recv')) < 0.15, tag + '：上手送過來的，接球要跟下手送的一樣會亮'); assert(share(C, 'ring') > (n === 2 ? 0.99 : n === 4 ? 0.2 : 0.1), tag + '：隊友舉給你的還是要有黃圈'); assert(D.every((r) => !r.ring), tag + '：對面自己舉的不畫黃圈'); }
   console.log(say.join('\n'));
-  if (!process.env.SRC) { const W = rd('07-net.js'), at = (q) => { const i = W.indexOf(q); assert(i > 0, '07-net.js 找不到：' + q); return i; }; assert(at('b.wireFrame = d;') < at('b.mine = event.actor === NET.me') && at('b.mine = event.actor === NET.me') < at("if (event.kind === 'set') vbMarkSet(b)"), '連線：要先記好是誰碰的，才標攻擊點'); }
+  if (!process.env.SRC) { const W = rd('07-net.js'), at = (q) => { const i = W.indexOf(q); assert(i > 0, '07-net.js 找不到：' + q); return i; }; assert(at('b.wireFrame = d;') < at('b.mine = own;') && at('b.mine = own;') < at("if (event.kind === 'set') vbMarkSet(b)"), '連線：要先記好是誰碰的，才標攻擊點'); }
 }
 // 1/2 連線第一下上手接不是扣球點、對面舉球不冒出「該起跳」、我攔過以後隊友防起來的球不叫我接
 if (!process.env.SRC) { const S = rd('11-volley-control.js').replace(/\r/g, ''), cn = (n) => S.slice(S.indexOf('\nconst ' + n + ' = ')).split('\n')[1].replace('const', 'var');

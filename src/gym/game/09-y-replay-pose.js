@@ -13,7 +13,7 @@ function rpzTouch() { const L = HL.touch, e = RPZ.on && L && L.length ? L[L.leng
 const rpzNow = () => (typeof vmWireNow === 'function' ? vmWireNow() : performance.now());
 function rpzMark(f, idOf) {   // 剛錄了一格：等一下（realSync）每個人擺好就記進這一格
   RPZ.m.clear(); if (!RPZ.on) return; RPZ.f = f; RPZ.id = idOf; RPZ.at = rpzNow(); RPZ.n = frameNo;
-  for (const r of f.p) { const id = r[0], a = id === 'me' ? TP.av : NET.peers.get(id)?.av || VM.ai.get(id)?.av || (id === 'npc' && VB.npc ? VB.npc.av : null); if (a) RPZ.m.set(a, r); }
+  for (const r of f.p) { const id = r[0], a = id === 'me' ? VM.subMe && VM.ai.get(vmMe())?.av || TP.av : NET.peers.get(id)?.av || VM.ai.get(id)?.av || (id === 'npc' && VB.npc ? VB.npc.av : null); if (a) RPZ.m.set(a, r); }
 }
 // 手機省計算：安靜的人離上次真的記到不到 0.05 秒就先不記（一秒約 15 次，中間照樣順順接過去）；看的是「多久沒記」，不是單雙格，遠處隔幾格才算一次的人才不會一直錯過
 //   照舊每格記：自己、碰球、撲救、發球、在空中的，和這些事過後 0.6 秒內的；球現在或 0.6 秒後在 4.5 公尺內的（球到之前就要密，慢動作手才不會飄）

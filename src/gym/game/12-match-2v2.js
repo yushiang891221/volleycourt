@@ -157,7 +157,7 @@ function vmMkAi(id, team, name, color, ch, opt) {
 function vmAiDrop(a) { vmFxDrop(a.av.g); a.tag.element?.remove?.(); a._toss?.removeFromParent(); }
 function vmStop(silent) {
   if (!silent && ROOM) { if (ROOM.isHost && !netRanked()) ROOM.end(); return; }   /* 積分賽由伺服器打到完，不能由房主結束 */
-  VM.netPaused = false;
+  VM.netPaused = false; if (VM.subMe) { VM.subMe = false; clearTimeout(VM.backT); }   // 27-01-02 這場收掉了就不算「電腦代打中」：改由我當裁判時，以前還記著，整場不能動
   if (!VM.on) return;
   if (VM.watchBall) { VM.watchBall.m.removeFromParent(); const i = balls.indexOf(VM.watchBall); if (i >= 0) balls.splice(i, 1); }
   vmMissClear(); VM.wire = null;
