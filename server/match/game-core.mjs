@@ -2112,10 +2112,9 @@ export function createGameCore(S = {}) {
         try { netPeerTick(p2, dt, now, k); } catch (e) { netPeerFail(p2, now, e); }
       }
     }
-  const AIL = { on: !/[?&]noailook\b/.test(location.search), side: 0.87 };
   const AIS = { hold: 70, cu: 260, lead: 1.3, full: 0.55, up: 800, dip: 0.03 };
   function ailSetHold(b, kind, x, z) {
-    if (!AIL.on || !b || !b.m || !VM.on || RP.on || reduceMotion) return;
+    if (!b || !b.m || !VM.on || RP.on || reduceMotion) return;
     HSTOP.list = HSTOP.list.filter((h) => h.b !== b || !h.soft);   // 球又被碰到：上一次的停頓馬上結束
     if (kind !== 'set' || HSTOP.ft > 40) return;   // 每秒不到 25 張就不停
     const [lx, lz] = vmL(x, z); let who = null, bd = 1.4;

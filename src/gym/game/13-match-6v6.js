@@ -263,10 +263,10 @@ function vmAnticW(b, at, role) {
   const p = b.m.position, v = b.v, g = 9.8 - (b.acc ? b.acc.y : 0); if (!v || g <= 0) return 0;
   const y0 = role === 'set' && vmAnticLow(b) ? ANTIC.y.bump : ANTIC.y[role];   // 傳得太低（到不了舉球高度）：AI 會低手墊舉 → 看墊球高度
   const d = v.y * v.y + 2 * g * (p.y - y0); if (d < 0) return 0;
-  let tb = (v.y + Math.sqrt(d)) / g; if (tb < 0 && role === 'set' && AIL.on && p.y > 1.5) tb = 0;   // 12-25 球已經掉到手前面、還沒碰到：手繼續舉著（以前這幾格會開始放下）
+  let tb = (v.y + Math.sqrt(d)) / g; if (tb < 0 && role === 'set' && p.y > 1.5) tb = 0;   // 12-25 球已經掉到手前面、還沒碰到：手繼續舉著（以前這幾格會開始放下）
   if (tb < 0) return 0;   // 往下掉經過碰球高度的那個時間（球的秒數）
   const real = tb / (VB.ts || 1), dh = Math.hypot(p.x + v.x * tb - at.x, p.z + v.z * tb - at.z);
-  const st = role === 'set' && AIL.on, ld = st ? AIS.lead : ANTIC.lead, fu = st ? AIS.full : ANTIC.full;   // 12-25 電腦舉球：手早一點舉好等球
+  const st = role === 'set', ld = st ? AIS.lead : ANTIC.lead, fu = st ? AIS.full : ANTIC.full;   // 12-25 電腦舉球：手早一點舉好等球
   if (real > ld || dh > (st ? 1 + 4 * real : ANTIC.near)) return 0;
   const k = clamp((ld - real) / (ld - fu), 0, 1), w = k * k * (3 - 2 * k); if (!st) return w;
   return Math.min(w, Math.max(clamp(1 - (dh - 0.7) / 2.6, 0, 1), dh < 1.7 ? clamp((0.45 - real) / 0.3, 0, 1) : 0));   // 還在跑過去：離落點越近手舉越高，不是到了才突然舉
@@ -516,43 +516,45 @@ function vmBlkDip(a, x, z, Bl) {
   return lifeEase(clamp((0.75 - t) / 0.25, 0, 1)) * clamp((1.9 - Math.abs((h ? h.z : Bl.z) - lz)) / 0.5, 0, 1);
 }
 function vmRenderAi(dt) {
-  const k = 1 - Math.exp(-dt * 12); lifeTick();
+  const k = 1 - Math.exp(-dt * 12), sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, Bl = sb && vmBallL(sb); lifeTick();
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
     else [x, z] = vmAiPlayback(a, dt, vmWireNow(), av.g.position.x - (a._sfx || 0) - (a._dvl ? a._dvl.x : 0), av.g.position.z - (a._sfz || 0) - (a._dvl ? a._dvl.z : 0));   // 12-26 使用者「他就在網子上卡住然後閃爍」：扣掉上一格為了舉球挪的那一點，不然每一格都從挪過的地方再挪，越拉越遠
-    if (typeof rhXZ === 'function') { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
-    const sb = VM.ball && balls.includes(VM.ball) ? VM.ball : null, sf = AIL.on ? ailSetFace(a, x, z, sb, VM.poss[a.team], sb && vmBallL(sb), dt) : null; a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
-    if (typeof dvlStep === 'function') [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
+    { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
+    const Pa = VM.poss[a.team], sf = ailSetFace(a, x, z, sb, Pa, Bl, dt); a._sfx = sf ? sf.x - x : 0; a._sfz = sf ? sf.z - z : 0; if (sf) { x = sf.x; z = sf.z; }   // 12-25 舉球：面向要舉的方向（07-z-ai-look.js）
+    [x, z] = dvlStep(a, av, x, z, dt);   // 12-30 撲救：人先退好，球才會落在手前面（07-z-dive-lead.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);
-    const sd = vmSide(a.team), [ax, az] = vmW(0, 0), [bx, bz] = vmW(sd, 0); let ry = Math.atan2(ax - bx, az - bz);
-    const live = !!VM.ball && balls.includes(VM.ball), bb = live ? VM.ball : VM.phase === 'serve' ? null : balls.find((q) => q.room);   // 12-26 使用者「電腦發球姿勢很怪 站側的」：發球時球還沒出手，以前改看地上那顆上一球的球，整個人歪 50 度
-    if (bb) { const ddx = bb.m.position.x - x, ddz = bb.m.position.z - z, dd = Math.hypot(ddx, ddz), [blx] = vmL(bb.m.position.x, bb.m.position.z); if (dd > 0.3 && dd < 10 && Math.sign(blx) === sd) ry = Math.atan2(ddx, ddz); }
-    if (ailOn() && !(bb && Math.sign(vmL(bb.m.position.x, bb.m.position.z)[0]) === sd)) ry = ailFace(Math.atan2(ax - bx, az - bz), x, z, bb);   // 12-24 球在對面也看著球（07-z-ai-look.js）
-    if (VM.phase === 'serve' && !live && a.id === (VM.host ? vmServer() : VM.srvId)) ry = Math.atan2(ax - bx, az - bz);   // 發球的人正對球網
-    const netR = vm6NetReady(a, x, z); if (netR) ry = Math.atan2(ax - bx, az - bz);   // 準備攔網：面向對面，不回頭看自己隊的發球
-    const js = AIL.on && !!sb && vmJumpSet(a, VM.poss[a.team], vmBallL(sb)), ps = js ? 20 : a.pose;   // 跳起來舉：舉手等球
-    if (ps === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = Math.atan2(ax - bx, az - bz);   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
+    const sd = vmSide(a.team), [ax, az] = vmW(0, 0), [bx, bz] = vmW(sd, 0), nf = Math.atan2(ax - bx, az - bz); let ry = nf;
+    const bb = sb || (VM.phase === 'serve' ? null : balls.find((q) => q.room)), bs = bb && Math.sign(vmL(bb.m.position.x, bb.m.position.z)[0]);   // 12-26 使用者「電腦發球姿勢很怪 站側的」：發球時球還沒出手，以前改看地上那顆上一球的球，整個人歪 50 度
+    if (bb) { const ddx = bb.m.position.x - x, ddz = bb.m.position.z - z, dd = Math.hypot(ddx, ddz); if (bs === sd && dd > 0.3 && dd < 10) ry = Math.atan2(ddx, ddz); }
+    const far = bs !== sd && (VM.phase === 'rally' || VM.phase === 'serve'); if (!far || !VM.six) a._lf = null;
+    if (far) ry = VM.six ? nf + ailTurn(a, nf, x, z, bb, dt) : ailFace(nf, x, z, bb);   // 12-24 球在對面也看著球；27-01-02 3～6 人也做（07-z-ai-look.js）
+    if (VM.phase === 'serve' && !sb && a.id === (VM.host ? vmServer() : VM.srvId)) ry = nf;   // 發球的人正對球網
+    const netR = vm6NetReady(a, x, z); if (netR) ry = nf;   // 準備攔網：面向對面，不回頭看自己隊的發球
+    const js = !!sb && vmJumpSet(a, Pa, Bl), ps = js ? 20 : a.pose;   // 跳起來舉：舉手等球
+    if (ps === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = nf;   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
     const sfOn = !!sf && sf.ry != null; if (sfOn) ry = sf.ry;
+    const see = ailSee(a, x, z, sp); if (see != null && !(a.y > 0 || av.fall)) ry = see;   // 27-01-02 隊友得分：轉過去看他
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
     if ((!VM.host || a.swingT > 0 || a.y > 0) && ((ps >= 10 && ps <= 12) || ps === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
     ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR || sfOn, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
-    let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * (sfOn ? sf.hit ? 26 : 7 : a.antic === 20 || a.pose === 20 && a.swingT > 0 || a.faceW ? 14 : 8));   // faceW：擊掌快一點轉過去，手才不用往後伸   // 12-25 舉手等球：快一點轉正，碰球時面向球
+    let dr = okAng(ry - av.g.rotation.y); if (VM.phase === 'dead') dr = clamp(dr, -0.62, 0.62); /* 死球：每秒最多轉 284 度，腳跟得上 */ av.g.rotation.y += dr * Math.min(1, dt * (sfOn ? sf.hit ? 26 : 7 : a.antic === 20 || a.pose === 20 && a.swingT > 0 || a.faceW ? 14 : 8));   // faceW：擊掌快一點轉過去，手才不用往後伸   // 12-25 舉手等球：快一點轉正，碰球時面向球
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
     a._airT = a.y > 0 ? (a._airT || 0) + dt : 0;   // 離地幾秒（空中動作照這個）
     let P2 = !VM.host ? ps : a.swingT > 0 || a.y > 0 ? ps : a.appr ? 13 : 0; if (sfOn && (P2 === 2 || P2 === 23)) P2 = sf.back ? 23 : 2;   // 往身後舉＝背舉的手
     const pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
-    const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team)) || vmGuestExpect(a, Bl), blkG = vmGuestBlk(a, x, z, Bl);   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
+    const expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team)) || vmGuestExpect(a, Bl), blkG = vmGuestBlk(a, x, z, Bl);   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
     let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR || blkG ? AVP.blockReady : expect ? AVP.ready : ailOn() ? ailPose(a, Bl, dt) : AVP.idle, kk = P2 === 4 ? 0.5 : k;
     if (!(a.y > 0)) { const c = pz === AVP.blockReady ? vmBlkDip(a, x, z, Bl) : 0; a._bd = (a._bd || 0) + clamp(c - (a._bd || 0), -dt * 4, dt * 5); if (a._bd > 0 && !P2) pz = avMix(pz, AVP.blkDip, a._bd); } else a._bd = 0;   // 27-01-02 對面快打到了：先蹲下去再跳（只有姿勢；起跳時間、高度照舊）
     // 碰球前先擺好手（2026-11-20 使用者：舉球的手還沒舉起來球就出去了）：AI 碰到球那一格才切動作，手是球走了才舉。
     //   這一球輪到他舉／接、球再 ANTIC.lead 秒就到碰球高度 → 先把手擺到位（舉球＝雙手舉到額頭上方等球、接球＝前臂平台）。只改畫面、不加連線訊息。
     a.antic = js ? 20 : 0;
-    if (!P2 && !a.blk && !blkG && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball)) {
+    if (!P2 && !a.blk && !blkG && VM.phase === 'rally' && sb) {
       const role = vmAnticRole(a, Pa, Bl);
       const w = role ? vmAnticW(VM.ball, av.g.position, role) : 0;
       const up = role === 'set' && !vmAnticLow(VM.ball);   // 舉球＝雙手舉到額頭上方；接球、太低的球（低手墊舉）＝前臂平台
@@ -568,7 +570,7 @@ function vmRenderAi(dt) {
       if (e > Tt - 0.13) { pz = avMix(pz, AVP.spikeHit, clamp((e - Tt + 0.13) / 0.11, 0, 1)); if (a._toss?.visible) { av._srvBall = a._toss; av._srvK = clamp((e - Tt + 0.11) / 0.08, 0, 1); } }   // 打之前 0.13 秒才揮：手從頭後面甩上去、最後 0.1 秒對到球（js/avatar-real.js spikeOnBall）。以前 0.35 秒前就一格跳到球那邊舉著等
     } else if (a._toss && !(P2 === 4 && a._toss.visible && !VM.host && !VM.watchFrames && VM.srvId === a.id && !(VM.ball && balls.includes(VM.ball)))) {   /* 揮手的姿勢比真的球早到：拋起來的球先留著 */
       if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; }
-    if (P2 === 4 && performance.now() - (a._tossEnd || -1e9) < 200 && VM.ball && balls.includes(VM.ball)) av._srvBall = VM.ball.m;   // 剛發出去那一下：手還貼著球
+    if (P2 === 4 && performance.now() - (a._tossEnd || -1e9) < 200 && sb) av._srvBall = sb.m;   // 剛發出去那一下：手還貼著球
     av.fall = P2 >= 10 && P2 <= 12 ? { a: 1, d: DIVE_D[P2 - 10], t: VM.host ? 1.25 - a.swingT : a.poseT } : P2 === 24 ? { a: 1, d: 0, fish: 'slip', t: VM.host ? 1.25 - a.swingT : a.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, pz, kk, sp, a.y > 0.05);
   }
