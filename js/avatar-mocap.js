@@ -178,7 +178,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset('assets/anim/act.json?v=21'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset('assets/anim/act.json?v=22'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     { const k = j.seq && j.seq.fwd && j.seq.fwd.d.find(q => q[0] === 0.2); if (k) { k[1] = 0.2; j.seq.fwd.d.push([0.42, 0.1]); j.seq.fwd.d.sort((a, b) => a[0] - b[0]); for (const q of j.seq.fwd.lo) q[1] = Math.min(q[1], 0.28); } }   // 12-29 使用者「撲救反應感覺不夠即時」：魚躍起手的弓箭步，髖以前落後遊戲位置 45 公分（人已經往前、身體還留在後面）→ 28 公分；下午「還要再更即時」→ 改成領先 20 公分，一按就衝出去（只動畫面；碰球那刻 diveMeet 照樣對準球），也少蹲一點（40 → 28 公分），不會先往下沉再起來
     ACT = j; return j;
@@ -474,13 +474,15 @@ export function actStep(av, R, dt, low, bump) {
   };
   if (hf > 0.01) { root.updateMatrixWorld(true); headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
   // 貼地：照貼地權重把最低點放到地上（不穿地）
-  const lw = rw > 0.01 ? Math.min(1, rw) : 0, need = gp.y + 0.022 - (lw > 0.99 ? low(true) : lw < 0.01 ? low(false) : low(false) * (1 - lw) + low(true) * lw);   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低）；照比重慢慢混，不會突然跳 */
+  const lw = rw > 0.01 ? Math.min(1, rw) : 0, lowW = () => (lw > 0.99 ? low(true) : lw < 0.01 ? low(false) : low(false) * (1 - lw) + low(true) * lw), need = gp.y + 0.022 - lowW();   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低）；照比重慢慢混，不會突然跳 */
   // 只防穿地的那部分（1 − gw）每格最多多頂 2.5 cm：蹬地時腳尖還踩著、身體往前上方移，不會一格就把人頂高 10 公分（12-09 魚躍蹬出去頓一下）
   let up = (1 - gw) * Math.max(0, need); if (R.actUp != null && up > R.actUp + 0.025) up = R.actUp + 0.025; R.actUp = up;
   root.position.y += (gw * need + up) / (g.scale.y || 1); root.updateMatrixWorld(true);
+  // 27-01-02 側撲開始翻滾：壓在下面的手不再把人頂高之後，髖會一格掉 10 公分再彈回來 → 這 0.2 秒往下最快每秒 1.5 公尺
+  if (sd && tf0 > 0.41 && tf0 < 0.62) { const y = (B.thigh_l.getWorldPosition(V2).y + B.thigh_r.getWorldPosition(V2).y) / 2 - gp.y, f = (R.actHy ?? y) - 1.5 * dt; if (y < f) { root.position.y += (f - y) / (g.scale.y || 1); root.updateMatrixWorld(true); } R.actHy = Math.max(y, f); } else R.actHy = null;
   if (Sf) R.actFy = Math.min(...['l', 'r'].map(x => B['ball_' + x].getWorldPosition(new THREE.Vector3()).y - (T.footR['ball_' + x] || 0) * ds)) - gp.y - 0.022;   /* 魚躍：腳尖離地多高（下一格判斷腳落地了沒、滑行停住） */
   if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true);
-    const n2 = gp.y + 0.022 - low(false); if (n2 > 0) { root.position.y += n2 / (g.scale.y || 1); root.updateMatrixWorld(true); } }   /* 12-10 使用者「魚躍站起來之後腳陷進地板」：淡出時身體在動捕和蹲姿之間、位置往原本的髖拉回 → 腳插進地板 6～11 cm；低於地板就墊回來 */
+    const n2 = gp.y + 0.022 - lowW(); /* 27-01-02 跟上面同一把尺：以前這裡連「等一下要換成墊球平台」的手也算，撲出去前 0.3 秒被插進地板的手整個抬高 14 公分，淡入一滿又一格掉回來 */ if (n2 > 0) { root.position.y += n2 / (g.scale.y || 1); root.updateMatrixWorld(true); } }   /* 12-10 使用者「魚躍站起來之後腳陷進地板」：淡出時身體在動捕和蹲姿之間、位置往原本的髖拉回 → 腳插進地板 6～11 cm；低於地板就墊回來 */
   // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝沒有球時平台的方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）；人放好位置、貼地之後才對準球（手臂碰到地板 diveBump 自己往上抬，不會把人撐高）
   if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf, new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), sd);   /* 最後一個＝沒有球時當作球從正前方飛來 */   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
   if (DM && B.upperarm_l) { DM.rel.copy(B.upperarm_l.getWorldPosition(V2)).add(B.upperarm_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5).sub(want); DM.has = true; }
