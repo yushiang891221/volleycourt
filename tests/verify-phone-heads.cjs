@@ -22,3 +22,9 @@ throwIt = true; F.tmapSnap(); assert.equal(TMAP.want.length, 0, '出錯不重試
 assert.deepEqual(calls.slice(-3), [['light', 3], ['st', false], ['vp', 0, 0, 800, 400]], '出錯也要把畫面範圍放回去'); assert.equal(renderer.toneMappingExposure, 0.8, '亮度放回去'); assert.equal(TMAP.S.children.length, 0);
 VM.on = false; F.tmapHead('me'); cover.hidden = false; T += 40000; F.tmapSnap(); assert.equal(old.length, 0, '載入畫面還蓋著：等多久都不走舊方法'); cover.hidden = true; T += 14000; F.tmapSnap(); assert.equal(old.length, 0); T += 2000; F.tmapSnap(); assert.deepEqual(old, ['me'], '等 15 秒還沒有人才照舊方法');
 console.log('PASS 手機小地圖頭像用場上的人拍');
+{ // 27-01-02 小地圖把每個人畫好存著貼：名字開頭是數字的人（「8菲特」）不能跟第 8 張頭像共用同一張，自己和隊友、不同人也不能共用
+  const pen = new Proxy({}, { get: () => () => {}, set: () => true }), doc = { createElement: () => ({ getContext: () => pen }) };
+  const tok = new Function('document', 'TMAP', 'TMAP_COL', cut('const TMAP_SP = new Map();', 'const tmapBall') + '; return tmapTok;')(doc, { pr: 2, w: 74 }, {}), heads = Array.from({ length: 9 }, () => ({}));
+  const L = [...heads.map((h) => tok(h, '', false, 4.6)), ...'123456789'.split('').map((c) => tok(null, c, false, 4.6)), tok(heads[0], '', true, 4.6), tok(null, '1', true, 4.6)];
+  assert.equal(new Set(L).size, L.length, '小地圖上兩個人共用到同一張'); assert.equal(tok(heads[7], '', false, 4.6), L[7], '同一個人要用存好的那張'); console.log('PASS 小地圖：名字開頭是數字也不會跟別人的頭像撞在一起');
+}
