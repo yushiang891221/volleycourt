@@ -64,7 +64,6 @@ function staTick(dt) {
 }
 const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
-const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
 const VB_REACH = { atk: 0.62, recv: 0.95, set: 0.45, ohr: 0.7 };   /* ohr＝上手接球（12-19 使用者：玩家說「接球沒有高手可以用」，0.45→0.7；手可以去找球，但沒對準身體中線容易接噴，見 vbDoManualSet） */   // 2026-12-05 玩家回報太難：攻擊 0.5→0.62 m（打正的範圍 0.25→0.3 m）。 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
 const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];

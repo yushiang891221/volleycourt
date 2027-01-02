@@ -668,6 +668,7 @@ function vmOnNet(d, from) {
   if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
   if (d.e === 'start') {
     if (VM.on && NET.srvStalled && !VM.host && from === 'srv' && VM.hostId === 'srv' && d.session && VM.wire && d.session !== VM.wire.session) { NET.srvStalled = false; vmStop(true); }   /* 12-24 收不到資料是因為台北已經換了一場（有人重開）：跟上新的那場 */
+    if (VM.on && VM.subMe && !d.subs?.[vmMe()]) vmStop(true);   // 換回本人那一則剛好漏掉
     if (VM.on) return;
     const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
     mrecReset(''); VM.sb = null;   // 真正接受新比賽才清統計，重送開賽資料不清。
@@ -735,20 +736,22 @@ function vmOnNet(d, from) {
     if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
   }
   else if (d.e === 'whistle') vmWhistle();
-  else if (d.e === 'form') { const sp = d.spots && d.spots[NET.me]; if (sp) vmSideAt(NET.me, sp[0]); vm6GoHome(sp); }
+  else if (d.e === 'form') { if (VM.subMe) return; const sp = d.spots && d.spots[NET.me]; if (sp) vmSideAt(NET.me, sp[0]); vm6GoHome(sp); }
   else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
   else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);
   else if (d.e === 'unsub') vmUnsubAi(d.id, d.name, d.p);
 }
 // 12-09 使用者：積分賽有人斷線 60 秒，伺服器的電腦用同一個代號接手打完 → 畫面上把他換成電腦；是自己的話這場就結束了（算中途離開）
-function vmSubAi(id, name, say, look) {
+function vmSubAi(id, name, say, look, own) {
   if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
   const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
   name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
-  if (id === vmMe()) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：先停掉這場，跟伺服器要比賽資料，伺服器換回自己打再重新開始
+  if (id === vmMe() && !own) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：跟伺服器要比賽資料，伺服器換回自己打再重新開始
+    if (VM.subMe) return;
     VM.subSes = VM.wire?.session ?? VM.subSes; VM.subMe = true; if (!vmAwayLeft()) toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);   /* 12-24 是切到別的視窗就不寫斷線（vmAwayNote 會說） */
-    vmStop(true); vmAskBack(); vmAwayNote();
+    VM.subLook = look; VM.subT = performance.now(); vmDropHeld(); if (typeof vbClearAir === 'function') vbClearAir();   // 27-01-02 以前先把整場收掉：要等死球才換回來時，場上沒人、沒球 → 照常看得到（vmSubWatch）
+    vmAskBack(); vmAwayNote();
     return;
   }
   // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上寫「AI・暱稱」表示現在是電腦在打
@@ -759,6 +762,15 @@ function vmSubAi(id, name, say, look) {
   if (NET.peers.has(id)) netDropPeer(id);
   const a = vmMkAi(id, t, nick, c, ch, { keep: ch != null, tj }); a.wx = null; peerTagsAll();
   if (say) vmSay(`${nick} 暫時離開，電腦先代打`, 'warn', 3000);
+}
+// 27-01-02 電腦代打、還沒換回來：鏡頭跟在「我」後面看他打，按什麼都不算（walk.sit：當成坐著，出手、走路都會擋）。馬上就換回來的不用先做人物
+function vmSubWatch(dt) {
+  const me = vmMe(), a = VM.ai.get(me), yaw = walk.yaw;
+  if (a?.wx != null) {
+    const p = a.av.g.position; walk.x = p.x; walk.z = p.z; walk.sit = { x: p.x, z: p.z, eye: 1.6, it: { rot: 0 }, sub: true }; hands.visible = false;
+    camera.position.set(p.x + Math.sin(yaw) * 3.4, 2.4, p.z + Math.cos(yaw) * 3.4); camera.rotation.set(walk.pitch, yaw, 0);
+  } else if (!a && performance.now() - VM.subT > 400) vmSubAi(me, '', false, VM.subLook, true);
+  vbParts(dt); vbRings();
 }
 // 跟伺服器說「我回來了」（room-match-sync）：伺服器把電腦換回我、重送開賽資料。切到背景時等回到畫面再要；最快 3 秒一次
 function vmAskBack() {
@@ -771,7 +783,7 @@ function vmAskBack() {
 // 12-10：斷線的人連回來，伺服器把代打的電腦換回真人（vm／e:'unsub'）→ 拿掉電腦，等他的位置訊息進來就是真人
 function vmUnsubAi(id, name, p) {
   if (typeof id !== 'string') return;
-  if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
+  if (id === vmMe()) { vmStop(true); VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
   const a = VM.ai.get(id); if (!a) return;
   vmAiDrop(a); VM.ai.delete(id);
   if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);

@@ -988,6 +988,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "這場已經打完了（{}），帶你回大廳":"This match is over ({0}). Taking you to the lobby",
 "配對資料遺失，請回大廳重新配對":"Match data was lost. Go back to the lobby and search again",
 "回大廳":"Back to lobby",
+"連線中斷了":"You lost connection",
 "載入中":"Loading",
 "載入中…":"Loading…",
 "球館載入進度":"Arena loading progress",
