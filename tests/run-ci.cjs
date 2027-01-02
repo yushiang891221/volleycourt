@@ -126,6 +126,7 @@ const LIST = [
   'verify-swap-side',   // 12-25 換局換邊、決勝局 8 分換場：每個真人都要站到換過的那一邊（不開瀏覽器）
   'verify-swap-ahead',   // 12-25 網路固定約 300 秒會斷的人：死球時先換好新連線（真的開伺服器，不開瀏覽器）
   'verify-stall-swap',   // 27-01-02 收不到資料 2.5 秒先接新的再放舊的：卡 1～6 秒、輪到發球、切背景、大家一起卡、一直接不回去（真的開伺服器，不開瀏覽器）
+  'verify-sub-self',   // 27-01-02 自己被電腦代打時：聲音特效球尾、裁判出錯換我接手能動、精華只有一個我、代打得分不算我的
   'verify-cup-room', 'verify-cup-room-server', 'verify-cup-judge-stop', 'verify-cup-size', 'verify-cup-size-db', 'verify-cup-gift-db', 'verify-wheel-free-db',   // 12-25 盃賽隊伍空間：戰術板、語音、預選位置
   'verify-match-gone',   // 12-25 回到比賽時剛好打完：說打完了、帶回大廳，不卡 90%
   'verify-room-host-drop',   // 12-25 自訂房間房主斷線：真的開伺服器、四個人，其他人照打、同一場、比分不歸零（約 1 分鐘，不開瀏覽器）

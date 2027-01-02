@@ -809,14 +809,15 @@ export function createGameCore(S = {}) {
     if (!NET.srvStalled) NET.goneN = 0;
     NET.srvStalled = true;
     const now = performance.now();
-    if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (!netRanked() && VM.on && w) srvGoneCheck(w); }
+    if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (VM.on && w) srvGoneCheck(w); }
     if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
   }
   function srvGoneCheck(w) {
     if (!NET.tx?.alive) return;
     NET.tx.alive(1400).then(ok => {
       if (!NET.srvStalled || VM.wire !== w || !VM.on || VM.host) return;
-      NET.goneN = ok ? (NET.goneN || 0) + 1 : 0; if (NET.goneN < (NET.peers.size ? 20 : 6)) return;
+      NET.goneN = ok ? (NET.goneN || 0) + 1 : 0; if (NET.goneN < (NET.peers.size && !netRanked() ? 20 : 6)) return;
+      if (netRanked()) { if (!NET.goneUp && !NET.rkGone) { NET.goneUp = 1; globalThis.errReport?.note('game', '積分賽：連線正常但伺服器上沒有這場', { sc: String(VM.sc) }); cwGone('這場已經中斷', () => { NET.goneUp = NET.goneN = 0; cwGoneOff(); }); } return; }   // 27-01-02 以前只有一般房間會收，積分賽永遠停著、還一直換線 → 給他「回大廳」；比賽又送來了就自己收掉（vmWireReceive）
       NET.goneN = 0; NET.srvStalled = false; console.warn('[伺服器裁判] 這場已經不在伺服器上');
       globalThis.errReport?.note('game', '一般房間：連線正常但伺服器上沒有這場，收回等待', { sc: String(VM.sc) });
       netStatus('這場已經中斷，請重新準備', 'warn'); toast('這場已經中斷，請重新準備', 5000);
@@ -1666,7 +1667,7 @@ export function createGameCore(S = {}) {
     if (from === 'srv' && (w.ackAt == null || w.rxAt - w.ackAt >= (w.rxAt - w.late < 1500 ? 150 : 800))) { w.ackAt = w.rxAt; NET.tx?.publish('match-frame-ack', { session: d.session, frame: d.frame }); }
     if (!!d.paused !== !!VM.netPaused) { VM.netPaused = !!d.paused; if (!VM.netPaused && VM.ball) VM.ball.wirePath = null;   /* 12-26 恢復的第一格：停住時的舊球路不能照暫停的時間往前推，球會跳一下再滑回來 */ netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '連線已恢復：比賽繼續', VM.netPaused ? 'warn' : 'ok'); }
     if (VM.netPaused && w.rxAt - (w.pauseSay || 0) > 2500) { w.pauseSay = w.rxAt; vmSay('比賽已暫停：等待連線恢復', 'warn', 3000); }
-    if (VM.hostId === 'srv' && NET.srvStalled) { NET.srvStalled = false; netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '已恢復連線：比賽由伺服器裁判', VM.netPaused ? 'warn' : 'ok'); }
+    if (VM.hostId === 'srv' && NET.srvStalled) { NET.srvStalled = false; if (NET.goneUp) { NET.goneUp = 0; cwGoneOff(); } netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '已恢復連線：比賽由伺服器裁判', VM.netPaused ? 'warn' : 'ok'); }
     if (d.round !== previousRound && d.server !== NET.me) vmDropHeld();
     const now = performance.now();
     vmWireClock(w, d.at, now, from); d.t0 = vmWireT0(w, d);   /* t0：這條球路在自己時間的起點；對時改了，下一筆才跟著改（差的那段慢慢收，不會跳） */
@@ -1683,7 +1684,8 @@ export function createGameCore(S = {}) {
     if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
     w.mySrv = null;   /* 伺服器那邊有球了＝發球算數 */
     const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
-    const seen = !hadFrame && d.event && d.event.kind === 'serve' && d.event.actor !== NET.me ? tossHandoff(d.event.actor) : null;   /* 12-14：發球的第一格，從拋起來的球接過去 */
+    const own = d.event?.actor === NET.me && !VM.subMe;   // 27-01-02 電腦代打中的「我」碰球：跟別人碰的一樣畫、一樣出聲
+    const seen = !hadFrame && d.event && d.event.kind === 'serve' && !own ? tossHandoff(d.event.actor) : null;   /* 12-14：發球的第一格，從拋起來的球接過去 */
     const flown = !seen && !!b.wirePath, before = seen ? seen.clone() : vmWireAt(b, now); if (b.wireVisualError) before.add(b.wireVisualError);
     if (b.dvHold && (d.ball.floor || d.ball.fl || (b.wirePath && b.wirePath.k !== b.dvHold.k) || now - b.dvHold.t > b.dvHold.ms + 60)) b.dvHold = null;   /* 1/1 沒撲到、球落地了：不要再把球拉回他手邊 */
     if (flown && b.dvHold) { before.copy(b.dvHold.p); if (d.event && d.event.actor === b.dvHold.id) b.dvHold = null; }   /* 12-30 電腦撲救：球貼在他手上等消息，消息到了就從手上飛走（07-z-dive-lead.js） */
@@ -1701,10 +1703,10 @@ export function createGameCore(S = {}) {
     b.wireFrame = d;
     const event = d.event, eventKey = `${d.round}:${event?.seq}:${event?.n || 0}`;
     if (event && w.eventSeen !== eventKey) {
-      w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me; if (event.kind === 'block' && !b.mine) b.blkEase = now;   /* 別人攔到：畫面上的球已經多飛過網一點，快快彈回去，不要慢慢滑、從網子中間穿過 */
+      w.eventSeen = eventKey; b.lk = event.kind; b.mine = own; if (event.kind === 'block' && !b.mine) b.blkEase = now;   /* 別人攔到：畫面上的球已經多飛過網一點，快快彈回去，不要慢慢滑、從網子中間穿過 */
       if (event.kind === 'set') vbMarkSet(b);
       if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
-      if (event.actor !== NET.me) {
+      if (!own) {
         b.setTo = null;   // 我上一次舉快攻指定的人：別人碰過就不算了
         sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
         if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v, b);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
@@ -2138,6 +2140,7 @@ export function createGameCore(S = {}) {
   function chestPair(H, ids) { const c = emoPos(H.by); if (!H.c || ids.length < 3 || !c) return ids; const d = (id) => { const p = emoPos(id); return p ? emoD(p, c) : 99; }; return [H.by, ids.filter((id) => id !== H.by).sort((x, y) => d(x) - d(y) || (x < y ? -1 : 1))[0]]; }
   function cupGoMsg(...a) { return S.cupGoMsg ? S.cupGoMsg(...a) : undefined; }
   const CUP_WATCH = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('watch') === '1' && q.get('ranked') === '1' && /^wch[A-Za-z0-9_-]{4,30}$/.test(q.get('me') || ''); } catch (e) { return false; } })();
+  function cwGoneOff() { document.getElementById('cw-gone')?.remove(); document.body.classList.remove('cw-gone'); window.__leavingOk = false; }
   function cwGone(code, again) {
     if (document.getElementById('cw-gone')) return;
     window.__leavingOk = true; document.body.classList.add('cw-gone');   // 後面的「連線不穩」大字不用再跳
@@ -2321,9 +2324,10 @@ export function createGameCore(S = {}) {
   const HL = { snd: [], buf: [], old: [], oldP: [], oldAt: 0, el: 0, ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
   function hlTouch(id, k, spd) {
     if (!VM.on || RP.on || !id) return;
-    const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0 });
+    const sub = id === vmMe() && !!VM.subMe;   // 27-01-02 電腦替我打的：不算我的
+    const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0, sub });
     if (L.length > 60) L.splice(0, L.length - 60);
-    if (typeof shareNote === 'function') shareNote(id, k, spd);   /* 12-16 分享成績圖：自己碰球的那一瞬間（09-z-share.js） */
+    if (!sub && typeof shareNote === 'function') shareNote(id, k, spd);   /* 12-16 分享成績圖：自己碰球的那一瞬間（09-z-share.js） */
   }
   function hlReset(...a) { return S.hlReset ? S.hlReset(...a) : undefined; }
   function hlOnPoint(...a) { return S.hlOnPoint ? S.hlOnPoint(...a) : undefined; }

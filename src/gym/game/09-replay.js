@@ -49,7 +49,10 @@ function recFrame(t, idOf) {
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
   /* 12-22 連線（伺服器／別人當主機）時電腦的 swingT 一直是 0：撲救姿勢（10～12、24）以前被換成預備動作，精華認不出電腦撲救（同 13-match-6v6.js 倒地不轉身的判斷） */
-  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 ? a.pose : a.antic ? a.antic : a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : 0, a.color, a.name, a.ch, aiBs(a));
+  if (VM.on) for (const a of VM.ai.values()) {
+    npcRow(a.id, a.av.g, a.y, a.swingT > 0 ? a.pose : a.antic ? a.antic : a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : 0, a.color, a.name, a.ch, aiBs(a));
+    if (a.id === vmMe()) { const r = ppl.pop(); for (const k of [1, 2, 3, 4, 5, 9]) ppl[0][k] = r[k]; }   // 27-01-02 電腦代打的我：還是「me」那一列，位置和動作照電腦的（以前重播有兩個我）
+  }
   if (VB.npc) npcRow('npc', VB.npc.av.g, 0, VB.npc.up > 0 ? 2 : 0, '#30A46C', '陪練', VB.npc.ch);
   if (RK.on) { for (const P of Object.values(RK.P)) if (P.ai && P.av) npcRow('rkai', P.av.g, P.jy, P.swing ? (P.swing.over ? 7 : 8) : 6, '#E5484D', P.name, P.ch); const q = RK.ballM.position; bl.push([recId(RK.ballM), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), RK.b.held != null ? 1 : 0, RK.k]); }
   return { t, b: bl, p: ppl };
@@ -570,9 +573,10 @@ const HL_SND = new Set(['spike', 'serve', 'hit', 'tip', 'set', 'bump', 'overhead
 // 精華剪輯用的碰球紀錄（2026-12-02）：誰（代號、隊伍）、什麼時候、哪一種、碰完球速；最多留 60 筆
 function hlTouch(id, k, spd) {
   if (!VM.on || RP.on || !id) return;
-  const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0 });
+  const sub = id === vmMe() && !!VM.subMe;   // 27-01-02 電腦替我打的：不算我的
+  const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0, sub });
   if (L.length > 60) L.splice(0, L.length - 60);
-  if (typeof shareNote === 'function') shareNote(id, k, spd);   /* 12-16 分享成績圖：自己碰球的那一瞬間（09-z-share.js） */
+  if (!sub && typeof shareNote === 'function') shareNote(id, k, spd);   /* 12-16 分享成績圖：自己碰球的那一瞬間（09-z-share.js） */
 }
 function hlSound(k, q, pos) {
   if (!VM.on || RP.on || !HL_SND.has(k)) return;
@@ -710,13 +714,12 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   const mk = (st0, en, id, hitR, title, kd) => {
     const s0 = Math.max(0, st0, en - HL_MAX), clip = frames.filter((f) => f.t >= s0 && f.t <= en).map((f) => ({ t: f.t - s0, b: f.b, p: f.p, it: f.it }));   /* it＝道具模式的道具（07-z-fun-items） */
     hlAddToss(clip);
-    const mine = !!id && id === vmMe();
-    return { snd: snd.filter((e) => e.t - t0 >= s0 && e.t - t0 <= en).map((e) => ({ ...e, t: e.t - t0 - s0 })), sc: VM.sc ? (vmTeamOf(vmMe()) === 1 ? [VM.sc[1], VM.sc[0]] : [...VM.sc]) : null, kmh: ['spike', 'hit', 'serve'].includes(kd) && team >= 0 && i >= 0 && T[i].spd > 0 ? Math.round(T[i].spd * 3.6) : 0, frames: clip, by: mine ? 'me' : id, hit: hitR != null ? hitR - s0 : null, title, kind: kd, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0, mine };   // m＝第幾場（不同場的電腦會用一樣的代號）
+    return { snd: snd.filter((e) => e.t - t0 >= s0 && e.t - t0 <= en).map((e) => ({ ...e, t: e.t - t0 - s0 })), sc: VM.sc ? (vmTeamOf(vmMe()) === 1 ? [VM.sc[1], VM.sc[0]] : [...VM.sc]) : null, kmh: ['spike', 'hit', 'serve'].includes(kd) && team >= 0 && i >= 0 && T[i].spd > 0 ? Math.round(T[i].spd * 3.6) : 0, frames: clip, by: id && id === vmMe() ? 'me' : id, hit: hitR != null ? hitR - s0 : null, title, kind: kd, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
   };
-  const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
+  const who = (id, sub) => id === vmMe() && sub ? NET.name : vmName(id), bySub = T.filter((e) => e.id === by).pop()?.sub, me = !!by && by === vmMe() && !bySub, name = by ? who(by, bySub) : '';
   const sc = mk(st, d, by, hit ? hit.t : null, by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind);
   if (me) HL.mine.push(sc); if (typeof rpzTrim === 'function') rpzTrim();
-  if (def && def.id === vmMe() && !(me && def.team === team)) HL.mine.push(mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `你 ${def.title}`, 'dig'));   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
+  if (def && def.id === vmMe() && !def.sub && !(me && def.team === team)) HL.mine.push(mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `你 ${def.title}`, 'dig'));   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
   /* 12-23 使用者「我覺得精華可以從第一人稱或第三人稱選一個比較好的視角（每球可能不一樣）然後選該球前三好的操作播出來最多三段也可能只有一段」：
      得分那一下一定播、放最後（播到球落地）；前面照時間順序接最多 HL_TOP - 1 段好操作，沒有夠好的就只播得分那一段。
      全部加起來最多 HL_PLAY 秒（剪得比較晚就再少一點），放不下的不播；視角在 hlPickView 選，一段一個、不再倒帶重播 */
@@ -737,7 +740,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     const F = all.filter((f) => f.t - t0 >= a && f.t - t0 <= b).map((f) => ({ t: f.t - t0 - a, b: f.b, p: f.p, it: f.it })); hlAddToss(F);
     return { snd: HL.snd.filter((e) => e.t - t0 >= a && e.t - t0 <= b).map((e) => ({ ...e, t: e.t - t0 - a })), frames: F, by: id && id === vmMe() ? 'me' : id, hit: h != null ? h - a : null, title, kind: kd, court: sc.court, m: sc.m, early, pick: true };
   };
-  const clips = evs.sort((a, b) => a.r - b.r).map((e) => seg(e.r - HL_EV_A, e.r + HL_EV_B, e.id, e.r, `${e.id === vmMe() ? '你' : vmName(e.id)} ${e.title}`, e.kind, true)).filter((c) => c.frames.length > 20);
+  const clips = evs.sort((a, b) => a.r - b.r).map((e) => seg(e.r - HL_EV_A, e.r + HL_EV_B, e.id, e.r, `${who(e.id, e.sub)} ${e.title}`, e.kind, true)).filter((c) => c.frames.length > 20);
   clips.push(seg(a0, de, by, hit ? hit.t : null, sc.title, kind, false));
   hlWipe(() => { if (!hlOpen(clips, false)) hlFree(); });
   return true;
