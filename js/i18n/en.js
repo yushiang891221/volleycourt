@@ -885,6 +885,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "扣球":"Spike",
 "發球":"Serve",
 "登入後開放":"Sign in to unlock",
+"登入就能玩這些":"Sign in to play these",
 "快速 2 對 2":"Quick 2v2",
 "不用登入，馬上打":"Play now, no sign-in",
 "登入可以存紀錄、打積分":"Sign in to save your record and play ranked",

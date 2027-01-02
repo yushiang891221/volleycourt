@@ -19,5 +19,6 @@ assert(/module\(\)[^\n]*js\/guest-lobby\.js/.test(pick), '新舊大廳都要載 
 assert(/function connectLobby\(\)\{if\(client\|\|guest\(\)\)return;/.test(lobby), '訪客不能連大廳');
 for (const s of ["() => guest() || import('./friends.js')", "initMailBadge=()=>guest()||", "initInvite=()=>guest()||", 'function welcome(){\n if(guest())return;']) assert(lobby.replace(/\r/g, '').includes(s), `訪客不該跑：${s}`);
 assert(/function entered\(\) \{\r?\n  if \(guest\(\)\)/.test(nw) && /pullTeam\(force\) \{\r?\n  if \(guest\(\)/.test(nw), '訪客不讀戰績和球隊聊天');
+assert((nw.match(/登入就能玩這些/g) || []).length === 1 && !/'l2-slk'|'l2-gchat'/.test(nw) && /html\.guest #l2 \.l2-top \.g-off, html\.guest #l2 \.l2-chat \{ display: none/.test(css), '訪客大廳只說一次要登入，上面鎖住的圖示和聊天不顯示');
 for (const [n, t] of [['js/guest-lobby.js', gl], ['css/guest-lobby.css', css], ['js/guest.js', guest]]) assert(!/\p{Extended_Pictographic}/u.test(t), `${n} 不能有 emoji`);
 console.log('PASS 訪客大廳：功能代號、鎖頭、不連大廳、不讀帳號資料');

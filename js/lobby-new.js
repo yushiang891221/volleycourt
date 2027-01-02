@@ -108,9 +108,11 @@ const S = {
 for (const [k, g] of [['rank', 'ranked'], ['four', 'ranked'], ['room', 'room'], ['cup', 'cup']]) S[k].dataset.g = g;
 S.back = strip('back', '返回隊伍', '#22345E', CR, .44);   // 有隊伍的隊長按「換模式」回到左邊時才有
 const fast = strip('quick', '快速 2 對 2', '#FFB81C', INK, .5); fast.dataset.gquick = ''; fast.querySelector('small').textContent = '不用登入，馬上打';   // 訪客才有
-function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變暗、寫「登入後開放」
+// 01-02 訪客整個大廳只說一次要登入：三張鎖住的卡下面這顆，按了登入。鎖住的卡、貼紙自己不掛鎖、不寫字，按了一樣是登入
+const join = btn('l2-join'); join.append(mk('span', '', '登入就能玩這些')); join.onclick = () => window.VBGuest.login();
+function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變暗
   const l = away ? [S.rank, ...(has4() ? [S.four] : []), S.back] : guest() ? [fast, S.free, S.rank, S.room, S.cup] : [S.rank, ...(has4() ? [S.four] : []), S.room, S.cup, S.free]; if (!guest()) fast.remove(); if (!has4()) S.four.remove(); if (away) for (const k of ['room', 'cup', 'free']) S[k].remove(); else S.back.remove(); de.classList.toggle('l2-c4', has4()); modes.classList.toggle('lead', !guest());
-  l.forEach((b, i) => { b.style.setProperty('--i', l.length - 1 - i); modes.append(b); });
+  l.forEach((b, i) => { b.style.setProperty('--i', l.length - 1 - i); modes.append(b); }); guest() && !away ? modes.append(join) : join.remove();
 }
 arrange(); S.four.querySelector('small').textContent = '一般模式';
 const open = (panel, ...a) => import('./lobby-panels.js?v=1230a').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
@@ -122,9 +124,9 @@ S.back.onclick = () => setAway(false);
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
 S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('大型盃賽還在載入，請稍後再試')));
 const sub = (k, t) => lockSub(S[k], t);
-function lockSub(b, t) {   // 海報下面的小字；鎖住的換成鎖頭＋「登入後開放」
+function lockSub(b, t) {   // 海報下面的小字；鎖住的：大廳左邊的不寫字（join 那顆說一次），練習裡面的換成鎖頭＋「登入後開放」
   const s = b.querySelector('small'), lk = locked(b.dataset.g); b.classList.toggle('lk', lk);
-  if (lk) { if (!s.firstElementChild) { s.innerHTML = window.VBGuest.LOCK_ICON; s.append(mk('span', '', window.VBGuest.LOCK_TEXT)); } } else if (s.textContent !== t || s.firstElementChild) s.textContent = t;
+  if (lk && b.parentNode === modes) s.textContent = ''; else if (lk) { if (!s.firstElementChild) { s.innerHTML = window.VBGuest.LOCK_ICON; s.append(mk('span', '', window.VBGuest.LOCK_TEXT)); } } else if (s.textContent !== t || s.firstElementChild) s.textContent = t;
 }
 // 幾間房在等人（js/lobby.js renderRooms 發的）
 let rooms = [];
@@ -509,9 +511,7 @@ if (DEMO) { members = Array.from({ length: Math.min(6, DEMO) }, (_, i) => ({ id:
 drawMe(); drawParty(); drawRank(); drawJersey(); setCh('lobby'); sortTop();
 // 訪客狀態變了（剛開網頁、帳號服務回來）：整個重畫一次
 function drawGuest() {
-  const g = guest(); arrange(); drawMe(); drawRank(); for (const k of ['room', 'cup']) if (g || S[k].classList.contains('lk')) sub(k, ''); sortTop(); side.querySelector('.l2-slk')?.remove(); if (g) side.append(mk('small', 'l2-slk', window.VBGuest.LOCK_TEXT));
-  let c = chat.querySelector('.l2-gchat'); if (!g) { c?.remove(); return; }
-  if (!c) { c = mk('span', 'l2-gchat'); const s = mk('small'); s.innerHTML = window.VBGuest.LOCK_ICON; s.append(mk('span', '', window.VBGuest.LOCK_TEXT)); c.append(mk('b', '', '聊天'), s); chat.append(c); }
+  const g = guest(); arrange(); drawMe(); drawRank(); for (const k of ['room', 'cup']) if (g || S[k].classList.contains('lk')) sub(k, ''); sortTop();
 }
 if (guest()) drawGuest(); addEventListener('vb-guest', drawGuest);
 addEventListener('vb-settings-change', () => { drawMe(); drawParty(); });

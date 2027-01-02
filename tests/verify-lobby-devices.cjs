@@ -72,6 +72,14 @@ const OVER = (sel) => `(() => { const p = document.querySelector(${JSON.stringif
   if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.add('超出畫面');
   for (let i = 0; i <= 12; i++) for (let j = 0; j <= 4; j++) for (const h of document.elementsFromPoint(r.left + r.width * i / 12, r.top + r.height * j / 4)) { const k = !p.contains(h) && h.closest('#l2 :is(.l2-card, .l2-stk, .l2-chat, .l2-btn, .l2-ic, .l2-me, .l2-who), .cr-pill, #maint-banner'); if (k && k !== p) bad.add(k.dataset.k || k.dataset.m || k.textContent.trim().slice(0, 8)); }
   for (const e of document.querySelectorAll('#l2 .l2-stk b, #l2 .l2-stk svg, #l2 .l2-chat')) if (e.checkVisibility({ opacityProperty: true }) && hit(e.getBoundingClientRect())) bad.add((e.closest('.l2-stk') || e).textContent.trim().slice(0, 8)); return [...bad]; })()`;
+// 01-02 訪客的大廳：鎖住的圖示和聊天不顯示、沒有鎖頭、整個畫面只說一次要登入；鎖住的每一張、那顆按鈕、左上的登入，按了都是登入
+const PO = process.env.PO || 'zh', JOIN = { zh: '登入就能玩這些', en: 'Sign in to play these', ja: 'ログインで全部遊べます' }[PO];
+const GUEST = `(() => { const on = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }), q = (s) => [...document.querySelectorAll('#l2 ' + s)].filter(on), j = document.querySelector('#l2 .l2-join'), r = j?.getBoundingClientRect(), bad = [];
+  const top = q('.l2-top .l2-ic').map((e) => e.dataset.l2).filter((k) => k !== 'full').sort().join(); if (top !== 'info,line,news,pen,set,threads') bad.push('上面那一排是 ' + top);
+  if (q('.g-lk, .guest-lock, .l2-chat').length) bad.push('還有鎖頭或聊天'); if (!j || !on(j)) return [...bad, '沒有登入的按鈕'];
+  const said = document.querySelector('#l2').innerText.split(${JSON.stringify(JOIN)}).length - 1; if (said !== 1 || /登入後開放|Sign in to unlock|ログインで開放/.test(document.querySelector('#l2').innerText)) bad.push('要登入這句話說了 ' + said + ' 次');
+  for (const e of q(':is(.l2-modes .l2-card, .l2-stk)')) { const c = e.getBoundingClientRect(); if (c.left < r.right && c.right > r.left && c.top < r.bottom - 1 && c.bottom > r.top + 1) bad.push('登入的按鈕壓到 ' + (e.dataset.k || e.textContent)); }
+  return bad; })()`;
 let base = '';
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}/`; const bad = [];
@@ -91,11 +99,15 @@ let base = '';
       await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await b.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, top, bottom } });
       await b.send('Page.navigate', { url: base + 'privacy.html' }); await b.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`);
-      await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', '${process.env.PO || 'zh'}'); sessionStorage.setItem('vb.pwa.skip', '1')`);
+      await b.ev(`localStorage.clear(); localStorage.setItem('vb.trial.done', '1'); localStorage.setItem('vb.guide.lobby', '1'); localStorage.setItem('po.lang', '${PO}'); sessionStorage.setItem('vb.pwa.skip', '1')`);
       await b.send('Page.navigate', { url: base + 'index.html?ui=new' }); await b.until('開始畫面', `document.readyState === 'complete' && document.getElementById('intro')?.open && !!document.querySelector('#start')`); await sl(500);
       const see = async (what, sel, min, T = top) => { let r; for (const t0 = Date.now(); ;) { r = await b.ev(LOOK(sel, side, T, side, 0)); if ((r.n >= min && !r.bad.length) || Date.now() - t0 > 5000) break; await sl(200); }   /* 線上機器慢、動畫還沒停：最多等 5 秒，排好就過 */ await b.shot(`${name}-${what}`); if (r.n < min) bad.push(`${name}・${what} 只看到 ${r.n} 個（要 ${min}）`); for (const x of r.bad) bad.push(`${name}・${what}：${x}`); };
       await see('開始', '#start', 1);
       await b.ev(`document.querySelector('#start').click()`); await b.until('進大廳', `window.VBIntro?.entered === true && !!document.querySelector('.l2-me') && !!document.querySelector('#lobby-net')`); await sl(700);
+      await see('訪客大廳', '#l2 .l2-modes > *, #l2 .l2-top .l2-ic, #l2 .l2-stk, #l2 .l2-who', 16); for (const x of await b.ev(GUEST)) bad.push(`${name}・訪客大廳：${x}`);
+      for (const k of ['.l2-join', '.l2-me', '[data-k=rank]', '[data-k=room]', '[data-k=cup]', '.l2-stk:nth-of-type(1)', '.l2-stk:nth-of-type(2)', '.l2-stk:nth-of-type(3)']) {
+        await b.tap(await b.at('#l2 ' + k)); try { await b.until('登入', `!!document.querySelector('.acct .acct-skip')`, 5000); await b.ev(`document.querySelector('.acct .acct-skip').click()`); await sl(200); if (await b.ev(`!!document.querySelector('.acct')`)) throw 0; } catch (e) { bad.push(`${name}・訪客大廳：按 ${k} 沒有開登入，或按「先不登入」後又跳出來`); await b.ev(`document.querySelectorAll('.acct').forEach((e) => e.remove())`); } }
+      await b.ev(`document.querySelector('#l2 .l2-modes [data-k=free]').click()`); await sl(600); if (await b.ev(`document.querySelector('#l2 .l2-join').checkVisibility({ visibilityProperty: true })`)) bad.push(`${name}・訪客大廳：選練習的時候登入的按鈕要收走`); await b.ev(`document.querySelector('#l2 .l2-modes [data-k=free]').click()`); await sl(500);
       // 訪客看不到的也攤出來量：四張玩法卡（照登入後的順序）、上面十二顆
       await b.ev(`document.documentElement.classList.remove('guest'); document.querySelectorAll('#l2 .g-lk').forEach((e) => e.remove()); document.querySelectorAll('.l2-top .l2-ic').forEach((e) => { e.hidden = false; });
         const m = document.querySelector('#l2 .l2-modes'); m.classList.add('lead'); for (const e of [...m.children]) if (!['rank', 'room', 'cup', 'free'].includes(e.dataset.k)) e.remove(); ['rank', 'room', 'cup', 'free'].forEach((k, i) => { const e = m.querySelector('[data-k=' + k + ']'); e.style.setProperty('--i', 3 - i); m.append(e); }); 1`);

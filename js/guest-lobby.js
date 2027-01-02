@@ -20,7 +20,7 @@ addEventListener('click', (e) => {
   if (key === 'quick') { stop(e); quick(); return; }
   if (blocked(key)) { stop(e); ask(key); }
 }, true);
-const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+const stop = (e) => { e.preventDefault(); e.stopPropagation(); };   // 不能用 stopImmediatePropagation：js/tap-fix.js 在後面也要聽到這一下，不然手機會以為沒按到、0.12 秒後再補按一次，登入畫面疊兩層（01-02）
 // 按 Enter 打字的快捷鍵：訪客沒有聊天
 addEventListener('keydown', (e) => { if (e.key === 'Enter' && isGuest() && globalThis.VBIntro?.entered && !document.querySelector('dialog[open]') && !e.target.closest?.('button, a, input, textarea, select')) e.stopImmediatePropagation(); }, true);
 
@@ -29,14 +29,15 @@ let going = false;
 export function quick() { if (going) return; going = true; import('./guest-wait.js').then((m) => { going = false; m.guestQuick(); }).catch(() => { const u = TRIAL_URL; if (globalThis.VBGo) VBGo(u); else location.href = u; }); }
 addEventListener('pageshow', (e) => { if (e.persisted) going = false; });
 
-// ---- 畫鎖頭：小按鈕角落一顆；新大廳左邊的海報、聊天自己寫「登入後開放」
+// ---- 畫鎖頭：小按鈕角落一顆。新大廳（#l2）01-02 起不掛鎖：上面那一排鎖住的不顯示（g-off），卡片和貼紙變暗，左邊只有一顆「登入就能玩這些」（js/lobby-new.js 的 join）
 function paint() {
   const g = isGuest();
   if (!g) { document.querySelectorAll('.g-lk, #guest-quick').forEach((x) => x.remove()); return; }
-  if (!$('guest-css')) { const l = document.createElement('link'); l.id = 'guest-css'; l.rel = 'stylesheet'; l.href = 'css/guest-lobby.css?v=1229e'; document.head.append(l); }
+  if (!$('guest-css')) { const l = document.createElement('link'); l.id = 'guest-css'; l.rel = 'stylesheet'; l.href = 'css/guest-lobby.css?v=270102'; document.head.append(l); }
   for (const el of document.querySelectorAll(ALL)) {
     const key = keyOf(el); if (!blocked(key) || el.matches('.l2-card, .l2-chat, .l2-me, .players.panel, #lobby-shell .chat, #my-summary')) continue;
     if (!el.dataset.gt) { el.dataset.gt = '1'; el.title = LOCK_TEXT; }
+    if (el.closest('#l2')) { el.classList.add('g-off'); continue; }
     if (!el.querySelector(':scope > .g-lk')) { const s = document.createElement('span'); s.className = 'g-lk'; s.innerHTML = LOCK_ICON; el.append(s); }
   }
   if (!isNew) old();
