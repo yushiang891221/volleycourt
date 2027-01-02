@@ -63,7 +63,7 @@ console.log('PASS 撲救碰球：回放和當下都碰在手上');
 //   用伺服器的比賽核心真的扣 40 顆，一格一格跑：碰球那一刻球要在人前面夠遠（不插進頭和背）、又不能遠到手碰不到；遊戲裡的位置、球路跟沒有這段時一模一樣
 (async () => {
   const { pathToFileURL } = require('node:url'), D = path.join(__dirname, '../server/match/'), { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href); require('../js/court-formations.js');
-  const lead = read('src/gym/game/07-z-dive-lead.js'), DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
+  const lead = process.env.LEAD ? fs.readFileSync(process.env.LEAD, 'utf8').replaceAll('\r\n', '\n') : read('src/gym/game/07-z-dive-lead.js'), DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
   const run = (on) => {
     let clock = 1e5; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM, R = [], trace = []; g.setState(JSON.parse(fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'))); g.walk.x = g.walk.z = 40; g.GAME_RNG.s = 7;
     g.vmApplyRoomRules({ to: 99, bestOf: 1, tactics: 'roles' }); g.VB.ts = 0.7; g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(6).fill(null), Array(6).fill(null)]);
@@ -91,9 +91,12 @@ console.log('PASS 撲救碰球：回放和當下都碰在手上');
   // 6. 連線看電腦：消息晚一趟網路，畫面上先撲、球貼手等一下。猜錯人會抽一下 → 真的對打 20 分鐘，先撲的要幾乎都真的撲；一定只在加入者那邊、有時限
   { let clock = 1e6; const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM; g.setState(JSON.parse(fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'))); g.walk.x = g.walk.z = 40; g.GAME_RNG.s = 11;
     g.vmApplyRoomRules({ to: 999, bestOf: 1, tactics: 'roles' }); g.VB.ts = 0.7; g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, [Array(6).fill(null), Array(6).fill(null)]);
-    const L = new Function('THREE', 'clamp', 'VM', 'VB', 'balls', 'vmW', 'vmL', 'vmSide', 'vmPos', 'vmTouchNow', 'DIVE_D', 'window', lead + '\nreturn { dvlPlan, dvlMine, dvlSure, dv0 };')({ Vector3: class extends V3 { length() { return Math.sqrt(this.lengthSq()); } } }, clamp, V, g.VB, g.balls, g.vmW, g.vmL, g.vmSide, (id) => V.ai.get(id), () => V.touch, DIVE_D, {});
+    // 加入者那邊的電腦：a.x、a.z 停在開場的舊位置，真的站哪只有畫面上的人知道（27-01-02）
+    const seat = new Map([...V.ai.values()].map((a) => [a.id, { id: a.id, team: a.team, x: g.vmSide(a.team) * 6, z: 2, av: { g: { position: { x: 0, z: 0 } } }, _dvl: { x: 0.3, z: -0.2 } }]));
+    const L = new Function('THREE', 'clamp', 'VM', 'VB', 'balls', 'vmW', 'vmL', 'vmSide', 'vmPos', 'vmTouchNow', 'DIVE_D', 'window', lead + '\nreturn { dvlPlan, dvlMine, dvlSure, dv0 };')({ Vector3: class extends V3 { length() { return Math.sqrt(this.lengthSq()); } } }, clamp, Object.create(V, { host: { value: false }, ai: { value: seat } }), g.VB, g.balls, g.vmW, g.vmL, g.vmSide, (id) => { const p = seat.get(id).av.g.position, [x, z] = g.vmL(p.x, p.z); return { x, z }; }, () => V.touch, DIVE_D, {});
     const pre = [], real = [], last = {}, cool = {}; for (let f = 0; f < 60 * 60 * 20; f++) { clock += 1000 / 60; const t = f / 60;
-      if (V.phase === 'rally' && V.ball) for (const a of V.ai.values()) { if (L.dv0(a) || a.y > 0.05 || t < cool[a.id]) continue; const [x, z] = g.vmW(a.x, a.z), [px, pz] = g.vmW(a._px ?? a.x, a._pz ?? a.z), P = L.dvlPlan(a, x, z, (x - px) * 60, (z - pz) * 60); if (P && P[0] - P[8] <= 0.02 && L.dvlMine(a, P) && L.dvlSure(a, V.ball)) { cool[a.id] = t + 0.6; pre.push([a.id, t]); } }
+      for (const a of V.ai.values()) { const [x, z] = g.vmW(a.x, a.z), o = seat.get(a.id); o.av.g.position = { x: x + o._dvl.x, z: z + o._dvl.z }; o.pose = a.swingT > 0 ? a.pose : 0; }
+      if (V.phase === 'rally' && V.ball) for (const a of V.ai.values()) { const w = seat.get(a.id); if (L.dv0(w) || a.y > 0.05 || t < cool[a.id]) continue; const [x, z] = g.vmW(a.x, a.z), [px, pz] = g.vmW(a._px ?? a.x, a._pz ?? a.z), P = L.dvlPlan(w, x, z, (x - px) * 60, (z - pz) * 60); if (P && P[0] - P[8] <= 0.02 && L.dvlMine(w, P) && L.dvlSure(w, V.ball)) { cool[a.id] = t + 0.6; pre.push([a.id, t]); } }
       for (const a of V.ai.values()) { a._px = a.x; a._pz = a.z; } g.step(1 / 60); for (const a of V.ai.values()) { const q = L.dv0(a); if (q && !last[a.id]) real.push([a.id, t]); last[a.id] = q; } }
     const right = pre.filter((p) => real.some((r) => r[0] === p[0] && r[1] - p[1] > -0.1 && r[1] - p[1] < 0.2)).length; assert(pre.length >= 8 && right / pre.length >= 0.8, `先撲要猜得準：${right}／${pre.length}（真的撲 ${real.length} 次）`); console.log(`PASS 連線先撲：20 分鐘對打猜對 ${right}／${pre.length}，真的撲 ${real.length} 次`); }
   assert.match(lead, /if \(!VM\.host && VM\.wire && DVL\.pre\) dvlEarly/, '先撲、貼手等只有加入者做'); assert.match(lead, /ms: clamp\(netLat\('srv'\) \* 1000 \+ 70, 80, 170\)/, '貼手等最多 0.17 秒'); assert.doesNotMatch(lead, /NET\.tx|publish/, '不多送任何訊息');
@@ -104,7 +107,7 @@ console.log('PASS 撲救碰球：回放和當下都碰在手上');
       const W = guest ? Object.create(V, { host: { value: false } }) : V, step = new Function('THREE', 'clamp', 'VM', 'VB', 'balls', 'vmW', 'vmL', 'vmSide', 'vmPos', 'vmTouchNow', 'DIVE_D', 'window', src + '\nreturn dvlStep;')({ Vector3: class extends V3 { length() { return Math.sqrt(this.lengthSq()); } } }, clamp, W, g.VB, g.balls, g.vmW, g.vmL, g.vmSide, (id) => V.ai.get(id), () => V.touch, DIVE_D, {});
       for (let f = 0; f < 60 * 60 * 8; f++) { clock += 1000 / 60; const k0 = `${V.touch.team}${V.touch.n}${V.touch.last}`; g.step(1 / 60); const k1 = `${V.touch.team}${V.touch.n}${V.touch.last}`, B = V.ball && V.ball.m.position;
         for (const a of V.ai.values()) { const [x, z] = g.vmW(a.x, a.z), dv = a.pose >= 10 && a.pose <= 12 && a.swingT > 0, m = a.wf > V.t, o = a._dvl ? [a._dvl.x, a._dvl.z] : [0, 0], l0 = Math.hypot(...o), av = a._fav || (a._fav = { g: { rotation: { y: 0 } } }); a.wfNet = m;
-          if (B && !dv) av.g.rotation.y = Math.atan2(B.x - x, B.z - z); step(a, av, x, z, 1 / 60); const q = a._dvl, l = Math.hypot(q.x, q.z);
+          if (B && !dv) av.g.rotation.y = Math.atan2(B.x - x, B.z - z); if (guest) { a.av.g.position.x = x + o[0]; a.av.g.position.z = z + o[1]; }   /* 加入者看的是畫面上的人 */ step(a, av, x, z, 1 / 60); const q = a._dvl, l = Math.hypot(q.x, q.z);
           if (m) { if (!a._m) { a._m = true; miss++; a._m0 = l0; } if (l > l0 + 0.002) out++; kept = Math.max(kept, l - a._m0); fast = Math.max(fast, Math.hypot(q.x - o[0], q.z - o[1])); if (av._dvMiss !== true) flag++; } else a._m = false;
           if (!dv) a._mD = false; else if (m) a._mD = true;   // 撲空的記號比撲救姿勢早一兩格結束：同一撲的尾巴不是「撲到」，對照版還在滑回去（差幾公釐），不能拿來比
           if (dv && !a._mD) sig.push(Math.round(q.x * 1e4), Math.round(q.z * 1e4)); if (dv && k0 !== k1 && V.touch.last === a.id) { hit++; if (av._dvMiss) flag++; } } } }

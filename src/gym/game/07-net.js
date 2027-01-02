@@ -2788,6 +2788,7 @@ function vmWireReceive(d, from) {
     if (event.kind === 'set') vbMarkSet(b);
     if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
     if (event.actor !== NET.me) {
+      b.setTo = null;   // 我上一次舉快攻指定的人：別人碰過就不算了
       sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
       if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v, b);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
       if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2], event.p[1]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */

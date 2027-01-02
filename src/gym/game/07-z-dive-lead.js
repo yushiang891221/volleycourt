@@ -64,9 +64,10 @@ function dvlKeep(a) {
 }
 // 會不會真的撲（猜錯人會抽一下）：來球夠快、人不在球路正中間、球還沒掉太低。比賽核心模擬 80 分鐘對打：真的撲 122 次，先撲 87 次、猜錯 5 次（沒猜到的照舊等消息）
 //   球剛從隊友身邊經過＝多半他已經碰到、只是消息還沒到 → 後面的人不要跟著撲
+const dvlAt = (a) => { const p = !VM.host && a.av?.g.position, S = a._dvl; return p && S ? vmL(p.x - S.x, p.z - S.z) : [a.x, a.z]; };   // 他真的站哪（連線時 a.x、a.z 是舊的；扣掉這裡自己挪的那一段）
 function dvlSure(a, b) {
-  const v = b.v.length(), h = Math.hypot(b.v.x, b.v.z) || 1, p = vmL(b.m.position.x, b.m.position.z), q = vmL(b.m.position.x + b.v.x / h, b.m.position.z + b.v.z / h), ux = q[0] - p[0], uz = q[1] - p[1];
-  if (v < 15.2 || b.m.position.y < 0.42 || Math.hypot(p[0] - (a.x - vmSide(a.team) * 0.4), p[1] - a.z) < 0.5) return false;
+  const v = b.v.length(), h = Math.hypot(b.v.x, b.v.z) || 1, p = vmL(b.m.position.x, b.m.position.z), q = vmL(b.m.position.x + b.v.x / h, b.m.position.z + b.v.z / h), ux = q[0] - p[0], uz = q[1] - p[1], s = dvlAt(a);
+  if (v < 15.2 || b.m.position.y < 0.42 || Math.hypot(p[0] - (s[0] - vmSide(a.team) * 0.4), p[1] - s[1]) < 0.5) return false;
   for (const id of VM.team[a.team] || []) { const o = id && id !== a.id && vmPos(id); if (!o) continue; const rx = p[0] - o.x, rz = p[1] - o.z, al = rx * ux + rz * uz; if (al > 0 && al < 1.6 && Math.abs(rx * uz - rz * ux) < 0.9) return false; }
   return true;
 }
@@ -76,6 +77,6 @@ function dvlHeld(b) {
 }
 const dv0 = (a) => a.pose >= 10 && a.pose <= 12 && (!VM.host || a.swingT > 0);   // 正在撲（av.fall 晚一格才有）
 function dvlMine(a, P) {   // 這一球是不是他的：同隊離碰球點最近的人
-  const p = vmL(P[1], P[3]), d = Math.hypot(p[0] - a.x, p[1] - a.z);
+  const p = vmL(P[1], P[3]), s = dvlAt(a), d = Math.hypot(p[0] - s[0], p[1] - s[1]);
   for (const id of VM.team[a.team] || []) { if (!id || id === a.id) continue; const q = vmPos(id); if (q && Math.hypot(q.x - p[0], q.z - p[1]) < d - 0.05) return false; } return true;
 }

@@ -82,7 +82,7 @@ function vmClaim(id) {
   const p2 = NET.peers.get(id); return !!p2 && (p2.pose === 19 || p2.pose === 3) && !((p2.y || 0) > 0.1);
 }
 function vmPos(id) {
-  if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }
+  const a = VM.ai.get(id); if (a) { const p = !VM.host && a.av?.g.position, [x, z] = p ? vmL(p.x, p.z) : [a.x, a.z]; return { x, z }; }   // 1/2 連線時電腦由伺服器動，這台的 a.x、a.z 停在開場那一點 → 看畫面上的人站哪（以前旁邊明明沒人也當成兩人同時碰球，球亂噴）
   if (id === vmMe()) { const [x, z] = vmL(walk.x, walk.z); return { x, z }; }
   const p2 = NET.peers.get(id); if (p2) { const [x, z] = vmL(p2.x, p2.z); return { x, z }; }
   return null;

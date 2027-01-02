@@ -265,6 +265,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
       const q = b.m.position, v = b.v; if (b.rest > 0.3 || b.floorHit || b.next || b.float || b.held || v.lengthSq() < 0.5 || (b.mine && performance.now() - b.mineT < 250) || Math.hypot(q.x - H.x, q.z - H.z) > 6 || !vbOwnSide(b)) continue;
       const up = Math.min(0, -9.8 + (b.acc ? b.acc.y : 0)) || -9.8, peak = q.y + v.y * v.y / (-2 * up), at = (t) => q.y + v.y * t + 0.5 * up * t * t, k = 0.12 * VB.ts;   // k＝按下去到離地，最快也要 0.1 秒多
       if (peak >= top + (Math.abs(vbCourt()?.lx || 0) > 2 ? 0.22 : 0.12) && !(peak < top + 0.37 && v.y + up * k < 0 && at(k) < top)) continue;
+      if (VM.on && ['spike', 'tip', 'hit'].includes(b.lk) && vmTouchNow().team !== vmTeamOf(vmMe())) continue;   // 對面打過來、我們還沒碰：照舊起跳（站著打會碰網）
       let d = 9, T = 0; for (let t = 0; t <= 0.9; t += 0.02) { const g = t * VB.ts, e = Math.hypot(q.x + v.x * g - H.x - vel[0] * t, at(g) - H.y, q.z + v.z * g - H.z - vel[1] * t); if (e < d) { d = e; T = t; } }
       if (d > R - 0.07) continue;
       if (VM.on && vmTouchNow().n !== 2) {   // 還沒舉：隊友離那裡比我近（或差不多）＝可能是他的球，照舊起跳
