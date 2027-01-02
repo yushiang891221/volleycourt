@@ -10649,7 +10649,7 @@ function updateWalk(dt) {
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (walk.ekL) { if (!keyMoving && !(typeof emoLieCam === 'function' && emoLieCam())) { const k = Math.exp(-9 * dt); walk.ekL *= k; walk.ekF = (walk.ekF || 0) * k; if (walk.ekL < 0.004) walk.ekL = walk.ekF = 0; } if (!tpActive()) { camera.position.y -= walk.ekL; camera.position.x -= Math.sin(walk.yaw) * (walk.ekF || 0); camera.position.z -= Math.cos(walk.yaw) * (walk.ekF || 0); } }   // 12-30 躺平、擦地板（07-net.js emoKeyWalk）
   if (typeof earlyStep === 'function') earlyStep();   /* 早按也算（11-y-early.js）：落地、站起來的這一格就做 */
-  if (VB.shake > 0) { VB.shake = Math.max(0, VB.shake - dt); const a = VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3; camera.position.x += (fxRandom() - 0.5) * a; camera.position.y += (fxRandom() - 0.5) * a; camera.position.z += (fxRandom() - 0.5) * a; }
+  if (VB.shake > 0 || VB.sy) { camShake(dt); camera.position.y += VB.sy; camera.position.x += Math.cos(walk.yaw) * VB.sx; camera.position.z -= Math.sin(walk.yaw) * VB.sx; }
   // 12-10 使用者「第一人稱魚躍鏡頭要像身體倒下去」：往前撲那一下頭跟著身體往前栽（低頭、頭往撲的方向前伸），趴到地上再抬頭看前面；起身回正（側撲要翻一圈，不做）
   { const dv = walk.dive, fish = walk.diveFish === true && (!!dv || walk.down > 0.2), t = dv ? dv.t : 1;
     const tp = fish ? (t < 0.2 ? -0.5 * Math.min(1, t / 0.12) : -0.1) : 0, tf = fish ? (t < 0.2 ? 0.25 + t : 0.45) : 0, kd = Math.min(1, dt * (fish ? 14 : 5));
@@ -23590,6 +23590,16 @@ function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自�
 // 打擊感：鏡頭震動（秒數、最大幅度 m、多遠以內才震）
 const VB_HIT_SHAKE = { spike: [0.26, 0.085, 8], block: [0.26, 0.075, 8], bump: [0.16, 0.04, 5], dig: [0.16, 0.04, 5], set: [0.09, 0.016, 4], tip: [0.08, 0.014, 4] };
 function vbShake(t, amp) { if ((VB.shake || 0) > 0 && (VB.shakeA || 0) * VB.shake / (VB.shakeT || 1) >= amp) return; VB.shake = t; VB.shakeT = t; VB.shakeA = amp; }
+// 碰球的震動：往下一沉、彈回來、晃一兩下就停（2027-01-02 使用者「玩家視角更舒服」）。以前每一格各抽一個亂數，扣到那一下畫面一格上、一格下跳 5～8 公分，看起來是抖不是力道
+//   力道、多久停照舊用 VB_HIT_SHAKE；還在晃又碰到球就接著晃，不會跳一下
+const SHK = { l: 0, a: 0, d: 12, v: 0, u: 0 }, SHK_W = 2 * Math.PI * 4.5;   // 每秒晃 4.5 次
+function camShake(dt) {
+  const s = VB.shake || 0, c = Math.cos(SHK_W * dt), n = Math.sin(SHK_W * dt);
+  if (s > SHK.l || (s > 0 && VB.shakeA !== SHK.a)) { const v = (SHK.a = VB.shakeA) * SHK_W * 1.3; SHK.v = Math.min(SHK.v, -v); SHK.u = v * (fxRandom() < 0.5 ? -0.4 : 0.4); SHK.d = 3 / VB.shakeT; }
+  SHK.l = VB.shake = Math.max(0, s - dt); const d = SHK.d, e = Math.exp(-d * dt), go = (x, v) => { const q = (v + d * x) / SHK_W; return [e * (x * c + q * n), e * (v * c - (SHK_W * x + d * q) * n)]; };
+  [VB.sy, SHK.v] = go(VB.sy || 0, SHK.v); [VB.sx, SHK.u] = go(VB.sx || 0, SHK.u);
+  if (!VB.shake && Math.abs(VB.sy) + Math.abs(VB.sx) < 0.001) VB.sy = VB.sx = SHK.v = SHK.u = 0;
+}
 // 蓋滿畫面的一層（白光、壓暗、放射線）：亮一下再淡掉，播完真的收起來
 //   12-15：以前只是變透明、一直留著 → 顯示卡之後每一格都要多疊整個畫面（量到電腦每格多約 0.3 毫秒）；也不再為了重播強迫整頁重新排版
 function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
@@ -27262,7 +27272,7 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   if (!PF.cam) { PF.cam = { x: walk.x, z: walk.z, y: up }; PF.D = D; PF.p = p; }
   const c = PF.cam; { PF.dv = PF.dv ?? 0; PF.dv += ((walk.dive ? 1 : 0) - PF.dv) * E(walk.dive ? 40 : 3); /* 撲救：鏡頭晚一點跟上，才看得出人衝出去（12-29「還要再更即時」），落地後慢慢跟回來 */ const k = E(10 + 40 * PF.hb - 6 * PF.dv); c.x += (walk.x - c.x) * k; c.z += (walk.z - c.z) * k; } /* 攔網很近：飄到旁邊鏡頭要緊跟，手才在正中間 */ c.y += (up - c.y) * E(12);
   PF.D += clamp((D - PF.D) * E(D > PF.D ? 4 : 1.6), -2 * dt, 3.2 * dt); PF.p += clamp((p - PF.p) * E(6 + 10 * fk), -(0.9 + 2 * fk) * dt, (0.9 + 2 * fk) * dt);   /* 推近時球很快就跑出畫面：頭跟快一點 */
-  const w = place(PF.D * zoom), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.shake > 0 ? (fxRandom() - 0.5) * (VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3) : 0;
+  const w = place(PF.D * zoom), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.sy || 0;
   let X = x, Y = C.y0 + C.yk * w.d + c.y, Z = z, pp = PF.p + PF.tilt * 0.6 + PF.ap;
   let fov = pfWide(dt, fk, sk, js, need); camera.fov = fov; camera.updateProjectionMatrix(); const zoomTo = (k, see, g) => (PF[k] = PF[k] == null ? g : !see ? PF[k] : PF[k] + (g - PF[k]) * E(g > PF[k] ? 26 : 9));   // 拉近幾度慢慢變：球落地、球從身邊飛過時畫面不能一格跳過去；看不到球了就停在剛才那樣
   const hm = PF.hb * Math.min(1, fk * 1.2); if (hm <= 0.001) PF.bz = null; if (!sk) PF.sz = null; if (hm > 0.001) {   // 12-27 使用者「攔網要往手那邊放大不是整個人」「整個聚焦到手上那附近」：鏡頭升到手的高度、手在畫面中間；球更高就先看球

@@ -214,7 +214,7 @@ function pfPlace(dt, inX, inZ) {   // 只在 tpBegin 裡用；tpEnd 會還原眼
   if (!PF.cam) { PF.cam = { x: walk.x, z: walk.z, y: up }; PF.D = D; PF.p = p; }
   const c = PF.cam; { PF.dv = PF.dv ?? 0; PF.dv += ((walk.dive ? 1 : 0) - PF.dv) * E(walk.dive ? 40 : 3); /* 撲救：鏡頭晚一點跟上，才看得出人衝出去（12-29「還要再更即時」），落地後慢慢跟回來 */ const k = E(10 + 40 * PF.hb - 6 * PF.dv); c.x += (walk.x - c.x) * k; c.z += (walk.z - c.z) * k; } /* 攔網很近：飄到旁邊鏡頭要緊跟，手才在正中間 */ c.y += (up - c.y) * E(12);
   PF.D += clamp((D - PF.D) * E(D > PF.D ? 4 : 1.6), -2 * dt, 3.2 * dt); PF.p += clamp((p - PF.p) * E(6 + 10 * fk), -(0.9 + 2 * fk) * dt, (0.9 + 2 * fk) * dt);   /* 推近時球很快就跑出畫面：頭跟快一點 */
-  const w = place(PF.D * zoom), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.shake > 0 ? (fxRandom() - 0.5) * (VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3) : 0;
+  const w = place(PF.D * zoom), x = inX(w.x + c.x - walk.x), z = inZ(w.z + c.z - walk.z), sh = VB.sy || 0;
   let X = x, Y = C.y0 + C.yk * w.d + c.y, Z = z, pp = PF.p + PF.tilt * 0.6 + PF.ap;
   let fov = pfWide(dt, fk, sk, js, need); camera.fov = fov; camera.updateProjectionMatrix(); const zoomTo = (k, see, g) => (PF[k] = PF[k] == null ? g : !see ? PF[k] : PF[k] + (g - PF[k]) * E(g > PF[k] ? 26 : 9));   // 拉近幾度慢慢變：球落地、球從身邊飛過時畫面不能一格跳過去；看不到球了就停在剛才那樣
   const hm = PF.hb * Math.min(1, fk * 1.2); if (hm <= 0.001) PF.bz = null; if (!sk) PF.sz = null; if (hm > 0.001) {   // 12-27 使用者「攔網要往手那邊放大不是整個人」「整個聚焦到手上那附近」：鏡頭升到手的高度、手在畫面中間；球更高就先看球

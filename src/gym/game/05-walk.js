@@ -320,7 +320,7 @@ function updateWalk(dt) {
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (walk.ekL) { if (!keyMoving && !(typeof emoLieCam === 'function' && emoLieCam())) { const k = Math.exp(-9 * dt); walk.ekL *= k; walk.ekF = (walk.ekF || 0) * k; if (walk.ekL < 0.004) walk.ekL = walk.ekF = 0; } if (!tpActive()) { camera.position.y -= walk.ekL; camera.position.x -= Math.sin(walk.yaw) * (walk.ekF || 0); camera.position.z -= Math.cos(walk.yaw) * (walk.ekF || 0); } }   // 12-30 躺平、擦地板（07-net.js emoKeyWalk）
   if (typeof earlyStep === 'function') earlyStep();   /* 早按也算（11-y-early.js）：落地、站起來的這一格就做 */
-  if (VB.shake > 0) { VB.shake = Math.max(0, VB.shake - dt); const a = VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3; camera.position.x += (fxRandom() - 0.5) * a; camera.position.y += (fxRandom() - 0.5) * a; camera.position.z += (fxRandom() - 0.5) * a; }
+  if (VB.shake > 0 || VB.sy) { camShake(dt); camera.position.y += VB.sy; camera.position.x += Math.cos(walk.yaw) * VB.sx; camera.position.z -= Math.sin(walk.yaw) * VB.sx; }
   // 12-10 使用者「第一人稱魚躍鏡頭要像身體倒下去」：往前撲那一下頭跟著身體往前栽（低頭、頭往撲的方向前伸），趴到地上再抬頭看前面；起身回正（側撲要翻一圈，不做）
   { const dv = walk.dive, fish = walk.diveFish === true && (!!dv || walk.down > 0.2), t = dv ? dv.t : 1;
     const tp = fish ? (t < 0.2 ? -0.5 * Math.min(1, t / 0.12) : -0.1) : 0, tf = fish ? (t < 0.2 ? 0.25 + t : 0.45) : 0, kd = Math.min(1, dt * (fish ? 14 : 5));
