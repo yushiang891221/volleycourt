@@ -78,7 +78,7 @@ console.log('PASS ranked startup timeout, stalled referee, authoritative score, 
     { const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8'); vm.runInContext(net.slice(net.indexOf('const NET_VIS ='), net.indexOf('async function cfTransport(')), c); }
     vm.runInContext(functions('src/gym/game/07-net.js', ['cfTransport']), c);
     const tx = await c.cfTransport('room', 'p', 'ws://test');
-    if (code === 'silent') { now = 4000; heartbeat(); assert.equal(timers.length, 0); now = 16000; heartbeat(); tx.publish('st', {}); }
+    if (code === 'silent') { now = 4000; for (let k = 0; k < 8; k++) heartbeat();   /* 27-01-02 問過一聲、沒回才算斷（背景分頁的計時器一分鐘才跑一次） */ assert.equal(timers.length, 0); now = 16000; heartbeat(); tx.publish('st', {}); }
     else sockets[0].onclose({ code });
     if (code === 4001) { assert.equal(timers.length, 0); assert.equal(c.VM.on, false); assert.equal(sockets.length, 1); }
     else { assert.equal(timers.length, 1); timers.shift()(); await new Promise(setImmediate); assert.equal(sockets.length, 2); assert(sent.some(m => m.t === 'room-match-sync')); sockets[0].onclose({ code: 4001 }); assert.equal(c.VM.on, true, '舊連線晚到的關閉不會停掉新連線'); }

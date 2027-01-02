@@ -224,6 +224,7 @@ function updateWalk(dt) {
   if (window.VBTutorial?.active && (walk.spike || walk.sit || VM.on || window.__rkOn || NET.on)) window.VBTutorial.stop();
   const k = walk.keys;
   if (CW.on) { cwStep(dt); return; }   // 12-18 盃賽觀眾：坐在觀眾席上（07-z-cup-watch.js）
+  if (VM.subMe && VM.on) { vmSubWatch(dt); return; } if (walk.sit?.sub) walk.sit = null;   // 電腦代打中（13-match-6v6.js）
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (typeof pfStep === 'function') pfStep(dt);   /* 手感試玩版（11-y-phone-feel.js） */
   if (walk.serve) updateServe(dt);
