@@ -3,6 +3,7 @@
 // 二、代打中伺服器裁判出錯、自訂房間改由我這台當裁判：不能還記著「電腦代打中」（會整場不能動）
 // 三、代打中打完、比賽結束：一樣要清掉
 // 五、「這場已經中斷」跳出來之後比賽又來了：自己收掉
+// 六、換回本人的第一格帶著電腦替我打的最後一下：不算我的
 // 四、精華：場上只有一個我（動作照代打的電腦）；代打得的分不能寫「你得分」、不能存進我的精華；換我自己得的照舊
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), { pathToFileURL } = require('node:url'), root = path.resolve(__dirname, '..');
 const rd = f => (process.env.OLDSRC ? require('node:child_process').execSync(`git show ${process.env.OLDSRC}:${f}`, { cwd: root, maxBuffer: 1e8 }).toString() : fs.readFileSync(path.join(root, f), 'utf8')).replace(/\r\n/g, '\n');
@@ -12,7 +13,7 @@ const fn = (s, n) => { const i = s.indexOf(`\nfunction ${n}(`); assert(i >= 0, n
   const stop = fn(rd('src/gym/game/12-match-2v2.js'), 'vmStop').replace('function vmStop', 'function vmStopReal');
   for (const k of ['vmStaRings', 'vmMissClear', 'vbTrailClear', 'vmAiDrop', 'peerTagsAll']) globalThis[k] ||= () => {};   // 只有畫面的
   require('node:module').registerHooks({ load(u, c, nx) { const r = nx(u, c); if (!u.endsWith('/server/match/game-core.mjs')) return r; let s = process.env.OLDSRC ? rd('server/match/game-core.mjs') : String(r.source);
-    for (const [a, b] of [['function cwGoneOff() {', 'function cwGoneOff() { S.goneOff?.();'], ['return { GAME_RNG,', 'return { srvJudgeFailed, setRoom(v) { ROOM = v; }, GAME_RNG,'], ['function vmStop(...a) { return', `${stop}\n  function vmStop(...a) { return S.me ? vmStopReal(...a) :`]]) { assert.equal(s.split(a).length, 2, a); s = s.replace(a, () => b); } return { ...r, source: s }; } });
+    for (const [a, b] of [['function cwGoneOff() {', 'function cwGoneOff() { S.goneOff?.();'], ['return { GAME_RNG,', 'return { HL, srvJudgeFailed, setRoom(v) { ROOM = v; }, GAME_RNG,'], ['function vmStop(...a) { return', `${stop}\n  function vmStop(...a) { return S.me ? vmStopReal(...a) :`]]) { assert.equal(s.split(a).length, 2, a); s = s.replace(a, () => b); } return { ...r, source: s }; } });
   const { MatchHost } = await import(pathToFileURL(path.join(root, 'server/match/host.mjs')).href), { createGameCore } = await import(pathToFileURL(path.join(root, 'server/match/game-core.mjs')).href), step = 1000 / 60;
   const on = n => !process.env.ONLY || process.env.ONLY === n;   // ONLY=二：只跑那一段；OLDSRC=某個提交：量舊版
   const make = (lv = 3) => {
@@ -48,6 +49,12 @@ const fn = (s, n) => { const i = s.indexOf(`\nfunction ${n}(`); assert(i >= 0, n
   }
   if (on('五')) { // 五：積分賽那場在伺服器上不見了、跳出「回大廳」之後，比賽又送來了：自己收掉；沒跳過的不能亂收（觀眾席滿了那種也用同一塊）
     const M = make(), { G } = M; let off = 0; M.run(300); M.goneOff = () => { off++; }; G.NET.srvStalled = true; M.run(300); assert.equal(off, 0, '沒跳過'); G.NET.srvStalled = true; G.NET.goneUp = 1; M.run(300); assert.equal(off, 1, '比賽回來：收掉'); assert(!G.NET.goneUp); M.h.stop(); console.log('比賽回來：那塊自己收掉');
+  }
+  if (on('六')) { // 六：換回本人那一刻，第一格還帶著電腦剛剛替我打的那一下：不能再記一次成我打的（這台從頭到尾沒有碰過球）
+    let after = 0, back = 0; for (let k = 0; k < 120 && after < 2; k++) { const M = make(), { G } = M, V = G.VM; M.run(300); M.ack = false; M.cut = true; if (!M.run(20000, () => V.subMe)) continue; M.run(3000 + k % 14 * 700); M.ack = true; M.cut = false; let met = false;
+      for (let i = 0; i < 20 && V.subMe; i++) { G.NET.tx.publish('room-match-sync', {}); M.run(4000, () => !V.subMe); } if (V.subMe || !V.on) { M.h.stop(); continue; } back++; M.run(600, () => { if (V.wire?.latest?.event?.actor === 'p1') met = true; }); if (met) after++;
+      const bad = (G.HL.touch || []).filter(t => t.id === 'p1' && !t.sub); assert.equal(bad.length, 0, `換回來多記了 ${bad.length} 下成我打的：${bad.map(t => t.k)}`); M.h.stop(); }
+    assert(after > 0, `要真的遇到過（換回 ${back} 次）`); console.log('換回本人', back, '次，其中', after, '次最後一下是電腦替我打的：都沒有算成我的');
   }
   if (on('四')) { // 四：錄影
     const rp = rd('src/gym/game/09-replay.js'), obj = (x, z, r) => ({ position: { x, y: 0, z }, rotation: { y: r } }), V = { on: true, subMe: true, ai: new Map(), team: [['p1', 'B'], ['X', 'Y']], names: { p1: '小明' }, c: null, sc: null };

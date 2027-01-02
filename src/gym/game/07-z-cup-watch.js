@@ -78,7 +78,7 @@ body.cw-idle #cw-bar button { min-height: 26px; padding: 0 10px; background: rgb
 // 伺服器把觀眾請出去（4004 比賽結束、4003 這場不在了、4029 觀眾席坐滿 30 位）：一句話＋回大廳
 //   12-26 選手也用：code 給文字＝主辦判定、重打、退賽的原因（07-net.js rk-cancel）
 //   27-01-02 網路斷了一直接不回去也用：多一顆「再試一次」（again）
-function cwGoneOff() { document.getElementById('cw-gone')?.remove(); document.body.classList.remove('cw-gone'); window.__leavingOk = false; }
+function cwGoneOff() { NET.goneUp = NET.goneN = 0; document.getElementById('cw-gone')?.remove(); document.body.classList.remove('cw-gone'); window.__leavingOk = false; }
 function cwGone(code, again) {
   if (document.getElementById('cw-gone')) return;
   window.__leavingOk = true; document.body.classList.add('cw-gone');   // 後面的「連線不穩」大字不用再跳
