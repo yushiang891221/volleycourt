@@ -508,6 +508,9 @@ body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機
 .sta[data-k="low"] .sta-b i { animation: staPulse .7s ease-in-out infinite; }
 .sta[data-k="lock"] .sta-a { animation: staShake .14s linear infinite; } .sta[data-k="lock"] .sta-b s { display: block; }
 .sta[data-n="1"] .sta-b { animation: staHit .2s ease-out; } .sta[data-n="2"] .sta-b { animation: staHit2 .2s ease-out; }
+/* 27-01-02 電腦版：滿的時候收成細細一條（白線留著）、不寫字；一用體力馬上變回大條。教體力那一步照舊 */
+body:not(.touch-ui) .sta-b { transition: top .1s; } body:not(.touch-ui) .sta b { transition: opacity .1s; }
+body:not(.touch-ui, .vb-tut-stamina) .sta[data-k="full"] .sta-b { top: 16px; box-shadow: none; } body:not(.touch-ui, .vb-tut-stamina) .sta[data-k="full"] b { opacity: 0; }
 @keyframes staPulse { 50% { opacity: .45; } }
 @keyframes staShake { 0%, 100% { transform: skewX(-14deg) translateX(-1.5px); } 50% { transform: skewX(-14deg) translateX(1.5px); } }
 @keyframes staHit { 45% { transform: scale(1.03, 1.28); } } @keyframes staHit2 { 45% { transform: scale(1.03, 1.28); } }
