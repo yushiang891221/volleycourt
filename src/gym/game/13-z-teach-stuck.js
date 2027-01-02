@@ -3,9 +3,9 @@
 // 再 7 秒有在按、還是沒做到：這一步幫他做，這顆後面的步驟也做給他看；打完說「沒關係　打球時再提醒你」，這一課就過去（teachMiss）
 // 完全沒動的人（可能離開了）：只示範，繼續停著等他
 //   S.help＝這顆有幫過忙（走路那段不用他一直推）；S.auto＝這一步現在就幫他做（各課的 xxxDid 看這個）
-var STUCK = { more: 7, help: 7, idle: 4, show: 1.5, drop: 4, act: false };
+var TSTUCK = { more: 7, help: 7, idle: 4, show: 1.5, drop: 4, act: false };
 // 他有沒有在動。一定要排在各課的按鍵處理前面（00-imports-setup.js）：按錯鍵會被那邊擋下來，以前這裡收不到，只按錯鍵的人被當成沒在動、一直沒人幫（12-30 用大廳教學量到）
-function stuckSeen(e) { if (STUCK && (e.type === 'keydown' || e.type === 'pointerdown' || e.type === 'pointermove')) STUCK.act = true; }
+function stuckSeen(e) { if (TSTUCK && (e.type === 'keydown' || e.type === 'pointerdown' || e.type === 'pointermove')) TSTUCK.act = true; }
 if (typeof addEventListener === 'function') addEventListener('pointermove', stuckSeen, { capture: true, passive: true });
 // 訪客第一場用 TEACH；大廳的新手教學（攻擊、攔網會停住）用 LOB。12-30 使用者在大廳教學卡住：以前只接了第一場
 const LOB = { el: null, clock: null };
@@ -19,16 +19,16 @@ function stuckAt(T) {   // 現在停在哪一步：[哪一課, 哪一步, 那一
 }
 function teachStuck(T = TEACH) {
   const W = T.clock.real(), dt = Math.min(0.1, (W - (T.stkW || W)) / 1000), a = stuckAt(T); T.stkW = W;
-  if (STUCK.act || Math.hypot(walk.joy?.x || 0, walk.joy?.y || 0) > 0.3 || walk.keys?.size) { STUCK.act = false; T.actT = W; }
+  if (TSTUCK.act || Math.hypot(walk.joy?.x || 0, walk.joy?.y || 0) > 0.3 || walk.keys?.size) { TSTUCK.act = false; T.actT = W; }
   if (!a || VBSettings.isOpen || walk.paused) { stuckShow(T, null); return; }
   const [k, ph, S] = a, id = k + ph; if (T.stkS !== S) { T.stkS = S; T.stk = {}; T.helped = ''; }
   const q = T.stk[id] || (T.stk[id] = { t: 0, h: 0 }); if (T.stkId !== id) { T.stkId = id; S.auto = false; }   // 同一步停停走走也一直加，不會因為推一下就從頭算
-  q.t += dt; const more = S.help || q.t >= STUCK.more; if (more && (S.help || W - (T.actT || -1e9) < STUCK.idle * 1000)) q.h += dt;
+  q.t += dt; const more = S.help || q.t >= TSTUCK.more; if (more && (S.help || W - (T.actT || -1e9) < TSTUCK.idle * 1000)) q.h += dt;
   stuckShow(T, more ? id : null, ph, S);
-  if (q.h < (S.help ? STUCK.show : STUCK.help)) return;
+  if (q.h < (S.help ? TSTUCK.show : TSTUCK.help)) return;
   if (k === 'serve') { if (ph === 'turn') { S.auto = true; return; } if (ph === 'hit') jumpServeHit('std'); else if (!walk.serve && vmServeOK()) tossServe(0); q.h = 0; return; }
   S.help = S.auto = true; T.helped = k; if (k === 'recv' && (ph === 'press?' || vbSetPhone())) S.taps = 3;   // 接球：第三下起本來就當成按住
-  if (q.h > (q.d || (q.d = q.h + STUCK.drop))) stuckDrop(k, S);
+  if (q.h > (q.d || (q.d = q.h + TSTUCK.drop))) stuckDrop(k, S);
 }
 function stuckDrop(k, S) {   // 幫了還是過不去：這顆直接放掉
   if (k === 'spike') { const done = S.done; spkStop(); done({ stage: S.stage, ok: false, why: '' }); } else (k === 'set' ? settDone : k === 'block' ? blktDone : rectDone)(false, '');

@@ -4,7 +4,7 @@
 // 每格算給一個人：av._rd＝{ w 預備姿勢幾成, s 時間快慢（重播慢動作）, sp 走多快, look 看哪裡, n 第幾次落地, k 落地多重, r 這個人的習慣 0～1 }
 //   12-29 省計算：站姿和預備之間只看壓低幾成 → 分 512 段，每段算一次存著大家共用（一段不到 0.1 度，下一步還會再順過；拿到的人只能讀、不能改）
 if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P, sp, air) => {
-  if (!av.real || av._fpv || (av === TP.av && FPBODY.act)) { av._rd = null; return P; }   // 第一人稱看自己：不動，鏡頭不能跟著晃
+  if (!av.real || av._fpv || (av === TP.av && FPBODY.act)) { av._rd = null; av._stand = false; if (av.real && av.real.std) av.real.std.w = 0; /* 切回來不會閃一下剛剛的扠腰 */ return P; }   // 第一人稱看自己：不動，鏡頭不能跟著晃
   const now = performance.now(), X = av._rd || (av._rd = { w: 0, lo: 0, s: 1, sp: 0, look: null, n: 0, k: 0, r: (LIFE.rn = ((LIFE.rn || 0.31) + 0.618034) % 1), at: now, cAt: now, sAt: now, up: 0 });
   X.s = RP.on ? (RP.playing ? RP.speed : 0) : 1; const dt = Math.min(0.1, (now - X.at) / 1000) * X.s; X.at = now; X.sp = sp;
   // 落地：在空中多久＝多重
@@ -34,7 +34,7 @@ if (typeof VBSettings !== 'undefined' && VBSettings.sample) LIFE.ready = (av, P,
   X.w = X.far ? 0 : P === AVP.ready ? 1 : idle && !av._rx ? clamp(X.lo / 0.6, 0, 1) : 0;
   // 27-01-02 死球、等發球：站得像真人（js/avatar-ready.js STAND）。球一拋起來、自己一動、要做動作就馬上放掉；吹哨前後陸續壓低，不會全場一起蹲
   if (LIFE.sp !== VM.phase) { LIFE.sp = VM.phase; LIFE.st = now; }
-  const wh = VM.on && VM.phase === 'serve' && !emoTossed(), t9 = Number.isFinite(VM.whT) ? VM.whT - 700 : LIFE.st + 1800, me = av === TP.av;
+  const wh = VM.on && VM.phase === 'serve' && !emoTossed(), t9 = VM.whT > LIFE.st - 300 && VM.whT < Infinity ? VM.whT - 700 : LIFE.st + (VM.sc && !(VM.sc[0] + VM.sc[1]) ? 9800 : 1800) /* 連線：哨音時間只有主機每球重設，加入的人拿到的是上一球的 → 從換成等發球那一刻自己算 */, me = av === TP.av;
   const can = idle && !RP.on && !X.far && !(av._held && av._held.visible) && av.realSeat == null && !av._rx && sp < 0.3 && (VM.on ? LIFE.rS.has(av) && (VM.phase === 'dead' || wh && now < t9 + 900 * X.r) : lo === 0);
   if (!can) { X.sAt = now; X.dn = wh && sp < 0.3 && idle ? 5 : 16; }
   const on = can && now - X.sAt > (me ? 900 : 120 + 300 * X.r);

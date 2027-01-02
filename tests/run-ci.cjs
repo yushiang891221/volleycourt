@@ -136,6 +136,7 @@ const LIST = [
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-credit-db', 'verify-cups-flow-db',
   'verify-emo-rally',   // 12-25 回合進行中能用的炫技、揮拳不妨礙打球
   'verify-dive-contact',   // 12-27 魚躍、側撲：回放和當下球都碰在手上
+  'verify-tip-stand',   // 01-02 吊球照碰球種類認、等發球的站姿連線也看得到
   'verify-lie-getup',   // 12-31 躺平：先坐起來、腳收回來再站，被打斷也一樣
   'verify-pc-run',   // 12-29 電腦起步煞車：第一格就動、跑到定點慢不到 0.05 秒
   'verify-early',   // 12-29 早按也算：快落地、快站起來時按的也會做，只做一次

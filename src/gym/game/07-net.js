@@ -854,14 +854,19 @@ function sndStay(A, now) { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit =
 function realHitAim(av) {
   const A = av._spk || (av._spk = { p: new THREE.Vector3(), out: new THREE.Vector3(0, 0, 1), t: 9, on: false, at: -1e9, hit: -1e9, push: -1, lk: null, m: null }), pn = performance.now(), now = rcvClock(), sp = RP.on ? RP.speed : 1; rcvFix(A, now); A.on = false; A.push = -1; A.q = null;
   if (!av.arms || !av.real || av._db || (av._fa || 0) > 0.05 || av._srvBall) return A;
-  for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || av._tk !== 'spike') continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; }
-  if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); const w = b && b.v || v, q = A.push < 0.05 && w ? w.lengthSq() : 0; if (q > 0.3) A.soft = q < 81; else if (A.push < 0.03) A.soft = false; return A; }
+  for (const m of LIVE_BALLS) { const L = m.userData.lock; if (!m.parent || !L || L.av !== av || L === A.lk || pn - L.t0 > 150 || av._tk !== 'spike') continue; A.lk = L; if (now - A.hit < 600) continue; if (now - A.at > 150) A.p.copy(L.C); A.hit = now - (pn - L.t0) * sp; A.m = m; A.soft = null; }
+  // 是不是吊球（true／false；null＝還不知道，碰球後 0.1 秒內再問）：看這一下是哪一種碰球，認到就記住，之後被攔、變慢都不改。重播沒記種類的舊片段才看球速（畫面速度要除回 VB.ts）
+  const soft = () => {
+    if (RP.on) { let h = null; for (const q of RP.A && RP.A.hits || []) if (Math.abs(q.t * 1000 - A.hit) < 150 && (!q.kind || /spike|hit|tip/.test(q.kind)) && !(h && Math.abs(q.t * 1000 - A.hit) >= Math.abs(h.t * 1000 - A.hit))) h = q; return h ? (h.kind ? h.kind === 'tip' : h.v / (VB.ts || 1) < 9) : null; }
+    const U = A.m ? A.m.userData : {}, k = U.ball ? U.ball.lk : U.lk; return k === 'tip' || (k === 'spike' || k === 'hit' || k === 'block' ? false : null);
+  };
+  if (now - A.hit < 600) { A.push = (now - A.hit) / 1000; const b = A.m && A.m.userData.ball, v = b && b.v && b.v.lengthSq() > 9 ? b.v : A.m && A.m.userData.hv; if (A.push < 0.06 && v && v.lengthSq() > 9) A.out.copy(v).normalize(); if (A.soft == null && A.push < 0.1) A.soft = soft(); return A; }
   const own = av === TP.av && walk.on && !RP.on, y0 = av.body.position.y, smp = typeof VBSettings !== 'undefined' && !!VBSettings.sample; A.pre = false;
   const wa = own && walk.air, yb = av.g.position.y + y0, yc = RP.on || SHARE_CLK != null ? now : vmWireNow() /* 人走的距離照螢幕時間，除的也要 */, dY = (yc - (A.yt ?? -1e9)) / 1000, sm = (dY > 0 || dY === 0 && !RP.on) && dY <= 0.001 /* 同一格又問一次：照剛剛算的 */;   // 人現在往上、往下多快（別人的看上一格差多少）
   A.vy = !smp || y0 < 0.05 ? 0 : wa ? wa.vy : dY > 0.001 && dY < 0.1 ? clamp((yb - A.yb) / dY, -6, 6) : sm ? A.vy || 0 : 0; if (!sm) { A.yt = yc; A.yb = yb; }
   //   12-29 樣板一球：站著打也先算好碰球點；蓄力等放開時（A.pre）身體先靠過去（js/avatar-contact.js），手照舊等放開才揮
   const wait = smp && own && !!(walk.charge || walk.chargeArm && !walk.air) && !walk.swing && !av._srvBall; if (!wait && (av._tk !== 'spike' || (y0 < 0.05 && !smp) || (own && !(walk.swing && !walk.swing.done && !walk.swing.dump)))) return A;
-  const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; } return A; };
+  const stay = () => { if (!A.on && now - A.at < 70 && A.t < 0.07) { A.hit = now; A.push = 0; A.soft = null; if (A.sf && A.sf.m) A.m = A.sf.m; } return A; };
   if (RP.on && RP.A && RP.A.tracks) { const q = rcvRpHit(av, 1.9, 4.5); if (q) { A.p.set(q.x, q.y, q.z); A.t = Math.max(0, q.t - RP.t); if (A.t < RCV_LEAD) { A.on = true; A.at = now; A.out.set(Math.sin(av.g.rotation.y), -0.35, Math.cos(av.g.rotation.y)).normalize(); } } return stay(); }
   const at0 = A.at, g = av.g.position, ry = av.g.rotation.y, k = VB.ts || 1, G2 = 4.9 * k * k, hx = g.x + Math.sin(ry) * 0.35, hy = own ? (TP.saved ? TP.saved.p.y : camera.position.y) - (walk.blApp ? walk.blApp.y : 0) + 0.75 /* 11-volley-control.js vbHand */ : g.y + y0 + 2.3, hz = g.z + Math.cos(ry) * 0.35; let bc = 0.75, bm = null;
   //   12-30 使用者「引臂手有點卡卡的或是拉不起來」：以前當成手停在原地，跳起來迎著快攻的球時一直算成「馬上就到」→ 手還沒拉開就伸直、舉在上面等 0.1 秒 → 起跳的上下（自己的連往前飄）也算進去。只動畫面，打到球的時機照舊
@@ -917,7 +922,7 @@ function realBlkAim(av) {
 // 扣球的姿勢照「再幾秒打到」排：手肘先帶 → 打直碰球 → 往下揮到身體另一側
 function spkPose(av, P, air) {
   const A = av._spk; if (!A || !air || !P.hd || av.fall || av._emo || av._srvBall) return P; let Q = null;
-  if (A.soft && !av._fpv && A.push >= 0 && A.push < 0.5) Q = avMix(avMix(AVP.spikeHit, AVP.tipHold, A.push / 0.1), P, lifeEase(clamp((A.push - 0.28) / 0.22, 0, 1))); else   // 27-01-02 吊球（球離手每秒不到 9 公尺）：輕輕推完手停在上面，不像扣球一路揮下來
+  if (A.soft && !av._fpv && A.push >= 0 && A.push < 0.5) Q = avMix(avMix(AVP.spikeHit, AVP.tipHold, A.push / 0.1), P, lifeEase(clamp((A.push - 0.28) / 0.22, 0, 1))); else   // 27-01-02 吊球：輕輕推完手停在上面，不像扣球一路揮下來
   if (A.push >= 0 && A.push < 0.34) Q = A.push < 0.03 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (A.push - 0.03) / 0.17);
   else if (A.on && A.t < 0.16 && P.touch === 'spike') {   // 原地跳不拱背（12-14 使用者）：身體本來是直的就用直的帶手肘，不然碰球前腿會突然往後勾一下。第一人稱照舊（改了球會更靠畫面上緣）
     const Ld = av._fpv ? AVP.airLead : avMix(AVP.jpLead, AVP.airLead, (-0.05 - P.hip[0]) / 0.2), t = A.t * 0.16 / (A.T0 || 0.16); Q = t > 0.06 ? avMix(P, Ld, Math.max(0, 0.16 - t) / 0.08) : avMix(Ld, AVP.spikeHit, (0.06 - t) / 0.045);

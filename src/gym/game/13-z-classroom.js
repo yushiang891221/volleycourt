@@ -75,7 +75,7 @@ function clsHome(now) { for (const p of CLS.rot) clsPut(p, ...clsSpot(p), now); 
 
 // 一段動作：segs＝球的每一段、plan＝每個人什麼時候在哪、什麼姿勢。t 是真的秒數；球路照比賽的速度 VB.ts
 const clsAim = (a, b, T) => new THREE.Vector3((b.x - a.x) / T, (b.y - a.y) / T + 4.9 * T, (b.z - a.z) / T);
-function clsArc(A, t, a, b, T, snd) { const ts = VB.ts || 1; A.segs.push({ t0: t, t1: t + T / ts, p: a.clone(), v: clsAim(a, b, T) }); if (snd) A.snd.push([t, snd, a.clone()]); return t + T / ts; }
+function clsArc(A, t, a, b, T, snd) { const ts = VB.ts || 1; A.segs.push({ t0: t, t1: t + T / ts, p: a.clone(), v: clsAim(a, b, T), k: snd }); if (snd) A.snd.push([t, snd, a.clone()]); return t + T / ts; }
 function clsSegAt(s, T, out) {   // 這一段飛了 T 秒的位置；wob＝飄球左右晃多少
   out.copy(s.p); if (!s.v) return out; out.addScaledVector(s.v, T); out.y -= 4.9 * T * T;
   if (s.wob) { const u = clamp(T / ((s.t1 - s.t0) * (VB.ts || 1)), 0, 1), k = s.wob * Math.sin(u * Math.PI * 5) * Math.sin(u * Math.PI), n = clsNet(); out.x += Math.cos(n) * k; out.z -= Math.sin(n) * k; }
@@ -177,7 +177,7 @@ function clsFrame(dt) {
     if (CLS.act !== act) return clsFrame(0);   // 提示裡換了場景
     for (; act.n < A.snd.length && t >= A.snd[act.n][0]; act.n++) sfx(A.snd[act.n][1], 0.8, A.snd[act.n][2]);
     const inHand = A.held && t < A.held[1]; if (A.held) A.held[0].av._held = inHand ? CLS.ball : null;
-    CLS.ball.visible = !!s; if (s && !inHand) { clsSegAt(s, (t - s.t0) * ts, CLS.ball.position); if (s.v && !s.wob) CLS.ball.rotation.x += dt * (s.spin || 7); }
+    CLS.ball.visible = !!s; CLS.ball.userData.lk = s && s.k; /* 這一段是哪一種碰球打出來的（吊球的手要停在高處） */ if (s && !inHand) { clsSegAt(s, (t - s.t0) * ts, CLS.ball.position); if (s.v && !s.wob) CLS.ball.rotation.x += dt * (s.spin || 7); }
     if (!inHand) CLS.ball.userData.held = false;
     if (t >= A.dur) { const f = clsEnd().done; f && f(); }
   }

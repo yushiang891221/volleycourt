@@ -64,8 +64,8 @@ test('fixed-role mode retains S through rotations and enforces real overlap',()=
  const old=c.vmPos;c.vmPos=who=>c.positions[who]||old(who);assert(c.vm6Overlap());VM.ai.set(id,q);
 });
 test('remote second-ball marker follows the actual synchronized setter rather than a fixed S role',()=>{
- const {c,VM}=setup(0,0,'normal',0,4);vm.runInContext(block('function vmPassRing()','function vmThird()'),c);
+ const {c,VM}=setup(0,0,'normal',0,4);vm.runInContext(block('function vbIsSetter()','\n}\n')+'\n}',c);
  VM.host=false;VM.phase='rally';VM.tc=[0,1];VM.remoteSetters=[VM.rot[0][3],null];c.balls=[VM.ball];
- c.vmMe=()=>VM.rot[0][3];assert(c.vmPassRing());c.vmMe=()=>VM.rot[0][0];assert.equal(c.vmPassRing(),null);
+ c.vmMe=()=>VM.rot[0][3];assert.equal(c.vbIsSetter(),true);c.vmMe=()=>VM.rot[0][0];assert.equal(c.vbIsSetter(),false);
 });
 console.log(`${checks} position-setter / tactics checks passed (not browser verification)`);
