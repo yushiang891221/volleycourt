@@ -6,7 +6,7 @@ const keyboard=gym.split('\n').find(s=>s.includes('id="wk-keys"'));
 const wheel=gym.slice(gym.indexOf('const SET_OPT ='),gym.indexOf('// Q/E choose the side'));
 const glow=gym.slice(gym.indexOf('let TUT_GLOW_TEX = null;'),gym.indexOf('\n',gym.indexOf('function tutGlowDrop(')));   /* 教學軌跡的發光管線（真的遊戲程式） */
 const coach=gym.slice(gym.indexOf('const TUT_COACH ='),gym.indexOf('// ---------------------------------------------------------------- loop',gym.indexOf('const TUT_COACH =')));
-const fixture=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><link rel="stylesheet" href="css/settings.css"><style>${css}\nbody{margin:0;background:#284347!important;color:#fff}#test-court{position:fixed;inset:25% 10%;border:2px solid #eee;background:#a7654e}#test-court:after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:2px solid white}</style><div id="test-court"></div><div class="sta" id="sta" style="--v:.55"><div class="sta-a"><b>體力 55%</b><div class="sta-b"><u></u><i></i><s></s></div></div></div>${keyboard}<div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div><script src="js/settings.js"></script><script src="js/tutorial.js"></script><script>const TRIAL=false,walk={on:true},VM={on:false},$=id=>document.getElementById(id);const vbManualSetCancel=()=>{},roomSpectator=()=>false,vbSet=(...args)=>window.lastSet=args;${wheel};window.lesson=VBTutorialFactory.create({now:()=>window.lessonClock||0});lesson.mount(document);lesson.start('move');</script><script type="module">
+const fixture=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><link rel="stylesheet" href="css/settings.css"><style>${css}\nbody{margin:0;background:#284347!important;color:#fff}#test-court{position:fixed;inset:25% 10%;border:2px solid #eee;background:#a7654e}#test-court:after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:2px solid white}</style><div id="test-court"></div><div class="sta" id="sta" style="--v:.55"><div class="sta-a"><b>體力 55%</b><div class="sta-b"><u></u><i></i><s></s></div></div></div>${keyboard}<div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div><script src="js/settings.js"></script><script src="js/tutorial.js"></script><script>const TRIAL=false,walk={on:true},VM={on:false},VB={},vbAtServeLine=()=>false,vbCourt=()=>null,$=id=>document.getElementById(id);const vbManualSetCancel=()=>{},roomSpectator=()=>false,vbSet=(...args)=>window.lastSet=args;${wheel};window.lesson=VBTutorialFactory.create({now:()=>window.lessonClock||0});lesson.mount(document);lesson.start('move');</script><script type="module">
 import * as THREE from '/js/vendor/three-0.160.0/build/three.module.js';   /* 12-17 修檢查：改用專案自帶的 three（跟 gym.html 同版 0.160），不靠網路下載，GitHub 上不會因為 CDN 慢而失敗 */
 const TRIAL=false,VS_AI=null/* 不是練習的「跟電腦打」 */,scene=new THREE.Scene(),BALL_R=.105,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 ${gym.match(/const FLOOR_PO = [^;]+;/)[0]}
@@ -69,14 +69,15 @@ let browser,ws,server;
   const box=await evaluate(`(()=>{const p=document.querySelector('.vb-tut-panel'),r=p.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,font:getComputedStyle(p).fontSize,overflow:p.scrollWidth>p.clientWidth}})()`);
   const B=JSON.stringify(box);   /* 12-17 修檢查：判斷失敗時把量到的數字一起印出來（GitHub 不登入只看得到錯誤訊息） */
   assert.equal(box.w,440,'教學面板寬 '+B);assert(box.x<=20&&box.y>=100,'教學面板位置 '+B);assert.equal(box.font,'19px','教學面板字級 '+B);assert(!box.overflow,'教學面板字超出 '+B);
-  const keysBox=await evaluate("(()=>{const k=document.querySelector('.wk-keys'),r=k.getBoundingClientRect();return {x:r.x,right:innerWidth-r.right,width:r.width,display:getComputedStyle(k.firstElementChild).display}})()");
-  assert.equal(keysBox.right,12);   /* 按鍵說明面板改放右下（海報風改版） */assert.equal(keysBox.width,270);assert.equal(keysBox.display,'grid');
+  // 27-01-02 右下按鍵提示：只列這一刻用得到的兩三顆，貼右下一排、不高過 44px（不蓋到人），同一種顏色
+  const keysBox=await evaluate("(()=>{const k=document.querySelector('.wk-keys'),r=k.getBoundingClientRect();return {right:innerWidth-r.right,width:r.width,height:r.height,n:k.children.length,text:k.innerText.replace(/\\s+/g,' '),bg:getComputedStyle(k).backgroundColor,colors:new Set([...k.querySelectorAll('kbd')].map(e=>getComputedStyle(e).backgroundColor)).size}})()");
+  const KB=JSON.stringify(keysBox);assert.equal(keysBox.right,14,KB);assert(keysBox.width>100&&keysBox.width<360&&keysBox.height<=44,KB);assert.equal(keysBox.n,2,KB);assert.equal(keysBox.colors,1,KB);assert.equal(keysBox.bg,'rgba(0, 0, 0, 0)',KB);assert(/左鍵 拿球.*V 接球/.test(keysBox.text),KB);
   const output=path.resolve(root,'..','tools');fs.mkdirSync(output,{recursive:true});
   fs.writeFileSync(path.join(output,'controls-tutorial-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-  await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',key:'w'}))");
-  assert(await evaluate("document.querySelector('#wk-keys [data-key=w]').parentElement.classList.contains('pressed')"));
-  await evaluate("dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW',key:'w'}))");
-  assert(await evaluate("!document.querySelector('#wk-keys [data-key=w]').parentElement.classList.contains('pressed')"));
+  await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV',key:'v'}))");
+  assert(await evaluate("document.querySelector('#wk-keys [data-k=v]').classList.contains('pressed')"));
+  await evaluate("dispatchEvent(new KeyboardEvent('keyup',{code:'KeyV',key:'v'}))");
+  assert(await evaluate("!document.querySelector('#wk-keys [data-k=v]').classList.contains('pressed')"));
   await evaluate("lesson.stop();setWheelOpen();setMenuMove(-70,-121)");
   assert.equal(await evaluate("SETM.m.hov"),0);
   const wheelSize=await evaluate("({outer:document.getElementById('set-menu').clientWidth,center:document.querySelector('.sw-center').offsetWidth})");
@@ -99,8 +100,8 @@ let browser,ws,server;
   await evaluate("setMenuClose(false);setWheelOpen(1);setMenuMove(140,0);window.lastSet=null;setMenuClose(true)");
   assert.equal(await evaluate('lastSet'),null,'empty rear sector cancels instead of firing');
   await evaluate("setWheelOpen(0);dispatchEvent(new Event('blur'))");assert.equal(await evaluate('SETM.m'),null);
-  await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'ShiftLeft',key:'Shift'}));dispatchEvent(new KeyboardEvent('keydown',{code:'ShiftRight',key:'Shift'}));dispatchEvent(new KeyboardEvent('keyup',{code:'ShiftLeft',key:'Shift'}))");
-  assert(await evaluate("document.querySelector('#wk-keys [data-key=shift]').parentElement.classList.contains('pressed')"));
+  await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV',key:'v'}));dispatchEvent(new MouseEvent('mousedown',{button:0}))");
+  assert.equal(await evaluate("document.querySelectorAll('#wk-keys .pressed').length"),2,'按鍵和滑鼠都要亮');
   await evaluate("dispatchEvent(new Event('blur'))");assert(await evaluate("!document.querySelector('#wk-keys .pressed')"));
   await evaluate("history.replaceState(null,'','/fixture');practiceKeysRender()");assert(await evaluate("document.getElementById('wk-keys').hidden"));
   await evaluate("history.replaceState(null,'','/fixture?practice=1');practiceKeysRender();VBSettings.open();document.getElementById('settings-tab-2').click()");

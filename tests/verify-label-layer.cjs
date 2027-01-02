@@ -29,6 +29,12 @@ globalThis.Element = El; globalThis.document = { createElement: () => new El() }
     }
     assert(shown > 300 && hid > 300, `看得到 ${shown}、藏起來 ${hid}：兩種都要測到`);
     let seen = 0; b.scene.traverse = () => { seen++; }; b.R.render(b.scene, b.cam); assert.equal(seen, 0, '不能再翻整個場景');
+    // 27-01-02 電腦的名字不擠成一團：遠的、疊到真人或更近的不顯示；真人的永遠都在；在邊邊上不會一閃一閃
+    const tag = (x, y, d, ai, t = 'AI・1') => ({ ai, _labX: x, _labY: y, _labD: d * d, element: { textContent: t, style: { display: '' }, cls: 0, classList: { toggle(c, on) { this.n = (this.n || 0) + 1; this.off = on; } } } }), off = (o) => !!o._off;
+    { const near = tag(100, 100, 5, true), same = tag(110, 102, 6, true), far = tag(300, 100, 13, true), man = tag(500, 100, 14, false, '小明'), onMan = tag(520, 100, 4, true), ok = tag(700, 100, 11, true), L = [onMan, near, same, ok, far, man];
+      B.thinLabels(L, 12); assert.deepEqual([near, same, far, man, onMan, ok].map(off), [false, true, true, false, true, false], '近的留、疊到的收、遠的收、真人不收');
+      B.thinLabels(L, 99); assert.equal(off(far), false, '看比賽時遠的也顯示'); }
+    { const o = tag(0, 0, 11.9, true); let n = 0; for (let i = 0; i < 60; i++) { o._labD = (12 + (i % 2 ? 0.3 : -0.3)) ** 2; const was = off(o); B.thinLabels([o], 12); if (was !== off(o)) n++; } assert(n <= 1, '在 12 公尺上下晃，不能一直閃：' + n); }
     console.log(`PASS 名牌位置、藏起來、前後順序跟內建的一樣（200 張，看得到 ${shown} 次、藏 ${hid} 次）`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 })().catch((e) => { console.error('FAIL', e.message || e); process.exit(1); });

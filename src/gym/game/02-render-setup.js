@@ -32,7 +32,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 host.appendChild(renderer.domElement);
 const labelRenderer = new CSS2DRenderer();
-labelRenderer.domElement.className = 'label-layer';
+labelRenderer.domElement.className = 'label-layer'; labelRenderer.far = () => document.body.classList.contains('touch-ui') ? 0 : roomSpectator() || RP.on ? 99 : 12;   /* 看比賽、看重播：鏡頭本來就遠，只收疊在一起的 */
 host.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();

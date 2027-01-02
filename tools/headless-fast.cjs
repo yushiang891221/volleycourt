@@ -79,7 +79,7 @@ const FAST = {
   // 電腦思考用到的遊戲東西：以前每用一次就多叫一個小函式（一格幾千次）。不會換掉的直接放進去，會換的（let）照舊每次去拿
   aiEngine: (src, ctx) => ctx.aiGame ? src.replace('createAi(AI_GAME)', `createAi({ ${ctx.aiGame} })`) : src,
 };
-const HASH = { mkArm: '9a7f87c1adaa', solidSegs: 'ab1ab5ccd6bb', toWorldOf: '3f058711e200', toLocalOf: '82fcefb4f10a', vbNetCourts: '3ba81b6e1e8e', netTick: '9323ad96a608', staTick: 'aad1521c547a', vmBallL: '7d8415d31913', vmRoomClamp: '01425e94700e', vmAiStep: '073c12c8e935', vmStatePayload: 'c95dfecc3ce9', aiEngine: 'd85582230b21' };
+const HASH = { mkArm: '9a7f87c1adaa', solidSegs: 'ab1ab5ccd6bb', toWorldOf: '3f058711e200', toLocalOf: '82fcefb4f10a', vbNetCourts: '3ba81b6e1e8e', netTick: '9323ad96a608', staTick: 'ddeadbd9cd17', vmBallL: '7d8415d31913', vmRoomClamp: '01425e94700e', vmAiStep: '073c12c8e935', vmStatePayload: 'c95dfecc3ce9', aiEngine: 'd85582230b21' };
 function hashOf(src, acorn) { const t = []; for (const k of acorn.tokenizer(src, { ecmaVersion: 'latest', sourceType: 'module' })) t.push(src.slice(k.start, k.end)); return createHash('sha256').update(t.join(' ')).digest('hex').slice(0, 12); }
 const seen = new Map(), missed = [];
 function fast(name, src, acorn, ctx = {}) {

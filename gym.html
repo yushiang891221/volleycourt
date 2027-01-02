@@ -542,6 +542,8 @@ body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointe
 /* 12-24 使用者「隊友名條可以再縮嗎，透明然後短一點、字小一點」：底只剩淡淡一層、字加深色邊才看得清楚；長度用字的倍數算，換字級不用再改 setTagText */
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
 .mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+/* 27-01-02 電腦的名字：沒有灰底、小一點、淡一點；真人的照舊有底，一眼分得出來。遠的、疊在一起的收掉（js/label-layer.js thinLabels） */
+body:not(.touch-ui) .mp-tag.ai { width: auto; padding: 0; font-size: 9px; background: none; opacity: .65; transition: opacity .2s; } body:not(.touch-ui) .mp-tag.ai.off { opacity: 0; }
 body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機省電：名牌跟著人走、每張都在動，以前跟整個螢幕大的那層畫在一起，一動就整層重畫（每秒約 59 次）→ 自己一小層，只搬位置。電腦不做：一倍螢幕字小、怕糊 */
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
@@ -622,6 +624,9 @@ body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機
 .sta[data-k="low"] .sta-b i { animation: staPulse .7s ease-in-out infinite; }
 .sta[data-k="lock"] .sta-a { animation: staShake .14s linear infinite; } .sta[data-k="lock"] .sta-b s { display: block; }
 .sta[data-n="1"] .sta-b { animation: staHit .2s ease-out; } .sta[data-n="2"] .sta-b { animation: staHit2 .2s ease-out; }
+/* 27-01-02 電腦版：滿的時候收成細細一條（白線留著）、不寫字；一用體力馬上變回大條。教體力那一步照舊 */
+body:not(.touch-ui) .sta-b { transition: top .1s; } body:not(.touch-ui) .sta b { transition: opacity .1s; }
+body:not(.touch-ui, .vb-tut-stamina) .sta[data-k="full"] .sta-b { top: 16px; box-shadow: none; } body:not(.touch-ui, .vb-tut-stamina) .sta[data-k="full"] b { opacity: 0; }
 @keyframes staPulse { 50% { opacity: .45; } }
 @keyframes staShake { 0%, 100% { transform: skewX(-14deg) translateX(-1.5px); } 50% { transform: skewX(-14deg) translateX(1.5px); } }
 @keyframes staHit { 45% { transform: scale(1.03, 1.28); } } @keyframes staHit2 { 45% { transform: scale(1.03, 1.28); } }
@@ -648,8 +653,12 @@ body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機
 .vb-keycue kbd.long { font-size: 19px; }
 .vb-keycue b { font-size: 32px; font-weight: 900; color: #fff; letter-spacing: .06em; text-shadow: 0 0 4px rgba(0,0,0,.7), 0 2px 6px rgba(0,0,0,.5); }
 /* 底部按鍵提示列 */
-.wk-keys { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; padding: 3px 10px; border-radius: 8px; background: rgba(15,23,36,.45); color: rgba(255,255,255,.88); font-size: 11px; line-height: 1.6; pointer-events: none !important; }
-.wk-keys span { white-space: nowrap; } .wk-keys kbd { font-family: var(--font-mono); font-size: 10px; padding: 0 4px; margin-right: 3px; border-radius: 3px; background: rgba(255,255,255,.18); color: #fff; border: 0; }
+/* 27-01-02 右下只列這一刻用得到的兩三顆鍵：同一種顏色、沒有底板、貼著下緣一排，不蓋到人 */
+.wk-keys { position: absolute; right: max(14px, env(safe-area-inset-right, 0px)); bottom: 12px; display: flex; gap: 16px; color: var(--po-cream); pointer-events: none !important; }
+.wk-keys span { display: flex; align-items: center; gap: 7px; }
+.wk-keys kbd { min-width: 28px; height: 28px; box-sizing: border-box; padding: 0 8px; display: grid; place-items: center; border-radius: var(--u-r); background: rgba(12,20,42,.8); font: 900 14px/1 'Noto Sans TC', sans-serif; }
+.wk-keys small { font-size: 15px; font-weight: 900; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.wk-keys .pressed kbd { background: var(--po-sun); color: var(--po-ink); }
 @media (pointer: coarse) { .wk-keys { display: none; } }
 .walk-ui.rk .wk-keys, :is([data-show~="rp"], ._[hidden]) .walk-ui .wk-keys { display: none; }
 @media (pointer: fine) { .walk-ui .zcard { bottom: 52px; } .walk-ui .wk-act { bottom: 118px; } }
@@ -869,17 +878,12 @@ body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242
   .joy { width: 104px; height: 104px; bottom: 14px; }
 }
 
-.wk-keys { left:12px; bottom:12px; transform:none; width:270px; max-width:calc(100% - 24px); display:block; box-sizing:border-box; padding:8px; background:rgba(15,23,36,.83); }
-.wk-keys>div { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:4px; }
-.wk-keys span { display:flex; flex-direction:column; align-items:center; padding:3px; border:1px solid #ffffff30; border-bottom-width:2px; border-radius:4px; background:#ffffff09; }
-.wk-keys kbd { font-size:13px; margin:0; padding:0; background:none; } .wk-keys small { font-size:10px; } .wk-keys p { margin:5px 0 0; font-size:10px; }
 /* 上手球的力道條：放在畫面中下方，窄窄一條不擋球和前方 */
 .set-charge { position:absolute; left:50%; top:66%; transform:translateX(-50%); z-index:6; width:260px; padding:7px 12px 8px; border-radius:9px; background:rgba(10,24,20,.62); color:#f4f1e6; text-align:center; pointer-events:none; font-size:12px; }
 .set-charge[hidden] { display:none; } .set-charge strong { font-size:15px; } .set-charge strong[data-ok="1"] { color:#6ff0b0; } .set-charge-track { position:relative; margin:6px 0; height:10px; border-radius:5px; background:#33443f; overflow:hidden; } .set-charge-track i { display:block; height:100%; width:0; background:#e2cd94; } .set-charge-track b { position:absolute; top:0; bottom:0; box-sizing:border-box; background:#6ff0b03d; border:solid #6ff0b0; border-width:0 2px; } .set-charge small { font-size:12px; }
 body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px; transform:none; width:190px; padding:5px 9px 6px; text-align:left; } body.touch-ui .set-charge strong { font-size:13px; } body.touch-ui .set-charge small { display:block; font-size:10px; line-height:1.35; } body.touch-ui .set-charge-track { margin:4px 0; height:8px; }   /* 手機：縮小放左上，不擋角色和球 */
-@media(pointer:coarse) { .wk-keys { display:none; } }
 
-.wk-keys span.pressed{background:#ffd44b;border-color:#ffe793;color:#17202e;box-shadow:0 0 12px #ffd44b66}.wk-keys span.pressed kbd,.wk-keys span.pressed small{color:#17202e}.wk-keys[hidden]{display:none!important}
+.wk-keys[hidden]{display:none!important}
 .set-wheel.all-wheel{width:min(520px,90vmin);height:min(520px,90vmin);margin:0;transform:translate(-50%,-50%);border:2px solid #bac6d080;box-shadow:0 12px 50px #0008;background:var(--sector),repeating-conic-gradient(from -60deg,#bac6d060 0deg 1deg,transparent 1deg 60deg),#101720d9!important;backdrop-filter:blur(4px)}
 .all-wheel .sw-opt{width:145px;max-width:29%;font-size:18px;line-height:1.5;color:#fff;text-shadow:0 1px 3px #000;pointer-events:auto}.all-wheel .sw-opt small{display:block;font-size:14px;color:#d1dae4}.all-wheel .sw-opt{box-sizing:border-box;padding:5px;background:transparent;border-color:transparent}.all-wheel .sw-opt.on{color:#fff5bb;background:transparent;border-color:transparent}.sw-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34%;height:34%;font-size:20px;border-radius:50%;background:#17202ff5;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #ffffff50;text-align:center;color:white;pointer-events:none}.sw-center small{font-size:13px;color:#bfcbd8;margin-top:6px}.all-wheel #set-cur{z-index:3}
 
@@ -909,18 +913,6 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb small#vm-tc { opacity: 1; background: var(--po-ink); color: var(--po-cream); border: 0; border-radius: 0; font-weight: 900; padding: 2px 10px; font-size: 12px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
 .vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
-/* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
-.wk-keys { background: rgba(12,20,42,.8); color: var(--u-cream); border: 0; border-radius: var(--u-r); box-shadow: var(--u-sh-float); }
-.wk-keys span { background: rgba(255,244,223,.14); border: 0; border-radius: var(--u-r); }
-.wk-keys kbd { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .03em; }
-.wk-keys small, .wk-keys p { color: var(--pl-text-2); }
-.wk-keys p kbd { color: var(--po-sun); }
-.wk-keys span:has(kbd[data-key="v"]) { background: var(--po-clay); }
-.wk-keys span:has(kbd[data-key="sf"]), .wk-keys span:has(kbd[data-key="oh"]) { background: var(--po-teal); }
-.wk-keys span:has(kbd[data-key="b"]) { background: var(--po-blue); }
-.wk-keys span:has(kbd[data-key="v"]) small, .wk-keys span:has(kbd[data-key="sf"]) small, .wk-keys span:has(kbd[data-key="oh"]) small, .wk-keys span:has(kbd[data-key="b"]) small { color: var(--po-cream); }
-.wk-keys span.pressed { background: var(--po-sun); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
-.wk-keys span.pressed kbd, .wk-keys span.pressed small { color: var(--po-ink); }
 /* 遊戲介面（.walk-ui 裡的面板、按鈕、選單）：顏色變數換成深藍＋米白＋球黃；3D 場景不在這裡面，不受影響 */
 .walk-ui { --paper: #12264D; --paper-2: #0E2147; --paper-3: #172E5C; --sheet: rgba(11,27,58,.92); --ink: #FFF4DF; --ink-2: #EADFC8; --soft: #A9B6D1; --faint: #6F7DA0;
   --rule: rgba(255,244,223,.12); --hl: rgba(255,184,28,.5); --accent: #FFB81C; --accent-ink: #101723; --chip: #0E2147; --line: rgba(255,244,223,.12); --muted: #A9B6D1; color-scheme: dark; }
@@ -1225,7 +1217,6 @@ body:not(.touch-ui) .vm-sb small#vm-tc { font-size: 10px; padding: 1px 8px; }
 body:not(.touch-ui) .vm-sb button { font-size: 11px; padding: 2px 8px; }
 body:not(.touch-ui) .vm-msg { order: 2; position: static; transform: none; z-index: auto; font-size: 14px; padding: 6px 12px; border-radius: 8px; max-width: 340px; text-align: left; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
 body:not(.touch-ui) .vm-grade { order: 3; }
-body:not(.touch-ui) .wk-keys { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); }
 /* 12-06 使用者：手機計分板只留隊名跟比分（拿掉 2 對 2 標題、觸球數、結束比賽、發球球圖示），打球中藏起來、死球才出現 */
 body.touch-ui #vm-title, body.touch-ui #vm-tc, body.touch-ui #vm-x { display: none !important; }
 body.touch-ui .vm-sb span.srv::after { content: none; }
@@ -1991,7 +1982,7 @@ body.touch-ui dialog.vb-settings > header { height: 44px !important; padding: 0 
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
       <div id="room-panel" hidden><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
       <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">按準備</p><p id="room-ready-list"></p></div>
-      <div class="wk-keys" id="wk-keys" aria-label="鍵盤操作配置"><div><span><kbd data-key="sf">Q</kbd><small>上手／正舉</small></span><span><kbd data-key="w">W</kbd><small>前進</small></span><span><kbd data-key="oh">E</kbd><small>背舉</small></span><span><kbd data-key="b">B</kbd><small>攔網</small></span></div><div><span><kbd data-key="a">A</kbd><small>左移</small></span><span><kbd data-key="s">S</kbd><small>後退</small></span><span><kbd data-key="d">D</kbd><small>右移</small></span><span><kbd data-key="interact">F</kbd><small>互動</small></span></div><div><span><kbd data-key="shift">Shift</kbd><small>衝刺</small></span><span><kbd data-key="crouch">Ctrl</kbd><small>蹲下</small></span><span><kbd data-key="v">V</kbd><small>接球</small></span><span><kbd data-key=" ">空白</kbd><small>跳躍</small></span></div><p><span data-atk hidden><kbd data-key="atk"></kbd>／</span>左鍵：拿球／扣球／發球區發球<br>舉球：按住 <kbd data-key="sf">Q</kbd>／<kbd data-key="oh">E</kbd>，越久越大力，球到手上放開</p></div>
+      <div class="wk-keys" id="wk-keys" aria-hidden="true" hidden></div>
       <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br><span data-atk hidden><kbd data-key="atk"></kbd>／</span>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角「設定」可查看與調整鍵位</p>
       <div class="wk-cross" id="wk-cross" aria-hidden="true"></div>
       <div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div>
@@ -2538,7 +2529,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 host.appendChild(renderer.domElement);
 const labelRenderer = new CSS2DRenderer();
-labelRenderer.domElement.className = 'label-layer';
+labelRenderer.domElement.className = 'label-layer'; labelRenderer.far = () => document.body.classList.contains('touch-ui') ? 0 : roomSpectator() || RP.on ? 99 : 12;   /* 看比賽、看重播：鏡頭本來就遠，只收疊在一起的 */
 host.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
@@ -20013,7 +20004,7 @@ function tmapSand() {
   return (TMAP.sand = c);
 }
 // 12-20 小地圖大小（設定 mapSize，60～150%）：改了就把舊的拿掉，下一格照新大小重做
-//   12-26 再乘上照畫面高度算的大小（05-y-hud-size.js）：1080 高＝208、1440 高＝240（使用者 12-20 挑的大小），瀏覽器縮放不影響
+//   12-26 再乘上照畫面高度算的大小（05-y-hud-size.js）：1080 高＝176、1440 高＝203（27-01-02 縮小一級；使用者 12-20 挑的是 208、240，要改回來就是下面那個 176），瀏覽器縮放不影響
 function tmapScale() { return hudPref('mapSize') * HUD.k; }
 const tmapRefit = () => { if (TMAP.el && TMAP.sc !== tmapScale()) { const hid = TMAP.el.hidden; TMAP.el.remove(); Object.assign(TMAP, { el: null, cv: null, top: -1, bgK: null }); TMAP.trail.length = 0; if (!hid) { const el = tmapEl(); if (el) el.hidden = false; } } };
 addEventListener('vb-settings-change', tmapRefit); addEventListener('resize', tmapRefit);
@@ -20021,7 +20012,7 @@ function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
   const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
-  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = Math.round((phone ? 74 : 208) * tmapScale()),   /* 12-20 使用者「小地圖可以調大小」「電腦版稍微小一點點」260→240，設定→畫面→隊友小地圖大小 60～150% */   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */   /* 12-18 使用者「電腦版小地圖可以稍微大一點」200→240；12-17 「電腦版的小地圖大一點」240→290，「太大」→260 */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = Math.round((phone ? 74 : 176) * tmapScale()),   /* 27-01-02 電腦版再小一級 208→176：一個畫面只講一件事；頭像照原本大小畫 */   /* 12-20 使用者「小地圖可以調大小」「電腦版稍微小一點點」260→240，設定→畫面→隊友小地圖大小 60～150% */   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */   /* 12-18 使用者「電腦版小地圖可以稍微大一點」200→240；12-17 「電腦版的小地圖大一點」240→290，「太大」→260 */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
   el.style.cssText = `position:absolute;left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px));top:${phone ? 'calc(max(8px, env(safe-area-inset-top, 0px)) + 4px)' : '120px'};width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
   const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
   el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone, sc: tmapScale() });
@@ -23211,7 +23202,7 @@ function staTick(dt) {
   const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; if (STA.last - STA.v > 0.015) el.dataset.n = STA.n = STA.n === 1 ? 2 : 1;   // 跳、扣、撲一次扣一段：條彈一下（衝刺是慢慢扣，不彈）
   STA.last = STA.v; STA.g = STA.g < STA.v ? STA.v : STA.g + (STA.v - STA.g) * Math.min(1, dt * (performance.now() - STA.useT < 250 ? 1.2 : 6)); if (STA.g - STA.v < 0.004) STA.g = STA.v;
-  const v = STA.v.toFixed(3), g = STA.g.toFixed(3), k = STA.lock ? 'lock' : staKind(STA.v);
+  const v = STA.v.toFixed(3), g = STA.g.toFixed(3), k = STA.lock ? 'lock' : STA.v >= 1 ? 'full' : staKind(STA.v);   // full＝滿的：電腦版收成細細一條，一用就變回原樣
   if (el._v !== v) el.style.setProperty('--v', el._v = v); if (el._g !== g) el.style.setProperty('--g', el._g = g); if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
@@ -24971,16 +24962,37 @@ addEventListener('wheel',setWheelScroll,{passive:false,capture:true});
 addEventListener('blur',()=>setMenuClose(false));
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)setMenuClose(false);});
 const practicePressed=new Map();
+// 電腦版右下的按鍵提示（體驗賽、跟電腦打、自由練習）。27-01-02 使用者「介面乾淨不夠簡單」：以前十二格全列、四種顏色、蓋到隊友 → 只列這一刻用得到的兩三顆，球換階段就換
+//   只讀比賽狀態，不改人和球。m0／m2＝滑鼠左鍵／右鍵；完整鍵位在 Esc → 設定
+const KEYS_NOW={ serve:['m0發球','m2飄球'], toss:['m0發球'], air:['m0扣球','m2吊球'], recv:['v接球','sf上手接球'], net:['b攔網','v接球'], set:['sf正舉','oh背舉'], atk:[' 跳躍','m0扣球'], hold:['m0扣球','sf正舉'], free:['m0拿球','v接球'] };
+function keysNow() {
+  if(walk.jserve ? !walk.jserve.hit : walk.serve)return 'toss';
+  if(walk.hold)return VM.on || vbAtServeLine() ? 'serve' : 'hold';
+  if(walk.air)return walk.air.block ? 'net' : 'air';
+  if(!VM.on){
+    const d=typeof TUT_COACH!=='undefined' && TUT_COACH.drill, m=d && d.mode;
+    return m ? ({ atk:'atk', set:'set', fset:'set', block:'net', serve:'free' })[m] || 'recv' : VB.target || VB.npc ? 'recv' : 'free';
+  }
+  if(roomSpectator() || !['serve','rally'].includes(VM.phase))return '';
+  const me=vmMe(), my=vmTeamOf(me), T=VM.touch, tc=VM.phase!=='rally' ? null : VM.host ? T && !T.serve && T.team>=0 && [T.team,T.n,T.last] : VM.tc;
+  if(tc && tc[0]===my && (tc[1]===1 || tc[1]===2 && tc[2]!==me))return tc[1]===1 && tc[2]!==me && vbIsSetter() ? 'set' : 'atk';   // 自己剛碰過的那一下不能再碰
+  const ct=vbCourt(); return tc && ct && Math.abs(ct.lx)<1.6 ? 'net' : 'recv';   // 對方的發球不能攔
+}
 function practiceKeysRender() {
   const el=$('wk-keys'); if(!el)return;
-  el.hidden=!(TRIAL || new URLSearchParams(location.search).has('practice')) || VBSettings.values.keyPanel===false;
-  for(const cap of el.querySelectorAll('kbd[data-key]'))cap.parentElement.classList.toggle('pressed',[...practicePressed.values()].includes(cap.dataset.key));
+  const P=VBSettings.values, on=walk.on && (TRIAL || new URLSearchParams(location.search).has('practice')) && P.keyPanel!==false, now=on ? keysNow() : '';
+  el.hidden=!now; if(!now)return;
+  const caps=KEYS_NOW[now].map(r=>{ const k=/^m\d|^sf|^oh|^./.exec(r)[0], a=k==='m0' && P.keys.atk ? 'atk' : k; return [a, a==='m0' ? '左鍵' : a==='m2' ? '右鍵' : VBSettings.keyName(P.keys[a]), r.slice(k.length)]; }), id=caps.join();
+  if(el.dataset.k!==id){ el.dataset.k=id; el.innerHTML=caps.map(([k,n,t])=>`<span data-k="${k}"><kbd>${n}</kbd><small>${t}</small></span>`).join(''); }
+  const dn=[...practicePressed.values()]; for(const c of el.children)c.classList.toggle('pressed',dn.includes(c.dataset.k) || c.dataset.k==='atk' && dn.includes('m0'));
 }
 addEventListener('keydown',e=>{if(!walk.on || VBSettings.isOpen || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName))return;practicePressed.set(e.code,VBSettings.key(e));practiceKeysRender();});
 addEventListener('keyup',e=>{practicePressed.delete(e.code);practiceKeysRender();});
+for(const t of ['mousedown','mouseup'])addEventListener(t,e=>{practicePressed.delete('m'+e.button);if(t==='mousedown' && walk.on)practicePressed.set('m'+e.button,'m'+e.button);practiceKeysRender();},true);
 function practiceKeysClear(){practicePressed.clear();practiceKeysRender();}
 addEventListener('blur',practiceKeysClear); addEventListener('vb-settings-open',practiceKeysClear); addEventListener('vb-settings-change',practiceKeysRender);
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)practiceKeysClear();});
+if(!matchMedia('(pointer: coarse)').matches && (TRIAL || new URLSearchParams(location.search).has('practice')))setInterval(practiceKeysRender,100);
 practiceKeysRender();
 // 轉盤：第 i 個選項放在 180°−i×(360°／選項數)（兩個選項＝左、右）；扇形之間畫分隔線
 const setAng = (i, n) => Math.PI - (i * Math.PI * 2) / n + (SETM.m && VBSettings.values.swap[SETM.m.n - 1] ? Math.PI : 0);
@@ -28827,8 +28839,8 @@ function vmBotTag(name) { return /^AI($|[・ ])/.test(name) ? name : `AI・${nam
 function vmMkAi(id, team, name, color, ch, opt) {
   const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
   if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
-  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, vmBotTag(name));
-  const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
+  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; el.classList.add('ai'); setTagText(el, vmBotTag(name));
+  const tag = new CSS2DObject(el); tag.ai = true; tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
   VM.ai.set(id, a); VM.names[id] = name; return a;
