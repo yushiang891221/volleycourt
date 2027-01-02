@@ -246,8 +246,17 @@ export function createAi(G) {
     return M.m.get(a) || NO_MATE;
   };
   const vmRank = function (a) { const P = G.VM.poss[a.team]; return G.VM.phase !== 'rally' ? (a.srvPlan ? 3 : 1) : a.run || a.ext || (P && vmDuty(P) === a.id && P.stage < 3) ? 3 : a.blk || (AI_BUSY.get(a) ?? -9) > G.VM.t - 0.04 ? 2 : 1; };
+  /* 2027-01-02 6 對 6 死球後兩個前排換位，中間站著攔中：兩個人都從他同一側繞，面對面互相煞住 3～13 秒 → 不是來回球時，
+     每個人固定從自己的右邊過、先閃迎面走來的人；萬一還是 1 秒走不到 0.3 m，就 1.2 秒不管隊友直接走過去（vmThru） */
+  const STUCK = new WeakMap(), vmThru = function (a) { const q = STUCK.get(a); return !!q && q.g > G.VM.t && q.g < G.VM.t + 2 && G.VM.phase !== 'rally'; };
+  const vmUnstick = function (a, d0) {
+    const t = G.VM.t, q = STUCK.get(a); if (vmThru(a)) return true;
+    if (!q || t < q.t || d0 < 0.5 || G.VM.phase === 'rally' || Math.hypot(a.x - q.x, a.z - q.z) > 0.3) STUCK.set(a, { x: a.x, z: a.z, t, g: -9 });
+    else if (t - q.t > 1) { q.g = t + 1.2; q.t = t; return true; }
+    return false;
+  };
   const vmBrakeMate = function (a) {
-    if (a.vx * a.vx + a.vz * a.vz < 0.09) return; const me = vmMatesOf(a), ra = me.r;
+    if (a.vx * a.vx + a.vz * a.vz < 0.09 || vmThru(a)) return; const me = vmMatesOf(a), ra = me.r;
     for (const q of me.near) { const o = q.o, wall = a.blk && o.blk;   // 兩個攔網的要靠緊：全速靠過去，貼到剛好不撞才停（提早煞住牆就合不攏，後場重球每 100 分多掉 8 球）
       const dx = o.x - a.x, dz = o.z - a.z; const e = Math.sqrt(dx * dx + dz * dz); if (e > 1.4 || e < 0.01 || o.y > 0.05) continue;
       const nx = dx / e, nz = dz / e, va = a.vx * nx + a.vz * nz; if (va <= 0) continue;
@@ -257,7 +266,7 @@ export function createAi(G) {
   };
   const vmPassMate = function (a, nav) {
     if (a.run || a.ext || a.y > 0.05 || a.srvPlan || a.hi5To) return nav;
-    const me = vmMatesOf(a); if (!me.near.length) return nav; const ra = me.r, d0 = Math.hypot(nav.x - a.x, nav.z - a.z);
+    const d0 = Math.hypot(nav.x - a.x, nav.z - a.z), calm = G.VM.phase !== 'rally'; if (vmUnstick(a, d0)) return nav; const me = vmMatesOf(a); if (!me.near.length) return nav; const ra = me.r;
     if (ra === 3) { const P = G.VM.poss[a.team], p = P && P.stage === 1 && G.VM.ball ? G.vmPredL(G.vmBallL(G.VM.ball), 2.2) : null; if (!p || p.t < d0 / aiLv(a).speed + 0.8) return nav; }   // 要碰球的人直直去；只有要舉球、而且時間很夠的才繞過隊友
     const ux = d0 > 0.05 ? (nav.x - a.x) / d0 : 0, uz = d0 > 0.05 ? (nav.z - a.z) / d0 : 0; let best = null;
     for (const m of me.near) { const o = m.o; if (o.y > 0.05) continue;
@@ -267,10 +276,10 @@ export function createAi(G) {
       }
       if (a.blk || d0 < 0.6) continue;
       const along = rx * ux + rz * uz, lat = -rx * uz + rz * ux, same = o.vx * ux + o.vz * uz; if (along < 0.15 || along > Math.min(d0 - 0.3, 1.9) || Math.abs(lat) > 0.72 || same > 1.5) continue;   // 跟我同方向在跑的不用繞
-      if (!best || along < best.along) best = { o, along, lat };
+      const k = calm && same < -0.5 ? along - 2 : along; if (!best || k < best.k) best = { o, k, lat };
     }
     if (!best) return nav;
-    const s = best.lat >= 0 ? -1 : 1; return { x: best.o.x - uz * s * 0.95 + ux * 0.3, z: best.o.z + ux * s * 0.95 + uz * 0.3 };
+    const s = calm ? ((best.o.x - uz * 0.95) * G.vmSide(a.team) < 0.5 ? -1 : 1) : best.lat >= 0 ? -1 : 1; return { x: best.o.x - uz * s * 0.95 + ux * 0.3, z: best.o.z + ux * s * 0.95 + uz * 0.3 };
   };
   /* 2027-01-02 球死了還全速衝（每 100 分 43 次）：球落地以後，電腦照球落地前想去的地方一路衝完，下一球再從那裡衝去站位。
      → 球死了先煞住、愣一下（每個人 0.5～1.4 秒），再用走的走去下一球要站的地方；等發球時來得及就用小跑。擊掌照舊，打球的時候完全不經過這裡 */
@@ -567,7 +576,7 @@ export function createAi(G) {
         bk.set(key, G.VM.t); const k = Math.min(3, 0.55 * vc + 0.4), vn = a.vx * nx + a.vz * nz; if (vn < 0) { a.vx -= nx * vn; a.vz -= nz * vn; } a.vx += nx * k; a.vz += nz * k; a.kt = 0.3;   // 往對方衝的那部分速度先歸零，再往反方向彈
         if (G.VM.ai.has(oid) && String(a.id) < String(oid)) { const [wx, wz] = G.vmW((a.x + ox) / 2, (a.z + oz) / 2); G.sfx('body', Math.min(1.3, vc / 4), new G.THREE.Vector3(wx, 1, wz)); }   // 兩個 AI 撞在一起：只出一次聲；真人被撞的聲音由真人那邊出
       };
-      for (const o of G.VM.ai.values()) if (o !== a) bump(o.x, o.z, o.vx, o.vz, o.id, o.y > 0);
+      for (const o of G.VM.ai.values()) if (o !== a && !(vmThru(a) || vmThru(o))) bump(o.x, o.z, o.vx, o.vz, o.id, o.y > 0);
       for (const T of G.VM.team) for (const id of T) if (!G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) { const v = vmBodyVel(id, q); bump(q.x, q.z, v.vx, v.vz, id, false); } }
     }
     // 12-25 使用者「人穿過網子」：上面被人推開是在擋網子之後才算，會被推到網子上甚至過網 → 最後再擋一次（救標誌桿外側的球從柱子外面繞，不擋）
