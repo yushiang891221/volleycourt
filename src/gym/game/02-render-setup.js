@@ -474,7 +474,6 @@ let colliders = [];          // 導覽用的牆線段 [x1,z1,x2,z2]
 const itemObjs = new Map(); // id -> Group
 const spinners = [];
 
-function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#cccccc'; }
 function applyTheme() { /* 圖紙風格只有亮色一種 */ }
 
 // ---------------------------------------------------------------- materials: 寫實材質＋墨線輪廓

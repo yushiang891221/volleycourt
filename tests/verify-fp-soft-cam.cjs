@@ -41,9 +41,10 @@ for (const fps of [30, 60, 144]) {
       const stay = c.one(); assert(stay >= lo && stay <= 0.001, '同一格再問一次不能是負的'); } } }
 // 27-01-02 使用者「玩家視角更舒服」：接球低頭最快每秒 150 度、半秒內又抬回來 → 放慢，但低到幾度不能變（拿真的那幾行出來跑，跟以前一律 10 的比）
 { const i = F.indexOf('    const fd = walk.fdP || 0, rc = '), code = F.slice(i, F.indexOf('\n', F.indexOf('if (rc && Math.abs(', i))), NOD = F.match(/^const FPB_NOD = .+?;/m)[0].replace('const', 'var');
-  for (const fps of [30, 60, 144]) for (const [A, T] of [[20, 0.48], [30, 0.48], [38, 0.48], [38, 0.4]]) {
-    const c = { Math, walk: {}, FPBODY: {}, FPB_SF: { ts: 0, tv: 0 }, now: 1000, want: 0, tossOut: false, dt: 1 / fps }; vm.createContext(c); vm.runInContext(fn('fpbSpring') + '\n' + NOD + `\nfunction one() { ${code} }`, c);
-    let low = 0, fast = 0, up = 0, x = 0, v = 0, low0 = 0; for (let k = 0; k < fps * 1.6; k++) { const on = k / fps < T, p = c.FPB_SF.ts; c.walk.recv = on ? {} : null; c.want = on ? -A / 57.3 : 0; c.now += 1000 / fps; c.one(); const d = c.FPB_SF.ts - p; low = Math.min(low, c.FPB_SF.ts); fast = Math.max(fast, -d * fps); up = Math.max(up, d * fps); [x, v] = c.fpbSpring(x, v, on ? -A / 57.3 : 0, 10, 1 / fps); low0 = Math.min(low0, x); }
-    assert(Math.abs(low - low0) * 57.3 < 1.6, `接球低頭 ${A} 度：低到 ${(-low * 57.3).toFixed(1)}，以前 ${(-low0 * 57.3).toFixed(1)}，不能變`); assert(fast * 57.3 < 96 && up * 57.3 < 80, `接球低頭太快：往下 ${(fast * 57.3).toFixed(0)}、抬回來 ${(up * 57.3).toFixed(0)}`); assert(Math.abs(c.FPB_SF.ts) < 0.02, '沒有抬回來'); }
-  console.log('接球低頭：低多少跟以前一樣，往下最快每秒 95 度、抬回來 80 度以內'); }
+  for (const fps of [30, 60, 144]) for (const [A, T] of [[20, 0.48], [30, 0.48], [38, 0.48], [38, 0.4]]) for (const set of ['', 'setAim', 'setQ', 'ohQ', 'mode']) {
+    const c = { Math, walk: {}, skill: {}, FPBODY: {}, FPB_SF: { ts: 0, tv: 0 }, now: 1000, want: 0, tossOut: false, dt: 1 / fps }; vm.createContext(c); vm.runInContext(fn('fpbSpring') + '\n' + NOD + `\nfunction one() { ${code} }`, c);
+    let low = 0, fast = 0, up = 0, x = 0, v = 0, low0 = 0, up0 = 0, lag = 0; for (let k = 0; k < fps * 1.6; k++) { const on = k / fps < T, p = c.FPB_SF.ts; c.walk.recv = on ? {} : null; if (set) (set === 'mode' ? c.skill : c.walk)[set] = on ? null : {}; c.want = on ? -A / 57.3 : 0; c.now += 1000 / fps; c.one(); const d = c.FPB_SF.ts - p; low = Math.min(low, c.FPB_SF.ts); fast = Math.max(fast, -d * fps); up = Math.max(up, d * fps); const x0 = x; [x, v] = c.fpbSpring(x, v, on ? -A / 57.3 : 0, 10, 1 / fps); low0 = Math.min(low0, x); up0 = Math.max(up0, (x - x0) * fps); if (k / fps >= T + 0.3) lag = Math.max(lag, (x - c.FPB_SF.ts) * 57.3); }
+    assert(Math.abs(low - low0) * 57.3 < 1.6, `接球低頭 ${A} 度：低到 ${(-low * 57.3).toFixed(1)}，以前 ${(-low0 * 57.3).toFixed(1)}，不能變`); assert(fast * 57.3 < 96 && (set || up < up0 * 0.95), `接球低頭太快：往下 ${(fast * 57.3).toFixed(0)}、抬回來 ${(up * 57.3).toFixed(0)}（以前 ${(up0 * 57.3).toFixed(0)}）`);
+    assert(lag < (set ? 1.2 : 3.5), `${set || '接完'}：放開 0.3 秒後比以前低 ${lag.toFixed(1)} 度，球會晚看到`); assert(Math.abs(c.FPB_SF.ts) < 0.02, '沒有抬回來'); }
+  console.log('接球低頭：低多少跟以前一樣，往下最快每秒 95 度；抬回來慢一點，但放開 0.3 秒後跟以前差不到 3.5 度（重扣彈起來的球看得到）；接完馬上按舉球照舊的快慢'); }
 console.log('PASS 第一人稱撲球、接球鏡頭慢慢起步慢慢停，瞄準不變');

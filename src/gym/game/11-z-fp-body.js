@@ -136,7 +136,7 @@ function fpbHsPut(av, G) {
 //   高度最多比眼睛高 FPB_SOFT_UP（上面沒有身體，不會破圖）、不會比眼睛低 5 公分以上（會看到脖子裡面）
 const FPV_SOFT = true;   // 撲球、蹲下接球、攔網起跳落地的鏡頭變順：使用者 12-24 說「可以，打開」，正式站也開
 const FPV_SOFT_SPK = true;   // 扣完還在空中不往下拉：使用者 12-24 在管理總表按「可以」，正式站也開
-const FPB_NOD = { down: 12, up: 5.5, cap: 1.66 };   // 接球低頭：往下多靈敏、抬回來多快（以前都是 10）、最快每秒幾弧度
+const FPB_NOD = { down: 12, up: 8.5, cap: 1.66 };   // up 用過 5.5：手機接重扣 7 次有 4 次球跑出畫面半秒，8.5 跟以前一樣看得到。 接球低頭：往下多靈敏、抬回來多快（以前都是 10）、最快每秒幾弧度
 const FPB_SOFT_UP = 0.6, FPB_SF = { d: 0, dv: 0, ts: 0, tv: 0, y: null, yv: 0, ly: 0, f: 0, hold: 0 };
 function fpbSpring(x, v, to, w, dt) { const d = x - to, k = (v + w * d) * dt, e = Math.exp(-w * dt); return [to + (d + k) * e, (v - w * k) * e]; }   // 回傳 [位置, 速度]；每秒幾格都一樣
 // 攔網貼著網子起跳、落地：手甩過去會碰到網子，整個人被推開 40 公分左右再回來（手才不會穿網）→ 鏡頭跟著頭一格彈 45 公分。改成鏡頭慢慢往後（留在頭前面沒有身體，不會破圖）；頭回來時最多只慢 6 公分
@@ -225,7 +225,7 @@ function fpbAfter(av) {
   const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
   if (FPV_SOFT && !(walk.air && walk.air.block)) {   // 跟撲救往前栽（walk.fdP）加起來一起變順，不然兩個各拉各的，頭會點兩下
     // 2027-01-02 使用者「玩家視角更舒服」：蹲下接球往下看 14～38 度，最快每秒 150 度、半秒內又抬回來 → 往下最快每秒 95 度（早一點開始，低多少不變）、抬回來慢一點。撲救、舉球、扣球照舊
-    const fd = walk.fdP || 0, rc = walk.recv && !walk.recv.dive && !walk.dive, ts = FPB_SF.ts, N = FPB_NOD; if (rc) FPBODY.rcT = now;
+    const fd = walk.fdP || 0, rc = walk.recv && !walk.recv.dive && !walk.dive, ts = FPB_SF.ts, N = FPB_NOD; if (rc) FPBODY.rcT = now; else if (walk.setAim || walk.setQ || walk.ohQ || skill.mode) FPBODY.rcT = 0;   // 接完馬上按舉球：抬頭照舊的快慢，頭上的球才看得清楚
     const up = !rc && !want && !walk.dive && !(walk.down > 0) && !walk.air && now - (FPBODY.rcT || -1e9) < 1000;
     [FPB_SF.ts, FPB_SF.tv] = fpbSpring(ts, FPB_SF.tv, want + fd, tossOut ? 14 : rc ? N.down : up ? N.up : 10, dt);
     if (rc && Math.abs(FPB_SF.ts - ts) > N.cap * dt) { FPB_SF.tv = Math.sign(FPB_SF.ts - ts) * N.cap; FPB_SF.ts = ts + FPB_SF.tv * dt; } FPBODY.tilt = FPB_SF.ts - fd;

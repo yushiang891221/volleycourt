@@ -82,7 +82,6 @@ function sprayHiss(at) {
   } catch (_) { /* 不支援就安靜 */ }
 }
 function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); if (s.m.geometry !== SPRAY.geo) s.m.geometry.dispose(); SPRAY.list.delete(owner); }
-function sprayClear() { for (const k of [...SPRAY.list.keys()]) sprayRemove(k); }
 function sprayAllowed() { return !(VM.on && emoKeyBlocked(vmMe())); }
 function sprayDo(id = mySpray()) {
   if (!walk.on || walk.paused || RP.on || window.__rkOn) return;

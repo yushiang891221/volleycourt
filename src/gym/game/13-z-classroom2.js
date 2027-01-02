@@ -1,7 +1,6 @@
 // ---------------------------------------------------------------- 排球小教室第二到五課的場景（12-23 使用者「可以，照這樣做後面四課」）
 //   位置、防守範圍、球路、規則。角色、球、鏡頭的底子在 13-z-classroom.js；字和按鈕在 js/classroom.js。
 //   站位、接發球誰去接、誰攔網都問電腦球員那一套（clsForm、clsWho、clsWalls → engine/ai.js），防守範圍照使用者 12-23 教的（clsZone），舉球點用 vbSpot，落點用 judgeLanding，不另外寫規則。
-const CLS_TINT = ['#1D3FB0', '#E5484D', '#30A46C', '#D8583A', '#1E9489', '#FFB81C'];   // 誰守哪一塊的顏色：照角色在隊裡的編號
 function clsMarks2() {   // 守備範圍的著色、人腳下的圈、落點
   const M = CLS.marks, c = document.createElement('canvas'); c.width = c.height = 576; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const mat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, ...FLOOR_PO, ...o });
