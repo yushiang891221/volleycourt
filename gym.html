@@ -542,6 +542,8 @@ body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointe
 /* 12-24 使用者「隊友名條可以再縮嗎，透明然後短一點、字小一點」：底只剩淡淡一層、字加深色邊才看得清楚；長度用字的倍數算，換字級不用再改 setTagText */
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
 .mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+/* 27-01-02 電腦的名字：沒有灰底、小一點、淡一點；真人的照舊有底，一眼分得出來。遠的、疊在一起的收掉（js/label-layer.js thinLabels） */
+body:not(.touch-ui) .mp-tag.ai { width: auto; padding: 0; font-size: 9px; background: none; opacity: .65; transition: opacity .2s; } body:not(.touch-ui) .mp-tag.ai.off { opacity: 0; }
 body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機省電：名牌跟著人走、每張都在動，以前跟整個螢幕大的那層畫在一起，一動就整層重畫（每秒約 59 次）→ 自己一小層，只搬位置。電腦不做：一倍螢幕字小、怕糊 */
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
@@ -622,6 +624,9 @@ body.touch-ui .label-layer > .mp-tag { will-change: transform; }   /* 1/2 手機
 .sta[data-k="low"] .sta-b i { animation: staPulse .7s ease-in-out infinite; }
 .sta[data-k="lock"] .sta-a { animation: staShake .14s linear infinite; } .sta[data-k="lock"] .sta-b s { display: block; }
 .sta[data-n="1"] .sta-b { animation: staHit .2s ease-out; } .sta[data-n="2"] .sta-b { animation: staHit2 .2s ease-out; }
+/* 27-01-02 電腦版：滿的時候收成細細一條（白線留著）、不寫字；一用體力馬上變回大條。教體力那一步照舊 */
+body:not(.touch-ui) .sta-b { transition: top .1s; } body:not(.touch-ui) .sta b { transition: opacity .1s; }
+body:not(.touch-ui, .vb-tut-stamina) .sta[data-k="full"] .sta-b { top: 16px; box-shadow: none; } body:not(.touch-ui, .vb-tut-stamina) .sta[data-k="full"] b { opacity: 0; }
 @keyframes staPulse { 50% { opacity: .45; } }
 @keyframes staShake { 0%, 100% { transform: skewX(-14deg) translateX(-1.5px); } 50% { transform: skewX(-14deg) translateX(1.5px); } }
 @keyframes staHit { 45% { transform: scale(1.03, 1.28); } } @keyframes staHit2 { 45% { transform: scale(1.03, 1.28); } }
@@ -2524,7 +2529,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 host.appendChild(renderer.domElement);
 const labelRenderer = new CSS2DRenderer();
-labelRenderer.domElement.className = 'label-layer';
+labelRenderer.domElement.className = 'label-layer'; labelRenderer.far = () => document.body.classList.contains('touch-ui') ? 0 : roomSpectator() || RP.on ? 99 : 12;   /* 看比賽、看重播：鏡頭本來就遠，只收疊在一起的 */
 host.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
@@ -19999,7 +20004,7 @@ function tmapSand() {
   return (TMAP.sand = c);
 }
 // 12-20 小地圖大小（設定 mapSize，60～150%）：改了就把舊的拿掉，下一格照新大小重做
-//   12-26 再乘上照畫面高度算的大小（05-y-hud-size.js）：1080 高＝208、1440 高＝240（使用者 12-20 挑的大小），瀏覽器縮放不影響
+//   12-26 再乘上照畫面高度算的大小（05-y-hud-size.js）：1080 高＝176、1440 高＝203（27-01-02 縮小一級；使用者 12-20 挑的是 208、240，要改回來就是下面那個 176），瀏覽器縮放不影響
 function tmapScale() { return hudPref('mapSize') * HUD.k; }
 const tmapRefit = () => { if (TMAP.el && TMAP.sc !== tmapScale()) { const hid = TMAP.el.hidden; TMAP.el.remove(); Object.assign(TMAP, { el: null, cv: null, top: -1, bgK: null }); TMAP.trail.length = 0; if (!hid) { const el = tmapEl(); if (el) el.hidden = false; } } };
 addEventListener('vb-settings-change', tmapRefit); addEventListener('resize', tmapRefit);
@@ -20007,7 +20012,7 @@ function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
   const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
-  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = Math.round((phone ? 74 : 208) * tmapScale()),   /* 12-20 使用者「小地圖可以調大小」「電腦版稍微小一點點」260→240，設定→畫面→隊友小地圖大小 60～150% */   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */   /* 12-18 使用者「電腦版小地圖可以稍微大一點」200→240；12-17 「電腦版的小地圖大一點」240→290，「太大」→260 */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = Math.round((phone ? 74 : 176) * tmapScale()),   /* 27-01-02 電腦版再小一級 208→176：一個畫面只講一件事；頭像照原本大小畫 */   /* 12-20 使用者「小地圖可以調大小」「電腦版稍微小一點點」260→240，設定→畫面→隊友小地圖大小 60～150% */   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */   /* 12-18 使用者「電腦版小地圖可以稍微大一點」200→240；12-17 「電腦版的小地圖大一點」240→290，「太大」→260 */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
   el.style.cssText = `position:absolute;left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px));top:${phone ? 'calc(max(8px, env(safe-area-inset-top, 0px)) + 4px)' : '120px'};width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
   const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
   el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone, sc: tmapScale() });
@@ -23197,7 +23202,7 @@ function staTick(dt) {
   const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; if (STA.last - STA.v > 0.015) el.dataset.n = STA.n = STA.n === 1 ? 2 : 1;   // 跳、扣、撲一次扣一段：條彈一下（衝刺是慢慢扣，不彈）
   STA.last = STA.v; STA.g = STA.g < STA.v ? STA.v : STA.g + (STA.v - STA.g) * Math.min(1, dt * (performance.now() - STA.useT < 250 ? 1.2 : 6)); if (STA.g - STA.v < 0.004) STA.g = STA.v;
-  const v = STA.v.toFixed(3), g = STA.g.toFixed(3), k = STA.lock ? 'lock' : staKind(STA.v);
+  const v = STA.v.toFixed(3), g = STA.g.toFixed(3), k = STA.lock ? 'lock' : STA.v >= 1 ? 'full' : staKind(STA.v);   // full＝滿的：電腦版收成細細一條，一用就變回原樣
   if (el._v !== v) el.style.setProperty('--v', el._v = v); if (el._g !== g) el.style.setProperty('--g', el._g = g); if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
@@ -28834,8 +28839,8 @@ function vmBotTag(name) { return /^AI($|[・ ])/.test(name) ? name : `AI・${nam
 function vmMkAi(id, team, name, color, ch, opt) {
   const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
   if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
-  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, vmBotTag(name));
-  const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
+  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; el.classList.add('ai'); setTagText(el, vmBotTag(name));
+  const tag = new CSS2DObject(el); tag.ai = true; tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
   VM.ai.set(id, a); VM.names[id] = name; return a;

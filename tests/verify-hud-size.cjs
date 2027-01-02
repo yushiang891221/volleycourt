@@ -10,7 +10,7 @@ for (const [w, h] of [[1920, 1080], [2560, 1440], [1536, 864]]) for (const z of 
   const real = hudCalc(Math.round(w / z), Math.round(h / z), w, false) * z, base = hudCalc(w, h, w, false);
   assert(Math.abs(real / base - 1) < 0.02, `${w}x${h} 縮放 ${z}：看起來的大小要一樣（${real} ${base}）`);
 }
-assert(Math.round(208 * hudCalc(2560, 1440, 2560, false)) === 240, '1440 高的小地圖＝使用者挑的 240'); assert(hudCalc(1920, 950, 1936, false) < 1, '視窗沒開滿：邊框不算縮放');
+assert(Math.round(176 * hudCalc(2560, 1440, 2560, false)) === 203, '1440 高的小地圖＝203'); assert.match(read('src/gym/game/07-z-team-map.js'), /phone \? 74 : 176/, '手機照舊 74、電腦 176'); assert(hudCalc(1920, 950, 1936, false) < 1, '視窗沒開滿：邊框不算縮放');
 const ev = (o) => { let stop = false; return { ...o, preventDefault: () => { stop = true; }, get stop() { return stop; } }; };
 const fire = (t, o) => { const e = ev(o); on[t].forEach(([f]) => f(e)); return e.stop; };
 assert.equal(on.wheel[0][1].passive, false); assert.equal(on.wheel[0][1].capture, true);
