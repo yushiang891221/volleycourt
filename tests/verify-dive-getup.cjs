@@ -36,4 +36,5 @@ for (const s of ['m', 'f']) {
   }
 }
 ok(/const n2 = gp\.y \+ 0\.022 - lowW\(\)/.test(String(rd('js/avatar-mocap.js'))), '撲出去淡入那一段，防穿地跟貼地用同一把尺（以前一格掉 10～17 公分）');
+ok(/Math\.min\(1, f0 \* \(R\.faK \|\| 1\)\)/.test(String(rd('js/avatar-mocap.js'))), '撲到一半被打斷：從當下的比例淡出，不會一格少三成');
 console.log(bad ? `✗ ${bad} 項沒過` : '全部通過'); process.exit(bad ? 1 : 0);
