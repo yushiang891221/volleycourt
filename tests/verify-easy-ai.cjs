@@ -31,8 +31,8 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
   for (const f of ['js/room-options.js', 'js/room-flow-ui.js']) assert(/\[3, ?'高手'\], ?\[1, ?'新手'\]\]/.test(read(f)), f + ' 有新手可以選');
   console.log('PASS 自訂房間新手等級');
 
-  function speeds(slow, rk = 0) {   // 每次電腦發球、扣球出手那一格的球速（m/s）；free＝墊過去的機會球（最高點、有沒有過網）
-    const o = start({ lv: 3 }, [[null, null], [null, null]]), V = o.g.VM, out = { serve: [], spike: [], free: [], all: 0 }; let last = '';
+  function speeds(slow, rk = 0, seed = 11) {   // 每次電腦發球、扣球出手那一格的球速（m/s）；free＝墊過去的機會球（最高點、有沒有過網）
+    const o = start({ lv: 3 }, [[null, null], [null, null]]), V = o.g.VM; o.g.GAME_RNG.s = seed; const out = { serve: [], spike: [], free: [], all: 0 }; let last = '';
     for (const a of V.ai.values()) { a.lv = 1; a.slow = slow; a.rk = rk; }
     for (let i = 0; i < 60 * 1200 && V.phase !== 'over'; i++) { const ph = V.phase, hit = new Map([...V.ai.values()].map((a) => [a, a.swingT])); o.tick();
       for (const a of V.ai.values()) if (a.pose === 4 && a.swingT > hit.get(a) && a.swingT > 0.3 && V.ball) { const v = V.ball.v; out[ph === 'serve' ? 'serve' : 'spike'].push([v.length(), V.ball.shot]); }
@@ -42,7 +42,9 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
       const tn = Math.abs(x0) / Math.abs(x1 - x0) * t; out.all++; out.free.push([p.y + v.y * tn - 4.9 * tn * tn, Math.abs(x1), t]); }
     return { serve: out.serve.map((x) => x[0]), spike: out.spike.filter((x) => x[1] === 'hard').map((x) => x[0]), free: out.free, all: out.all };
   }
-  const slow = speeds(true), norm = speeds(false), low = speeds(false, M.rookieFor(500)), mid = speeds(false, M.rookieFor(800)), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, km = (o) => (avg(o.spike) * 3.6).toFixed(0), fr = (o) => o.free.length / o.all;
+  // 01-02 機會球太低的本來就有 6～8%，一場只有四十幾球會碰運氣超過 10% → 體驗場、500 分各打 6 場合起來看
+  const many = (slow, rk) => [0, 1, 2, 3, 4, 5].map((k) => speeds(slow, rk, 11 + k * 977)).reduce((a, o) => ({ serve: a.serve.concat(o.serve), spike: a.spike.concat(o.spike), free: a.free.concat(o.free), all: a.all + o.all }));
+  const slow = many(true, 0), norm = speeds(false), low = many(false, M.rookieFor(500)), mid = speeds(false, M.rookieFor(800)), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, km = (o) => (avg(o.spike) * 3.6).toFixed(0), fr = (o) => o.free.length / o.all;
   console.log(`扣球 km/h：體驗場 ${km(slow)}、500 分 ${km(low)}、800 分 ${km(mid)}、1000 分 ${km(norm)}；送機會球 ${[slow, low, mid, norm].map((o) => (100 * fr(o)).toFixed(0) + '%').join('、')}；發球 ${(avg(slow.serve) * 3.6).toFixed(0)}（原本 ${(avg(norm.serve) * 3.6).toFixed(0)}）；${slow.serve.length} 球發球、${slow.spike.length} 球扣球`);
   assert(slow.serve.length > 4 && slow.spike.length > 20 && norm.spike.length > 20 && low.spike.length > 20, '真的有打到'); assert(avg(slow.spike) < 8.6 && Math.max(...slow.spike) < 10.5, '體驗場扣球都很慢');   /* 從後場打的最少要 10 m/s 才飛得過去 */ assert(avg(slow.serve) < avg(norm.serve));
   assert(avg(low.spike) < avg(norm.spike) * 0.72, '500 分的對手扣球明顯慢'); assert(avg(low.spike) < avg(mid.spike) && avg(mid.spike) < avg(norm.spike), '分數高起來慢慢恢復');

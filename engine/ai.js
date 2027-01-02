@@ -248,10 +248,10 @@ export function createAi(G) {
   const vmRank = function (a) { const P = G.VM.poss[a.team]; return G.VM.phase !== 'rally' ? (a.srvPlan ? 3 : 1) : a.run || a.ext || (P && vmDuty(P) === a.id && P.stage < 3) ? 3 : a.blk || (AI_BUSY.get(a) ?? -9) > G.VM.t - 0.04 ? 2 : 1; };
   /* 2027-01-02 6 對 6 死球後兩個前排換位，中間站著攔中：兩個人都從他同一側繞，面對面互相煞住 3～13 秒 → 不是來回球時，
      每個人固定從自己的右邊過、先閃迎面走來的人；萬一還是 1 秒走不到 0.3 m，就 1.2 秒不管隊友直接走過去（vmThru） */
-  const STUCK = new WeakMap(), vmThru = function (a) { const q = STUCK.get(a); return !!q && q.g > G.VM.t && q.g < G.VM.t + 2 && G.VM.phase !== 'rally'; };
+  const AI_STUCK = new WeakMap(), vmThru = function (a) { const q = AI_STUCK.get(a); return !!q && q.g > G.VM.t && q.g < G.VM.t + 2 && G.VM.phase !== 'rally'; };
   const vmUnstick = function (a, d0) {
-    const t = G.VM.t, q = STUCK.get(a); if (vmThru(a)) return true;
-    if (!q || t < q.t || d0 < 0.5 || G.VM.phase === 'rally' || Math.hypot(a.x - q.x, a.z - q.z) > 0.3) STUCK.set(a, { x: a.x, z: a.z, t, g: -9 });
+    const t = G.VM.t, q = AI_STUCK.get(a); if (vmThru(a)) return true;
+    if (!q || t < q.t || d0 < 0.5 || G.VM.phase === 'rally' || Math.hypot(a.x - q.x, a.z - q.z) > 0.3) AI_STUCK.set(a, { x: a.x, z: a.z, t, g: -9 });
     else if (t - q.t > 1) { q.g = t + 1.2; q.t = t; return true; }
     return false;
   };
