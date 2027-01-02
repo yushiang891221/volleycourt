@@ -158,7 +158,6 @@ function pfIce(vx, vz, dt) {   // 道具模式的冰：照原本的滑法，不�
    指定給電腦隊友＝他一定會去，不是我的；指定給真人隊友＝他比我遠 2 公尺以上才換我；指定給我＝隊友真的靠到 1.5 公尺內才算他要打（來保護的人站 1.9 公尺外） */
 function pfPick(S, t, by) {
   if (VM.host) return VM.poss[t]?.attacker; if (S.pick !== undefined) return S.pick;
-  for (const a of VM.ai.values()) { const p = vmPosNow(a.id); a.x = p.x; a.z = p.z; }
   const [x, z] = vmL(S.x, S.z), far = (id) => Math.abs(vmPos(id).z - z), B = VM.ai.has(by) && Math.abs(x) > 3.3 && VM.team[t].filter((id) => id && id !== by && vmPos(id) && !vm6Front(id)).sort((a, b) => far(a) - far(b));
   return S.pick = B && B[0] || vm6AttackerFor(t, S.b, by);   // 電腦舉到離網 3.3 公尺外＝給後排的人（前排的人比較近，照距離會認錯）
 }

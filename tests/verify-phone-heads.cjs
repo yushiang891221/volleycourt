@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-z-team-map.js'), 'utf8').replace(/\r/g, '');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return src.slice(i, j); };
-const code = cut('function tmapHead(look)', '  const img = new Image();').replace('function tmapHeadOld(look) {', '') + cut('function tmapAvOf', '// 12-07 使用者：AI 在小地圖上不會動');
+const code = cut('function tmapHead(look)', '  const img = new Image();').replace('function tmapHeadOld(look) {', '') + cut('function tmapAvOf', 'function tmapBg(');
 class V { constructor() { this.x = this.y = this.z = 0; } setFromMatrixPosition(m) { [this.x, this.y, this.z] = m.elements.slice(12, 15); return this; } }
 const cams = [], THREE = { Vector3: V, Color: class { }, Scene: class { }, PerspectiveCamera: class { constructor() { this.position = { set: (...a) => cams.push(a) }; } lookAt() { } updateMatrixWorld() { } } };
 let T = 1000, url = 0, throwIt = false; const calls = [], old = [], log = (...a) => calls.push(a);

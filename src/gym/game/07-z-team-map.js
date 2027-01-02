@@ -76,12 +76,6 @@ function tmapSnap() {
     TMAP_HEADS.set(look, c);
   } catch (er) { console.warn('[小地圖頭像]', er); } finally { S.children = []; av.g.visible = vis; renderer.toneMappingExposure = ex; phoneLightOff(h0); renderer.setScissorTest(false); renderer.setViewport(0, 0, D.width / pr, D.height / pr); }
 }
-// 12-07 使用者：AI 在小地圖上不會動 → 用畫面上 3D 人物的位置（伺服器裁判時 AI 的 a.x／a.z 不會在本機更新，只有人物模型在動）
-function tmapPos(id) {
-  const a = VM.ai.get(id), g = a && a.av && a.av.g;
-  if (g) { const [x, z] = vmL(g.position.x, g.position.z); return { x, z }; }
-  return vmPos(id);
-}
 function tmapBg(c, { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }) {
   c.setTransform(pr, 0, 0, pr, 0, 0);
   // 地板：外圍青綠、球場橘色；對面半場蓋一層暗色
@@ -133,7 +127,7 @@ function tmapTick() {
   // 人：先隊友、最後畫自己（疊在最上面）
   const ids = VM.team[team].filter((id) => id !== me).concat([me]);
   for (const id of ids) {
-    const p = tmapPos(id); if (!p) continue;
+    const p = vmPos(id); if (!p) continue;
     const x = X(p.z), y = Math.min(h - 12, Math.max(12, Y(p.x))), self = id === me;   /* 站在範圍外（發球站很後面、跑到對面）就貼在地圖邊上 */
     if (self) {   // 視線扇形
       const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [lx, lz] = toL(fx, fz), a = Math.atan2(s * lx, -s * lz), g = c.createRadialGradient(x, y, 2, x, y, 26);

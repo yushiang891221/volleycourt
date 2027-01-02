@@ -1704,6 +1704,7 @@ export function createGameCore(S = {}) {
       if (event.kind === 'set') vbMarkSet(b);
       if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
       if (event.actor !== NET.me) {
+        b.setTo = null;   // 我上一次舉快攻指定的人：別人碰過就不算了
         sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
         if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v, b);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
         if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2], event.p[1]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
@@ -2398,7 +2399,7 @@ export function createGameCore(S = {}) {
     b.thirdReturn = !!(localReturn && vmThird() && (kind === 'bump' || kind === 'set') && vbCourt());
     if (b.thirdReturn) v = vbThirdOverVel(cp, vbCourt(), q);
     if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
-      let by = touchBy || (localReturn ? vmMe() : null);
+      let by = touchBy || (localReturn || !VM.host ? vmMe() : null);   // 加入別人的比賽：這台打出去的只有自己
       if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
       const tcx = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc, third = b.thirdReturn || (by && tcx && tcx[0] === vmTeamOf(by) && tcx[1] >= 2);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：第三下兩人同時碰也不噴 */
       if (by && !third && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
@@ -2910,7 +2911,7 @@ export function createGameCore(S = {}) {
     const p2 = NET.peers.get(id); return !!p2 && (p2.pose === 19 || p2.pose === 3) && !((p2.y || 0) > 0.1);
   }
   function vmPos(id) {
-    if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }
+    const a = VM.ai.get(id); if (a) { const p = !VM.host && a.av?.g.position, [x, z] = p ? vmL(p.x, p.z) : [a.x, a.z]; return { x, z }; }   // 1/2 連線時電腦由伺服器動，這台的 a.x、a.z 停在開場那一點 → 看畫面上的人站哪（以前旁邊明明沒人也當成兩人同時碰球，球亂噴）
     if (id === vmMe()) { const [x, z] = vmL(walk.x, walk.z); return { x, z }; }
     const p2 = NET.peers.get(id); if (p2) { const [x, z] = vmL(p2.x, p2.z); return { x, z }; }
     return null;
@@ -3474,7 +3475,7 @@ export function createGameCore(S = {}) {
     }
   }
   const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };
-  const vmPosNow = function (id) { const a = VM.host ? null : VM.ai.get(id); if (!a || !a.av) return vmPos(id); const p = a.av.g.position, [x, z] = vmL(p.x, p.z); return { x, z }; };
+  const vmPosNow = (id) => vmPos(id);
   const AI_TOSS_T = [0.95, 1.05], AI_TOSS_REL = 0.28;
   const vmRoundNow = () => (VM.wire && VM.wire.order ? VM.wire.order.round : VM.srvSeq);
   function tossDrop(P, p1, v, h) {

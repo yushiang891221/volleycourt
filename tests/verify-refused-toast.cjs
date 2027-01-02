@@ -14,7 +14,7 @@ function page() {
   vm.runInContext(code, c); c.vmWireInit(false, { session: 's' });
   let n = 0; const B = { m: { position: { set() {}, copy() {}, toArray: () => [0, 1, 0] }, quaternion: { toArray: () => [0, 0, 0, 1] } }, v: { set() {}, toArray: () => [0, 5, 0] } };
   c.tossHandoff = () => null; c.vmNoBallWatch = () => {}; c.vmWireGetBall = () => B; c.vmWireApply = () => {}; c.vmWireAt = () => ({ add() { return this; }, sub() { return this; }, length: () => 0 });   // 球的位置跟這支檢查無關
-  return { said, sent, run: () => timers.splice(0).forEach(f => f()),
+  return { said, sent, B, run: () => timers.splice(0).forEach(f => f()),
     frame(seq, event, phase = 'rally', round = 1) { c.netOnMessage('match-frame', { session: 's', frame: ++n, round, seq, at: 1000 + n, time: n / 60, ball: { p: [0, 3, 0], v: [0, 1, 0], q: [0, 0, 0, 1] }, event: event && { p: [0, 1, 0], quality: 1, ...event }, sc: [0, 0], phase, server: 'c' }, 'srv'); },
     hit(kind = 'bump') { c.vmWireHit(B, kind, 1); const m = sent.at(-1); assert(m && m[0] === 'match-claim', '碰球要送出去'); return m[1].id; },
     refuse(id) { c.netOnMessage('match-ack', { session: 's', to: 'a', id, accepted: false }, 'srv'); }, wire: () => c.VM.wire };
@@ -26,6 +26,8 @@ const S = {
   '對面先碰到：照樣跳'(p) { const id = p.hit('block'); p.refuse(id); p.frame(2, { seq: 2, actor: 'c', kind: 'spike' }); p.run(); assert.equal(p.said.length, 1); assert.match(p.said[0], /攔網裁判沒算到/); },
   '沒有別人碰到（這分已經結束）：照樣跳一次'(p) { const id = p.hit(); p.refuse(id); p.refuse(id); p.frame(1, { seq: 1, actor: 'c', kind: 'serve' }, 'dead'); p.run(); assert.equal(p.said.length, 1); assert.match(p.said[0], /接球裁判沒算到/); },
   '隊友是更早以前碰的：照樣跳'(p) { p.frame(2, { seq: 2, actor: 'b', kind: 'bump' }); const id = p.hit('set'); p.refuse(id); p.run(); assert.equal(p.said.length, 1); },
+  // 27-01-02 我舉過快攻給電腦（b.setTo），同一波別人再舉給我：那個記號還在，扣球圈和「跳！」就不出現
+  '別人碰過球：我上次舉給誰不算了；我自己那一下的回覆不清'(p) { p.B.setTo = 'aiA'; p.hit('set'); p.frame(2, { seq: 2, actor: 'a', kind: 'set' }); assert.equal(p.B.setTo, 'aiA'); p.frame(3, { seq: 3, actor: 'b', kind: 'set' }); assert.equal(p.B.setTo, null); },
 };
 let bad = 0; for (const [k, f] of Object.entries(S)) try { const p = page(); p.frame(1, { seq: 1, actor: 'c', kind: 'serve' }); f(p); console.log('通過', k); } catch (e) { bad++; console.log('沒過', k, '\n  ', e.stack.split('\n').slice(0, 4).join('\n   ')); }
 if (bad) process.exit(1); console.log('PASS 隊友同時碰到球不跳提示');

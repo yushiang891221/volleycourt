@@ -275,8 +275,8 @@ function vmAnticW(b, at, role) {
 //   12-25 使用者「沒有先舉起來等球啊」「打 22 我接球他舉球，球快到手上了才做」：以前這裡只看 VM.touch → 連線時永遠當成要接球，
 //   電腦舉球提早舉手、面向要舉的方向都沒作用，只剩伺服器碰球前 0.15 秒送來的舉手
 const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };   // 沒有 tc＝發球還在飛
-// 連線時電腦的 a.x、a.z 停在開場那一點（vmPos 也是），要看畫面上的人站哪。12-26：兩個電腦互舉時朝錯邊、蹲錯人
-const vmPosNow = function (id) { const a = VM.host ? null : VM.ai.get(id); if (!a || !a.av) return vmPos(id); const p = a.av.g.position, [x, z] = vmL(p.x, p.z); return { x, z }; };
+// 連線時電腦的 a.x、a.z 停在開場那一點，要看畫面上的人站哪（1/2 起 vmPos 也是這樣）。12-26：兩個電腦互舉時朝錯邊、蹲錯人
+const vmPosNow = (id) => vmPos(id);
 // 球的最高點到不了舉球高度（再加 0.1 m）＝傳得太低
 //   12-25 記住這一球最高到哪：以前只看現在的高度，正常的球掉到 2.65 m 以下也被當成低球 → 碰球前 0.1 秒手突然往下變墊球、再彈回來舉
 function vmAnticLow(b) {

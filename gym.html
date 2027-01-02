@@ -15312,6 +15312,7 @@ function vmWireReceive(d, from) {
     if (event.kind === 'set') vbMarkSet(b);
     if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
     if (event.actor !== NET.me) {
+      b.setTo = null;   // 我上一次舉快攻指定的人：別人碰過就不算了
       sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
       if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v, b);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
       if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2], event.p[1]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
@@ -16482,9 +16483,10 @@ function dvlKeep(a) {
 }
 // 會不會真的撲（猜錯人會抽一下）：來球夠快、人不在球路正中間、球還沒掉太低。比賽核心模擬 80 分鐘對打：真的撲 122 次，先撲 87 次、猜錯 5 次（沒猜到的照舊等消息）
 //   球剛從隊友身邊經過＝多半他已經碰到、只是消息還沒到 → 後面的人不要跟著撲
+const dvlAt = (a) => { const p = !VM.host && a.av?.g.position, S = a._dvl; return p && S ? vmL(p.x - S.x, p.z - S.z) : [a.x, a.z]; };   // 他真的站哪（連線時 a.x、a.z 是舊的；扣掉這裡自己挪的那一段）
 function dvlSure(a, b) {
-  const v = b.v.length(), h = Math.hypot(b.v.x, b.v.z) || 1, p = vmL(b.m.position.x, b.m.position.z), q = vmL(b.m.position.x + b.v.x / h, b.m.position.z + b.v.z / h), ux = q[0] - p[0], uz = q[1] - p[1];
-  if (v < 15.2 || b.m.position.y < 0.42 || Math.hypot(p[0] - (a.x - vmSide(a.team) * 0.4), p[1] - a.z) < 0.5) return false;
+  const v = b.v.length(), h = Math.hypot(b.v.x, b.v.z) || 1, p = vmL(b.m.position.x, b.m.position.z), q = vmL(b.m.position.x + b.v.x / h, b.m.position.z + b.v.z / h), ux = q[0] - p[0], uz = q[1] - p[1], s = dvlAt(a);
+  if (v < 15.2 || b.m.position.y < 0.42 || Math.hypot(p[0] - (s[0] - vmSide(a.team) * 0.4), p[1] - s[1]) < 0.5) return false;
   for (const id of VM.team[a.team] || []) { const o = id && id !== a.id && vmPos(id); if (!o) continue; const rx = p[0] - o.x, rz = p[1] - o.z, al = rx * ux + rz * uz; if (al > 0 && al < 1.6 && Math.abs(rx * uz - rz * ux) < 0.9) return false; }
   return true;
 }
@@ -16494,7 +16496,7 @@ function dvlHeld(b) {
 }
 const dv0 = (a) => a.pose >= 10 && a.pose <= 12 && (!VM.host || a.swingT > 0);   // 正在撲（av.fall 晚一格才有）
 function dvlMine(a, P) {   // 這一球是不是他的：同隊離碰球點最近的人
-  const p = vmL(P[1], P[3]), d = Math.hypot(p[0] - a.x, p[1] - a.z);
+  const p = vmL(P[1], P[3]), s = dvlAt(a), d = Math.hypot(p[0] - s[0], p[1] - s[1]);
   for (const id of VM.team[a.team] || []) { if (!id || id === a.id) continue; const q = vmPos(id); if (q && Math.hypot(q.x - p[0], q.z - p[1]) < d - 0.05) return false; } return true;
 }
 // ---- 畫面四周的兩個提示（2026-12-26 使用者：「一顆球打到越後面 應該是要越緊張的 然後視角越來越狹隘 但是不會妨礙遊玩」
@@ -20071,12 +20073,6 @@ function tmapSnap() {
     TMAP_HEADS.set(look, c);
   } catch (er) { console.warn('[小地圖頭像]', er); } finally { S.children = []; av.g.visible = vis; renderer.toneMappingExposure = ex; phoneLightOff(h0); renderer.setScissorTest(false); renderer.setViewport(0, 0, D.width / pr, D.height / pr); }
 }
-// 12-07 使用者：AI 在小地圖上不會動 → 用畫面上 3D 人物的位置（伺服器裁判時 AI 的 a.x／a.z 不會在本機更新，只有人物模型在動）
-function tmapPos(id) {
-  const a = VM.ai.get(id), g = a && a.av && a.av.g;
-  if (g) { const [x, z] = vmL(g.position.x, g.position.z); return { x, z }; }
-  return vmPos(id);
-}
 function tmapBg(c, { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }) {
   c.setTransform(pr, 0, 0, pr, 0, 0);
   // 地板：外圍青綠、球場橘色；對面半場蓋一層暗色
@@ -20128,7 +20124,7 @@ function tmapTick() {
   // 人：先隊友、最後畫自己（疊在最上面）
   const ids = VM.team[team].filter((id) => id !== me).concat([me]);
   for (const id of ids) {
-    const p = tmapPos(id); if (!p) continue;
+    const p = vmPos(id); if (!p) continue;
     const x = X(p.z), y = Math.min(h - 12, Math.max(12, Y(p.x))), self = id === me;   /* 站在範圍外（發球站很後面、跑到對面）就貼在地圖邊上 */
     if (self) {   // 視線扇形
       const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [lx, lz] = toL(fx, fz), a = Math.atan2(s * lx, -s * lz), g = c.createRadialGradient(x, y, 2, x, y, 26);
@@ -23271,7 +23267,7 @@ function vbLaunch(b, cp, v, kind, q = 1, localReturn = false, touchBy = null) {
   b.thirdReturn = !!(localReturn && vmThird() && (kind === 'bump' || kind === 'set') && vbCourt());
   if (b.thirdReturn) v = vbThirdOverVel(cp, vbCourt(), q);
   if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
-    let by = touchBy || (localReturn ? vmMe() : null);
+    let by = touchBy || (localReturn || !VM.host ? vmMe() : null);   // 加入別人的比賽：這台打出去的只有自己
     if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
     const tcx = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc, third = b.thirdReturn || (by && tcx && tcx[0] === vmTeamOf(by) && tcx[1] >= 2);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：第三下兩人同時碰也不噴 */
     if (by && !third && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
@@ -27214,7 +27210,6 @@ function pfIce(vx, vz, dt) {   // 道具模式的冰：照原本的滑法，不�
    指定給電腦隊友＝他一定會去，不是我的；指定給真人隊友＝他比我遠 2 公尺以上才換我；指定給我＝隊友真的靠到 1.5 公尺內才算他要打（來保護的人站 1.9 公尺外） */
 function pfPick(S, t, by) {
   if (VM.host) return VM.poss[t]?.attacker; if (S.pick !== undefined) return S.pick;
-  for (const a of VM.ai.values()) { const p = vmPosNow(a.id); a.x = p.x; a.z = p.z; }
   const [x, z] = vmL(S.x, S.z), far = (id) => Math.abs(vmPos(id).z - z), B = VM.ai.has(by) && Math.abs(x) > 3.3 && VM.team[t].filter((id) => id && id !== by && vmPos(id) && !vm6Front(id)).sort((a, b) => far(a) - far(b));
   return S.pick = B && B[0] || vm6AttackerFor(t, S.b, by);   // 電腦舉到離網 3.3 公尺外＝給後排的人（前排的人比較近，照距離會認錯）
 }
@@ -28766,7 +28761,7 @@ function vmClaim(id) {
   const p2 = NET.peers.get(id); return !!p2 && (p2.pose === 19 || p2.pose === 3) && !((p2.y || 0) > 0.1);
 }
 function vmPos(id) {
-  if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }
+  const a = VM.ai.get(id); if (a) { const p = !VM.host && a.av?.g.position, [x, z] = p ? vmL(p.x, p.z) : [a.x, a.z]; return { x, z }; }   // 1/2 連線時電腦由伺服器動，這台的 a.x、a.z 停在開場那一點 → 看畫面上的人站哪（以前旁邊明明沒人也當成兩人同時碰球，球亂噴）
   if (id === vmMe()) { const [x, z] = vmL(walk.x, walk.z); return { x, z }; }
   const p2 = NET.peers.get(id); if (p2) { const [x, z] = vmL(p2.x, p2.z); return { x, z }; }
   return null;
@@ -29713,8 +29708,8 @@ function vmAnticW(b, at, role) {
 //   12-25 使用者「沒有先舉起來等球啊」「打 22 我接球他舉球，球快到手上了才做」：以前這裡只看 VM.touch → 連線時永遠當成要接球，
 //   電腦舉球提早舉手、面向要舉的方向都沒作用，只剩伺服器碰球前 0.15 秒送來的舉手
 const vmTouchNow = () => VM.host ? VM.touch || {} : VM.tc ? { team: VM.tc[0], n: VM.tc[1], last: VM.tc[2], blk: !!VM.tc[3] } : VM.srvId ? { team: vmTeamOf(VM.srvId), n: 3, last: VM.srvId, serve: true } : { team: -1, n: 0, last: null };   // 沒有 tc＝發球還在飛
-// 連線時電腦的 a.x、a.z 停在開場那一點（vmPos 也是），要看畫面上的人站哪。12-26：兩個電腦互舉時朝錯邊、蹲錯人
-const vmPosNow = function (id) { const a = VM.host ? null : VM.ai.get(id); if (!a || !a.av) return vmPos(id); const p = a.av.g.position, [x, z] = vmL(p.x, p.z); return { x, z }; };
+// 連線時電腦的 a.x、a.z 停在開場那一點，要看畫面上的人站哪（1/2 起 vmPos 也是這樣）。12-26：兩個電腦互舉時朝錯邊、蹲錯人
+const vmPosNow = (id) => vmPos(id);
 // 球的最高點到不了舉球高度（再加 0.1 m）＝傳得太低
 //   12-25 記住這一球最高到哪：以前只看現在的高度，正常的球掉到 2.65 m 以下也被當成低球 → 碰球前 0.1 秒手突然往下變墊球、再彈回來舉
 function vmAnticLow(b) {
@@ -34420,6 +34415,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右最多約 
       const q = b.m.position, v = b.v; if (b.rest > 0.3 || b.floorHit || b.next || b.float || b.held || v.lengthSq() < 0.5 || (b.mine && performance.now() - b.mineT < 250) || Math.hypot(q.x - H.x, q.z - H.z) > 6 || !vbOwnSide(b)) continue;
       const up = Math.min(0, -9.8 + (b.acc ? b.acc.y : 0)) || -9.8, peak = q.y + v.y * v.y / (-2 * up), at = (t) => q.y + v.y * t + 0.5 * up * t * t, k = 0.12 * VB.ts;   // k＝按下去到離地，最快也要 0.1 秒多
       if (peak >= top + (Math.abs(vbCourt()?.lx || 0) > 2 ? 0.22 : 0.12) && !(peak < top + 0.37 && v.y + up * k < 0 && at(k) < top)) continue;
+      if (VM.on && ['spike', 'tip', 'hit'].includes(b.lk) && vmTouchNow().team !== vmTeamOf(vmMe())) continue;   // 對面打過來、我們還沒碰：照舊起跳（站著打會碰網）
       let d = 9, T = 0; for (let t = 0; t <= 0.9; t += 0.02) { const g = t * VB.ts, e = Math.hypot(q.x + v.x * g - H.x - vel[0] * t, at(g) - H.y, q.z + v.z * g - H.z - vel[1] * t); if (e < d) { d = e; T = t; } }
       if (d > R - 0.07) continue;
       if (VM.on && vmTouchNow().n !== 2) {   // 還沒舉：隊友離那裡比我近（或差不多）＝可能是他的球，照舊起跳
