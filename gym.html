@@ -16495,7 +16495,8 @@ function dvlHeld(b) {
   const H = b.dvHold; if (!H) return null; if (VM.host || performance.now() - H.t > H.ms || (b.wirePath && b.wirePath.k !== H.k) || VM.phase !== 'rally') { b.dvHold = null; return null; } return H.p;
 }
 const dv0 = (a) => a.pose >= 10 && a.pose <= 12 && (!VM.host || a.swingT > 0);   // 正在撲（av.fall 晚一格才有）
-function dvlMine(a, P) {   // 這一球是不是他的：同隊離碰球點最近的人
+function dvlMine(a, P) {   // 這一球是不是他的：同隊離碰球點最近的人；裁判已經說這隊誰要接（畫格的 rp）就還要是他，不然旁邊的人會抽一下
+  if (!VM.host && VM.rp && VM.rp !== a.id && (VM.team[a.team] || []).includes(VM.rp)) return false;
   const p = vmL(P[1], P[3]), s = dvlAt(a), d = Math.hypot(p[0] - s[0], p[1] - s[1]);
   for (const id of VM.team[a.team] || []) { if (!id || id === a.id) continue; const q = vmPos(id); if (q && Math.hypot(q.x - p[0], q.z - p[1]) < d - 0.05) return false; } return true;
 }
