@@ -86,20 +86,22 @@ function stand(av, R, dt, X, st, go, kit) {
   // 髖挪過去、腳留在原地
   OF.set((p[0] + Math.sin(a.t * 0.9) * 0.006) * ds * w, -p[5] * ds * w, -p[6] * ds * w).applyQuaternion(G); LAT.set(1, 0, 0).applyQuaternion(G); pos(pel, V3); PQ.copy(G).multiply(n0); EW.copy(G).multiply(EP).multiply(QC.copy(G).invert());
   for (const s of ['l', 'r']) { pos(B['foot_' + s], T0); pos(B['thigh_' + s], H0).sub(V3); DV.copy(H0).applyQuaternion(EW).sub(H0).add(OF); leg(B, s, DV, T0, PQ); }
-  pel.quaternion.copy(n0); const e = av.g.matrixWorld.elements; root.position.addScaledVector(OF.applyQuaternion(QC.copy(G).invert()), 1 / Math.hypot(e[0], e[1], e[2])); root.updateMatrixWorld(true);
+  pel.quaternion.copy(n0); const e = av.g.matrixWorld.elements; root.position.addScaledVector(OF.applyQuaternion(QC.copy(G).invert()), 1 / Math.hypot(e[0], e[1], e[2]));
   // 手：第一次站好時用 IK 算，同一種站法、同一種身材之後直接用（撐膝要跟著膝蓋，每張算）
-  const C = R.T.stA || (R.T.stA = {});
+  const C = R.T.stA || (R.T.stA = {}); let fresh = false;   // fresh＝骨頭位置已經照身體更新過（只有要重新量手的時候才需要，平常全部改完更新一次就好）
   for (const s of ['l', 'r']) {
     const sx = s === 'l' ? 1 : -1, m = K[sx === a.s ? 7 : 8], key = a.k + s + a.s, bs = ARM3.map((n) => B[n + s]), A = a.A[s] || (a.A[s] = { c: [0, 1, 2].map(() => new THREE.Quaternion()), f: [0, 1, 2].map(() => new THREE.Quaternion()) }); let q = C[key];
     if (!q) {
+      if (!fresh) { root.updateMatrixWorld(true); fresh = true; }
       const P3 = (b) => pos(b, new THREE.Vector3()), b0 = bs.map((b) => b.quaternion.clone()), c = kit(av, R, ds, 1, {}), { cu, ci, cf } = c.axes(s), S0 = P3(bs[0]), at = (o, x, y, z) => o.clone().addScaledVector(ci, x).addScaledVector(cf, y).addScaledVector(cu, z), dr = (x, y, z) => at(ZERO, x, y, z), E0 = P3(bs[1]), L = E0.distanceTo(S0) + E0.distanceTo(P3(bs[2]));
       if (m === 1) c.arm(s, at(P3(pel), 0.2 * ds, -0.02 * ds, 0.1 * ds), at(S0, 0.6, -0.2, -0.1), dr(-0.15, 0.75, -0.55), dr(-1, 0, 0));
       else if (m === 2) { const kn = P3(B['calf_' + s]), th = P3(B['thigh_' + s]).sub(kn).normalize(), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(G); kn.addScaledVector(th, 0.1 * ds).addScaledVector(fw, 0.06 * ds).addScaledVector(ci, 0.02 * ds).y += 0.05 * ds; c.arm(s, kn, at(S0, 0.5, -0.1, -0.2), dr(-0.35, 0, 0).addScaledVector(th, -0.9), fw.multiplyScalar(-0.5).addScaledVector(DN, 1)); }
       else { c.arm(s, at(S0, 0.085 * ds, 0.055 * ds, 0).addScaledVector(DN, 0.955 * L), at(S0, 0.25, -0.6, -0.3), dr(0, 0.22, 0).add(DN), dr(-0.9, -0.35, 0)); }
       q = bs.map((b) => b.quaternion.clone()); bs.forEach((b, i) => b.quaternion.copy(b0[i])); if (m !== 2 && w > 0.985 && a.u === 1 && st.w < 0.01) C[key] = q;
     }
-    for (let i = 0; i < 3; i++) { A.c[i].copy(a.f ? Q1.copy(A.f[i]).slerp(q[i], u) : q[i]); bs[i].quaternion.slerp(A.c[i], w); } bs[0].updateMatrixWorld(true);
+    for (let i = 0; i < 3; i++) { A.c[i].copy(a.f ? Q1.copy(A.f[i]).slerp(q[i], u) : q[i]); bs[i].quaternion.slerp(A.c[i], w); }
   }
+  root.updateMatrixWorld(true);
 }
 
 // driveReal 裡 mocapStep 之後呼叫（後面接球、舉球、扣球、攔網的手會再蓋過去，所以碰球的手不受影響）

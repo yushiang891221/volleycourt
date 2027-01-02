@@ -1441,15 +1441,13 @@ function avDrive(av, P, k, sp = 0, air = false) {
     const knG = on * g2 * (1 - stW) * ((0.3 + 1.15 * w) * Math.pow(Math.max(0, Math.cos(ph + 0.45)), 1.6) + (0.06 + 0.22 * w) * Math.max(0, -c));   // 擺盪期收腿、支撐期緩衝
     const a = av.arms[i], e = av.elbows[i], h = av.legs[i], kn = av.knees[i], armG = armA * Math.sin(ph + Math.PI);
     if (a.userData.y0 == null) a.userData.y0 = a.position.y; a.position.y = a.userData.y0 + B.shy[i];
-    a.rotation.y = 0; a.rotation.x = B.sh[i][0] - armG;   /* rotation.y 歸零：avTouch 會把手臂整個轉向球 */ a.rotation.z = sx * (B.sh[i][1] + on * 0.06 * w + (1 - on) * 0.012 * Math.sin(now / 900 + i));
+    a.rotation.set(B.sh[i][0] - armG, 0, sx * (B.sh[i][1] + on * 0.06 * w + (1 - on) * 0.012 * Math.sin(now / 900 + i)));   /* y 歸零：avTouch 會把手臂整個轉向球。27-01-02 三個角度一次寫：分開寫每次都會重算一次方向 */
     if (Math.abs(B.shr[i]) > 1e-3) a.rotateY(-sx * B.shr[i]);   // 上臂繞自己轉（正的＝前臂往內收、手肘往外）
     e.rotation.x = -(B.el[i] + B.arm * on * (0.18 + 1.25 * w) + B.arm * 0.12 * w * Math.max(0, Math.sin(ph + Math.PI)));
-    h.rotation.x = -(B.hip[i] + hipG); h.rotation.y = 0; /* 歸零：撲救貼地（avLimbUp）會把整條腿轉過去 */ kn.rotation.x = B.kn[i] + knG + 2 * dipA; h.rotation.z = sx * B.hab[i];
+    h.rotation.set(-(B.hip[i] + hipG), 0, sx * B.hab[i]); /* y 歸零：撲救貼地（avLimbUp）會把整條腿轉過去 */ kn.rotation.x = B.kn[i] + knG + 2 * dipA;
     const hh = -h.rotation.x, kk = kn.rotation.x; ext[i] = ((av.L1 || 0.44) * Math.cos(hh) + (av.L2 || 0.46) * Math.cos(hh - kk)) * Math.cos(B.hab[i]);
-    if (av.feet) av.feet[i].rotation.z = -h.rotation.z;
-    if (av.feet) { const flat = -(h.rotation.x + kn.rotation.x) * 0.9; av.feet[i].rotation.x = air ? flat + (0.45 - flat) * toeU : flat + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35); }   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下（照離地高度慢慢壓，見 toeU）
+    if (av.feet) { const fr = av.feet[i].rotation, flat = -(h.rotation.x + kn.rotation.x) * 0.9; fr.set((air ? flat + (0.45 - flat) * toeU : flat + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35)) + B.ankle[i], fr.y, -h.rotation.z); }   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下（照離地高度慢慢壓，見 toeU）
   }
-  if (av.feet) for (let i = 0; i < 2; i++) av.feet[i].rotation.x += B.ankle[i];
   // 身體：加速前傾、轉彎內倒（以腳底為軸）、骨盆扭轉；上身反向扭、往前傾；頭保持看前方
   const R = av.root, lean = air ? 0 : clamp(av._acc * 0.035 * mvF, -0.12, 0.2) + 0.08 * w * on * mvF, bank = air ? 0 : clamp(-av._turn * v * 0.03, -0.2, 0.2), idle = 1 - on;
   av._lean = (av._lean || 0) + (lean - (av._lean || 0)) * Math.min(1, dt * 8); av._bank = (av._bank || 0) + (bank + idle * 0.012 * Math.sin(now / 1400) - (av._bank || 0)) * Math.min(1, dt * 8);
@@ -1461,12 +1459,9 @@ function avDrive(av, P, k, sp = 0, air = false) {
     const fr = F ? fa : fa * fa;   /* 起身時身體的倒向也先回正（不然身體還倒著、腿就斜斜往後拖在地上） */
     rx = fr > 0.9 ? dx : av._lean * (1 - fr) + dx * fr; rz = fr > 0.9 ? dz : av._bank * (1 - fr) + dz * fr;
   }
-  R.rotation.order = 'YXZ'; R.rotation.set(rx, on * (0.08 + 0.06 * w) * Math.sin(av.gp) * (1 - fa) + (DK && !DK.side ? fd * fa : 0), rz);   // YXZ：先轉向、再前傾／側倒（魚躍往斜前方、遠處撲時整個人轉過去面向球）
-  av.spine.rotation.x = B.sp + dipA * 0.6 + 0.1 * w * on + idle * 0.014 * Math.sin(now / 650);   // 跑步上身前傾；站著時呼吸
-  av.spine.rotation.z = B.lean;
-  av.spine.rotation.y = B.tw - on * (0.16 + 0.1 * w) * Math.sin(av.gp);
-  av.head.rotation.x = -B.sp * 0.6 - R.rotation.x * 0.7 * (1 - 0.6 * fa) - 0.1 * w * on; av.head.rotation.z = -R.rotation.z * 0.6 * (1 - fa);
-  av.head.rotation.x += B.head[0]; av.head.rotation.y = B.head[1];
+  if (R.rotation.order !== 'YXZ') R.rotation.order = 'YXZ'; R.rotation.set(rx, on * (0.08 + 0.06 * w) * Math.sin(av.gp) * (1 - fa) + (DK && !DK.side ? fd * fa : 0), rz);   // YXZ：先轉向、再前傾／側倒（魚躍往斜前方、遠處撲時整個人轉過去面向球）
+  av.spine.rotation.set(B.sp + dipA * 0.6 + 0.1 * w * on + idle * 0.014 * Math.sin(now / 650), B.tw - on * (0.16 + 0.1 * w) * Math.sin(av.gp), B.lean);   // 跑步上身前傾；站著時呼吸
+  av.head.rotation.set(-B.sp * 0.6 - R.rotation.x * 0.7 * (1 - 0.6 * fa) - 0.1 * w * on + B.head[0], B.head[1], -R.rotation.z * 0.6 * (1 - fa));
   const drop = air ? 0 : Math.max(0, (av.hipH || 0.9) - Math.max(ext[0], ext[1]));
   if (DK) {   // 髖要在關鍵格的位置：根節點（腳底）＝髖的位置 − 轉過的「腳底到髖」
     const hp = DIVE_HV.set(0, av.hipH || 0.9, 0).applyEuler(R.rotation), tx = Math.sin(fd) * DK.d, tz = Math.cos(fd) * DK.d;
