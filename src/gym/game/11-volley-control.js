@@ -1819,16 +1819,37 @@ addEventListener('wheel',setWheelScroll,{passive:false,capture:true});
 addEventListener('blur',()=>setMenuClose(false));
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)setMenuClose(false);});
 const practicePressed=new Map();
+// 電腦版右下的按鍵提示（體驗賽、跟電腦打、自由練習）。27-01-02 使用者「介面乾淨不夠簡單」：以前十二格全列、四種顏色、蓋到隊友 → 只列這一刻用得到的兩三顆，球換階段就換
+//   只讀比賽狀態，不改人和球。m0／m2＝滑鼠左鍵／右鍵；完整鍵位在 Esc → 設定
+const KEYS_NOW={ serve:['m0發球','m2飄球'], toss:['m0發球'], air:['m0扣球','m2吊球'], recv:['v接球','sf上手接球'], net:['b攔網','v接球'], set:['sf正舉','oh背舉'], atk:[' 跳躍','m0扣球'], hold:['m0扣球','sf正舉'], free:['m0拿球','v接球'] };
+function keysNow() {
+  if(walk.jserve ? !walk.jserve.hit : walk.serve)return 'toss';
+  if(walk.hold)return VM.on || vbAtServeLine() ? 'serve' : 'hold';
+  if(walk.air)return walk.air.block ? 'net' : 'air';
+  if(!VM.on){
+    const d=typeof TUT_COACH!=='undefined' && TUT_COACH.drill, m=d && d.mode;
+    return m ? ({ atk:'atk', set:'set', fset:'set', block:'net', serve:'free' })[m] || 'recv' : VB.target || VB.npc ? 'recv' : 'free';
+  }
+  if(roomSpectator() || !['serve','rally'].includes(VM.phase))return '';
+  const me=vmMe(), my=vmTeamOf(me), T=VM.touch, tc=VM.phase!=='rally' ? null : VM.host ? T && !T.serve && T.team>=0 && [T.team,T.n,T.last] : VM.tc;
+  if(tc && tc[0]===my && (tc[1]===1 || tc[1]===2 && tc[2]!==me))return tc[1]===1 && tc[2]!==me && vbIsSetter() ? 'set' : 'atk';   // 自己剛碰過的那一下不能再碰
+  const ct=vbCourt(); return tc && ct && Math.abs(ct.lx)<1.6 ? 'net' : 'recv';   // 對方的發球不能攔
+}
 function practiceKeysRender() {
   const el=$('wk-keys'); if(!el)return;
-  el.hidden=!(TRIAL || new URLSearchParams(location.search).has('practice')) || VBSettings.values.keyPanel===false;
-  for(const cap of el.querySelectorAll('kbd[data-key]'))cap.parentElement.classList.toggle('pressed',[...practicePressed.values()].includes(cap.dataset.key));
+  const P=VBSettings.values, on=walk.on && (TRIAL || new URLSearchParams(location.search).has('practice')) && P.keyPanel!==false, now=on ? keysNow() : '';
+  el.hidden=!now; if(!now)return;
+  const caps=KEYS_NOW[now].map(r=>{ const k=/^m\d|^sf|^oh|^./.exec(r)[0], a=k==='m0' && P.keys.atk ? 'atk' : k; return [a, a==='m0' ? '左鍵' : a==='m2' ? '右鍵' : VBSettings.keyName(P.keys[a]), r.slice(k.length)]; }), id=caps.join();
+  if(el.dataset.k!==id){ el.dataset.k=id; el.innerHTML=caps.map(([k,n,t])=>`<span data-k="${k}"><kbd>${n}</kbd><small>${t}</small></span>`).join(''); }
+  const dn=[...practicePressed.values()]; for(const c of el.children)c.classList.toggle('pressed',dn.includes(c.dataset.k) || c.dataset.k==='atk' && dn.includes('m0'));
 }
 addEventListener('keydown',e=>{if(!walk.on || VBSettings.isOpen || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName))return;practicePressed.set(e.code,VBSettings.key(e));practiceKeysRender();});
 addEventListener('keyup',e=>{practicePressed.delete(e.code);practiceKeysRender();});
+for(const t of ['mousedown','mouseup'])addEventListener(t,e=>{practicePressed.delete('m'+e.button);if(t==='mousedown' && walk.on)practicePressed.set('m'+e.button,'m'+e.button);practiceKeysRender();},true);
 function practiceKeysClear(){practicePressed.clear();practiceKeysRender();}
 addEventListener('blur',practiceKeysClear); addEventListener('vb-settings-open',practiceKeysClear); addEventListener('vb-settings-change',practiceKeysRender);
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)practiceKeysClear();});
+if(!matchMedia('(pointer: coarse)').matches && (TRIAL || new URLSearchParams(location.search).has('practice')))setInterval(practiceKeysRender,100);
 practiceKeysRender();
 // 轉盤：第 i 個選項放在 180°−i×(360°／選項數)（兩個選項＝左、右）；扇形之間畫分隔線
 const setAng = (i, n) => Math.PI - (i * Math.PI * 2) / n + (SETM.m && VBSettings.values.swap[SETM.m.n - 1] ? Math.PI : 0);
