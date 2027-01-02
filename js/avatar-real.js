@@ -2519,12 +2519,12 @@ function driveReal0(av, dt) {
 const CAP = { rate: 38.4, arm: ['clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'], all: ['hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'], on: true };
 export const JOINT_CAP = CAP;
 function jointCap(av, R, dt) {
-  const B = R.B, N = CAP.names || (CAP.names = [...CAP.arm, ...CAP.all]), g = av.g.position, C = R.cap || (R.cap = { q: N.map(() => new THREE.Quaternion()), x: 1e9, z: 0, ok: false });
+  const B = R.B, N = CAP.names || (CAP.names = [...CAP.arm, ...CAP.all]), g = av.g.position, C = R.cap || (R.cap = { q: N.map(() => new THREE.Quaternion()), b: N.map((n) => B[n]), x: 1e9, z: 0, ok: false });
   const far = Math.abs(g.x - C.x) + Math.abs(g.z - C.z) > 1.2; C.x = g.x; C.z = g.z;
-  if (!CAP.on || av._fpv || far || dt > 0.099 || !C.ok) { C.ok = CAP.on && !av._fpv; N.forEach((n, i) => { if (B[n]) C.q[i].copy(B[n].quaternion); }); return; }
+  if (!CAP.on || av._fpv || far || dt > 0.099 || !C.ok) { C.ok = CAP.on && !av._fpv; C.b.forEach((b, i) => { if (b) C.q[i].copy(b.quaternion); }); return; }
   if (dt <= 0) return;
   const near = (A) => A && (A.on ? A.t < 0.06 : A.push >= 0 && A.push < 0.06), hit = near(av._spk) || near(av._snd) || near(av._blk) || (R.bbK || 0) > 0.05 || !!(av._db && av._dbw > 0.05) || !!av._srvBall, m = CAP.rate * Math.min(dt, av._capT ?? dt), cm = Math.cos(Math.min(m, 3.1) / 2); let ch = false;
-  for (let i = 0; i < N.length; i++) { const b = B[N[i]]; if (!b) continue; const q = C.q[i]; if (!(hit && i < CAP.arm.length)) { const c = Math.abs(q.dot(b.quaternion)); if (c < cm) { b.quaternion.copy(q.slerp(b.quaternion, m / (2 * Math.acos(c)))); ch = true; } } q.copy(b.quaternion); }
+  for (let i = 0; i < N.length; i++) { const b = C.b[i]; if (!b) continue; const q = C.q[i], t = b.quaternion; if (!(hit && i < CAP.arm.length)) { const c = Math.abs(q._x * t._x + q._y * t._y + q._z * t._z + q._w * t._w); if (c < cm) { t.copy(q.slerp(t, m / (2 * Math.acos(c)))); ch = true; } } q._x = t._x; q._y = t._y; q._z = t._z; q._w = t._w; /* 只是記著，沒有人看它的角度：直接寫數字 */ }
   if (ch) R.root.updateMatrixWorld(true);
 }
 // 12-10 使用者「接球要確實打在前臂平台上、不穿模」（撲救也是）：墊球／撲救手型擺好之後，身邊有球（av._bball＝07-net.js realSync 找的、畫面上的球心；av._bballR＝畫面上的球半徑）
@@ -3001,8 +3001,8 @@ const NET_RAMP = 0.15;
 function netPush(R, g, ds) {
   let segs; try { segs = OBST(); } catch (_) { return; } if (!segs || !segs.length) return;
   const B = R.B, pel = wpos(B.pelvis), gp = g.getWorldPosition(V3N), side = R.netSide || (R.netSide = []);
-  for (const [i, [x1, z1, x2, z2, top]] of segs.entries()) {
-    const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+  for (let i = 0; i < segs.length; i++) {
+    const G0 = segs[i], x1 = G0[0], z1 = G0[1], x2 = G0[2], z2 = G0[3], top = G0[4], dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
     const along = ((pel.x - x1) * dx + (pel.z - z1) * dz) / L; if (along < -0.6 || along > L + 0.6) continue;
     const sp = (pel.x - x1) * nx + (pel.z - z1) * nz; if (Math.abs(sp) > 1.8) continue;
     const spG = (gp.x - x1) * nx + (gp.z - z1) * nz; if (Math.abs(spG) > 0.05) side[i] = Math.sign(spG);
